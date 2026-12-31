@@ -84,13 +84,9 @@ line-equation-invalid-format = Enshoneka y'enkyangano y'omurongo omu birikuhindu
 
 ray-overprescribed-through = Omurasho gutairweho na through, endpoint na direction.  Nitureengaho through eyatairweho.
 
-ray-dimension-mismatch = numDimensions tirikuhikaana omu murasho.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekita etairweho na head, tail na displacement.  Nitureengaho head eyatairweho.
-
-vector-dimension-mismatch = numDimensions tirikuhikaana omuri vekita.
 
 ## Attracting and constraining
 
@@ -544,6 +540,10 @@ composite-circular-dependency =
 reference-no-referent = Tihariho ekishangirwe aha kyoreka eki: `{ $reference }`
 
 reference-multiple-referents = Hashangirwe ebintu bingi aha kyoreka eki: `{ $reference }`
+
+reference-names-nothing = Tihariho ekishangirwe aha kyoreka eki: `{ $reference }`
+
+reference-names-several = Hashangirwe ebintu bingi aha kyoreka eki: `{ $reference }`
 
 ## Children that do not match
 

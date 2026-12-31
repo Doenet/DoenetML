@@ -42,13 +42,9 @@ line-equation-invalid-format = Tegtal bi baaxul ngir ekuwasiyoŋu rëdd ci wariy
 
 ray-overprescribed-through = Reyoŋ bi ñu ko wóorale through, endpoint ak direction ñoom ñett. Dees na bàyyi through bi ñu wóoral.
 
-ray-dimension-mismatch = numDimensions mengoowul ci reyoŋ bi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektëer bi ñu ko wóorale head, tail ak displacement ñoom ñett. Dees na bàyyi head bi ñu wóoral.
-
-vector-dimension-mismatch = numDimensions mengoowul ci wektëer bi.
 
 ## Attracting and constraining
 
@@ -448,6 +444,10 @@ composite-circular-dependency =
 reference-no-referent = Gisuñu dara ci reyfeerãs bi: `{ $reference }`
 
 reference-multiple-referents = Gis nañu ay lu bare ci reyfeerãs bi: `{ $reference }`
+
+reference-names-nothing = Gisuñu dara ci reyfeerãs bi: `{ $reference }`
+
+reference-names-several = Gis nañu ay lu bare ci reyfeerãs bi: `{ $reference }`
 
 ## Children that do not match
 

@@ -4,16 +4,18 @@ import me from "math-expressions";
 import {
     mathOperatorInputsFromChildren,
     returnBreakStringsIntoMathsBySpacesSugarInstruction,
+    someNumberIsComplex,
 } from "../../utils/mathOperatorChildren";
 import { isNumericConstant } from "../../utils/math";
 import { holdsNaN, isMissingInput } from "../../utils/missing";
+import { codedDiagnostic } from "../../utils/diagnostics";
 
 /**
  * The children an operator takes as operands, each with its index among
  * `children` (which a write through the operator addresses). A missing
  * operand (`valueMissing`: a value reference with nothing to read, such as
  * `$l[$i]` with `$i` past the end of the list, or a missing component) is a
- * blank, as it is in a `<math>` (D37): `<sum>$l[$i] 5</sum>` is `＿ + 5`,
+ * blank, as it is in a `<math>` (VALUES-2.3): `<sum>$l[$i] 5</sum>` is `＿ + 5`,
  * not 5, and `<count>$l[$i] 5</count>` is 2.
  */
 function operandChildren(children) {
@@ -52,10 +54,17 @@ export default class MathOperator extends MathComponent {
 
     /**
      * Whether the operator counts its operands rather than computing from
-     * their values (`<count>`), so a missing operand is counted (VAL-5)
-     * rather than making the result missing (D40).
+     * their values (`<count>`), so a missing operand is counted (VALUES-1.2)
+     * rather than making the result missing (VALUES-2.3).
      */
     static countsMissingOperands = false;
+
+    /**
+     * Whether the operator has a value when it has no items (`<sum>`,
+     * `<product>`, `<count>`), which it computes from an empty array. Any
+     * other operator is a blank then (#4235).
+     */
+    static hasValueWithNoItems = false;
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -99,7 +108,7 @@ export default class MathOperator extends MathComponent {
                 group: "maths",
                 // `_missing`: a bare reference to one thing that names
                 // nothing (`$nothing`), a blank operand (`operandChildren`,
-                // D37), as `<math extend="$nothing"/>` is
+                // REFERENCES-1.1), as `<math extend="$nothing"/>` is
                 componentTypes: ["math", "_missing"],
             },
             {
@@ -112,6 +121,8 @@ export default class MathOperator extends MathComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
         const countsMissingOperands = this.countsMissingOperands;
+        const hasValueWithNoItems = this.hasValueWithNoItems;
+        const componentType = this.componentType;
 
         let roundingDefinitions = returnNumberDisplayStateVariableDefinitions({
             childGroupsIfSingleMatch: ["maths", "numbers"],
@@ -172,7 +183,7 @@ export default class MathOperator extends MathComponent {
                 numberChildren: {
                     dependencyType: "child",
                     childGroups: ["numbers"],
-                    variableNames: ["valueMissing"],
+                    variableNames: ["valueMissing", "value"],
                     variablesOptional: true,
                 },
                 shadowSource: {
@@ -188,6 +199,15 @@ export default class MathOperator extends MathComponent {
                 if (dependencyValues.forceNumeric) {
                     isNumericOperator = true;
                 } else if (dependencyValues.forceSymbolic) {
+                    isNumericOperator = false;
+                } else if (
+                    someNumberIsComplex(
+                        operandChildren(dependencyValues.numberChildren).map(
+                            ({ child }) => child,
+                        ),
+                    )
+                ) {
+                    // numeric operators are real arithmetic (#2207)
                     isNumericOperator = false;
                 } else if (mathChildren.length === 0) {
                     isNumericOperator =
@@ -271,14 +291,49 @@ export default class MathOperator extends MathComponent {
                     dependencyType: "stateVariable",
                     variableName: "inverseNumericOperator",
                 },
+                // the tag as written: whether it writes any items
+                // (DIAGNOSTICS-2.2)
+                doenetML: {
+                    dependencyType: "doenetML",
+                },
+                // made for a reference to what is missing, as `<count
+                // copy="$bad"/>` of a tag in error: a blank, not an operator
+                // with no items (VALUES-1.2)
+                missing: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "missing",
+                },
             }),
             definition: function ({ dependencyValues, componentInfoObjects }) {
                 const operands = operandChildren(
                     dependencyValues.mathNumberChildren,
                 );
                 if (operands.length === 0) {
+                    // No items written (`<mean/>`) is a warning
+                    // (DIAGNOSTICS-2.2, #4235); none for now, from a value,
+                    // is not.
+                    const written = !/^<[^>]*(\/>|>\s*<\/[^>]*>)$/.test(
+                        (dependencyValues.doenetML ?? "").trim(),
+                    );
+                    let unnormalizedValue = me.fromAst("\uff3f");
+                    if (hasValueWithNoItems && !dependencyValues.missing) {
+                        unnormalizedValue = dependencyValues.isNumericOperator
+                            ? me.fromAst(dependencyValues.numericOperator([]))
+                            : dependencyValues.mathOperator([]);
+                    }
                     return {
-                        setValue: { unnormalizedValue: me.fromAst("\uff3f") },
+                        setValue: { unnormalizedValue },
+                        ...(written || countsMissingOperands
+                            ? {}
+                            : {
+                                  sendDiagnostics: [
+                                      codedDiagnostic({
+                                          type: "warning",
+                                          code: "doenet-w0268",
+                                          args: { component: componentType },
+                                      }),
+                                  ],
+                              }),
                     };
                 }
 
@@ -293,8 +348,8 @@ export default class MathOperator extends MathComponent {
                 const children = dependencyValues.mathNumberChildren;
 
                 // A numeric operator computes a number, which can't hold a
-                // blank, so a missing number operand makes it missing (D40,
-                // VAL-5, #2460): `<sum>` or `<mean>` of `<numberList>1
+                // blank, so a missing number operand makes it missing (VALUES-2.3,
+                // VALUES-1.2, #2460): `<sum>` or `<mean>` of `<numberList>1
                 // $nothing 3</numberList>` is `＿`, not `NaN`, while every
                 // other operand is a number too. An operator forced symbolic,
                 // or one with a symbolic operand, holds the blank (`<sum>$nothing
@@ -335,7 +390,7 @@ export default class MathOperator extends MathComponent {
                 }
 
                 // A `NaN` caused by a missing or blank operand is missing
-                // (D40, #2460): `<median><math>＿</math></median>`. A `NaN`
+                // (VALUES-2.3, #2460): `<median><math>＿</math></median>`. A `NaN`
                 // from present operands (`<median>1 2 x</median>`) stays. An
                 // operator of one input does the same
                 // (`MathBaseOperatorOneInput`).

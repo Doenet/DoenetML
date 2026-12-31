@@ -45,13 +45,9 @@ line-equation-invalid-format = { $variable1 } ды { $variable2 } полавто
 
 ray-overprescribed-through = Лучось through, endpoint ды direction пачк максозь. Максозь through а ловови.
 
-ray-dimension-mismatch = лучсонть numDimensions а вейсэнди.
-
 ## `<vector>`
 
 vector-overprescribed-head = Векторось head, tail ды displacement пачк максозь. Максозь head а ловови.
-
-vector-dimension-mismatch = векторсонть numDimensions а вейсэнди.
 
 ## Attracting and constraining
 
@@ -483,6 +479,10 @@ composite-circular-dependency =
 reference-no-referent = Сюлмавксонтень объект эзь муеве: `{ $reference }`
 
 reference-multiple-referents = Сюлмавксонтень ламо объект муезь: `{ $reference }`
+
+reference-names-nothing = Сюлмавксонтень объект эзь муеве: `{ $reference }`
+
+reference-names-several = Сюлмавксонтень ламо объект муезь: `{ $reference }`
 
 ## Children that do not match
 

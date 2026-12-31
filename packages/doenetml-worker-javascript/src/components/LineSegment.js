@@ -9,7 +9,10 @@ import {
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
-import { returnGraphControlOrderAttribute } from "../utils/graphical";
+import {
+    allFinite,
+    returnGraphControlOrderAttribute,
+} from "../utils/graphical";
 import { returnLineFamilyLabelPositionAttribute } from "../utils/graphicalLabels";
 import { returnStickyGroupDefinitions } from "../utils/constraints";
 import { codedDiagnostic } from "../utils/diagnostics";
@@ -24,6 +27,7 @@ import {
     mergePointCoords,
 } from "../utils/lineSegment";
 import { evaluateToNumber, isNumericConstant } from "../utils/math";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class LineSegment extends GraphicalComponent {
     static missingWhenEntriesMissing = ["endpoints"];
@@ -938,7 +942,11 @@ export default class LineSegment extends GraphicalComponent {
                 // update each desired endpoint from attr or essential independently.
                 if (!globalDependencyValues?.basedOnSlopeOrMidpoint) {
                     let instructions = [];
-                    for (let arrayKey in desiredStateVariableValues.unconstrainedEndpoints) {
+                    // the first coordinate (of the first point) lands last, and wins
+                    // when two reach one value (INTERACTION-2.4)
+                    for (let arrayKey of arrayKeysInFirstWriteOrder(
+                        desiredStateVariableValues.unconstrainedEndpoints,
+                    )) {
                         let [pointInd, dim] = arrayKey.split(",");
                         let varEnding =
                             Number(pointInd) + 1 + "_" + (Number(dim) + 1);
@@ -1532,7 +1540,11 @@ export default class LineSegment extends GraphicalComponent {
                     // for non-constrained case, we just move the unconstrained endpoints
                     // according to how the endpoints were moved
 
-                    for (let arrayKey in desiredStateVariableValues.endpoints) {
+                    // the first coordinate (of the first point) lands last, and wins
+                    // when two reach one value (INTERACTION-2.4)
+                    for (let arrayKey of arrayKeysInFirstWriteOrder(
+                        desiredStateVariableValues.endpoints,
+                    )) {
                         instructions.push({
                             setDependency:
                                 dependencyNamesByKey[arrayKey]
@@ -2318,6 +2330,10 @@ export default class LineSegment extends GraphicalComponent {
             if (!(await this.stateValues.draggable)) {
                 return;
             }
+            // one with a point that isn't a number doesn't move (`allFinite`)
+            if (!allFinite(await this.stateValues.numericalEndpoints)) {
+                return;
+            }
         }
 
         const numDimensions = await this.stateValues.numDimensions;
@@ -2489,6 +2505,9 @@ export default class LineSegment extends GraphicalComponent {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate,
+                    // a follow-up whose writes disagree can't make the move rigid,
+                    // so the object keeps what the drag's writes gave (#2781 decision 5)
+                    cancelIfWritesDisagree: true,
                 });
             }
         }

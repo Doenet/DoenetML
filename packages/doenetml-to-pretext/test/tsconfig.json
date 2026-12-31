@@ -6,5 +6,8 @@
         "../src/**/*.tsx",
         "./**/*.ts",
         "react-to-xast.test.tsx"
-    ]
+    ],
+    // The test bundles' vite configs are build files, which read the
+    // repository's shared plugins (`scripts/`), outside this project.
+    "exclude": ["./utils/vite.*.config.ts"]
 }

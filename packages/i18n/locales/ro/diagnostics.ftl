@@ -48,13 +48,9 @@ line-equation-invalid-format = Format nevalid pentru ecuația dreptei în variab
 
 ray-overprescribed-through = Semidreapta este prescrisă prin through, endpoint și direction.  Se ignoră through specificat.
 
-ray-dimension-mismatch = Nepotrivire numDimensions în semidreaptă.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vectorul este prescris prin head, tail și displacement.  Se ignoră head specificat.
-
-vector-dimension-mismatch = Nepotrivire numDimensions în vector.
 
 ## Attracting and constraining
 
@@ -500,6 +496,10 @@ composite-circular-dependency =
 reference-no-referent = Nu s-a găsit niciun referent pentru referința: `{ $reference }`
 
 reference-multiple-referents = S-au găsit mai mulți referenți pentru referința: `{ $reference }`
+
+reference-names-nothing = Nu s-a găsit niciun referent pentru referința: `{ $reference }`
+
+reference-names-several = S-au găsit mai mulți referenți pentru referința: `{ $reference }`
 
 ## Children that do not match
 

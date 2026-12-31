@@ -72,6 +72,43 @@ export function formatComponentSize(value: ComponentSizeValue): string {
 }
 
 /**
+ * What a reader is shown for an attribute's or a property's type that names
+ * a typed list class: a plain description, `list of points`, as authors write
+ * every list `<list>` (the typed list tags, `<pointList>` and the rest, are
+ * deprecated, read as `<list type="point">`). The schema keeps the class's
+ * name as the `type`, which the editor reads as a component type; this is
+ * only what the docs' attribute and property lists and the editor's help
+ * panel show for it.
+ */
+const TYPE_LABELS: Readonly<Record<string, string>> = {
+    mathList: "list of maths",
+    numberList: "list of numbers",
+    textList: "list of texts",
+    textListFromString: "list of texts",
+    booleanList: "list of booleans",
+    pointList: "list of points",
+    vectorList: "list of vectors",
+    intervalList: "list of intervals",
+    tupleList: "list of maths",
+};
+
+/**
+ * The label to show for `type`, an attribute's or a property's type in the
+ * schema: a description for a typed list (`list of points` for `pointList`),
+ * else `type` itself.
+ */
+export function typeLabel(type: string): string {
+    return Object.prototype.hasOwnProperty.call(TYPE_LABELS, type)
+        ? TYPE_LABELS[type]
+        : type;
+}
+
+/** Whether `typeLabel(type)` is a description rather than a tag name. */
+export function typeLabelIsDescription(type: string): boolean {
+    return Object.prototype.hasOwnProperty.call(TYPE_LABELS, type);
+}
+
+/**
  * Per-dimension entry shape emitted by `get-schema.ts:singlePropFromDescription`
  * for each slot of an array property — the public mirror of the generator's
  * local `ArrayElementDescription`. `type` is optional for the same reason as

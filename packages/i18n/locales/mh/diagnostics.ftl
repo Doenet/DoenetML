@@ -132,13 +132,9 @@ line-equation-invalid-format = Wāween equation in laain ilo variable { $variabl
 
 ray-overprescribed-through = Em̧ōj kwaļo̧k reey eo kōn through, endpoint, im direction. Ejjab kōjerbal through eo em̧ōj kwaļo̧ke.
 
-ray-dimension-mismatch = Ejjab errā numDimensions ilo reey eo.
-
 ## `<vector>`
 
 vector-overprescribed-head = Em̧ōj kwaļo̧k pektōr eo kōn head, tail, im displacement. Ejjab kōjerbal head eo em̧ōj kwaļo̧ke.
-
-vector-dimension-mismatch = Ejjab errā numDimensions ilo pektōr eo.
 
 ## Attracting and constraining
 
@@ -562,6 +558,10 @@ composite-circular-dependency =
 reference-no-referent = Ejjeļo̧k men em̧ōj loe n̄an reference eo: `{ $reference }`
 
 reference-multiple-referents = Elōn̄ men em̧ōj loi n̄an reference eo: `{ $reference }`
+
+reference-names-nothing = Ejjeļo̧k men em̧ōj loe n̄an reference eo: `{ $reference }`
+
+reference-names-several = Elōn̄ men em̧ōj loi n̄an reference eo: `{ $reference }`
 
 ## Children that do not match
 

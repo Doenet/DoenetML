@@ -68,13 +68,9 @@ line-equation-invalid-format = Di fahmat fi di ikwayshan a di lain eena verabl {
 
 ray-overprescribed-through = Di ray get se wid through, endpoint ahn direction.  Wi pas oava di through weh yu se.
 
-ray-dimension-mismatch = Di numDimensions noh mach eena di ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Di vekta get se wid head, tail ahn displacement.  Wi pas oava di head weh yu se.
-
-vector-dimension-mismatch = Di numDimensions noh mach eena di vekta.
 
 ## Attracting and constraining
 
@@ -493,6 +489,10 @@ composite-circular-dependency =
 reference-no-referent = Wi noh fain notn weh dis refrans di poin tu: `{ $reference }`
 
 reference-multiple-referents = Wi fain moa dan wan ting weh dis refrans di poin tu: `{ $reference }`
+
+reference-names-nothing = Wi noh fain notn weh dis refrans di poin tu: `{ $reference }`
+
+reference-names-several = Wi fain moa dan wan ting weh dis refrans di poin tu: `{ $reference }`
 
 ## Children that do not match
 

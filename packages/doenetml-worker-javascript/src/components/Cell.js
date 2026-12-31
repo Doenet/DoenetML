@@ -17,6 +17,8 @@ import {
 
 export default class Cell extends BaseComponent {
     static componentType = "cell";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "A single cell within a tabular layout or spreadsheet",
@@ -52,7 +54,7 @@ export default class Cell extends BaseComponent {
             forRenderer: true,
             description: "Number of columns this cell spans.",
         };
-        attributes.halign = {
+        attributes.hAlign = {
             createComponentOfType: "text",
             toLowerCase: true,
             validValues: returnHalignValidValues(),
@@ -99,7 +101,7 @@ export default class Cell extends BaseComponent {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
         // Which column of a `<tabular>` this cell sits in, zero-based, so that
-        // it can find the `<col>` that applies to it. The row does the
+        // it can find the `<column>` that applies to it. The row does the
         // counting, because a preceding cell with `colSpan="2"` pushes this
         // one along by two columns and only the row sees the cells in order.
         //
@@ -137,7 +139,7 @@ export default class Cell extends BaseComponent {
             },
         };
 
-        stateVariableDefinitions.halign = {
+        stateVariableDefinitions.hAlign = {
             description:
                 "Horizontal alignment of the cell's content (start, center, end, or justify).",
             public: true,
@@ -148,14 +150,14 @@ export default class Cell extends BaseComponent {
             hasEssential: true,
             defaultValue: "start",
             // PreTeXt resolves a cell's alignment in the order cell, row,
-            // col, tabular, and so does this chain. The row contributes
-            // `authoredHalign` rather than `halign`, because `halign` has
+            // column, tabular, and so does this chain. The row contributes
+            // `authoredHalign` rather than `hAlign`, because `hAlign` has
             // already inherited the tabular's value and would otherwise hide
-            // the `<col>` behind a `<tabular halign>` the author set.
+            // the `<column>` behind a `<tabular hAlign>` the author set.
             returnDependencies: () => ({
                 halignAttr: {
                     dependencyType: "attributeComponent",
-                    attributeName: "halign",
+                    attributeName: "hAlign",
                     variableNames: ["value"],
                 },
                 parentAuthoredHalign: {
@@ -175,23 +177,23 @@ export default class Cell extends BaseComponent {
                 tabularHalign: {
                     dependencyType: "ancestor",
                     componentType: "tabular",
-                    variableNames: ["halign"],
+                    variableNames: ["hAlign"],
                 },
             }),
             definition({ dependencyValues, usedDefault }) {
                 if (dependencyValues.halignAttr !== null) {
-                    const halign = readVocabularyValue(
+                    const hAlign = readVocabularyValue(
                         dependencyValues.halignAttr.stateValues.value,
                         HALIGN_VALUES,
                         "start",
                     );
-                    return { setValue: { halign } };
+                    return { setValue: { hAlign } };
                 }
 
                 if (dependencyValues.parentAuthoredHalign) {
                     return {
                         setValue: {
-                            halign: dependencyValues.parentAuthoredHalign,
+                            hAlign: dependencyValues.parentAuthoredHalign,
                         },
                     };
                 }
@@ -200,11 +202,11 @@ export default class Cell extends BaseComponent {
                 // first column it covers, the one its content starts in.
                 const columnHalign = columnSettingForCell({
                     dependencyValues,
-                    setting: "halign",
+                    setting: "hAlign",
                     columnIndex: dependencyValues.columnIndex,
                 });
                 if (columnHalign) {
-                    return { setValue: { halign: columnHalign } };
+                    return { setValue: { hAlign: columnHalign } };
                 }
 
                 if (
@@ -213,13 +215,13 @@ export default class Cell extends BaseComponent {
                 ) {
                     return {
                         setValue: {
-                            halign: dependencyValues.tabularHalign.stateValues
-                                .halign,
+                            hAlign: dependencyValues.tabularHalign.stateValues
+                                .hAlign,
                         },
                     };
                 }
 
-                return { useEssentialOrDefaultValue: { halign: true } };
+                return { useEssentialOrDefaultValue: { hAlign: true } };
             },
         };
 
@@ -295,7 +297,7 @@ export default class Cell extends BaseComponent {
             hasEssential: true,
             defaultValue: "none",
             // A `<row>` has no trailing-edge border of its own, so the chain
-            // is cell, col, tabular. Inheriting the column's border down into
+            // is cell, column, tabular. Inheriting the column's border down into
             // the cells — rather than drawing it once on the `<colgroup>` —
             // is what lets a single `<cell endBorder="none">` punch a hole in
             // the column's rule, the way PreTeXt's "lower level wins" reading
@@ -620,10 +622,9 @@ export default class Cell extends BaseComponent {
 }
 
 /**
- * The value the `<col>` at `columnIndex` contributes for `setting`, or `null`
- * when there is no column to consult (the cell is outside a `<row>`, or its
- * column is past the end of the `<col>` list) or the column left that
- * attribute off.
+ * The value the `<column>` at `columnIndex` contributes for `setting`, or
+ * `null` when there is no column to consult (the cell is outside a `<row>`, or
+ * no `<column>` lands at its column) or the column left that attribute off.
  *
  * Expects `tabularColumnAttributes` among `dependencyValues`.
  */
@@ -640,7 +641,7 @@ function columnSettingForCell({ dependencyValues, setting, columnIndex }) {
 /**
  * The last column a cell covers: its own column plus one less than its
  * `colSpan`. A cell's trailing edge sits at the right of the *last* column it
- * spans, so that is the `<col>` whose `endBorder` belongs there; the rules of
+ * spans, so that is the `<column>` whose `endBorder` belongs there; the rules of
  * the columns it swallows fall inside the cell, where neither a browser nor
  * PreTeXt draws them. A `colSpan` that is not a whole number greater than one
  * spans a single column, matching what HTML does with the same value, and a

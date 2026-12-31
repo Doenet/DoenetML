@@ -74,13 +74,9 @@ line-equation-invalid-format = { $variable1 } ಬೊಕ್ಕ { $variable2 } ಚ
 
 ray-overprescribed-through = ಕಿರಣ through, endpoint ಬೊಕ್ಕ direction ಮೂಜಿಲಾ ಮುಖಾಂತರ ಗೊತ್ತು ಮಲ್ತ್‌ದ್ಂಡ್.  ಕೊರ್ತಿನ through ಪರಿಗಣನೆ ಆಪುಜಿ.
 
-ray-dimension-mismatch = ಕಿರಣೊಡು numDimensions ಸರಿ ಬರ್ಪುಜಿ.
-
 ## `<vector>`
 
 vector-overprescribed-head = ಸದಿಶ head, tail ಬೊಕ್ಕ displacement ಮೂಜಿಲಾ ಮುಖಾಂತರ ಗೊತ್ತು ಮಲ್ತ್‌ದ್ಂಡ್.  ಕೊರ್ತಿನ head ಪರಿಗಣನೆ ಆಪುಜಿ.
-
-vector-dimension-mismatch = ಸದಿಶೊಡು numDimensions ಸರಿ ಬರ್ಪುಜಿ.
 
 ## Attracting and constraining
 
@@ -520,6 +516,10 @@ composite-circular-dependency =
 reference-no-referent = ಉಲ್ಲೇಖೊಗು ಒವ್ವೇ ಗುರಿ ತಿಕ್ಕುಜಿ: `{ $reference }`
 
 reference-multiple-referents = ಉಲ್ಲೇಖೊಗು ಒಂಜಿಡ್ದ್ ಜಾಸ್ತಿ ಗುರಿ ತಿಕ್ಕ್‌ಂಡ್: `{ $reference }`
+
+reference-names-nothing = ಉಲ್ಲೇಖೊಗು ಒವ್ವೇ ಗುರಿ ತಿಕ್ಕುಜಿ: `{ $reference }`
+
+reference-names-several = ಉಲ್ಲೇಖೊಗು ಒಂಜಿಡ್ದ್ ಜಾಸ್ತಿ ಗುರಿ ತಿಕ್ಕ್‌ಂಡ್: `{ $reference }`
 
 ## Children that do not match
 

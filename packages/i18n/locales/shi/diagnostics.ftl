@@ -50,13 +50,9 @@ line-equation-invalid-format = ⴰⵎⴰⵙⴰⵍ ⴰⵔⴰⵎⵖⵜⵓ ⵏ ⵜ�
 
 ray-overprescribed-through = ⴰⵣⵔⴰⵔ ⵢⵜⵜⵓⵙⴱⴷⴷⴰ ⵙ through, endpoint ⴷ direction.  through ⵢⵜⵜⵓⵣⴳⴰⵍ.
 
-ray-dimension-mismatch = numDimensions ⵓⵔ ⵜⵎⵙⴰⵙⴰ ⴳ ⵓⵣⵔⴰⵔ.
-
 ## `<vector>`
 
 vector-overprescribed-head = ⴰⴼⵉⴽⵜⵓⵔ ⵢⵜⵜⵓⵙⴱⴷⴷⴰ ⵙ head, tail ⴷ displacement.  head ⵢⵜⵜⵓⵣⴳⴰⵍ.
-
-vector-dimension-mismatch = numDimensions ⵓⵔ ⵜⵎⵙⴰⵙⴰ ⴳ ⵓⴼⵉⴽⵜⵓⵔ.
 
 ## Attracting and constraining
 
@@ -190,6 +186,34 @@ function-domain-insufficient-dimensions =
     }
 
 function-domain-invalid-format = ⴰⵎⴰⵙⴰⵍ ⴰⵔⴰⵎⵖⵜⵓ ⵏ ⵜⵖⵓⵍⵜ ⵏ ⵜⵡⵓⵔⵉ.
+
+# A function given another number of arguments than it takes. Built from
+# this catalog's own phrases (ⵓⵔ ⵉⵎⵙⴰⵙⴰ, "does not match"; ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ … ⵏ
+# ⵢⵉⵏⴽⵛⴰⵎⵏ, "the function has … inputs"; ⵏⵖ, "or"), the inputs counted
+# behind ⵏ as in `function-domain-insufficient-dimensions`. It says the count
+# the function takes and, for a tuple, the call that gives its entries
+# separately ($separate) or as a list ($list); $given is not used here.
+function-argument-count =
+    { $form ->
+        [call] `{ $reference }` ⵓⵔ ⵉⵎⵙⴰⵙⴰ: { $count ->
+            [0] ⵜⴰⵡⵓⵔⵉ ⵓⵔ ⴷⴰⵔⵙ ⴰⵏⴽⵛⵓⵎ.
+            [one] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵓⵏⴽⵛⵓⵎ.
+            [few] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⵏⴽⵛⴰⵎⵏ.
+           *[other] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⵏⴽⵛⴰⵎⵏ.
+        } { $kind ->
+            [tuple] { $list ->
+                [none] `{ $separate }`
+               *[other] `{ $separate }` ⵏⵖ `{ $list }`
+            }
+           *[other] {""}
+        }
+       *[tag] `<evaluate>` ⵓⵔ ⵉⵎⵙⴰⵙⴰ: { $count ->
+            [0] ⵜⴰⵡⵓⵔⵉ ⵓⵔ ⴷⴰⵔⵙ ⴰⵏⴽⵛⵓⵎ.
+            [one] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵓⵏⴽⵛⵓⵎ.
+            [few] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⵏⴽⵛⴰⵎⵏ.
+           *[other] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⵏⴽⵛⴰⵎⵏ.
+        }
+    }
 
 function-ignoring-non-numerical =
     { $type ->
@@ -531,6 +555,10 @@ composite-circular-dependency =
 reference-no-referent = ⵓⵔ ⵢⵜⵜⵓⴼ ⵢⴰⵜ ⵉ ⵜⵎⵖⵕⵉⵜ: `{ $reference }`
 
 reference-multiple-referents = ⵜⵜⵓⴼⵏ ⴰⵟⵟⴰⵙ ⵏ ⵜⵖⴰⵡⵙⵉⵡⵉⵏ ⵉ ⵜⵎⵖⵕⵉⵜ: `{ $reference }`
+
+reference-names-nothing = ⵓⵔ ⵢⵜⵜⵓⴼ ⵢⴰⵜ ⵉ ⵜⵎⵖⵕⵉⵜ: `{ $reference }`
+
+reference-names-several = ⵜⵜⵓⴼⵏ ⴰⵟⵟⴰⵙ ⵏ ⵜⵖⴰⵡⵙⵉⵡⵉⵏ ⵉ ⵜⵎⵖⵕⵉⵜ: `{ $reference }`
 
 ## Children that do not match
 

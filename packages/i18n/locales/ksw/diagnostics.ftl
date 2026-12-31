@@ -88,13 +88,9 @@ line-equation-invalid-format = variable { $variable1 } ဒီး { $variable2 } 
 
 ray-overprescribed-through = ray န့ၣ် through, endpoint ဒီး direction သၢခါလိာ် ပာ်ပနီၣ်ဝဲ လီၤ။ through လၢပာ်ပနီၣ်ဝဲန့ၣ် တစူးကါဘၣ်။
 
-ray-dimension-mismatch = ray အပူၤ numDimensions တဘၣ်လိာ်ဘၣ်။
-
 ## `<vector>`
 
 vector-overprescribed-head = vector န့ၣ် head, tail ဒီး displacement သၢခါလိာ် ပာ်ပနီၣ်ဝဲ လီၤ။ head လၢပာ်ပနီၣ်ဝဲန့ၣ် တစူးကါဘၣ်။
-
-vector-dimension-mismatch = vector အပူၤ numDimensions တဘၣ်လိာ်ဘၣ်။
 
 ## Attracting and constraining
 
@@ -528,6 +524,10 @@ composite-circular-dependency =
 reference-no-referent = reference အဂီၢ် တၢ်လၢအဘၣ်ထွဲ တထံၣ်ဘၣ်: `{ $reference }`
 
 reference-multiple-referents = reference အဂီၢ် တၢ်လၢအဘၣ်ထွဲ အါခါ ထံၣ်န့ၢ်ဝဲ: `{ $reference }`
+
+reference-names-nothing = reference အဂီၢ် တၢ်လၢအဘၣ်ထွဲ တထံၣ်ဘၣ်: `{ $reference }`
+
+reference-names-several = reference အဂီၢ် တၢ်လၢအဘၣ်ထွဲ အါခါ ထံၣ်န့ၢ်ဝဲ: `{ $reference }`
 
 ## Children that do not match
 

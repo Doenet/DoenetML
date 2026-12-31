@@ -16,6 +16,12 @@ It accepts everything [`<sort>{:dn}`](sort) accepts and orders values identicall
 including `sortByProp` for sorting components by one of their properties. The
 difference is only in what it reports.
 
+Like a `<sort>{:dn}`, it sorts items of one type: a `<number>{:dn}` beside a
+`<text>{:dn}` with no `type` written, or a `<group>{:dn}` holding several components, is
+an error, shown in place of the indices, and so are objects other than points and vectors, or content,
+without `sortByProp` (see [`<sort>{:dn}`](sort#example-items-of-one-type-and-lists-sorted-together)).
+A `type` written converts a value of another type, as on a `<sort>{:dn}`.
+
 Its value comes from being combined with indexing: `$other[$perm[1]]{:dn}` reads one
 list in the order determined by another.
 
@@ -27,12 +33,18 @@ list in the order determined by another.
 
 
 ```doenet-editor-horiz
-<numberList name="nl">30 10 20</numberList>
+<list type="number" name="nl">30 10 20</list>
 
 <p>Values: $nl</p>
 <p>Sorted: <sort>$nl</sort></p>
 <p>Indices in sorted order: <sortIndices>$nl</sortIndices></p>
 ```
+
+```yaml expect
+expect:
+    shows: "30, 10, 20 Values: 30, 10, 20 Sorted: 10, 20, 30 Indices in sorted order: 2, 3, 1"
+```
+
 
 
 
@@ -48,8 +60,8 @@ with 2.
 
 ```doenet-editor-horiz
 <setup>
-  <textList name="names">Ann Bob Cal Dee</textList>
-  <numberList name="scores">72 91 65 88</numberList>
+  <list type="text" name="names">Ann Bob Cal Dee</list>
+  <list type="number" name="scores">72 91 65 88</list>
 </setup>
 
 <sortIndices name="perm">$scores</sortIndices>
@@ -59,6 +71,12 @@ with 2.
 <p>Names in increasing order of score:
    $names[$perm[1]], $names[$perm[2]], $names[$perm[3]], $names[$perm[4]]</p>
 ```
+
+```yaml expect
+expect:
+    shows: "3, 1, 4, 2 Names: Ann, Bob, Cal, Dee Scores: 72, 91, 65, 88 Names in increasing order of score: Cal, Ann, Dee, Bob"
+```
+
 
 
 
@@ -82,6 +100,12 @@ because `<sort>{:dn}` returns the values it sorted and discards where they came 
 <p>Order by <m>x</m>-coordinate:
    <sortIndices sortByProp="x">$A $B $C</sortIndices></p>
 ```
+
+```yaml expect
+expect:
+    shows: "Order by x-coordinate: 2, 1, 3"
+```
+
 
 
 

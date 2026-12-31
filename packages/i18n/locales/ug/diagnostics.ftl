@@ -51,13 +51,9 @@ line-equation-invalid-format = { $variable1 } ۋە { $variable2 } ئۆزگەرگ
 
 ray-overprescribed-through = نۇر through، endpoint ۋە direction بىلەن بەلگىلەنگەن. بەلگىلەنگەن through غا پەرۋا قىلىنمايدۇ.
 
-ray-dimension-mismatch = نۇردا numDimensions ماس كەلمىدى.
-
 ## `<vector>`
 
 vector-overprescribed-head = ۋېكتور head، tail ۋە displacement بىلەن بەلگىلەنگەن. بەلگىلەنگەن head غا پەرۋا قىلىنمايدۇ.
-
-vector-dimension-mismatch = ۋېكتوردا numDimensions ماس كەلمىدى.
 
 ## Attracting and constraining
 
@@ -472,6 +468,10 @@ composite-circular-dependency =
 reference-no-referent = نەقىل ئۈچۈن كۆرسىتىلگۈچى تېپىلمىدى: `{ $reference }`
 
 reference-multiple-referents = نەقىل ئۈچۈن بىردىن ئارتۇق كۆرسىتىلگۈچى تېپىلدى: `{ $reference }`
+
+reference-names-nothing = نەقىل ئۈچۈن كۆرسىتىلگۈچى تېپىلمىدى: `{ $reference }`
+
+reference-names-several = نەقىل ئۈچۈن بىردىن ئارتۇق كۆرسىتىلگۈچى تېپىلدى: `{ $reference }`
 
 ## Children that do not match
 

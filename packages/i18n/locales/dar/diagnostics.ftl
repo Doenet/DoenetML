@@ -62,13 +62,9 @@ line-equation-invalid-format = { $variable1 } ва { $variable2 } дарсдир
 
 ray-overprescribed-through = Луч through, endpoint ва direction сарили гибси саби. Гибси through пикрилизи хӀебуцу.
 
-ray-dimension-mismatch = лучлизиб numDimensions цугхӀебикур.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор head, tail ва displacement сарили гибси саби. Гибси head пикрилизи хӀебуцу.
-
-vector-dimension-mismatch = векторлизиб numDimensions цугхӀебикур.
 
 ## Attracting and constraining
 
@@ -522,6 +518,10 @@ composite-circular-dependency =
 reference-no-referent = ХӀерсилис мурад хӀебаргиб: `{ $reference }`
 
 reference-multiple-referents = ХӀерсилис дахъал мурадуни даргиб: `{ $reference }`
+
+reference-names-nothing = ХӀерсилис мурад хӀебаргиб: `{ $reference }`
+
+reference-names-several = ХӀерсилис дахъал мурадуни даргиб: `{ $reference }`
 
 ## Children that do not match
 

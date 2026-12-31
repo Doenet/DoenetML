@@ -27,6 +27,10 @@ export default class Textinput extends Input {
         defineSubmitAnswerExternalAction(this);
     }
     static componentType = "textInput";
+    // An edit not yet entered (`immediateValue`) is committed when the input
+    // is made, or shown again, unless it is the input the reader is editing
+    // (`Core.commitUnenteredEdits`, SAVING-2.4).
+    static holdsUnenteredEdit = true;
 
     static componentDocs = {
         summary: "An interactive text input",
@@ -70,6 +74,9 @@ export default class Textinput extends Input {
             // context-sensitive help alike.
             description:
                 "Display width of the input. Defaults to 100% when expanded, and to 100px otherwise.",
+            // a one-line input's line closes around it: a share of it is
+            // nothing (`doenet-w0269`)
+            percentageReadOnlyWhen: { attribute: "expanded", values: ["true"] },
         };
         attributes.height = {
             description:
@@ -77,6 +84,13 @@ export default class Textinput extends Input {
             createComponentOfType: "componentSize",
             createStateVariable: "height",
             defaultValue: { size: 120, isAbsolute: true },
+            // an expanded input grows to fit what it holds: a share of its
+            // page is nothing (`doenet-w0269`); a one-line input ignores its
+            // height anyway
+            percentageReadOnlyWhen: {
+                attribute: "expanded",
+                values: ["false"],
+            },
             forRenderer: true,
             public: true,
         };
@@ -171,7 +185,13 @@ export default class Textinput extends Input {
                 },
             }),
             definition({ dependencyValues }) {
-                if (dependencyValues.widthAttr) {
+                // a size it can't read is `null`, and is read as if the
+                // attribute weren't written (`ComponentSize.js`)
+                if (
+                    dependencyValues.widthAttr &&
+                    dependencyValues.widthAttr.stateValues.componentSize !==
+                        null
+                ) {
                     return {
                         setValue: {
                             width: dependencyValues.widthAttr.stateValues
@@ -200,7 +220,11 @@ export default class Textinput extends Input {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
-                if (dependencyValues.widthAttr) {
+                if (
+                    dependencyValues.widthAttr &&
+                    dependencyValues.widthAttr.stateValues.componentSize !==
+                        null
+                ) {
                     return {
                         success: true,
                         instructions: [
@@ -287,6 +311,14 @@ export default class Textinput extends Input {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
+                // A text input holds text. A value of another type, such as
+                // the math an `<updateValue>` without `type="text"` sends,
+                // is refused rather than stored, where reading it as text
+                // would throw (DIAGNOSTICS-2.5, #2607).
+                if (typeof desiredStateVariableValues.value !== "string") {
+                    return { success: false };
+                }
+
                 let instructions = [
                     {
                         setDependency: "valueChanged",

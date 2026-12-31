@@ -49,13 +49,9 @@ line-equation-invalid-format = Nieprawidłowy format równania prostej dla zmien
 
 ray-overprescribed-through = Półprosta jest określona jednocześnie przez through, endpoint i direction. Podane through zostaje zignorowane.
 
-ray-dimension-mismatch = Niezgodne numDimensions w półprostej.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektor jest określony jednocześnie przez head, tail i displacement. Podane head zostaje zignorowane.
-
-vector-dimension-mismatch = Niezgodne numDimensions w wektorze.
 
 ## Attracting and constraining
 
@@ -527,6 +523,10 @@ composite-circular-dependency =
 reference-no-referent = Nie znaleziono obiektu dla odwołania: `{ $reference }`
 
 reference-multiple-referents = Znaleziono wiele obiektów dla odwołania: `{ $reference }`
+
+reference-names-nothing = Nie znaleziono obiektu dla odwołania: `{ $reference }`
+
+reference-names-several = Znaleziono wiele obiektów dla odwołania: `{ $reference }`
 
 ## Children that do not match
 

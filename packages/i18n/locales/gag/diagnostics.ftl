@@ -74,13 +74,9 @@ line-equation-invalid-format = { $variable1 } hem { $variable2 } diișkennerinn�
 
 ray-overprescribed-through = Ișın aynı vakıtta through, endpoint hem direction ile belli edilmiș. Belli edilän through hesaba alınmêêr.
 
-ray-dimension-mismatch = Ișında numDimensions uyușmêêr.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor aynı vakıtta head, tail hem displacement ile belli edilmiș. Belli edilän head hesaba alınmêêr.
-
-vector-dimension-mismatch = Vektorda numDimensions uyușmêêr.
 
 ## Attracting and constraining
 
@@ -499,6 +495,10 @@ composite-circular-dependency =
 reference-no-referent = Referens için hedef bulunmadı: `{ $reference }`
 
 reference-multiple-referents = Referens için birdän çok hedef bulundu: `{ $reference }`
+
+reference-names-nothing = Referens için hedef bulunmadı: `{ $reference }`
+
+reference-names-several = Referens için birdän çok hedef bulundu: `{ $reference }`
 
 ## Children that do not match
 

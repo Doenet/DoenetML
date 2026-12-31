@@ -1675,9 +1675,12 @@ describe("TextInput tag tests @group1", async () => {
         ).eq("Hello \\(\\frac{a}{b}\\)");
     });
 
-    it("characters, words, and list items", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "characters, words, and list items",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p><textInput name="ti" /></p>
 
     <p name="p2">Number of characters is $ti.numCharacters.</p>
@@ -1688,110 +1691,113 @@ describe("TextInput tag tests @group1", async () => {
     <p name="p7">List: $ti.list.</p>
     <p name="p8">Text list from list: <textList name="tl">$ti.list</textList>.</p>
      `,
-        });
+            });
 
-        async function check_items(string: string) {
-            //@ts-ignore
-            const itr = new Intl.Segmenter("en", {
-                granularity: "grapheme",
-            }).segment(string);
+            async function check_items(string: string) {
+                //@ts-ignore
+                const itr = new Intl.Segmenter("en", {
+                    granularity: "grapheme",
+                }).segment(string);
 
-            const characters = Array.from(itr, ({ segment }) => segment);
-            const numCharacters = characters.length;
+                const characters = Array.from(itr, ({ segment }) => segment);
+                const numCharacters = characters.length;
 
-            const words = string.trim().split(/\s+/);
-            const numWords = words.length;
+                const words = string.trim().split(/\s+/);
+                const numWords = words.length;
 
-            const list = string
-                .trim()
-                .split(",")
-                .map((s) => s.trim());
-            const numListItems = list.length;
+                const list = string
+                    .trim()
+                    .split(",")
+                    .map((s) => s.trim());
+                const numListItems = list.length;
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
-                    .text,
-            ).eq(`Number of characters is ${numCharacters}.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p3")].stateValues
-                    .text,
-            ).eq(`Characters: ${characters.map((v) => v.trim()).join(", ")}.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p4")].stateValues
-                    .text,
-            ).eq(`Number of words is ${numWords}.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p5")].stateValues
-                    .text,
-            ).eq(`Words: ${words.join(", ")}.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p6")].stateValues
-                    .text,
-            ).eq(`Number of list items is ${numListItems}.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p7")].stateValues
-                    .text,
-            ).eq(`List: ${list.join(", ")}.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p8")].stateValues
-                    .text,
-            ).eq(`Text list from list: ${list.join(", ")}.`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                        .text,
+                ).eq(`Number of characters is ${numCharacters}.`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p3")].stateValues
+                        .text,
+                ).eq(
+                    `Characters: ${characters.map((v) => v.trim()).join(", ")}.`,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p4")].stateValues
+                        .text,
+                ).eq(`Number of words is ${numWords}.`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p5")].stateValues
+                        .text,
+                ).eq(`Words: ${words.join(", ")}.`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p6")].stateValues
+                        .text,
+                ).eq(`Number of list items is ${numListItems}.`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p7")].stateValues
+                        .text,
+                ).eq(`List: ${list.join(", ")}.`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p8")].stateValues
+                        .text,
+                ).eq(`Text list from list: ${list.join(", ")}.`);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ti")].stateValues
-                    .numCharacters,
-            ).eq(numCharacters);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ti")].stateValues
-                    .characters,
-            ).eqls(characters);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ti")].stateValues
-                    .numWords,
-            ).eq(numWords);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ti")].stateValues
-                    .words,
-            ).eqls(words);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ti")].stateValues
-                    .numListItems,
-            ).eq(numListItems);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ti")].stateValues
-                    .list,
-            ).eqls(list);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("tl")].stateValues
-                    .texts,
-            ).eqls(list);
-        }
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ti")].stateValues
+                        .numCharacters,
+                ).eq(numCharacters);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ti")].stateValues
+                        .characters,
+                ).eqls(characters);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ti")].stateValues
+                        .numWords,
+                ).eq(numWords);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ti")].stateValues
+                        .words,
+                ).eqls(words);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ti")].stateValues
+                        .numListItems,
+                ).eq(numListItems);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ti")].stateValues
+                        .list,
+                ).eqls(list);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("tl")].stateValues
+                        .texts,
+                ).eqls(list);
+            }
 
-        let string = "";
-        await check_items(string);
+            let string = "";
+            await check_items(string);
 
-        string = "Rainbow room";
+            string = "Rainbow room";
 
-        await updateTextInputValue({
-            text: string,
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        await check_items(string);
+            await updateTextInputValue({
+                text: string,
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            await check_items(string);
 
-        string = "black cat,   green  goblin,great big   red dog";
-        await updateTextInputValue({
-            text: string,
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        await check_items(string);
-    });
+            string = "black cat,   green  goblin,great big   red dog";
+            await updateTextInputValue({
+                text: string,
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            await check_items(string);
+        },
+    );
 
     it("accessibility diagnostics if no short description or label", async () => {
         let { core } = await createTestCore({
@@ -1828,7 +1834,7 @@ describe("TextInput tag tests @group1", async () => {
         expect(diagnosticsByType.accessibility[1].position.end.line).eq(6);
     });
 
-    it("with description", async () => {
+    it("with description", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><textInput name="ti">

@@ -1,19 +1,29 @@
+import type { DastError } from "@doenet/parser";
+import { SourceNodesContext, recordSourceNode } from "../source-navigation";
 import React from "react";
-import { useAppSelector } from "../state/hooks";
-import { elementsArraySelector } from "../state/redux-slices/dast";
+import { useAppStore } from "../state/hooks";
+import { elementSubscriptions } from "../state/element-subscriptions";
+import {
+    elementsArraySelector,
+    flatDastSelector,
+} from "../state/redux-slices/dast";
+import { createPortal } from "react-dom";
 import { DastErrorComponent } from "./error";
+import { GraphErrorsContext } from "./doenet/_graph-errors";
 import { ComponentConstraint, getComponent } from "./get-component";
-import { VisibilitySensor } from "./visibility-sensor";
+import { RECORDS_VISIBILITY, VisibilitySensor } from "./visibility-sensor";
+import { RendererErrorBoundary } from "./renderer-error-boundary";
+import { RefusalNote } from "./refusal-note";
 import type {
     ElementRefAnnotation,
     FlatDastElementContent,
 } from "@doenet/doenetml-worker";
-import { AncestorChain, extendAncestorChain, generateHtmlId } from "./utils";
-import { renderModeSelector } from "../state/redux-slices/global";
 import {
-    PRETEXT_GRAPH_MODE_COMPONENTS,
-    PRETEXT_TEXT_MODE_COMPONENTS,
-} from "./renderers";
+    AncestorChain,
+    IdPrefixContext,
+    extendAncestorChain,
+    generateHtmlId,
+} from "./utils";
 
 const NO_ELEMENTS = Symbol("NO_ELEMENTS");
 
@@ -32,14 +42,53 @@ export const Element = React.memo(
         annotation?: ElementRefAnnotation;
         ancestors?: AncestorChain;
     }) => {
-        const value = useAppSelector((state) => {
-            const elementsArray = elementsArraySelector(state);
-            if (elementsArray.length === 0) {
-                return NO_ELEMENTS;
+        // Woken only when this element, or what it reads below, changed
+        // (`elementSubscriptions`), not on every update of the store.
+        const store = useAppStore();
+        const subscriptions = elementSubscriptions(store);
+        const subscribe = React.useCallback(
+            (wake: () => void) => subscriptions.subscribe(id, wake),
+            [subscriptions, id],
+        );
+        const version = React.useCallback(
+            () => subscriptions.version(id),
+            [subscriptions, id],
+        );
+        React.useSyncExternalStore(subscribe, version, version);
+        const state = store.getState();
+        const elementsArray = elementsArraySelector(state);
+        const value =
+            elementsArray.length === 0 ? NO_ELEMENTS : elementsArray[id];
+        // Where an error box's error was found, for its "Found on line N."
+        // line: the view sends the box its message only, and the
+        // document's diagnostics, which carry positions, name no element.
+        // Taken only when exactly one error has the box's message, so the
+        // line is never another error's.
+        const errorPosition = (() => {
+            const element = value as any;
+            if (element?.type !== "error" || element.position) {
+                return undefined;
             }
-            return elementsArray[id];
-        });
-        const renderMode = useAppSelector(renderModeSelector);
+            // The view sends the position of the diagnostic the box shows.
+            if (element.data?.position) {
+                return element.data.position;
+            }
+            // Else, by its message, when only one error diagnostic has it.
+            const found = (flatDastSelector(state).diagnostics ?? []).filter(
+                (d: any) => d.type === "error" && d.message === element.message,
+            );
+            return found.length === 1 ? (found[0] as any).position : undefined;
+        })();
+        const idPrefix = React.useContext(IdPrefixContext);
+        const sourceNodes = React.useContext(SourceNodesContext);
+        const graphErrors = React.useContext(GraphErrorsContext);
+        // An error in a graph is drawn after it, in a box the graph makes
+        // while it has one.
+        const isError = (value as any)?.type === "error";
+        const registerGraphError = graphErrors?.register;
+        React.useEffect(() => {
+            if (isError && registerGraphError) return registerGraphError();
+        }, [isError, registerGraphError]);
 
         if (value === NO_ELEMENTS) {
             // If there are no elements at all, we silently do nothing (we're probably waiting for
@@ -55,21 +104,52 @@ export const Element = React.memo(
         // XXX: Is this behavior still correct? Do we need to fix the types?
         // @ts-ignore
         if (value.type === "error") {
+            // A box the cells core made for a parser error keeps its
+            // children, which it shows after its message (its ADR 0096).
             // @ts-ignore
-            return <DastErrorComponent errorNode={value} />;
+            const kept: FlatDastElementContent[] | undefined = value.children;
+            const box = (
+                // @ts-ignore
+                <DastErrorComponent
+                    htmlId={(() => {
+                        const unprefixed = generateHtmlId(
+                            value as any,
+                            annotation,
+                            ancestors,
+                        );
+                        return unprefixed == null
+                            ? undefined
+                            : idPrefix + unprefixed;
+                    })()}
+                    // The flat DAST types a diagnostic's code as any string.
+                    errorNode={
+                        (errorPosition
+                            ? { ...value, position: errorPosition }
+                            : value) as DastError
+                    }
+                >
+                    {kept && kept.length > 0
+                        ? flatDastChildrenToReactChildren(
+                              kept,
+                              constraint,
+                              extendAncestorChain(
+                                  ancestors ?? "",
+                                  id,
+                                  annotation,
+                              ),
+                          )
+                        : null}
+                </DastErrorComponent>
+            );
+            // One written in a graph is drawn after the graph.
+            return graphErrors?.box ? createPortal(box, graphErrors.box) : box;
         }
 
         if (ancestors == null) {
             ancestors = "";
         }
 
-        const Component =
-            renderMode === "doenet"
-                ? getComponent(value, constraint)
-                : getComponent(value, constraint, {
-                      textMode: PRETEXT_TEXT_MODE_COMPONENTS,
-                      graphMode: PRETEXT_GRAPH_MODE_COMPONENTS,
-                  });
+        const Component = getComponent(value, constraint);
 
         // We should render the children and pass them into the component
         const children = Component.passthroughChildren
@@ -80,31 +160,49 @@ export const Element = React.memo(
               )
             : undefined;
 
-        const htmlId = generateHtmlId(value, annotation, ancestors);
+        const unprefixedId = generateHtmlId(value, annotation, ancestors);
+        const htmlId =
+            unprefixedId == null ? undefined : idPrefix + unprefixedId;
+        // For the editor's click-to-navigate (`source-navigation.ts`).
+        recordSourceNode(sourceNodes, htmlId, value);
 
-        if (Component.monitorVisibility) {
+        if (Component.monitorVisibility || RECORDS_VISIBILITY.has(value.name)) {
             return (
-                <VisibilitySensor
-                    component={Component.component}
-                    id={id}
-                    node={value}
-                    children={children}
-                    annotation={annotation}
-                    ancestors={ancestors}
-                    htmlId={htmlId}
-                />
+                <>
+                    <RendererErrorBoundary node={value}>
+                        <VisibilitySensor
+                            component={Component.component}
+                            id={id}
+                            node={value}
+                            children={children}
+                            annotation={annotation}
+                            ancestors={ancestors}
+                            htmlId={htmlId}
+                        />
+                    </RendererErrorBoundary>
+                    <RefusalNote id={id} />
+                </>
             );
         }
 
         // If we make it here, the component will handle the rendering of its own children.
+        // A renderer that throws is shown as an error box in its place;
+        // the rest of the page is still drawn.
+        // What the document refused of the reader's action here is told
+        // after it, for a moment (`RefusalNote`).
         return (
-            <Component.component
-                node={value}
-                children={children}
-                annotation={annotation}
-                ancestors={ancestors}
-                htmlId={htmlId}
-            />
+            <>
+                <RendererErrorBoundary node={value}>
+                    <Component.component
+                        node={value}
+                        children={children}
+                        annotation={annotation}
+                        ancestors={ancestors}
+                        htmlId={htmlId}
+                    />
+                </RendererErrorBoundary>
+                <RefusalNote id={id} />
+            </>
         );
     },
 );

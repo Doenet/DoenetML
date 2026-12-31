@@ -1,0 +1,29 @@
+/* A warning's box, the prototype's own: a change the core refused, the
+   document as it was (#3042). Inline, so that it can stand in a paragraph
+   in place of what it is about. An error's box is `DoenetViewer`'s, styled
+   inline in error.tsx. */
+:where(.doenet-document) .dast-error.dast-warning {
+    display: inline-block;
+    padding: 0.1em 0.4em;
+    border: 1px solid #b26a00;
+    border-radius: 3px;
+    background: #fff4e5;
+    color: #663c00;
+    font-size: 0.9em;
+}
+
+/* What the document refused of the reader's last action, told after the
+   element for a few seconds (refusal-note.tsx): a note, not an error box. */
+:where(.doenet-document) .doenet-refusal-note {
+    display: inline-block;
+    margin-inline-start: 0.4em;
+    padding: 0.05em 0.4em;
+    border-radius: 3px;
+    background: #fff4e5;
+    color: #663c00;
+    font-size: 0.85em;
+}
+:where([data-theme="dark"]) :where(.doenet-document) .doenet-refusal-note {
+    background: #3d2a00;
+    color: #ffd699;
+}

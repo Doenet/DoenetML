@@ -67,13 +67,9 @@ line-equation-invalid-format = A formaat fu a lin-vergelijking nanga variabele {
 
 ray-overprescribed-through = A strali kisi through, endpoint nanga direction alamala.  A through di poti no e teri.
 
-ray-dimension-mismatch = A numDimensions no e kruderi na ini a strali.
-
 ## `<vector>`
 
 vector-overprescribed-head = A vektor kisi head, tail nanga displacement alamala.  A head di poti no e teri.
-
-vector-dimension-mismatch = A numDimensions no e kruderi na ini a vektor.
 
 ## Attracting and constraining
 
@@ -492,6 +488,10 @@ composite-circular-dependency =
 reference-no-referent = No wan sani no feni gi a referensi: `{ $reference }`
 
 reference-multiple-referents = Moro leki wan sani feni gi a referensi: `{ $reference }`
+
+reference-names-nothing = No wan sani no feni gi a referensi: `{ $reference }`
+
+reference-names-several = Moro leki wan sani feni gi a referensi: `{ $reference }`
 
 ## Children that do not match
 

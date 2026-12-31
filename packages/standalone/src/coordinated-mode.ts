@@ -100,7 +100,7 @@ export function installCoordinatorSharedCorePortProvider(
 ) {
     let coreCounter = 0;
     const childId = Math.random().toString(36).slice(2);
-    (window as any).doenetGlobalConfig.createExternalCoreWorkerPort = () => {
+    const provider = (options?: { core?: string }) => {
         const coreId = `coordinated-${childId}-${++coreCounter}`;
         const channel = new MessageChannel();
         window.parent.postMessage(
@@ -110,6 +110,11 @@ export function installCoordinatorSharedCorePortProvider(
                     type: "createSharedCore",
                     coreId,
                     standaloneUrl,
+                    // The cells core's worker hosts cores as the
+                    // JavaScript core's does; none names the latter.
+                    ...(options?.core === "cells"
+                        ? { workerFile: "cells-worker.js" }
+                        : {}),
                 },
             },
             window.location.origin,
@@ -126,4 +131,5 @@ export function installCoordinatorSharedCorePortProvider(
             },
         };
     };
+    (window as any).doenetGlobalConfig.createExternalCoreWorkerPort = provider;
 }

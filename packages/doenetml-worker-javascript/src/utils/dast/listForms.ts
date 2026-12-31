@@ -16,7 +16,7 @@ import { serializedAttributeComponent } from "../literalAttribute";
  *   of the types of `REORDERED_LIST_BASES`, or a list of them: an authored
  *   component, the text its sugar split into such components, a reference
  *   whose type the document gives, a list component, or a `<group>` of
- *   such children;
+ *   one such child (a group of several is moved as one item, LISTS-2.5);
  * - and none is an `extend` or `copy`, or takes an attribute the list does
  *   not (`sortByProp`, or, for a `<collect>`, one it would pass on to the
  *   copies it makes, other than the display settings and `hide`).
@@ -57,73 +57,84 @@ const LIST_FORMS: Record<string, string> = {
 };
 
 /**
- * The attributes, in lowercase, that each composite can have as a list:
- * those of the list form that mean what they meant on the composite.
+ * The attributes that each composite can have as a list: those of the list
+ * form that mean what they meant on the composite. Matched exactly (NAMES-1.1,
+ * NAMES-1.1), as an attribute in another case was given the component's spelling
+ * before the document loads.
  */
 const LIST_FORM_ATTRIBUTES: Record<string, Set<string>> = {
     collect: new Set([
         "name",
         "from",
-        "componenttype",
-        "maxnumber",
-        "aslist",
+        "componentType",
+        "maxNumber",
+        "asList",
         "hide",
-        "displaydigits",
-        "displaydecimals",
-        "displaysmallaszero",
-        "padzeros",
-        "avoidscientificnotation",
+        "displayDigits",
+        "displayDecimals",
+        "displaySmallAsZero",
+        "padZeros",
+        "avoidScientificNotation",
     ]),
     sort: new Set([
         "name",
         "type",
-        "aslist",
-        "sortvectorsby",
-        "sortbycomponent",
+        "asList",
+        "sortVectorsBy",
+        "sortByComponent",
     ]),
-    shuffle: new Set(["name", "type", "aslist"]),
+    shuffle: new Set(["name", "type", "asList"]),
 };
 
 /**
- * The attributes, in lowercase, that a `<group>` among the children of a
+ * The attributes that a `<group>` among the children of a
  * `<sort>` or `<shuffle>` can have for the list form to read through it.
  */
 const GROUP_ATTRIBUTES = new Set(["name", "hide"]);
 
 /**
- * The attributes, in lowercase, that an `extend` or `copy` of each list form
+ * The attributes that an `extend` or `copy` of each list form
  * can set: those that are the copy's own setting. One that changes what the
  * list holds (`type`, `componentType`, `from`, `maxNumber`, `sortByProp`)
  * keeps the list it copies a composite, as do any others.
  */
 const COPY_MECHANICS = [
-    "_createcomponentoftype",
-    "_createcomponentidx",
-    "_createcomponentname",
-    "_copyinchildren",
+    "_createComponentOfType",
+    "_createComponentIdx",
+    "_createComponentName",
+    "_copyInChildren",
     "_link",
-    "_copywithstate",
+    "_copyWithState",
     "name",
 ];
 const LIST_FORM_COPY_ATTRIBUTES: Record<string, Set<string>> = {
     collect: new Set([
         ...COPY_MECHANICS,
-        "aslist",
+        "asList",
         "hide",
-        "displaydigits",
-        "displaydecimals",
-        "displaysmallaszero",
-        "padzeros",
-        "avoidscientificnotation",
+        "displayDigits",
+        "displayDecimals",
+        "displaySmallAsZero",
+        "padZeros",
+        "avoidScientificNotation",
     ]),
     sort: new Set([
         ...COPY_MECHANICS,
-        "aslist",
-        "sortvectorsby",
-        "sortbycomponent",
+        "asList",
+        "sortVectorsBy",
+        "sortByComponent",
     ]),
-    shuffle: new Set([...COPY_MECHANICS, "aslist"]),
+    shuffle: new Set([...COPY_MECHANICS, "asList"]),
 };
+
+/**
+ * Disable the pass, to compare a document with its `<collect>`, `<sort>` and
+ * `<shuffle>` built as lists and as composites in tests (LISTS-2.2).
+ */
+let listFormsEnabled = true;
+export function setListFormsEnabled(enabled: boolean) {
+    listFormsEnabled = enabled;
+}
 
 /**
  * Whether the `<collect>` `collect` is made a `_collectList` as written: it
@@ -139,13 +150,17 @@ export function collectIsListFormAsWritten(
     collect: SerializedComponent,
     componentInfoObjects: ComponentInfoObjects,
 ) {
-    if (collect.componentType !== "collect" || collect.extending) {
+    if (
+        !listFormsEnabled ||
+        collect.componentType !== "collect" ||
+        collect.extending
+    ) {
         return false;
     }
     const allowed = LIST_FORM_ATTRIBUTES.collect;
     if (
         !Object.keys(collect.attributes ?? {}).every((name) =>
-            allowed.has(name.toLowerCase()),
+            allowed.has(name),
         )
     ) {
         return false;
@@ -159,12 +174,10 @@ export function collectIsListFormAsWritten(
     ) {
         return false;
     }
-    const written = (component.children as string[])
-        .join("")
-        .trim()
-        .toLowerCase();
-    const type = componentInfoObjects.componentTypeLowerCaseMapping[written];
-    return type in COLLECT_LIST_BASES;
+    // A tag name, matched exactly (NAMES-1.1): one in another case was given the
+    // tag's spelling before the document loads (`correctValueNameCase`).
+    const written = (component.children as string[]).join("").trim();
+    return Object.hasOwn(COLLECT_LIST_BASES, written);
 }
 
 export function convertToListForms({
@@ -176,10 +189,173 @@ export function convertToListForms({
     componentInfoObjects: ComponentInfoObjects;
     nComponents: number;
 }): { nComponents: number } {
+    if (!listFormsEnabled) {
+        return { nComponents };
+    }
+    const { candidates, decided, copiesOfCandidate, componentsByIdx } =
+        decideListForms({ serializedComponents, componentInfoObjects });
+
+    for (const candidate of candidates) {
+        const type = decided.get(candidate.componentIdx);
+        if (!type) {
+            continue;
+        }
+        const composite = candidate.componentType;
+        candidate.componentType = LIST_FORMS[composite];
+        const typeAttribute: SerializedAttribute = {
+            type: "primitive",
+            name: composite === "collect" ? "componentType" : "type",
+            primitive: { type: "string", value: type },
+        };
+        if (composite === "collect") {
+            // The display settings and `hide` it would have passed on to
+            // the copies it made are its own.
+            const res = convertUnresolvedAttributesForComponentType({
+                attributes: {
+                    ...candidate.attributes,
+                    componentType: typeAttribute,
+                },
+                componentType: candidate.componentType,
+                componentInfoObjects,
+                nComponents,
+            });
+            candidate.attributes = res.attributes;
+            nComponents = res.nComponents;
+        } else {
+            candidate.attributes = {
+                ...withoutAttribute(candidate.attributes, "type"),
+                type: typeAttribute,
+            };
+            const asText = childrenAsText(candidate.children, type);
+            candidate.children = asText.children;
+            if (asText.keptText) {
+                // The pieces kept as text are joined by commas, and hold
+                // none, so the list splits them at those commas alone.
+                candidate.attributes._listSplitting = {
+                    type: "primitive",
+                    name: "_listSplitting",
+                    primitive: {
+                        type: "string",
+                        value: listSplittingAttributeValue(KEPT_TEXT_SPLITTING),
+                    },
+                };
+            }
+        }
+    }
+
+    // An `extend` or `copy` of one made a list, directly or through a chain
+    // of them, is a list of the same form.
+    for (const [candidateIdx, copies] of copiesOfCandidate) {
+        const candidate = componentsByIdx.get(candidateIdx)!;
+        if (!decided.get(candidateIdx)) {
+            continue;
+        }
+        for (const copy of copies) {
+            copy.attributes._createComponentOfType = {
+                ...copy.attributes._createComponentOfType,
+                type: "primitive",
+                primitive: { type: "string", value: candidate.componentType },
+            } as SerializedAttribute;
+        }
+    }
+
+    return { nComponents };
+}
+
+function withoutAttribute(
+    attributes: Record<string, SerializedAttribute>,
+    attributeName: string,
+) {
+    return Object.fromEntries(
+        Object.entries(attributes).filter(([name]) => name !== attributeName),
+    );
+}
+
+/**
+ * How a list form of `<sort>` or `<shuffle>` splits the pieces of text
+ * `childrenAsText` gave back: at the commas that join them, which they don't
+ * hold, with brackets not grouping.
+ */
+const KEPT_TEXT_SPLITTING = {
+    separator: "comma",
+    bracketsGroup: false,
+} as const;
+
+/**
+ * The children of a list form of `<sort>` or `<shuffle>` whose entries are of
+ * `type`, with each component its sugar made from a piece of text
+ * (`textPiece`) given back as that text, for the list to read
+ * (`AuthoredValueList.parseTextPiece`), when the list reads such text
+ * itself (`keepsTextPiece`). Consecutive pieces are joined by commas, which
+ * the list splits them at (`KEPT_TEXT_SPLITTING`), so a piece holding a
+ * comma stays a component. `keptText` is whether any piece was given back.
+ */
+function childrenAsText(
+    children: (SerializedComponent | string)[],
+    type: string,
+): { children: (SerializedComponent | string)[]; keptText: boolean } {
+    const listClass = (REORDERED_LIST_BASES as Record<string, any>)[type];
+    const result: (SerializedComponent | string)[] = [];
+    let keptText = false;
+    let lastWasPiece = false;
+    for (const child of children) {
+        if (typeof child === "string" && child.trim() === "") {
+            // blank text between the components, which separates nothing
+            continue;
+        }
+        const text =
+            typeof child === "object"
+                ? child.doenetAttributes?.textPiece
+                : undefined;
+        const piece =
+            typeof text === "string" &&
+            text !== "" &&
+            !text.includes(",") &&
+            listClass.keepsTextPiece(text)
+                ? text
+                : undefined;
+        const item = piece ?? child;
+        const last = result[result.length - 1];
+        if (piece !== undefined && lastWasPiece) {
+            result[result.length - 1] = `${last}, ${piece}`;
+        } else {
+            result.push(item);
+        }
+        lastWasPiece = piece !== undefined;
+        keptText ||= lastWasPiece;
+    }
+    return { children: result, keptText };
+}
+
+/**
+ * The type of the entries each `<collect>`, `<sort>` and `<shuffle>` of
+ * `serializedComponents` has as a list (`decided`, by `componentIdx`), or
+ * `null` for one that stays a composite, decided from the document as
+ * `convertToListForms` makes them, without changing anything. A
+ * `<sort>` or `<shuffle>` in error (`doenetAttributes.reorderErrorAtLoad`)
+ * stays a composite. Read by the cycle check too (`referenceCycles.ts`),
+ * which runs before the list forms are made.
+ */
+export function decideListForms({
+    serializedComponents,
+    componentInfoObjects,
+}: {
+    serializedComponents: (SerializedComponent | string)[];
+    componentInfoObjects: ComponentInfoObjects;
+}) {
     const { componentsByIdx, copiesByCreatedIdx, referentType, referentClass } =
         documentReferents({ serializedComponents, componentInfoObjects });
 
     const candidates: SerializedComponent[] = [];
+    // The type of the entries of each candidate made a list, or `null` for
+    // one that stays a composite.
+    const decided = new Map<number, string | null>();
+    // The `extend`s and `copy`s of each candidate, through chains of them.
+    const copiesOfCandidate = new Map<number, SerializedComponent[]>();
+    if (!listFormsEnabled) {
+        return { candidates, decided, copiesOfCandidate, componentsByIdx };
+    }
+
     const references: SerializedComponent[] = [];
     for (const component of componentsByIdx.values()) {
         if (component.componentType in LIST_FORMS) {
@@ -188,9 +364,6 @@ export function convertToListForms({
             // a reference, or an `extend` or `copy`
             references.push(component);
         }
-    }
-    if (candidates.length === 0) {
-        return { nComponents };
     }
 
     /**
@@ -227,12 +400,10 @@ export function convertToListForms({
         if (createdType?.type !== "primitive") {
             return undefined;
         }
-        const type = String(createdType.primitive.value).toLowerCase();
+        const type = String(createdType.primitive.value);
         return type in LIST_FORMS ? type : undefined;
     }
 
-    // The `extend`s and `copy`s of each candidate, through chains of them.
-    const copiesOfCandidate = new Map<number, SerializedComponent[]>();
     for (const reference of references) {
         const candidate = copiedCandidate(reference);
         if (candidate) {
@@ -247,15 +418,11 @@ export function convertToListForms({
         const allowed = LIST_FORM_COPY_ATTRIBUTES[component.componentType];
         return (copiesOfCandidate.get(component.componentIdx) ?? []).every(
             (copy) =>
-                Object.keys(copy.attributes).every((name) =>
-                    allowed.has(name.toLowerCase()),
-                ),
+                Object.keys(copy.attributes).every((name) => allowed.has(name)),
         );
     }
 
-    // The type of the entries of each candidate made a list, or `null` for
-    // one that stays a composite.
-    const decided = new Map<number, string | null>();
+    // The candidates being decided, as one may be decided from another.
     const deciding = new Set<number>();
 
     /**
@@ -366,7 +533,9 @@ export function convertToListForms({
      * reads through a `<group>` among its children. Only a group that is not
      * an `extend` or `copy` and sets nothing but its name and `hide`
      * qualifies, so that a hidden group hides its entries in the list as it
-     * hides them anywhere else (#2390).
+     * hides them anywhere else (#2390). A group of several components is not
+     * flattened (LISTS-2.5): a `<shuffle>` moves it as one item, which the
+     * composite does, and a `<sort>` of it is an error.
      */
     function groupValueType(
         group: SerializedComponent,
@@ -374,8 +543,11 @@ export function convertToListForms({
         if (
             group.extending !== undefined ||
             !Object.keys(group.attributes).every((name) =>
-                GROUP_ATTRIBUTES.has(name.toLowerCase()),
-            )
+                GROUP_ATTRIBUTES.has(name),
+            ) ||
+            group.children.filter(
+                (child) => typeof child !== "string" || child.trim() !== "",
+            ).length > 1
         ) {
             return undefined;
         }
@@ -408,7 +580,7 @@ export function convertToListForms({
         const allowed = LIST_FORM_ATTRIBUTES[component.componentType];
         return Object.keys(component.attributes).every(
             (name) =>
-                allowed.has(name.toLowerCase()) &&
+                allowed.has(name) &&
                 !(
                     component.componentType !== "collect" &&
                     component.attributes[name].type === "unresolved"
@@ -432,6 +604,9 @@ export function convertToListForms({
         let type: string | null = null;
         if (
             component.extending === undefined &&
+            // one whose items are not of one type is an error, shown by the
+            // composite (`reorderedItemsAtLoad.ts`)
+            component.doenetAttributes?.reorderErrorAtLoad === undefined &&
             hasOnlyListFormAttributes(component) &&
             copiesKeepTheList(component)
         ) {
@@ -456,18 +631,22 @@ export function convertToListForms({
         ) {
             return null;
         }
-        const written = (component.children as string[])
-            .join("")
-            .trim()
-            .toLowerCase();
-        const type =
-            componentInfoObjects.componentTypeLowerCaseMapping[written];
-        return type in COLLECT_LIST_BASES ? type : null;
+        // matched exactly (NAMES-1.1), as above
+        const written = (component.children as string[]).join("").trim();
+        return Object.hasOwn(COLLECT_LIST_BASES, written) ? written : null;
     }
 
-    /** The type of the values a `<sort>` or `<shuffle>` reorders, if one. */
+    /**
+     * The type of the values a `<sort>` or `<shuffle>` reorders, if one.
+     * One with none (`<sort/>`) is a list of maths, as an empty `<list>`
+     * with no `type` is (LISTS-2.8), so it gives a `<math>` no items between
+     * brackets: `{<sort/>, 7}` is `{7}`, as `{$s, 7}` is.
+     */
     function reorderedType(component: SerializedComponent): string | null {
         const type = childrenValueType(component.children);
+        if (type === null) {
+            return "math";
+        }
         return type && type in REORDERED_LIST_BASES ? type : null;
     }
 
@@ -475,136 +654,5 @@ export function convertToListForms({
         decide(candidate);
     }
 
-    for (const candidate of candidates) {
-        const type = decided.get(candidate.componentIdx);
-        if (!type) {
-            continue;
-        }
-        const composite = candidate.componentType;
-        candidate.componentType = LIST_FORMS[composite];
-        const typeAttribute: SerializedAttribute = {
-            type: "primitive",
-            name: composite === "collect" ? "componentType" : "type",
-            primitive: { type: "string", value: type },
-        };
-        if (composite === "collect") {
-            // The display settings and `hide` it would have passed on to
-            // the copies it made are its own.
-            const res = convertUnresolvedAttributesForComponentType({
-                attributes: {
-                    ...candidate.attributes,
-                    componentType: typeAttribute,
-                },
-                componentType: candidate.componentType,
-                componentInfoObjects,
-                nComponents,
-            });
-            candidate.attributes = res.attributes;
-            nComponents = res.nComponents;
-        } else {
-            candidate.attributes = {
-                ...withoutAttribute(candidate.attributes, "type"),
-                type: typeAttribute,
-            };
-            const asText = childrenAsText(candidate.children, type);
-            candidate.children = asText.children;
-            if (asText.keptText) {
-                // The pieces kept as text are joined by commas, and hold
-                // none, so the list splits them at those commas alone.
-                candidate.attributes._listSplitting = {
-                    type: "primitive",
-                    name: "_listSplitting",
-                    primitive: {
-                        type: "string",
-                        value: listSplittingAttributeValue(KEPT_TEXT_SPLITTING),
-                    },
-                };
-            }
-        }
-    }
-
-    // An `extend` or `copy` of one made a list, directly or through a chain
-    // of them, is a list of the same form.
-    for (const [candidateIdx, copies] of copiesOfCandidate) {
-        const candidate = componentsByIdx.get(candidateIdx)!;
-        if (!decided.get(candidateIdx)) {
-            continue;
-        }
-        for (const copy of copies) {
-            copy.attributes._createComponentOfType = {
-                ...copy.attributes._createComponentOfType,
-                type: "primitive",
-                primitive: { type: "string", value: candidate.componentType },
-            } as SerializedAttribute;
-        }
-    }
-
-    return { nComponents };
-}
-
-function withoutAttribute(
-    attributes: Record<string, SerializedAttribute>,
-    attributeName: string,
-) {
-    return Object.fromEntries(
-        Object.entries(attributes).filter(
-            ([name]) => name.toLowerCase() !== attributeName.toLowerCase(),
-        ),
-    );
-}
-
-/**
- * How a list form of `<sort>` or `<shuffle>` splits the pieces of text
- * `childrenAsText` gave back: at the commas that join them, which they don't
- * hold, with brackets not grouping.
- */
-const KEPT_TEXT_SPLITTING = {
-    separator: "comma",
-    bracketsGroup: false,
-} as const;
-
-/**
- * The children of a list form of `<sort>` or `<shuffle>` whose entries are of
- * `type`, with each component its sugar made from a piece of text
- * (`textPiece`) given back as that text, for the list to read
- * (`AuthoredValueList.parseTextPiece`), when the list reads such text
- * itself (`keepsTextPiece`). Consecutive pieces are joined by commas, which
- * the list splits them at (`KEPT_TEXT_SPLITTING`), so a piece holding a
- * comma stays a component. `keptText` is whether any piece was given back.
- */
-function childrenAsText(
-    children: (SerializedComponent | string)[],
-    type: string,
-): { children: (SerializedComponent | string)[]; keptText: boolean } {
-    const listClass = (REORDERED_LIST_BASES as Record<string, any>)[type];
-    const result: (SerializedComponent | string)[] = [];
-    let keptText = false;
-    let lastWasPiece = false;
-    for (const child of children) {
-        if (typeof child === "string" && child.trim() === "") {
-            // blank text between the components, which separates nothing
-            continue;
-        }
-        const text =
-            typeof child === "object"
-                ? child.doenetAttributes?.textPiece
-                : undefined;
-        const piece =
-            typeof text === "string" &&
-            text !== "" &&
-            !text.includes(",") &&
-            listClass.keepsTextPiece(text)
-                ? text
-                : undefined;
-        const item = piece ?? child;
-        const last = result[result.length - 1];
-        if (piece !== undefined && lastWasPiece) {
-            result[result.length - 1] = `${last}, ${piece}`;
-        } else {
-            result.push(item);
-        }
-        lastWasPiece = piece !== undefined;
-        keptText ||= lastWasPiece;
-    }
-    return { children: result, keptText };
+    return { candidates, decided, copiesOfCandidate, componentsByIdx };
 }

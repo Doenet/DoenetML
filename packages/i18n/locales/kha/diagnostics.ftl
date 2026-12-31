@@ -72,13 +72,9 @@ line-equation-invalid-format = Format ba ym beit ïa ka equation jong ka lain ha
 
 ray-overprescribed-through = Ka ray ka la pyni da through, endpoint, bad direction.  Ym pdiang ïa ka through ba la pyni.
 
-ray-dimension-mismatch = numDimensions ym iaseng ha ka ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ka vector ka la pyni da head, tail, bad displacement.  Ym pdiang ïa ka head ba la pyni.
-
-vector-dimension-mismatch = numDimensions ym iaseng ha ka vector.
 
 ## Attracting and constraining
 
@@ -497,6 +493,10 @@ composite-circular-dependency =
 reference-no-referent = Ym la shem ei ei ba dei ka reference: `{ $reference }`
 
 reference-multiple-referents = La shem bun ki jingdei ïa ka reference: `{ $reference }`
+
+reference-names-nothing = Ym la shem ei ei ba dei ka reference: `{ $reference }`
+
+reference-names-several = La shem bun ki jingdei ïa ka reference: `{ $reference }`
 
 ## Children that do not match
 

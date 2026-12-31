@@ -33,13 +33,9 @@ line-equation-invalid-format = Qaab aan sax ahayn oo isle’egta xariiqda ee doo
 
 ray-overprescribed-through = Fallaadhda waxay ku go’an tahay through, endpoint iyo direction. through-ga la qeexay waa la iska indhatirayaa.
 
-ray-dimension-mismatch = numDimensions kuma waafaqsana fallaadhda.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektarka waxuu ku go’an yahay head, tail iyo displacement. head-ka la qeexay waa la iska indhatirayaa.
-
-vector-dimension-mismatch = numDimensions kuma waafaqsana vektarka.
 
 ## Attracting and constraining
 
@@ -439,6 +435,10 @@ composite-circular-dependency =
 reference-no-referent = Wax lagu tixraacay lama helin tixraaca: `{ $reference }`
 
 reference-multiple-referents = Waxaa la helay wax ka badan mid lagu tixraacay tixraaca: `{ $reference }`
+
+reference-names-nothing = Wax lagu tixraacay lama helin tixraaca: `{ $reference }`
+
+reference-names-several = Waxaa la helay wax ka badan mid lagu tixraacay tixraaca: `{ $reference }`
 
 ## Children that do not match
 

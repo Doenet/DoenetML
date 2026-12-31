@@ -23,6 +23,17 @@ component that renders a numerical value rounded to the user-specified number of
 <p>Rounded number = <round>$n</round></p>
 ```
 
+```yaml expect
+expect:
+    showsOf: [{ name: n, shows: "[]" }]
+steps:
+    - do: typeMath
+      name: n
+      value: "3.6"
+      expect:
+          shows: '[3.6] Rounded number = 4'
+```
+
 
 
 Default rounding is to the nearest integer.
@@ -42,6 +53,17 @@ Default rounding is to the nearest integer.
 </p>  
 ```
 
+```yaml expect
+expect:
+    showsOf: [{ name: n, shows: "[]" }]
+steps:
+    - do: typeMath
+      name: n
+      value: "3.14159"
+      expect:
+          shows: '[3.14159] Rounded number = 3.14'
+```
+
 
 
 The `numDecimals` attribute specifies how many decimal places to round to.
@@ -59,6 +81,17 @@ The `numDecimals` attribute specifies how many decimal places to round to.
 <p>Rounded number = 
   <round numDigits="2">$n</round>
 </p>
+```
+
+```yaml expect
+expect:
+    showsOf: [{ name: n, shows: "[]" }]
+steps:
+    - do: typeMath
+      name: n
+      value: "1234.5"
+      expect:
+          shows: '[1234.5] Rounded number = 1200'
 ```
 
 

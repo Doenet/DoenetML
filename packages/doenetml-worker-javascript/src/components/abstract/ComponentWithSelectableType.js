@@ -224,7 +224,7 @@ export class ComponentWithSelectableType extends BaseComponent {
                         codedDiagnostic({
                             // A warning, as at the other three call sites:
                             // the type is a primitive, written in the
-                            // DoenetML, here or on the parent (DIAG-2). The
+                            // DoenetML, here or on the parent (DIAGNOSTICS-2.2). The
                             // sugar above reports the same type first; this
                             // catches a parent whose own `type` is not one,
                             // which every current parent's `validValues`
@@ -245,9 +245,9 @@ export class ComponentWithSelectableType extends BaseComponent {
             description:
                 "The selected value, with type determined by the type attribute.",
             public: true,
-            shadowingInstructions: {
-                hasVariableComponentType: true,
-            },
+            // of its `type`, decided when the document loads (TYPES-2.1,
+            // `propertyTypesAtLoad.ts`)
+            shadowingInstructions: {},
             shadowVariable: true,
             returnDependencies: () => ({
                 type: {
@@ -286,10 +286,7 @@ export class ComponentWithSelectableType extends BaseComponent {
                     }
                 }
 
-                return {
-                    setValue: { value },
-                    setCreateComponentOfType: { value: dependencyValues.type },
-                };
+                return { setValue: { value } };
             },
             inverseDefinition({
                 desiredStateVariableValues,
@@ -427,14 +424,43 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
             },
         };
 
+        // The component type each value came from, before it was converted
+        // to `type`: `text` for text written in the list, or the type of a
+        // component referenced on its own (`$c`). `<tally>` reads a category
+        // written as text as a math, but not a `<math>` it was given, whose
+        // own settings (`splitSymbols`) the text it converts to has lost.
+        stateVariableDefinitions.componentTypesOfValues = {
+            returnDependencies: () => ({
+                anythingForSelectedType: {
+                    dependencyType: "child",
+                    childGroups: ["anything"],
+                },
+                childForValue: {
+                    dependencyType: "stateVariable",
+                    variableName: "childForValue",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const children = dependencyValues.anythingForSelectedType;
+                return {
+                    setValue: {
+                        componentTypesOfValues:
+                            dependencyValues.childForValue.map(
+                                ({ child }) => children[child]?.componentType,
+                            ),
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.values = {
             description:
                 "The list of values, with type determined by the type attribute.",
             public: true,
             isArray: true,
-            shadowingInstructions: {
-                hasVariableComponentType: true,
-            },
+            // of its `type`, decided when the document loads (TYPES-2.1,
+            // `propertyTypesAtLoad.ts`)
+            shadowingInstructions: {},
             entryPrefixes: ["value"],
             stateVariablesDeterminingDependencies: ["childForValue"],
             returnArraySizeDependencies: () => ({
@@ -513,12 +539,7 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
                     }
                 }
 
-                return {
-                    setValue: { values },
-                    setCreateComponentOfType: {
-                        values: globalDependencyValues.type,
-                    },
-                };
+                return { setValue: { values } };
             },
         };
 

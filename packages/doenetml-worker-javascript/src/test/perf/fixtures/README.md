@@ -8,6 +8,8 @@ The three author-reported slow documents of [#2101](https://github.com/Doenet/Do
 | `hardware-assignment-2.doenet` | had to be split into two assignments                           | 20,952 components, 14,400 shadows |
 | `unit-circle-labeling.doenet`  | "still seems slow to load"; heavy tab memory                   | 6,168 components, 4,604 shadows   |
 
+`hardware-assignment-2` loads with 34 `_error` components: its first section refers to `a`, `b`, `aChoice` and `bChoice`, which the document's `<setup>` and each later part's `<setup>` both name, so those references name nothing (blanks with a warning before references that name nothing became errors). They are the author's, and `ERRORS_AS_WRITTEN` in `../perf-bench.test.ts` expects them.
+
 Keep them as they were reported. A faster rewrite of a document belongs in the issue, not here: the point of a fixture is that the engine gets faster on the document the author wrote.
 
 ## `discrete-sir.doenet`

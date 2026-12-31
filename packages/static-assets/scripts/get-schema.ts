@@ -20,6 +20,10 @@ import {
     createComponentInfoObjects,
     SchemaSubarrayDescription,
 } from "../../doenetml-worker-javascript/src/utils/componentInfoObjects";
+import {
+    LIST_VALUE_TYPES,
+    listTypeNamed,
+} from "../../doenetml-worker-javascript/src/utils/listTypes";
 import type { MathDefaultValue, ValidValueEntry } from "../src/schema";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -111,7 +115,7 @@ function isMathExpression(
  * The slug declared by a component class (or its default).
  * - undefined `docsSlug` field (or missing) → falls back to the component type.
  * - explicit `null` → intentionally undocumented.
- * - explicit string → override (e.g. `"answer1"` for `<answer>`).
+ * - explicit string → override (e.g. `"cardSort"` for `<pile>`).
  *
  * Explicit `undefined` (e.g. `{ ...other, docsSlug: undefined }` from a spread)
  * is treated the same as a missing field — only `null` reserves the
@@ -162,10 +166,45 @@ type AttributeObject = {
      * `AttributeDefinition.suggestedValues` in the worker for the contract.
      */
     suggestedValues?: ValidValueEntry[];
+    /** See `AttributeDefinition.namesListType` in the worker. */
+    namesListType?: boolean;
+    /** See `AttributeDefinition.valueNamesComponentType` in the worker. */
+    valueNamesComponentType?: boolean;
     valueForTrue?: unknown;
     valueForFalse?: unknown;
+    /** See `AttributeDefinition.fallBackIgnoresValues` in the worker. */
+    fallBackIgnoresValues?: unknown[];
+    /** See `AttributeDefinition.fallBackToParentDefault` in the worker. */
+    fallBackToParentDefault?: boolean;
     description: string;
 };
+
+/**
+ * The values of an attribute naming a `<list>`'s type (LISTS-2.8,
+ * `listTypeNamed`): the value types, `content` and every author tag that
+ * names an object, and, for a tag naming none but meaning one, the type to
+ * write (`integer` → `number`, a content tag → `content`).
+ */
+function listTypeValues(
+    componentInfoObjects: Parameters<typeof listTypeNamed>[1],
+): {
+    values: string[];
+    valueSuggestions: Record<string, string>;
+} {
+    const values: string[] = [...LIST_VALUE_TYPES, "content"];
+    const valueSuggestions: Record<string, string> = {};
+    for (const tag of Object.keys(
+        componentInfoObjects.allComponentClasses,
+    ).sort()) {
+        const named = listTypeNamed(tag, componentInfoObjects);
+        if (named.kind === "object") {
+            values.push(tag);
+        } else if (named.kind === "none" && named.suggestion !== undefined) {
+            valueSuggestions[tag] = named.suggestion;
+        }
+    }
+    return { values, valueSuggestions };
+}
 
 /**
  * Reject a `{value, description}` list that bypassed the TypeScript contract.
@@ -275,7 +314,7 @@ type ComponentClass = {
         /**
          * Reference-page slug for this component, used to link from editor help.
          * - Undefined → default to the component type (e.g. "abs" → /reference/abs).
-         * - String → explicit override (e.g. "answer" → /reference/answer1).
+         * - String → explicit override (e.g. "pile" → /reference/cardSort).
          * - null → component is intentionally undocumented; no link is shown.
          */
         docsSlug?: string | null;
@@ -462,6 +501,22 @@ type SchemaAttribute = {
      */
     suggestedValuesOnly?: boolean;
     /**
+     * For an attribute naming a `<list>`'s type (`namesListType`, LISTS-2.8), the
+     * type to write for a value that names none but means one: `number` for
+     * `integer`, `content` for a content tag (`p`, `section`). Its `values`
+     * are then every type a list may be (the value types, `content` and
+     * every object tag), while `autocompleteValues` are the few offered
+     * (`suggestedValuesOnly`).
+     */
+    valueSuggestions?: Record<string, string>;
+    /**
+     * `true` when the attribute's value names a tag (`<collect
+     * componentType>`, a `<list>`'s `type`), matched exactly (NAMES-1.1):
+     * a value naming a tag in another case is applied under the tag's
+     * spelling, with `doenet-w0197`, for now.
+     */
+    namesComponentType?: boolean;
+    /**
      * `true` when the attribute is list-valued (e.g. `createComponentOfType:
      * "textList"`) and declares `validValues`. In that case `validValues`
      * constrains *each item* of the list, so the LSP and docs phrase the
@@ -473,6 +528,19 @@ type SchemaAttribute = {
     description: string;
     /** Default value for the attribute (if defined). */
     defaultValue?: unknown;
+    /**
+     * Values a parent or container has for the attribute that this element
+     * doesn't inherit, taking its own `defaultValue` instead (the worker's
+     * `fallBackIgnoresValues`): a graphical object's `styleNumber` doesn't
+     * inherit 0. Read by the editor to follow the runtime's style number.
+     */
+    notInheritedValues?: unknown[];
+    /**
+     * `true` when the element takes its parent's value even when that is the
+     * parent's own default (the worker's `fallBackToParentDefault`): a
+     * `<label>`'s `styleNumber` is its object's.
+     */
+    inheritsParentDefault?: boolean;
     /** Docs-only: functional group this attribute belongs to in the reference
      * docs (e.g. `"number-display"`). See `AttributeDefinition.groupName`. */
     groupName?: string;
@@ -910,7 +978,7 @@ export function getSchema(
         //
         //   (a) Attribute is excluded *and* declares a `createStateVariable`
         //       — hides the companion state var alongside the attribute
-        //       (PR #1090; covers `<booleanInput>`'s `collaborateGroups`).
+        //       (PR #1090; covers `<subsetOfRealsInput>`'s `xMin`).
         //
         //   (b) Attribute declares `stateVarExcludeFromSchema` — keeps the
         //       attribute author-facing but hides its plumbing-named
@@ -985,6 +1053,9 @@ export function getSchema(
             if (attrDef.groupName !== undefined) {
                 attrSpec.groupName = attrDef.groupName;
             }
+            if (attrDef.valueNamesComponentType) {
+                attrSpec.namesComponentType = true;
+            }
             if (attrDef.highlighted !== undefined) {
                 attrSpec.highlighted = attrDef.highlighted;
             }
@@ -1020,6 +1091,18 @@ export function getSchema(
             if (resolvedDefault !== undefined) {
                 attrSpec.defaultValue =
                     encodeDefaultValueForJson(resolvedDefault);
+            }
+            // How the attribute is inherited where the runtime departs from
+            // "a value written around it": read by the editor so its style
+            // number matches the runtime's (INHERITANCE-1.5).
+            if (
+                attrDef.fallBackIgnoresValues &&
+                attrDef.fallBackIgnoresValues.length > 0
+            ) {
+                attrSpec.notInheritedValues = attrDef.fallBackIgnoresValues;
+            }
+            if (attrDef.fallBackToParentDefault) {
+                attrSpec.inheritsParentDefault = true;
             }
 
             const booleanAliasValues: string[] = [];
@@ -1084,6 +1167,16 @@ export function getSchema(
                 // read `autocompleteValues` and are unaffected.
                 attrSpec.autocompleteValues = attrDef.suggestedValues;
                 attrSpec.suggestedValuesOnly = true;
+                if (attrDef.namesListType) {
+                    // every type a `<list>` may be (LISTS-2.8), as the load reads
+                    // it: too many to offer, but the language server checks
+                    // a value against them, and suggests a type for a value
+                    // naming none but meaning one
+                    Object.assign(
+                        attrSpec,
+                        listTypeValues(componentInfoObjects as any),
+                    );
+                }
             } else if (
                 attrDef.createPrimitiveOfType === "boolean" ||
                 attrDef.createComponentOfType === "boolean"

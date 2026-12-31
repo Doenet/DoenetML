@@ -63,7 +63,7 @@ In the sample code above, the `<table>{:dn}` component is used without any addit
 
 ```doenet-editor-horiz
 <table><title>Fake Weather Statistics</title>
-  <tabular topBorder="minor" bottomBorder="minor" startBorder="minor" endBorder="minor">
+  <tabular name="weather" topBorder="minor" bottomBorder="minor" startBorder="minor" endBorder="minor">
     <row header>
       <cell>Mon</cell>
       <cell>Tue</cell>
@@ -83,6 +83,23 @@ In the sample code above, the `<table>{:dn}` component is used without any addit
 </table>
 ```
 
+```yaml expect
+expect:
+    renders:
+        weather:
+            topBorder: minor
+            rows:
+                - startBorder: minor
+                  cells:
+                      - { text: Mon, header: true, bottomBorder: minor, endBorder: minor }
+                      - { text: Tue, header: true, bottomBorder: minor, endBorder: minor }
+                      - { text: Wed, header: true, bottomBorder: minor, endBorder: minor }
+                - startBorder: minor
+                  cells: [{ bottomBorder: minor, endBorder: minor }, { bottomBorder: minor, endBorder: minor }, { bottomBorder: minor, endBorder: minor }]
+                - startBorder: minor
+                  cells: [{ bottomBorder: minor, endBorder: minor }, { bottomBorder: minor, endBorder: minor }, { bottomBorder: minor, endBorder: minor }]
+```
+
 
 
 In order to render dividing lines inside a `<table>{:dn}`, the relevant border attributes, `topBorder`, `bottomBorder`, `startBorder`, and `endBorder` are specified in either the `<tabular>{:dn}`, or `<row>{:dn}` children.
@@ -96,7 +113,7 @@ In order to render dividing lines inside a `<table>{:dn}`, the relevant border a
 
 ```doenet-editor-horiz
 <table>
-  <tabular startBorder="minor" endBorder="minor" topBorder="minor" bottomBorder="minor">
+  <tabular name="widths" startBorder="minor" endBorder="minor" topBorder="minor" bottomBorder="minor">
     <row>
       <cell>1</cell>
       <cell colSpan="2">2...........3</cell>
@@ -115,6 +132,16 @@ In order to render dividing lines inside a `<table>{:dn}`, the relevant border a
 </table>
 ```
 
+```yaml expect
+expect:
+    renders:
+        widths:
+            numColumns: 6
+            rows:
+                - cells: [{ col: 1, span: 1 }, { col: 2, span: 2 }, { col: 4, span: 3 }]
+                - cells: [{ col: 1 }, { col: 2 }, { col: 3 }, { col: 4 }, { col: 5 }, { col: 6 }]
+```
+
 
 
 Tables with varying widths are constructed by adjusting the `colSpan` attribute within the `<cell>{:dn}` components.
@@ -128,7 +155,7 @@ Tables with varying widths are constructed by adjusting the `colSpan` attribute 
 
 ```doenet-editor-horiz
 <table>
-  <tabular topBorder="minor">
+  <tabular name="headed" topBorder="minor">
     <row bottomBorder="medium" header>
       <cell>1</cell>
       <cell>2</cell>
@@ -148,6 +175,19 @@ Tables with varying widths are constructed by adjusting the `colSpan` attribute 
 </table>
 ```
 
+```yaml expect
+expect:
+    renders:
+        headed:
+            rows:
+                - cells:
+                      - { header: true, bottomBorder: medium }
+                      - { header: true, bottomBorder: medium }
+                      - { header: true, bottomBorder: medium }
+                - cells: [{ header: false, bottomBorder: none }, { header: false, bottomBorder: none }, { header: false, bottomBorder: none }]
+                - cells: [{ bottomBorder: none }, { bottomBorder: none }, { bottomBorder: none }]
+```
+
 
 
 To render a thicker line below the header row, use the `bottomBorder` attribute with the `medium` or `major` specification within the `<row>{:dn}` component.
@@ -160,7 +200,7 @@ To render a thicker line below the header row, use the `bottomBorder` attribute 
 
 
 ```doenet-editor-horiz
-<table number="false">
+<table name="unnumbered" number="false">
   <tabular topBorder="medium" bottomBorder="medium" startBorder="medium" endBorder="medium">
     <row bottomBorder="minor">
       <cell endBorder="minor">Data 1</cell>
@@ -176,6 +216,12 @@ To render a thicker line below the header row, use the `bottomBorder` attribute 
 </table>
 ```
 
+```yaml expect
+expect:
+    renders:
+        unnumbered: { heading: Table }
+```
+
 
 
 In the sample code above, the `<table>{:dn}` component is used in combination with the `number` attribute set to `false`, which removes the default numbering for a table.
@@ -188,7 +234,7 @@ In the sample code above, the `<table>{:dn}` component is used in combination wi
 
 
 ```doenet-editor-horiz
-<table suppressTableNameInTitle="true">
+<table name="titleOnly" suppressTableNameInTitle="true">
   <title>Title Only</title>
 
   <tabular topBorder="medium" bottomBorder="medium" startBorder="medium" endBorder="medium">
@@ -204,6 +250,12 @@ In the sample code above, the `<table>{:dn}` component is used in combination wi
     </row>
   </tabular>
 </table>
+```
+
+```yaml expect
+expect:
+    renders:
+        titleOnly: { heading: Title Only }
 ```
 
 

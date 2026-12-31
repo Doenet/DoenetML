@@ -53,7 +53,7 @@ in place of `pi/6` (shifted by `+2 pi`), `-7pi/6` in place of `5pi/6`
 (shifted by `-2 pi`), or listing the two offsets in either order.
 
 Note the missing space in `5pi/6`: the `offsets` attribute is a
-[`mathList`](mathList), here separated by spaces, so an inner space would
+list of maths, here separated by spaces, so an inner space would
 split that value into two offsets (`5` and `pi/6`). Separated by commas,
 `offsets="pi/6, 5 pi/6"`, the offsets can hold spaces.
 The `period` attribute is a single [`math`](math), so spaces inside it
@@ -73,14 +73,14 @@ The `period` attribute is a single [`math`](math), so spaces inside it
 </setup>
 
 <p>The set <m>s</m> contains: $s.asList</p>
-<p>Number of offsets within one period: $s.numOffsets</p>
+<p>Number of offsets: $s.numOffsets</p>
 ```
 
 
 The `asList` property returns a comma-separated list of representative
 values, with `minIndexAsList` and `maxIndexAsList` controlling how many
-periods are listed. `numOffsets` returns the number of distinct offsets
-within a single period.
+periods are listed. `numOffsets` returns the number of offsets written,
+counting one that differs from another by a multiple of the period too.
 
 
 
@@ -127,3 +127,8 @@ the spacing. Together they parametrize the entire set.
 included when the set is rendered as a list. Both default to ±1, so a
 periodic set with one offset renders as three representative values by
 default.
+
+`minIndex` and `maxIndex`, by contrast, limit the set itself: they are the
+smallest and the largest whole number of periods added to each offset. With
+`minIndex="0"`, the set above is 0, 1, 2 and so on, with nothing below 0.
+Without them, the set goes on in both directions.

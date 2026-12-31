@@ -76,13 +76,9 @@ line-equation-invalid-format = Formato no valido ta la ecuación d'a linia en as
 
 ray-overprescribed-through = A semirrecta ye definida por through, endpoint y direction.  S'ignora o through especificau.
 
-ray-dimension-mismatch = numDimensions no concuerda en a semirrecta.
-
 ## `<vector>`
 
 vector-overprescribed-head = O vector ye definiu por head, tail y displacement.  S'ignora o head especificau.
-
-vector-dimension-mismatch = numDimensions no concuerda en o vector.
 
 ## Attracting and constraining
 
@@ -536,6 +532,10 @@ composite-circular-dependency =
 reference-no-referent = No s'ha trobau garra referent ta la referencia: `{ $reference }`
 
 reference-multiple-referents = S'han trobau cuantos referents ta la referencia: `{ $reference }`
+
+reference-names-nothing = No s'ha trobau garra referent ta la referencia: `{ $reference }`
+
+reference-names-several = S'han trobau cuantos referents ta la referencia: `{ $reference }`
 
 ## Children that do not match
 

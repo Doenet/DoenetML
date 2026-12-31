@@ -1,6 +1,6 @@
 /**
  * How many entries a list the author writes (`<mathList>1 2</mathList>`)
- * holds, as far as the DoenetML decides it (DIAG-7, D38, #2463). It decides
+ * holds, as far as the DoenetML decides it (DIAGNOSTICS-1.1, #2463). It decides
  * whether a scalar tag made from the list (`<math extend="$ml"/>`), which
  * needs it to hold one entry, is an error (`doenet-e0064`):
  *
@@ -12,16 +12,18 @@
  * - **by a value**: `maxNumber` is a value (`maxNumber="$n"`), which can
  *   change, on the list or on the list an extend of it extends, so a tag
  *   made from the list is missing, with an info, while the list does not
- *   hold one (DIAG-2), and never an error. The list is marked
+ *   hold one (DIAGNOSTICS-2.2), and never an error. The list is marked
  *   (`entryCountByValue`), which `typeChangeStatus` in `Copy.js` reads;
- * - otherwise, **not decided here** (a math entry, which may be a list of
- *   several; a reference; an expression), and left to run time, as before.
+ * - otherwise, **not decided here** (a reference; an expression), and left
+ *   to run time, as before.
  *
  * Only what is exactly a literal is read: text, split by the one rule for
  * lists as the list splits it (`splitTextIntoPieces`, with the splitting
- * sugar recorded, `_listSplitting`), and components of the list's entry type
- * that are not maths and hold no error, each one entry; `maxNumber` written
- * as a number.
+ * sugar recorded, `_listSplitting`), components of the list's entry type
+ * that hold no error, each one entry (a `<math>` too: a math is one value,
+ * one entry, whatever its value), and a reference to
+ * another such list whose count is written, as many as it holds
+ * (`referencedListCount`); `maxNumber` written as a number.
  */
 import type { ComponentInfoObjects } from "../componentInfoObjects";
 import type { SerializedComponent, SerializedAttribute } from "./types";
@@ -47,17 +49,16 @@ export function isAuthoredListType(
     );
 }
 
-/** An attribute of `component`, matched without regard to case. */
+/**
+ * An attribute of `component`, matched exactly (NAMES-1.1): one written
+ * in another case was given the component's spelling before the document
+ * loads (`doenet-w0197`), or is an attribute the component doesn't have.
+ */
 function attributeOf(component: SerializedComponent, name: string) {
-    const lower = name.toLowerCase();
-    for (const [attrName, attribute] of Object.entries(
-        component.attributes ?? {},
-    )) {
-        if (attrName.toLowerCase() === lower) {
-            return attribute as SerializedAttribute;
-        }
-    }
-    return undefined;
+    const attributes = component.attributes ?? {};
+    return Object.hasOwn(attributes, name)
+        ? (attributes[name] as SerializedAttribute)
+        : undefined;
 }
 
 /**
@@ -117,6 +118,73 @@ function literalText(attribute: SerializedAttribute) {
 }
 
 /**
+ * How many entries the reference `copy`, written among the children of a
+ * list whose entries are `entryType`, gives, when it is a reference with
+ * nothing after the name, and nothing written on it, to a list the author
+ * writes of entries of that type whose count is written
+ * (`listEntryCountAtLoad`): `<mathList>$ml2</mathList>`, and the reference
+ * an extend of a list holds (`<mathList extend="$x"/>`, `extendsList`).
+ * `undefined` otherwise, left to run time.
+ */
+function referencedListCount(
+    copy: SerializedComponent,
+    entryType: string,
+    componentInfoObjects: ComponentInfoObjects,
+    componentAt: (idx: number) => SerializedComponent | undefined,
+    visiting: Set<SerializedComponent>,
+): number | undefined {
+    const extending: any = copy.extending;
+    const ref: any = extending
+        ? (extending.Ref ??
+          extending.ExtendAttribute ??
+          extending.CopyAttribute ??
+          extending.CopyWithStateAttribute)
+        : undefined;
+    if (
+        !ref ||
+        typeof ref.nodeIdx !== "number" ||
+        ref.nodeIdx < 0 ||
+        (ref.unresolvedPath ?? []).length > 0 ||
+        Object.keys(copy.attributes ?? {}).some(
+            (name) => !name.startsWith("_"),
+        ) ||
+        (copy.children ?? []).some(
+            (child) => typeof child !== "string" || child.trim() !== "",
+        )
+    ) {
+        return undefined;
+    }
+    const target = componentAt(ref.nodeIdx);
+    const targetEntry =
+        target &&
+        (componentInfoObjects.allComponentClasses as Record<string, any>)[
+            target.componentType
+        ]?.listEntryComponentType;
+    if (
+        !target ||
+        typeof targetEntry !== "string" ||
+        !(
+            targetEntry === entryType ||
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: targetEntry,
+                baseComponentType: entryType,
+            })
+        )
+    ) {
+        return undefined;
+    }
+    // a copy of what is being counted, so a list referenced twice
+    // (`$ml2 $ml2`) is counted twice, and a list reaching itself not at all
+    const entries = listEntryCountAtLoad(
+        target,
+        componentInfoObjects,
+        componentAt,
+        new Set(visiting),
+    );
+    return entries?.kind === "written" ? entries.count : undefined;
+}
+
+/**
  * How many entries the list the author writes, `list`, holds, as the
  * DoenetML decides it (see above). `list` is serialized after sugar;
  * `componentAt` finds a component of the document by its index.
@@ -164,16 +232,32 @@ export function listEntryCountAtLoad(
                 extended,
                 componentInfoObjects,
                 componentAt,
-                visiting,
+                // a copy, so that the reference to it the extend holds is
+                // counted below
+                new Set(visiting),
             )?.kind === "byValue"
         ) {
             return { kind: "byValue" };
         }
     }
 
-    // Merging the items of a math whose value is a list into entries is
-    // decided by values.
-    if (attributeOf(list, "mergeMathLists") !== undefined) {
+    // What is written in an extend or copy of a list beside the reference
+    // to it that it holds (`forList`, as `<mathList copy="$ml">3</mathList>`)
+    // is put together with that list's entries, and its `maxNumber`, as the
+    // document runs (now after them; COPIES-1.10 decides it replaces them), so
+    // only an extend or copy with nothing written in it is counted here
+    // (its reference, `referencedListCount`).
+    const children = (list.children ?? []).filter(
+        (child) => typeof child !== "string" || child.trim() !== "",
+    );
+    if (
+        children.length > 1 &&
+        children.some(
+            (child) =>
+                typeof child === "object" &&
+                child.doenetAttributes?.forList !== undefined,
+        )
+    ) {
         return undefined;
     }
 
@@ -184,7 +268,6 @@ export function listEntryCountAtLoad(
             : undefined,
     );
     const entryType = listClass.listEntryComponentType;
-    const mathClass = allClasses.math;
 
     let count = 0;
     for (const child of list.children ?? []) {
@@ -195,6 +278,23 @@ export function listEntryCountAtLoad(
                 return undefined;
             }
             count += pieces.length;
+            continue;
+        }
+        if (child.componentType === "_copy") {
+            // a reference to a list the author writes, of entries of this
+            // list's type, whose count is decided (`$ml2`, or the one an
+            // extend of a list holds, `<mathList extend="$x"/>`): its entries
+            const referenced = referencedListCount(
+                child,
+                entryType,
+                componentInfoObjects,
+                componentAt,
+                visiting,
+            );
+            if (referenced === undefined) {
+                return undefined;
+            }
+            count += referenced;
             continue;
         }
         const childClass = allClasses[child.componentType];
@@ -208,9 +308,6 @@ export function listEntryCountAtLoad(
                     baseComponentType: entryType,
                 })
             ) ||
-            // a math, whose value may be a list of several entries
-            childClass === mathClass ||
-            childClass.prototype instanceof mathClass ||
             // an entry holding an error (`<number><bogus/></number>`), which
             // makes the list an error when the document runs, with no count
             holdsError(child)

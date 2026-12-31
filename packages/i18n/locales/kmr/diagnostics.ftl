@@ -73,13 +73,9 @@ line-equation-invalid-format = Formata hevkêşeya xêzê ya bi guhêrbarên { $
 
 ray-overprescribed-through = Tîrêj bi through, endpoint û direction ve hatiye diyarkirin.  Through ya diyarkirî tê paşguhkirin.
 
-ray-dimension-mismatch = Di tîrêjê de numDimensions li hev nake.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor bi head, tail û displacement ve hatiye diyarkirin.  Head ya diyarkirî tê paşguhkirin.
-
-vector-dimension-mismatch = Di vektorê de numDimensions li hev nake.
 
 ## Attracting and constraining
 
@@ -575,6 +571,10 @@ composite-circular-dependency =
 reference-no-referent = Ji bo referansê tu armanc nehate dîtin: `{ $reference }`
 
 reference-multiple-referents = Ji bo referansê çend armanc hatin dîtin: `{ $reference }`
+
+reference-names-nothing = Ji bo referansê tu armanc nehate dîtin: `{ $reference }`
+
+reference-names-several = Ji bo referansê çend armanc hatin dîtin: `{ $reference }`
 
 ## Children that do not match
 

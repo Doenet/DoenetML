@@ -363,7 +363,7 @@ describe("countDiagnosticConstructions", () => {
     });
 
     it("counts a coded call whose level is chosen by `levelFromSource`, so it nets out", () => {
-        // A warning or an info by where the condition comes from (DIAG-2).
+        // A warning or an info by where the condition comes from (DIAGNOSTICS-2.2).
         const counts = countDiagnosticConstructions(
             `codedDiagnostic({ type: levelFromSource(decided), code: "doenet-w0001" });`,
         );
@@ -1337,9 +1337,16 @@ describe("catalogs of one lexifier that are not each other's copy", () => {
         // `summary-statistics-caption` was dropped from every catalog but
         // `en`: its translations all named the data column that
         // `<summaryStatistics>` no longer has, and the two rendered it
-        // differently, so it counted toward both numbers.
+        // differently, so it counted toward both numbers. Two lower again
+        // since the `ray-dimension-mismatch` and `vector-dimension-mismatch`
+        // translations were dropped from every catalog but `en` (#2778):
+        // they ignored the arguments that say what disagrees, and the two
+        // rendered them differently. Two higher since the translations of
+        // `reference-no-referent` and `reference-multiple-referents` were
+        // carried over to `reference-names-nothing` and
+        // `reference-names-several`, the errors those situations now have.
         expect(all.shared).toBe(388);
-        expect(all.differ).toBeGreaterThanOrEqual(341);
+        expect(all.differ).toBeGreaterThanOrEqual(339);
     });
 
     /**
@@ -1348,13 +1355,18 @@ describe("catalogs of one lexifier that are not each other's copy", () => {
      * writes «on», which alone separates most of the file.
      */
     it.each([
-        ["gcf", "gcr", 206],
+        ["gcf", "gcr", 204],
         ["gcf", "acf", 180],
         ["acf", "gcr", 205],
     ] as [string, string, number][])(
         "keeps %s and %s apart across their diagnostics",
         (a, b, floor) => {
             const { shared, differ } = differing(a, b, ["diagnostics"]);
+            // two lower since the `ray-dimension-mismatch` and
+            // `vector-dimension-mismatch` translations were dropped (#2778),
+            // as is the `gcf`/`gcr` floor: the two rendered them differently;
+            // two higher since `reference-names-nothing` and
+            // `reference-names-several` have translations
             expect(shared).toBe(220);
             expect(differ).toBeGreaterThanOrEqual(floor);
         },

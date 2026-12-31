@@ -70,13 +70,9 @@ line-equation-invalid-format = E se tonu te fakatulagaga o te fakatusa laina i s
 
 ray-overprescribed-through = Ne tuku te laina fakasino e auala i te through, te endpoint mo te direction. E se fakaaogaa te through ne tuku.
 
-ray-dimension-mismatch = E se fetaui te numDimensions i te laina fakasino.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ne tuku te veketa e auala i te head, te tail mo te displacement. E se fakaaogaa te head ne tuku.
-
-vector-dimension-mismatch = E se fetaui te numDimensions i te veketa.
 
 ## Attracting and constraining
 
@@ -498,6 +494,10 @@ composite-circular-dependency =
 reference-no-referent = Seai se mea ne maua mo te fakasinoga: `{ $reference }`
 
 reference-multiple-referents = E uke a mea ne maua mo te fakasinoga: `{ $reference }`
+
+reference-names-nothing = Seai se mea ne maua mo te fakasinoga: `{ $reference }`
+
+reference-names-several = E uke a mea ne maua mo te fakasinoga: `{ $reference }`
 
 ## Children that do not match
 

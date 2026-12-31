@@ -39,13 +39,9 @@ line-equation-invalid-format = Di fɔmat fɔ di layn ikweshɔn nɔ kɔrɛkt fɔ 
 
 ray-overprescribed-through = Yu dɔn gi di re through, endpoint ɛn direction.  Wi de ignɔ di through we yu gi.
 
-ray-dimension-mismatch = numDimensions nɔ mach fɔ di re.
-
 ## `<vector>`
 
 vector-overprescribed-head = Yu dɔn gi di vɛkta head, tail ɛn displacement.  Wi de ignɔ di head we yu gi.
-
-vector-dimension-mismatch = numDimensions nɔ mach fɔ di vɛkta.
 
 ## Attracting and constraining
 
@@ -477,6 +473,10 @@ composite-circular-dependency =
 reference-no-referent = Wi nɔ si wetin dis rɛfrɛns de pɔynt to: `{ $reference }`
 
 reference-multiple-referents = Wi si bɔku tin we dis rɛfrɛns kin de pɔynt to: `{ $reference }`
+
+reference-names-nothing = Wi nɔ si wetin dis rɛfrɛns de pɔynt to: `{ $reference }`
+
+reference-names-several = Wi si bɔku tin we dis rɛfrɛns kin de pɔynt to: `{ $reference }`
 
 ## Children that do not match
 

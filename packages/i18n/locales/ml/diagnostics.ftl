@@ -37,13 +37,9 @@ line-equation-invalid-format = { $variable1 }, { $variable2 } ചരങ്ങള
 
 ray-overprescribed-through = രശ്മി through, endpoint, direction എന്നിവയാൽ ഒരുമിച്ചു നിർദേശിക്കപ്പെട്ടിരിക്കുന്നു. നൽകിയ through അവഗണിക്കുന്നു.
 
-ray-dimension-mismatch = രശ്മിയിൽ numDimensions ചേരുന്നില്ല.
-
 ## `<vector>`
 
 vector-overprescribed-head = സദിശം head, tail, displacement എന്നിവയാൽ ഒരുമിച്ചു നിർദേശിക്കപ്പെട്ടിരിക്കുന്നു. നൽകിയ head അവഗണിക്കുന്നു.
-
-vector-dimension-mismatch = സദിശത്തിൽ numDimensions ചേരുന്നില്ല.
 
 ## Attracting and constraining
 
@@ -475,6 +471,10 @@ composite-circular-dependency =
 reference-no-referent = ഈ പരാമർശത്തിനു ഒന്നും കണ്ടെത്തിയില്ല: `{ $reference }`
 
 reference-multiple-referents = ഈ പരാമർശത്തിനു ഒന്നിലധികം ലക്ഷ്യങ്ങൾ കണ്ടെത്തി: `{ $reference }`
+
+reference-names-nothing = ഈ പരാമർശത്തിനു ഒന്നും കണ്ടെത്തിയില്ല: `{ $reference }`
+
+reference-names-several = ഈ പരാമർശത്തിനു ഒന്നിലധികം ലക്ഷ്യങ്ങൾ കണ്ടെത്തി: `{ $reference }`
 
 ## Children that do not match
 

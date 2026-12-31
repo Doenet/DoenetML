@@ -1,8 +1,8 @@
 /**
  * Whether part of a component is decided by the DoenetML alone, rather than
- * by values that can change (D35, D38).
+ * by values that can change (DIAGNOSTICS-2.2, DIAGNOSTICS-1.1).
  *
- * DIAG-2: a diagnostic's level follows where its condition comes from. A
+ * DIAGNOSTICS-2.2: a diagnostic's level follows where its condition comes from. A
  * condition caused by what the author wrote (literals, the structure of the
  * document) is a warning or an error; one caused by values that can change
  * (inputs, a random choice, the active case, what a reader can write to) is
@@ -13,22 +13,35 @@
  * decided by the DoenetML, so its condition is a warning, and one to a
  * component that can change (an input, or a point a reader drags) is not.
  *
- * DIAG-7: an error depends only on the DoenetML, so a select's failure to
+ * DIAGNOSTICS-1.1: an error depends only on the DoenetML, so a select's failure to
  * select is an error only when what decides it cannot change
  * (`selectErrors.ts`).
  */
+import { isPlacementLocation } from "./readerWritable";
+import {
+    LIST_ENTRY_ARRAY_PREFIX,
+    LIST_ENTRY_PREFIX,
+} from "./listEntryReference";
 
 /**
  * What {@link canChange} reads: the live components, the component classes,
  * what a reader can write to (`Core.readerWritable`, from
- * `buildReaderWritableIndex`), and the answers found so far, keyed by
- * component index and whether it was reached by a reference.
+ * `buildReaderWritableIndex`), what a reader drags in a graph only to place
+ * it, whose `anchor` alone a reader changes (`Core.readerPlaced`), and the
+ * answers found so far, keyed by component index and whether it was
+ * reached by a reference.
  */
 export type ChangeContext = {
     components: any[];
     componentInfoObjects: any;
     writable: Set<number>;
+    placed: Set<number>;
     memo: Map<string, boolean>;
+    /**
+     * Whether the question is whether a dimension can change, not a value
+     * ({@link dimensionChangeContext}).
+     */
+    dimension?: boolean;
 };
 
 /**
@@ -40,13 +53,60 @@ export function changeContext(core: {
     _components: any[];
     componentInfoObjects: any;
     readerWritable?: Set<number>;
+    readerPlaced?: Set<number>;
 }): ChangeContext {
     return {
         components: core._components,
         componentInfoObjects: core.componentInfoObjects,
         writable: core.readerWritable ?? new Set(),
+        placed: core.readerPlaced ?? new Set(),
         memo: new Map(),
     };
+}
+
+/**
+ * A {@link ChangeContext} that asks of a point's, a vector's or another
+ * graphical object's dimension, not its value, whether it can change, with
+ * nothing found yet. No edit changes such an object's dimension (INTERACTION-1.6),
+ * so a reader who drags or writes to one (`ctx.writable`, an
+ * action) changes its value but not its dimension: what it is made from
+ * decides that (its coordinates, what it extends). `<point coords="$P"/>`,
+ * `<point extend="$P"/>` and `<vector displacement="$V"/>` with `P` and `V`
+ * written with literals have a dimension the DoenetML decides, though a
+ * reader drags `P` and `V`; `<point coords="$mi"/>`, with `mi` an input,
+ * does not. For the level of a write refused for giving such an object
+ * another dimension (DIAGNOSTICS-2.2, #2775).
+ *
+ * A function's dimension is its number of inputs, which no drag or write to
+ * it changes either (dragging a function in a graph, or a point it passes
+ * through, changes its values): so the count of arguments a function takes,
+ * and the count it is given (`$$f($P)` is one argument however `P` is
+ * dragged), are asked this way, for the level of a call given another
+ * number of arguments (`doenet-w0249`, DIAGNOSTICS-2.2, #2794).
+ */
+export function dimensionChangeContext(ctx: ChangeContext): ChangeContext {
+    return { ...ctx, memo: new Map(), dimension: true };
+}
+
+/**
+ * Whether the live `component` is a graphical object with a dimension (a
+ * point, a vector, a polygon, a circle), or a function, whose number of
+ * inputs is its dimension, which no edit changes (INTERACTION-1.6): asked by
+ * {@link dimensionChangeContext}.
+ */
+function keepsItsDimension(component: any, componentInfoObjects: any): boolean {
+    const isOfType = (baseComponentType: string) =>
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: component.componentType,
+            baseComponentType,
+        });
+    return (
+        (Boolean(component.state?.numDimensions) && isOfType("_graphical")) ||
+        // a circle lies in the plane (its `center` has two coordinates),
+        // though it has no `numDimensions` to say so
+        isOfType("circle") ||
+        isOfType("function")
+    );
 }
 
 /**
@@ -162,7 +222,17 @@ function canChangeUncached(
 ): boolean {
     const componentInfoObjects = ctx.componentInfoObjects;
     const componentType = component.componentType;
-    if (viaReference && ctx.writable.has(component.componentIdx)) {
+    // a reader's drag or write changes such an object's value, not its
+    // dimension, so asking of its dimension, only what it is made from
+    // counts (`dimensionChangeContext`)
+    const writesKeepDimension =
+        ctx.dimension === true &&
+        keepsItsDimension(component, componentInfoObjects);
+    if (
+        viaReference &&
+        !writesKeepDimension &&
+        ctx.writable.has(component.componentIdx)
+    ) {
         return true;
     }
     if (
@@ -172,12 +242,19 @@ function canChangeUncached(
         }) ||
         componentType === "answer" ||
         componentType === "slider" ||
-        (viaReference && hasReaderStateAction(component))
+        (viaReference &&
+            !writesKeepDimension &&
+            hasReaderStateAction(component))
     ) {
         return true;
     }
     if (isRandom(component, componentInfoObjects)) {
         return true;
+    }
+    if (component.doenetAttributes?.typeMixAtLoad) {
+        // a reference made a blank at load, for a type it can't be (`$l` of
+        // a list in a `<math>`), which stays blank
+        return false;
     }
     if (
         component.refResolution &&
@@ -230,21 +307,35 @@ function canChangeUncached(
     }
     if (component.shadows) {
         const source = ctx.components[component.shadows.componentIdx];
-        if (!source || canChange(source, ctx, true)) {
+        // a copy of a placed component's `anchor` (`$m.anchor`, `<point
+        // extend="$m.anchor"/>`) follows the drag
+        if (
+            !source ||
+            readsPlacedAnchor(
+                component.shadows.componentIdx,
+                component.shadows.propVariable,
+                ctx,
+            ) ||
+            canChange(source, ctx, true)
+        ) {
             return true;
         }
     }
     const children = component.definingChildren ?? component.children ?? [];
+    // what a reader's drag or write of such an object writes in turn (its
+    // coordinates, written in it) keeps its dimension too, so its parts are
+    // asked as written (`dimensionChangeContext`)
+    const partsViaReference = writesKeepDimension ? false : viaReference;
     return (
         children.some(
             (child: any) =>
                 !standsOnlyForLabels(child, componentInfoObjects) &&
-                canChange(child, ctx, viaReference),
+                canChange(child, ctx, partsViaReference),
         ) ||
         Object.entries(component.attributes ?? {}).some(
             ([name, attribute]) =>
                 !ATTRIBUTES_NOT_OF_THE_VALUE.has(name.toLowerCase()) &&
-                attributeCanChange(attribute, ctx, viaReference),
+                attributeCanChange(attribute, ctx, partsViaReference),
         )
     );
 }
@@ -349,7 +440,7 @@ function replacementsCanChange(
  * `g`'s math) is the component it copies wherever that reference is
  * written, so for it this asks only what `branchCanChange` asks of where
  * the reference is: a case whose choice can change, or a reference that can
- * name something else, not the pick of a `<select>` (SEL-8), as for the
+ * name something else, not the pick of a `<select>` (CHOICES-2.8), as for the
  * component a value reference (`$m` in an option) reads (#2520 item 4).
  */
 function madeByReferenceCanChange(component: any, ctx: ChangeContext): boolean {
@@ -370,7 +461,7 @@ function madeByReferenceCanChange(component: any, ctx: ChangeContext): boolean {
  * shuffle holds. Which of it is shown can change (the active case, the
  * option picked, the number of iterations), but what is written in it is
  * the author's wherever it is shown, so a literal in it is decided by the
- * DoenetML (DIAG-2, SEL-8, #2506). A value in it that can change, such as
+ * DoenetML (DIAGNOSTICS-2.2, CHOICES-2.8, #2506). A value in it that can change, such as
  * `$v` of a repeat over an input, is found where it is read.
  */
 const HOLD_WRITTEN_CONTENT = new Set([
@@ -384,6 +475,8 @@ const HOLD_WRITTEN_CONTENT = new Set([
     "repeatForSequence",
     "sort",
     "shuffle",
+    // a `<list>` of objects or content
+    "list",
 ]);
 
 /**
@@ -421,11 +514,11 @@ function writtenInPlaceCanChange(component: any, ctx: ChangeContext): boolean {
  * several components that an index comes after (`doenet-w0188`), or a
  * repeat with fewer iterations than an index (`doenet-w0181`), is an info
  * while it lasts when the reference can come to reach other content
- * (DIAG-2, #2506).
+ * (DIAGNOSTICS-2.2, #2506).
  *
  * What an iteration of a repeat holds is made from the same template as
  * every other. What a `<select>` picked is the content of an option the
- * author wrote, which SEL-8 checks whether picked or not, and a pick doesn't
+ * author wrote, which CHOICES-2.8 checks whether picked or not, and a pick doesn't
  * change as a reader works, so neither counts here.
  */
 export function branchCanChange(component: any, ctx: ChangeContext): boolean {
@@ -604,6 +697,110 @@ export function referenceCanChange(
 }
 
 /**
+ * Whether `property` of the component `componentIdx` is the `anchor` of a
+ * component a reader drags in a graph only to place it (`ctx.placed`): the
+ * drag changes that, and nothing else of it (`$m.anchor` of a `<math>` in
+ * a graph).
+ */
+function readsPlacedAnchor(
+    componentIdx: number,
+    property: unknown,
+    ctx: ChangeContext,
+): boolean {
+    if (typeof property !== "string") {
+        return false;
+    }
+    if (isPlacementLocation(property)) {
+        return ctx.placed.has(componentIdx);
+    }
+    // the `anchor` of an entry of a list (`$ml[1].anchor`), which is the
+    // anchor of the component the entry is placed as
+    const location = entryPropertyOf(property);
+    return (
+        location !== undefined &&
+        isPlacementLocation(location) &&
+        entryAnchorIsPlaced(componentIdx, ctx, new Set())
+    );
+}
+
+/**
+ * The entry property a list's per-entry variable reads (`anchor` of
+ * `__listEntry_anchor_1` or `__listEntries_anchor`), if it is one.
+ */
+function entryPropertyOf(variable: string): string | undefined {
+    if (variable.startsWith(LIST_ENTRY_ARRAY_PREFIX)) {
+        return variable.slice(LIST_ENTRY_ARRAY_PREFIX.length);
+    }
+    if (variable.startsWith(LIST_ENTRY_PREFIX)) {
+        return variable.slice(LIST_ENTRY_PREFIX.length).replace(/_\d+$/, "");
+    }
+    return undefined;
+}
+
+/**
+ * Whether a reader drags where an entry of the list `listIdx` is placed
+ * (`graphSourceOf` in `AuthoredValueList.js`): the list is placed in a
+ * graph, or an entry comes from a placed component, a child of the list or
+ * the referent of a value reference in it (`$a` in `<mathList>`), or from
+ * an entry of a list among its children or what a composite among them
+ * makes, or the list shadows one that is. Any entry counts, erring toward
+ * changeable.
+ */
+function entryAnchorIsPlaced(
+    listIdx: number,
+    ctx: ChangeContext,
+    seen: Set<number>,
+): boolean {
+    if (seen.has(listIdx)) {
+        return false;
+    }
+    seen.add(listIdx);
+    if (ctx.placed.has(listIdx)) {
+        return true;
+    }
+    const list = ctx.components[listIdx];
+    if (!list) {
+        return false;
+    }
+    if (
+        typeof list.shadows?.componentIdx === "number" &&
+        entryAnchorIsPlaced(list.shadows.componentIdx, ctx, seen)
+    ) {
+        return true;
+    }
+    // what a composite among the children makes stands for it (the copy
+    // of `ml` in `<mathList extend="$ml"/>`)
+    const entries = (list.definingChildren ?? []).flatMap((child: any) =>
+        Array.isArray(child?.replacements) ? child.replacements : [child],
+    );
+    return entries.some((child: any) => {
+        if (typeof child !== "object" || child === null) {
+            return false;
+        }
+        let source =
+            child.componentType === "_ref"
+                ? ctx.components[child.refResolution?.nodeIdx]
+                : child;
+        // an extend shares its source's anchor unless it writes its own
+        const visited = new Set<any>();
+        while (source && !visited.has(source)) {
+            visited.add(source);
+            if (
+                ctx.placed.has(source.componentIdx) ||
+                entryAnchorIsPlaced(source.componentIdx, ctx, seen)
+            ) {
+                return true;
+            }
+            if (source.attributes?.anchor) {
+                return false;
+            }
+            source = ctx.components[source.shadows?.componentIdx];
+        }
+        return false;
+    });
+}
+
+/**
  * Whether an index in the reference path `path`, as written, can change
  * (`$l[$i]` with `i` an input), rather than being a literal (`$l[2]`) or
  * read from a component that cannot change (`$l[$i]` with `i` a literal
@@ -652,6 +849,14 @@ export function attributeCanChange(
     if (attribute.references) {
         return attribute.references.some((reference: any) =>
             canChange(reference, ctx, viaReference),
+        );
+    }
+    if (attribute.type === "unresolved") {
+        // an attribute as written, which a reference holds for what it
+        // makes (`<vector extend="$w" tail="(1,2,3)"/>`): what is written
+        // in it, text or references
+        return (attribute.children ?? []).some((child: any) =>
+            canChange(child, ctx, viaReference),
         );
     }
     // a form not known here: as one that can change
@@ -773,7 +978,7 @@ function typesStoodFor(child: any): string[] {
 
 /**
  * The level of a diagnostic whose condition is a value of what
- * `decidedByDoenetML` describes (DIAG-2): a warning when the value is
+ * `decidedByDoenetML` describes (DIAGNOSTICS-2.2): a warning when the value is
  * decided by the DoenetML, so the author should change it, and an info when
  * it can change, so the diagnostic only explains why part of the document is
  * missing or degenerate now.

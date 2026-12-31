@@ -1,3 +1,7 @@
+import {
+    makeCollectionSettingsOwn,
+    numItemsDefinition,
+} from "../utils/numItems";
 import CompositeComponent from "./abstract/CompositeComponent";
 import { postProcessCopy } from "../utils/copy";
 import { convertUnresolvedAttributesForComponentType } from "../utils/dast/convertNormalizedDast";
@@ -5,6 +9,11 @@ import { createNewComponentIndices } from "../utils/componentIndices";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { levelFromSource } from "../utils/decidedByDoenetML";
 import { listEntryReplacement } from "./Sort";
+import {
+    authoredComponentTypes,
+    nameDifferingOnlyInCase,
+    suggestionArgs,
+} from "../utils/dast/nameCase";
 
 /**
  * What names a collected item (`collectedComponents`): its component, or,
@@ -18,6 +27,9 @@ function collectedKey(collected) {
 
 export default class Collect extends CompositeComponent {
     static componentType = "collect";
+
+    // A collection: its attributes are not properties (LISTS-2.3).
+    static attributesAreProperties = false;
 
     static componentDocs = {
         summary:
@@ -62,6 +74,10 @@ export default class Collect extends CompositeComponent {
         attributes.componentType = {
             createComponentOfType: "text",
             description: "Component type of descendants to collect.",
+            // A tag name, matched exactly (NAMES-1.1); one written in
+            // another case is corrected at load, with `doenet-w0197`, for
+            // now (`correctAttributeNameCase` in `convertNormalizedDast.ts`).
+            valueNamesComponentType: true,
         };
 
         attributes.asList = {
@@ -77,6 +93,20 @@ export default class Collect extends CompositeComponent {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // A collection's settings are its own (LISTS-2.3). The `hide`, `fixed`
+        // and `disabled` written on a `<collect>` go to what it collects, so
+        // its own are those it takes from where it is, and its own `hide`
+        // (`$c.hide`, which a list form has) is not set.
+        makeCollectionSettingsOwn(stateVariableDefinitions);
+        stateVariableDefinitions.hide = {
+            public: true,
+            description:
+                "Whether the collect itself is hidden; a `hide` written on it hides what it collects.",
+            shadowingInstructions: { createComponentOfType: "boolean" },
+            returnDependencies: () => ({}),
+            definition: () => ({ setValue: { hide: false } }),
+        };
 
         stateVariableDefinitions.link = {
             returnDependencies: () => ({}),
@@ -209,7 +239,7 @@ export default class Collect extends CompositeComponent {
                     // content of a case no longer active: what the composite
                     // makes changed, so it is missing by a value, an info,
                     // and collects nothing, as on a reload, which doesn't
-                    // make it (DIAG-2, DIAG-6, #2506).
+                    // make it (DIAGNOSTICS-2.2, DIAGNOSTICS-2.6, #2506).
                     return {
                         setValue: { sourceName: "" },
                         conditionDiagnostics: [
@@ -226,7 +256,7 @@ export default class Collect extends CompositeComponent {
                     // a composite, missing now because what the composite
                     // makes depends on values that can change (`$cc.S` while
                     // the case holding `S` is not active, with a condition
-                    // from an input), is an info (DIAG-2). When what the
+                    // from an input), is an info (DIAGNOSTICS-2.2). When what the
                     // composite makes cannot change (a case whose condition
                     // is `false`), it is decided by the DoenetML, a warning,
                     // whatever the values in it, or a reader's writes to
@@ -270,7 +300,7 @@ export default class Collect extends CompositeComponent {
                 },
                 // whether `componentType` is written in the DoenetML: a
                 // warning then, and an info when it comes from a value that
-                // can change (DIAG-2)
+                // can change (DIAGNOSTICS-2.2)
                 componentTypeDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["componentType"],
@@ -283,14 +313,14 @@ export default class Collect extends CompositeComponent {
                 if (dependencyValues.componentTypeAttr !== null) {
                     const cType =
                         dependencyValues.componentTypeAttr.stateValues.value;
-                    let componentType =
-                        componentInfoObjects.componentTypeLowerCaseMapping[
-                            cType.toLowerCase()
-                        ];
-                    let cClass =
-                        componentInfoObjects.allComponentClasses[componentType];
+                    // Matched exactly, as a tag is (NAMES-1.1). One written
+                    // in another case was corrected at load, with a warning;
+                    // one that comes from a value that can change is not, and
+                    // gets the suggestion.
+                    const componentType =
+                        componentInfoObjects.componentTypeAsWritten(cType);
 
-                    if (cClass) {
+                    if (componentType !== undefined) {
                         componentTypeToCollect = componentType;
                     } else {
                         const position =
@@ -301,7 +331,17 @@ export default class Collect extends CompositeComponent {
                                     dependencyValues.componentTypeDecidedByDoenetML,
                                 ),
                                 code: "doenet-w0073",
-                                args: { component: cType },
+                                args: {
+                                    component: cType,
+                                    ...suggestionArgs(
+                                        nameDifferingOnlyInCase(
+                                            cType,
+                                            authoredComponentTypes(
+                                                componentInfoObjects,
+                                            ),
+                                        ),
+                                    ),
+                                },
                                 ...(position ? { position } : {}),
                             }),
                         );
@@ -456,6 +496,11 @@ export default class Collect extends CompositeComponent {
             },
         };
 
+        // The number of items, what it collects (LISTS-2.3).
+        stateVariableDefinitions.numItems = numItemsDefinition({
+            variableName: "collectedComponents",
+        });
+
         return stateVariableDefinitions;
     }
 
@@ -465,7 +510,7 @@ export default class Collect extends CompositeComponent {
         workspace,
         componentInfoObjects,
         numComponentsForSource,
-        publicCaseInsensitiveAliasSubstitutions,
+        publicAliasSubstitutions,
         nComponents,
     }) {
         // console.log(`create serialized replacements for ${component.componentIdx}`)
@@ -518,7 +563,7 @@ export default class Collect extends CompositeComponent {
                     componentInfoObjects,
                     compositeAttributesObj,
                     numComponentsForSource,
-                    publicCaseInsensitiveAliasSubstitutions,
+                    publicAliasSubstitutions,
                     nComponents,
                     stateIdInfo,
                 });
@@ -553,7 +598,7 @@ export default class Collect extends CompositeComponent {
         componentInfoObjects,
         compositeAttributesObj,
         numComponentsForSource,
-        publicCaseInsensitiveAliasSubstitutions,
+        publicAliasSubstitutions,
         stateIdInfo,
         nComponents,
     }) {
@@ -615,7 +660,7 @@ export default class Collect extends CompositeComponent {
 
         // The `<collect>`'s `styleNumber` fills in for a component that
         // sets none; it does not override one the component sets
-        // (D29's container model, CTX-5).
+        // (LISTS-1.5's container model, INHERITANCE-1.5).
         const collectedAttributes =
             component.attributes.styleNumber &&
             (await collectedSetsStyle(
@@ -676,7 +721,7 @@ export default class Collect extends CompositeComponent {
         workspace,
         componentInfoObjects,
         numComponentsForSource,
-        publicCaseInsensitiveAliasSubstitutions,
+        publicAliasSubstitutions,
     }) {
         // console.log("Calculating replacement changes for " + component.componentIdx);
         // console.log((await component.stateValues.collectedComponents).map(x => x.componentIdx))
@@ -831,7 +876,7 @@ export default class Collect extends CompositeComponent {
                     componentInfoObjects,
                     compositeAttributesObj,
                     numComponentsForSource,
-                    publicCaseInsensitiveAliasSubstitutions,
+                    publicAliasSubstitutions,
                     stateIdInfo,
                 });
                 diagnostics.push(...results.diagnostics);
@@ -907,7 +952,7 @@ export default class Collect extends CompositeComponent {
         componentInfoObjects,
         compositeAttributesObj,
         numComponentsForSource,
-        publicCaseInsensitiveAliasSubstitutions,
+        publicAliasSubstitutions,
         nComponents,
         stateIdInfo,
     }) {
@@ -921,7 +966,7 @@ export default class Collect extends CompositeComponent {
             componentInfoObjects,
             compositeAttributesObj,
             numComponentsForSource,
-            publicCaseInsensitiveAliasSubstitutions,
+            publicAliasSubstitutions,
             nComponents,
             stateIdInfo,
         });
@@ -949,8 +994,8 @@ export default class Collect extends CompositeComponent {
 
 /**
  * Whether what a `<collect>` collects sets its own style, which the
- * collect's `styleNumber` then does not override (D29's container model,
- * CTX-5).
+ * collect's `styleNumber` then does not override (LISTS-1.5's container model,
+ * INHERITANCE-1.5).
  *
  * An entry of a list (`listInd`) sets one when its source or its list does
  * (`entryPresentation`, the list's `styleNumber`). Its source's style counts

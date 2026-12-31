@@ -41,13 +41,9 @@ line-equation-invalid-format = 변수 { $variable1 }와(과) { $variable2 }(으)
 
 ray-overprescribed-through = 반직선이 through, endpoint, direction으로 동시에 지정되었습니다. 지정된 through를 무시합니다.
 
-ray-dimension-mismatch = 반직선의 numDimensions가 일치하지 않습니다.
-
 ## `<vector>`
 
 vector-overprescribed-head = 벡터가 head, tail, displacement로 동시에 지정되었습니다. 지정된 head를 무시합니다.
-
-vector-dimension-mismatch = 벡터의 numDimensions가 일치하지 않습니다.
 
 ## Attracting and constraining
 
@@ -447,6 +443,10 @@ composite-circular-dependency =
 reference-no-referent = 참조 대상을 찾을 수 없습니다: `{ $reference }`
 
 reference-multiple-referents = 참조 대상이 여러 개 발견되었습니다: `{ $reference }`
+
+reference-names-nothing = 참조 대상을 찾을 수 없습니다: `{ $reference }`
+
+reference-names-several = 참조 대상이 여러 개 발견되었습니다: `{ $reference }`
 
 ## Children that do not match
 

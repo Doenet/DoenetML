@@ -799,7 +799,7 @@ fn re_adding_a_node_before_an_update_recalculates_root_names() {
     assert_eq!(table.get(&e_idx), Some(&"x.t".to_string()));
 }
 
-/// An index after an iteration whose whole content is one indexable component passes to that component (D27),
+/// An index after an iteration whose whole content is one indexable component passes to that component (NAMES-1.3),
 /// so the root names of what the component produces are reached through the iteration,
 /// including as the component expands and changes after the iteration was added.
 #[test]

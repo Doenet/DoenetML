@@ -81,13 +81,9 @@ line-equation-invalid-format = ဗီုပြၚ် equation နူ မျဉ�
 
 ray-overprescribed-through = ray ဂှ် through, endpoint ကဵု direction ပိ မွဲစွံ စၟတ်သမ္တီလဝ်ရ။ through မစၟတ်သမ္တီလဝ်ဂှ် ဟွံသုၚ်စောဲ။
 
-ray-dimension-mismatch = numDimensions ပ္ဍဲ ray ဟွံဒးရး။
-
 ## `<vector>`
 
 vector-overprescribed-head = vector ဂှ် head, tail ကဵု displacement ပိ မွဲစွံ စၟတ်သမ္တီလဝ်ရ။ head မစၟတ်သမ္တီလဝ်ဂှ် ဟွံသုၚ်စောဲ။
-
-vector-dimension-mismatch = numDimensions ပ္ဍဲ vector ဟွံဒးရး။
 
 ## Attracting and constraining
 
@@ -521,6 +517,10 @@ composite-circular-dependency =
 reference-no-referent = အရာ မဆေၚ်စပ် ကု reference ဟွံဆဵု: `{ $reference }`
 
 reference-multiple-referents = အရာ မဆေၚ်စပ် ကု reference ဂၠိုၚ်တၞး ဆဵုကေတ်: `{ $reference }`
+
+reference-names-nothing = အရာ မဆေၚ်စပ် ကု reference ဟွံဆဵု: `{ $reference }`
+
+reference-names-several = အရာ မဆေၚ်စပ် ကု reference ဂၠိုၚ်တၞး ဆဵုကေတ်: `{ $reference }`
 
 ## Children that do not match
 

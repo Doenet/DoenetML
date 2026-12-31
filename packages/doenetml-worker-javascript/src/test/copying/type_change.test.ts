@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -18,6 +19,7 @@ const TYPE_CHANGE_CODES = [
     "doenet-e0065",
     "doenet-e0066",
     "doenet-e0067",
+    "doenet-e0071",
     "doenet-i0053",
     "doenet-i0054",
 ];
@@ -95,8 +97,11 @@ describe("A copy of a <sort> reads the text written in it as its own type (#2414
         expect(await texts(["p1"])).eqls({ p1: "1, 10, 3" });
     });
 
-    it("references beside the text keep their place", async () => {
-        const { texts } = await setup(`
+    it(
+        "references beside the text keep their place",
+        { tags: principle("LISTS-2.5") },
+        async () => {
+            const { texts } = await setup(`
 <number name="x">5</number>
 <number name="y">20</number>
 <p name="ps"><sort name="s">10 $x 3 1</sort></p>
@@ -104,13 +109,18 @@ describe("A copy of a <sort> reads the text written in it as its own type (#2414
 <p name="pt"><sort name="t" type="text">$x 10 3 $y</sort></p>
 <p name="p2"><sort copy="$t" type="number"/></p>
 `);
-        expect(await texts(["ps", "p1", "pt", "p2"])).eqls({
-            ps: "1, 3, 5, 10",
-            p1: "1, 10, 3, 5",
-            pt: "10, 20, 3, 5",
-            p2: "3, 5, 10, 20",
-        });
-    });
+            // Numbers among text are items of two types, an error at load
+            // (LISTS-2.5), as is a copy of it; they used to be sorted as text.
+            expect(await texts(["ps", "p1", "pt", "p2"])).eqls({
+                ps: "1, 3, 5, 10",
+                // the texts, with the number `$x` first: a value with a
+                // numerical value is ordered before those without (LISTS-2.5)
+                p1: "5, 1, 10, 3",
+                pt: "",
+                p2: "",
+            });
+        },
+    );
 
     it("a sort of text read as numbers by a copy", async () => {
         const { texts } = await setup(`
@@ -143,7 +153,7 @@ describe("A copy of a <sort> reads the text written in it as its own type (#2414
     });
 });
 
-describe("A reference written as a different tag is allowed only between related types (D26) @group4", () => {
+describe("A reference written as a different tag is allowed only between related types (REFERENCES-2.2) @group4", () => {
     const SOURCES = `
 <setup>
   <text name="t5">5</text>
@@ -182,7 +192,6 @@ describe("A reference written as a different tag is allowed only between related
             numberFromText: [`<number extend="$t5"/>`, "5"],
             textFromMath: [`<text extend="$m"/>`, "x + 1"],
             mathFromNumber: [`<math extend="$n3"/>`, "3"],
-            booleanFromNumber: [`<boolean extend="$n3"/>`, "true"],
             textFromBoolean: [`<text extend="$bt"/>`, "true"],
             pointFromVector: [`<point extend="$v"/>`, "(1, 2)"],
             vectorFromPoint: [`<vector extend="$P"/>`, "(3, 4)"],
@@ -224,8 +233,11 @@ describe("A reference written as a different tag is allowed only between related
         expect(typeChangeDiagnostics()).eqls([]);
     });
 
-    it("any other pair is an error, located on the reference, shown in its place", async () => {
-        const doenetML = `<p name="before">before</p>
+    it(
+        "any other pair is an error, located on the reference, shown in its place",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<p name="before">before</p>
 <p name="sp">hello <math>x</math></p>
 <section name="sec"><p>hi</p></section>
 <math name="m">x+1</math>
@@ -247,139 +259,145 @@ describe("A reference written as a different tag is allowed only between related
 <p name="mathFromEmptyGroup"><math extend="$g0"/></p>
 <p name="after">after</p>
 `;
-        const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
-            await setup(doenetML);
+            const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
+                await setup(doenetML);
 
-        const names = [
-            "textFromP",
-            "textCopyFromP",
-            "mathFromSection",
-            "mathInputFromMath",
-            "choiceInputFromText",
-            "mathFromGroupOfTwo",
-            "textFromGroupOfTwo",
-            "textFromPoint",
-            "pointFromText",
-            "mathFromList",
-        ];
-        const shown = await texts([
-            "before",
-            "after",
-            ...names,
-            "mathFromEmptyGroup",
-        ]);
-        expect(shown.before).eq("before");
-        expect(shown.after).eq("after");
-        for (const name of names) {
-            expect(shown[name], name).eq("");
-        }
-        // A group holding nothing is no error: the math is missing (D37).
-        expect(shown.mathFromEmptyGroup).eq("＿");
-
-        // The error is shown in place of the reference.
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of names) {
-            const children =
-                stateVariables[await resolvePathToNodeIdx(name)].activeChildren;
-            expect(
-                children.map(
-                    (child: any) =>
-                        stateVariables[child.componentIdx].componentType,
-                ),
-                name,
-            ).eqls(["_error"]);
-        }
-        const fromEmptyGroup =
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("mathFromEmptyGroup")]
-                    .activeChildren[0].componentIdx
+            const names = [
+                "textFromP",
+                "textCopyFromP",
+                "mathFromSection",
+                "mathInputFromMath",
+                "choiceInputFromText",
+                "mathFromGroupOfTwo",
+                "textFromGroupOfTwo",
+                "textFromPoint",
+                "pointFromText",
+                "mathFromList",
             ];
-        expect(fromEmptyGroup.componentType).eq("math");
-        expect(fromEmptyGroup.stateValues.text).eq("＿");
+            const shown = await texts([
+                "before",
+                "after",
+                ...names,
+                "mathFromEmptyGroup",
+            ]);
+            expect(shown.before).eq("before");
+            expect(shown.after).eq("after");
+            for (const name of names) {
+                expect(shown[name], name).eq("");
+            }
+            // A group holding nothing is no error: the math is missing (VALUES-1.2).
+            expect(shown.mathFromEmptyGroup).eq("＿");
 
-        const lines = doenetML.split("\n");
-        const lineOf = (name: string) =>
-            lines.findIndex((line) => line.includes(`name="${name}"`)) + 1;
+            // The error is shown in place of the reference.
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of names) {
+                const children =
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .activeChildren;
+                expect(
+                    children.map(
+                        (child: any) =>
+                            stateVariables[child.componentIdx].componentType,
+                    ),
+                    name,
+                ).eqls(["_error"]);
+            }
+            const fromEmptyGroup =
+                stateVariables[
+                    stateVariables[
+                        await resolvePathToNodeIdx("mathFromEmptyGroup")
+                    ].activeChildren[0].componentIdx
+                ];
+            expect(fromEmptyGroup.componentType).eq("math");
+            expect(fromEmptyGroup.stateValues.text).eq("＿");
 
-        expect(typeChangeDiagnostics()).eqls([
-            {
-                code: "doenet-e0063",
-                type: "error",
-                line: lineOf("textFromP"),
-                message:
-                    "A `<text>` can't be made from `$sp`, a `<p>` holding other content. To use its text, write `$sp.text`.",
-            },
-            {
-                code: "doenet-e0063",
-                type: "error",
-                line: lineOf("textCopyFromP"),
-                message:
-                    "A `<text>` can't be made from `$sp`, a `<p>` holding other content. To use its text, write `$sp.text`.",
-            },
-            {
-                // a `<section>` has no `text` to suggest
-                code: "doenet-e0065",
-                type: "error",
-                line: lineOf("mathFromSection"),
-                message:
-                    "A `<math>` can't be made from `$sec`, which gives a `<section>`. To show it as it is, write `$sec`.",
-            },
-            {
-                code: "doenet-e0062",
-                type: "error",
-                line: lineOf("mathInputFromMath"),
-                message:
-                    'A `<mathInput>` can\'t be made from `$m`, a `<math>`: an input isn\'t the same thing as its value. To edit `$m`, write `<mathInput bindValueTo="$m"/>`. To start from its value, write `<mathInput prefill="$m"/>`.',
-            },
-            {
-                code: "doenet-e0062",
-                type: "error",
-                line: lineOf("choiceInputFromText"),
-                message:
-                    "A `<choiceInput>` can't be made from `$t`, a `<text>`: an input isn't the same thing as its value. To edit `$t`, write `<choiceInput bindValueTo=\"$t\"/>`.",
-            },
-            {
-                code: "doenet-e0064",
-                type: "error",
-                line: lineOf("mathFromGroupOfTwo"),
-                message:
-                    "A `<math>` can be made from a `<group>` only when it holds one component, and `$g2` holds 2. To use one of them, give it a name and refer to it by that name. To read them all as one value, write `<math>$g2</math>`.",
-            },
-            {
-                code: "doenet-e0064",
-                type: "error",
-                line: lineOf("textFromGroupOfTwo"),
-                message:
-                    "A `<text>` can be made from a `<group>` only when it holds one component, and `$g2` holds 2. To use one of them, give it a name and refer to it by that name. To read them all as one value, write `<text>$g2</text>`.",
-            },
-            {
-                code: "doenet-e0065",
-                type: "error",
-                line: lineOf("textFromPoint"),
-                message:
-                    "A `<text>` can't be made from `$P`, which gives a `<point>`. To show it as it is, write `$P`.",
-            },
-            {
-                code: "doenet-e0065",
-                type: "error",
-                line: lineOf("pointFromText"),
-                message:
-                    "A `<point>` can't be made from `$t`, which gives a `<text>`. To show it as it is, write `$t`.",
-            },
-            {
-                code: "doenet-e0064",
-                type: "error",
-                line: lineOf("mathFromList"),
-                message:
-                    "A `<math>` can be made from a `<mathList>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To read them all as one value, write `<math>$ml</math>`.",
-            },
-        ]);
-    });
+            const lines = doenetML.split("\n");
+            const lineOf = (name: string) =>
+                lines.findIndex((line) => line.includes(`name="${name}"`)) + 1;
+
+            expect(typeChangeDiagnostics()).eqls([
+                {
+                    code: "doenet-e0063",
+                    type: "error",
+                    line: lineOf("textFromP"),
+                    message:
+                        "A `<text>` can't be made from `$sp`, a `<p>` holding other content. To use its text, write `$sp.text`.",
+                },
+                {
+                    code: "doenet-e0063",
+                    type: "error",
+                    line: lineOf("textCopyFromP"),
+                    message:
+                        "A `<text>` can't be made from `$sp`, a `<p>` holding other content. To use its text, write `$sp.text`.",
+                },
+                {
+                    // a `<section>` has no `text` to suggest
+                    code: "doenet-e0065",
+                    type: "error",
+                    line: lineOf("mathFromSection"),
+                    message:
+                        "A `<math>` can't be made from `$sec`, which gives a `<section>`. To show it as it is, write `$sec`.",
+                },
+                {
+                    code: "doenet-e0062",
+                    type: "error",
+                    line: lineOf("mathInputFromMath"),
+                    message:
+                        "A `<mathInput>` can't be made from `$m`, a `<math>`: an input isn't the same thing as its value. To edit `$m`, write `<mathInput>$m</mathInput>`. To start from its value, write `<mathInput prefill=\"$m\"/>`.",
+                },
+                {
+                    code: "doenet-e0062",
+                    type: "error",
+                    line: lineOf("choiceInputFromText"),
+                    message:
+                        "A `<choiceInput>` can't be made from `$t`, a `<text>`: an input isn't the same thing as its value. To edit `$t`, write `<choiceInput bindValueTo=\"$t\"/>`.",
+                },
+                {
+                    code: "doenet-e0064",
+                    type: "error",
+                    line: lineOf("mathFromGroupOfTwo"),
+                    message:
+                        "A `<math>` can be made from a `<group>` only when it holds one component, and `$g2` holds 2. To use one of them, give it a name and refer to it by that name. To read them all as one value, write `<math>$g2</math>`.",
+                },
+                {
+                    code: "doenet-e0064",
+                    type: "error",
+                    line: lineOf("textFromGroupOfTwo"),
+                    message:
+                        "A `<text>` can be made from a `<group>` only when it holds one component, and `$g2` holds 2. To use one of them, give it a name and refer to it by that name. To read them all as one value, write `<text>$g2</text>`.",
+                },
+                {
+                    code: "doenet-e0065",
+                    type: "error",
+                    line: lineOf("textFromPoint"),
+                    message:
+                        "A `<text>` can't be made from `$P`, which gives a `<point>`. To show it as it is, write `$P`.",
+                },
+                {
+                    code: "doenet-e0065",
+                    type: "error",
+                    line: lineOf("pointFromText"),
+                    message:
+                        "A `<point>` can't be made from `$t`, which gives a `<text>`. To show it as it is, write `$t`.",
+                },
+                {
+                    code: "doenet-e0064",
+                    type: "error",
+                    line: lineOf("mathFromList"),
+                    message:
+                        'A `<math>` can be made from a `<list>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To keep them all, write `<list extend="$ml"/>`.',
+                },
+            ]);
+        },
+    );
 
     it("an error in place of what is referenced is not reported again as a type change", async () => {
         const { texts, typeChangeDiagnostics } = await setup(`
-<p name="p0"><count name="bad" value="1">1</count></p>
-<group name="g"><count value="1">1</count></group>
+<p name="p0"><count name="bad" displayDigits>1</count></p>
+<group name="g"><count displayDigits>1</count></group>
 <p name="p1"><count copy="$bad"/></p>
 <p name="p2"><text extend="$bad"/></p>
 <p name="p3"><text extend="$g"/></p>
@@ -419,11 +437,13 @@ describe("A reference written as a different tag is allowed only between related
         });
         expect(typeChangeDiagnostics()).eqls([
             {
-                code: "doenet-e0065",
+                // a tag that makes its content itself is made only from a
+                // reference that always names the same written tag (REFERENCES-2.2)
+                code: "doenet-e0071",
                 type: "error",
                 line: 9,
                 message:
-                    "A `<collect>` can't be made from `$G.cc`, which gives a `<conditionalContent>`. To show it as it is, write `$G.cc`.",
+                    'A `<collect>` makes its content itself, so it can be made only from a reference that always names the same `<collect>`, and `$G.cc` names what the case shown holds, which would change with what is shown. To keep what is shown as a list, write `<list extend="$G.cc"/>`.',
             },
         ]);
         // No longer the warning that blamed a missing source.
@@ -481,15 +501,15 @@ describe("A reference written as a different tag is allowed only between related
             ["doenet-e0065", "error", 9],
             ["doenet-e0064", "error", 10],
             ["doenet-e0065", "error", 11],
-            ["doenet-e0065", "error", 12],
+            ["doenet-e0071", "error", 12],
         ]);
     });
 
-    it("a math's value that does not allow the type is an info, and the tag is missing (D37)", async () => {
+    it("a math's value that does not allow the type is an info, and the tag is missing (VALUES-1.2)", async () => {
         const { texts, typeChangeDiagnostics } = await setup(`
-<math name="m">x+1</math>
+<math name="m">x+1</math><text name="t">x+1</text>
 <mathInput name="mi" prefill="x"/>
-<p name="p1"><boolean extend="$m"/></p>
+<p name="p1"><number extend="$t"/></p>
 <p name="p2"><point extend="$m"/></p>
 <p name="p3"><point copy="$m"/></p>
 <p name="p4"><point extend="$mi"/></p>
@@ -506,7 +526,7 @@ describe("A reference written as a different tag is allowed only between related
                 type: "info",
                 line: 4,
                 message:
-                    "A `<boolean>` can't be made from `$m` while its value, x + 1, isn't true or false, so it is missing until it is.",
+                    "A `<number>` can't be made from `$t` while its value, “x+1”, isn't a number, so it is missing until it is.",
             },
             {
                 code: "doenet-i0053",
@@ -536,7 +556,7 @@ describe("A reference written as a different tag is allowed only between related
         // What a list stands for can change without the composite holding
         // it making new replacements, so it is left as it was: here it
         // shows its one entry. A `<repeatForSequence>` can hold any number
-        // of components, so an iteration holding one is an error (D36).
+        // of components, so an iteration holding one is an error (REFERENCES-2.2).
         const { texts, typeChangeDiagnostics } = await setup(`
 <group name="g"><mathList>7</mathList></group>
 <repeat name="rep" for="1 2" valueName="v"><repeatForSequence length="$v"><math>1</math></repeatForSequence></repeat>
@@ -576,67 +596,68 @@ describe("A reference written as a different tag is allowed only between related
         expect(await texts(["p1"])).eqls({ p1: "＿" });
     });
 
-    it("a point or boolean made from a value reference follows its value both ways", async () => {
-        // `$g[1]` is the shown case, which holds only the value reference
+    it("a point made from a value reference follows its value both ways", async () => {
+        // `$g` shows its case, which holds only the value reference
         // `$m.value` (`_ref`), which presents a math: its value is depended
-        // on as a math's is. (An index never selects the reference itself in
-        // a group, D27.)
-        for (const [start, point, boolean] of [
-            ["x", "＿", "＿"],
-            ["(1,2)", "(1, 2)", "＿"],
+        // on as a math's is.
+        for (const [start, point] of [
+            ["x", "＿"],
+            ["(1,2)", "(1, 2)"],
         ]) {
             const { core, resolvePathToNodeIdx, texts } = await setup(`
 <mathInput name="mi" prefill="${start}"/>
 <math name="m">$mi</math>
 <p><conditionalContent name="g"><case condition="true">$m.value</case></conditionalContent></p>
-<p name="p1"><point extend="$g[1]"/></p>
-<p name="p2"><boolean extend="$g[1]"/></p>
+<p name="p1"><point extend="$g"/></p>
 `);
-            expect(await texts(["p1", "p2"])).eqls({ p1: point, p2: boolean });
+            expect(await texts(["p1"])).eqls({ p1: point });
             const mi = await resolvePathToNodeIdx("mi");
-            for (const [latex, p1, p2] of [
-                ["(3,4)", "(3, 4)", "＿"],
-                ["y", "＿", "＿"],
-                ["(5,6)", "(5, 6)", "＿"],
-                ["1", "＿", "true"],
-                ["z", "＿", "＿"],
+            for (const [latex, p1] of [
+                ["(3,4)", "(3, 4)"],
+                ["y", "＿"],
+                ["(5,6)", "(5, 6)"],
+                ["1", "＿"],
             ]) {
                 await updateMathInputValue({ latex, componentIdx: mi, core });
-                expect(await texts(["p1", "p2"])).eqls({ p1, p2 });
+                expect(await texts(["p1"])).eqls({ p1 });
             }
         }
     });
 
-    it("a point made from a math is kept, not made again, while its value stays a tuple", async () => {
-        const { core, resolvePathToNodeIdx } = await setup(`
+    it(
+        "a point made from a math is kept, not made again, while its value stays a tuple",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await setup(`
 <mathInput name="mi" prefill="(1,2)"/>
 <math name="m">$mi</math>
 <graph><point extend="$m" name="P"/></graph>
 `);
-        /** The point the extend shows. */
-        async function pointShown() {
-            return (core as any).core._components[
-                await resolvePathToNodeIdx("P")
-            ];
-        }
-        const before = await pointShown();
-        expect(before.componentType).eq("point");
-        expect((await before.stateValues.coords).toString()).eq("(1, 2)");
+            /** The point the extend shows. */
+            async function pointShown() {
+                return (core as any).core._components[
+                    await resolvePathToNodeIdx("P")
+                ];
+            }
+            const before = await pointShown();
+            expect(before.componentType).eq("point");
+            expect((await before.stateValues.coords).toString()).eq("(1, 2)");
 
-        await updateMathInputValue({
-            latex: "(3,4)",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        const after = await pointShown();
-        expect(after === before).eq(true);
-        expect((await after.stateValues.coords).toString()).eq("(3, 4)");
-    });
+            await updateMathInputValue({
+                latex: "(3,4)",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            const after = await pointShown();
+            expect(after === before).eq(true);
+            expect((await after.stateValues.coords).toString()).eq("(3, 4)");
+        },
+    );
 
     it("a copy of the content holding a point made from a math is missing while it is", async () => {
         // The copy of the content (`<p extend>`, `$h`, an extend of `h`) is
         // made from what the point is: missing while the value is not a
-        // tuple (D37). An empty point made by the copy of the content itself
+        // tuple (VALUES-1.2). An empty point made by the copy of the content itself
         // once took the index of the point when the value became a tuple
         // ("Found a duplicate componentIdx").
         const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
@@ -646,11 +667,11 @@ describe("A reference written as a different tag is allowed only between related
 <group name="h"><point extend="$m"/></group>
 <p name="p1"><point extend="$h"/></p>
 <p name="p2">$h</p>
-<p name="pp"><point extend="$m"/><boolean extend="$m"/></p>
+<p name="pp"><point extend="$m"/></p>
 <p name="p3" extend="$pp"/>
 `);
         const names = ["p1", "p2", "p3"];
-        const blank = { p1: "＿", p2: "＿", p3: "＿＿" };
+        const blank = { p1: "＿", p2: "＿", p3: "＿" };
         expect(await texts(names)).eqls(blank);
 
         const mi = await resolvePathToNodeIdx("mi");
@@ -658,7 +679,7 @@ describe("A reference written as a different tag is allowed only between related
         expect(await texts(names)).eqls({
             p1: "(1, 2)",
             p2: "(1, 2)",
-            p3: "(1, 2)＿",
+            p3: "(1, 2)",
         });
 
         await updateMathInputValue({ latex: "y", componentIdx: mi, core });
@@ -668,15 +689,11 @@ describe("A reference written as a different tag is allowed only between related
         expect(await texts(names)).eqls({
             p1: "(3, 4)",
             p2: "(3, 4)",
-            p3: "(3, 4)＿",
+            p3: "(3, 4)",
         });
 
         await updateMathInputValue({ latex: "1", componentIdx: mi, core });
-        expect(await texts(names)).eqls({
-            p1: "＿",
-            p2: "＿",
-            p3: "＿true",
-        });
+        expect(await texts(names)).eqls(blank);
 
         // `h` always holds one point, so only its value is checked.
         const { errors } = getDiagnosticsByType(core);
@@ -688,7 +705,7 @@ describe("A reference written as a different tag is allowed only between related
         ).eq(true);
     });
 
-    it("a group holding a reference holds what it names, decided when the document loads (D36)", async () => {
+    it("a group holding a reference holds what it names, decided when the document loads (REFERENCES-2.2)", async () => {
         const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
             await setup(`
 <mathInput name="n" prefill="1"/>
@@ -727,7 +744,7 @@ describe("A reference written as a different tag is allowed only between related
         expect(await texts(["p1"])).eqls({ p1: "8" });
     });
 
-    it("a group holding an extend written as a tag holds that tag, whatever the value it is made from (D36)", async () => {
+    it("a group holding an extend written as a tag holds that tag, whatever the value it is made from (REFERENCES-2.2)", async () => {
         // `a2` always holds one point, whatever the value of the math in
         // `a1`, so a text or a boolean made from it is an error.
         const { texts, typeChangeDiagnostics } = await setup(`
@@ -745,11 +762,14 @@ describe("A reference written as a different tag is allowed only between related
         ]);
     });
 
-    it("a group holding a reference to a conditionalContent with no else is missing while no case is true (D37)", async () => {
-        // What `$cc` holds is the active case, which is nothing while no
-        // case is true: no error, the math is missing then.
-        const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
-            await setup(`
+    it(
+        "a group holding a reference to a conditionalContent with no else is missing while no case is true (VALUES-1.2)",
+        { tags: ["internal"] },
+        async () => {
+            // What `$cc` holds is the active case, which is nothing while no
+            // case is true: no error, the math is missing then.
+            const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
+                await setup(`
 <booleanInput name="b"/>
 <conditionalContent name="cc"><case condition="$b"><math>1</math></case></conditionalContent>
 <group name="g">$cc</group>
@@ -757,53 +777,58 @@ describe("A reference written as a different tag is allowed only between related
 <p name="p1"><math extend="$g"/></p>
 <p name="p2"><math extend="$g1"/></p>
 `);
-        async function missing() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const result = [];
-            for (const name of ["p1", "p2"]) {
-                const shown =
-                    stateVariables[
-                        stateVariables[await resolvePathToNodeIdx(name)]
-                            .activeChildren[0].componentIdx
-                    ];
-                result.push([
-                    shown.componentType,
-                    shown.stateValues.valueMissing,
-                ]);
+            async function missing() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const result = [];
+                for (const name of ["p1", "p2"]) {
+                    const shown =
+                        stateVariables[
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .activeChildren[0].componentIdx
+                        ];
+                    result.push([
+                        shown.componentType,
+                        shown.stateValues.valueMissing,
+                    ]);
+                }
+                return result;
             }
-            return result;
-        }
-        expect(await texts(["p1", "p2"])).eqls({ p1: "＿", p2: "＿" });
-        expect(await missing()).eqls([
-            ["math", true],
-            ["math", true],
-        ]);
-        expect(typeChangeDiagnostics().filter((d) => d.type === "error")).eqls(
-            [],
-        );
+            expect(await texts(["p1", "p2"])).eqls({ p1: "＿", p2: "＿" });
+            expect(await missing()).eqls([
+                ["math", true],
+                ["math", true],
+            ]);
+            expect(
+                typeChangeDiagnostics().filter((d) => d.type === "error"),
+            ).eqls([]);
 
-        const b = await resolvePathToNodeIdx("b");
-        await updateBooleanInputValue({ boolean: true, componentIdx: b, core });
-        expect(await texts(["p1", "p2"])).eqls({ p1: "1", p2: "1" });
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: b,
-            core,
-        });
-        expect(await texts(["p1", "p2"])).eqls({ p1: "＿", p2: "＿" });
+            const b = await resolvePathToNodeIdx("b");
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: b,
+                core,
+            });
+            expect(await texts(["p1", "p2"])).eqls({ p1: "1", p2: "1" });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: b,
+                core,
+            });
+            expect(await texts(["p1", "p2"])).eqls({ p1: "＿", p2: "＿" });
 
-        // Showing the case and hiding it again once made a shadowed
-        // replacement with an index another component held, an error caught
-        // into the document as `Found a duplicate componentIdx` (#2475).
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-    });
+            // Showing the case and hiding it again once made a shadowed
+            // replacement with an index another component held, an error caught
+            // into the document as `Found a duplicate componentIdx` (#2475).
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+        },
+    );
 
     it("an extend of a group holding an extend follows it when what it holds changes", async () => {
         // `g0` and `h0` each always hold one component of one type, so each
-        // is allowed (D36) and made from what it holds now: the math from
+        // is allowed (REFERENCES-2.2) and made from what it holds now: the math from
         // the text `a`.
         const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
             await setup(`
@@ -844,7 +869,7 @@ describe("A reference written as a different tag is allowed only between related
 `);
         // `g` holds two components, `h` a conditionalContent with no
         // else, and `r` is a repeat, all decided when the document loads
-        // (D36); `k` and `l`, each made from a copy of the other, are a
+        // (REFERENCES-2.2); `k` and `l`, each made from a copy of the other, are a
         // circular dependency.
         expect(await texts(["p1", "p2", "p3", "p4", "p5"])).eqls({
             p1: "a",
@@ -881,177 +906,152 @@ describe("A reference written as a different tag is allowed only between related
         expect(typeChangeDiagnostics()).eqls([]);
     });
 
-    it("a list whose entries are written is decided again when how many it holds changes, missing while a value makes it more than one", async () => {
-        const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
-            await setup(`
+    it(
+        "a list whose entries are written is decided again when how many it holds changes, missing while a value makes it more than one",
+        { tags: principle("DIAGNOSTICS-2.2", "DIAGNOSTICS-1.1") },
+        async () => {
+            const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
+                await setup(`
 <mathInput name="n" prefill="1"/>
 <mathList name="ml" maxNumber="$n">1 2</mathList>
 <p name="p1"><math extend="$ml"/></p>
 `);
-        expect(await texts(["p1"])).eqls({ p1: "1" });
-        expect(typeChangeDiagnostics()).eqls([]);
+            expect(await texts(["p1"])).eqls({ p1: "1" });
+            expect(typeChangeDiagnostics()).eqls([]);
 
-        const n = await resolvePathToNodeIdx("n");
-        // How many it holds is decided by a value (`maxNumber="$n"`), so the
-        // tag is missing, with an info, and no error appears (DIAG-7)
-        await updateMathInputValue({ latex: "2", componentIdx: n, core });
-        expect(await texts(["p1"])).eqls({ p1: "＿" });
-        expect(typeChangeDiagnostics().map((d) => [d.code, d.type])).eqls([
-            ["doenet-e0064", "info"],
-        ]);
+            const n = await resolvePathToNodeIdx("n");
+            // How many it holds is decided by a value (`maxNumber="$n"`), so the
+            // tag is missing, with an info, and no error appears (DIAGNOSTICS-1.1)
+            await updateMathInputValue({ latex: "2", componentIdx: n, core });
+            expect(await texts(["p1"])).eqls({ p1: "＿" });
+            expect(typeChangeDiagnostics().map((d) => [d.code, d.type])).eqls([
+                ["doenet-e0064", "info"],
+            ]);
 
-        await updateMathInputValue({ latex: "1", componentIdx: n, core });
-        expect(await texts(["p1"])).eqls({ p1: "1" });
-    });
+            await updateMathInputValue({ latex: "1", componentIdx: n, core });
+            expect(await texts(["p1"])).eqls({ p1: "1" });
+        },
+    );
 
-    it("the value of the one entry of a list whose entries are written is checked as a math's, and followed", async () => {
-        const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
-            await setup(`
+    it(
+        "the value of the one entry of a list whose entries are written is checked as a math's, and followed",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
+                await setup(`
 <mathInput name="mi" prefill="x"/>
 <mathInput name="n" prefill="1"/>
 <mathList name="ml">$mi</mathList>
 <mathList name="ml2" maxNumber="$n">$mi (7,8)</mathList>
 <p name="p1"><point name="P" extend="$ml"/></p>
-<p name="p2"><boolean extend="$ml2"/></p>
 <p name="p3"><coords extend="$ml2"/></p>
 `);
-        const names = ["p1", "p2", "p3"];
-        let reported = new Set<string>();
-        /**
-         * The type change diagnostics reported now that were not when this
-         * was last called, errors first. One that ended is no longer
-         * reported (B33).
-         */
-        function newDiagnostics() {
-            const added = [];
-            const now = new Set<string>();
-            for (const type of ["error", "info"]) {
-                for (const d of typeChangeDiagnostics().filter(
-                    (d) => d.type === type,
-                )) {
-                    const key = JSON.stringify([d.line, d.message]);
-                    now.add(key);
-                    if (!reported.has(key)) {
-                        added.push(d);
+            const names = ["p1", "p3"];
+            let reported = new Set<string>();
+            /**
+             * The type change diagnostics reported now that were not when this
+             * was last called, errors first. One that ended is no longer
+             * reported (B33).
+             */
+            function newDiagnostics() {
+                const added = [];
+                const now = new Set<string>();
+                for (const type of ["error", "info"]) {
+                    for (const d of typeChangeDiagnostics().filter(
+                        (d) => d.type === type,
+                    )) {
+                        const key = JSON.stringify([d.line, d.message]);
+                        now.add(key);
+                        if (!reported.has(key)) {
+                            added.push(d);
+                        }
                     }
                 }
+                reported = now;
+                return added.map((d) => [d.code, d.type, d.line]);
             }
-            reported = now;
-            return added.map((d) => [d.code, d.type, d.line]);
-        }
-        async function setMath(name: string, latex: string) {
-            await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
+            async function setMath(name: string, latex: string) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            /** The point the extend shows. */
+            async function pointShown() {
+                return (core as any).core._components[
+                    await resolvePathToNodeIdx("P")
+                ];
+            }
+
+            expect(await texts(names)).eqls({
+                p1: "＿",
+                p3: "＿",
             });
-        }
-        /** The point the extend shows. */
-        async function pointShown() {
-            return (core as any).core._components[
-                await resolvePathToNodeIdx("P")
-            ];
-        }
+            expect(typeChangeDiagnostics()[0].message).eq(
+                "A `<point>` can't be made from `$ml` while its value, x, isn't a tuple of coordinates, so it is missing until it is.",
+            );
+            expect(newDiagnostics()).eqls([
+                ["doenet-i0053", "info", 6],
+                ["doenet-i0053", "info", 7],
+            ]);
 
-        expect(await texts(names)).eqls({
-            p1: "＿",
-            p2: "＿",
-            p3: "＿",
-        });
-        expect(typeChangeDiagnostics()[0].message).eq(
-            "A `<point>` can't be made from `$ml` while its value, x, isn't a tuple of coordinates, so it is missing until it is.",
-        );
-        expect(newDiagnostics()).eqls([
-            ["doenet-i0053", "info", 6],
-            ["doenet-i0053", "info", 7],
-            ["doenet-i0053", "info", 8],
-        ]);
+            await setMath("mi", "(1,2)");
+            expect(await texts(names)).eqls({
+                p1: "(1, 2)",
+                p3: "(1, 2)",
+            });
+            expect(newDiagnostics()).eqls([]);
+            const before = await pointShown();
+            expect(before.componentType).eq("point");
 
-        await setMath("mi", "(1,2)");
-        expect(await texts(names)).eqls({
-            p1: "(1, 2)",
-            p2: "＿",
-            p3: "(1, 2)",
-        });
-        expect(newDiagnostics()).eqls([["doenet-i0053", "info", 7]]);
-        const before = await pointShown();
-        expect(before.componentType).eq("point");
+            // a value that still passes leaves the point as it was made
+            await setMath("mi", "(3,4)");
+            expect(await texts(names)).eqls({
+                p1: "(3, 4)",
+                p3: "(3, 4)",
+            });
+            expect((await pointShown()) === before).eq(true);
+            expect(newDiagnostics()).eqls([]);
 
-        // a value that still passes leaves the point as it was made
-        await setMath("mi", "(3,4)");
-        expect(await texts(names)).eqls({
-            p1: "(3, 4)",
-            p2: "＿",
-            p3: "(3, 4)",
-        });
-        expect((await pointShown()) === before).eq(true);
-        expect(newDiagnostics()).eqls([["doenet-i0053", "info", 7]]);
+            await setMath("n", "2");
+            expect(await texts(names)).eqls({ p1: "(3, 4)", p3: "＿" });
+            expect(newDiagnostics()).eqls([["doenet-e0064", "info", 7]]);
 
-        await setMath("n", "2");
-        expect(await texts(names)).eqls({ p1: "(3, 4)", p2: "＿", p3: "＿" });
-        expect(newDiagnostics()).eqls([
-            ["doenet-e0064", "info", 7],
-            ["doenet-e0064", "info", 8],
-        ]);
+            await setMath("n", "1");
+            expect(await texts(names)).eqls({
+                p1: "(3, 4)",
+                p3: "(3, 4)",
+            });
 
-        await setMath("n", "1");
-        expect(await texts(names)).eqls({
-            p1: "(3, 4)",
-            p2: "＿",
-            p3: "(3, 4)",
-        });
+            await setMath("mi", "1");
+            expect(await texts(names)).eqls({ p1: "＿", p3: "＿" });
+            newDiagnostics();
 
-        await setMath("mi", "1");
-        expect(await texts(names)).eqls({ p1: "＿", p2: "true", p3: "＿" });
-        newDiagnostics();
+            // decided once the count has caught up with the values, not from
+            // the blank entry the list holds until then
+            await setMath("n", "0");
+            expect(await texts(names)).eqls({ p1: "＿", p3: "＿" });
+            expect(newDiagnostics()).eqls([["doenet-e0064", "info", 7]]);
+        },
+    );
 
-        // decided once the count has caught up with the values, not from
-        // the blank entry the list holds until then
-        await setMath("n", "0");
-        expect(await texts(names)).eqls({ p1: "＿", p2: "＿", p3: "＿" });
-        expect(newDiagnostics()).eqls([
-            ["doenet-e0064", "info", 7],
-            ["doenet-e0064", "info", 8],
-        ]);
-    });
-
-    it("the value of the one entry of a list of intervals is checked and followed, as an interval's is", async () => {
-        // An interval is a math, so its value is checked; the list holds
-        // its entries as `interval1`, ..., not `math1`.
-        const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
-            await setup(`
+    it("a boolean is not made from an interval, or a list of them, which are maths", async () => {
+        // VALUES-1.4: a math is not true or false
+        const { texts, typeChangeDiagnostics } = await setup(`
 <mathInput name="mi" prefill="x"/>
 <intervalList name="il"><interval>$mi</interval></intervalList>
 <interval name="i">$mi</interval>
 <p name="p1"><boolean extend="$il"/></p>
 <p name="p2"><boolean extend="$i"/></p>
 `);
-        const names = ["p1", "p2"];
-        async function setMath(latex: string) {
-            await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
-            });
-        }
-
-        expect(await texts(names)).eqls({ p1: "＿", p2: "＿" });
+        expect(await texts(["p1", "p2"])).eqls({ p1: "", p2: "" });
         expect(
             typeChangeDiagnostics().map((d) => [d.code, d.type, d.line]),
         ).eqls([
-            ["doenet-i0053", "info", 5],
-            ["doenet-i0053", "info", 6],
+            ["doenet-e0065", "error", 5],
+            ["doenet-e0065", "error", 6],
         ]);
-
-        await setMath("1");
-        expect(await texts(names)).eqls({ p1: "true", p2: "true" });
-        await setMath("x>1");
-        expect(await texts(names)).eqls({ p1: "false", p2: "false" });
-        await setMath("(0,1]");
-        expect(await texts(names)).eqls({ p1: "＿", p2: "＿" });
-        expect(typeChangeDiagnostics().map((d) => d.message)).toContain(
-            "A `<boolean>` can't be made from `$il` while its value, (0, 1], isn't true or false, so it is missing until it is.",
-        );
     });
 
     it("a coords follows the rules of a point and a vector, not of a math", async () => {
@@ -1097,54 +1097,36 @@ describe("A reference written as a different tag is allowed only between related
         expect(typeChangeDiagnostics()).eqls([]);
     });
 
-    it("a boolean is made from a math that evaluates to a number, as on main", async () => {
-        // A math is not simplified by default, so `1/2` is not yet a number;
-        // a `<boolean>` reads it as true, and `1-1` as false.
+    it("a boolean is not made from a math, whatever its value", async () => {
+        // VALUES-1.4: a number or a math is not true or false. A
+        // comparison (`$half != 0`) decides a boolean from it.
         const { texts, typeChangeDiagnostics } = await setup(`
 <math name="half">1/2</math>
 <math name="two">1+1</math>
-<math name="pi">pi</math>
 <math name="zero">1-1</math>
+<math name="inf" simplify>1/0</math>
 <math name="x">x</math>
 <p name="p1"><boolean extend="$half"/></p>
 <p name="p2"><boolean copy="$two"/></p>
-<p name="p3"><boolean extend="$pi"/></p>
-<p name="p4"><boolean extend="$zero"/></p>
+<p name="p3"><boolean extend="$zero"/></p>
+<p name="p4"><boolean extend="$inf"/></p>
 <p name="p5"><boolean extend="$x"/></p>
 `);
         expect(await texts(["p1", "p2", "p3", "p4", "p5"])).eqls({
-            p1: "true",
-            p2: "true",
-            p3: "true",
-            p4: "false",
-            p5: "＿",
-        });
-        expect(
-            typeChangeDiagnostics().map((d) => [d.code, d.type, d.line]),
-        ).eqls([["doenet-i0053", "info", 11]]);
-    });
-
-    it("a boolean is not made from a math whose value is not a finite number", async () => {
-        // Simplified, `1/0` is a tree that is the number Infinity, which is
-        // no more true or false than `1/0` written without `simplify`.
-        const { texts, typeChangeDiagnostics } = await setup(`
-<math name="inf" simplify>1/0</math>
-<math name="raw">1/0</math>
-<p name="p1"><boolean extend="$inf"/></p>
-<p name="p2"><boolean copy="$inf"/></p>
-<p name="p3"><boolean extend="$raw"/></p>
-`);
-        expect(await texts(["p1", "p2", "p3"])).eqls({
-            p1: "＿",
-            p2: "＿",
-            p3: "＿",
+            p1: "",
+            p2: "",
+            p3: "",
+            p4: "",
+            p5: "",
         });
         expect(
             typeChangeDiagnostics().map((d) => [d.code, d.type, d.line]),
         ).eqls([
-            ["doenet-i0053", "info", 4],
-            ["doenet-i0053", "info", 5],
-            ["doenet-i0053", "info", 6],
+            ["doenet-e0065", "error", 7],
+            ["doenet-e0065", "error", 8],
+            ["doenet-e0065", "error", 9],
+            ["doenet-e0065", "error", 10],
+            ["doenet-e0065", "error", 11],
         ]);
     });
 
@@ -1170,38 +1152,46 @@ describe("A reference written as a different tag is allowed only between related
         ]);
     });
 
-    it("a value that changes while it does not convert replaces its info, without making the replacements again", async () => {
-        const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
-            await setup(`
+    it(
+        "a value that changes while it does not convert replaces its info, without making the replacements again",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
+                await setup(`
 <mathInput name="mi" prefill="x"/>
 <math name="m">$mi</math>
 <p name="p1"><point extend="$m"/></p>
 `);
-        const copyClass = (core as any).core.componentInfoObjects
-            .allComponentClasses._copy;
-        const made = vi.spyOn(copyClass, "createReplacementsFromSources");
-        const mi = await resolvePathToNodeIdx("mi");
-        await updateMathInputValue({ latex: "y", componentIdx: mi, core });
-        await updateMathInputValue({ latex: "z", componentIdx: mi, core });
-        expect(await texts(["p1"])).eqls({ p1: "＿" });
-        expect(made).not.toHaveBeenCalled();
-        // One info, naming the value as it is now (B33).
-        expect(
-            typeChangeDiagnostics().map((d) => d.message.split(",")[1]),
-        ).eqls([" z"]);
+            const copyClass = (core as any).core.componentInfoObjects
+                .allComponentClasses._copy;
+            const made = vi.spyOn(copyClass, "createReplacementsFromSources");
+            const mi = await resolvePathToNodeIdx("mi");
+            await updateMathInputValue({ latex: "y", componentIdx: mi, core });
+            await updateMathInputValue({ latex: "z", componentIdx: mi, core });
+            expect(await texts(["p1"])).eqls({ p1: "＿" });
+            expect(made).not.toHaveBeenCalled();
+            // One info, naming the value as it is now (B33).
+            expect(
+                typeChangeDiagnostics().map((d) => d.message.split(",")[1]),
+            ).eqls([" z"]);
 
-        await updateMathInputValue({ latex: "(1,2)", componentIdx: mi, core });
-        expect(await texts(["p1"])).eqls({ p1: "(1, 2)" });
-        made.mockRestore();
-    });
+            await updateMathInputValue({
+                latex: "(1,2)",
+                componentIdx: mi,
+                core,
+            });
+            expect(await texts(["p1"])).eqls({ p1: "(1, 2)" });
+            made.mockRestore();
+        },
+    );
 });
 
 describe("A related type is made from the value of what is referenced, not from the component (#2440, #2437) @group4", () => {
     it("a value type from an input, and the value types from one another", async () => {
         // Each was the tag's default before #2440, most with the source put
-        // in as a child it can't hold (`doenet-w0107`). A boolean is `1` or
-        // `0` as a number or a math, and a text a boolean while it is the
-        // word.
+        // in as a child it can't hold (`doenet-w0107`). A boolean is not a
+        // number or a math (VALUES-1.4): an error, which suggests
+        // `<number convertBoolean>`. A text is not a boolean either (REFERENCES-2.2).
         const { texts, typeChangeDiagnostics } = await setup(`
 <mathInput name="mi" prefill="(1,2)"/>
 <mathInput name="mi2" prefill="2"/>
@@ -1243,28 +1233,38 @@ describe("A related type is made from the value of what is referenced, not from 
         ).eqls({
             pointFromMathInput: "(1, 2)",
             textFromMathInput: "2",
-            mathFromBooleanInput: "1",
+            mathFromBooleanInput: "",
             textFromBooleanInput: "true",
-            numberFromBooleanInput: "1",
+            numberFromBooleanInput: "",
             mathFromTextInput: "2",
             numberFromTextInput: "2",
-            booleanFromTextInput: "false",
-            mathFromBoolean: "1",
-            numberFromBoolean: "1",
-            numberFromFalse: "0",
-            booleanFromText: "true",
+            booleanFromTextInput: "",
+            mathFromBoolean: "",
+            numberFromBoolean: "",
+            numberFromFalse: "",
+            booleanFromText: "",
         });
-        expect(typeChangeDiagnostics()).eqls([]);
+        expect(
+            typeChangeDiagnostics().map((d) => [d.code, d.type, d.line]),
+        ).eqls([
+            ["doenet-e0065", "error", 13],
+            ["doenet-e0065", "error", 15],
+            ["doenet-e0065", "error", 18],
+            ["doenet-e0065", "error", 19],
+            ["doenet-e0065", "error", 20],
+            ["doenet-e0065", "error", 21],
+            ["doenet-e0065", "error", 22],
+        ]);
     });
 
     it("a value that doesn't convert is missing, with an info, from a text, an input or a property", async () => {
         const { texts, typeChangeDiagnostics } = await setup(`
-<text name="t">2</text>
+<text name="t">two</text>
 <textInput name="ti" prefill="yes"/>
 <point name="P">(3,4)</point>
 <choiceInput name="ci" preselectChoice="1"><choice><math>x</math></choice><choice><math>(1,2)</math></choice></choiceInput>
-<p name="p1"><boolean extend="$t"/></p>
-<p name="p2"><boolean extend="$ti"/></p>
+<p name="p1"><number extend="$t"/></p>
+<p name="p2"><number extend="$ti"/></p>
 <p name="p3"><point extend="$P.x"/></p>
 <p name="p4"><point extend="$ci"/></p>
 <p name="p5"><point extend="$P.coords"/></p>
@@ -1282,14 +1282,14 @@ describe("A related type is made from the value of what is referenced, not from 
                 type: "info",
                 line: 6,
                 message:
-                    "A `<boolean>` can't be made from `$t` while its value, 2, isn't true or false, so it is missing until it is.",
+                    "A `<number>` can't be made from `$t` while its value, “two”, isn't a number, so it is missing until it is.",
             },
             {
                 code: "doenet-i0053",
                 type: "info",
                 line: 7,
                 message:
-                    "A `<boolean>` can't be made from `$ti` while its value, yes, isn't true or false, so it is missing until it is.",
+                    "A `<number>` can't be made from `$ti` while its value, “yes”, isn't a number, so it is missing until it is.",
             },
             {
                 code: "doenet-i0053",
@@ -1376,16 +1376,14 @@ describe("A related type is made from the value of what is referenced, not from 
 <conditionalContent name="nested"><case condition="true"><conditionalContent><case condition="true"><math>(3,4)</math></case></conditionalContent></case></conditionalContent>
 <conditionalContent name="cc5"><case condition="true"><math>(5,6)</math></case></conditionalContent>
 <group name="g">$cc5</group>
-<group name="h"><point extend="$cc5[1]"/></group>
+<group name="h"><point extend="$cc5"/></group>
 <p name="p1"><point extend="$cc"/></p>
-<p name="p2"><point extend="$cc[1]"/></p>
 <p name="p3"><point extend="$nested"/></p>
 <p name="p4"><point extend="$g"/></p>
 <p name="p5"><vector extend="$h"/></p>
 `);
-        expect(await texts(["p1", "p2", "p3", "p4", "p5"])).eqls({
+        expect(await texts(["p1", "p3", "p4", "p5"])).eqls({
             p1: "(1, 2)",
-            p2: "(1, 2)",
             p3: "(3, 4)",
             p4: "(5, 6)",
             p5: "(5, 6)",

@@ -66,13 +66,9 @@ line-equation-invalid-format = Ʌŋbay ku ekwasiyɔŋ ku kalay ka { $variable1 }
 
 ray-overprescribed-through = Kare ka lel na through, endpoint na direction; buka cim through ka lel.
 
-ray-dimension-mismatch = numDimensions ka kare yem arus.
-
 ## `<vector>`
 
 vector-overprescribed-head = Kavɛktɛr ka lel na head, tail na displacement; buka cim head ka lel.
-
-vector-dimension-mismatch = numDimensions ka kavɛktɛr yem arus.
 
 ## Attracting and constraining
 
@@ -504,6 +500,10 @@ composite-circular-dependency =
 reference-no-referent = Buka siit lëf ku kanuŋ arus: `{ $reference }`
 
 reference-multiple-referents = Buka siit sijaŋ siboor ku kanuŋ: `{ $reference }`
+
+reference-names-nothing = Buka siit lëf ku kanuŋ arus: `{ $reference }`
+
+reference-names-several = Buka siit sijaŋ siboor ku kanuŋ: `{ $reference }`
 
 ## Children that do not match
 

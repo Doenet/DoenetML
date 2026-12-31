@@ -9,6 +9,7 @@ import {
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 /**
  * Note: Many of these tests are closely mirrored in the <ray> tests.
@@ -1523,7 +1524,7 @@ describe("Vector Tag Tests @group4", function () {
   </point>
   </graph>
   <vector extend="$vector1" name="v1a" />
-  $point3{name="p3a"}
+  $point3
   `,
         });
 
@@ -1634,7 +1635,7 @@ describe("Vector Tag Tests @group4", function () {
   </point>
   </graph>
   <vector extend="$vector1" name="v1a" />
-  $point3{name="p3a"}
+  $point3
   `,
         });
 
@@ -1760,7 +1761,7 @@ describe("Vector Tag Tests @group4", function () {
     it("constrain to vector, different scales from graph", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <graph xmin="-110" xmax="110" ymin="-0.11" ymax="0.11">
+    <graph xMin="-110" xMax="110" yMin="-0.11" yMax="0.11">
         <vector name="l" head="(-1,-0.05)" tail="(1,0.05)"/>
         <point name="P" x="100" y="0" >
             <constrainTo relativeToGraphScales>$l</constrainTo>
@@ -2587,7 +2588,7 @@ describe("Vector Tag Tests @group4", function () {
   <point extend="$v.tail" name="vt" />
   <point name="c" x="$(vh.x)" y="$(vt.y)"/>
   </graph>
-  $v{name="va"}
+  $v
   `,
         });
 
@@ -3989,7 +3990,9 @@ describe("Vector Tag Tests @group4", function () {
         await check_items();
     });
 
-    it("point inside vector overrides displacement", async () => {
+    // A written `displacement` comes before the content (VALUES-2.6), with a
+    // warning that the content isn't used.
+    it("displacement overrides a point inside vector", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <graph>
@@ -4009,10 +4012,21 @@ describe("Vector Tag Tests @group4", function () {
   `,
         });
 
-        await common_test_process({ core, resolvePathToNodeIdx });
+        expect(getDiagnosticsByType(core).warnings.map((d) => d.code)).eqls([
+            "doenet-w0202",
+        ]);
+
+        await common_test_process({
+            core,
+            resolvePathToNodeIdx,
+            initialHeadX: 9,
+            initialHeadY: 10,
+        });
     });
 
-    it("vector inside vector overrides displacement", async () => {
+    // A written `displacement` comes before the content (VALUES-2.6), with a
+    // warning that the content isn't used.
+    it("displacement overrides a vector inside vector", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <graph>
@@ -4031,14 +4045,25 @@ describe("Vector Tag Tests @group4", function () {
   `,
         });
 
-        await common_test_process({ core, resolvePathToNodeIdx });
+        expect(getDiagnosticsByType(core).warnings.map((d) => d.code)).eqls([
+            "doenet-w0202",
+        ]);
+
+        await common_test_process({
+            core,
+            resolvePathToNodeIdx,
+            initialHeadX: 9,
+            initialHeadY: 10,
+        });
     });
 
-    it("point inside vector overrides xs", async () => {
+    // A written `xs` is the whole value, as `displacement` is, so it comes
+    // before the content (VALUES-2.6), with a warning that the content isn't used.
+    it("xs overrides a point inside vector", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
-  <vector name="vector1" xs="9 10" ><point>(-4,2)</point></vector>
+  <vector name="vector1" xs="9 10" ><point>(-4,2)</point> </vector>
   </graph>
 
   <graph>
@@ -4046,19 +4071,26 @@ describe("Vector Tag Tests @group4", function () {
   <point extend="$vector1.head" name="head" />
   <vector extend="$vector1.displacement" name="displacement" />
   </graph>
-  
-
   `,
         });
 
-        await common_test_process({ core, resolvePathToNodeIdx });
+        expect(getDiagnosticsByType(core).warnings.map((d) => d.code)).eqls([
+            "doenet-w0202",
+        ]);
+
+        await common_test_process({
+            core,
+            resolvePathToNodeIdx,
+            initialHeadX: 9,
+            initialHeadY: 10,
+        });
     });
 
-    it("vector inside vector overrides xs", async () => {
+    it("xs overrides a vector inside vector", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
-  <vector name="vector1" xs="9 10" ><vector>(-4,2)</vector></vector>
+  <vector name="vector1" xs="9 10" ><vector>(-4,2)</vector> </vector>
   </graph>
 
   <graph>
@@ -4066,11 +4098,46 @@ describe("Vector Tag Tests @group4", function () {
   <point extend="$vector1.head" name="head" />
   <vector extend="$vector1.displacement" name="displacement" />
   </graph>
-  
   `,
         });
 
-        await common_test_process({ core, resolvePathToNodeIdx });
+        expect(getDiagnosticsByType(core).warnings.map((d) => d.code)).eqls([
+            "doenet-w0202",
+        ]);
+
+        await common_test_process({
+            core,
+            resolvePathToNodeIdx,
+            initialHeadX: 9,
+            initialHeadY: 10,
+        });
+    });
+
+    it("xs overrides content written as a tuple", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <graph>
+  <vector name="vector1" xs="9 10" >(-4,2) </vector>
+  </graph>
+
+  <graph>
+  <point extend="$vector1.tail" name="tail" />
+  <point extend="$vector1.head" name="head" />
+  <vector extend="$vector1.displacement" name="displacement" />
+  </graph>
+  `,
+        });
+
+        expect(getDiagnosticsByType(core).warnings.map((d) => d.code)).eqls([
+            "doenet-w0202",
+        ]);
+
+        await common_test_process({
+            core,
+            resolvePathToNodeIdx,
+            initialHeadX: 9,
+            initialHeadY: 10,
+        });
     });
 
     it("displacement overrides xs", async () => {
@@ -4092,11 +4159,15 @@ describe("Vector Tag Tests @group4", function () {
         await common_test_process({ core, resolvePathToNodeIdx });
     });
 
-    it("point inside vector overrides x and y", async () => {
+    // `x`, `y` and `z` come before `displacement`, `xs` and the content,
+    // coordinate by coordinate, as a point's do (VALUES-2.6). A point or
+    // vector inside, whose number of coordinates isn't known at load, gives
+    // no warning.
+    it("x and y override a point inside vector", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
-  <vector name="vector1" x="9" y="10" ><point>(-4,2)</point></vector>
+  <vector name="vector1" x="9" y="10" ><point>(-4,2)</point> </vector>
   </graph>
 
   <graph>
@@ -4104,18 +4175,24 @@ describe("Vector Tag Tests @group4", function () {
   <point extend="$vector1.head" name="head" />
   <vector extend="$vector1.displacement" name="displacement" />
   </graph>
-  
   `,
         });
 
-        await common_test_process({ core, resolvePathToNodeIdx });
+        expect(getDiagnosticsByType(core).warnings.map((d) => d.code)).eqls([]);
+
+        await common_test_process({
+            core,
+            resolvePathToNodeIdx,
+            initialHeadX: 9,
+            initialHeadY: 10,
+        });
     });
 
-    it("vector inside vector overrides x and y", async () => {
+    it("x and y override a vector inside vector", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
-  <vector name="vector1" x="9" y="10" ><vector>(-4,2)</vector></vector>
+  <vector name="vector1" x="9" y="10" ><vector>(-4,2)</vector> </vector>
   </graph>
 
   <graph>
@@ -4123,14 +4200,72 @@ describe("Vector Tag Tests @group4", function () {
   <point extend="$vector1.head" name="head" />
   <vector extend="$vector1.displacement" name="displacement" />
   </graph>
-  
   `,
         });
 
-        await common_test_process({ core, resolvePathToNodeIdx });
+        expect(getDiagnosticsByType(core).warnings.map((d) => d.code)).eqls([]);
+
+        await common_test_process({
+            core,
+            resolvePathToNodeIdx,
+            initialHeadX: 9,
+            initialHeadY: 10,
+        });
     });
 
-    it("displacement overrides x and y", async () => {
+    it("x and y override content written as a tuple", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <graph>
+  <vector name="vector1" x="9" y="10" >(-4,2) </vector>
+  </graph>
+
+  <graph>
+  <point extend="$vector1.tail" name="tail" />
+  <point extend="$vector1.head" name="head" />
+  <vector extend="$vector1.displacement" name="displacement" />
+  </graph>
+  `,
+        });
+
+        expect(getDiagnosticsByType(core).warnings.map((d) => d.code)).eqls([
+            "doenet-w0202",
+        ]);
+
+        await common_test_process({
+            core,
+            resolvePathToNodeIdx,
+            initialHeadX: 9,
+            initialHeadY: 10,
+        });
+    });
+
+    it("x overrides one coordinate of the content", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <graph>
+  <vector name="vector1" x="9" >(-4,10) </vector>
+  </graph>
+
+  <graph>
+  <point extend="$vector1.tail" name="tail" />
+  <point extend="$vector1.head" name="head" />
+  <vector extend="$vector1.displacement" name="displacement" />
+  </graph>
+  `,
+        });
+
+        expect(getDiagnosticsByType(core).warnings.map((d) => d.code)).eqls([]);
+
+        await common_test_process({
+            core,
+            resolvePathToNodeIdx,
+            initialHeadX: 9,
+            initialHeadY: 10,
+        });
+    });
+
+    it("x and y override displacement", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -4142,14 +4277,18 @@ describe("Vector Tag Tests @group4", function () {
   <point extend="$vector1.head" name="head" />
   <vector extend="$vector1.displacement" name="displacement" />
   </graph>
-  
   `,
         });
 
-        await common_test_process({ core, resolvePathToNodeIdx });
+        await common_test_process({
+            core,
+            resolvePathToNodeIdx,
+            initialHeadX: 9,
+            initialHeadY: 10,
+        });
     });
 
-    it("xs overrides x and y", async () => {
+    it("x and y override xs", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -4161,11 +4300,65 @@ describe("Vector Tag Tests @group4", function () {
   <point extend="$vector1.head" name="head" />
   <vector extend="$vector1.displacement" name="displacement" />
   </graph>
-  
   `,
         });
 
-        await common_test_process({ core, resolvePathToNodeIdx });
+        await common_test_process({
+            core,
+            resolvePathToNodeIdx,
+            initialHeadX: 9,
+            initialHeadY: 10,
+        });
+    });
+
+    it("y overrides one coordinate of displacement and xs, and z adds one", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <vector name="A" y="10" displacement="(-4,2)" />
+  <vector name="B" y="10" xs="-4 2" />
+  <vector name="C" z="7" displacement="(-4,2)" />
+  <vector name="D" z="7" xs="-4 2" />
+  <vector name="E" z="7"><point>(-4,2)</point></vector>
+  `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const displacements: Record<string, any[]> = {};
+        for (const name of ["A", "B", "C", "D", "E"]) {
+            displacements[name] = stateVariables[
+                await resolvePathToNodeIdx(name)
+            ].stateValues.displacement.map((v) => v.tree);
+        }
+        expect(displacements).eqls({
+            A: [-4, 10],
+            B: [-4, 10],
+            C: [-4, 2, 7],
+            D: [-4, 2, 7],
+            E: [-4, 2, 7],
+        });
+
+        // a drag writes each coordinate where it comes from
+        await moveVector({
+            core,
+            componentIdx: await resolvePathToNodeIdx("C"),
+            tailcoords: [0, 0, 0],
+            headcoords: [1, 2, 3],
+        });
+        await moveVector({
+            core,
+            componentIdx: await resolvePathToNodeIdx("D"),
+            tailcoords: [0, 0, 0],
+            headcoords: [1, 2, 3],
+        });
+        const after = await core.returnAllStateVariables(false, true);
+        for (const name of ["C", "D"]) {
+            expect(
+                after[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.displacement.map((v) => v.tree),
+                name,
+            ).eqls([1, 2, 3]);
+        }
     });
 
     it("1D vector", async () => {
@@ -4785,14 +4978,14 @@ describe("Vector Tag Tests @group4", function () {
             doenetML: `
   <graph name="g0">
     <vector name="vdrag" head="(1,1)" />
-    <vector name="vnoheaddrag" head="(1,2)" headdraggable="false" />
-    <vector name="vnotaildrag" head="(1,3)" taildraggable="false" />
-    <vector name="vnoheadtaildrag" head="(1,4)" headdraggable="false" taildraggable="false" />
+    <vector name="vnoheaddrag" head="(1,2)" headDraggable="false" />
+    <vector name="vnotaildrag" head="(1,3)" tailDraggable="false" />
+    <vector name="vnoheadtaildrag" head="(1,4)" headDraggable="false" tailDraggable="false" />
 
     <vector name="vnodrag" head="(1,5)" draggable="false" />
-    <vector name="vnodragheaddrag" head="(1,6)" draggable="false" headdraggable />
-    <vector name="vnodragtaildrag" head="(1,7)" draggable="false" taildraggable />
-    <vector name="vnodragheadtaildrag" head="(1,8)" draggable="false" headdraggable taildraggable />
+    <vector name="vnodragheaddrag" head="(1,6)" draggable="false" headDraggable />
+    <vector name="vnodragtaildrag" head="(1,7)" draggable="false" tailDraggable />
+    <vector name="vnodragheadtaildrag" head="(1,8)" draggable="false" headDraggable tailDraggable />
   </graph>
 
   <graph extend="$g0" name="g1" />
@@ -5568,9 +5761,18 @@ describe("Vector Tag Tests @group4", function () {
         ).eq(len);
     });
 
-    it("change vector by binding to values", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "change vector by binding to values",
+        {
+            tags: principle(
+                "INTERACTION-1.1",
+                "INTERACTION-1.6",
+                "PROPERTIES-1.2",
+            ),
+        },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <vector name="v" />
   <vector name="v2" extend="$v" />
 
@@ -5587,133 +5789,88 @@ describe("Vector Tag Tests @group4", function () {
   </p>
 
   `,
-        });
-
-        let t = [0, 0];
-        let h = [1, 0];
-        let d = [1, 0];
-
-        async function check_items() {
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            check_vec_htd({
-                componentIdx: await resolvePathToNodeIdx("v"),
-                h,
-                t,
-                d,
-                stateVariables,
             });
-            check_vec_htd({
-                componentIdx: await resolvePathToNodeIdx("v2"),
-                h,
-                t,
-                d,
-                stateVariables,
+
+            let t = [0, 0];
+            let h = [1, 0];
+            let d = [1, 0];
+
+            async function check_items() {
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                check_vec_htd({
+                    componentIdx: await resolvePathToNodeIdx("v"),
+                    h,
+                    t,
+                    d,
+                    stateVariables,
+                });
+                check_vec_htd({
+                    componentIdx: await resolvePathToNodeIdx("v2"),
+                    h,
+                    t,
+                    d,
+                    stateVariables,
+                });
+            }
+            await check_items();
+
+            // change head using alt vector
+            h = [6, 9];
+            d = [6, 9];
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("mivh"),
+                latex: "\\langle 6,9 \\rangle",
+                core,
             });
-        }
-        await check_items();
+            await check_items();
 
-        // change head using alt vector
-        h = [6, 9];
-        d = [6, 9];
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivh"),
-            latex: "\\langle 6,9 \\rangle",
-            core,
-        });
-        await check_items();
+            // change tail using alt vector, shifts entire vector
+            t = [-3, 7];
+            h[0] = t[0] + d[0];
+            h[1] = t[1] + d[1];
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("mivt"),
+                latex: "\\langle -3,7 \\rangle",
+                core,
+            });
+            await check_items();
 
-        // change tail using alt vector, shifts entire vector
-        t = [-3, 7];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivt"),
-            latex: "\\langle -3,7 \\rangle",
-            core,
-        });
-        await check_items();
+            // change displacement using alt vector, head shifts accordingly
+            d = [-4, 1];
+            h[0] = t[0] + d[0];
+            h[1] = t[1] + d[1];
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("mivd"),
+                latex: "\\langle -4,1 \\rangle",
+                core,
+            });
+            await check_items();
 
-        // change displacement using alt vector, head shifts accordingly
-        d = [-4, 1];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivd"),
-            latex: "\\langle -4,1 \\rangle",
-            core,
-        });
-        await check_items();
-
-        // cannot change dimnension through displacement
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivd"),
-            latex: "(9,8,7)",
-            core,
-        });
-        d = [9, 8];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
-
-        // cannot change dimnension through tail
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivt"),
-            latex: "(-5,-6,-7)",
-            core,
-        });
-        t = [-5, -6];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
-
-        // cannot change dimnension through head
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivh"),
-            latex: "(9,-9,7)",
-            core,
-        });
-        h = [9, -9];
-        d[0] = h[0] - t[0];
-        d[1] = h[1] - t[1];
-        await check_items();
-
-        // cannot change dimnension through copied head
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("miv2h"),
-            latex: "(0,1,2,3)",
-            core,
-        });
-        h = [0, 1];
-        d[0] = h[0] - t[0];
-        d[1] = h[1] - t[1];
-        await check_items();
-
-        // cannot change dimnension through copied tail
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("miv2t"),
-            latex: "\\langle 2, 4, 6, 8 \\rangle",
-            core,
-        });
-        t = [2, 4];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
-
-        // cannot change dimnension through copied displacement
-        // Note: =4 as third component is intentional
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("miv2d"),
-            latex: "\\langle -8, -6, =4, -2 \\rangle",
-            core,
-        });
-        d = [-8, -6];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
-    });
+            // cannot change dimension through displacement, tail or head, of
+            // the vector or a copy: the edit snaps back, rather than keeping
+            // the first coordinates (INTERACTION-1.6)
+            for (const [name, latex] of [
+                ["mivd", "(9,8,7)"],
+                ["mivt", "(-5,-6,-7)"],
+                ["mivh", "(9,-9,7)"],
+                ["miv2h", "(0,1,2,3)"],
+                ["miv2t", "\\langle 2, 4, 6, 8 \\rangle"],
+                // Note: =4 as third component is intentional
+                ["miv2d", "\\langle -8, -6, =4, -2 \\rangle"],
+                ["mivd", "9"],
+            ]) {
+                await updateMathInputValue({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    latex,
+                    core,
+                });
+                await check_items();
+            }
+        },
+    );
 
     it("display with angle brackets", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -5857,9 +6014,9 @@ describe("Vector Tag Tests @group4", function () {
 
     <p><vector name="no_style">(1,1)</vector> is <text name="tsd_no_style">$no_style.textStyleDescription</text>, i.e., the text color is <text name="tc_no_style">$no_style.textColor</text> and the background color is <text name="bc_no_style">$no_style.backgroundColor</text>.</p>
 
-    <p><vector name="fixed_style" stylenumber="2">(1,-1)</vector> is <text name="tsd_fixed_style">$fixed_style.textStyleDescription</text>, i.e., the text color is <text name="tc_fixed_style">$fixed_style.textColor</text> and the background color is <text name="bc_fixed_style">$fixed_style.backgroundColor</text>.</p>
+    <p><vector name="fixed_style" styleNumber="2">(1,-1)</vector> is <text name="tsd_fixed_style">$fixed_style.textStyleDescription</text>, i.e., the text color is <text name="tc_fixed_style">$fixed_style.textColor</text> and the background color is <text name="bc_fixed_style">$fixed_style.backgroundColor</text>.</p>
 
-    <p><vector name="variable_style" stylenumber="$sn">(-1,1)</vector> is <text name="tsd_variable_style">$variable_style.textStyleDescription</text>, i.e., the text color is <text name="tc_variable_style">$variable_style.textColor</text> and the background color is <text name="bc_variable_style">$variable_style.backgroundColor</text>.</p>
+    <p><vector name="variable_style" styleNumber="$sn">(-1,1)</vector> is <text name="tsd_variable_style">$variable_style.textStyleDescription</text>, i.e., the text color is <text name="tc_variable_style">$variable_style.textColor</text> and the background color is <text name="bc_variable_style">$variable_style.backgroundColor</text>.</p>
 
     <graph>
       <vector extend="$no_style" anchor="(1,2)" />
@@ -5870,8 +6027,8 @@ describe("Vector Tag Tests @group4", function () {
     `,
         });
 
-        let variableTextStyleDescription = "black";
-        let variableTextColor = "black";
+        let variableTextStyleDescription = "blue";
+        let variableTextColor = "blue";
         let variableBackgroundColor = "none";
 
         async function check_items() {
@@ -5882,11 +6039,11 @@ describe("Vector Tag Tests @group4", function () {
             expect(
                 stateVariables[await resolvePathToNodeIdx("tsd_no_style")]
                     .stateValues.value,
-            ).toContain("black");
+            ).toContain("blue");
             expect(
                 stateVariables[await resolvePathToNodeIdx("tc_no_style")]
                     .stateValues.value,
-            ).toContain("black");
+            ).toContain("blue");
             expect(
                 stateVariables[await resolvePathToNodeIdx("bc_no_style")]
                     .stateValues.value,
@@ -6345,31 +6502,31 @@ describe("Vector Tag Tests @group4", function () {
         expect(diagnosticsByType.warnings.length).eq(4);
 
         expect(diagnosticsByType.warnings[0].message).contain(
-            "Vector is prescribed by head, tail, and displacement.  Ignoring specified head",
+            "The `head` attribute is ignored: a `<vector>` written with `tail` and `displacement` ends where they put it.",
         );
         expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
         expect(diagnosticsByType.warnings[0].position.start.column).eq(13);
         expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
         expect(diagnosticsByType.warnings[0].position.end.column).eq(25);
 
-        expect(diagnosticsByType.warnings[1].message).contain(
-            "numDimensions mismatch in vector",
+        expect(diagnosticsByType.warnings[1].message).eq(
+            "`tail` gives this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[1].position.start.line).eq(4);
         expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[1].position.end.line).eq(4);
         expect(diagnosticsByType.warnings[1].position.end.column).eq(58);
 
-        expect(diagnosticsByType.warnings[2].message).contain(
-            "numDimensions mismatch in vector",
+        expect(diagnosticsByType.warnings[2].message).eq(
+            "`displacement` gives this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[2].position.start.line).eq(5);
         expect(diagnosticsByType.warnings[2].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[2].position.end.line).eq(5);
         expect(diagnosticsByType.warnings[2].position.end.column).eq(66);
 
-        expect(diagnosticsByType.warnings[3].message).contain(
-            "numDimensions mismatch in vector",
+        expect(diagnosticsByType.warnings[3].message).eq(
+            "`displacement` gives this `<vector>` 3 coordinates, and its `tail` has 2, so the vector has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[3].position.start.line).eq(6);
         expect(diagnosticsByType.warnings[3].position.start.column).eq(5);
@@ -6642,41 +6799,48 @@ describe("Vector Tag Tests @group4", function () {
         await check_both([7, 8], [10, 12], [3, 4]);
     });
 
-    it("a head with no real value leaves numericalEndpoints NaN", async () => {
-        // `numericalEndpoints` is `forRenderer`. `Number(null)` is `0`, so
-        // while the engine answered `null` a head with no numeric value was
-        // drawn at the origin rather than not drawn.
-        //
-        // `v2` is the leg that measures the guard rather than the engine:
-        // `evaluate_to_constant()` answers a math.js `Complex` for
-        // `sqrt(-4)`, which reaches the renderer prototype-stripped and is not
-        // the `number` this array declares. Only `evaluateToNumber` folds it.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a head with no real value leaves numericalEndpoints NaN",
+        { tags: ["internal"] },
+        async () => {
+            // `numericalEndpoints` is `forRenderer`. `Number(null)` is `0`, so
+            // while the engine answered `null` a head with no numeric value was
+            // drawn at the origin rather than not drawn.
+            //
+            // `v2` is the leg that measures the guard rather than the engine:
+            // `evaluate_to_constant()` answers a math.js `Complex` for
+            // `sqrt(-4)`, which reaches the renderer prototype-stripped and is not
+            // the `number` this array declares. Only `evaluateToNumber` folds it.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <vector name="v" head="(q,b)" />
     <vector name="v2" head="(sqrt(-4),1)" />
   </graph>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const endpoints =
-            stateVariables[await resolvePathToNodeIdx("v")].stateValues
-                .numericalEndpoints;
-        expect(endpoints).eqls([
-            [0, 0],
-            [NaN, NaN],
-        ]);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const endpoints =
+                stateVariables[await resolvePathToNodeIdx("v")].stateValues
+                    .numericalEndpoints;
+            expect(endpoints).eqls([
+                [0, 0],
+                [NaN, NaN],
+            ]);
 
-        const complexEndpoints =
-            stateVariables[await resolvePathToNodeIdx("v2")].stateValues
-                .numericalEndpoints;
-        expect(complexEndpoints).eqls([
-            [0, 0],
-            [NaN, 1],
-        ]);
-    });
+            const complexEndpoints =
+                stateVariables[await resolvePathToNodeIdx("v2")].stateValues
+                    .numericalEndpoints;
+            expect(complexEndpoints).eqls([
+                [0, 0],
+                [NaN, 1],
+            ]);
+        },
+    );
 
     it("a vector in three dimensions dragged by two coordinates keeps its third (#2179)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

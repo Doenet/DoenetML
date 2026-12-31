@@ -157,7 +157,7 @@ $fi.iterates
 
     it("dynamically change index resolutions with reference inside composite", () => {
         // Note: this tests the DOM, corresponding to test of same name in `extend_references.test.ts`
-        // An index after a `<group>` names nothing (D27), whatever it holds;
+        // An index after a `<group>` names nothing (NAMES-1.3), whatever it holds;
         // an iteration whose whole content is one reference to a list
         // selects among the list's entries, which change as the list does.
         cy.window().then(async (win) => {

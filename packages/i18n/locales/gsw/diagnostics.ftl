@@ -72,13 +72,9 @@ line-equation-invalid-format = Ungültigs Format für d Gliichig vo de Grad i de
 
 ray-overprescribed-through = De Strahl isch dur through, endpoint und direction festgleit.  Es aagäh through wird ignoriert.
 
-ray-dimension-mismatch = numDimensions passt im Strahl nöd zäme.
-
 ## `<vector>`
 
 vector-overprescribed-head = De Vektor isch dur head, tail und displacement festgleit.  Es aagäh head wird ignoriert.
-
-vector-dimension-mismatch = numDimensions passt im Vektor nöd zäme.
 
 ## Attracting and constraining
 
@@ -532,6 +528,10 @@ composite-circular-dependency =
 reference-no-referent = Kein Bezug für d Referenz gfunde: `{ $reference }`
 
 reference-multiple-referents = Mehreri Bezüg für d Referenz gfunde: `{ $reference }`
+
+reference-names-nothing = Kein Bezug für d Referenz gfunde: `{ $reference }`
+
+reference-names-several = Mehreri Bezüg für d Referenz gfunde: `{ $reference }`
 
 ## Children that do not match
 

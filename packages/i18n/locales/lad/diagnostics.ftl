@@ -85,13 +85,9 @@ line-equation-invalid-format = Formato no valido para la ekuasion de la linya en
 
 ray-overprescribed-through = La semirekta esta definida por through, endpoint i direction.  Se inyora el through dado.
 
-ray-dimension-mismatch = numDimensions no kuadra en la semirekta.
-
 ## `<vector>`
 
 vector-overprescribed-head = El vektor esta definido por head, tail i displacement.  Se inyora el head dado.
-
-vector-dimension-mismatch = numDimensions no kuadra en el vektor.
 
 ## Attracting and constraining
 
@@ -515,6 +511,10 @@ composite-circular-dependency =
 reference-no-referent = No se topo dingun referente para la referensia: `{ $reference }`
 
 reference-multiple-referents = Se toparon munchos referentes para la referensia: `{ $reference }`
+
+reference-names-nothing = No se topo dingun referente para la referensia: `{ $reference }`
+
+reference-names-several = Se toparon munchos referentes para la referensia: `{ $reference }`
 
 ## Children that do not match
 

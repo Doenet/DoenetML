@@ -7,6 +7,7 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 import {
     AutoCompleter,
     RustResolverAdapter,
+    type ApiDiagnostic,
     type ResolverCore,
 } from "@doenet/lsp-tools";
 
@@ -29,6 +30,14 @@ export const config: {
      * rust-backed completions are unavailable.
      */
     doenetWorkerUrl?: string;
+    /**
+     * URL of the cells core's WebAssembly (`cells_wasm_bg.wasm`, beside
+     * `cells-worker.js`), or a `data:` URL of it, supplied by the host via
+     * `initializationOptions`. When set, the server resolves names and
+     * reports the core's diagnostics on the cells core, through the core
+     * API, instead of spawning `doenetWorkerUrl`'s worker.
+     */
+    cellsWasmUrl?: string;
 } = {
     hasConfigurationCapability: false,
     hasWorkspaceFolderCapability: false,
@@ -71,6 +80,11 @@ export interface DocumentInfoEntry {
      * rust-side resolver state aligned with this document.
      */
     rustCore?: ResolverCore;
+    /**
+     * The cells core's diagnostics of the source last synced, when the
+     * resolver is the cells core's (`config.cellsWasmUrl`).
+     */
+    coreDiagnostics?: () => ApiDiagnostic[];
     /**
      * Rust resolver adapter, created lazily once `rustCore` is spawned.
      */

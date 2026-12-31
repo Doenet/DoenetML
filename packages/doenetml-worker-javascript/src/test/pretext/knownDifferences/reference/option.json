@@ -1,0 +1,18 @@
+{
+    "reference/option.mdx#420db51526": {
+        "first": "<p>"
+    },
+    "reference/option.mdx#6002d23d0c": {
+        "first": "<p>"
+    },
+    "reference/option.mdx#7b9e147471": {
+        "first": "<p>",
+        "cause": "reference/option.mdx's 4-of-5 select: a variant's draws need not match the JavaScript core's (the maintainer's decision of 2026-12-31); cells draws its own options for the same variant number"
+    },
+    "reference/option.mdx#afc49f86ca": {
+        "first": "<text>"
+    },
+    "reference/option.mdx#f79ed85e38": {
+        "first": "<p>"
+    }
+}

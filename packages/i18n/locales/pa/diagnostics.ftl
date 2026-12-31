@@ -41,13 +41,9 @@ line-equation-invalid-format = ਚਲ { $variable1 } ਅਤੇ { $variable2 } �
 
 ray-overprescribed-through = ਕਿਰਨ through, endpoint ਅਤੇ direction ਤਿੰਨਾਂ ਨਾਲ ਨਿਰਧਾਰਿਤ ਹੈ। ਦਿੱਤਾ through ਅਣਡਿੱਠਾ ਕੀਤਾ ਜਾਂਦਾ ਹੈ।
 
-ray-dimension-mismatch = ਕਿਰਨ ਵਿੱਚ numDimensions ਮੇਲ ਨਹੀਂ ਖਾਂਦੇ।
-
 ## `<vector>`
 
 vector-overprescribed-head = ਸਦਿਸ਼ head, tail ਅਤੇ displacement ਤਿੰਨਾਂ ਨਾਲ ਨਿਰਧਾਰਿਤ ਹੈ। ਦਿੱਤਾ head ਅਣਡਿੱਠਾ ਕੀਤਾ ਜਾਂਦਾ ਹੈ।
-
-vector-dimension-mismatch = ਸਦਿਸ਼ ਵਿੱਚ numDimensions ਮੇਲ ਨਹੀਂ ਖਾਂਦੇ।
 
 ## Attracting and constraining
 
@@ -467,6 +463,10 @@ composite-circular-dependency =
 reference-no-referent = ਇਸ ਹਵਾਲੇ ਲਈ ਕੁਝ ਨਹੀਂ ਮਿਲਿਆ: `{ $reference }`
 
 reference-multiple-referents = ਇਸ ਹਵਾਲੇ ਲਈ ਕਈ ਨਿਸ਼ਾਨੇ ਮਿਲੇ: `{ $reference }`
+
+reference-names-nothing = ਇਸ ਹਵਾਲੇ ਲਈ ਕੁਝ ਨਹੀਂ ਮਿਲਿਆ: `{ $reference }`
+
+reference-names-several = ਇਸ ਹਵਾਲੇ ਲਈ ਕਈ ਨਿਸ਼ਾਨੇ ਮਿਲੇ: `{ $reference }`
 
 ## Children that do not match
 

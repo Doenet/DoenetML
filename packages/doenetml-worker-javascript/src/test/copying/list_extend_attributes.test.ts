@@ -26,7 +26,7 @@ describe("Attributes of an extend or copy of a list @group4", () => {
     <mathList name="ml" displayDigits="5" hide fixed>1.23456789 2</mathList>
     <p name="p1"><mathList extend="$ml" name="e1" /></p>
     <p name="p2"><mathList extend="$ml" name="e2" hide="false" displayDigits="2" fixed="false" /></p>
-    <p name="p3"><mathList extend="$ml" name="e3" hide="false"><math>7.123456</math></mathList></p>
+    <p name="p3"><mathList copy="$ml" name="e3" hide="false"><math>7.123456</math></mathList></p>
     <p name="p4"><textList extend="$ml" name="e4" hide="false" /></p>
     `,
         });
@@ -45,7 +45,7 @@ describe("Attributes of an extend or copy of a list @group4", () => {
         expect((await sv("e2")).fixed).eq(false);
         expect((await sv("p2")).text).eq("1.2, 2");
 
-        // an entry it adds is shown with the digits it takes
+        // the entries written on a copy are added after the source's (COPIES-1.10), shown with the digits it takes
         expect((await sv("p3")).text).eq("1.2346, 2, 7.1235");
         expect((await sv("e3")).fixed).eq(true);
 
@@ -273,7 +273,7 @@ describe("Attributes of an extend or copy of a list @group4", () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <group name="g"><math hide displayDigits="2">1.2345</math><math>2.3456</math></group>
-    <mathList extend="$g" name="e" />
+    <list type="math" name="e">$g</list>
     <mathList copy="$g" name="c" />
     <mathList copy="$c" name="cc" />
     <group name="gh" hide><math>1</math></group>
@@ -295,7 +295,7 @@ describe("Attributes of an extend or copy of a list @group4", () => {
     });
 
     // Found when the document loads, at each extend on the cycle, and the
-    // rest of the document renders (D14, `utils/dast/referenceCycles.ts`).
+    // rest of the document renders (DIAGNOSTICS-2.5, `utils/dast/referenceCycles.ts`).
     it("an extend of a list that names itself is reported as circular", async () => {
         for (const [doenetML, columns] of [
             [`<mathList name="a" extend="$a">1</mathList>`, ["1-44"]],
@@ -348,29 +348,38 @@ describe("Attributes of an extend or copy of a list @group4", () => {
         expect((await sv("p2")).text).eq("1.2346, 2");
     });
 
-    it("takes the list's maxNumber and how it parses text, for entries it adds", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "takes the list's maxNumber and how it parses text, for entries it adds",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathList name="ml" maxNumber="3" splitSymbols="false" functionSymbols="g" parseScientificNotation>a b</mathList>
-    <p name="p1"><mathList extend="$ml" name="e">xy g(x) 1E3</mathList></p>
-    <p name="p2"><mathList extend="$ml" name="eo" maxNumber="5">xy g(x) 1E3</mathList></p>
+    <p name="p1"><mathList copy="$ml" name="e">xy g(x) 1E3 z</mathList></p>
+    <p name="p2"><mathList copy="$ml" name="eo" maxNumber="5">xy g(x) 1E3 z</mathList></p>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const trees = async (name: string) =>
-            stateVariables[
-                await resolvePathToNodeIdx(name)
-            ].stateValues.maths.map((m: any) => m.tree);
-        // only three entries, and `xy` is one symbol, `g` a function, 1E3 a number
-        expect(await trees("e")).eqls(["a", "b", "xy"]);
-        expect(await trees("eo")).eqls([
-            "a",
-            "b",
-            "xy",
-            ["apply", "g", "x"],
-            1000,
-        ]);
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const trees = async (name: string) =>
+                stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.maths.map((m: any) => m.tree);
+            // The entries written are added after the source's (REFERENCES-1.9, COPIES-1.10), and are parsed as the source parses its text: `xy`
+            // is one symbol, `g` a function, 1E3 a number; only three entries
+            // in all, the source's `maxNumber`, unless the copy writes its own.
+            expect(await trees("e")).eqls(["a", "b", "xy"]);
+            expect(await trees("eo")).eqls([
+                "a",
+                "b",
+                "xy",
+                ["apply", "g", "x"],
+                1000,
+            ]);
+        },
+    );
     it("a copy of a list is unlinked from it as pasted DoenetML is: a later change to the list's attribute does not reach it, a reference it wrote does", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

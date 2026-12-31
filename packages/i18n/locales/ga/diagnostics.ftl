@@ -43,13 +43,9 @@ line-equation-invalid-format = Formáid neamhbhailí do chothromóid líne sna h
 
 ray-overprescribed-through = Tá an ga sonraithe ag through, endpoint agus direction.  Déantar neamhaird den through sonraithe.
 
-ray-dimension-mismatch = Mímheaitseáil numDimensions sa ga.
-
 ## `<vector>`
 
 vector-overprescribed-head = Tá an veicteoir sonraithe ag head, tail agus displacement.  Déantar neamhaird den head sonraithe.
-
-vector-dimension-mismatch = Mímheaitseáil numDimensions sa veicteoir.
 
 ## Attracting and constraining
 
@@ -461,6 +457,10 @@ composite-circular-dependency =
 reference-no-referent = Níor aimsíodh aon tagra don tagairt: `{ $reference }`
 
 reference-multiple-referents = Aimsíodh níos mó ná tagra amháin don tagairt: `{ $reference }`
+
+reference-names-nothing = Níor aimsíodh aon tagra don tagairt: `{ $reference }`
+
+reference-names-several = Aimsíodh níos mó ná tagra amháin don tagairt: `{ $reference }`
 
 ## Children that do not match
 

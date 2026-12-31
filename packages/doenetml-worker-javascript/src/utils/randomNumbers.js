@@ -21,7 +21,7 @@ const PARAMETER_ATTRIBUTES_BY_TYPE = {
  * One `decidedByDoenetML` dependency for each distribution of
  * `<sampleRandomNumbers>` (and `<selectRandomNumbers>`): whether its
  * parameters, and the `type` that chose it, are written in the DoenetML
- * rather than coming from values that can change (DIAG-2).
+ * rather than coming from values that can change (DIAGNOSTICS-2.2).
  */
 export function samplingParametersDecidedDependencies() {
     return Object.fromEntries(
@@ -40,7 +40,7 @@ export function samplingParametersDecidedDependencies() {
 /**
  * `diagnostics` that sampling from the distribution `type` gave, each a
  * warning when the parameters that caused it are written in the DoenetML and
- * an info when they come from values that can change (DIAG-2), as the
+ * an info when they come from values that can change (DIAGNOSTICS-2.2), as the
  * dependencies of {@link samplingParametersDecidedDependencies} say.
  */
 export function withSamplingLevels(diagnostics, type, dependencyValues) {
@@ -778,6 +778,15 @@ function slowSamplingDiagnostics(distribution, workPerVariate) {
 }
 
 /**
+ * Whether `diagnostic`, one {@link sampleFromRandomNumbers} gave, only says
+ * that drawing will be slow (`doenet-w0133`), rather than why it can't draw
+ * at all (its values are then NaN).
+ */
+export function isSlowSamplingNotice(diagnostic) {
+    return diagnostic.code === "doenet-w0133";
+}
+
+/**
  * Draw `numSamples` independent values from the distribution named by `type`.
  *
  * Returns the samples alongside any diagnostics they raised, rather than logging
@@ -1144,10 +1153,10 @@ export function sampleFromNumberList({
  * Whether a sampler (`<sampleRandomNumbers>`, `<samplePrimeNumbers>`,
  * `<sampleMultivariateRandomNumber>`) evaluating its draws for the first time
  * already has them: carried by a `copyWithState` from its source, which
- * shows the same draws (CPY-8). It keeps them rather than drawing again.
+ * shows the same draws (COPIES-1.3). It keeps them rather than drawing again.
  * Draws restored from saved state are kept the same way
  * (`justUpdatedForNewComponent`), so they are made once and never again
- * (COMP-8); a `copy` carries none and draws its own (D33).
+ * (CHOICES-1.1); a `copy` carries none and draws its own (COPIES-1.1).
  *
  * Carried draws are kept only if they were made from the parameters the
  * sampler has now (`drawnFrom`, which the source records with its draws and

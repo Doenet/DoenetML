@@ -38,6 +38,11 @@ $$\sigma(x) = \sqrt{\frac{\sum_{i=1}^n (x_{i} - \bar x)^2}{n}}$$
 </p>         
 ```
 
+```yaml expect
+expect:
+    shows: 'A = \{1, 2, 3, 4, -1\} The standard deviation of A is 1.92'
+```
+
 
 
 The `<standardDeviation>{:dn}` component is used without any additional attributes. 
@@ -57,6 +62,11 @@ Data is directly entered in the form of a list of numbers separated by spaces wi
     1 2 3 4 -1
 </standardDeviation>
 </p>   
+```
+
+```yaml expect
+expect:
+    shows: 'A = \{1, 2, 3, 4, -1\} The population standardDeviation of A is 1.72'
 ```
 
 

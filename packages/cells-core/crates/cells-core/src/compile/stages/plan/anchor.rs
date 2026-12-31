@@ -1,0 +1,189 @@
+//! Anchors, as planned: where a value is drawn in a graph
+//! ([`PropFrom::Anchor`]), for every type that has one, whatever its planner
+//! (ADR 0047).
+
+use super::Planning;
+use super::attrs::is_seeded_leaf;
+use super::copies::site_attr;
+use crate::compile::*;
+
+/// Planning, anchors: the `anchor` attribute's point onto a type's anchor
+/// props, after the type's own planner. Reads the element's own attribute,
+/// never another element's plan (ADR 0029).
+impl Planning<'_> {
+    /// Plan the anchor props of element `e`, which its planner left absent.
+    /// In a graph, the coordinates of its own `anchor` (`(1,2)`, a given
+    /// point a drag writes, or `$P`, which a drag moves), else under
+    /// `extend` the referent's, for a copy one of its own that starts where
+    /// its source's does ([`Self::copied_anchor`]), else the origin, given. With no graph
+    /// above it nothing draws or drags it, so it stays not given, a
+    /// constant that costs no state (ADR 0019), unless a reference names an
+    /// `anchor`; its `anchor` is still read, so the attribute is accepted. A copy that aliases
+    /// its referent's props (a bare copy, a clone) keeps them.
+    pub(super) fn plan_anchor(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let Elem {
+            node,
+            component_type,
+            copy,
+            name_scope: scope,
+            ..
+        } = *self.rd.own_row(t, e);
+        let Some(at) = component_type.anchor_props() else {
+            return Ok(());
+        };
+        let plan = &self.tables[t.index()].plans[e.index()];
+        if at
+            .iter()
+            .any(|&pi| !plan.props.get(pi).is_some_and(is_absent))
+        {
+            return Ok(());
+        }
+        let extend = plan.extend;
+        let d = self.rd.dast;
+        let attr = (node != NodeId::NONE)
+            .then(|| d.attr(node, "anchor"))
+            .flatten();
+        // One the DoenetML shows is no point of the plane (`x`, `(1,2,3)`)
+        // is an error at it, and as if not written (DIAGNOSTICS-2.8, #3488).
+        let attr = match attr {
+            Some(a) if self.anchor_named || self.rd.under_graph(t, e) => {
+                match (
+                    self.rd.plan_point_attr(&mut self.ar, t, scope, a),
+                    self.rd.attr_text(a),
+                ) {
+                    (Err(Error::BadMath { .. }), Some(text)) => {
+                        let error = Error::BadNumber {
+                            attr: d.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                        };
+                        self.ar.error_at(node, &error);
+                        None
+                    }
+                    (given, _) => {
+                        let given = given?;
+                        self.info_anchor_from_input(t, scope, node, a, &given);
+                        Some(given)
+                    }
+                }
+            }
+            _ => None,
+        };
+        let coords: [Source; 2] = match attr {
+            _ if !self.anchor_named && !self.rd.under_graph(t, e) => return Ok(()),
+            Some(given) => self.anchor_coords(t, given),
+            None => match extend {
+                Some(p) if copy.unlinked() => self.copied_anchor(t, e, p, at)?,
+                Some(p) => [Source::port_of(p, at[0]), Source::port_of(p, at[1])],
+                None => [Source::given(0.0), Source::given(0.0)],
+            },
+        };
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        for (pi, source) in at.into_iter().zip(coords) {
+            props[pi] = source;
+        }
+        Ok(())
+    }
+
+    /// The anchor of copy `e` (extend `p`), whose own attribute gives none:
+    /// what its source writes, a point given that is the copy's own to drag
+    /// (COPIES-1.1, #4420) or a reference it follows too, else the origin;
+    /// with state, a given one starts where its source is.
+    fn copied_anchor(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        at: [usize; 2],
+    ) -> Result<[Source; 2]> {
+        let Some(sites) = self.copy_sites(t, e, p) else {
+            return Ok(at.map(|pi| Source::port_of(p, pi)));
+        };
+        let coords = match site_attr(self.rd.dast, &sites, "anchor") {
+            None => [Source::given(0.0), Source::given(0.0)],
+            Some((i, a)) => {
+                let site = sites[i].clone();
+                // One that is no point is an error where it is written.
+                match (self.rd).plan_point_attr(&mut self.ar, site.t, site.scope, a) {
+                    Err(Error::BadMath { .. }) => [Source::given(0.0), Source::given(0.0)],
+                    given => self
+                        .anchor_coords(site.t, given?)
+                        .map(|c| self.read_at_site(&site, c)),
+                }
+            }
+        };
+        let with_state = self.rd.own_row(t, e).copy == crate::dast::CopyKind::CopyWithState;
+        Ok(match sites.get(1) {
+            Some(source) if with_state && coords.iter().all(is_seeded_leaf) => at.map(|pi| {
+                let port = self.referent_port_arg(source, Port::table(pi));
+                Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(port)))
+            }),
+            _ => coords,
+        })
+    }
+
+    /// An anchor that is a math a reader enters (`anchor="$ai"` of a
+    /// `<mathInput>`), which may be no point: an info at the attribute, at
+    /// the load whatever the value is then (DIAGNOSTICS-2.9, #3488).
+    fn info_anchor_from_input(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        a: crate::dast::AttrId,
+        given: &GivenPoint,
+    ) {
+        // A point named whole when it is a math, or one whose coordinates
+        // are written (`(1,$y)`): a coordinate that is no number leaves
+        // it undrawn (graph.anchor).
+        if let GivenPoint::Ref(p) = *given
+            && self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Math)
+        {
+            return;
+        }
+        let d = self.rd.dast;
+        if !self.rd.reads_an_input(t, scope, d.attr_children(a)) {
+            return;
+        }
+        let mut info = Diagnostic::info(
+            "cells-anchor-may-be-no-point",
+            Some(node),
+            "`anchor` is read from what a reader enters. While that is no point, the anchor keeps none.".into(),
+        );
+        info.attribute = Some("anchor".into());
+        self.ar.report(info);
+    }
+
+    /// The coordinates of an anchor written as `given` in template `t`.
+    fn anchor_coords(&mut self, t: TemplateId, given: GivenPoint) -> [Source; 2] {
+        match given {
+            // A math (an input's, `anchor="$ai"`): its `x` and `y`,
+            // its tuple's first and second entries, the blank where it
+            // holds no tuple (#3488).
+            GivenPoint::Ref(p)
+                if self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math) =>
+            {
+                let x = self.rd.plan_with_prop(&mut self.ar, t, p, "x");
+                let y = self.rd.plan_with_prop(&mut self.ar, t, p, "y");
+                match (x, y) {
+                    (Ok(x), Ok(y)) => [x, y].map(|q| {
+                        Source::op(
+                            OpSpec::Sym(crate::program::SymKind::Evaluate),
+                            vec![Arg::Ref(q, Sel::Whole)],
+                        )
+                    }),
+                    _ => {
+                        let given = GivenPoint::Ref(p);
+                        [given.coord(0), given.coord(1)]
+                    }
+                }
+            }
+            given => [given.coord(0), given.coord(1)],
+        }
+    }
+}
+
+/// Whether `source` is a value not given (`Source::absent`), as a planner
+/// leaves a prop for planning after it.
+fn is_absent(source: &Source) -> bool {
+    matches!(source, Source::Leaf(Leaf::Const(v)) if v.to_bits() == NO_VALUE.to_bits())
+}

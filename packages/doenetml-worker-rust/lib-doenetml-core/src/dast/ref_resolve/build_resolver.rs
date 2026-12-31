@@ -34,6 +34,8 @@ impl Resolver {
                         branch_kind: None,
                         iteration_aliases: false,
                         setup: false,
+                        names_per_item: false,
+                        names_per_item_if_ambiguous: false,
                     }
                 } else {
                     let node = &flat_root.nodes[idx_plus_1 - 1];
@@ -50,6 +52,11 @@ impl Resolver {
                         branch_kind: node_branch_kind(&FlatRootOrFragment::Root(flat_root), node),
                         iteration_aliases: holds_iteration_aliases(node),
                         setup: is_setup(node),
+                        names_per_item: node_names_per_item(
+                            &FlatRootOrFragment::Root(flat_root),
+                            node,
+                        ),
+                        names_per_item_if_ambiguous: node_names_per_item_if_ambiguous(node),
                     }
                 }
             })
@@ -99,6 +106,15 @@ impl Resolver {
                     self.node_resolver_data[idx + 1].source_sequence =
                         Some(extract_source_sequence_from_attribute(source_sequence));
                 }
+                // A `<select>` a copy or an extend made that picks one, as the worker decided
+                // (`FlatFragment::parent_picks_one`), shows one of its options, as the select
+                // it copies does: a branch container, so that its options' names and an index
+                // after it reach the pick (CHOICES-1.8).
+                if flat_fragment.parent_picks_one {
+                    self.node_resolver_data[idx + 1].branch_kind =
+                        Some(BranchContainerKind::OnePickSelect);
+                    self.node_resolver_data[idx + 1].names_per_item = false;
+                }
                 if let Some(num_children) = flat_fragment.parent_content {
                     let content =
                         &flat_fragment.children[..num_children.min(flat_fragment.children.len())];
@@ -125,6 +141,8 @@ impl Resolver {
                     branch_kind: None,
                     iteration_aliases: false,
                     setup: false,
+                    names_per_item: false,
+                    names_per_item_if_ambiguous: false,
                 },
                 padding,
             ));
@@ -142,6 +160,10 @@ impl Resolver {
             self.node_resolver_data[node.idx() + 1].setup = is_setup(node);
             self.node_resolver_data[node.idx() + 1].branch_kind =
                 node_branch_kind(&FlatRootOrFragment::Fragment(flat_fragment), node);
+            self.node_resolver_data[node.idx() + 1].names_per_item =
+                node_names_per_item(&FlatRootOrFragment::Fragment(flat_fragment), node);
+            self.node_resolver_data[node.idx() + 1].names_per_item_if_ambiguous =
+                node_names_per_item_if_ambiguous(node);
         }
 
         let base_parent_kind = flat_fragment
@@ -607,6 +629,25 @@ fn node_branch_kind(
             literal_attribute_text(flat_root_or_fragment, attr)
         }),
         _ => None,
+    }
+}
+
+/// Whether a name after `node` is left unresolved there (see [`names_per_item`]).
+fn node_names_per_item(flat_root_or_fragment: &FlatRootOrFragment, node: &FlatNode) -> bool {
+    match node {
+        FlatNode::Element(element) => names_per_item(element, |attr| {
+            literal_attribute_text(flat_root_or_fragment, attr)
+        }),
+        _ => false,
+    }
+}
+
+/// Whether a name after `node` that is ambiguous among what it holds is left unresolved
+/// there (see [`names_per_item_if_ambiguous`]).
+fn node_names_per_item_if_ambiguous(node: &FlatNode) -> bool {
+    match node {
+        FlatNode::Element(element) => names_per_item_if_ambiguous(element),
+        _ => false,
     }
 }
 

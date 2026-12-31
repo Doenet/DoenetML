@@ -539,7 +539,7 @@ describe("chart box prefigure tests @group4", async () => {
             // The positions on a box plot's horizontal axis are its series, so
             // there is no measured extent to report there; the vertical axis is
             // the data's and is reported. A null number has no value, so it
-            // reads as a blank (D40).
+            // reads as a blank (VALUES-2.3).
             expect(
                 sv[await resolvePathToNodeIdx("bounds")].stateValues.text,
             ).eq("＿, ＿, 0, 8");
@@ -756,7 +756,7 @@ describe("chart box prefigure tests @group4", async () => {
 
             // There is no smallest value in no values, and reporting 0 would be
             // a number the data does not contain. A null number has no value,
-            // so it reads as a blank (D40).
+            // so it reads as a blank (VALUES-2.3).
             expect(
                 sv[await resolvePathToNodeIdx("summary")].stateValues.text,
             ).eq("＿, ＿, ＿");

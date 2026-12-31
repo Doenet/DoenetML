@@ -37,8 +37,15 @@ order content. Some examples are: another `<problem>{:dn}`, a
 
 
 
-Within a DoenetML document, default titles for sectional components are auto-numbered. 
-Each sectional component is on the same counter.
+Within a DoenetML document, default titles for sectional components are 
+auto-numbered. The titled blocks, such as [`<aside>{:dn}`](aside),
+[`<definition>{:dn}`](definition), [`<example>{:dn}`](example) and
+[`<problem>{:dn}`](problem), share one counter within their section, and a
+`<problem>{:dn}` is numbered on it. Sections are numbered among themselves on
+another, so the section here is Section 1 and the exercise after it is
+Exercise 2, not Exercise 3.
+A `<problem>{:dn}` in a [`<problems>{:dn}`](problems) is numbered in that list
+instead.
 
 
 

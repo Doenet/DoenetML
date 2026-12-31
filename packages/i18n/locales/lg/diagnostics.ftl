@@ -38,13 +38,9 @@ line-equation-invalid-format = Endabika tetuufu ku kwenkanya kw'olunyiriri mu bi
 
 ray-overprescribed-through = Akasaale kalagiddwa ne through, endpoint ne direction byonna wamu. through elagiddwa tefaayo.
 
-ray-dimension-mismatch = numDimensions tekituukagana mu kasaale.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekita elagiddwa ne head, tail ne displacement byonna wamu. head elagiddwa tefaayo.
-
-vector-dimension-mismatch = numDimensions tekituukagana mu vekita.
 
 ## Attracting and constraining
 
@@ -444,6 +440,10 @@ composite-circular-dependency =
 reference-no-referent = Tewali kizuuliddwa ku kulaga: `{ $reference }`
 
 reference-multiple-referents = Ebintu bingi bizuuliddwa ku kulaga: `{ $reference }`
+
+reference-names-nothing = Tewali kizuuliddwa ku kulaga: `{ $reference }`
+
+reference-names-several = Ebintu bingi bizuuliddwa ku kulaga: `{ $reference }`
 
 ## Children that do not match
 

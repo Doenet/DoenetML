@@ -1,0 +1,3 @@
+/* The editor's stylesheet (`./editor.tsx`), as a file of its own beside the
+ * bundle: `@doenet/doenetml-editor`'s, which Vite inlines here. */
+@import "@doenet/doenetml-editor/style.css";

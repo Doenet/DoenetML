@@ -45,13 +45,9 @@ line-equation-invalid-format = Imbalido a pormat ti ekuasion ti linia kadagiti b
 
 ray-overprescribed-through = Naiprisibi ti sinag babaen ti through, endpoint ken direction.  Mailaksid ti naespesipika a through.
 
-ray-dimension-mismatch = saan nga agtutunos ti numDimensions iti sinag.
-
 ## `<vector>`
 
 vector-overprescribed-head = Naiprisibi ti bektor babaen ti head, tail ken displacement.  Mailaksid ti naespesipika a head.
-
-vector-dimension-mismatch = saan nga agtutunos ti numDimensions iti bektor.
 
 ## Attracting and constraining
 
@@ -458,6 +454,10 @@ composite-circular-dependency =
 reference-no-referent = Awan ti nasarakan a tuktukoyen ti reperensia: `{ $reference }`
 
 reference-multiple-referents = Adu ti nasarakan a tuktukoyen ti reperensia: `{ $reference }`
+
+reference-names-nothing = Awan ti nasarakan a tuktukoyen ti reperensia: `{ $reference }`
+
+reference-names-several = Adu ti nasarakan a tuktukoyen ti reperensia: `{ $reference }`
 
 ## Children that do not match
 

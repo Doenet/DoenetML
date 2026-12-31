@@ -49,13 +49,9 @@ line-equation-invalid-format = Neispravan oblik jednadžbe pravca u varijablama 
 
 ray-overprescribed-through = Polupravac je zadan pomoću through, endpoint i direction. Zadano through se zanemaruje.
 
-ray-dimension-mismatch = Nepodudaranje numDimensions u polupravcu.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor je zadan pomoću head, tail i displacement. Zadano head se zanemaruje.
-
-vector-dimension-mismatch = Nepodudaranje numDimensions u vektoru.
 
 ## Attracting and constraining
 
@@ -501,6 +497,10 @@ composite-circular-dependency =
 reference-no-referent = Nije pronađen objekt za uputu: `{ $reference }`
 
 reference-multiple-referents = Pronađeno je više objekata za uputu: `{ $reference }`
+
+reference-names-nothing = Nije pronađen objekt za uputu: `{ $reference }`
+
+reference-names-several = Pronađeno je više objekata za uputu: `{ $reference }`
 
 ## Children that do not match
 

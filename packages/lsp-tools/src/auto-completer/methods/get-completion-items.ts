@@ -22,7 +22,7 @@ import type {
 import type { DastElement } from "@doenet/parser";
 import { AutoCompleter } from "../index";
 import { walkIndexAliases } from "../index-aliases";
-import { hasImplicitSingleIndex } from "../select-family";
+import { hasImplicitIndex, isOneShownThing } from "../select-family";
 import { mergeDeclaredIntoSchemaAttributes } from "../module-attributes";
 import { getElementAttributeValue } from "../dast-attribute-utils";
 import { generateAnnotationSkeletonSnippet } from "./generate-annotation-skeleton";
@@ -724,9 +724,9 @@ function indexAliasCompletionItems(
         autoCompleter.sourceObj.getParentElementName(containerNode),
     );
     const arrayName = unresolvedPathParts[0];
-    const arrayProp = helpSchema?.properties?.find(
-        (p) => p.name.toLowerCase() === arrayName.toLowerCase(),
-    );
+    // Property names are matched exactly (NAMES-1.1), as the core
+    // resolves them: `$v.HEAD` names nothing (`doenet-e0106`).
+    const arrayProp = helpSchema?.properties?.find((p) => p.name === arrayName);
     if (!arrayProp) return null;
 
     // Locate the array-prop segment in the caller's path. `pathParts` is
@@ -1183,11 +1183,21 @@ export async function getCompletionItems(
             ] ?? false;
         // Strict-rule shorthand from issue #1181: a select-family container
         // whose count attribute is absent or literal "1" lets `$s.t` resolve
-        // descendants like `$s[1].t`.  We surface the predicate to
+        // the descendants in its pick.  We surface the predicate to
         // `determineVisibleNames` rather than collapsing it into
         // `resolvedPartHasIndex` so the shorthand offers descendants AND keeps
         // the composite's own properties (e.g. `$s.numToSelect`) accessible.
-        const implicitSingleIndex = hasImplicitSingleIndex(resolvedNode);
+        // A select written with `copy` or `extend` and no `numToSelect`
+        // picks as many as its source, which the resolver adapter follows.
+        const adapter = this._rustResolverAdapter;
+        const copyPicksOne = (element: DastElement) =>
+            typeof adapter?.copyPicksOne === "function"
+                ? adapter.copyPicksOne(element)
+                : undefined;
+        const implicitSingleIndex = hasImplicitIndex(
+            resolvedNode,
+            copyPicksOne,
+        );
 
         // When the resolved element does NOT take an index but the user
         // wrote one (e.g. $sec[1].), the access is invalid — return nothing.
@@ -1208,11 +1218,37 @@ export async function getCompletionItems(
             prefix ? name.toLowerCase().startsWith(prefix) : true,
         );
         const hiddenMemberNames = new Set(resolved.hiddenMemberNames ?? []);
+        // A one-shown-thing has no `numItems` (CHOICES-1.8): `$s.numItems` of a
+        // one-pick select names nothing, though its schema, shared with a
+        // select of several, lists it.
+        if (
+            !resolvedPartHasIndex &&
+            isOneShownThing(resolvedNode, copyPicksOne)
+        ) {
+            hiddenMemberNames.add("numItems");
+        }
+        // A name the branches declare as collections of different tags:
+        // only the properties every one's tag has (#2745 item 7)
+        const otherPropertySets = resolvedPartHasIndex
+            ? []
+            : (resolved.otherDeclarations ?? []).map(
+                  (other) =>
+                      new Set(
+                          (
+                              this.schemaElementsByName[
+                                  this.normalizeElementName(other.name)
+                              ]?.properties ?? []
+                          ).map((prop) => prop.name.toLowerCase()),
+                      ),
+              );
         const filteredPropertyNames = propertyNames.filter(
             (name) =>
                 (!prefix || name.toLowerCase().startsWith(prefix)) &&
                 !descendantNames.has(name) &&
-                !hiddenMemberNames.has(name),
+                !hiddenMemberNames.has(name) &&
+                otherPropertySets.every((props) =>
+                    props.has(name.toLowerCase()),
+                ),
         );
 
         const propertyDescriptions = new Map<string, string>();

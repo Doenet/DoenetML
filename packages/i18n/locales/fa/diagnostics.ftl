@@ -43,13 +43,9 @@ line-equation-invalid-format = قالب نامعتبر برای معادلهٔ �
 
 ray-overprescribed-through = نیم‌خط با through و endpoint و direction مشخص شده است. through مشخص‌شده نادیده گرفته می‌شود.
 
-ray-dimension-mismatch = ناسازگاری numDimensions در نیم‌خط.
-
 ## `<vector>`
 
 vector-overprescribed-head = بردار با head و tail و displacement مشخص شده است. head مشخص‌شده نادیده گرفته می‌شود.
-
-vector-dimension-mismatch = ناسازگاری numDimensions در بردار.
 
 ## Attracting and constraining
 
@@ -464,6 +460,10 @@ composite-circular-dependency =
 reference-no-referent = مرجعی برای ارجاع یافت نشد: `{ $reference }`
 
 reference-multiple-referents = بیش از یک مرجع برای ارجاع یافت شد: `{ $reference }`
+
+reference-names-nothing = مرجعی برای ارجاع یافت نشد: `{ $reference }`
+
+reference-names-several = بیش از یک مرجع برای ارجاع یافت شد: `{ $reference }`
 
 ## Children that do not match
 

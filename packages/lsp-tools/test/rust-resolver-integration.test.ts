@@ -104,6 +104,33 @@ async function createCompleterWithAdapter(
 describe.skipIf(!wasmAvailable)(
     "RustResolverAdapter integration (real WASM)",
     () => {
+        it("after a collection offers its own properties, and an item's after an index (LISTS-2.3)", async () => {
+            const labelsAt = async (source: string) => {
+                const { completer } = await createCompleterWithAdapter(source);
+                const items = await completer.getCompletionItems(source.length);
+                return items.map((i) => i.label);
+            };
+            const docs = [
+                `<repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point></repeat>\n$r`,
+                `<pointList name="r">(1,2) (3,4)</pointList>\n$r`,
+                `<select name="r" numToSelect="2"><option><point name="P">(1,2)</point></option><option><point name="P">(3,4)</point></option></select>\n$r`,
+            ];
+            for (const doc of docs) {
+                // the collection's own: `numItems` and its settings, never
+                // an item's name or property
+                const own = await labelsAt(doc + ".");
+                expect(own, doc).toContain("numItems");
+                expect(own, doc).toContain("fixed");
+                expect(own, doc).not.toContain("P");
+                expect(own, doc).not.toContain("x");
+            }
+            // after an index, the item's names
+            expect(await labelsAt(docs[0] + "[1].")).toEqual(
+                expect.arrayContaining(["P", "v"]),
+            );
+            expect(await labelsAt(docs[2] + "[1].")).toContain("P");
+        });
+
         it("simple $name. resolution returns the named element", async () => {
             const source = `<section name="s1"><p name="p1">hello</p></section>\n$s1.`;
             const { adapter } = await createCoreAndAdapter(source);
@@ -448,7 +475,11 @@ describe.skipIf(!wasmAvailable)(
             }
 
             // Unindexed access should not inject repeat-derived names because
-            // `<Repeat>` is not the canonical `repeat` component type.
+            // `<Repeat>` is not the canonical `repeat` component type. Nor
+            // does it take an index as a repeat does (tag names are matched
+            // exactly, NAMES-1.1, in the LSP as in the resolver), so its
+            // named descendant is reached without one, as the resolver
+            // resolves `$rep.m`.
             {
                 const source = `<Repeat name="rep" valueName="v" indexName="i"><Math name="m">x</Math></Repeat>\n$rep.`;
                 const { completer } = await createCompleterWithAdapter(source, {
@@ -456,7 +487,7 @@ describe.skipIf(!wasmAvailable)(
                 });
                 const items = await completer.getCompletionItems(source.length);
                 const labels = items.map((i) => i.label);
-                expect(labels).not.toContain("m");
+                expect(labels).toContain("m");
                 expect(labels).not.toContain("v");
                 expect(labels).not.toContain("i");
             }
@@ -551,9 +582,9 @@ describe.skipIf(!wasmAvailable)(
         //
         // A name declared in the cases of a `<conditionalContent>` or the
         // options of a one-pick `<select>` is visible outside the container
-        // when every branch declares it with the same tag (D13, D22, issue
-        // #2455). Otherwise it is missing at run time (`doenet-w0183` /
-        // `doenet-w0184`), and autocomplete leaves it out.
+        // when every branch declares it with the same tag (CHOICES-1.5, issue
+        // #2455). Otherwise it is an error at load (`doenet-e0093` /
+        // `doenet-e0094`, CHOICES-1.5), and autocomplete leaves it out.
 
         /** Labels `$` completion offers at the end of `source`. */
         async function refNameLabels(source: string) {
@@ -630,7 +661,7 @@ describe.skipIf(!wasmAvailable)(
             expect(labels).toContain("t");
         });
 
-        it("leaves out a name a branch lacks (w0183)", async () => {
+        it("leaves out a name a branch lacks (e0093)", async () => {
             const labels = await refNameLabels(
                 `<conditionalContent><case condition="true"><math name="x">1</math></case><else><math name="y">2</math></else></conditionalContent>\n$`,
             );
@@ -638,11 +669,214 @@ describe.skipIf(!wasmAvailable)(
             expect(labels).not.toContain("y");
         });
 
-        it("leaves out a name branches declare with different tags (w0184)", async () => {
+        it("leaves out a name branches declare with different tags (e0094)", async () => {
             const labels = await refNameLabels(
                 `<conditionalContent><case condition="true"><math name="x">1</math></case><else><text name="x">2</text></else></conditionalContent>\n$`,
             );
             expect(labels).not.toContain("x");
+        });
+
+        it("offers a name branches declare as a number and a math, one type (LISTS-2.5, #2781 decision 2)", async () => {
+            for (const [a, b] of [
+                ["number", "math"],
+                ["integer", "number"],
+                ["math", "integer"],
+            ]) {
+                const labels = await refNameLabels(
+                    `<conditionalContent><case condition="true"><${a} name="x">1</${a}></case><else><${b} name="x">2</${b}></else></conditionalContent>\n$`,
+                );
+                expect(labels).toContain("x");
+            }
+            // a number beside a text still differs (e0094)
+            const labels = await refNameLabels(
+                `<conditionalContent><case condition="true"><number name="x">1</number></case><else><text name="x">2</text></else></conditionalContent>\n$`,
+            );
+            expect(labels).not.toContain("x");
+        });
+
+        it("offers a name branches declare as collections of one item type, of different tags (CHOICES-1.5)", async () => {
+            const repeatOf = (tag: string) =>
+                `<repeat name="x" for="1 2" valueName="v"><${tag}>$v</${tag}></repeat>`;
+            const selectOf = (tag: string) =>
+                `<select name="x" numToSelect="2"><option><${tag}>1</${tag}></option><option><${tag}>2</${tag}></option></select>`;
+            const cc = (a: string, b: string) =>
+                `<conditionalContent name="cc"><case condition="true">${a}</case><else>${b}</else></conditionalContent>`;
+            expect(
+                await refNameLabels(
+                    `${cc(repeatOf("math"), selectOf("math"))}\n$`,
+                ),
+            ).toContain("x");
+            const source = `${cc(repeatOf("math"), selectOf("math"))}\n$cc.`;
+            const { completer } = await createCompleterWithAdapter(source);
+            expect(
+                (await completer.getCompletionItems(source.length)).map(
+                    (i) => i.label,
+                ),
+            ).toContain("x");
+            // of different item types, whatever their tags (e0094)
+            for (const [a, b] of [
+                [repeatOf("math"), selectOf("text")],
+                [repeatOf("math"), repeatOf("text")],
+            ]) {
+                expect(await refNameLabels(`${cc(a, b)}\n$`)).not.toContain(
+                    "x",
+                );
+            }
+            // a repeat of what isn't known from the DoenetML (a bare `$v`)
+            expect(
+                await refNameLabels(
+                    `${cc('<repeat name="x" for="1 2" valueName="v">$v</repeat>', selectOf("math"))}\n$`,
+                ),
+            ).not.toContain("x");
+        });
+
+        it("after a name the branches declare as collections of different tags, offers only the properties every one has (#2745 item 7)", async () => {
+            const cc = (a: string, b: string) =>
+                `<conditionalContent name="cc"><case condition="true">${a}</case><else>${b}</else></conditionalContent>`;
+            const repeat = `<repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat>`;
+            const select = `<select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>`;
+            for (const [a, b] of [
+                [select, repeat],
+                [repeat, select],
+            ]) {
+                const source = `${cc(a, b)}\n$cc.x.`;
+                const { completer } = await createCompleterWithAdapter(source);
+                const labels = (
+                    await completer.getCompletionItems(source.length)
+                ).map((i) => i.label);
+                // `isResponse` is a `<select>`'s, not a `<repeat>`'s: it
+                // would be `doenet-e0093`, as only some branches have it
+                expect(labels, a).toContain("numItems");
+                expect(labels, a).toContain("fixed");
+                expect(labels, a).not.toContain("isResponse");
+            }
+            // one tag in every branch: its own properties, as before
+            const source = `${cc(select, select)}\n$cc.x.`;
+            const { completer } = await createCompleterWithAdapter(source);
+            expect(
+                (await completer.getCompletionItems(source.length)).map(
+                    (i) => i.label,
+                ),
+            ).toContain("isResponse");
+        });
+
+        it("compares a wrapper of one as what it stands for (LISTS-2.4)", async () => {
+            const cc = (a: string, b: string) =>
+                `<conditionalContent name="cc"><case condition="true">${a}</case><else>${b}</else></conditionalContent>`;
+            const math = `<math name="x">2</math>`;
+            const groupOfOneMath = `<group name="x"><math>1</math></group>`;
+            const selectOf = (x: string) =>
+                `<select name="x"><option>${x}</option></select>`;
+            // what resolves at run time: a group of one component is that
+            // component, and a one-shown-thing whose every case or option
+            // holds one of one tag is that tag, nested choosers too (#2745
+            // item 3)
+            for (const [a, b] of [
+                [groupOfOneMath, math],
+                [math, groupOfOneMath],
+                [
+                    `<group name="x">\n  <!-- c --><setup><number name="k">3</number></setup><math>1</math>\n</group>`,
+                    math,
+                ],
+                [`<group name="x"><group><math>1</math></group></group>`, math],
+                [
+                    `<conditionalContent name="x"><case condition="true"><math>1</math></case><else><math>3</math></else></conditionalContent>`,
+                    math,
+                ],
+                [selectOf("<math>1</math>"), math],
+                [selectOf("<math>1</math>"), selectOf("<math>2</math>")],
+                [`<group name="x">hi</group>`, `<group name="x">there</group>`],
+                // a chooser of numbers, as its entry tag
+                [
+                    `<selectFromSequence name="x" from="1" to="3"/>`,
+                    `<selectFromSequence name="x" from="4" to="6"/>`,
+                ],
+                [
+                    `<group name="x"><selectFromSequence from="1" to="3"/></group>`,
+                    `<number name="x">2</number>`,
+                ],
+                // a case holding a group of two stands for that group,
+                // a container, as a group of two beside it is
+                [
+                    `<conditionalContent name="x"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent>`,
+                    `<group name="x"><math>1</math><math>2</math></group>`,
+                ],
+                // through a container nested in a branch: one-pick
+                // selects of maths in its every case are a math
+                [
+                    `<conditionalContent><case condition="true">${selectOf("<math>1</math>")}</case><else>${selectOf("<math>2</math>")}</else></conditionalContent>`,
+                    selectOf("<math>3</math>"),
+                ],
+            ]) {
+                expect(
+                    await refNameLabels(`${cc(a, b)}\n$`),
+                    `${a} / ${b}`,
+                ).toContain("x");
+            }
+            // what is `doenet-e0094` at run time, or not read here
+            const points = `<select name="x" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>`;
+            for (const [a, b] of [
+                [
+                    groupOfOneMath,
+                    `<group name="x"><math>1</math><math>2</math></group>`,
+                ],
+                [
+                    `<group name="x"><math>1</math><math>2</math></group>`,
+                    groupOfOneMath,
+                ],
+                [selectOf("<point>(1,2)</point>"), points],
+                [points, selectOf("<point>(1,2)</point>")],
+                [groupOfOneMath, `<text name="x">a</text>`],
+                [`<group name="x">hi</group>`, `<text name="x">a</text>`],
+                [
+                    `<conditionalContent name="x"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent>`,
+                    math,
+                ],
+                // a reference, as what it names
+                [`<group name="x">$m</group>`, `<group name="x">$t</group>`],
+                // a chooser of numbers whose `type` is not written plainly
+                [
+                    `<group name="x"><selectFromSequence type="$ty" from="1" to="3"/></group>`,
+                    `<number name="x">2</number>`,
+                ],
+                // a container nested in a branch whose cases are not all
+                // one-shown-things is what they stand for, a math
+                [
+                    `<conditionalContent><case condition="true">${selectOf("<math>1</math>")}</case><else><math name="x">2</math></else></conditionalContent>`,
+                    selectOf("<text>a</text>"),
+                ],
+                // nested choosers, as what they stand for (#2745 item 3;
+                // they were alike by their tag)
+                [selectOf("<math>1</math>"), selectOf("<text>a</text>")],
+                [
+                    `<selectFromSequence name="x" from="1" to="3"/>`,
+                    `<selectFromSequence name="x" type="letters" from="a" to="c"/>`,
+                ],
+                [
+                    `<conditionalContent><case condition="true">${selectOf("<math>1</math>")}</case><else>${selectOf("<math>2</math>")}</else></conditionalContent>`,
+                    selectOf("<text>a</text>"),
+                ],
+                // a repeat whose iteration is two maths holds iterations,
+                // beside a select of several maths (#2745 item 3)
+                [
+                    `<repeat name="x" for="1 2" valueName="v"><math>$v</math><math>2$v</math></repeat>`,
+                    `<select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>`,
+                ],
+            ]) {
+                expect(
+                    await refNameLabels(
+                        `<math name="m">1</math><text name="t">a</text>${cc(a, b)}\n$`,
+                    ),
+                    `${a} / ${b}`,
+                ).not.toContain("x");
+            }
+            // the detail describes the one that is what it stands for
+            const source = `${cc(groupOfOneMath, math)}\n<p>$`;
+            const { completer } = await createCompleterWithAdapter(source);
+            const x = (await completer.getCompletionItems(source.length)).find(
+                (i) => i.label === "x",
+            );
+            expect(x!.detail).toBe("(<math>, line 1)");
         });
 
         it("leaves out a name a branch declares twice", async () => {
@@ -830,10 +1064,16 @@ describe.skipIf(!wasmAvailable)(
         });
 
         it("$g. for a branch name resolves to its declaration and lists what every branch's shares", async () => {
-            const source = `<conditionalContent><case condition="true"><group name="g"><math name="m">1</math></group></case><else><group name="g"><math name="m">2</math><text name="t">t</text></group></else></conditionalContent>\n$g.`;
+            const source = `<conditionalContent><case condition="true"><group name="g"><math name="m">1</math><text name="u">u</text></group></case><else><group name="g"><math name="m">2</math><text name="t">t</text></group></else></conditionalContent>\n$g.`;
             const result = await memberNames(source, ["g", ""]);
             expect(result!.node?.name).toBe("group");
             expect(result!.visibleDescendantNames).toEqual(["m"]);
+
+            // A `<group>` of one math beside a group of two declares `g`
+            // as a math and a container (`doenet-e0094` for `$g`, LISTS-2.4),
+            // so `$g.` resolves to nothing here, though `$g.m` would work.
+            const ofOne = source.replace(`<text name="u">u</text>`, "");
+            expect((await memberNames(ofOne, ["g", ""]))!.node).toBeNull();
 
             // and through the container's name
             const named = source
@@ -948,7 +1188,7 @@ describe.skipIf(!wasmAvailable)(
 
         it("leaves no property of a branch name when a branch names an element by it", async () => {
             // One vector `v` has a point named `head`, the other none:
-            // `$v.head` names nothing (runtime `doenet-w0183`), not the
+            // `$v.head` names nothing (runtime `doenet-e0093`), not the
             // vector's `head` property.
             const vectors = (head: string) =>
                 `<conditionalContent name="cc"><case condition="true"><vector name="v" head="(1,2)">${head}</vector></case><else><vector name="v" head="(3,4)"/></else></conditionalContent>\n<p>$v.head.`;
@@ -984,7 +1224,7 @@ describe.skipIf(!wasmAvailable)(
 
         it("offers no property by a name only some branches declare", async () => {
             // One vector `v` has a point named `head`: `$v.head` names
-            // nothing (runtime `doenet-w0183`), not the vector's property.
+            // nothing (runtime `doenet-e0093`), not the vector's property.
             const vectors = (head: string) =>
                 `<conditionalContent name="cc"><case condition="true"><vector name="v" head="(1,2)">${head}</vector></case><else><vector name="v" head="(3,4)"/></else></conditionalContent>\n<p>$v.`;
             const named = vectors(`<point name="head">(5,6)</point>`);
@@ -999,7 +1239,7 @@ describe.skipIf(!wasmAvailable)(
             expect(await refNameLabels(vectors(""))).toContain("head");
 
             // The same through the container: `$cc.hide` for a `hide` in
-            // one case names nothing (runtime `doenet-w0183`); with none,
+            // one case names nothing (runtime `doenet-e0093`); with none,
             // it is the property (runtime `[false]`).
             const cc = (name: string) =>
                 `<conditionalContent name="cc"><case condition="true"><math name="${name}">1</math></case><else><math name="z">2</math></else></conditionalContent>\n<p>$cc.`;
@@ -1353,6 +1593,40 @@ describe.skipIf(!wasmAvailable)(
             expect(single?.node?.name).toBe("point");
         });
 
+        it("offers no name after an index into a one-shown thing (CHOICES-1.8)", async () => {
+            // An index after a `<conditionalContent>` or a one-pick
+            // `<select>` reaches into what the branch shown holds, not the
+            // branch: `$cc[1].x` is not the case's `x` (runtime `w0100`).
+            const cc = `<conditionalContent name="cc"><case condition="true"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent>\n<p>$`;
+            expect(
+                (await memberNames(`${cc}cc.`, ["cc", ""]))
+                    ?.visibleDescendantNames,
+            ).toContain("x");
+            const cc1 = await memberNames(
+                `${cc}cc[1].`,
+                ["cc", ""],
+                [true, false],
+            );
+            expect(cc1?.node ?? null).toBeNull();
+            expect(cc1?.visibleDescendantNames ?? []).toEqual([]);
+            const cc1x = await memberNames(
+                `${cc}cc[1].x.`,
+                ["cc", "x", ""],
+                [true, false, false],
+            );
+            expect(cc1x?.node ?? null).toBeNull();
+
+            // A one-pick select in every case, reached by its name.
+            const selects = `<conditionalContent><case condition="true"><select name="s"><option><math name="y">1</math></option></select></case><else><select name="s"><option><math name="y">3</math></option></select></else></conditionalContent>\n<p>$`;
+            const s1 = await memberNames(
+                `${selects}s[1].`,
+                ["s", ""],
+                [true, false],
+            );
+            expect(s1?.node ?? null).toBeNull();
+            expect(s1?.visibleDescendantNames ?? []).toEqual([]);
+        });
+
         it("checks the index on each name after a branch container", async () => {
             // A select of two picks in every branch: `$s[1].x` resolves
             // (runtime `[1][2]`, no diagnostics).
@@ -1459,7 +1733,7 @@ describe.skipIf(!wasmAvailable)(
             // single-index shorthand would otherwise resurface descendants).
             // After an index into its picks, a select of any number of picks
             // shows one option there, so the names every option declares
-            // with one tag are offered (D27, issue #2455), and a name only
+            // with one tag are offered (NAMES-1.3, issue #2455), and a name only
             // one option declares is not.
             const source = `<select name="sel" numToSelect="2"><option><math name="a">1</math><math name="b">1</math></option><option><math name="a">2</math><text name="b">2</text></option></select>\n$sel[1].`;
             const { adapter } = await createCoreAndAdapter(source);
@@ -1510,7 +1784,7 @@ describe.skipIf(!wasmAvailable)(
             // $sel[1]. should show descendants of select option children
             // but NOT properties of select (the referent is a child, not the select)
             {
-                const source = `<select name="sel"><option><math name="a">1</math></option><option><math name="a">2</math></option></select>\n$sel[1].`;
+                const source = `<select name="sel" numToSelect="2"><option><math name="a">1</math></option><option><math name="a">2</math></option></select>\n$sel[1].`;
                 const { completer } = await createCompleterWithAdapter(source, {
                     includeAdditionalRefNames: true,
                 });
@@ -1522,6 +1796,18 @@ describe.skipIf(!wasmAvailable)(
                 // Should NOT include properties of the select element itself
                 const kinds = items.map((i) => i.kind);
                 expect(kinds).not.toContain(CompletionItemKind.Property);
+            }
+
+            // $sel[1]. of a select that picks one offers nothing: the index
+            // reaches into what the pick holds, a `<math>`, not the option
+            // (CHOICES-1.8), so `$sel[1].a` names nothing.
+            {
+                const source = `<select name="sel"><option><math name="a">1</math></option><option><math name="a">2</math></option></select>\n$sel[1].`;
+                const { completer } = await createCompleterWithAdapter(source, {
+                    includeAdditionalRefNames: true,
+                });
+                const items = await completer.getCompletionItems(source.length);
+                expect(items.map((i) => i.label)).not.toContain("a");
             }
 
             // $sel. (no index) should NOT show descendants, only properties.
@@ -1833,7 +2119,7 @@ describe.skipIf(!wasmAvailable)(
 
         it("isNameAddressableFromOffset returns false for names inside else from outside", async () => {
             // Each name is declared in only one branch, so it names nothing
-            // from outside (`doenet-w0183`) and is left out.
+            // from outside (`doenet-e0093`) and is left out.
             const source = `<conditionalContent name="cc"><case condition="true"><text name="caseChild">a</text></case><else><text name="elseChild">b</text></else></conditionalContent>\n$`;
             const { adapter } = await createCoreAndAdapter(source);
 

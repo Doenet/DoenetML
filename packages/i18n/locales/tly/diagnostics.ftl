@@ -62,13 +62,9 @@ line-equation-invalid-format = { $variable1 } iyən { $variable2 } dəyişənon�
 
 ray-overprescribed-through = Şüə through, endpoint iyən direction sədo təyin bə. Təyin bə through nəzərə səə nibe.
 
-ray-dimension-mismatch = şüədə numDimensions uyğun nibe.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor head, tail iyən displacement sədo təyin bə. Təyin bə head nəzərə səə nibe.
-
-vector-dimension-mismatch = vektordə numDimensions uyğun nibe.
 
 ## Attracting and constraining
 
@@ -522,6 +518,10 @@ composite-circular-dependency =
 reference-no-referent = İstinodro obyekt peydo nıbe: `{ $reference }`
 
 reference-multiple-referents = İstinodro çand obyekt peydo be: `{ $reference }`
+
+reference-names-nothing = İstinodro obyekt peydo nıbe: `{ $reference }`
+
+reference-names-several = İstinodro çand obyekt peydo be: `{ $reference }`
 
 ## Children that do not match
 

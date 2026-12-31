@@ -1,5 +1,6 @@
 {
     "name": "doenetml-to-pretext-python",
+    "version": "0.0.0",
     "description": "Python package to convert DoenetML to PreTeXt",
     "private": true,
     "scripts": {
@@ -17,7 +18,7 @@
                 "MANIFEST.in",
                 "setup.py",
                 "pyproject.toml",
-                "../doenetml/package.json"
+                "../doenetml-legacy/package.json"
             ],
             "output": [
                 "build/**",

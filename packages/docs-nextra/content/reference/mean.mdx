@@ -25,9 +25,14 @@ component which renders the arithmetic mean of the enclosed values.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: '\mathbb{A} = \{1, 2, 3, -1\} The mean of \mathbb{A}= 1.25'
+```
+
 
 Numbers are listed directly within opening and closing tags of the `<mean>{:dn}` 
-component. The `<m>{:dn}` component is used for mathematical desplay.
+component. The `<m>{:dn}` component is used for mathematical display.
 
 
 
@@ -49,6 +54,25 @@ The mean of your three numbers <m>\{$x, $y, $z\}</m> is:
     </number>
   </m>
 </p>
+```
+
+```yaml expect
+expect:
+    showsOf: [{ name: x, shows: "[]" }]
+steps:
+    - do: typeMath
+      name: x
+      value: "1"
+      expect: { showsOf: [{ name: x, shows: "[1]" }] }
+    - do: typeMath
+      name: y
+      value: "2"
+      expect: { showsOf: [{ name: y, shows: "[2]" }] }
+    - do: typeMath
+      name: z
+      value: "6"
+      expect:
+          shows: 'Choose three numbers: [1] [2] [6] The mean of your three numbers \{ 1 , 2 , 6 \} is: 3'
 ```
 
 

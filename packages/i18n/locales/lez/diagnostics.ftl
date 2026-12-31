@@ -68,13 +68,9 @@ line-equation-invalid-format = { $variable1 } ва { $variable2 } перемен
 
 ray-overprescribed-through = Луч through, endpoint ва direction атрибутри тайинарнава. Къалурнавай through гьисаба кьазвач.
 
-ray-dimension-mismatch = Лучда numDimensions кьазвач.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор head, tail ва displacement атрибутри тайинарнава. Къалурнавай head гьисаба кьазвач.
-
-vector-dimension-mismatch = Векторда numDimensions кьазвач.
 
 ## Attracting and constraining
 
@@ -528,6 +524,10 @@ composite-circular-dependency =
 reference-no-referent = Къалурун патал объект жагъанач: `{ $reference }`
 
 reference-multiple-referents = Къалурун патал гзаф объект жагъана: `{ $reference }`
+
+reference-names-nothing = Къалурун патал объект жагъанач: `{ $reference }`
+
+reference-names-several = Къалурун патал гзаф объект жагъана: `{ $reference }`
 
 ## Children that do not match
 

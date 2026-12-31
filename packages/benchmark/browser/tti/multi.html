@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><title>multi</title></head><body><script>
+const p = new URLSearchParams(location.search); const n = +(p.get("n") ?? 1); const doc = p.get("doc") ?? "homework";
+window.__count = 0;
+(async () => {
+  const source = await fetch(`/doc/${doc}.doenet`).then((r) => r.text());
+  for (let i = 0; i < n; i++) {
+    const f = document.createElement("iframe"); f.style = "width:600px;height:400px;display:block"; f.src = "/rust/?core=cells"; document.body.appendChild(f);
+    (async () => { const w = f.contentWindow; while (!w.__rust) await new Promise((ok) => setTimeout(ok, 20));
+      await w.__rust.loadSource(source); window.__count++; if (window.__count === n) window.__allAt = performance.now(); })();
+  }
+})();
+</script></body></html>

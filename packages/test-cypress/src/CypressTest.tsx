@@ -1,12 +1,37 @@
 import React, { useState, useEffect, useRef } from "react";
-import { DoenetEditor, DoenetViewer } from "@doenet/doenetml";
+import {
+    DoenetEditor,
+    DoenetViewer,
+    type DoenetEditorHandle,
+} from "@doenet/doenetml";
 import { Button } from "@doenet/ui-components";
+
+import { defaultUsePrototype } from "./viewer-choice";
 
 // Lazy-load the prototype renderer so its stylesheet (which starts with a
 // Tailwind preflight reset) is only applied when a spec actually renders the
 // prototype. A static import would leak that global CSS into the
 // `@doenet/doenetml` viewer used by the existing specs and change their layout.
-const PrototypeRenderer = React.lazy(() => import("./PrototypeRenderer"));
+//
+// That stylesheet has `@font-face` rules of its own for Open Sans, which hide
+// the faces the page already loaded. MathJax sizes an expression once, to the
+// text around it when it typesets it, so load the new faces before anything is
+// drawn: math typeset before they arrive stays too small. Only the new ones:
+// by then the page may hold MathJax's faces, dozens that no text needs.
+async function loadPrototypeRenderer() {
+    const before = new Set(document.fonts);
+    const module = await import("./PrototypeRenderer");
+    await Promise.allSettled(
+        [...document.fonts]
+            .filter((face) => !before.has(face))
+            .map((face) => face.load()),
+    );
+    return module;
+}
+const PrototypeViewer = React.lazy(loadPrototypeRenderer);
+const PrototypeEditor = React.lazy(async () => ({
+    default: (await loadPrototypeRenderer()).PrototypeEditor,
+}));
 
 export function CypressTest() {
     const defaultTestSettings: {
@@ -67,7 +92,7 @@ export function CypressTest() {
             answerResponseCounts,
             doenetImagesUrl,
             usePrototype,
-            prototypeCoreType,
+            initialState,
         },
         setBaseState,
     ] = useState<{
@@ -77,11 +102,12 @@ export function CypressTest() {
         answerResponseCounts?: Record<string, number>;
         doenetImagesUrl?: string;
         usePrototype?: boolean;
-        prototypeCoreType?: "rust" | "javascript";
+        initialState?: Record<string, any>;
     }>({
         doenetMLstring: null,
         attemptNumber: testSettings.attemptNumber,
         externalDoenetMLs: {},
+        usePrototype: defaultUsePrototype(),
     });
 
     const [updateNumber, setUpdateNumber] = useState(testSettings.updateNumber);
@@ -132,6 +158,11 @@ export function CypressTest() {
     // rebuilds the core.
     const [documentLocale, setDocumentLocale] = useState<string | null>(null);
     const [uiLocale, setUiLocale] = useState<string | null>(null);
+    // Props for the editor alone (`initialOpenTab`, `showHelp`, …), as a
+    // component spec mounts it with, posted as `editorProps` with the
+    // `doenetML` the editor is mounted for: the editor reads some of them
+    // only at mount. None until a spec posts them.
+    const [editorProps, setEditorProps] = useState<Record<string, unknown>>({});
     // Lets a spec take the virtual keyboard away, as a host embedding the
     // viewer without one does.
     const [addVirtualKeyboard, setAddVirtualKeyboard] = useState(true);
@@ -142,6 +173,9 @@ export function CypressTest() {
     const diagnosticsSummaryCallsRef = useRef<
         { summary: Record<string, number>; doenetML: string }[]
     >([]);
+    // The editor's handle, so a spec can call it as a host does
+    // (`updateRenderedView`, `openDiagnosticsTab`, `closeDiagnosticsPanel`).
+    const editorRef = useRef<DoenetEditorHandle>(null);
 
     useEffect(() => {
         (window as any).returnDiagnosticsSummaryCallbackValue = (): Record<
@@ -156,9 +190,18 @@ export function CypressTest() {
         }[] => {
             return diagnosticsSummaryCallsRef.current.slice();
         };
+        (window as any).updateRenderedView = () =>
+            editorRef.current?.updateRenderedView();
+        (window as any).openDiagnosticsTab = (tab: string) =>
+            editorRef.current?.openDiagnosticsTab(tab as any);
+        (window as any).closeDiagnosticsPanel = () =>
+            editorRef.current?.closeDiagnosticsPanel();
         return () => {
             delete (window as any).returnDiagnosticsSummaryCallbackValue;
             delete (window as any).returnDiagnosticsSummaryCallbackCalls;
+            delete (window as any).updateRenderedView;
+            delete (window as any).openDiagnosticsTab;
+            delete (window as any).closeDiagnosticsPanel;
         };
     }, []);
 
@@ -168,7 +211,7 @@ export function CypressTest() {
         diagnosticsSummaryCallsRef.current = [];
     }, [doenetMLstring]);
 
-    const solutionDisplayMode = "button";
+    const solutionDisplayMode = "button" as const;
 
     // requestedVariantIndex is undefined by default so that viewer
     // will use attemptNumber for variant
@@ -183,13 +226,16 @@ export function CypressTest() {
         let newAnswerResponseCounts: Record<string, number> | undefined =
             undefined;
         let newDoenetImagesUrl: string | undefined = undefined;
+        // A saved state to load, as a host passes back the last
+        // `state` its `reportScoreAndStateCallback` (or, with none, the
+        // page's `SPLICE.reportScoreAndState` message) gave it. Only for
+        // this message's document: a later one without it starts afresh.
+        let newInitialState: Record<string, any> | undefined = undefined;
         // Keep the selected renderer sticky across incremental messages (e.g. a
         // later message that only changes `attemptNumber` or re-sends
         // `doenetML`): default to the current values and only override when the
         // message explicitly includes these fields.
         let newUsePrototype: boolean | undefined = usePrototype;
-        let newPrototypeCoreType: "rust" | "javascript" | undefined =
-            prototypeCoreType;
 
         if (e.data.doenetML !== undefined) {
             newDoenetMLstring = e.data.doenetML;
@@ -226,8 +272,8 @@ export function CypressTest() {
             newUsePrototype = e.data.usePrototype;
         }
 
-        if (e.data.prototypeCoreType !== undefined) {
-            newPrototypeCoreType = e.data.prototypeCoreType;
+        if (e.data.initialState !== undefined) {
+            newInitialState = e.data.initialState;
         }
 
         if (e.data.scrollToSourceOffset !== undefined) {
@@ -240,6 +286,10 @@ export function CypressTest() {
 
         if (e.data.uiLocale !== undefined) {
             setUiLocale(e.data.uiLocale);
+        }
+
+        if (e.data.editorProps !== undefined) {
+            setEditorProps(e.data.editorProps);
         }
 
         if (e.data.addVirtualKeyboard !== undefined) {
@@ -262,7 +312,7 @@ export function CypressTest() {
                 answerResponseCounts: newAnswerResponseCounts,
                 doenetImagesUrl: newDoenetImagesUrl,
                 usePrototype: newUsePrototype,
-                prototypeCoreType: newPrototypeCoreType,
+                initialState: newInitialState,
             });
         }
     };
@@ -670,8 +720,12 @@ export function CypressTest() {
     let editorOrViewer: React.JSX.Element | null = null;
 
     if (typeof doenetMLstring === "string") {
+        // The editor: with the prototype, the same legacy editor around
+        // the prototype's viewer (its `DoenetEditor`, #3967).
+        const EditorComponent = usePrototype ? PrototypeEditor : DoenetEditor;
         const editor = (
-            <DoenetEditor
+            <EditorComponent
+                ref={editorRef}
                 key={"doenetml" + updateNumber}
                 doenetML={doenetMLstring}
                 addVirtualKeyboard={true}
@@ -686,6 +740,7 @@ export function CypressTest() {
                 darkMode={darkMode}
                 documentLocale={documentLocale}
                 uiLocale={uiLocale}
+                {...editorProps}
                 diagnosticsSummaryCallback={(
                     nextDiagnosticsSummary: Record<string, number>,
                     nextDoenetML: string,
@@ -698,87 +753,77 @@ export function CypressTest() {
                 }}
             />
         );
-        const viewer = (
+        // What the viewer is given, by the old viewer and the prototype
+        // alike, so a spec run on either viewer drives the same props.
+        const viewerProps = {
+            doenetML: doenetMLstring,
+            flags: {
+                showCorrectness,
+                readOnly,
+                solutionDisplayMode,
+                showFeedback,
+                showHints,
+                allowLoadState,
+                allowSaveState,
+                saveRendererState,
+                allowLocalState,
+                allowSaveEvents,
+                autoSubmit,
+            },
+            attemptNumber,
+            initialState,
+            requestedVariantIndex: requestedVariantIndex.current,
+            documentStructureCallback: (args: unknown) => {
+                if (typeof args === "object" && args !== null) {
+                    window.postMessage({
+                        ...args,
+                        messageType: "documentStructure",
+                    });
+                }
+            },
+            onSourcePositionClick: (position: unknown) => {
+                window.postMessage({
+                    position,
+                    messageType: "sourcePositionClick",
+                });
+            },
+            scrollToSourceOffset,
+            activityId: "activityIdFromCypress",
+            darkMode,
+            fetchExternalDoenetML,
+            showAnswerResponseButton: answerResponseCounts !== undefined,
+            answerResponseCounts,
+            includeVariantSelector,
+            doenetImagesUrl,
+            addVirtualKeyboard,
+            documentLocale,
+            uiLocale,
+        };
+        const viewer = usePrototype ? (
+            // The prototype renderers are driven by the FlatDast format,
+            // backed by the cells core in its own `cells-worker.js`. It
+            // takes every prop above, and `render` (#2918).
+            <React.Suspense fallback={null}>
+                <PrototypeViewer
+                    key={"prototype" + updateNumber}
+                    {...viewerProps}
+                    render={render}
+                />
+            </React.Suspense>
+        ) : (
             <DoenetViewer
                 key={"activityViewer" + updateNumber}
-                doenetML={doenetMLstring}
-                // cid={"185fd09b6939d867d4faee82393d4a879a2051196b476acdca26140864bc967a"}
-                flags={{
-                    showCorrectness,
-                    readOnly,
-                    solutionDisplayMode,
-                    showFeedback,
-                    showHints,
-                    allowLoadState,
-                    allowSaveState,
-                    saveRendererState,
-                    allowLocalState,
-                    allowSaveEvents,
-                    autoSubmit,
-                }}
-                attemptNumber={attemptNumber}
-                requestedVariantIndex={requestedVariantIndex.current}
-                documentStructureCallback={(args: unknown) => {
-                    if (typeof args === "object" && args !== null) {
-                        window.postMessage({
-                            ...args,
-                            messageType: "documentStructure",
-                        });
-                    }
-                }}
-                onSourcePositionClick={(position) => {
-                    window.postMessage({
-                        position,
-                        messageType: "sourcePositionClick",
-                    });
-                }}
-                scrollToSourceOffset={scrollToSourceOffset}
-                activityId="activityIdFromCypress"
+                {...viewerProps}
                 render={render}
-                darkMode={darkMode}
-                fetchExternalDoenetML={fetchExternalDoenetML}
-                showAnswerResponseButton={answerResponseCounts !== undefined}
-                answerResponseCounts={answerResponseCounts}
-                includeVariantSelector={includeVariantSelector}
-                doenetImagesUrl={doenetImagesUrl}
-                addVirtualKeyboard={addVirtualKeyboard}
                 mathKeyStrip={mathKeyStrip}
-                documentLocale={documentLocale}
-                uiLocale={uiLocale}
             />
         );
 
-        editorOrViewer = showEditor ? editor : viewer;
-
-        if (usePrototype) {
-            // The prototype renderers are driven by the FlatDast format and can
-            // be backed by either the rust core (default) or the JavaScript core
-            // (`prototypeCoreType="javascript"`). Gated behind `usePrototype` so
-            // existing `@doenet/doenetml` specs are unaffected.
-            editorOrViewer = (
-                <React.Suspense fallback={null}>
-                    <PrototypeRenderer
-                        key={"prototype" + updateNumber}
-                        doenetML={doenetMLstring}
-                        flags={{
-                            showCorrectness,
-                            readOnly,
-                            solutionDisplayMode,
-                            showFeedback,
-                            showHints,
-                            allowLoadState,
-                            allowSaveState,
-                            saveRendererState,
-                            allowLocalState,
-                            allowSaveEvents,
-                            autoSubmit,
-                        }}
-                        darkMode={darkMode}
-                        coreType={prototypeCoreType ?? "rust"}
-                    />
-                </React.Suspense>
-            );
-        }
+        editorOrViewer = showEditor ? (
+            <React.Suspense fallback={null}>{editor}</React.Suspense>
+        ) : (
+            viewer
+        );
     }
 
     return (

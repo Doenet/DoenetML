@@ -45,13 +45,9 @@ line-equation-invalid-format = Некоректний формат рівнян�
 
 ray-overprescribed-through = Промінь задано через through, endpoint і direction.  Задане through ігнорується.
 
-ray-dimension-mismatch = Невідповідність numDimensions у промені.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор задано через head, tail і displacement.  Задане head ігнорується.
-
-vector-dimension-mismatch = Невідповідність numDimensions у векторі.
 
 ## Attracting and constraining
 
@@ -503,6 +499,10 @@ composite-circular-dependency =
 reference-no-referent = Не знайдено об'єкта для посилання: `{ $reference }`
 
 reference-multiple-referents = Знайдено кілька об'єктів для посилання: `{ $reference }`
+
+reference-names-nothing = Не знайдено об'єкта для посилання: `{ $reference }`
+
+reference-names-several = Знайдено кілька об'єктів для посилання: `{ $reference }`
 
 ## Children that do not match
 

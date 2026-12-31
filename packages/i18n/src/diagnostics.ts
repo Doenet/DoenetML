@@ -38,7 +38,7 @@ import { listFormatFor } from "./intl";
 import { createTranslator, type Translator } from "./translator";
 
 /**
- * Every diagnostic code, mapped to the message that renders it.
+ * Every numbered diagnostic code, mapped to the message that renders it.
  *
  * `satisfies` against {@link MessageKey} is load-bearing: `messageKeys.ts` is
  * generated from the English catalogs, so a code pointing at a message that
@@ -49,7 +49,7 @@ import { createTranslator, type Translator } from "./translator";
  * "the end of the range" is a single place to look for rather than something
  * to search the file for.
  */
-export const DIAGNOSTIC_CODES = {
+const DOENET_DIAGNOSTIC_CODES = {
     "doenet-i0001": "line-segment-attributes-ignored-with-endpoints",
     "doenet-i0002": "line-segment-midpoint-offset-without-midpoint",
     "doenet-i0003":
@@ -98,6 +98,14 @@ export const DIAGNOSTIC_CODES = {
     "doenet-i0058": "list-brackets-unmatched",
     "doenet-i0059": "list-reference-joins-entry",
     "doenet-i0060": "action-target-not-shown",
+    "doenet-i0061": "type-change-property-not-one-value",
+    "doenet-i0062": "list-math-pieces-read-as-products",
+    "doenet-i0063": "list-math-tuples-in-graph",
+    "doenet-i0064": "list-in-brackets-empty",
+    "doenet-i0065": "list-text-entry-holds-comma",
+    "doenet-i0066": "math-input-entered-list",
+    "doenet-i0067": "graphical-style-number-not-text-color",
+    "doenet-i0068": "function-variables-from-input",
 
     "doenet-w0001": "line-points-undetermined-dimensions",
     "doenet-w0002": "line-points-too-few-dimensions",
@@ -290,6 +298,78 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0191": "reference-branches-hold-several",
     "doenet-w0192": "reference-property-partly-held",
     "doenet-w0193": "reference-property-after-several",
+    "doenet-w0194": "matrix-math-child-ignored",
+    "doenet-w0195": "action-target-not-one-value",
+    "doenet-w0196": "latex-not-read-as-math",
+    "doenet-w0197": "attribute-name-case",
+    "doenet-w0198": "sort-by-prop-names-nothing",
+    "doenet-w0199": "reference-to-variant-control",
+    "doenet-w0200": "reference-name-after-collection",
+    "doenet-w0201": "attribute-written-twice",
+    "doenet-w0202": "content-unused-attributes-give-value",
+    "doenet-w0203": "boolean-number-mix",
+    "doenet-w0204": "text-ordered-against-number",
+    "doenet-w0205": "award-content-type-mix",
+    "doenet-w0206": "award-content-several-inputs",
+    "doenet-w0207": "award-content-for-answer-input",
+    "doenet-w0208": "counted-boolean-compared-with-number",
+    "doenet-w0209": "answer-label-not-on-input",
+    "doenet-w0210": "choice-reference-in-choice-input",
+    "doenet-w0211": "action-target-not-a-component",
+    "doenet-w0212": "list-item-in-list",
+    "doenet-w0213": "list-item-type-unknown",
+    "doenet-w0217": "attribute-ignored-in-mode",
+    "doenet-w0218": "component-size-unreadable",
+    "doenet-w0219": "component-size-em-is-percentage",
+    "doenet-w0220": "component-size-past-all-the-space",
+    "doenet-w0221": "award-list-compared-with-one-value",
+    "doenet-w0222": "angle-not-a-number",
+    "doenet-w0223": "update-value-list-not-set",
+    "doenet-w0224": "reference-name-item-type-unreadable",
+    "doenet-w0225": "interval-endpoints-too-many",
+    "doenet-w0228": "matching-no-responses",
+    "doenet-w0229": "matching-reference-not-response",
+    "doenet-w0230": "matching-premise-multiple-matches",
+    "doenet-w0231": "matching-group-multiple-responses",
+    "doenet-w0240": "matching-nested-match",
+    "doenet-w0241": "matching-all-premises-hidden",
+    "doenet-w0242": "matching-no-premises",
+    "doenet-w0243": "cardsort-no-cards",
+    "doenet-w0244": "cardsort-no-piles",
+    "doenet-w0245": "cardsort-empty-pile",
+    "doenet-w0246": "cardsort-non-card-in-pile",
+    "doenet-w0247": "cardsort-nested-pile",
+    "doenet-w0248": "cardsort-indistinguishable-cards",
+    "doenet-w0249": "function-argument-count",
+    "doenet-w0250": "cardsort-response-in-pile",
+    "doenet-w0251": "derivative-variables-drop-inputs",
+    "doenet-w0252": "collect-component-type-missing",
+    "doenet-w0254": "weight-ignored-without-aggregate-scores",
+    "doenet-w0255": "parsons-no-solution-blocks",
+    "doenet-w0256": "parsons-distractor-in-any-order",
+    "doenet-w0257": "parsons-indent-out-of-range",
+    "doenet-w0258": "parsons-nested-any-order",
+    "doenet-w0259": "parsons-block-outside-parsons",
+    "doenet-w0260": "parsons-horizontal-ignores-indent",
+    "doenet-w0261": "parsons-horizontal-block-too-long",
+    "doenet-w0262": "parsons-any-order-too-few",
+    "doenet-w0263": "parsons-single-solution-block",
+    "doenet-w0264": "parsons-empty-block",
+    "doenet-w0265": "parsons-duplicate-blocks",
+    "doenet-w0266": "tabular-column-cells-ignored",
+    "doenet-w0267": "deprecated-typed-list-tag",
+    "doenet-w0268": "operator-no-items",
+    "doenet-w0269": "component-size-percentage-does-nothing",
+    "doenet-w0270": "for-answer-not-an-answer",
+    "doenet-w0271": "credit-not-a-number",
+    "doenet-w0272": "aggregate-scores-false-with-check-work",
+    "doenet-w0273": "variant-num-variants-limited",
+    "doenet-w0274": "variant-names-unused",
+    "doenet-w0275": "variant-seeds-no-effect",
+    "doenet-w0276": "variant-seeds-too-few",
+    "doenet-w0277": "attribute-empty-ignored",
+    "doenet-w0278": "weight-below-zero-counts-zero",
+    "doenet-w0279": "attribute-text-not-a-word",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",
@@ -363,6 +443,48 @@ export const DIAGNOSTIC_CODES = {
     "doenet-e0070": "choice-parameter-reader-changeable",
     "doenet-e0071": "type-change-own-type-only",
     "doenet-e0072": "attribute-empty",
+    "doenet-e0073": "choice-not-always-possible",
+    "doenet-e0074": "choice-parameter-not-analysable",
+    "doenet-e0075": "choice-parameter-not-a-number",
+    "doenet-e0076": "reorder-items-of-several-types",
+    "doenet-e0077": "sort-item-of-several",
+    "doenet-e0078": "extend-award-or-choice",
+    "doenet-e0079": "variant-name-unknown",
+    "doenet-e0080": "sort-needs-sort-by-prop",
+    "doenet-e0081": "repeat-for-items-of-several-types",
+    "doenet-e0082": "answer-responses-of-several-types",
+    "doenet-e0083": "extend-answer-grading-attribute",
+    "doenet-e0084": "extend-answer-children",
+    "doenet-e0085": "variant-control-reference",
+    "doenet-e0086": "variant-name-repeated",
+    "doenet-e0087": "variants-all-excluded",
+    "doenet-e0088": "variant-control-made-from",
+    "doenet-e0089": "attribute-not-a-number",
+    "doenet-e0090": "attribute-written-as-reference",
+    "doenet-e0091": "property-type-undecided",
+    "doenet-e0092": "answer-type-disagrees-with-input",
+    "doenet-e0093": "reference-name-missing-in-some-branch",
+    "doenet-e0094": "reference-name-type-changes-with-branch",
+    "doenet-e0095": "reference-index-into-branches",
+    "doenet-e0096": "update-value-type-disagrees-with-target",
+    "doenet-e0097": "update-value-targets-of-several-types",
+    "doenet-e0098": "list-math-child-with-commas",
+    "doenet-e0099": "list-type-unknown",
+    "doenet-e0100": "input-written-where-not-shown",
+    "doenet-e0101": "answer-response-field-names-nothing",
+    "doenet-e0102": "answer-response-singular-of-several",
+    "doenet-e0103": "reference-index-into-select-of-no-options",
+    "doenet-e0104": "reference-names-nothing",
+    "doenet-e0105": "reference-names-several",
+    "doenet-e0106": "reference-property-not-on-component",
+    "doenet-e0107": "style-definition-style-zero",
+    "doenet-e0108": "graphical-style-number-zero",
+    "doenet-e0109": "component-size-past-all-the-space-unusable",
+    "doenet-e0110": "component-size-percentage-height-unusable",
+    "doenet-e0111": "credit-out-of-range",
+    "doenet-e0112": "graph-aspect-ratio-not-positive",
+    "doenet-e0113": "references-are-responses-names-nothing",
+    "doenet-e0114": "weight-below-zero",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",
@@ -373,6 +495,113 @@ export const DIAGNOSTIC_CODES = {
     "doenet-a0007": "style-definition-insufficient-contrast",
     "doenet-a0008": "style-definition-dark-mode-text-background-contrast",
     "doenet-a0009": "style-definition-dark-mode-text-canvas-contrast",
+} as const satisfies Record<string, MessageKey>;
+
+/**
+ * The cells core's own codes (`cells-…`) that have an entry, in alphabetical
+ * order. They are not yet in `diagnostic-codes.lock.json`: until a release
+ * has that core, one may still be merged into another or renamed. The codes
+ * with no entry yet are listed in `test/cellsDiagnosticCodes.test.ts`.
+ */
+export const CELLS_DIAGNOSTIC_CODES = {
+    "cells-action-never-acts": "action-can-never-act",
+    "cells-action-refused": "action-refused-now",
+    "cells-action-unsupported": "action-changes-components",
+    "cells-ambiguous-iteration": "reference-iteration-of-several",
+    "cells-anchor-may-be-no-point": "anchor-may-be-no-point",
+    "cells-answer-in-math": "answer-inside-math",
+    "cells-arity-mismatch": "reference-value-count",
+    "cells-attribute-ignored": "attribute-does-nothing",
+    "cells-bad-attribute-value": "attribute-value-not-taken",
+    "cells-bad-collect": "collect-missing-from-or-component-type",
+    "cells-bad-keyword": "attribute-value-not-a-keyword",
+    "cells-bad-math": "math-not-read",
+    "cells-bad-size": "attribute-value-not-a-size",
+    "cells-bad-style-value": "style-value-not-taken",
+    "cells-banned": "not-allowed-here",
+    "cells-boundary-values-empty": "region-boundary-values-written-empty",
+    "cells-boxed-referent": "reference-to-component-in-error",
+    "cells-choice-domain": "random-numbers-range-empty",
+    "cells-choice-not-constant": "choice-parameter-may-change",
+    "cells-circle-points-in-a-line": "circle-through-points-in-a-line",
+    "cells-clamp-empty-range": "clamp-number-range-empty",
+    "cells-cobweb-point": "cobweb-polyline-point-invalid",
+    "cells-collect-gathers-nothing": "collect-gathers-nothing",
+    "cells-constraint-may-have-no-object": "constraint-may-have-no-object",
+    "cells-coprime-one": "select-from-sequence-coprime-ignored-for-one",
+    "cells-data-point-left-out": "best-fit-line-data-point-left-out",
+    "cells-default-entry-from-a-reader": "matrix-default-entry-from-input",
+    "cells-matrix-size-from-a-reader": "matrix-input-size-from-input",
+    "cells-dropped-coordinate": "coordinate-third-dropped",
+    "cells-dynamic-index": "reference-index-form-unsupported",
+    "cells-entry-name": "reference-entry-by-made-name",
+    "cells-evaluates-nothing": "reference-evaluates-nothing",
+    "cells-function-points-may-meet": "function-points-may-share-x",
+    "cells-function-points-one-x": "function-points-share-x",
+    "cells-graph-bounds-cross": "graph-bounds-cross",
+    "cells-graph-bounds-may-cross": "graph-bounds-may-cross",
+    "cells-is-response-outside-award": "is-response-outside-award",
+    "cells-items-may-be-none": "operator-items-may-be-none",
+    "cells-iterates-cannot": "function-iterates-none",
+    "cells-label-labels-nothing": "label-labels-nothing",
+    "cells-legend-label-may-be-unpaired": "legend-label-may-not-be-drawn",
+    "cells-legend-label-unpaired": "legend-label-not-drawn",
+    "cells-limit-reached": "cells-limit-reached",
+    "cells-line-one-point": "line-through-one-point-twice",
+    "cells-list-of-lists": "list-of-lists-unsupported",
+    "cells-misplaced-cascade-message": "cascade-message-not-shown",
+    "cells-missing-attribute": "attribute-needed-missing",
+    "cells-missing-operand": "math-operand-missing",
+    "cells-no-constraint-object": "constraint-has-no-object",
+    "cells-no-default-prop": "reference-has-no-value",
+    "cells-no-entry": "reference-index-past-the-end",
+    "cells-not-indexable": "reference-index-where-no-entries",
+    "cells-number-of-blank": "number-holds-blank",
+    "cells-padded-coordinate": "coordinate-third-zero",
+    "cells-parabola-above": "parabola-through-points-above-one-another",
+    "cells-parabola-may-be-above":
+        "parabola-through-points-may-stand-above-one-another",
+    "cells-pattern-parameter-may-be-lacking":
+        "pattern-parameter-may-be-lacking",
+    "cells-parabola-too-many-points": "parabola-given-too-many-points",
+    "cells-path-too-deep": "reference-goes-too-far",
+    "cells-position-from-input": "position-from-input",
+    "cells-coords-overridden-now": "coords-overridden-now",
+    "cells-chart-value-from-input": "chart-value-from-input",
+    "cells-preselect-no-choice": "choice-input-preselect-names-none",
+    "cells-quotes-compared": "text-compared-with-quotes",
+    "cells-ref-no-text": "ref-no-text",
+    "cells-reader-unmakes-shape": "shape-reader-can-unmake",
+    "cells-region-extra-function": "region-between-curves-function-ignored",
+    "cells-region-needs-two-functions":
+        "region-between-curves-needs-two-functions",
+    "cells-renamed-prop": "reference-renamed-property",
+    "cells-radius-follows-drag": "radius-follows-drag",
+    "cells-repeat-count-reads-iterations": "repeat-count-reads-iterations",
+    "cells-request-lands-nowhere": "change-can-never-land",
+    "cells-request-reaches-its-source-twice": "change-reaches-source-twice",
+    "cells-parameter-may-empty": "parameter-empty-while-unusable",
+    "cells-setting-default": "attribute-default-while-unusable",
+    "cells-side-by-side-not-a-block": "side-by-side-child-not-a-block",
+    "cells-slider-empty-range": "slider-range-empty",
+    "cells-spreadsheet-cell-displaced": "spreadsheet-cell-displaced",
+    "cells-style-definitions-not-needed": "style-definitions-not-needed",
+    "cells-target-no-place": "search-sorted-target-not-a-number",
+    "cells-too-large": "larger-than-can-be-built",
+    "cells-type-cycle": "type-depends-on-itself",
+    "cells-type-several": "type-from-several",
+    "cells-uncopyable-type": "copy-unsupported",
+    "cells-unknown-feedback-code": "feedback-codes-undefined",
+    "cells-unsupported": "not-supported-yet",
+    "cells-unsupported-attribute": "attribute-unsupported",
+    "cells-value-does-not-fit": "reference-value-of-other-type",
+    "cells-wrap-empty-range": "wrap-number-range-empty",
+} as const satisfies Record<`cells-${string}`, MessageKey>;
+
+/** Every code with a message: the registry's and the cells core's own. */
+export const DIAGNOSTIC_CODES = {
+    ...DOENET_DIAGNOSTIC_CODES,
+    ...CELLS_DIAGNOSTIC_CODES,
 } as const satisfies Record<string, MessageKey>;
 
 export type DiagnosticCode = keyof typeof DIAGNOSTIC_CODES;
@@ -411,7 +640,7 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         // source makes (#2404).
         "doenet-w0178",
         // A select takes the choices a requested variant gives as given, and
-        // never chooses again, so none of these can arise (#2389, D38).
+        // never chooses again, so none of these can arise (#2389, DIAGNOSTICS-1.1).
         "doenet-e0037",
         "doenet-e0038",
         "doenet-e0039",
@@ -419,29 +648,78 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         "doenet-e0048",
         "doenet-e0049",
         "doenet-e0050",
-        // A choice never fails by chance (SEL-4, D39): when its random draws
+        // A choice never fails by chance (CHOICES-2.4): when its random draws
         // find nothing, a select draws among the valid choices exactly, and
         // whether any exists is decided before it draws.
         "doenet-e0052",
         "doenet-e0053",
         "doenet-i0057",
         // An index never selects a child of a container, with no deprecation
-        // period (D27 revised): the reference names nothing, with `w0188`.
+        // period (NAMES-1.3 revised): the reference names nothing, with `w0188`.
         "doenet-w0179",
+        // Neither can be reached from authored DoenetML since names are
+        // case-sensitive (NAMES-1.1, #2627 item 6). A tag that is no component
+        // type, written with `copy` or `extend`, is `e0002` before a copy is
+        // made; the parser keeps the first of an attribute written twice in
+        // one case (with `w0201`, NAMES-1.1), so the core never sees both, and of one
+        // written in two cases, one not given the component's spelling stays
+        // an attribute the component doesn't have (`e0004`).
+        "doenet-w0065",
+        "doenet-e0003",
+        // A name that is missing from a branch, or of different types in
+        // two, is an error now (`e0093`, `e0094`, CHOICES-1.5): what it named would
+        // change with the branch shown.
+        "doenet-w0183",
+        "doenet-w0184",
+        // An attribute a tag doesn't have is the error `e0004` on a `copy`,
+        // `copyWithState` or `extend` too, as written plainly (DIAGNOSTICS-2.8, #2675).
+        "doenet-w0187",
+        // How many build passes a repeat costs is the core's own work, which
+        // no author can change, so it is no diagnostic (#4875).
+        "cells-repeat-count-reads-iterations",
     ]);
 
 /**
- * The shape every code has to match: `doenet-` + severity letter + 4 digits.
+ * The shape every code has to match: `doenet-` + severity letter + 4 digits,
+ * or `cells-` + words for one of the cells core's own.
  *
  * The rule `lint:i18n` holds a newly registered code to. Not re-exported from
  * the package index: a consumer should look a code up in
  * {@link DIAGNOSTIC_CODES}, never parse it.
  */
-export const DIAGNOSTIC_CODE_PATTERN = /^doenet-[weia]\d{4}$/;
+export const DIAGNOSTIC_CODE_PATTERN =
+    /^(?:doenet-[weia]\d{4}|cells-[a-z]+(?:-[a-z]+)*)$/;
 
 export function isDiagnosticCode(code: string): code is DiagnosticCode {
     return Object.prototype.hasOwnProperty.call(DIAGNOSTIC_CODES, code);
 }
+
+/**
+ * Codes the cells core sends for a situation their catalog entry doesn't
+ * describe (#4042): a diagnostic with one of these shows the core's own
+ * `message` in every language, as one whose args leave a placeholder of
+ * its entry empty does, since the entry, translated, would say what isn't
+ * so. Each keeps its code; its entry is to choose the sentence for the
+ * cells situation by an arg, today's sentence the default (#4800), and it
+ * comes off this list when the core sends that arg.
+ */
+export const CORE_MESSAGE_ONLY_CODES: ReadonlySet<DiagnosticCode> =
+    new Set<DiagnosticCode>([
+        // A reference to a group or a list of several components, where one
+        // value is read; the entry is about a number read as a boolean.
+        "doenet-w0203",
+        // An input in an answer with a label of its own, which the answer's
+        // label doesn't show over; the entry is about an answer of several
+        // inputs, which its label labels none of.
+        "doenet-w0209",
+        // A write to a target that can never take one, a fixed list among
+        // them; the entry names only entries computed from other values.
+        "doenet-w0223",
+        // An interval whose endpoints include a list a reader counts, as an
+        // info at load; the entry is about one written with a count of
+        // endpoints, which it names (#3798).
+        "doenet-w0225",
+    ]);
 
 /**
  * A list argument, joined by `Intl.ListFormat` at format time rather than by
@@ -629,4 +907,49 @@ export function formatEnglishDiagnostic(
     const key = DIAGNOSTIC_CODES[code];
     enTranslator ??= createTranslator([], {});
     return enTranslator(key, lowerArgs(args, DEFAULT_LOCALE), code);
+}
+
+/**
+ * The English translator {@link missingDiagnosticArgs} formats with, and the
+ * variables it last found missing: Fluent reports each it can't find, in a
+ * message's text, its selectors and the terms it references, through
+ * `onError`.
+ */
+let checkingTranslator: Translator | undefined;
+let unknownVariables: string[] = [];
+
+/**
+ * The variables a code's English entry reads that `args` doesn't supply, in
+ * its text, its selectors (`{ $hasSuggestion -> … }`, which fall to their
+ * default branch without one) and the terms it references; empty when the
+ * args fill it all, or the code is no registry code. A diagnostic whose
+ * args leave one empty is shown by its core's `message` in every language
+ * (#4042): the entry, translated, would say less than the message, or show
+ * its blanks. Every locale's entry reads the variables the English one does.
+ */
+export function missingDiagnosticArgs(
+    code: string,
+    args?: DiagnosticArgs | null,
+): string[] {
+    if (!isDiagnosticCode(code)) {
+        return [];
+    }
+    checkingTranslator ??= createTranslator(
+        [],
+        {},
+        {
+            useIsolating: false,
+            onError: (error) => {
+                const unknown = /Unknown variable: \$(\w+)/.exec(String(error));
+                if (unknown) unknownVariables.push(unknown[1]);
+            },
+        },
+    );
+    unknownVariables = [];
+    checkingTranslator(
+        DIAGNOSTIC_CODES[code],
+        lowerArgs(args, DEFAULT_LOCALE),
+        code,
+    );
+    return [...new Set(unknownVariables)].sort();
 }

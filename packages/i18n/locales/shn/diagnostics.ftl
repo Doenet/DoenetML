@@ -82,13 +82,9 @@ line-equation-invalid-format = ႁၢင်ႈႁႅၼ်း ၶွင် equat
 
 ray-overprescribed-through = ray ၺႃးမၵ်းမၼ်ႈ လူၺ်ႈ through, endpoint လႄႈ direction ႁူမ်ႈၵၼ်။ through ဢၼ်မၵ်းမၼ်ႈဝႆႉ ဢမ်ႇဢဝ်ၸႂ်ႉ။
 
-ray-dimension-mismatch = numDimensions ၼႂ်း ray ဢမ်ႇမႅၼ်ႈၵၼ်။
-
 ## `<vector>`
 
 vector-overprescribed-head = vector ၺႃးမၵ်းမၼ်ႈ လူၺ်ႈ head, tail လႄႈ displacement ႁူမ်ႈၵၼ်။ head ဢၼ်မၵ်းမၼ်ႈဝႆႉ ဢမ်ႇဢဝ်ၸႂ်ႉ။
-
-vector-dimension-mismatch = numDimensions ၼႂ်း vector ဢမ်ႇမႅၼ်ႈၵၼ်။
 
 ## Attracting and constraining
 
@@ -522,6 +518,10 @@ composite-circular-dependency =
 reference-no-referent = ႁႃဢမ်ႇႁၼ် တီႈဢၼ် reference ၼႄ: `{ $reference }`
 
 reference-multiple-referents = ႁၼ် တီႈဢၼ် reference ၼႄ လၢႆဢၼ်: `{ $reference }`
+
+reference-names-nothing = ႁႃဢမ်ႇႁၼ် တီႈဢၼ် reference ၼႄ: `{ $reference }`
+
+reference-names-several = ႁၼ် တီႈဢၼ် reference ၼႄ လၢႆဢၼ်: `{ $reference }`
 
 ## Children that do not match
 

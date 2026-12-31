@@ -81,13 +81,9 @@ line-equation-invalid-format = Format persamaan garis ba variabel { $variable1 }
 
 ray-overprescribed-through = Sinar nibe'e faoma through, endpoint awö direction. through nibe'e andrö lö tefaigi.
 
-ray-dimension-mismatch = numDimensions sinar lö faudu.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor nibe'e faoma head, tail awö displacement. head nibe'e andrö lö tefaigi.
-
-vector-dimension-mismatch = numDimensions vektor lö faudu.
 
 ## Attracting and constraining
 
@@ -506,6 +502,10 @@ composite-circular-dependency =
 reference-no-referent = Nitunö referensi lö tesöndra: `{ $reference }`
 
 reference-multiple-referents = Oya nitunö referensi: `{ $reference }`
+
+reference-names-nothing = Nitunö referensi lö tesöndra: `{ $reference }`
+
+reference-names-several = Oya nitunö referensi: `{ $reference }`
 
 ## Children that do not match
 

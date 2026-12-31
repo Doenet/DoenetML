@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
     movePoint,
@@ -276,7 +277,7 @@ describe("Warning Tests @group4", async () => {
     it("Deprecated tabular border attributes are migrated to logical names", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<tabular name="t" top="minor" left="medium" halign="right">
+<tabular name="t" top="minor" left="medium" hAlign="right">
   <row name="r" left="major">
     <cell name="c" right="minor" bottom="medium">hello</cell>
   </row>
@@ -309,10 +310,10 @@ describe("Warning Tests @group4", async () => {
         );
         // On the same element as the `left` → `startBorder` rename: the
         // attribute rename and the value rename are applied in one visit, and
-        // `left` as an attribute name and `left` as a `halign` value are
+        // `left` as an attribute name and `left` as an `hAlign` value are
         // migrated independently of each other.
         expect(messages).contains(
-            "[deprecation] Value `right` of attribute `halign` on `<tabular>` is deprecated; use `end` instead.",
+            "[deprecation] Value `right` of attribute `hAlign` on `<tabular>` is deprecated; use `end` instead.",
         );
 
         const stateVariables = await core.returnAllStateVariables(false, true);
@@ -325,7 +326,7 @@ describe("Warning Tests @group4", async () => {
                 .startBorder,
         ).eq("medium");
         expect(
-            stateVariables[await resolvePathToNodeIdx("t")].stateValues.halign,
+            stateVariables[await resolvePathToNodeIdx("t")].stateValues.hAlign,
         ).eq("end");
         expect(
             stateVariables[await resolvePathToNodeIdx("r")].stateValues
@@ -341,11 +342,11 @@ describe("Warning Tests @group4", async () => {
         ).eq("medium");
     });
 
-    it("Deprecated halign values are migrated to start/end", async () => {
+    it("Deprecated hAlign values are migrated to start/end", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<tabular halign="right">
-  <row><cell name="c" halign="left">hello</cell></row>
+<tabular hAlign="right">
+  <row><cell name="c" hAlign="left">hello</cell></row>
 </tabular>
             `,
         });
@@ -359,15 +360,15 @@ describe("Warning Tests @group4", async () => {
             (warning) => warning.message,
         );
         expect(messages).contains(
-            "[deprecation] Value `right` of attribute `halign` on `<tabular>` is deprecated; use `end` instead.",
+            "[deprecation] Value `right` of attribute `hAlign` on `<tabular>` is deprecated; use `end` instead.",
         );
         expect(messages).contains(
-            "[deprecation] Value `left` of attribute `halign` on `<cell>` is deprecated; use `start` instead.",
+            "[deprecation] Value `left` of attribute `hAlign` on `<cell>` is deprecated; use `start` instead.",
         );
 
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("c")].stateValues.halign,
+            stateVariables[await resolvePathToNodeIdx("c")].stateValues.hAlign,
         ).eq("start");
     });
 
@@ -855,48 +856,61 @@ describe("Warning Tests @group4", async () => {
         expect(diagnosticsByType.warnings[0].position.end.column).eq(50);
     });
 
-    it("Invalid collect source errors", async () => {
-        let { core } = await createTestCore({
-            doenetML: `
+    it(
+        "Invalid collect source errors (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+            ],
+        },
+        async () => {
+            let { core } = await createTestCore({
+                doenetML: `
 
 
-    <collect from />
-    <collect from="$__s" />
+    <collect componentType="math" from />
+    <collect componentType="math" from="$__s" />
 
 
     `,
-        });
+            });
 
-        let diagnosticsByType = getDiagnosticsByType(core);
+            let diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(3);
-        expect(diagnosticsByType.infos.length).eq(0);
+            // `$__s` names nothing, decided by the DoenetML: the error at the
+            // reference (DIAGNOSTICS-2.7), a blank in its place in the attribute, so the
+            // collect is made, with no source, as the first (DIAGNOSTICS-2.8,
+            // DIAGNOSTICS-2.5)
+            expect(diagnosticsByType.errors.length).eq(1);
+            expect(diagnosticsByType.warnings.length).eq(2);
+            expect(diagnosticsByType.infos.length).eq(0);
 
-        expect(diagnosticsByType.warnings[0].message).contain(
-            "No referent found for reference: `$__s`",
-        );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(5);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(20);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(5);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(24);
+            expect(diagnosticsByType.errors[0].message).contain(
+                "`$__s` names nothing",
+            );
+            expect(diagnosticsByType.errors[0].position.start.line).eq(5);
+            expect(diagnosticsByType.errors[0].position.start.column).eq(41);
+            expect(diagnosticsByType.errors[0].position.end.line).eq(5);
+            expect(diagnosticsByType.errors[0].position.end.column).eq(45);
 
-        expect(diagnosticsByType.warnings[1].message).contain(
-            "No source found for collect",
-        );
-        expect(diagnosticsByType.warnings[1].position.start.line).eq(4);
-        expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[1].position.end.line).eq(4);
-        expect(diagnosticsByType.warnings[1].position.end.column).eq(21);
+            expect(diagnosticsByType.warnings[0].message).contain(
+                "No source found for collect",
+            );
+            expect(diagnosticsByType.warnings[0].position.start.line).eq(4);
+            expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[0].position.end.line).eq(4);
+            expect(diagnosticsByType.warnings[0].position.end.column).eq(42);
 
-        expect(diagnosticsByType.warnings[2].message).contain(
-            "No source found for collect",
-        );
-        expect(diagnosticsByType.warnings[2].position.start.line).eq(5);
-        expect(diagnosticsByType.warnings[2].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[2].position.end.line).eq(5);
-        expect(diagnosticsByType.warnings[2].position.end.column).eq(28);
-    });
+            expect(diagnosticsByType.warnings[1].message).contain(
+                "No source found for collect",
+            );
+            expect(diagnosticsByType.warnings[1].position.start.line).eq(5);
+            expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[1].position.end.line).eq(5);
+            expect(diagnosticsByType.warnings[1].position.end.column).eq(49);
+        },
+    );
 
     it("Evaluate function with invalid domain", async () => {
         let { core } = await createTestCore({
@@ -928,10 +942,10 @@ describe("Warning Tests @group4", async () => {
         // Note: since extending with an index, the reference cannot be resolved in the first pass before core is initialized.
         // Instead, the diagnostic is generated after core can determine what replacements the composite has.
         // This tests that the correct text is used for the reference in that case, where the text has to be rebuilt from the source and position info.
-        // A tag always makes that tag (D36): while its index names nothing,
+        // A tag always makes that tag (REFERENCES-1.1): while its index names nothing,
         // it is `<text/>`, with an info. The composite is a
         // `<conditionalContent>` showing no case: an index after a `<group>`
-        // names nothing by a warning of its own (D27).
+        // names nothing by a warning of its own (NAMES-1.3).
         let { core } = await createTestCore({
             doenetML: `
 <conditionalContent name="g" condition="false"><text>a</text></conditionalContent>
@@ -1046,7 +1060,7 @@ describe("Warning Tests @group4", async () => {
         expect(
             diagnosticsByType.infos.some((info) =>
                 info.message.includes(
-                    "Unique variants for select disabled if have an option with selectWeight or selectForVariants specified",
+                    "because of `selectWeight` or `selectForVariants` on its options",
                 ),
             ),
         ).eq(true);

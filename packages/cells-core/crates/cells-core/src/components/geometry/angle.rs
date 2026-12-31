@@ -1,0 +1,474 @@
+//! `<angle>`: its definition and its planner. An angle is a measure, given
+//! in radians or degrees, or the angle at the second of three points.
+//!
+//! A measure written as math text is an expression (`radians="pi/2"`,
+//! `alpha`), simplified as the current core simplifies it (`degrees="60/2"`
+//! is 30); one given by a reference is an expression when what it names
+//! can be one (ADR 0043). The other unit is the engine's conversion of it,
+//! simplified, and each unit's number evaluates its expression.
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::components::operators::over_math::{self, Kind};
+use crate::dast::NodeId;
+use crate::error::{Error, Result};
+use crate::program::{Figure, Post, Reflex, VecOp};
+use std::f64::consts::PI;
+
+component! {
+    /// `<angle through="$A $B $C"/>`, `<angle radians="pi/4"/>`, `<angle
+    /// degrees="45"/>` or `<angle>pi/4</angle>`: its measure in radians and
+    /// in degrees, each a number, and an expression (`radiansExpr`,
+    /// `degreesExpr`) when the measure is one. Shown in text as its
+    /// measure; drawn in a graph as an arc at its vertex `(x2, y2)`, from
+    /// the ray through its first point `(x1, y1)`, turning counterclockwise
+    /// by its measure. Without `through` points the first point is `(1, 0)`
+    /// and the vertex the origin, as in the current core.
+    tags: ["angle"],
+    flags: [copyable],
+    text: Math(radiansExpr, radians),
+    // An angle made from a value (REFERENCES-2.2): planned as one with
+    // that measure written in it.
+    extend_value: Children,
+    default_prop: radians,
+    props {
+        radians: by_planner { rendered, expr_of: radiansExpr },
+        degrees: by_planner { rendered, expr_of: degreesExpr },
+        radiansExpr: by_planner { rendered, expr_of: radiansExpr },
+        degreesExpr: by_planner { rendered, expr_of: degreesExpr },
+        x1: by_planner { rendered },
+        y1: by_planner { rendered },
+        x2: by_planner { rendered },
+        y2: by_planner { rendered },
+        // The third point: the third `through` point, else the point a
+        // unit from the vertex at the measure from the first ray, as the
+        // current core's `points` has it. Drawn through by the PreFigure
+        // conversion (CORE-REQUESTS row 220).
+        x3: by_planner { rendered },
+        y3: by_planner { rendered },
+        // The radius of its arc, as given: math, kept as written as a
+        // measure is (`radiusExpr` its expression), else 1; and whether a
+        // right angle is drawn as a square, 0/1, else 1 (ADR 0107). Each
+        // a given value a bound input may write, as the current core's.
+        radius: by_planner { rendered, expr_of: radiusExpr },
+        radiusExpr: by_planner { expr_of: radiusExpr },
+        emphasizeRightAngle: by_planner { rendered, boolean },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        chooseReflexAngle: echo_choice(&["never", "allowed", "always"]),
+        inDegrees: echo("false"),
+    }
+    combined_props {
+        points: [x1, y1, x2, y2, x3, y3],
+    }
+    alternate_names {
+        value: radians,
+        angle: radians,
+    }
+    // How a renderer shows and draws it.
+    presentation { inDegrees, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }
+    attributes {
+        through: PlanarPoints,
+        radians: Math,
+        degrees: Math,
+        chooseReflexAngle: Text,
+        betweenLines: Entries,
+        radius: Math,
+        emphasizeRightAngle: Flag(true),
+    }
+    // A measure written as math: what a change wrote to it, and whether
+    // one did (#5432).
+    params { MEASURE, MEASURE_ENTERED }
+    children: Math,
+    planner: Plan(plan),
+}
+
+/// A measure's expression, how it is kept, and whether it is written as
+/// math rather than a reference.
+type MeasureExpr = (ExprId, Kind, bool);
+
+/// A measure written as `nodes`: its number, as a given leaf of `given`,
+/// and, unless it is a number as written in radians, its expression and
+/// what decides whether it is one: math text always is, and a reference is
+/// one when what it names can be, and whether it is written as math, not
+/// a reference. A number of degrees is an
+/// expression, so the radians it converts to are a multiple of `pi`
+/// (`degrees="90"` is `pi/2` radians), as the current core has them.
+fn measure(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[NodeId],
+    given: GivenId,
+    in_degrees: bool,
+) -> Result<(Wire, Option<MeasureExpr>)> {
+    let source = ctx.scalar_of(nodes)?;
+    let mt = ctx.math_text(nodes)?;
+    // `pi` is a number to the tokenizer: a measure of it is math text.
+    let literal = |v: &f64| !in_degrees && *v != PI;
+    let expr = match mt.tokens() {
+        [Token::Num(v)] | [Token::Op('-'), Token::Num(v)] if literal(v) => None,
+        // A reference in degrees is an expression too, a number of them
+        // among them (`degrees="$d"` of a `<math>90</math>` is `pi/2`
+        // radians), as the current core has it.
+        [Token::Cell(_)] => ctx.operand_expr(&source).map(|id| {
+            let kind = if in_degrees {
+                Kind::Symbolic
+            } else {
+                Kind::ByOperands
+            };
+            (id, kind, false)
+        }),
+        _ => Some((ctx.sym_math(nodes, &mt)?, Kind::Symbolic, true)),
+    };
+    Ok((Wire::scalar(ctx.number_of_text(source), given), expr))
+}
+
+/// Plans an angle from its `radians`, its `degrees`, its children (a
+/// measure in radians), or its three `through` points; with fewer points
+/// and no measure nothing gives its measure, which is a blank (VALUES-2.3).
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let at = Props::PORTS;
+    // A measure read from what a reader enters can be blank, and a radius
+    // no number, which leaves it a blank (a measure that is a symbol is
+    // kept): an info at it, at load (DIAGNOSTICS-2.9, #5180).
+    for (name, when, what) in [
+        ("radians", "blank", "the angle's measure"),
+        ("degrees", "blank", "the angle's measure"),
+        ("radius", "no number", "its radius"),
+    ] {
+        // An entry of a list (`$l[$i]`) has its own.
+        if ctx.attr_ref_written(name).is_some_and(|r| r.contains('[')) {
+            continue;
+        }
+        ctx.info_if_reader_decides(
+            name,
+            crate::diagnostics::Meanwhile::Blank,
+            &format!("`{name}` is read from what a reader enters: while that is {when}, {what} is a blank"),
+        );
+    }
+    let attrs = Attrs::of(ctx.record());
+    let reflex = match attrs
+        .chooseReflexAngle
+        .as_deref()
+        .map(|t| t.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("allowed") => Reflex::Allowed,
+        Some("always") => Reflex::Always,
+        _ => Reflex::Never,
+    };
+    let mut wiring = ElemWiring::of(ComponentType::Angle);
+    let lines = between_lines(ctx, &mut wiring, &attrs.betweenLines)?;
+    // The first point and the vertex, when `through` gives them; the
+    // vertex is the origin when it gives one point, as in the current core.
+    let [x1, y1, x2, y2] = match attrs.through.as_slice() {
+        _ if lines.is_some() => {
+            let [x1, y1, x2, y2] = lines.as_ref().unwrap().points;
+            [x1, y1, x2, y2].map(Wire::own)
+        }
+        [p1, v, ..] => {
+            let [x1, y1] = Wire::point(p1, attr::through, 0);
+            let [x2, y2] = Wire::point(v, attr::through, 1);
+            [x1, y1, x2, y2]
+        }
+        [p1] => {
+            let [x1, y1] = Wire::point(p1, attr::through, 0);
+            [x1, y1, Wire::constant(0.0), Wire::constant(0.0)]
+        }
+        [] => [1.0, 0.0, 0.0, 0.0].map(Wire::constant),
+    };
+    // The third point, when `through` gives it, whatever gives the measure.
+    let third = match attrs.through.as_slice() {
+        _ if lines.is_some() => lines.as_ref().unwrap().third,
+        [_, _, p3, ..] => Some(wiring.hidden_point_of(p3, attr::through, 2)),
+        _ => None,
+    };
+    // The measure's unit, its number and its expression; or a number in
+    // radians.
+    let (in_degrees, number, expr) = if let Some(r) = &attrs.radians {
+        let (n, e) = measure(ctx, r, GivenId::Attr(attr::radians, 0), false)?;
+        (false, n, e)
+    } else if let Some(d) = &attrs.degrees {
+        let (n, e) = measure(ctx, d, GivenId::Attr(attr::degrees, 0), true)?;
+        (true, n, e)
+    } else if let Some(nodes) = &attrs.children {
+        let (n, e) = measure(ctx, nodes, GivenId::Children(0), false)?;
+        (false, n, e)
+    } else if let Some(p3) = third {
+        let mut args = vec![at.x1, at.y1, at.x2, at.y2];
+        args.extend(p3);
+        let [radians] = ElemWiring::vector([at.radians], VecOp::AngleAt { reflex }, args);
+        (false, radians, None)
+    } else {
+        // Nothing gives the measure: a blank (VALUES-2.3), where the
+        // current core puts the missing third point a right angle from the
+        // first ray.
+        (
+            false,
+            Source::constant(crate::program::MISSING).into(),
+            None,
+        )
+    };
+    // One made from a value that measures no angle is missing
+    // (REFERENCES-2.2, #4515).
+    let made_from = ctx.made_from(attrs.children.as_deref().unwrap_or(&[]));
+    if let Some(p) = made_from {
+        info_no_measure(ctx, p);
+    }
+    let post = match made_from {
+        Some(_) => Post::Measure,
+        None => Post::Simplify,
+    };
+    // The other unit's expression: the engine's conversion, simplified.
+    let other_unit = |t: &[String]| {
+        if in_degrees {
+            format!("pi {} / 180", t[0])
+        } else {
+            format!("180 {} / pi", t[0])
+        }
+    };
+    let (own_expr, other_expr) = match expr {
+        // Written as math: as written until a change is written to it in
+        // either unit, then that, saved (ATTRIBUTES-2.1, #5432); the other
+        // unit is solved for it.
+        Some((id, kind, true)) if made_from.is_none() => {
+            let entered =
+                wiring.hidden_wire(Wire::given(GivenId::Param(param::MEASURE_ENTERED), 0.0));
+            let followed = wiring.hidden(kind.expr(Some(id), post).source);
+            let held = wiring.hidden_wire(Wire::given_math(GivenId::Param(param::MEASURE), None));
+            let own = wiring.hidden(Source::vector(VecOp::Follow, vec![entered, followed, held]));
+            let leaf = ctx.own_port_leaf(own);
+            let other = ctx.operator_expr(&[leaf], other_unit);
+            (Wire::own(own), kind.expr(Some(other), post))
+        }
+        Some((id, kind, _)) => {
+            let other = ctx.operator_expr(&[id], other_unit);
+            (kind.expr(Some(id), post), kind.expr(Some(other), post))
+        }
+        None => (Wire::absent(), Wire::absent()),
+    };
+    let (radians, degrees, radians_expr, degrees_expr) = if in_degrees {
+        let to_radians = Source::computed_k(OpSpec::Mul, at.degrees, PI / 180.0).into();
+        (
+            over_math::value(&mut wiring, at.radiansExpr, to_radians),
+            over_math::value(&mut wiring, at.degreesExpr, number),
+            other_expr,
+            own_expr,
+        )
+    } else {
+        let to_degrees = Source::computed_k(OpSpec::Mul, at.radians, 180.0 / PI).into();
+        (
+            over_math::value(&mut wiring, at.radiansExpr, number),
+            over_math::value(&mut wiring, at.degreesExpr, to_degrees),
+            own_expr,
+            other_expr,
+        )
+    };
+    let [x3, y3] = third.map(|p| p.map(Wire::own)).unwrap_or_else(|| {
+        ElemWiring::vector(
+            [at.x3, at.y3],
+            VecOp::Turn,
+            vec![at.x1, at.y1, at.x2, at.y2, at.radians],
+        )
+    });
+    // The arc's radius: as given, kept as written as a measure is.
+    let (radius, radius_expr) = match &attrs.radius {
+        Some(nodes) => {
+            let (n, e) = measure(ctx, nodes, GivenId::Attr(attr::radius, 0), false)?;
+            let expr = e.map_or_else(Wire::absent, |(id, kind, _)| {
+                kind.expr(Some(id), Post::None)
+            });
+            (over_math::value(&mut wiring, at.radiusExpr, n), expr)
+        }
+        None => (Wire::given_by(attr::radius, 1.0), Wire::absent()),
+    };
+    let emphasize = Wire::scalar(
+        attrs.emphasizeRightAngle,
+        GivenId::Attr(attr::emphasizeRightAngle, 0),
+    );
+    wiring.set_planned(Planned {
+        radius,
+        radiusExpr: radius_expr,
+        emphasizeRightAngle: emphasize,
+        x3,
+        y3,
+        radians,
+        degrees,
+        radiansExpr: radians_expr,
+        degreesExpr: degrees_expr,
+        x1,
+        y1,
+        x2,
+        y2,
+    });
+    Ok(wiring)
+}
+
+/// `doenet-i0053` at an angle made from `p`, a math or a text written as
+/// what measures no angle (`(1,2)`): decided at the load (REFERENCES-2.2).
+fn info_no_measure(ctx: &mut PlanCtx<'_, '_>, p: RefId) {
+    let Some(text) = ctx.made_from_text(p) else {
+        return;
+    };
+    let value = text.trim();
+    if !has_entries(value) {
+        return;
+    }
+    let tag = ComponentType::Angle.tag();
+    let source = ctx.ref_written(p);
+    let message = format!(
+        "A `<{tag}>` can't be made from `{source}` while its value, {value}, isn't the measure of an angle, so it is missing until it is."
+    );
+    let args = [
+        ("componentType", tag.to_string()),
+        ("valueCheck", "measure".to_string()),
+        ("value", value.to_string()),
+        ("source", source),
+        ("sourceType", "math".to_string()),
+    ];
+    ctx.info_at_attribute(None, "doenet-i0053", &message, &args);
+}
+
+/// Whether `text` is one value of entries or an interval, all of it in one
+/// pair of brackets: `(1,2)`, `(1,2]`, `{1}`, not `(1,2)+(3,4)` or `(1)`.
+fn has_entries(text: &str) -> bool {
+    let (mut depth, mut commas) = (0, 0);
+    let last = text.chars().count();
+    for (i, c) in text.chars().enumerate() {
+        match c {
+            '(' | '[' | '{' | '⟨' => depth += 1,
+            ')' | ']' | '}' | '⟩' => depth -= 1,
+            ',' if depth == 1 => commas += 1,
+            _ => {}
+        }
+        if depth == 0 && i + 1 < last {
+            return false;
+        }
+    }
+    commas > 0 || text.starts_with('{')
+}
+
+/// What `betweenLines` makes of an angle's points, as the current core
+/// makes them: the first point and the vertex, and the third point when it
+/// is given.
+struct BetweenLines {
+    points: [Port; 4],
+    third: Option<[Port; 2]>,
+}
+
+/// The points `betweenLines` gives, None without it. Between two lines
+/// the vertex is where they meet, and the first and third points are a
+/// step along each line from it; along one line the vertex is its point
+/// nearest the origin and the first point a unit along it, the measure
+/// turning the third from it. More lines define no angle (an info, as in
+/// the current core): every point is missing.
+fn between_lines(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: &[ListPiece],
+) -> Result<Option<BetweenLines>> {
+    if pieces.is_empty() {
+        return Ok(None);
+    }
+    let lines = pieces
+        .iter()
+        .map(|piece| match piece {
+            ListPiece::Reference(p) => {
+                let ports = ["x1", "y1", "x2", "y2"]
+                    .into_iter()
+                    .map(|prop| Ok(wiring.hidden(Source::reference(ctx.with_prop(*p, prop)?))))
+                    .collect::<Result<Vec<Port>>>()?;
+                Ok([ports[0], ports[1], ports[2], ports[3]])
+            }
+            _ => Err(Error::Unsupported(
+                "an angle's `betweenLines` that is not references to lines".into(),
+            )),
+        })
+        .collect::<Result<Vec<[Port; 4]>>>()?;
+    // A line's step from its first point to its second, from `at`.
+    let step = |wiring: &mut ElemWiring, at: [Port; 2], [a1, a2, b1, b2]: [Port; 4]| -> [Port; 2] {
+        let dx = wiring.hidden(Source::computed(OpSpec::Sub, vec![b1, a1]));
+        let dy = wiring.hidden(Source::computed(OpSpec::Sub, vec![b2, a2]));
+        [
+            wiring.hidden(Source::computed(OpSpec::Add, vec![at[0], dx])),
+            wiring.hidden(Source::computed(OpSpec::Add, vec![at[1], dy])),
+        ]
+    };
+    Ok(Some(match lines.as_slice() {
+        [line] => {
+            // The point nearest the origin from the line's coefficients,
+            // `-(a c, b c) / (a² + b²)`, as the current core's
+            // `nearestPoint` computes it, so a line `y = 2x + 1` meets it
+            // at (-0.4, 0.2) exactly (ADR 0083).
+            let ListPiece::Reference(p) = &pieces[0] else {
+                unreachable!("a line is a reference")
+            };
+            let [a, b, c] = ["coeffvar1", "coeffvar2", "coeff0"]
+                .map(|prop| ctx.with_prop(*p, prop).map(Source::reference));
+            let [a, b, c] = [wiring.hidden(a?), wiring.hidden(b?), wiring.hidden(c?)];
+            let op = |wiring: &mut ElemWiring, op, args| wiring.hidden(Source::computed(op, args));
+            let aa = op(wiring, OpSpec::Mul, vec![a, a]);
+            let bb = op(wiring, OpSpec::Mul, vec![b, b]);
+            let denom = op(wiring, OpSpec::Add, vec![aa, bb]);
+            let ac = op(wiring, OpSpec::Mul, vec![a, c]);
+            let bc = op(wiring, OpSpec::Mul, vec![b, c]);
+            let x = op(wiring, OpSpec::Div, vec![ac, denom]);
+            let y = op(wiring, OpSpec::Div, vec![bc, denom]);
+            let v = [
+                op(wiring, OpSpec::Negate, vec![x]),
+                op(wiring, OpSpec::Negate, vec![y]),
+            ];
+            let toward = step(wiring, [v[0], v[1]], *line);
+            // A unit from the vertex toward that step: the turn of nothing.
+            let first = wiring.hidden_vector_args(
+                VecOp::Turn,
+                vec![
+                    Arg::Own(toward[0]),
+                    Arg::Own(toward[1]),
+                    Arg::Own(v[0]),
+                    Arg::Own(v[1]),
+                    Arg::Const(0.0),
+                ],
+            );
+            BetweenLines {
+                points: [first[0], first[1], v[0], v[1]],
+                third: None,
+            }
+        }
+        [l1, l2] => {
+            let line = Figure::Line { segment: false };
+            let mut args: Vec<Port> = l1.to_vec();
+            args.extend(l2);
+            let meet = wiring.hidden_vector(VecOp::Intersect { a: line, b: line }, args);
+            let vertex = [meet[0], meet[1]];
+            let first = step(wiring, vertex, *l1);
+            let third = step(wiring, vertex, *l2);
+            BetweenLines {
+                points: [first[0], first[1], vertex[0], vertex[1]],
+                third: Some(third),
+            }
+        }
+        more => {
+            let warned = ctx.warn(
+                "doenet-i0017",
+                &format!("Cannot define an angle between {} lines.", more.len()),
+            );
+            let none = wiring.hidden(Source::undefined(warned));
+            BetweenLines {
+                points: [none; 4],
+                third: Some([none, none]),
+            }
+        }
+    }))
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "angle.spec.rs"]
+mod spec;

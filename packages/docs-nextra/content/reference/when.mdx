@@ -99,13 +99,13 @@ this case, the boolean is based on the value of a `<textInput/>{:dn}`.
 
 
 ```doenet-editor-horiz
-<p><mathInput name="primeList">
+<p><mathInput name="primeList" list>
   <label>List all prime numbers less than <m>10</m></label>
 </mathInput></p>
 <answer>
-  <award unOrderedCompare>
+  <award unorderedCompare>
     <when matchPartial="true">
-      $primeList = <mathList>2 3 5 7</mathList>
+      $primeList = <list>2 3 5 7</list>
     </when>
   </award>
 </answer>
@@ -124,13 +124,13 @@ enclosed boolean condition is true.
 
 
 ```doenet-editor-horiz
-<p><mathInput name="primeList">
+<p><mathInput name="primeList" list>
   <label>List all prime numbers less than <m>10</m></label>
 </mathInput></p>
 <answer>
-  <award unOrderedCompare>
+  <award unorderedCompare>
     <when name="w1" matchPartial>
-      $primeList = <mathList>2 3 5 7</mathList>
+      $primeList = <list>2 3 5 7</list>
     </when>
   </award>
 </answer>
@@ -150,13 +150,13 @@ The `value` property renders the value of the boolean condition enclosed by the 
 
 
 ```doenet-editor-horiz
-<p><mathInput name="primeList">
+<p><mathInput name="primeList" list>
   <label>List all prime numbers less than <m>10</m></label>
 </mathInput></p>
 <answer>
-  <award unOrderedCompare>
+  <award unorderedCompare>
     <when name="w1" matchPartial="true">
-      $primeList = <mathList>2 3 5 7</mathList>
+      $primeList = <list>2 3 5 7</list>
     </when>
   </award>
 </answer>
@@ -177,13 +177,13 @@ which portion of the boolean condition enclosed by the `<when>{:dn}` evaluates t
 
 
 ```doenet-editor-horiz
-<p><mathInput name="primeList">
+<p><mathInput name="primeList" list>
   <label>List all prime numbers less than <m>10</m></label>
 </mathInput></p>
 <answer>
-  <award unOrderedCompare>
+  <award unorderedCompare>
     <when name="w1" matchPartial>
-      $primeList = <mathList>2 3 5 7</mathList>
+      $primeList = <list>2 3 5 7</list>
     </when>
   </award>
 </answer>
@@ -191,10 +191,25 @@ which portion of the boolean condition enclosed by the `<when>{:dn}` evaluates t
 <p><c>conditionSatisfied</c> = $w1.conditionSatisfied</p>
 ```
 
+```yaml expect
+expect: { shows: "[] [answer] conditionSatisfied = false" }
+steps:
+    - do: typeMath
+      name: primeList
+      value: "2, 3, 5, 7"
+      expect: { shows: "[2, 3, 5, 7] [answer] conditionSatisfied = true" }
+```
 
 
-The `conditionSatisfied` property renders the boolean value corresponding to 
-whether the `<when>{:dn}` condition has been satisfied.
+
+The `conditionSatisfied` property renders the boolean value corresponding to
+whether the `<when>{:dn}` condition is satisfied.
+
+A named `<when>{:dn}` tells whether its condition holds **now**, as the student types, before anything is
+submitted, and so do its properties. Showing `$w1` or `$w1.conditionSatisfied` on the page, or making other
+content depend on it, therefore tells students whether their response is correct before they submit it. To wait for
+the submission, name the [`<award>{:dn}`](award) and refer to it instead, or write a [`<feedback>{:dn}`](feedback)
+with [`updateWith`](feedback#attribute-example-updatewith).
 
 
 
@@ -204,13 +219,13 @@ whether the `<when>{:dn}` condition has been satisfied.
 
 
 ```doenet-editor-horiz
-<p><mathInput name="primeList">
+<p><mathInput name="primeList" list>
   <label>List all prime numbers less than <m>10</m></label>
 </mathInput></p>
 <answer>
-  <award unOrderedCompare>
+  <award unorderedCompare>
     <when name="w1" matchPartial>
-      $primeList = <mathList>2 3 5 7</mathList>
+      $primeList = <list>2 3 5 7</list>
     </when>
   </award>
 </answer>

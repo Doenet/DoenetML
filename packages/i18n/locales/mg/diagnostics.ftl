@@ -36,13 +36,9 @@ line-equation-invalid-format = Tsy mety ny endriky ny equation-n'ny tsipika amin
 
 ray-overprescribed-through = Voafaritry ny through, endpoint ary direction ny taratra. Tsy raharahaina ny through voafaritra.
 
-ray-dimension-mismatch = Tsy mifanaraka ny numDimensions ao amin'ny taratra.
-
 ## `<vector>`
 
 vector-overprescribed-head = Voafaritry ny head, tail ary displacement ny vektera. Tsy raharahaina ny head voafaritra.
-
-vector-dimension-mismatch = Tsy mifanaraka ny numDimensions ao amin'ny vektera.
 
 ## Attracting and constraining
 
@@ -442,6 +438,10 @@ composite-circular-dependency =
 reference-no-referent = Tsy hita izay tondroin'ny fanondroana: `{ $reference }`
 
 reference-multiple-referents = Maro ny hita tondroin'ny fanondroana: `{ $reference }`
+
+reference-names-nothing = Tsy hita izay tondroin'ny fanondroana: `{ $reference }`
+
+reference-names-several = Maro ny hita tondroin'ny fanondroana: `{ $reference }`
 
 ## Children that do not match
 

@@ -2,7 +2,6 @@ import {
     StateVariableDependency,
     StateVariableFromUnresolvedPathDependency,
     MultipleStateVariablesDependency,
-    StateVariableComponentTypeDependency,
     StateVariableArraySizeDependency,
     RecursiveDependencyValuesDependency,
 } from "./stateVariableDependencies";
@@ -39,8 +38,10 @@ import {
     AdapterSourceDependency,
 } from "./adapterDependencies";
 import { ReferentDependency } from "./referentDependency";
+import { ComponentAtPathDependency } from "./componentAtPathDependency";
 import {
     CountAmongSiblingsDependency,
+    NearestPrecedingSiblingDependency,
     ValueDependency,
     DecidedByDoenetMLDependency,
     ContentDecidedByDoenetMLDependency,
@@ -80,7 +81,6 @@ export const dependencyTypeClasses: ReadonlyArray<DependencyClass> = [
     StateVariableDependency,
     StateVariableFromUnresolvedPathDependency,
     MultipleStateVariablesDependency,
-    StateVariableComponentTypeDependency,
     StateVariableArraySizeDependency,
     RecursiveDependencyValuesDependency,
     ComponentIdentityDependency,
@@ -94,6 +94,7 @@ export const dependencyTypeClasses: ReadonlyArray<DependencyClass> = [
     RefResolutionIndexDependencies,
     RefResolutionDependency,
     ReferentDependency,
+    ComponentAtPathDependency,
     AttributeRefResolutions,
     ComponentsReferencingAttributeDependency,
     StringsFromReferenceAttribute,
@@ -108,6 +109,7 @@ export const dependencyTypeClasses: ReadonlyArray<DependencyClass> = [
     AdapterSourceStateVariableDependency,
     AdapterSourceDependency,
     CountAmongSiblingsDependency,
+    NearestPrecedingSiblingDependency,
     ValueDependency,
     DecidedByDoenetMLDependency,
     ContentDecidedByDoenetMLDependency,

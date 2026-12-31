@@ -1,6 +1,10 @@
-import { normalizeIndex } from "../utils/table";
+import { normalizeIndex, placeColumns } from "../utils/table";
 import { textToAst } from "../utils/math";
 import BlockComponent from "./abstract/BlockComponent";
+import {
+    addChildrenToDynamicChild,
+    deleteChildrenFromDynamicChild,
+} from "../utils/dynamicChildren";
 import { vectorOperators } from "@doenet/utils";
 import me from "math-expressions";
 import { HyperFormula } from "hyperformula";
@@ -13,6 +17,8 @@ export default class Spreadsheet extends BlockComponent {
         Object.assign(this.actions, {
             onChange: this.onChange.bind(this),
             recordVisibilityChange: this.recordVisibilityChange.bind(this),
+            addChildren: this.addChildren.bind(this),
+            deleteChildren: this.deleteChildren.bind(this),
         });
     }
     static componentType = "spreadsheet";
@@ -21,7 +27,7 @@ export default class Spreadsheet extends BlockComponent {
         summary: "An interactive spreadsheet",
     };
 
-    // A spreadsheet is not a value with entries (D27): its cells are
+    // A spreadsheet is not a value with entries (NAMES-1.3): its cells are
     // selected through `cells` (`$ss.cells[1][2]`), and an index on the
     // spreadsheet itself (`$ss[1]`) is reported as such (`doenet-w0182`).
     static indexThroughProperty = "cells";
@@ -131,10 +137,6 @@ export default class Spreadsheet extends BlockComponent {
                 componentTypes: ["cellBlock"],
             },
             {
-                group: "cols",
-                componentTypes: ["col"],
-            },
-            {
                 group: "dataFrames",
                 componentTypes: ["dataFrame"],
             },
@@ -182,17 +184,14 @@ export default class Spreadsheet extends BlockComponent {
             },
         };
 
-        // One entry per column, left to right, through the last column that
-        // has a `<col>` or a `<column>` with a width: a `componentSize`, or
-        // `null` for a column with no width. Widths come from two places,
-        // which spell the attribute identically:
-        //  - `<col width="…">` children, as in a `<tabular>`, the nth `<col>`
-        //    applying to the nth column. Every `<col>` counts, including an
-        //    empty placeholder, because that is how one reaches column 3.
-        //  - `<column width="…">` children, at the column they are placed in
-        //    (`colNum`, or one past the previous `<column>`, matching
-        //    `determineCellMapping`). These win over a `<col>` for the same
-        //    column. A `<column>` inside a `<cellBlock>` is not consulted.
+        // One entry per column, left to right, through the last column a
+        // `<column>` lands at: a `componentSize`, or `null` for a column with
+        // no width. A `<column>` lands at its `colNum`, or one past the
+        // previous `<column>` (`placeColumns`, matching
+        // `determineCellMapping`), so empty `<column />` placeholders reach
+        // column 3 just as `<column colNum="3" />` does. When two `<column>`s
+        // land at the same column, the later width wins. A `<column>` inside a
+        // `<cellBlock>` is not consulted.
         // A width that is not positive counts as no width. Handsontable reads
         // a zero width as "use the default" and draws a negative one at some
         // other size, while stretching still sizes the other columns around
@@ -200,11 +199,6 @@ export default class Spreadsheet extends BlockComponent {
         stateVariableDefinitions.columnWidths = {
             forRenderer: true,
             returnDependencies: () => ({
-                colChildren: {
-                    dependencyType: "child",
-                    childGroups: ["cols"],
-                    variableNames: ["width"],
-                },
                 columnChildren: {
                     dependencyType: "child",
                     childGroups: ["columns"],
@@ -212,27 +206,19 @@ export default class Spreadsheet extends BlockComponent {
                 },
             }),
             definition({ dependencyValues }) {
-                const usable = (width) =>
-                    width != null && width.size > 0 ? width : null;
-                const columnWidths = dependencyValues.colChildren.map((col) =>
-                    usable(col.stateValues.width),
-                );
-                let nextColIndex = 0;
-                for (const column of dependencyValues.columnChildren) {
-                    let colIndex = normalizeIndex(column.stateValues.colNum);
-                    if (colIndex === undefined) {
-                        colIndex = nextColIndex;
+                const { columnChildren } = dependencyValues;
+                const colIndices = placeColumns(columnChildren);
+                const columnWidths = [];
+                for (const [i, column] of columnChildren.entries()) {
+                    const colIndex = colIndices[i];
+                    if (colIndex === null) {
+                        continue;
                     }
-                    nextColIndex = colIndex + 1;
-                    const width = usable(column.stateValues.width);
-                    if (
-                        width != null &&
-                        Number.isInteger(colIndex) &&
-                        colIndex >= 0
-                    ) {
-                        while (columnWidths.length < colIndex) {
-                            columnWidths.push(null);
-                        }
+                    while (columnWidths.length <= colIndex) {
+                        columnWidths.push(null);
+                    }
+                    const width = column.stateValues.width;
+                    if (width != null && width.size > 0) {
                         columnWidths[colIndex] = width;
                     }
                 }
@@ -320,8 +306,8 @@ export default class Spreadsheet extends BlockComponent {
                     numColumns = 4;
                 }
                 // Every column `columnWidths` reaches exists even if it is
-                // still empty, an empty `<col />` placeholder included, as a
-                // `<col>` makes a column of a `<tabular>`.
+                // still empty, an empty `<column />` placeholder included, as
+                // a `<column>` makes a column of a `<tabular>`.
                 numColumns = Math.max(
                     numColumns,
                     dependencyValues.columnWidths.length,
@@ -362,7 +348,13 @@ export default class Spreadsheet extends BlockComponent {
                 },
             }),
             definition({ dependencyValues }) {
-                if (dependencyValues.heightAttr === null) {
+                // a size it can't read is `null`, and is read as if the
+                // attribute weren't written (`ComponentSize.js`)
+                if (
+                    dependencyValues.heightAttr === null ||
+                    dependencyValues.heightAttr.stateValues.componentSize ===
+                        null
+                ) {
                     // TODO: is this what we want for default height?
                     // Do we want to cap default at a maximum?
                     let height;
@@ -1690,6 +1682,33 @@ export default class Spreadsheet extends BlockComponent {
                 },
             });
         }
+    }
+
+    // An extend of a spreadsheet is the same spreadsheet: it takes no
+    // children of its own (`doenet-e0057`) and its cells are the source's.
+    // So children added to, or deleted from, an extend are added to, or
+    // deleted from, its source, which may itself be an extend. (The extend's
+    // own `<_dynamicChildren>` is never shown.)
+    async addChildren(args) {
+        if (this.shadows) {
+            return await this.coreFunctions.performAction({
+                componentIdx: this.shadows.componentIdx,
+                actionName: "addChildren",
+                args,
+            });
+        }
+        return await addChildrenToDynamicChild(this, args);
+    }
+
+    async deleteChildren(args) {
+        if (this.shadows) {
+            return await this.coreFunctions.performAction({
+                componentIdx: this.shadows.componentIdx,
+                actionName: "deleteChildren",
+                args,
+            });
+        }
+        return await deleteChildrenFromDynamicChild(this, args);
     }
 
     recordVisibilityChange({ isVisible }) {

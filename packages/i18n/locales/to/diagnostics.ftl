@@ -41,13 +41,9 @@ line-equation-invalid-format = Fakafuofua taʻetotonu ki he laine ʻi he fetongi
 
 ray-overprescribed-through = ʻOku fakapapauʻi ʻa e huelo ʻe he through, endpoint mo e direction.  ʻOku taʻetokangaʻi ʻa e through kuo fakapapauʻi.
 
-ray-dimension-mismatch = ʻoku ʻikai fetaulaki ʻa e numDimensions ʻi he huelo.
-
 ## `<vector>`
 
 vector-overprescribed-head = ʻOku fakapapauʻi ʻa e veketā ʻe he head, tail mo e displacement.  ʻOku taʻetokangaʻi ʻa e head kuo fakapapauʻi.
-
-vector-dimension-mismatch = ʻoku ʻikai fetaulaki ʻa e numDimensions ʻi he veketā.
 
 ## Attracting and constraining
 
@@ -454,6 +450,10 @@ composite-circular-dependency =
 reference-no-referent = Naʻe ʻikai maʻu ha meʻa ʻoku tuhu ki ai ʻa e fakasino: `{ $reference }`
 
 reference-multiple-referents = Naʻe maʻu ha meʻa lahi ʻoku tuhu ki ai ʻa e fakasino: `{ $reference }`
+
+reference-names-nothing = Naʻe ʻikai maʻu ha meʻa ʻoku tuhu ki ai ʻa e fakasino: `{ $reference }`
+
+reference-names-several = Naʻe maʻu ha meʻa lahi ʻoku tuhu ki ai ʻa e fakasino: `{ $reference }`
 
 ## Children that do not match
 

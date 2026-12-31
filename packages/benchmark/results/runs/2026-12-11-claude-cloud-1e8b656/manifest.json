@@ -1,0 +1,45 @@
+{
+    "id": "2026-12-11-claude-cloud-1e8b656",
+    "date": "2026-12-11",
+    "machine": "claude-cloud",
+    "commit": "1e8b656",
+    "dirty": false,
+    "hardware": {
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+        "cores": 4,
+        "memory_bytes": 16868691968,
+        "os": "Linux 6.18.44-fc-v1523 x64",
+        "node": "v22.23.5"
+    },
+    "builds": {
+        "javascript": "source, bundled by src/bundle-driver.mjs",
+        "rust": "wasm-pack --release, without logging features",
+        "cells": "wasm-pack --release (npm run build -w packages/cells-core)"
+    },
+    "layers": {
+        "node": {
+            "cores": [
+                "javascript",
+                "rust",
+                "cells"
+            ],
+            "fixtures": [
+                "discrete-sir",
+                "dot-plot-4",
+                "dot-plot-drag-50",
+                "hardware-assignment-2",
+                "homework",
+                "lesson",
+                "measures-of-spread",
+                "sir",
+                "textbook",
+                "unit-circle-labeling",
+                "venn"
+            ],
+            "load_timeout_ms": 120000,
+            "step_timeout_ms": 15000,
+            "started": "2026-12-11T21:51:31.195Z"
+        }
+    },
+    "notes": "Run in a Claude Code cloud container (4 vCPUs of a shared Intel Xeon host, 16 GB), not a dedicated machine. The Node layer only, on the real documents: the four of #3019's run and the seven of Doenet/DoenetML#3031 (the JS core's slow documents and textbook). Each measurement is one process on one thread."
+}

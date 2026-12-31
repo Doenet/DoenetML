@@ -44,13 +44,9 @@ line-equation-invalid-format = Formato non válido para a ecuación da liña nas
 
 ray-overprescribed-through = A semirrecta está determinada por through, endpoint e direction.  Ignórase o through especificado.
 
-ray-dimension-mismatch = Discrepancia de numDimensions na semirrecta.
-
 ## `<vector>`
 
 vector-overprescribed-head = O vector está determinado por head, tail e displacement.  Ignórase o head especificado.
-
-vector-dimension-mismatch = Discrepancia de numDimensions no vector.
 
 ## Attracting and constraining
 
@@ -482,6 +478,10 @@ composite-circular-dependency =
 reference-no-referent = Non se atopou ningún referente para a referencia: `{ $reference }`
 
 reference-multiple-referents = Atopáronse varios referentes para a referencia: `{ $reference }`
+
+reference-names-nothing = Non se atopou ningún referente para a referencia: `{ $reference }`
+
+reference-names-several = Atopáronse varios referentes para a referencia: `{ $reference }`
 
 ## Children that do not match
 

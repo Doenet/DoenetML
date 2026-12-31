@@ -45,13 +45,9 @@ line-equation-invalid-format = Невалиден формат на равенк
 
 ray-overprescribed-through = Полуправата е зададена преку through, endpoint и direction. Зададеното through се игнорира.
 
-ray-dimension-mismatch = Несовпаѓање на numDimensions кај полуправата.
-
 ## `<vector>`
 
 vector-overprescribed-head = Векторот е зададен преку head, tail и displacement. Зададеното head се игнорира.
-
-vector-dimension-mismatch = Несовпаѓање на numDimensions кај векторот.
 
 ## Attracting and constraining
 
@@ -483,6 +479,10 @@ composite-circular-dependency =
 reference-no-referent = Не е пронајден објект за упатувањето: `{ $reference }`
 
 reference-multiple-referents = Пронајдени се повеќе објекти за упатувањето: `{ $reference }`
+
+reference-names-nothing = Не е пронајден објект за упатувањето: `{ $reference }`
+
+reference-names-several = Пронајдени се повеќе објекти за упатувањето: `{ $reference }`
 
 ## Children that do not match
 

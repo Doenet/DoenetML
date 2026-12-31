@@ -371,7 +371,10 @@ export function returnSectionTitleStateColorAttributes() {
     // gray until an instructor got to it would withhold the reward for work
     // the reader has finished, and they have no way to tell the two apart.
     // An instructor who wants the bar to mean "graded and correct" sets
-    // this, and the real `creditAchieved` drives the states instead.
+    // this, and the real credit drives the states instead: the section's
+    // `creditAchieved`, or, for a step of a `<cascade>` that does not
+    // aggregate (whose `creditAchieved` is 0), the credit of the answers
+    // inside it.
     attributes.completedColorRequiresCredit = {
         createComponentOfType: "boolean",
         createStateVariable: "completedColorRequiresCreditPreliminary",
@@ -381,7 +384,7 @@ export function returnSectionTitleStateColorAttributes() {
         // enclosing section before reaching it.
         defaultValue: false,
         description:
-            "Whether the completed color requires full `creditAchieved`, so that a section holding a hand-graded answer is not colored as completed until an instructor grades it. By default a hand-graded answer counts as completed once a non-blank response has been submitted. Affects only the color, not when a `<cascade>` advances.",
+            "Whether the completed color requires full credit, not just progress, so that a section holding a hand-graded answer is not colored as completed until an instructor grades it. By default a hand-graded answer counts as completed once a non-blank response has been submitted. Affects only the color, not when a `<cascade>` advances.",
     };
 
     attributes.inProgressColor = {
@@ -456,7 +459,7 @@ export function returnSectionTitleStateColorStateVariableDefinitions() {
 
     stateVariableDefinitions.completedColorRequiresCredit = {
         description:
-            "Whether the heading bar's completion state is driven by the real `creditAchieved` rather than by progress, so that a hand-graded answer keeps the section from being colored as completed until an instructor grades it.",
+            "Whether the heading bar's completion state is driven by real credit rather than by progress, so that a hand-graded answer keeps the section from being colored as completed until an instructor grades it.",
         public: true,
         shadowingInstructions: {
             createComponentOfType: "boolean",

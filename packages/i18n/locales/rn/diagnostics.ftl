@@ -38,13 +38,9 @@ line-equation-invalid-format = Imero itari yo y'ingingano y'umurongo mu bihinduk
 
 ray-overprescribed-through = Umurasire ushinzwe na through, endpoint na direction.  Turirengagije through yashizweho.
 
-ray-dimension-mismatch = numDimensions ntihuye mu murasire.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vegiteri ishinzwe na head, tail na displacement.  Turirengagije head yashizweho.
-
-vector-dimension-mismatch = numDimensions ntihuye muri vegiteri.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Nta kintu cabonetse ku cerekana: `{ $reference }`
 
 reference-multiple-referents = Ibintu vyinshi vyabonetse ku cerekana: `{ $reference }`
+
+reference-names-nothing = Nta kintu cabonetse ku cerekana: `{ $reference }`
+
+reference-names-several = Ibintu vyinshi vyabonetse ku cerekana: `{ $reference }`
 
 ## Children that do not match
 

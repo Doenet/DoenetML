@@ -45,13 +45,9 @@ line-equation-invalid-format = { $variable1 } we { $variable2 } üýtgeýänleri
 
 ray-overprescribed-through = Şöhle through, endpoint we direction arkaly berlen. Berlen through hasaba alynmaýar.
 
-ray-dimension-mismatch = şöhlede numDimensions gabat gelmeýär.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektor head, tail we displacement arkaly berlen. Berlen head hasaba alynmaýar.
-
-vector-dimension-mismatch = wektorda numDimensions gabat gelmeýär.
 
 ## Attracting and constraining
 
@@ -483,6 +479,10 @@ composite-circular-dependency =
 reference-no-referent = Salgylanma üçin obýekt tapylmady: `{ $reference }`
 
 reference-multiple-referents = Salgylanma üçin birnäçe obýekt tapyldy: `{ $reference }`
+
+reference-names-nothing = Salgylanma üçin obýekt tapylmady: `{ $reference }`
+
+reference-names-several = Salgylanma üçin birnäçe obýekt tapyldy: `{ $reference }`
 
 ## Children that do not match
 

@@ -36,6 +36,10 @@ export default class PointList extends GraphicalValueList {
     }
 
     static componentType = "pointList";
+    // Not a tag: the parser rewrites `<pointList>` to a `<list>` (#2678), and
+    // this class is what a `<list>` of its type is made when the document
+    // loads (`utils/dast/listTypesAtLoad.ts`).
+    static excludeFromSchema = true;
 
     static componentDocs = {
         summary: "A list of points",
@@ -73,7 +77,11 @@ export default class PointList extends GraphicalValueList {
         return [...super.listEntryChildRendererVariables, "open", "switchable"];
     }
 
-    static listEntryAdditionalRendererVariables = ["open", "switchable"];
+    static listEntryAdditionalRendererVariables = [
+        ...GraphicalValueList.listEntryAdditionalRendererVariables,
+        "open",
+        "switchable",
+    ];
 
     // A point that is not an endpoint has no `open`, which leaves its
     // renderer to its marker style.
@@ -124,6 +132,7 @@ export default class PointList extends GraphicalValueList {
                 from: "value",
                 componentType: "coords",
                 companionsOf: "coords",
+                isFrom: true,
                 compute: (value) => value,
                 invert: (value) => value,
             },

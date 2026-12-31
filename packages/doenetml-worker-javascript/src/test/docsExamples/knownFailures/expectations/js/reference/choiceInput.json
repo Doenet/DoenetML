@@ -1,0 +1,12 @@
+{
+    "reference/choiceInput.mdx#8208a0cb40": {
+        "ref": "#3949",
+        "reason": "no info at load where a reader could cause it",
+        "fails": ["no info at \"$question1.selectedIndices[2]\""]
+    },
+    "reference/choiceInput.mdx#7e027f2b58": {
+        "ref": "#3949",
+        "reason": "no info at load where a reader could cause it",
+        "fails": ["no info at \"$question1.selectedValues[2]\""]
+    }
+}

@@ -59,13 +59,9 @@ line-equation-invalid-format = Viärä muoto suoran yhtälöllä muuttujissa { $
 
 ray-overprescribed-through = Puolisuora on miärätty attribuutiloilla through, endpoint ta direction.  Miäritelty through ohitetah.
 
-ray-dimension-mismatch = numDimensions-ristiriita puolisuorašša.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektori on miärätty attribuutiloilla head, tail ta displacement.  Miäritelty head ohitetah.
-
-vector-dimension-mismatch = numDimensions-ristiriita vektorissa.
 
 ## Attracting and constraining
 
@@ -519,6 +515,10 @@ composite-circular-dependency =
 reference-no-referent = Viittaukšella ei löytyn kohtehta: `{ $reference }`
 
 reference-multiple-referents = Viittaukšella löyty monta kohtehta: `{ $reference }`
+
+reference-names-nothing = Viittaukšella ei löytyn kohtehta: `{ $reference }`
+
+reference-names-several = Viittaukšella löyty monta kohtehta: `{ $reference }`
 
 ## Children that do not match
 

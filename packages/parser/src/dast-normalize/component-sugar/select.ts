@@ -1,4 +1,5 @@
-import { DastElement } from "../../types";
+import { codedDastError } from "../../coded-dast-error";
+import { DastElement, DastError } from "../../types";
 import {
     groupTextAndReferencesIntoListEntries,
     listBracketsUnmatchedError,
@@ -28,7 +29,15 @@ import {
  * - an option node and
  * - a node whose componentType is determined by the select's `type` tag, defaulting to `"math"`.
  *   (Currently supported types are `"math"`, `"number"`, `"text"`, and `"boolean"`.)
+ *
+ * A `type` written in another case (`Text`) is applied, with a warning
+ * (`doenet-w0197`, TYPES-2.5). A `type` that isn't one of those is an error at it (`doenet-e0099`, as a
+ * `<list>` reports one, DIAGNOSTICS-2.8) when there is text to read, and the
+ * text is read as math. A `<select>` of `<option>`s, to which this sugar does
+ * not apply, ignores its `type`, so is not reported.
  */
+const TYPES = ["math", "text", "number", "boolean"];
+
 export function selectSugar(node: DastElement) {
     if (node.name !== "select") {
         // This should be unreachable
@@ -37,14 +46,25 @@ export function selectSugar(node: DastElement) {
 
     // Determine the type from the select's `type` attribute, defaulting to `"math"`
     // if the attribute is not present or is not "math", "text", "number", or "boolean".
-    // TODO: issue a warning if invalid type attribute?
     let insertType = "math";
-    if (node.attributes.type) {
-        const children = node.attributes.type.children;
+    let invalidType: string | undefined;
+    let caseOf: string | undefined;
+    const typeAttribute = node.attributes.type;
+    if (typeAttribute) {
+        const children = typeAttribute.children;
         if (children.length === 1 && children[0].type === "text") {
             insertType = children[0].value;
-            if (!["math", "text", "number", "boolean"].includes(insertType)) {
-                insertType = "math";
+            const lower = insertType.toLowerCase();
+            if (!TYPES.includes(insertType)) {
+                if (TYPES.includes(lower)) {
+                    // A type written in another case is applied, with a
+                    // warning (TYPES-2.5, NAMES-1.1).
+                    caseOf = insertType;
+                    insertType = lower;
+                } else {
+                    invalidType = insertType;
+                    insertType = "math";
+                }
             }
         }
     }
@@ -64,11 +84,47 @@ export function selectSugar(node: DastElement) {
                 source_doc: child.source_doc,
             }),
         );
-        node.children = groupResult.unmatchedBrackets
-            ? [
-                  listBracketsUnmatchedError(node, insertType === "text"),
-                  ...newChildren,
-              ]
-            : newChildren;
+        const warnings: DastError[] = [];
+        if (invalidType !== undefined && newChildren.length > 0) {
+            warnings.push(
+                codedDastError({
+                    code: "doenet-e0099",
+                    error_type: "error",
+                    message: `\`type="${invalidType}"\` names no type: a \`<select>\`'s \`type\` is one of math, text, number, boolean. It is ignored, and the values are read as maths.`,
+                    args: {
+                        component: "select",
+                        type: invalidType,
+                        allowed: "math, text, number, boolean",
+                        suggestion: "none",
+                    },
+                    position: typeAttribute?.position ?? node.position,
+                    source_doc: typeAttribute?.source_doc ?? node.source_doc,
+                }),
+            );
+        }
+        if (caseOf !== undefined && newChildren.length > 0) {
+            warnings.push(
+                codedDastError({
+                    code: "doenet-w0197",
+                    error_type: "warning",
+                    message: `Names are case-sensitive: write \`type="${insertType}"\`, not \`type="${caseOf}"\`, on a \`<select>\`. It is applied for now, but will be an error in a later release.`,
+                    args: {
+                        kind: "value",
+                        attribute: "type",
+                        value: caseOf,
+                        suggestion: insertType,
+                        componentType: "select",
+                    },
+                    position: typeAttribute?.position ?? node.position,
+                    source_doc: typeAttribute?.source_doc ?? node.source_doc,
+                }),
+            );
+        }
+        if (groupResult.unmatchedBrackets) {
+            warnings.push(
+                listBracketsUnmatchedError(node, insertType === "text"),
+            );
+        }
+        node.children = [...warnings, ...newChildren];
     }
 }

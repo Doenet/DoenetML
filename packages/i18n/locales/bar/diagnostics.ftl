@@ -85,13 +85,9 @@ line-equation-invalid-format = Ungüitigs Format fia d Gleichung vo da Grod in d
 
 ray-overprescribed-through = Da Strahl is durch through, endpoint und direction festglegt.  Des ogebne through wead ignoriert.
 
-ray-dimension-mismatch = numDimensions passt im Strahl ned zamm.
-
 ## `<vector>`
 
 vector-overprescribed-head = Da Vektor is durch head, tail und displacement festglegt.  Des ogebne head wead ignoriert.
-
-vector-dimension-mismatch = numDimensions passt im Vektor ned zamm.
 
 ## Attracting and constraining
 
@@ -520,6 +516,10 @@ composite-circular-dependency =
 reference-no-referent = Koa Bezug fia d Referenz gfundn: `{ $reference }`
 
 reference-multiple-referents = Mehrare Bezüg fia d Referenz gfundn: `{ $reference }`
+
+reference-names-nothing = Koa Bezug fia d Referenz gfundn: `{ $reference }`
+
+reference-names-several = Mehrare Bezüg fia d Referenz gfundn: `{ $reference }`
 
 ## Children that do not match
 

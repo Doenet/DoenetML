@@ -3,7 +3,7 @@
  * `./wasm-web/math_expressions_wasm.js` subpath, which this package does not
  * have and does not need.
  *
- * `@doenet/doenetml`'s `utils/mathWasm.ts` starts the engine one of two ways:
+ * `@doenet/doenetml-editor`'s `utils/mathWasm.ts` starts the engine one of two ways:
  * through `initMathWasm`, which this package exports and which initializes the
  * core it inlined, or — when the peer is the published package, which has no
  * such export — by instantiating that package's `--target web` wasm-bindgen

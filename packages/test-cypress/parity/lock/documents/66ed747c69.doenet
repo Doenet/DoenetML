@@ -1,0 +1,2 @@
+<!-- from parity: the JavaScript viewer's composite span is unwrapped -->
+<p>A <sequence from="1" to="3"/> B</p>

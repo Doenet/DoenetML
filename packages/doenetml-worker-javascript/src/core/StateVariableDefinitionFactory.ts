@@ -1,5 +1,6 @@
 import type { ComponentIdx } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
 import type Core from "../Core";
 import {
     preprocessAttributesObject,
@@ -7,6 +8,7 @@ import {
 } from "../utils/attributes";
 import type { AttributeDefinition } from "../utils/dast/types";
 import { normalizeArrayStateVariableDefaults } from "./StateVariableInitializer";
+import { attributesAsProperties } from "../utils/numItems";
 
 /**
  * Map from `attributeSpecification.createPrimitiveOfType` codes to the
@@ -256,7 +258,10 @@ function createAttributeStateVariableDefinitions({
     stateVariableDefinitions: Record<string, any>;
 }) {
     let attributes = preprocessAttributesObject(
-        componentClass.createAttributesObject(),
+        attributesAsProperties(
+            componentClass,
+            componentClass.createAttributesObject(),
+        ),
     );
 
     for (let attrName in attributes) {
@@ -349,7 +354,10 @@ function createAdapterStateVariableDefinitions({
         ];
 
     let attributes = preprocessAttributesObject(
-        componentClass.createAttributesObject(),
+        attributesAsProperties(
+            componentClass,
+            componentClass.createAttributesObject(),
+        ),
     );
 
     for (let attrName in attributes) {
@@ -372,13 +380,31 @@ function createAdapterStateVariableDefinitions({
             );
         }
 
-        if (varName in adapterTargetComponent.state) {
+        // An object drawn as text outside a graph (a point's coordinates in a
+        // `<p>`) is drawn as the component that stands for it there, this
+        // adapter, which is in the style of its container, not the object's
+        // own (`styleNumberWhereDrawn`, INHERITANCE-1.5; the object makes it
+        // when this dependency asks for it). An adapter that is itself drawn
+        // in a style's colors (a vector's point, in a list of points in a
+        // graph) keeps the object's style.
+        const readsStyleNumberWhereDrawn =
+            varName === "styleNumber" &&
+            adapterTargetComponent.constructor.drawnAsTextOutsideGraph &&
+            !componentClass.drawsInStyleColors;
+        const adapterTargetVariableName = readsStyleNumberWhereDrawn
+            ? "styleNumberWhereDrawn"
+            : varName;
+
+        if (
+            readsStyleNumberWhereDrawn ||
+            adapterTargetVariableName in adapterTargetComponent.state
+        ) {
             stateVarDef.returnDependencies = () => ({
                 adapterTargetVariable: {
                     dependencyType: "stateVariable",
                     componentIdx:
                         redefineDependencies.adapterTargetIdentity.componentIdx,
-                    variableName: varName,
+                    variableName: adapterTargetVariableName,
                 },
             });
         } else {
@@ -406,7 +432,10 @@ function createAdapterStateVariableDefinitions({
             }
         };
 
-        if (!attributeSpecification.noInverse) {
+        if (
+            !attributeSpecification.noInverse &&
+            adapterTargetVariableName === varName
+        ) {
             stateVarDef.inverseDefinition = async function ({
                 desiredStateVariableValues,
                 dependencyValues,
@@ -554,7 +583,10 @@ async function createReferenceShadowStateVariableDefinitions({
     // - then on targetComponent (if not copying a prop and attribute exists in targetComponent)
 
     let attributes = preprocessAttributesObject(
-        componentClass.createAttributesObject(),
+        attributesAsProperties(
+            componentClass,
+            componentClass.createAttributesObject(),
+        ),
     );
 
     for (let attrName in attributes) {
@@ -875,13 +907,6 @@ function shadowReturnDependencies(this: any, args: any) {
         componentIdx: this.shadowOfComponentIdx,
         variableName: this.shadowVarNameInTarget,
     };
-    if (this.shadowCopyComponentType) {
-        dependencies.targetVariableComponentType = {
-            dependencyType: "stateVariableComponentType",
-            componentIdx: this.shadowOfComponentIdx,
-            variableName: this.shadowVarNameInTarget,
-        };
-    }
     return dependencies;
 }
 
@@ -891,13 +916,6 @@ function shadowDefinition(
 ): Record<string, any> {
     const varName = this.shadowVarName;
     let result: Record<string, any> = {};
-
-    // TODO: how do we make it do this just once?
-    if ("targetVariableComponentType" in dependencyValues) {
-        result.setCreateComponentOfType = {
-            [varName]: dependencyValues.targetVariableComponentType,
-        };
-    }
 
     if (
         usedDefault.targetVariable &&
@@ -935,6 +953,24 @@ function shadowInverseDefinition(
 }
 
 function shadowReturnArrayDependenciesByKey(this: any, { arrayKeys }: any) {
+    // An array marked `shadowReadsWholeArray` is read whole from the target,
+    // in one dependency, rather than entry by entry: a list's per-entry
+    // settings (`entryDisplaySettings`), which a shadow of the list reads
+    // whole, would otherwise make an entry of the target for each of its
+    // entries.
+    if (this.shadowReadsWholeArray && !this.shadowOverrideVarName) {
+        return {
+            globalDependencies: {
+                targetArray: {
+                    dependencyType: "stateVariable",
+                    componentIdx: this.shadowOfComponentIdx,
+                    variableName: this.shadowVarName,
+                },
+            },
+            dependenciesByKey: {},
+        };
+    }
+
     let dependenciesByKey: Record<string, any> = {};
 
     for (let key of arrayKeys) {
@@ -950,14 +986,6 @@ function shadowReturnArrayDependenciesByKey(this: any, { arrayKeys }: any) {
     }
 
     let globalDependencies: Record<string, any> = {};
-
-    if (this.shadowCopyComponentType) {
-        globalDependencies.targetVariableComponentType = {
-            dependencyType: "stateVariableComponentType",
-            componentIdx: this.shadowOfComponentIdx,
-            variableName: this.shadowVarName,
-        };
-    }
 
     if (this.inverseShadowToSetEntireArray) {
         globalDependencies.targetArray = {
@@ -977,6 +1005,16 @@ function shadowArrayDefinitionByKey(
     const varName = this.shadowVarName;
     let newEntries: Record<string, any> = {};
 
+    if (this.shadowReadsWholeArray && !this.shadowOverrideVarName) {
+        const targetArray = globalDependencyValues.targetArray;
+        for (let arrayKey of arrayKeys) {
+            newEntries[arrayKey] = Array.isArray(targetArray)
+                ? targetArray[Number(arrayKey)]
+                : this.defaultValueByArrayKey?.(arrayKey);
+        }
+        return { setValue: { [varName]: newEntries } };
+    }
+
     for (let arrayKey of arrayKeys) {
         if ("targetVariable" in dependencyValuesByKey[arrayKey]) {
             newEntries[arrayKey] =
@@ -991,13 +1029,6 @@ function shadowArrayDefinitionByKey(
     let result: Record<string, any> = {
         setValue: { [varName]: newEntries },
     };
-
-    // TODO: how do we make it do this just once?
-    if ("targetVariableComponentType" in globalDependencyValues) {
-        result.setCreateComponentOfType = {
-            [varName]: globalDependencyValues.targetVariableComponentType,
-        };
-    }
 
     return result;
 }
@@ -1146,17 +1177,12 @@ export function applyPendingShadowModification(stateVarObj: any) {
             stateVarObj.stateVariablesDeterminingDependencies = undefined;
         }
 
-        let copyComponentType =
-            stateVarObj.public &&
-            stateVarObj.shadowingInstructions.hasVariableComponentType;
-
         // Parameters for the shared shadow definition functions (see the
         // module-level `shadow*` functions above), stored on the
         // per-instance state-variable object instead of captured in
         // per-variable closures.
         stateVarObj.shadowOfComponentIdx = params.targetComponentIdx;
         stateVarObj.shadowVarName = varName;
-        stateVarObj.shadowCopyComponentType = copyComponentType;
 
         if (stateVarObj.isArray) {
             stateVarObj.shadowOverrideVarName = params.overrideVarName;
@@ -1274,6 +1300,15 @@ function _buildAttributeValueDependency(
                 variableNames: [stateVariableForAttributeValue],
                 ...(attributeSpecification.notFromReferenceSource
                     ? { notFromReferenceSource: true }
+                    : {}),
+                // the level of the diagnostic about a value the attribute
+                // can't take (`invalidValues`): an info while it comes from a
+                // value that can change, a warning when the DoenetML decides
+                // it (DIAGNOSTICS-2.2). Read with the attribute component,
+                // so a component with no such attribute has no more
+                // dependencies.
+                ...(attributeSpecification.invalidValues
+                    ? { withDecidedByDoenetML: true }
                     : {}),
             },
         };
@@ -1638,24 +1673,121 @@ function _buildAttributeDerivedDefinitions({
     // fall-back (where the component is) is read in its place, when there is
     // one to read. Both `definition` and `inverseDefinition` use this, so a
     // desired value goes back to the source that was read.
+    //
+    // A size it can't read (`width="$w px"` with `w` negative, or not a
+    // number) is `null`, and is read as if the attribute weren't written, so
+    // the component has its default, as when that size is written out and
+    // dropped at load (VALUES-1.1, #1788, `componentSizeUnits.ts`).
+    // A fall-back value is read when it was set rather than defaulted, unless
+    // the spec takes a parent's default too (`fallBackToParentDefault`), and
+    // when it isn't one the spec doesn't inherit (`fallBackIgnoresValues`).
+    const inheritsValue = (value: unknown) =>
+        !attributeSpecification.fallBackIgnoresValues?.includes(value);
+    const sourceCompositeValueIsSet = (
+        dependencyValues: any,
+        usedDefault: any,
+    ) =>
+        dependencyValues.sourceCompositeValue != null &&
+        !usedDefault.sourceCompositeValue &&
+        inheritsValue(dependencyValues.sourceCompositeValue);
+    // A value the spec doesn't inherit stops there: set on the source
+    // composite (a `<group styleNumber="0">`), the parent's value beyond it
+    // isn't read either, and the component takes its own default.
+    const sourceCompositeValueIsIgnored = (
+        dependencyValues: any,
+        usedDefault: any,
+    ) =>
+        dependencyValues.sourceCompositeValue != null &&
+        !usedDefault.sourceCompositeValue &&
+        !inheritsValue(dependencyValues.sourceCompositeValue);
+    const parentValueIsSet = (dependencyValues: any, usedDefault: any) =>
+        !sourceCompositeValueIsIgnored(dependencyValues, usedDefault) &&
+        dependencyValues.parentValue != null &&
+        (!usedDefault.parentValue ||
+            attributeSpecification.fallBackToParentDefault === true) &&
+        inheritsValue(dependencyValues.parentValue);
+
     const readsAttributeComponent = (dependencyValues: any, usedDefault: any) =>
         Boolean(dependencyValues.attributeComponent) &&
         !(
+            attributeSpecification.createComponentOfType === "componentSize" &&
+            dependencyValues.attributeComponent.stateValues[
+                stateVariableForAttributeValue!
+            ] === null
+        ) &&
+        !(
             usedDefault.attributeComponent?.[stateVariableForAttributeValue!] &&
-            ((dependencyValues.sourceCompositeValue != null &&
-                !usedDefault.sourceCompositeValue) ||
-                (dependencyValues.parentValue != null &&
-                    !usedDefault.parentValue))
+            (sourceCompositeValueIsSet(dependencyValues, usedDefault) ||
+                parentValueIsSet(dependencyValues, usedDefault))
         );
 
-    const definition = function ({
+    // A value the attribute can't take (`invalidValues`), which reaches it
+    // only through a reference (one written in place is an error at load,
+    // as `styleNumber="0"` on a graphical object), is read as if the
+    // attribute weren't written, with a diagnostic at the attribute while it
+    // has that value (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
+    const invalidValueWritten = (dependencyValues: any, usedDefault: any) =>
+        attributeSpecification.invalidValues !== undefined &&
+        Boolean(dependencyValues.attributeComponent) &&
+        !usedDefault.attributeComponent?.[stateVariableForAttributeValue!] &&
+        attributeSpecification.invalidValues.includes(
+            dependencyValues.attributeComponent.stateValues[
+                stateVariableForAttributeValue!
+            ],
+        );
+
+    const definition = function (args: any) {
+        const result = definitionOfValue(args);
+        if (attributeSpecification.invalidValues === undefined) {
+            return result;
+        }
+        const { dependencyValues, usedDefault, essentialValues } = args;
+        if (!invalidValueWritten(dependencyValues, usedDefault)) {
+            // none now: one given before goes
+            return { ...result, conditionDiagnostics: [] };
+        }
+        const attributeComponent = dependencyValues.attributeComponent;
+        const valueUsed =
+            result.setValue?.[varName] ??
+            essentialValues[varName] ??
+            attributeSpecification.defaultValue;
+        return {
+            ...result,
+            conditionDiagnostics: [
+                codedDiagnostic({
+                    type: levelFromSource(attributeComponent.decidedByDoenetML),
+                    code: "doenet-i0048",
+                    args: {
+                        value: String(
+                            attributeComponent.stateValues[
+                                stateVariableForAttributeValue!
+                            ],
+                        ),
+                        attribute: attrName,
+                        default: String(valueUsed),
+                    },
+                    ...(attributeComponent.position
+                        ? {
+                              position: attributeComponent.position,
+                              sourceDoc: attributeComponent.sourceDoc,
+                          }
+                        : {}),
+                }),
+            ],
+        };
+    };
+
+    const definitionOfValue = function ({
         dependencyValues,
         usedDefault,
         essentialValues,
     }: any) {
         let attributeValue;
         let readsPrimitive = false;
-        if (readsAttributeComponent(dependencyValues, usedDefault)) {
+        if (
+            readsAttributeComponent(dependencyValues, usedDefault) &&
+            !invalidValueWritten(dependencyValues, usedDefault)
+        ) {
             // The `attributeComponent` dependency is wired only when
             // `createComponentOfType` is set (see the call sites'
             // `returnDependencies`), which is exactly when
@@ -1680,11 +1812,8 @@ function _buildAttributeDerivedDefinitions({
             // The source composite (the innermost authored wrapper, e.g. a
             // <group> the component sits in) is consulted before the parent so
             // that a more-local setting wins over a more-distant one.
-            let haveSourceCompositeValue =
-                dependencyValues.sourceCompositeValue != null;
             if (
-                haveSourceCompositeValue &&
-                !usedDefault.sourceCompositeValue &&
+                sourceCompositeValueIsSet(dependencyValues, usedDefault) &&
                 essentialValues[varName] === undefined
             ) {
                 return {
@@ -1697,10 +1826,8 @@ function _buildAttributeDerivedDefinitions({
                 // parentValue would be undefined if fallBackToParentStateVariable wasn't specified
                 // parentValue would be null if the parentValue state variables
                 // did not exist or its value was null
-                let haveParentValue = dependencyValues.parentValue != null;
                 if (
-                    haveParentValue &&
-                    !usedDefault.parentValue &&
+                    parentValueIsSet(dependencyValues, usedDefault) &&
                     essentialValues[varName] === undefined
                 ) {
                     return {
@@ -1729,7 +1856,7 @@ function _buildAttributeDerivedDefinitions({
         // A primitive attribute is written as text in the DoenetML and can't
         // be a reference or be written to, so a value it can't take, which is
         // replaced by the default (`doenet-i0048`), is the author's: a
-        // warning (DIAG-2, #2506), as `type="banana"` on a `<slider>`. One
+        // warning (DIAGNOSTICS-2.2, #2506), as `type="banana"` on a `<slider>`. One
         // read from an attribute component can come from a value that changes
         // (`format="$t"`, or `$m.format` bound to an input), so it stays an
         // info. (A value dropped for a default of `null`, `doenet-i0051`, is
@@ -1769,11 +1896,8 @@ function _buildAttributeDerivedDefinitions({
             // Mirror the forward `definition`'s precedence: the source
             // composite is consulted before the parent, so a desired value
             // must be routed back to whichever source was actually read.
-            let haveSourceCompositeValue =
-                dependencyValues.sourceCompositeValue != null;
             if (
-                haveSourceCompositeValue &&
-                !usedDefault.sourceCompositeValue &&
+                sourceCompositeValueIsSet(dependencyValues, usedDefault) &&
                 essentialValues[varName] === undefined
             ) {
                 // value from source composite was used, so propagate back to source composite
@@ -1787,10 +1911,8 @@ function _buildAttributeDerivedDefinitions({
                     ],
                 };
             } else {
-                let haveParentValue = dependencyValues.parentValue != null;
                 if (
-                    haveParentValue &&
-                    !usedDefault.parentValue &&
+                    parentValueIsSet(dependencyValues, usedDefault) &&
                     essentialValues[varName] === undefined
                 ) {
                     // value from parent was used, so propagate back to parent
@@ -1865,6 +1987,13 @@ function validateAttributeValue({
 }): { value: any; diagnostics: any[] } {
     let diagnostics: any[] = [];
 
+    // The words a boolean attribute takes besides `true` and `false`
+    // (`displayXAxis="positiveOnly"`) are for the component to read; its value
+    // is a boolean all the same.
+    if (typeof value === "boolean") {
+        return { value, diagnostics };
+    }
+
     const valueOrig = value;
 
     if (
@@ -1896,6 +2025,31 @@ function validateAttributeValue({
     // `validValues` implies `trim` so that extra spaces don't break the matches
     if (attributeSpecification.trim || attributeSpecification.validValues) {
         value = value.trim();
+    }
+
+    // Map a boolean-valued attribute source onto its text equivalent via
+    // `valueForTrue`/`valueForFalse`. Literal `"true"`/`"false"` authored
+    // strings are already mapped during DAST conversion (see
+    // `createInitialComponentFromAttribute`), but a value bound to a boolean
+    // component (e.g. `simplify="$someBooleanInput"`) arrives here as the
+    // adapted text `"true"`/`"false"` and would otherwise be rejected by the
+    // `validValues` check below and fall back to the default.
+    if (
+        typeof value === "string" &&
+        (attributeSpecification.valueForTrue !== undefined ||
+            attributeSpecification.valueForFalse !== undefined)
+    ) {
+        if (
+            value === "true" &&
+            attributeSpecification.valueForTrue !== undefined
+        ) {
+            value = attributeSpecification.valueForTrue;
+        } else if (
+            value === "false" &&
+            attributeSpecification.valueForFalse !== undefined
+        ) {
+            value = attributeSpecification.valueForFalse;
+        }
     }
 
     if (attributeSpecification.validValues) {

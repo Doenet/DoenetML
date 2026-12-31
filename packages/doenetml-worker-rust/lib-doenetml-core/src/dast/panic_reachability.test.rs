@@ -19,7 +19,7 @@
 //! from ordinary markup: an index into a `<group>` resolved to the group's
 //! child, which could still be an unexpanded reference (#1942). An index after
 //! a group whose whole content is one reference still passes to that reference
-//! (NAME-2), so the expander takes the tag of what such a reference names in
+//! (NAMES-1.3), so the expander takes the tag of what such a reference names in
 //! turn (`referent_tag`), and the site is an internal invariant again. The
 //! shapes that reached it are in the corpus below. #1921's instruction, to
 //! convert the reachable ones, then has nothing left to convert.

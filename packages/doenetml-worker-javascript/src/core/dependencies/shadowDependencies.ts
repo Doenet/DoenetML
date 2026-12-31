@@ -40,6 +40,14 @@ export class SourceCompositeStateVariableDependency extends Dependency {
             this.skipCopies = this.definition.skipCopies;
         }
 
+        // If `throughCopies` is set, then if the sourceComposite is a
+        // `_copy`, instead use the composite that copy is a replacement of,
+        // if any: a reference stands where it is written, in the container
+        // around it (a `<group>`).
+        if (this.definition.throughCopies) {
+            this.throughCopies = this.definition.throughCopies;
+        }
+
         this.returnSingleVariableValue = true;
 
         // for source composite state variable
@@ -124,6 +132,17 @@ export class SourceCompositeStateVariableDependency extends Dependency {
                         downstreamComponentTypes: [],
                     };
                 }
+            }
+        } else if (this.throughCopies) {
+            while (sourceComposite.componentType === "_copy") {
+                if (!sourceComposite.replacementOf) {
+                    return {
+                        success: true,
+                        downstreamComponentIndices: [],
+                        downstreamComponentTypes: [],
+                    };
+                }
+                sourceComposite = sourceComposite.replacementOf;
             }
         } else if (this.skipCopies) {
             while (sourceComposite.componentType === "_copy") {

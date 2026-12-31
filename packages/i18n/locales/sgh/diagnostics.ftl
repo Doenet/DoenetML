@@ -83,13 +83,9 @@ line-equation-invalid-format = Формати нодурусти муодила�
 
 ray-overprescribed-through = Шуоъ бо through, endpoint ат direction дода шудааст. through-и додашуда ба эътибор гирифта намешавад.
 
-ray-dimension-mismatch = дар шуоъ numDimensions мувофиқат намекунад.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор бо head, tail ат displacement дода шудааст. head-и додашуда ба эътибор гирифта намешавад.
-
-vector-dimension-mismatch = дар вектор numDimensions мувофиқат намекунад.
 
 ## Attracting and constraining
 
@@ -521,6 +517,10 @@ composite-circular-dependency =
 reference-no-referent = Барои истинод объект ёфт нашуд: `{ $reference }`
 
 reference-multiple-referents = Барои истинод якчанд объект ёфт шуд: `{ $reference }`
+
+reference-names-nothing = Барои истинод объект ёфт нашуд: `{ $reference }`
+
+reference-names-several = Барои истинод якчанд объект ёфт шуд: `{ $reference }`
 
 ## Children that do not match
 

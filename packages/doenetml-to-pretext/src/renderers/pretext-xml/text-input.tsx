@@ -4,7 +4,9 @@ import { BasicComponent } from "../types";
 import { TEXT_FILLIN_CHARACTERS } from "./fillin-width";
 import { useInputLabel } from "./use-input-label";
 
-type ComponentSize = { size: number; isAbsolute: boolean };
+/** A size as the core sends it: pixels where absolute, unless sent with a unit of its
+ * own (`em`, a multiple of the font size, which says nothing about paper). */
+type ComponentSize = { size: number; isAbsolute: boolean; unit?: string };
 
 type TextInputData = {
     props: TextInputPropsInText & {
@@ -39,6 +41,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node }) => {
     // as long as a math blank, so the two read as the same kind of answer space.
     const authoredPixels =
         width?.isAbsolute &&
+        (width.unit === undefined || width.unit === "px") &&
         width.size > 0 &&
         width.size !== DEFAULT_WIDTH_PIXELS
             ? width.size

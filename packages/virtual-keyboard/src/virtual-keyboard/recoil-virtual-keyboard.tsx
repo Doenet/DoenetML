@@ -1,6 +1,11 @@
 import React from "react";
 
-import { IframeFocusMessage, IframeMessage } from "./external-virtual-keyboard";
+import {
+    IframeFocusMessage,
+    IframeKeysMessage,
+    IframeMessage,
+    KEYBOARD_KEYS_PROTOCOL,
+} from "./external-virtual-keyboard";
 import {
     reportMathInputFocus,
     UniqueKeyboardTray,
@@ -20,6 +25,7 @@ export function ExternalAwareVirtualKeyboard({
     direction,
     ownerRef,
     getFocusedInputRect,
+    deferKeysUntilOpened,
 }: {
     /**
      * Whether an external virtual keyboard (possibly with a different parent because Doenet is running in an iframe)
@@ -61,6 +67,11 @@ export function ExternalAwareVirtualKeyboard({
     getFocusedInputRect?: (
         owner: HTMLElement,
     ) => { top: number; bottom: number } | null;
+    /**
+     * Draw the keys (and typeset their labels) only once the tray is first
+     * opened, or about to be. See `UniqueKeyboardTray`. Off by default.
+     */
+    deferKeysUntilOpened?: boolean;
 }) {
     // Read from the effect below through a ref, so a new function identity on
     // every render does not re-subscribe the focus listeners.
@@ -103,6 +114,26 @@ export function ExternalAwareVirtualKeyboard({
     // math input is currently focused, which makes it the signal: a text input
     // taking focus leaves it empty, and the tray gets out of the way of the
     // device's own keyboard.
+    // A viewer that defers its keys tells the embedding page's tray whether
+    // its document wants them (`IframeKeysMessage`). One that does not pass
+    // `deferKeysUntilOpened` says nothing, so the parent draws them.
+    React.useEffect(() => {
+        if (
+            !externalVirtualKeyboardProvided ||
+            deferKeysUntilOpened === undefined
+        ) {
+            return;
+        }
+        window.parent.postMessage(
+            {
+                subject: "keyboard-keys",
+                version: KEYBOARD_KEYS_PROTOCOL,
+                wanted: !deferKeysUntilOpened,
+            } satisfies IframeKeysMessage,
+            "*",
+        );
+    }, [externalVirtualKeyboardProvided, deferKeysUntilOpened]);
+
     React.useEffect(() => {
         // Starts at `false` rather than "unknown": a viewer that has never had
         // a math input focused has nothing to announce, and saying so anyway
@@ -214,6 +245,7 @@ export function ExternalAwareVirtualKeyboard({
             theme={theme}
             translate={translate}
             direction={direction}
+            deferKeysUntilOpened={deferKeysUntilOpened}
         />
     );
 }

@@ -50,10 +50,10 @@ async function setupRegularPolygonScene({
   </graph>
 
 
-  <p>circumradius: <mathInput name="micr" bindValueTo="$rp.circumradius" /> <number extend="$rp.circumradius" name="cr" /></p>
+  <p>circumRadius: <mathInput name="micr" bindValueTo="$rp.circumRadius" /> <number extend="$rp.circumRadius" name="cr" /></p>
   <p>radius: <mathInput name="mir" bindValueTo="$rp.radius" /> <number extend="$rp.radius" name="r" /></p>
 
-  <p>inradius: <mathInput name="miir" bindValueTo="$rp.inradius" /> <number extend="$rp.inradius" name="ir" /></p>
+  <p>inRadius: <mathInput name="miir" bindValueTo="$rp.inRadius" /> <number extend="$rp.inRadius" name="ir" /></p>
   <p>apothem: <mathInput name="miap" bindValueTo="$rp.apothem" /> <number extend="$rp.apothem" name="ap" /></p>
 
   <p>side length: <mathInput name="misl" bindValueTo="$rp.sideLength" /> <number extend="$rp.sideLength" name="sl" /></p>
@@ -396,23 +396,23 @@ async function runRegularPolygonTests({
         );
     }
 
-    // Change circumradius
+    // Change circumRadius
     stateVariables = await core.returnAllStateVariables(false, true);
     let oldCr =
         stateVariables[await resolvePathToNodeIdx(polygonName)].stateValues
-            .circumradius;
+            .circumRadius;
 
-    let circumradius = 1;
+    let circumRadius = 1;
 
     await updateMathInputValue({
-        latex: `${circumradius}`,
+        latex: `${circumRadius}`,
         componentIdx: await resolvePathToNodeIdx("micr"),
         core,
     });
 
     vertex1 = [
-        ((vertex1[0] - center[0]) * circumradius) / oldCr + center[0],
-        ((vertex1[1] - center[1]) * circumradius) / oldCr + center[1],
+        ((vertex1[0] - center[0]) * circumRadius) / oldCr + center[0],
+        ((vertex1[1] - center[1]) * circumRadius) / oldCr + center[1],
     ];
 
     await checkPolygonValues(
@@ -428,7 +428,7 @@ async function runRegularPolygonTests({
         stateVariables = await core.returnAllStateVariables(false, true);
         let oldR =
             stateVariables[await resolvePathToNodeIdx(polygonName)].stateValues
-                .circumradius;
+                .circumRadius;
 
         let radius = 3;
 
@@ -450,23 +450,23 @@ async function runRegularPolygonTests({
             resolvePathToNodeIdx,
         );
 
-        // Change inradius
+        // Change inRadius
         stateVariables = await core.returnAllStateVariables(false, true);
         let oldIr =
             stateVariables[await resolvePathToNodeIdx(polygonName)].stateValues
-                .inradius;
+                .inRadius;
 
-        let inradius = 5;
+        let inRadius = 5;
 
         await updateMathInputValue({
-            latex: `${inradius}`,
+            latex: `${inRadius}`,
             componentIdx: await resolvePathToNodeIdx("miir"),
             core,
         });
 
         vertex1 = [
-            ((vertex1[0] - center[0]) * inradius) / oldIr + center[0],
-            ((vertex1[1] - center[1]) * inradius) / oldIr + center[1],
+            ((vertex1[0] - center[0]) * inRadius) / oldIr + center[0],
+            ((vertex1[1] - center[1]) * inRadius) / oldIr + center[1],
         ];
 
         await checkPolygonValues(
@@ -484,7 +484,7 @@ async function runRegularPolygonTests({
         stateVariables = await core.returnAllStateVariables(false, true);
         let oldAp =
             stateVariables[await resolvePathToNodeIdx(polygonName)].stateValues
-                .inradius;
+                .inRadius;
 
         let apothem = 4;
 
@@ -656,11 +656,11 @@ function adjustVertex1CenterWhenChangeNumVertices(
     numVerticesOld: number,
     numVerticesNew: number,
     conservedWhenChangeNumVertices:
-        "inradius" | "sideLength" | "perimeter" | "area" | "twoVertices",
+        "inRadius" | "sideLength" | "perimeter" | "area" | "twoVertices",
 ) {
     let radiusRatio = 1;
 
-    if (conservedWhenChangeNumVertices === "inradius") {
+    if (conservedWhenChangeNumVertices === "inRadius") {
         radiusRatio =
             Math.cos(Math.PI / numVerticesOld) /
             Math.cos(Math.PI / numVerticesNew);
@@ -701,7 +701,7 @@ function adjustVertex1CenterWhenChangeNumVertices(
             (vertex1[1] + vertex2[1]) / 2,
         ];
         let sideLength = Math.sqrt(sideVector[0] ** 2 + sideVector[1] ** 2);
-        let inradius = sideLength / (2 * Math.tan(Math.PI / numVerticesNew));
+        let inRadius = sideLength / (2 * Math.tan(Math.PI / numVerticesNew));
 
         let inradiusDirection = [
             -sideVector[1] / sideLength,
@@ -709,8 +709,8 @@ function adjustVertex1CenterWhenChangeNumVertices(
         ];
 
         center = [
-            midpoint[0] + inradiusDirection[0] * inradius,
-            midpoint[1] + inradiusDirection[1] * inradius,
+            midpoint[0] + inradiusDirection[0] * inRadius,
+            midpoint[1] + inradiusDirection[1] * inRadius,
         ];
     }
 
@@ -744,15 +744,15 @@ async function checkPolygonValues(
 
     let directionWithRadius = [vertex1[0] - center[0], vertex1[1] - center[1]];
 
-    let circumradius = Math.sqrt(
+    let circumRadius = Math.sqrt(
         directionWithRadius[0] ** 2 + directionWithRadius[1] ** 2,
     );
-    let inradius = circumradius * Math.cos(Math.PI / numVertices);
-    let sideLength = circumradius * (2 * Math.sin(Math.PI / numVertices));
+    let inRadius = circumRadius * Math.cos(Math.PI / numVertices);
+    let sideLength = circumRadius * (2 * Math.sin(Math.PI / numVertices));
     let perimeter =
-        circumradius * (2 * numVertices * Math.sin(Math.PI / numVertices));
+        circumRadius * (2 * numVertices * Math.sin(Math.PI / numVertices));
     let area =
-        circumradius ** 2 *
+        circumRadius ** 2 *
         ((numVertices / 2) * Math.sin((2 * Math.PI) / numVertices));
 
     for (let i = 1; i < numVertices; i++) {
@@ -791,13 +791,13 @@ async function checkPolygonValues(
 
         expect(polygon.stateValues.numVertices).eq(numVertices);
 
-        expect(polygon.stateValues.circumradius).closeTo(
-            circumradius,
-            1e-13 * circumradius,
+        expect(polygon.stateValues.circumRadius).closeTo(
+            circumRadius,
+            1e-13 * circumRadius,
         );
-        expect(polygon.stateValues.inradius).closeTo(
-            inradius,
-            1e-13 * inradius,
+        expect(polygon.stateValues.inRadius).closeTo(
+            inRadius,
+            1e-13 * inRadius,
         );
         expect(polygon.stateValues.sideLength).closeTo(
             sideLength,
@@ -839,22 +839,28 @@ async function checkPolygonValues(
 }
 
 describe("Regular Polygon  tag tests @group4", async () => {
-    it("regular polygon with no parameters (gives triangle)", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {},
-        });
+    it(
+        "regular polygon with no parameters (gives triangle)",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {},
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [1, 0],
-            center: [0, 0],
-            conservedWhenChangeNumVertices: "circumradius",
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [1, 0],
+                center: [0, 0],
+                conservedWhenChangeNumVertices: "circumRadius",
+            });
+        },
+    );
 
-    it("specify area for square", async () => {
+    it("specify area for square", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
             attributes: {
                 numVertices: "4",
@@ -872,45 +878,57 @@ describe("Regular Polygon  tag tests @group4", async () => {
         });
     });
 
-    it("specify sidelength, center for pentagon", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numSides: "5",
-                sideLength: "2",
-                center: "(4,2)",
-            },
-        });
+    it(
+        "specify sidelength, center for pentagon",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numSides: "5",
+                        sideLength: "2",
+                        center: "(4,2)",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 5,
-            vertex1: [4 + 2 / (2 * Math.sin(Math.PI / 5)), 2],
-            center: [4, 2],
-            conservedWhenChangeNumVertices: "sideLength",
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 5,
+                vertex1: [4 + 2 / (2 * Math.sin(Math.PI / 5)), 2],
+                center: [4, 2],
+                conservedWhenChangeNumVertices: "sideLength",
+            });
+        },
+    );
 
-    it("specify inRadius, center for hexagon", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "6",
-                inRadius: "3",
-                center: "(-2,5)",
-            },
-        });
+    it(
+        "specify inRadius, center for hexagon",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "6",
+                        inRadius: "3",
+                        center: "(-2,5)",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 6,
-            vertex1: [-2 + 3 / Math.cos(Math.PI / 6), 5],
-            center: [-2, 5],
-            conservedWhenChangeNumVertices: "inradius",
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 6,
+                vertex1: [-2 + 3 / Math.cos(Math.PI / 6), 5],
+                center: [-2, 5],
+                conservedWhenChangeNumVertices: "inRadius",
+            });
+        },
+    );
 
-    it("specify apothem for heptagon", async () => {
+    it("specify apothem for heptagon", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
             attributes: {
                 numSides: "7",
@@ -924,51 +942,63 @@ describe("Regular Polygon  tag tests @group4", async () => {
             numVertices: 7,
             vertex1: [0 + 4 / Math.cos(Math.PI / 7), 0],
             center: [0, 0],
-            conservedWhenChangeNumVertices: "inradius",
+            conservedWhenChangeNumVertices: "inRadius",
             abbreviated: true,
         });
     });
 
-    it("specify perimeter, center for octagon", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "8",
-                perimeter: "20",
-                center: "(-4,7)",
-            },
-        });
+    it(
+        "specify perimeter, center for octagon",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "8",
+                        perimeter: "20",
+                        center: "(-4,7)",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 8,
-            vertex1: [-4 + 20 / 8 / (2 * Math.sin(Math.PI / 8)), 7],
-            center: [-4, 7],
-            conservedWhenChangeNumVertices: "perimeter",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 8,
+                vertex1: [-4 + 20 / 8 / (2 * Math.sin(Math.PI / 8)), 7],
+                center: [-4, 7],
+                conservedWhenChangeNumVertices: "perimeter",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify circumradius, center for triangle", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numSides: "3",
-                circumradius: "6",
-                center: "(-5,8)",
-            },
-        });
+    it(
+        "specify circumRadius, center for triangle",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numSides: "3",
+                        circumRadius: "6",
+                        center: "(-5,8)",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [-5 + 6, 8],
-            center: [-5, 8],
-            conservedWhenChangeNumVertices: "circumradius",
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [-5 + 6, 8],
+                center: [-5, 8],
+                conservedWhenChangeNumVertices: "circumRadius",
+            });
+        },
+    );
 
-    it("specify radius for square", async () => {
+    it("specify radius for square", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
             attributes: {
                 numVertices: "4",
@@ -983,12 +1013,12 @@ describe("Regular Polygon  tag tests @group4", async () => {
             numVertices: 4,
             vertex1: [-6 + 7, -2],
             center: [-6, -2],
-            conservedWhenChangeNumVertices: "circumradius",
+            conservedWhenChangeNumVertices: "circumRadius",
             abbreviated: true,
         });
     });
 
-    it("specify center for pentagon", async () => {
+    it("specify center for pentagon", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
             attributes: {
                 numVertices: "5",
@@ -1002,11 +1032,11 @@ describe("Regular Polygon  tag tests @group4", async () => {
             numVertices: 5,
             vertex1: [-5 + 1, -3],
             center: [-5, -3],
-            conservedWhenChangeNumVertices: "circumradius",
+            conservedWhenChangeNumVertices: "circumRadius",
         });
     });
 
-    it("specify one vertex for square", async () => {
+    it("specify one vertex for square", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
             attributes: {
                 numVertices: "4",
@@ -1020,364 +1050,448 @@ describe("Regular Polygon  tag tests @group4", async () => {
             numVertices: 4,
             vertex1: [2, -5],
             center: [1, -5],
-            conservedWhenChangeNumVertices: "circumradius",
+            conservedWhenChangeNumVertices: "circumRadius",
         });
     });
 
-    it("specify two vertices for pentagon", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "5",
-                vertices: "(2,-5) (5,1)",
-            },
-        });
+    it(
+        "specify two vertices for pentagon",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "5",
+                        vertices: "(2,-5) (5,1)",
+                    },
+                },
+            );
 
-        let numVertices = 5;
+            let numVertices = 5;
 
-        let vertex1 = [2, -5];
-        let vertex2 = [5, 1];
+            let vertex1 = [2, -5];
+            let vertex2 = [5, 1];
 
-        let sideVector = [vertex2[0] - vertex1[0], vertex2[1] - vertex1[1]];
-        let midpoint = [
-            (vertex1[0] + vertex2[0]) / 2,
-            (vertex1[1] + vertex2[1]) / 2,
-        ];
-        let sideLength = Math.sqrt(sideVector[0] ** 2 + sideVector[1] ** 2);
-        let inradius = sideLength / (2 * Math.tan(Math.PI / numVertices));
+            let sideVector = [vertex2[0] - vertex1[0], vertex2[1] - vertex1[1]];
+            let midpoint = [
+                (vertex1[0] + vertex2[0]) / 2,
+                (vertex1[1] + vertex2[1]) / 2,
+            ];
+            let sideLength = Math.sqrt(sideVector[0] ** 2 + sideVector[1] ** 2);
+            let inRadius = sideLength / (2 * Math.tan(Math.PI / numVertices));
 
-        let inradiusDirection = [
-            -sideVector[1] / sideLength,
-            sideVector[0] / sideLength,
-        ];
+            let inradiusDirection = [
+                -sideVector[1] / sideLength,
+                sideVector[0] / sideLength,
+            ];
 
-        let center = [
-            midpoint[0] + inradiusDirection[0] * inradius,
-            midpoint[1] + inradiusDirection[1] * inradius,
-        ];
+            let center = [
+                midpoint[0] + inradiusDirection[0] * inRadius,
+                midpoint[1] + inradiusDirection[1] * inRadius,
+            ];
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices,
-            vertex1,
-            center,
-            conservedWhenChangeNumVertices: "twoVertices",
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices,
+                vertex1,
+                center,
+                conservedWhenChangeNumVertices: "twoVertices",
+            });
+        },
+    );
 
-    it("specify center and one vertex for triangle", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                vertices: "(2,-5)",
-                center: "(-1,-3)",
-            },
-        });
+    it(
+        "specify center and one vertex for triangle",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        vertices: "(2,-5)",
+                        center: "(-1,-3)",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [2, -5],
-            center: [-1, -3],
-            conservedWhenChangeNumVertices: "circumradius",
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [2, -5],
+                center: [-1, -3],
+                conservedWhenChangeNumVertices: "circumRadius",
+            });
+        },
+    );
 
-    it("specify center and two vertices for triangle, ignore second vertex", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                vertices: "(2,-5) (10,12)",
-                center: "(-1,-3)",
-            },
-        });
+    it(
+        "specify center and two vertices for triangle, ignore second vertex",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        vertices: "(2,-5) (10,12)",
+                        center: "(-1,-3)",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [2, -5],
-            center: [-1, -3],
-            conservedWhenChangeNumVertices: "circumradius",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [2, -5],
+                center: [-1, -3],
+                conservedWhenChangeNumVertices: "circumRadius",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify center and vertex for triangle, ignore all size attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                vertices: "(2,-5)",
-                center: "(-1,-3)",
-                circumradius: "11",
-                inradius: "3",
-                sideLength: "5",
-                perimeter: "10",
-                area: "99",
-            },
-        });
+    it(
+        "specify center and vertex for triangle, ignore all size attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        vertices: "(2,-5)",
+                        center: "(-1,-3)",
+                        circumRadius: "11",
+                        inRadius: "3",
+                        sideLength: "5",
+                        perimeter: "10",
+                        area: "99",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [2, -5],
-            center: [-1, -3],
-            conservedWhenChangeNumVertices: "circumradius",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [2, -5],
+                center: [-1, -3],
+                conservedWhenChangeNumVertices: "circumRadius",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify center and circumradius for triangle, ignore all other size attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                center: "(-1,-3)",
-                circumradius: "11",
-                inradius: "3",
-                sideLength: "5",
-                perimeter: "10",
-                area: "99",
-            },
-        });
+    it(
+        "specify center and circumRadius for triangle, ignore all other size attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        center: "(-1,-3)",
+                        circumRadius: "11",
+                        inRadius: "3",
+                        sideLength: "5",
+                        perimeter: "10",
+                        area: "99",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [10, -3],
-            center: [-1, -3],
-            conservedWhenChangeNumVertices: "circumradius",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [10, -3],
+                center: [-1, -3],
+                conservedWhenChangeNumVertices: "circumRadius",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify vertex and circumradius for triangle, ignore all other size attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                vertices: "(2,-5)",
-                circumradius: "11",
-                inradius: "3",
-                sideLength: "5",
-                perimeter: "10",
-                area: "99",
-            },
-        });
+    it(
+        "specify vertex and circumRadius for triangle, ignore all other size attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        vertices: "(2,-5)",
+                        circumRadius: "11",
+                        inRadius: "3",
+                        sideLength: "5",
+                        perimeter: "10",
+                        area: "99",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [2, -5],
-            center: [-9, -5],
-            conservedWhenChangeNumVertices: "circumradius",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [2, -5],
+                center: [-9, -5],
+                conservedWhenChangeNumVertices: "circumRadius",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify two vertices for triangle, ingnore all size attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                vertices: "(2,-5) (5,1)",
-                circumradius: "11",
-                inradius: "3",
-                sideLength: "5",
-                perimeter: "10",
-                area: "99",
-            },
-        });
+    it(
+        "specify two vertices for triangle, ingnore all size attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        vertices: "(2,-5) (5,1)",
+                        circumRadius: "11",
+                        inRadius: "3",
+                        sideLength: "5",
+                        perimeter: "10",
+                        area: "99",
+                    },
+                },
+            );
 
-        let numVertices = 3;
+            let numVertices = 3;
 
-        let vertex1 = [2, -5];
-        let vertex2 = [5, 1];
+            let vertex1 = [2, -5];
+            let vertex2 = [5, 1];
 
-        let sideVector = [vertex2[0] - vertex1[0], vertex2[1] - vertex1[1]];
-        let midpoint = [
-            (vertex1[0] + vertex2[0]) / 2,
-            (vertex1[1] + vertex2[1]) / 2,
-        ];
-        let sideLength = Math.sqrt(sideVector[0] ** 2 + sideVector[1] ** 2);
-        let inradius = sideLength / (2 * Math.tan(Math.PI / numVertices));
+            let sideVector = [vertex2[0] - vertex1[0], vertex2[1] - vertex1[1]];
+            let midpoint = [
+                (vertex1[0] + vertex2[0]) / 2,
+                (vertex1[1] + vertex2[1]) / 2,
+            ];
+            let sideLength = Math.sqrt(sideVector[0] ** 2 + sideVector[1] ** 2);
+            let inRadius = sideLength / (2 * Math.tan(Math.PI / numVertices));
 
-        let inradiusDirection = [
-            -sideVector[1] / sideLength,
-            sideVector[0] / sideLength,
-        ];
+            let inradiusDirection = [
+                -sideVector[1] / sideLength,
+                sideVector[0] / sideLength,
+            ];
 
-        let center = [
-            midpoint[0] + inradiusDirection[0] * inradius,
-            midpoint[1] + inradiusDirection[1] * inradius,
-        ];
+            let center = [
+                midpoint[0] + inradiusDirection[0] * inRadius,
+                midpoint[1] + inradiusDirection[1] * inRadius,
+            ];
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices,
-            vertex1,
-            center,
-            conservedWhenChangeNumVertices: "twoVertices",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices,
+                vertex1,
+                center,
+                conservedWhenChangeNumVertices: "twoVertices",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify circumradius for triangle, ignore all other size attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                circumradius: "11",
-                inradius: "3",
-                sideLength: "5",
-                perimeter: "10",
-                area: "99",
-            },
-        });
+    it(
+        "specify circumRadius for triangle, ignore all other size attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        circumRadius: "11",
+                        inRadius: "3",
+                        sideLength: "5",
+                        perimeter: "10",
+                        area: "99",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [11, 0],
-            center: [0, 0],
-            conservedWhenChangeNumVertices: "circumradius",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [11, 0],
+                center: [0, 0],
+                conservedWhenChangeNumVertices: "circumRadius",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify radius for triangle, ignore all other size attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                radius: "11",
-                inradius: "3",
-                sideLength: "5",
-                perimeter: "10",
-                area: "99",
-            },
-        });
+    it(
+        "specify radius for triangle, ignore all other size attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        radius: "11",
+                        inRadius: "3",
+                        sideLength: "5",
+                        perimeter: "10",
+                        area: "99",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [11, 0],
-            center: [0, 0],
-            conservedWhenChangeNumVertices: "circumradius",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [11, 0],
+                center: [0, 0],
+                conservedWhenChangeNumVertices: "circumRadius",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify inradius for triangle, ignore all other size attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                inradius: "3",
-                sideLength: "5",
-                perimeter: "10",
-                area: "99",
-            },
-        });
+    it(
+        "specify inRadius for triangle, ignore all other size attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        inRadius: "3",
+                        sideLength: "5",
+                        perimeter: "10",
+                        area: "99",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [3 / Math.cos(Math.PI / 3), 0],
-            center: [0, 0],
-            conservedWhenChangeNumVertices: "inradius",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [3 / Math.cos(Math.PI / 3), 0],
+                center: [0, 0],
+                conservedWhenChangeNumVertices: "inRadius",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify center and apothem for triangle, ignore all other size attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                center: "(-1,-3)",
-                apothem: "3",
-                sideLength: "5",
-                perimeter: "10",
-                area: "99",
-            },
-        });
+    it(
+        "specify center and apothem for triangle, ignore all other size attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        center: "(-1,-3)",
+                        apothem: "3",
+                        sideLength: "5",
+                        perimeter: "10",
+                        area: "99",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [-1 + 3 / Math.cos(Math.PI / 3), -3],
-            center: [-1, -3],
-            conservedWhenChangeNumVertices: "inradius",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [-1 + 3 / Math.cos(Math.PI / 3), -3],
+                center: [-1, -3],
+                conservedWhenChangeNumVertices: "inRadius",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify sideLength for triangle, ignore all other size attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                sideLength: "5",
-                perimeter: "10",
-                area: "99",
-            },
-        });
+    it(
+        "specify sideLength for triangle, ignore all other size attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        sideLength: "5",
+                        perimeter: "10",
+                        area: "99",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [5 / (2 * Math.sin(Math.PI / 3)), 0],
-            center: [0, 0],
-            conservedWhenChangeNumVertices: "sideLength",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [5 / (2 * Math.sin(Math.PI / 3)), 0],
+                center: [0, 0],
+                conservedWhenChangeNumVertices: "sideLength",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify center and perimeter for triangle, ignore area", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "3",
-                center: "(-1,-3)",
-                perimeter: "10",
-                area: "99",
-            },
-        });
+    it(
+        "specify center and perimeter for triangle, ignore area",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "3",
+                        center: "(-1,-3)",
+                        perimeter: "10",
+                        area: "99",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 3,
-            vertex1: [-1 + 10 / (3 * 2 * Math.sin(Math.PI / 3)), -3],
-            center: [-1, -3],
-            conservedWhenChangeNumVertices: "perimeter",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 3,
+                vertex1: [-1 + 10 / (3 * 2 * Math.sin(Math.PI / 3)), -3],
+                center: [-1, -3],
+                conservedWhenChangeNumVertices: "perimeter",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("specify numVertices, ignore numSides", async () => {
-        let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene({
-            attributes: {
-                numVertices: "4",
-                numSides: "6",
-                center: "(4,1)",
-            },
-        });
+    it(
+        "specify numVertices, ignore numSides",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupRegularPolygonScene(
+                {
+                    attributes: {
+                        numVertices: "4",
+                        numSides: "6",
+                        center: "(4,1)",
+                    },
+                },
+            );
 
-        await runRegularPolygonTests({
-            core,
-            resolvePathToNodeIdx,
-            numVertices: 4,
-            vertex1: [5, 1],
-            center: [4, 1],
-            conservedWhenChangeNumVertices: "circumradius",
-            abbreviated: true,
-        });
-    });
+            await runRegularPolygonTests({
+                core,
+                resolvePathToNodeIdx,
+                numVertices: 4,
+                vertex1: [5, 1],
+                center: [4, 1],
+                conservedWhenChangeNumVertices: "circumRadius",
+                abbreviated: true,
+            });
+        },
+    );
 
-    it("draggable, vertices draggable", async () => {
+    it("draggable, vertices draggable", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -1536,9 +1650,12 @@ describe("Regular Polygon  tag tests @group4", async () => {
         await check_items(vertices, draggable, verticesDraggable);
     });
 
-    it("two vertices, first vertex constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "two vertices, first vertex constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)
          <constrainToGrid dx="3" dy="2" />
@@ -1547,60 +1664,70 @@ describe("Regular Polygon  tag tests @group4", async () => {
     <regularPolygon numSides="5" vertices="$P $Q" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([0, 4]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[1].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([6, 5]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 4]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[1].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([6, 5]);
 
-        // move pentagon
-        let numericalVertices =
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .numericalVertices;
+            // move pentagon
+            let numericalVertices =
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .numericalVertices;
 
-        let dx = -7;
-        let dy = -5;
+            let dx = -7;
+            let dy = -5;
 
-        let pointCoords = numericalVertices.map((v) => [v[0] + dx, v[1] + dy]);
+            let pointCoords = numericalVertices.map((v) => [
+                v[0] + dx,
+                v[1] + dy,
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([-6, 0]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[1].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([0, 1]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([-6, 0]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[1].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 1]);
+        },
+    );
 
-    it("two vertices, second vertex constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "two vertices, second vertex constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)
          <constrainToGrid dx="3" dy="2" />
@@ -1609,60 +1736,70 @@ describe("Regular Polygon  tag tests @group4", async () => {
     <regularPolygon numSides="5" vertices="$Q $P" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([6, 5]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[1].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([0, 4]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([6, 5]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[1].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 4]);
 
-        // move pentagon
-        let numericalVertices =
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .numericalVertices;
+            // move pentagon
+            let numericalVertices =
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .numericalVertices;
 
-        let dx = -7;
-        let dy = -5;
+            let dx = -7;
+            let dy = -5;
 
-        let pointCoords = numericalVertices.map((v) => [v[0] + dx, v[1] + dy]);
+            let pointCoords = numericalVertices.map((v) => [
+                v[0] + dx,
+                v[1] + dy,
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13 + 0, // to convert -0 to 0
-            ),
-        ).eqls([0, 1]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[1].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13 + 0, // to convert -0 to 0
-            ),
-        ).eqls([-6, 0]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13 + 0, // to convert -0 to 0
+                ),
+            ).eqls([0, 1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[1].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13 + 0, // to convert -0 to 0
+                ),
+            ).eqls([-6, 0]);
+        },
+    );
 
-    it("center and vertex, vertex constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "center and vertex, vertex constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)
          <constrainToGrid dx="3" dy="2" />
@@ -1671,57 +1808,71 @@ describe("Regular Polygon  tag tests @group4", async () => {
     <regularPolygon numSides="5" vertices="$P" center="$Q" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([0, 4]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.center.map((v) => Math.round(v.tree * 1e13) / 1e13),
-        ).eqls([6, 5]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 4]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.center.map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([6, 5]);
 
-        // move pentagon
+            // move pentagon
 
-        let numericalVertices =
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .numericalVertices;
+            let numericalVertices =
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .numericalVertices;
 
-        let dx = -7;
-        let dy = -5;
+            let dx = -7;
+            let dy = -5;
 
-        let pointCoords = numericalVertices.map((v) => [v[0] + dx, v[1] + dy]);
+            let pointCoords = numericalVertices.map((v) => [
+                v[0] + dx,
+                v[1] + dy,
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([-6, 0]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.center.map((v) => Math.round(v.tree * 1e13) / 1e13),
-        ).eqls([0, 1]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([-6, 0]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.center.map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 1]);
+        },
+    );
 
-    it("center and vertex, center constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "center and vertex, center constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)</point>
     <point name="Q">(6,5)
@@ -1730,51 +1881,62 @@ describe("Regular Polygon  tag tests @group4", async () => {
     <regularPolygon numSides="5" vertices="$P" center="$Q" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([1, 3]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.center.map((v) => Math.round(v.tree * 1e13) / 1e13),
-        ).eqls([6, 6]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([1, 3]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.center.map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([6, 6]);
 
-        // move pentagon
+            // move pentagon
 
-        let numericalVertices =
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .numericalVertices;
+            let numericalVertices =
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .numericalVertices;
 
-        let dx = -7;
-        let dy = -5 + 1e-10;
+            let dx = -7;
+            let dy = -5 + 1e-10;
 
-        let pointCoords = numericalVertices.map((v) => [v[0] + dx, v[1] + dy]);
+            let pointCoords = numericalVertices.map((v) => [
+                v[0] + dx,
+                v[1] + dy,
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([-5, -1]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.center.map((v) => Math.round(v.tree * 1e13) / 1e13),
-        ).eqls([0, 2]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([-5, -1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.center.map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 2]);
+        },
+    );
 });

@@ -43,13 +43,9 @@ line-equation-invalid-format = { $variable1 } နှင့် { $variable2 } အ
 
 ray-overprescribed-through = မျဉ်းခြမ်းကို through၊ endpoint နှင့် direction ဖြင့် သတ်မှတ်ထားသည်။  သတ်မှတ်ထားသော through ကို လျစ်လျူရှုသည်။
 
-ray-dimension-mismatch = မျဉ်းခြမ်းတွင် numDimensions မကိုက်ညီပါ။
-
 ## `<vector>`
 
 vector-overprescribed-head = ဗက်တာကို head၊ tail နှင့် displacement ဖြင့် သတ်မှတ်ထားသည်။  သတ်မှတ်ထားသော head ကို လျစ်လျူရှုသည်။
-
-vector-dimension-mismatch = ဗက်တာတွင် numDimensions မကိုက်ညီပါ။
 
 ## Attracting and constraining
 
@@ -468,6 +464,10 @@ composite-circular-dependency =
 reference-no-referent = ရည်ညွှန်းချက်အတွက် ပစ်မှတ် မတွေ့ရပါ: `{ $reference }`
 
 reference-multiple-referents = ရည်ညွှန်းချက်အတွက် ပစ်မှတ်များစွာ တွေ့ရသည်: `{ $reference }`
+
+reference-names-nothing = ရည်ညွှန်းချက်အတွက် ပစ်မှတ် မတွေ့ရပါ: `{ $reference }`
+
+reference-names-several = ရည်ညွှန်းချက်အတွက် ပစ်မှတ်များစွာ တွေ့ရသည်: `{ $reference }`
 
 ## Children that do not match
 

@@ -46,13 +46,9 @@ line-equation-invalid-format = Fòma ki pa valab pou ekwasyon liy nan varyab { $
 
 ray-overprescribed-through = Demi-dwat lan preskri pa through, endpoint ak direction.  Y ap inyore through ki espesifye a.
 
-ray-dimension-mismatch = numDimensions pa koresponn nan demi-dwat lan.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektè a preskri pa head, tail ak displacement.  Y ap inyore head ki espesifye a.
-
-vector-dimension-mismatch = numDimensions pa koresponn nan vektè a.
 
 ## Attracting and constraining
 
@@ -465,6 +461,10 @@ composite-circular-dependency =
 reference-no-referent = Yo pa jwenn okenn referan pou referans lan: `{ $reference }`
 
 reference-multiple-referents = Yo jwenn plizyè referan pou referans lan: `{ $reference }`
+
+reference-names-nothing = Yo pa jwenn okenn referan pou referans lan: `{ $reference }`
+
+reference-names-several = Yo jwenn plizyè referan pou referans lan: `{ $reference }`
 
 ## Children that do not match
 

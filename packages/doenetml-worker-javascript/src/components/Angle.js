@@ -18,6 +18,9 @@ import { levelFromSource } from "../utils/decidedByDoenetML";
 
 export default class Angle extends GraphicalComponent {
     static componentType = "angle";
+    // Drawn as text outside a graph, in its container's text color
+    // (INHERITANCE-1.5).
+    static drawnAsTextOutsideGraph = true;
     static missingWhenEntriesMissing = ["through"];
     static styleOverrideCategories = ["fill"];
 
@@ -339,7 +342,7 @@ export default class Angle extends GraphicalComponent {
                     },
                     // whether the points are written in the DoenetML, so one
                     // that is not a point is a warning, or come from values
-                    // that can change, so it is an info (DIAG-2)
+                    // that can change, so it is an info (DIAGNOSTICS-2.2)
                     throughDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["through"],
@@ -369,8 +372,8 @@ export default class Angle extends GraphicalComponent {
                             "points",
                             "numDimensions",
                             "coeff0",
-                            "coeffvar1",
-                            "coeffvar2",
+                            "coeffVar1",
+                            "coeffVar2",
                             "nearestPoint",
                         ],
                     };
@@ -496,7 +499,7 @@ export default class Angle extends GraphicalComponent {
                         } else {
                             // Nothing gives the measure and one line does
                             // not determine it, so it is blank, not a right
-                            // angle (D40, #2324).
+                            // angle (VALUES-2.3, #2324).
                             points["2,0"] = me.fromAst("\uff3f");
                             points["2,1"] = me.fromAst("\uff3f");
                             return { setValue: { points } };
@@ -671,7 +674,7 @@ export default class Angle extends GraphicalComponent {
                     } else {
                         // Nothing gives the measure and fewer than three
                         // points do not determine it, so it is blank, not a
-                        // right angle (D40, #2324): `<angle/>`, `<angle
+                        // right angle (VALUES-2.3, #2324): `<angle/>`, `<angle
                         // through="$A"/>`, `<angle through="$A $B"/>`.
                         points["2,0"] = me.fromAst("\uff3f");
                         points["2,1"] = me.fromAst("\uff3f");
@@ -828,6 +831,56 @@ export default class Angle extends GraphicalComponent {
                     setValue: { radians: me.fromAst(radians), swapPointOrder },
                 };
             },
+            // An edit reaches what gives the measure: the `radians` or
+            // `degrees` written, or the value the angle is made from (an
+            // angle made from a math is that math, REFERENCES-2.2, INTERACTION-1.1). One
+            // measured from three points or two lines is not changed.
+            inverseDefinition({
+                desiredStateVariableValues,
+                dependencyValues,
+            }) {
+                const desired = convertValueToMathExpression(
+                    desiredStateVariableValues.radians,
+                );
+                if (dependencyValues.radians !== null) {
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "radians",
+                                desiredValue: desired,
+                                variableIndex: 0,
+                            },
+                        ],
+                    };
+                }
+                if (dependencyValues.degrees !== null) {
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "degrees",
+                                desiredValue: desired
+                                    .multiply(me.fromAst(["/", 180, "pi"]))
+                                    .simplify(),
+                                variableIndex: 0,
+                            },
+                        ],
+                    };
+                }
+                if (dependencyValues.measureFromShadow) {
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "radiansShadow",
+                                desiredValue: desired,
+                            },
+                        ],
+                    };
+                }
+                return { success: false };
+            },
         };
 
         stateVariableDefinitions.value = {
@@ -865,14 +918,20 @@ export default class Angle extends GraphicalComponent {
                 ) {
                     degrees = dependencyValues.radians;
                 } else {
+                    // A measure in terms of π (`π/3`, written through
+                    // `radians`) is converted exactly, so it is `60`, not
+                    // the `60.00000000000001` of its decimal (#2707 item 7).
+                    const exact = dependencyValues.radians
+                        .multiply(me.fromAst(["/", 180, "pi"]))
+                        .simplify();
                     let radNum =
                         dependencyValues.radians.evaluate_to_constant();
-                    if (Number.isFinite(radNum)) {
+                    if (typeof exact.tree === "number") {
+                        degrees = exact;
+                    } else if (Number.isFinite(radNum)) {
                         degrees = me.fromAst((radNum * 180) / Math.PI);
                     } else {
-                        degrees = dependencyValues.radians
-                            .multiply(me.fromAst(["/", 180, "pi"]))
-                            .simplify();
+                        degrees = exact;
                     }
                 }
                 return { setValue: { degrees } };
@@ -1020,11 +1079,11 @@ function calculateLineIntersection(line1, line2) {
     }
 
     // only implement for constant coefficients
-    let a1 = line1.stateValues.coeffvar1.evaluate_to_constant();
-    let b1 = line1.stateValues.coeffvar2.evaluate_to_constant();
+    let a1 = line1.stateValues.coeffVar1.evaluate_to_constant();
+    let b1 = line1.stateValues.coeffVar2.evaluate_to_constant();
     let c1 = line1.stateValues.coeff0.evaluate_to_constant();
-    let a2 = line2.stateValues.coeffvar1.evaluate_to_constant();
-    let b2 = line2.stateValues.coeffvar2.evaluate_to_constant();
+    let a2 = line2.stateValues.coeffVar1.evaluate_to_constant();
+    let b2 = line2.stateValues.coeffVar2.evaluate_to_constant();
     let c2 = line2.stateValues.coeff0.evaluate_to_constant();
 
     if (!(

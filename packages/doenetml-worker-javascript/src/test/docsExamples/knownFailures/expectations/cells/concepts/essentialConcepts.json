@@ -1,0 +1,12 @@
+{
+    "concepts/essentialConcepts.mdx#7c5aae89a4": {
+        "ref": "#2995",
+        "reason": "an unreadable size on an extend takes the default, not its source's; and no warning or info at a size written with a reference",
+        "fails": [
+            "renders cp: width",
+            "no warning at \"width=\\\"$m\\\"\"",
+            "no warning at \"width=\\\"$s\\\"\"",
+            "no info at \"width=\\\"$w px\\\"\""
+        ]
+    }
+}

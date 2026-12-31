@@ -929,9 +929,12 @@ describe("StickyGroup tag tests @group3", async () => {
         });
     });
 
-    it("attract polygons when moving vertices, rigid and non-rigid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "attract polygons when moving vertices, rigid and non-rigid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <graph name="g1">
             <stickyGroup name="sg">
                 <polygon name="pg1" vertices="(1,2) (4,5) (-2,5)" rigid filled />
@@ -945,451 +948,459 @@ describe("StickyGroup tag tests @group3", async () => {
         <p>$pg2.vertices</p>
 
     `,
-        });
-
-        let vertices2 = [
-            [7, 8],
-            [5, 4],
-            [9, 1],
-            [7, 3],
-        ];
-
-        // rotate polygon 1 to nearly match slope of nearby polygon 2 edge
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg1"),
-            pointCoords: { 0: [1.6, 2] },
-            core,
-        });
-
-        let desired_slope = 2;
-
-        let stateVariables = await core.returnAllStateVariables(false, true);
-
-        let pg1 =
-            stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
-                .numericalVertices;
-        let actual_slope = (pg1[1][1] - pg1[0][1]) / (pg1[1][0] - pg1[0][0]);
-
-        expect(actual_slope).closeTo(desired_slope, 1e-12);
-
-        // if move polygon 1 further away, slope does not attract to polygon 2 edge
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        let moveX = -1;
-        let moveY = 1;
-
-        let desired_vertices = stateVariables[
-            await resolvePathToNodeIdx("pg1")
-        ].stateValues.numericalVertices.map((vertex) => [
-            vertex[0] + moveX,
-            vertex[1] + moveY,
-        ]);
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg1"),
-            pointCoords: desired_vertices,
-            core,
-        });
-
-        // perturb vertex slightly
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg1"),
-            pointCoords: {
-                0: [
-                    desired_vertices[0][0] + 0.01,
-                    desired_vertices[0][1] - 0.01,
-                ],
-            },
-            core,
-        });
-
-        desired_slope = 2;
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        pg1 =
-            stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
-                .numericalVertices;
-        actual_slope = (pg1[1][1] - pg1[0][1]) / (pg1[1][0] - pg1[0][0]);
-
-        expect(actual_slope).not.closeTo(desired_slope, 0.001);
-
-        // polygon 1 edge still attracts to vertical
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg1"),
-            pointCoords: {
-                0: [-2.1, 5.1],
-            },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        pg1 =
-            stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
-                .numericalVertices;
-
-        // edge should be vertical
-        expect(pg1[2][0]).closeTo(pg1[1][0], 1e-12);
-
-        // polygon 1 edge still attracts to horizontal
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg1"),
-            pointCoords: {
-                0: [0.2, 7.2],
-            },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        pg1 =
-            stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
-                .numericalVertices;
-
-        // edge should be horizontal
-        expect(pg1[2][1]).closeTo(pg1[1][1], 1e-12);
-
-        // move polygon 1 and rotate so vertex is very close to polygon 2 vertex to attract
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        moveX = 7;
-        moveY = -6.5;
-
-        desired_vertices = stateVariables[
-            await resolvePathToNodeIdx("pg1")
-        ].stateValues.numericalVertices.map((vertex) => [
-            vertex[0] + moveX,
-            vertex[1] + moveY,
-        ]);
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg1"),
-            pointCoords: desired_vertices,
-            core,
-        });
-
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg1"),
-            pointCoords: {
-                0: [5.2, -0.8],
-            },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        pg1 =
-            stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
-                .numericalVertices;
-
-        // point3 should be at polygon 2's vertex
-        expect(pg1[2][0]).closeTo(9, 1e-12);
-        expect(pg1[2][1]).closeTo(1, 1e-12);
-
-        // small change in rotation stops attraction
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg1"),
-            pointCoords: {
-                0: [5.3, -0.8],
-            },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        pg1 =
-            stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
-                .numericalVertices;
-
-        // point3 should be a small distance from polygon 2's vertex
-        expect(pg1[2][0]).not.closeTo(9, 0.01);
-        expect(pg1[2][1]).not.closeTo(1, 0.01);
-
-        // rotate and move polygon 1 to have vertical edge
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg1"),
-            pointCoords: {
-                0: [4.9, -1.6],
-            },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        moveX = -7;
-        moveY = 0.5;
-
-        desired_vertices = stateVariables[
-            await resolvePathToNodeIdx("pg1")
-        ].stateValues.numericalVertices.map((vertex) => [
-            vertex[0] + moveX,
-            vertex[1] + moveY,
-        ]);
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg1"),
-            pointCoords: desired_vertices,
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        pg1 =
-            stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
-                .numericalVertices;
-
-        // edge should be vertical
-        expect(pg1[2][0]).closeTo(pg1[1][0], 1e-12);
-
-        // move polygon 2 vertex so edge attracts to polygon 1 vertex
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg2"),
-            pointCoords: { 2: [-0.3, -6] },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        pg1 =
-            stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
-                .numericalVertices;
-        let pg2 =
-            stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
-                .numericalVertices;
-
-        // vertex 2 of pg1 should be along edge of vertices of 2 and 3 of pg2
-        let slope1 = (pg2[2][1] - pg2[1][1]) / (pg2[2][0] - pg2[1][0]);
-        let slope2 = (pg1[1][1] - pg2[1][1]) / (pg1[1][0] - pg2[1][0]);
-
-        expect(slope2).closeTo(slope1, 1e-12);
-
-        // vertices other than 3 of polygon 2 should be in original positions
-        expect(pg2[0]).eqls(vertices2[0]);
-        expect(pg2[1]).eqls(vertices2[1]);
-        expect(pg2[3]).eqls(vertices2[3]);
-
-        vertices2[2] = pg2[2];
-
-        // move polygon 2 vertex so edge almost attracts to polygon 1 vertex
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg2"),
-            pointCoords: { 0: [-10, 0.8] },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        pg2 =
-            stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
-                .numericalVertices;
-
-        // vertex did not attract
-        expect(pg2[0]).eqls([-10, 0.8]);
-
-        expect(pg2[1]).eqls(vertices2[1]);
-        expect(pg2[2]).eqls(vertices2[2]);
-        expect(pg2[3]).eqls(vertices2[3]);
-
-        vertices2[0] = pg2[0];
-
-        // move polygon 2 vertex closer so edge does attract to polygon 1 vertex
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg2"),
-            pointCoords: { 0: [-10, 0.6] },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        pg1 =
-            stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
-                .numericalVertices;
-        pg2 =
-            stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
-                .numericalVertices;
-
-        // vertex 3 of pg1 should be along edge of vertices of 1 and 4 of pg2
-        slope1 = (pg2[3][1] - pg2[0][1]) / (pg2[3][0] - pg2[0][0]);
-        slope2 = (pg1[2][1] - pg2[0][1]) / (pg1[2][0] - pg2[0][0]);
-
-        expect(slope2).closeTo(slope1, 1e-12);
-
-        // vertices other than 1 of polygon 2 should be in original positions
-        expect(pg2[1]).eqls(vertices2[1]);
-        expect(pg2[2]).eqls(vertices2[2]);
-        expect(pg2[3]).eqls(vertices2[3]);
-
-        vertices2[0] = pg2[0];
-
-        // move polygon 2 vertex so almost attracts to polygon 1 edge
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg2"),
-            pointCoords: { 1: [1.7, -1] },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        pg2 =
-            stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
-                .numericalVertices;
-
-        // vertex did not attract
-        expect(pg2[1]).eqls([1.7, -1]);
-
-        expect(pg2[0]).eqls(vertices2[0]);
-        expect(pg2[2]).eqls(vertices2[2]);
-        expect(pg2[3]).eqls(vertices2[3]);
-
-        vertices2[1] = pg2[1];
-
-        // move polygon 2 vertex closer so does attract to polygon 1 edge
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg2"),
-            pointCoords: { 1: [1.4, -1] },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        pg2 =
-            stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
-                .numericalVertices;
-
-        // vertex did attract
-        expect(pg2[1][0]).closeTo(1, 1e-12);
-        expect(pg2[1][1]).closeTo(-1, 1e-12);
-
-        expect(pg2[0]).eqls(vertices2[0]);
-        expect(pg2[2]).eqls(vertices2[2]);
-        expect(pg2[3]).eqls(vertices2[3]);
-
-        vertices2[1] = pg2[1];
-
-        // move polygon 2 vertex close so attracts to polygon 1 vertex
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg2"),
-            pointCoords: { 3: [1.2, 1.8] },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        pg2 =
-            stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
-                .numericalVertices;
-
-        // vertex did attract
-        expect(pg2[3][0]).closeTo(1, 1e-12);
-        expect(pg2[3][1]).closeTo(2, 1e-12);
-
-        expect(pg2[0]).eqls(vertices2[0]);
-        expect(pg2[1]).eqls(vertices2[1]);
-        expect(pg2[2]).eqls(vertices2[2]);
-
-        vertices2[3] = pg2[3];
-
-        // move polygon 2 vertex slightly away so no longer attracts to polygon 1 vertex
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg2"),
-            pointCoords: { 3: [1.7, 2.8] },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        pg2 =
-            stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
-                .numericalVertices;
-
-        // vertex did not attract
-        expect(pg2[3]).eqls([1.7, 2.8]);
-
-        expect(pg2[0]).eqls(vertices2[0]);
-        expect(pg2[1]).eqls(vertices2[1]);
-        expect(pg2[2]).eqls(vertices2[2]);
-
-        vertices2[3] = pg2[3];
-
-        // move polygon 2 vertex so edge attracts to polygon 1 edge
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg2"),
-            pointCoords: { 0: [-6, -5.1] },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        pg1 =
-            stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
-                .numericalVertices;
-        pg2 =
-            stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
-                .numericalVertices;
-
-        // vertex 1 and 4 of pg2 should be along edge of vertices of 1 and 3 of pg1
-        slope1 = (pg1[2][1] - pg1[0][1]) / (pg1[2][0] - pg1[0][0]);
-        slope2 = (pg2[0][1] - pg1[0][1]) / (pg2[0][0] - pg1[0][0]);
-        let slope3 = (pg2[3][1] - pg1[0][1]) / (pg2[3][0] - pg1[0][0]);
-
-        expect(slope2).closeTo(slope1, 1e-12);
-        expect(slope3).closeTo(slope1, 1e-12);
-
-        // vertex 4 moved
-        expect(pg2[3][0]).not.closeTo(vertices2[3][0], 0.01);
-        expect(pg2[3][1]).not.closeTo(vertices2[3][1], 0.01);
-
-        // other vertices did not move
-        expect(pg2[1]).eqls(vertices2[1]);
-        expect(pg2[2]).eqls(vertices2[2]);
-
-        vertices2[0] = pg2[0];
-        vertices2[3] = pg2[3];
-
-        // make sure don't move point along polygon 1 edge when attracting polygon 2 point to vertex
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg2"),
-            pointCoords: { 2: [1.2, -4.2] },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        pg2 =
-            stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
-                .numericalVertices;
-
-        // vertex did attract
-        expect(pg2[2][0]).closeTo(1, 1e-12);
-        expect(pg2[2][1]).closeTo(-4, 1e-12);
-
-        // other vertices did not move
-        expect(pg2[0][0]).closeTo(vertices2[0][0], 1e-12);
-        expect(pg2[0][1]).closeTo(vertices2[0][1], 1e-12);
-        expect(pg2[1][0]).closeTo(vertices2[1][0], 1e-12);
-        expect(pg2[1][1]).closeTo(vertices2[1][1], 1e-12);
-        expect(pg2[3][0]).closeTo(vertices2[3][0], 1e-12);
-        expect(pg2[3][1]).closeTo(vertices2[3][1], 1e-12);
-
-        vertices2[2] = pg2[2];
-
-        // attract from other side of vertex
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg2"),
-            pointCoords: { 2: [0.8, -3.8] },
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        pg2 =
-            stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
-                .numericalVertices;
-
-        // vertices did not move
-        expect(pg2[0][0]).closeTo(vertices2[0][0], 1e-12);
-        expect(pg2[0][1]).closeTo(vertices2[0][1], 1e-12);
-        expect(pg2[1][0]).closeTo(vertices2[1][0], 1e-12);
-        expect(pg2[1][1]).closeTo(vertices2[1][1], 1e-12);
-        expect(pg2[2][0]).closeTo(vertices2[2][0], 1e-12);
-        expect(pg2[2][1]).closeTo(vertices2[2][1], 1e-12);
-        expect(pg2[3][0]).closeTo(vertices2[3][0], 1e-12);
-        expect(pg2[3][1]).closeTo(vertices2[3][1], 1e-12);
-    });
-
-    it("attract rigid polyline and preserveSimilarity polygon when moving vertices", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            });
+
+            let vertices2 = [
+                [7, 8],
+                [5, 4],
+                [9, 1],
+                [7, 3],
+            ];
+
+            // rotate polygon 1 to nearly match slope of nearby polygon 2 edge
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg1"),
+                pointCoords: { 0: [1.6, 2] },
+                core,
+            });
+
+            let desired_slope = 2;
+
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+
+            let pg1 =
+                stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
+                    .numericalVertices;
+            let actual_slope =
+                (pg1[1][1] - pg1[0][1]) / (pg1[1][0] - pg1[0][0]);
+
+            expect(actual_slope).closeTo(desired_slope, 1e-12);
+
+            // if move polygon 1 further away, slope does not attract to polygon 2 edge
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            let moveX = -1;
+            let moveY = 1;
+
+            let desired_vertices = stateVariables[
+                await resolvePathToNodeIdx("pg1")
+            ].stateValues.numericalVertices.map((vertex) => [
+                vertex[0] + moveX,
+                vertex[1] + moveY,
+            ]);
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg1"),
+                pointCoords: desired_vertices,
+                core,
+            });
+
+            // perturb vertex slightly
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg1"),
+                pointCoords: {
+                    0: [
+                        desired_vertices[0][0] + 0.01,
+                        desired_vertices[0][1] - 0.01,
+                    ],
+                },
+                core,
+            });
+
+            desired_slope = 2;
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            pg1 =
+                stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
+                    .numericalVertices;
+            actual_slope = (pg1[1][1] - pg1[0][1]) / (pg1[1][0] - pg1[0][0]);
+
+            expect(actual_slope).not.closeTo(desired_slope, 0.001);
+
+            // polygon 1 edge still attracts to vertical
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg1"),
+                pointCoords: {
+                    0: [-2.1, 5.1],
+                },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            pg1 =
+                stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
+                    .numericalVertices;
+
+            // edge should be vertical
+            expect(pg1[2][0]).closeTo(pg1[1][0], 1e-12);
+
+            // polygon 1 edge still attracts to horizontal
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg1"),
+                pointCoords: {
+                    0: [0.2, 7.2],
+                },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            pg1 =
+                stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
+                    .numericalVertices;
+
+            // edge should be horizontal
+            expect(pg1[2][1]).closeTo(pg1[1][1], 1e-12);
+
+            // move polygon 1 and rotate so vertex is very close to polygon 2 vertex to attract
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            moveX = 7;
+            moveY = -6.5;
+
+            desired_vertices = stateVariables[
+                await resolvePathToNodeIdx("pg1")
+            ].stateValues.numericalVertices.map((vertex) => [
+                vertex[0] + moveX,
+                vertex[1] + moveY,
+            ]);
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg1"),
+                pointCoords: desired_vertices,
+                core,
+            });
+
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg1"),
+                pointCoords: {
+                    0: [5.2, -0.8],
+                },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            pg1 =
+                stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
+                    .numericalVertices;
+
+            // point3 should be at polygon 2's vertex
+            expect(pg1[2][0]).closeTo(9, 1e-12);
+            expect(pg1[2][1]).closeTo(1, 1e-12);
+
+            // small change in rotation stops attraction
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg1"),
+                pointCoords: {
+                    0: [5.3, -0.8],
+                },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            pg1 =
+                stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
+                    .numericalVertices;
+
+            // point3 should be a small distance from polygon 2's vertex
+            expect(pg1[2][0]).not.closeTo(9, 0.01);
+            expect(pg1[2][1]).not.closeTo(1, 0.01);
+
+            // rotate and move polygon 1 to have vertical edge
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg1"),
+                pointCoords: {
+                    0: [4.9, -1.6],
+                },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            moveX = -7;
+            moveY = 0.5;
+
+            desired_vertices = stateVariables[
+                await resolvePathToNodeIdx("pg1")
+            ].stateValues.numericalVertices.map((vertex) => [
+                vertex[0] + moveX,
+                vertex[1] + moveY,
+            ]);
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg1"),
+                pointCoords: desired_vertices,
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            pg1 =
+                stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
+                    .numericalVertices;
+
+            // edge should be vertical
+            expect(pg1[2][0]).closeTo(pg1[1][0], 1e-12);
+
+            // move polygon 2 vertex so edge attracts to polygon 1 vertex
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg2"),
+                pointCoords: { 2: [-0.3, -6] },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            pg1 =
+                stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
+                    .numericalVertices;
+            let pg2 =
+                stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
+                    .numericalVertices;
+
+            // vertex 2 of pg1 should be along edge of vertices of 2 and 3 of pg2
+            let slope1 = (pg2[2][1] - pg2[1][1]) / (pg2[2][0] - pg2[1][0]);
+            let slope2 = (pg1[1][1] - pg2[1][1]) / (pg1[1][0] - pg2[1][0]);
+
+            expect(slope2).closeTo(slope1, 1e-12);
+
+            // vertices other than 3 of polygon 2 should be in original positions
+            expect(pg2[0]).eqls(vertices2[0]);
+            expect(pg2[1]).eqls(vertices2[1]);
+            expect(pg2[3]).eqls(vertices2[3]);
+
+            vertices2[2] = pg2[2];
+
+            // move polygon 2 vertex so edge almost attracts to polygon 1 vertex
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg2"),
+                pointCoords: { 0: [-10, 0.8] },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            pg2 =
+                stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
+                    .numericalVertices;
+
+            // vertex did not attract
+            expect(pg2[0]).eqls([-10, 0.8]);
+
+            expect(pg2[1]).eqls(vertices2[1]);
+            expect(pg2[2]).eqls(vertices2[2]);
+            expect(pg2[3]).eqls(vertices2[3]);
+
+            vertices2[0] = pg2[0];
+
+            // move polygon 2 vertex closer so edge does attract to polygon 1 vertex
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg2"),
+                pointCoords: { 0: [-10, 0.6] },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            pg1 =
+                stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
+                    .numericalVertices;
+            pg2 =
+                stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
+                    .numericalVertices;
+
+            // vertex 3 of pg1 should be along edge of vertices of 1 and 4 of pg2
+            slope1 = (pg2[3][1] - pg2[0][1]) / (pg2[3][0] - pg2[0][0]);
+            slope2 = (pg1[2][1] - pg2[0][1]) / (pg1[2][0] - pg2[0][0]);
+
+            expect(slope2).closeTo(slope1, 1e-12);
+
+            // vertices other than 1 of polygon 2 should be in original positions
+            expect(pg2[1]).eqls(vertices2[1]);
+            expect(pg2[2]).eqls(vertices2[2]);
+            expect(pg2[3]).eqls(vertices2[3]);
+
+            vertices2[0] = pg2[0];
+
+            // move polygon 2 vertex so almost attracts to polygon 1 edge
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg2"),
+                pointCoords: { 1: [1.7, -1] },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            pg2 =
+                stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
+                    .numericalVertices;
+
+            // vertex did not attract
+            expect(pg2[1]).eqls([1.7, -1]);
+
+            expect(pg2[0]).eqls(vertices2[0]);
+            expect(pg2[2]).eqls(vertices2[2]);
+            expect(pg2[3]).eqls(vertices2[3]);
+
+            vertices2[1] = pg2[1];
+
+            // move polygon 2 vertex closer so does attract to polygon 1 edge
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg2"),
+                pointCoords: { 1: [1.4, -1] },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            pg2 =
+                stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
+                    .numericalVertices;
+
+            // vertex did attract
+            expect(pg2[1][0]).closeTo(1, 1e-12);
+            expect(pg2[1][1]).closeTo(-1, 1e-12);
+
+            expect(pg2[0]).eqls(vertices2[0]);
+            expect(pg2[2]).eqls(vertices2[2]);
+            expect(pg2[3]).eqls(vertices2[3]);
+
+            vertices2[1] = pg2[1];
+
+            // move polygon 2 vertex close so attracts to polygon 1 vertex
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg2"),
+                pointCoords: { 3: [1.2, 1.8] },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            pg2 =
+                stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
+                    .numericalVertices;
+
+            // vertex did attract
+            expect(pg2[3][0]).closeTo(1, 1e-12);
+            expect(pg2[3][1]).closeTo(2, 1e-12);
+
+            expect(pg2[0]).eqls(vertices2[0]);
+            expect(pg2[1]).eqls(vertices2[1]);
+            expect(pg2[2]).eqls(vertices2[2]);
+
+            vertices2[3] = pg2[3];
+
+            // move polygon 2 vertex slightly away so no longer attracts to polygon 1 vertex
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg2"),
+                pointCoords: { 3: [1.7, 2.8] },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            pg2 =
+                stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
+                    .numericalVertices;
+
+            // vertex did not attract
+            expect(pg2[3]).eqls([1.7, 2.8]);
+
+            expect(pg2[0]).eqls(vertices2[0]);
+            expect(pg2[1]).eqls(vertices2[1]);
+            expect(pg2[2]).eqls(vertices2[2]);
+
+            vertices2[3] = pg2[3];
+
+            // move polygon 2 vertex so edge attracts to polygon 1 edge
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg2"),
+                pointCoords: { 0: [-6, -5.1] },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            pg1 =
+                stateVariables[await resolvePathToNodeIdx("pg1")].stateValues
+                    .numericalVertices;
+            pg2 =
+                stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
+                    .numericalVertices;
+
+            // vertex 1 and 4 of pg2 should be along edge of vertices of 1 and 3 of pg1
+            slope1 = (pg1[2][1] - pg1[0][1]) / (pg1[2][0] - pg1[0][0]);
+            slope2 = (pg2[0][1] - pg1[0][1]) / (pg2[0][0] - pg1[0][0]);
+            let slope3 = (pg2[3][1] - pg1[0][1]) / (pg2[3][0] - pg1[0][0]);
+
+            expect(slope2).closeTo(slope1, 1e-12);
+            expect(slope3).closeTo(slope1, 1e-12);
+
+            // vertex 4 moved
+            expect(pg2[3][0]).not.closeTo(vertices2[3][0], 0.01);
+            expect(pg2[3][1]).not.closeTo(vertices2[3][1], 0.01);
+
+            // other vertices did not move
+            expect(pg2[1]).eqls(vertices2[1]);
+            expect(pg2[2]).eqls(vertices2[2]);
+
+            vertices2[0] = pg2[0];
+            vertices2[3] = pg2[3];
+
+            // make sure don't move point along polygon 1 edge when attracting polygon 2 point to vertex
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg2"),
+                pointCoords: { 2: [1.2, -4.2] },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            pg2 =
+                stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
+                    .numericalVertices;
+
+            // vertex did attract
+            expect(pg2[2][0]).closeTo(1, 1e-12);
+            expect(pg2[2][1]).closeTo(-4, 1e-12);
+
+            // other vertices did not move
+            expect(pg2[0][0]).closeTo(vertices2[0][0], 1e-12);
+            expect(pg2[0][1]).closeTo(vertices2[0][1], 1e-12);
+            expect(pg2[1][0]).closeTo(vertices2[1][0], 1e-12);
+            expect(pg2[1][1]).closeTo(vertices2[1][1], 1e-12);
+            expect(pg2[3][0]).closeTo(vertices2[3][0], 1e-12);
+            expect(pg2[3][1]).closeTo(vertices2[3][1], 1e-12);
+
+            vertices2[2] = pg2[2];
+
+            // attract from other side of vertex
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg2"),
+                pointCoords: { 2: [0.8, -3.8] },
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            pg2 =
+                stateVariables[await resolvePathToNodeIdx("pg2")].stateValues
+                    .numericalVertices;
+
+            // vertices did not move
+            expect(pg2[0][0]).closeTo(vertices2[0][0], 1e-12);
+            expect(pg2[0][1]).closeTo(vertices2[0][1], 1e-12);
+            expect(pg2[1][0]).closeTo(vertices2[1][0], 1e-12);
+            expect(pg2[1][1]).closeTo(vertices2[1][1], 1e-12);
+            expect(pg2[2][0]).closeTo(vertices2[2][0], 1e-12);
+            expect(pg2[2][1]).closeTo(vertices2[2][1], 1e-12);
+            expect(pg2[3][0]).closeTo(vertices2[3][0], 1e-12);
+            expect(pg2[3][1]).closeTo(vertices2[3][1], 1e-12);
+        },
+    );
+
+    it(
+        "attract rigid polyline and preserveSimilarity polygon when moving vertices",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <graph name="g1">
             <stickyGroup name="sg">
                 <polyline name="pl" vertices=" (-2,5) (1,2) (4,5)" rigid rotationHandleVertices="2" />
@@ -1402,292 +1413,296 @@ describe("StickyGroup tag tests @group3", async () => {
         <p>$pg1.vertices</p>
         <p>$pg2.vertices</p>
     `,
-        });
+            });
 
-        // rotate polyline 1 to nearly match slope of nearby polygon edge
-        await movePolyline({
-            componentIdx: await resolvePathToNodeIdx("pl"),
-            pointCoords: { 1: [1.6, 2] },
-            core,
-        });
+            // rotate polyline 1 to nearly match slope of nearby polygon edge
+            await movePolyline({
+                componentIdx: await resolvePathToNodeIdx("pl"),
+                pointCoords: { 1: [1.6, 2] },
+                core,
+            });
 
-        let desired_slope = 2;
+            let desired_slope = 2;
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let pl =
-            stateVariables[await resolvePathToNodeIdx("pl")].stateValues
-                .numericalVertices;
-        let actual_slope = (pl[1][1] - pl[2][1]) / (pl[1][0] - pl[2][0]);
+            let pl =
+                stateVariables[await resolvePathToNodeIdx("pl")].stateValues
+                    .numericalVertices;
+            let actual_slope = (pl[1][1] - pl[2][1]) / (pl[1][0] - pl[2][0]);
 
-        expect(actual_slope).closeTo(desired_slope, 1e-12);
+            expect(actual_slope).closeTo(desired_slope, 1e-12);
 
-        // if move polyline further away, slope does not attract to polygon edge
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // if move polyline further away, slope does not attract to polygon edge
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        let moveX = -1;
-        let moveY = 1;
+            let moveX = -1;
+            let moveY = 1;
 
-        let desired_vertices = stateVariables[
-            await resolvePathToNodeIdx("pl")
-        ].stateValues.numericalVertices.map((vertex) => [
-            vertex[0] + moveX,
-            vertex[1] + moveY,
-        ]);
-        await movePolyline({
-            componentIdx: await resolvePathToNodeIdx("pl"),
-            pointCoords: desired_vertices,
-            core,
-        });
+            let desired_vertices = stateVariables[
+                await resolvePathToNodeIdx("pl")
+            ].stateValues.numericalVertices.map((vertex) => [
+                vertex[0] + moveX,
+                vertex[1] + moveY,
+            ]);
+            await movePolyline({
+                componentIdx: await resolvePathToNodeIdx("pl"),
+                pointCoords: desired_vertices,
+                core,
+            });
 
-        // perturb vertex slightly
-        await movePolyline({
-            componentIdx: await resolvePathToNodeIdx("pl"),
-            pointCoords: {
-                1: [
-                    desired_vertices[1][0] + 0.01,
-                    desired_vertices[1][1] - 0.01,
-                ],
-            },
-            core,
-        });
+            // perturb vertex slightly
+            await movePolyline({
+                componentIdx: await resolvePathToNodeIdx("pl"),
+                pointCoords: {
+                    1: [
+                        desired_vertices[1][0] + 0.01,
+                        desired_vertices[1][1] - 0.01,
+                    ],
+                },
+                core,
+            });
 
-        desired_slope = 2;
+            desired_slope = 2;
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        pl =
-            stateVariables[await resolvePathToNodeIdx("pl")].stateValues
-                .numericalVertices;
-        actual_slope = (pl[1][1] - pl[2][1]) / (pl[1][0] - pl[2][0]);
+            pl =
+                stateVariables[await resolvePathToNodeIdx("pl")].stateValues
+                    .numericalVertices;
+            actual_slope = (pl[1][1] - pl[2][1]) / (pl[1][0] - pl[2][0]);
 
-        expect(actual_slope).closeTo(desired_slope, 0.05);
-        expect(actual_slope).not.closeTo(desired_slope, 0.001);
+            expect(actual_slope).closeTo(desired_slope, 0.05);
+            expect(actual_slope).not.closeTo(desired_slope, 0.001);
 
-        // missing edge of polyline does not attract to slope of polygon edge
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // missing edge of polyline does not attract to slope of polygon edge
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        moveX = 3.5;
-        moveY = 0;
+            moveX = 3.5;
+            moveY = 0;
 
-        desired_vertices = stateVariables[
-            await resolvePathToNodeIdx("pl")
-        ].stateValues.numericalVertices.map((vertex) => [
-            vertex[0] + moveX,
-            vertex[1] + moveY,
-        ]);
-        await movePolyline({
-            componentIdx: await resolvePathToNodeIdx("pl"),
-            pointCoords: desired_vertices,
-            core,
-        });
+            desired_vertices = stateVariables[
+                await resolvePathToNodeIdx("pl")
+            ].stateValues.numericalVertices.map((vertex) => [
+                vertex[0] + moveX,
+                vertex[1] + moveY,
+            ]);
+            await movePolyline({
+                componentIdx: await resolvePathToNodeIdx("pl"),
+                pointCoords: desired_vertices,
+                core,
+            });
 
-        await movePolyline({
-            componentIdx: await resolvePathToNodeIdx("pl"),
-            pointCoords: {
-                1: [2.1, 5.71],
-            },
-            core,
-        });
+            await movePolyline({
+                componentIdx: await resolvePathToNodeIdx("pl"),
+                pointCoords: {
+                    1: [2.1, 5.71],
+                },
+                core,
+            });
 
-        desired_slope = 2;
+            desired_slope = 2;
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        pl =
-            stateVariables[await resolvePathToNodeIdx("pl")].stateValues
-                .numericalVertices;
-        actual_slope = (pl[0][1] - pl[2][1]) / (pl[0][0] - pl[2][0]);
+            pl =
+                stateVariables[await resolvePathToNodeIdx("pl")].stateValues
+                    .numericalVertices;
+            actual_slope = (pl[0][1] - pl[2][1]) / (pl[0][0] - pl[2][0]);
 
-        expect(actual_slope).closeTo(desired_slope, 0.05);
-        expect(actual_slope).not.closeTo(desired_slope, 0.001);
+            expect(actual_slope).closeTo(desired_slope, 0.05);
+            expect(actual_slope).not.closeTo(desired_slope, 0.001);
 
-        // missing edge of polyline does not attract to polygon vertex
-        await movePolyline({
-            componentIdx: await resolvePathToNodeIdx("pl"),
-            pointCoords: {
-                1: [2.1, 4.3],
-            },
-            core,
-        });
+            // missing edge of polyline does not attract to polygon vertex
+            await movePolyline({
+                componentIdx: await resolvePathToNodeIdx("pl"),
+                pointCoords: {
+                    1: [2.1, 4.3],
+                },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        moveX = -0.13;
-        moveY = 0;
+            moveX = -0.13;
+            moveY = 0;
 
-        desired_vertices = stateVariables[
-            await resolvePathToNodeIdx("pl")
-        ].stateValues.numericalVertices.map((vertex) => [
-            vertex[0] + moveX,
-            vertex[1] + moveY,
-        ]);
-        await movePolyline({
-            componentIdx: await resolvePathToNodeIdx("pl"),
-            pointCoords: desired_vertices,
-            core,
-        });
+            desired_vertices = stateVariables[
+                await resolvePathToNodeIdx("pl")
+            ].stateValues.numericalVertices.map((vertex) => [
+                vertex[0] + moveX,
+                vertex[1] + moveY,
+            ]);
+            await movePolyline({
+                componentIdx: await resolvePathToNodeIdx("pl"),
+                pointCoords: desired_vertices,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        pl =
-            stateVariables[await resolvePathToNodeIdx("pl")].stateValues
-                .numericalVertices;
+            pl =
+                stateVariables[await resolvePathToNodeIdx("pl")].stateValues
+                    .numericalVertices;
 
-        // expect point [5,4] of polygon 2 to be nearly but not quite colinear
-        // with the first and last vertex (so would have attracted if edge existed)
-        let slope1 = (4 - pl[0][1]) / (5 - pl[0][0]);
-        let slope2 = (4 - pl[2][1]) / (5 - pl[2][0]);
+            // expect point [5,4] of polygon 2 to be nearly but not quite colinear
+            // with the first and last vertex (so would have attracted if edge existed)
+            let slope1 = (4 - pl[0][1]) / (5 - pl[0][0]);
+            let slope2 = (4 - pl[2][1]) / (5 - pl[2][0]);
 
-        expect(slope1).closeTo(slope2, 0.1);
-        expect(slope1).not.closeTo(slope2, 0.001);
+            expect(slope1).closeTo(slope2, 0.1);
+            expect(slope1).not.closeTo(slope2, 0.001);
 
-        // rotate polyline to have vertical edge
-        await movePolyline({
-            componentIdx: await resolvePathToNodeIdx("pl"),
-            pointCoords: {
-                1: [2.3, 6.3],
-            },
-            core,
-        });
+            // rotate polyline to have vertical edge
+            await movePolyline({
+                componentIdx: await resolvePathToNodeIdx("pl"),
+                pointCoords: {
+                    1: [2.3, 6.3],
+                },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        pl =
-            stateVariables[await resolvePathToNodeIdx("pl")].stateValues
-                .numericalVertices;
+            pl =
+                stateVariables[await resolvePathToNodeIdx("pl")].stateValues
+                    .numericalVertices;
 
-        // edge should be vertical
-        expect(pl[2][0]).closeTo(pl[1][0], 1e-12);
+            // edge should be vertical
+            expect(pl[2][0]).closeTo(pl[1][0], 1e-12);
 
-        // polyline's missing edge does not snap to vertical
-        await movePolyline({
-            componentIdx: await resolvePathToNodeIdx("pl"),
-            pointCoords: {
-                1: [5.8, 4.8],
-            },
-            core,
-        });
+            // polyline's missing edge does not snap to vertical
+            await movePolyline({
+                componentIdx: await resolvePathToNodeIdx("pl"),
+                pointCoords: {
+                    1: [5.8, 4.8],
+                },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        pl =
-            stateVariables[await resolvePathToNodeIdx("pl")].stateValues
-                .numericalVertices;
+            pl =
+                stateVariables[await resolvePathToNodeIdx("pl")].stateValues
+                    .numericalVertices;
 
-        // edge should be vertical
-        expect(pl[2][0]).closeTo(pl[0][0], 0.1);
-        expect(pl[2][0]).not.closeTo(pl[0][0], 0.001);
+            // edge should be vertical
+            expect(pl[2][0]).closeTo(pl[0][0], 0.1);
+            expect(pl[2][0]).not.closeTo(pl[0][0], 0.001);
 
-        // move polygon vertex so edge attracts to polyline vertex
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg"),
-            pointCoords: { 0: [0, 2.4] },
-            core,
-        });
+            // move polygon vertex so edge attracts to polyline vertex
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg"),
+                pointCoords: { 0: [0, 2.4] },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        pl =
-            stateVariables[await resolvePathToNodeIdx("pl")].stateValues
-                .numericalVertices;
-        let pg =
-            stateVariables[await resolvePathToNodeIdx("pg")].stateValues
-                .numericalVertices;
+            pl =
+                stateVariables[await resolvePathToNodeIdx("pl")].stateValues
+                    .numericalVertices;
+            let pg =
+                stateVariables[await resolvePathToNodeIdx("pg")].stateValues
+                    .numericalVertices;
 
-        // vertex 2 of pg1 should be along edge of vertices of 2 and 3 of pg2
-        slope1 = (pg[1][1] - pg[0][1]) / (pg[1][0] - pg[0][0]);
-        slope2 = (pl[0][1] - pg[0][1]) / (pl[0][0] - pg[0][0]);
+            // vertex 2 of pg1 should be along edge of vertices of 2 and 3 of pg2
+            slope1 = (pg[1][1] - pg[0][1]) / (pg[1][0] - pg[0][0]);
+            slope2 = (pl[0][1] - pg[0][1]) / (pl[0][0] - pg[0][0]);
 
-        expect(slope2).closeTo(slope1, 1e-12);
+            expect(slope2).closeTo(slope1, 1e-12);
 
-        // vertex1 should be close to where moved it
-        expect(pg[0][0]).closeTo(0, 0.1);
-        expect(pg[0][1]).closeTo(2.4, 0.1);
+            // vertex1 should be close to where moved it
+            expect(pg[0][0]).closeTo(0, 0.1);
+            expect(pg[0][1]).closeTo(2.4, 0.1);
 
-        // move polygon vertex so edge almost attracts to polyline vertex
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg"),
-            pointCoords: { 0: [0, 2.2] },
-            core,
-        });
+            // move polygon vertex so edge almost attracts to polyline vertex
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg"),
+                pointCoords: { 0: [0, 2.2] },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        pg =
-            stateVariables[await resolvePathToNodeIdx("pg")].stateValues
-                .numericalVertices;
+            stateVariables = await core.returnAllStateVariables(false, true);
+            pg =
+                stateVariables[await resolvePathToNodeIdx("pg")].stateValues
+                    .numericalVertices;
 
-        // vertex did not attract
-        expect(pg[0][0]).closeTo(0, 1e-10);
-        expect(pg[0][1]).closeTo(2.2, 1e-10);
+            // vertex did not attract
+            expect(pg[0][0]).closeTo(0, 1e-10);
+            expect(pg[0][1]).closeTo(2.2, 1e-10);
 
-        // move polygon vertex so almost attracts to polyline edge
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg"),
-            pointCoords: { 0: [4.4, 3.1] },
-            core,
-        });
+            // move polygon vertex so almost attracts to polyline edge
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg"),
+                pointCoords: { 0: [4.4, 3.1] },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        pg =
-            stateVariables[await resolvePathToNodeIdx("pg")].stateValues
-                .numericalVertices;
+            stateVariables = await core.returnAllStateVariables(false, true);
+            pg =
+                stateVariables[await resolvePathToNodeIdx("pg")].stateValues
+                    .numericalVertices;
 
-        // vertex did not attract
-        expect(pg[0][0]).closeTo(4.4, 1e-10);
-        expect(pg[0][1]).closeTo(3.1, 1e-10);
+            // vertex did not attract
+            expect(pg[0][0]).closeTo(4.4, 1e-10);
+            expect(pg[0][1]).closeTo(3.1, 1e-10);
 
-        // move polygon vertex closer so does attract to polyline edge
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg"),
-            pointCoords: { 0: [4.4, 3.3] },
-            core,
-        });
+            // move polygon vertex closer so does attract to polyline edge
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg"),
+                pointCoords: { 0: [4.4, 3.3] },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        pl =
-            stateVariables[await resolvePathToNodeIdx("pl")].stateValues
-                .numericalVertices;
-        pg =
-            stateVariables[await resolvePathToNodeIdx("pg")].stateValues
-                .numericalVertices;
+            pl =
+                stateVariables[await resolvePathToNodeIdx("pl")].stateValues
+                    .numericalVertices;
+            pg =
+                stateVariables[await resolvePathToNodeIdx("pg")].stateValues
+                    .numericalVertices;
 
-        // vertex 1 of pg should be along edge of vertices of 1 and 2 of pg
-        slope1 = (pl[1][1] - pl[0][1]) / (pl[1][0] - pl[0][0]);
-        slope2 = (pg[0][1] - pl[0][1]) / (pg[0][0] - pl[0][0]);
+            // vertex 1 of pg should be along edge of vertices of 1 and 2 of pg
+            slope1 = (pl[1][1] - pl[0][1]) / (pl[1][0] - pl[0][0]);
+            slope2 = (pg[0][1] - pl[0][1]) / (pg[0][0] - pl[0][0]);
 
-        expect(slope2).closeTo(slope1, 1e-12);
+            expect(slope2).closeTo(slope1, 1e-12);
 
-        // move polygon vertex does not attract missing polyline edge
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg"),
-            pointCoords: { 0: [2.8, 5.2] },
-            core,
-        });
+            // move polygon vertex does not attract missing polyline edge
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg"),
+                pointCoords: { 0: [2.8, 5.2] },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        pl =
-            stateVariables[await resolvePathToNodeIdx("pl")].stateValues
-                .numericalVertices;
-        pg =
-            stateVariables[await resolvePathToNodeIdx("pg")].stateValues
-                .numericalVertices;
+            pl =
+                stateVariables[await resolvePathToNodeIdx("pl")].stateValues
+                    .numericalVertices;
+            pg =
+                stateVariables[await resolvePathToNodeIdx("pg")].stateValues
+                    .numericalVertices;
 
-        // vertex 1 of pg should close but not exactly along edge of vertices of 1 and 3 of pg
-        let invslope1 = (pl[2][0] - pl[0][0]) / (pl[2][1] - pl[0][1]);
-        let invslope2 = (pg[0][0] - pl[0][0]) / (pg[0][1] - pl[0][1]);
+            // vertex 1 of pg should close but not exactly along edge of vertices of 1 and 3 of pg
+            let invslope1 = (pl[2][0] - pl[0][0]) / (pl[2][1] - pl[0][1]);
+            let invslope2 = (pg[0][0] - pl[0][0]) / (pg[0][1] - pl[0][1]);
 
-        expect(invslope2).closeTo(invslope1, 0.1);
-        expect(invslope2).not.closeTo(invslope1, 0.001);
+            expect(invslope2).closeTo(invslope1, 0.1);
+            expect(invslope2).not.closeTo(invslope1, 0.001);
 
-        // vertex did not attract
-        expect(pg[0][0]).closeTo(2.8, 1e-10);
-        expect(pg[0][1]).closeTo(5.2, 1e-10);
-    });
+            // vertex did not attract
+            expect(pg[0][0]).closeTo(2.8, 1e-10);
+            expect(pg[0][1]).closeTo(5.2, 1e-10);
+        },
+    );
 
-    it("attract line segments", async () => {
+    it("attract line segments", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
         <graph name="g1">

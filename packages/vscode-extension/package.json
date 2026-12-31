@@ -78,8 +78,13 @@
             "output": [
                 "extension/build/preview-window/**/*"
             ],
+            "env": {
+                "VITE_DOENET_VIEWER": {
+                    "external": true
+                }
+            },
             "dependencies": [
-                "../doenetml:build"
+                "../doenetml-legacy:build"
             ]
         },
         "build:doenetml-worker": {

@@ -26,7 +26,7 @@
  * components of the type of the entries' property.
  */
 import type { ComponentInfoObjects } from "./componentInfoObjects";
-import { publicCaseInsensitiveAliasSubstitutions } from "../StateVariableNameResolver";
+import { publicAliasSubstitutions } from "../StateVariableNameResolver";
 import { VALUE_ENTRY_PREFIX } from "./mathVectorMatrixStateVariables";
 
 type PathPart = { name: string; index: any[]; [key: string]: any };
@@ -99,7 +99,7 @@ function entryPropertyOf(
     if (!entryClass || !name) {
         return undefined;
     }
-    const [property] = publicCaseInsensitiveAliasSubstitutions({
+    const [property] = publicAliasSubstitutions({
         stateVariables: [name],
         componentClass: entryClass,
         componentInfoObjects,
@@ -121,7 +121,9 @@ function entryPropertyOf(
  * The entry property that `part`, a property of the entries with one index
  * (`xs[2]`), reads: for an array property with the index written as a
  * number, the entry of that array as an entry of the entries' type names it
- * (`x2`), when the list provides it; for a property that is not an array
+ * (`x2`), when the list provides it, and, for an array of more than one
+ * dimension, what its indices name (`matrix[1]` a row, `row1`;
+ * `matrix[1][2]` an entry, `matrixEntry1_2`); for a property that is not an array
  * (`coords[1]`), the property, ignoring the index. `undefined` otherwise.
  *
  * For that last case, the caller makes the index name nothing, as it does
@@ -161,21 +163,41 @@ function indexedEntryProperty(
     if (!Number.isInteger(index) || index < 1) {
         return undefined;
     }
-    const entryClass =
-        componentInfoObjects.allComponentClasses[
-            listClass.listEntryComponentType
-        ];
-    if (!entryClass) {
+    const array = entryArrayOf(listClass, part.name, componentInfoObjects);
+    if (!array) {
         return undefined;
     }
-    const [arrayName] = publicCaseInsensitiveAliasSubstitutions({
-        stateVariables: [part.name],
-        componentClass: entryClass,
-        componentInfoObjects,
-    });
-    const prefixes =
-        componentInfoObjects.stateVariableInfo[listClass.listEntryComponentType]
-            ?.arrayEntryPrefixes ?? {};
+    const { entryClass, arrayName, arrayVariable, numDimensions, prefixes } =
+        array;
+    // An array of more than one dimension (a `<math>`'s `matrix`): its
+    // entry named by the indices, as for a component of the entries' type
+    // (`arrayVarNameFromPropIndex`): one index names a row (`row1`), two an
+    // entry (`matrixEntry1_2`), Doenet/DoenetML#2699 item 5. The caller
+    // gives as many indices as the array has dimensions.
+    if (numDimensions > 1) {
+        const indices = part.index.map((piece: any) =>
+            Array.isArray(piece?.value) &&
+            piece.value.length === 1 &&
+            typeof piece.value[0] === "string"
+                ? Number(piece.value[0])
+                : NaN,
+        );
+        const fromIndex =
+            arrayDefinitionsOf(entryClass)[arrayVariable!]
+                ?.arrayVarNameFromPropIndex;
+        if (
+            !fromIndex ||
+            !indices.every(
+                (index: number) => Number.isInteger(index) && index >= 1,
+            )
+        ) {
+            return undefined;
+        }
+        const name = fromIndex(indices, arrayName);
+        return typeof name === "string"
+            ? entryPropertyOf(listClass, name, componentInfoObjects)
+            : undefined;
+    }
     const prefix = Object.keys(prefixes).find(
         (prefix) =>
             prefixes[prefix].arrayVariableName === arrayName &&
@@ -190,6 +212,66 @@ function indexedEntryProperty(
         `${prefix}${index}`,
         componentInfoObjects,
     );
+}
+
+const arrayDefinitionsByClass = new WeakMap<any, Record<string, any>>();
+
+/**
+ * The state variable definitions of the class `componentClass`, made once,
+ * for what each array names by an index (`arrayVarNameFromPropIndex`).
+ */
+function arrayDefinitionsOf(componentClass: any): Record<string, any> {
+    let definitions = arrayDefinitionsByClass.get(componentClass);
+    if (!definitions) {
+        definitions = componentClass.returnNormalizedStateVariableDefinitions();
+        arrayDefinitionsByClass.set(componentClass, definitions!);
+    }
+    return definitions!;
+}
+
+/**
+ * The array behind the property `name` of an entry of a list of class
+ * `listClass`: the entries' class, the state variable `name` stands for
+ * (`arrayName`), the array it is or names an entry of (`arrayVariable`,
+ * `undefined` for a property that is not an array), and how many dimensions
+ * that array has (at least 1). `undefined` if the list has no entry class.
+ */
+function entryArrayOf(
+    listClass: any,
+    name: string,
+    componentInfoObjects: ComponentInfoObjects,
+) {
+    const entryClass =
+        componentInfoObjects.allComponentClasses[
+            listClass.listEntryComponentType
+        ];
+    if (!entryClass) {
+        return undefined;
+    }
+    const [arrayName] = publicAliasSubstitutions({
+        stateVariables: [name],
+        componentClass: entryClass,
+        componentInfoObjects,
+    });
+    const info =
+        componentInfoObjects.stateVariableInfo[
+            listClass.listEntryComponentType
+        ];
+    const prefixes = info?.arrayEntryPrefixes ?? {};
+    const arrayVariable: string | undefined = info?.stateVariableDescriptions[
+        arrayName
+    ]?.isArray
+        ? arrayName
+        : prefixes[arrayName]?.arrayVariableName;
+    const numDimensions =
+        arrayVariable === undefined
+            ? 1
+            : Math.max(
+                  1,
+                  info.stateVariableDescriptions[arrayVariable]
+                      ?.numDimensions ?? 1,
+              );
+    return { entryClass, arrayName, arrayVariable, numDimensions, prefixes };
 }
 
 const attributeDefaultsByClass = new WeakMap<any, Record<string, unknown>>();
@@ -273,7 +355,7 @@ export function listEntryPropertyPath({
     }
 
     // A second index (`$l[2][3]`) reads what an index reads of the entry
-    // (D27, "Values with entries"): an entry of the value of a math entry,
+    // (NAMES-1.3): an entry of the value of a math entry,
     // as `$m[3]` reads of a `<math>`, and a coordinate of a point entry, as
     // `$P[3]` reads of a `<point>`, also of a list that a repeat of points
     // became (`$r[2][1]`). Further indices index on in the value of a math
@@ -331,7 +413,7 @@ export function listEntryPropertyPath({
         }
         // An entry whose value has no entries (a number, a text) names
         // nothing at a second index, and is reported as `$n[1]` is, and as
-        // `$l[2][1]` of a `<mathList>` holding a scalar is (D27, NAME-2,
+        // `$l[2][1]` of a `<mathList>` holding a scalar is (NAMES-1.3,
         // #2478): the list's array of values is given an index too many
         // (`arrayEntryNamesFromPropIndex`). It used to be resolved as it
         // is, which named nothing silently.
@@ -363,7 +445,7 @@ export function listEntryPropertyPath({
             componentInfoObjects,
         );
         // An index into the entry's value is an index into the entry, as
-        // `$m.value[2]` is `$m[2]` (D27): `$l[1].value[2]` of a list of maths
+        // `$m.value[2]` is `$m[2]` (NAMES-1.3): `$l[1].value[2]` of a list of maths
         // or points is `$l[1][2]`, and `$l[1].value[2][1]` is `$l[1][2][1]`.
         // Where an index selects nothing in an entry (a list of numbers),
         // the value is not an array, and the index is reported as on one
@@ -415,10 +497,28 @@ export function listEntryPropertyPath({
                     componentInfoObjects,
                 );
             }
-            // An index into a property that is not an array names nothing,
-            // and is reported as `$P.coords[1]` is: the entry's array for
-            // the property is given an index too many
-            // (`arrayEntryNamesFromPropIndex`).
+            // An index into a property whose value has entries (a math or
+            // a list) selects the entries of that value, as `$P.coords[1]`
+            // does (NAMES-1.3): it is not a property of the entries, but a step
+            // read on the value `$l[2].coords` gives
+            // (`indexAfterPropertySplit`, `utils/propertyChain.js`).
+            if (
+                !isArrayProperty(listClass, property, componentInfoObjects) &&
+                typeHasEntries(
+                    listEntryPropertyType(
+                        listClass,
+                        property,
+                        componentInfoObjects,
+                    ),
+                    componentInfoObjects,
+                )
+            ) {
+                return undefined;
+            }
+            // An index into a property that is not an array, and whose value
+            // has no entries, names nothing, and is reported as
+            // `$n.value[1]` is: the entry's array for the property is given
+            // an index too many (`arrayEntryNamesFromPropIndex`).
             if (!isArrayProperty(listClass, property, componentInfoObjects)) {
                 return {
                     path: [
@@ -438,13 +538,18 @@ export function listEntryPropertyPath({
             }
         }
         // The first index names the entry of the property's array (`x1`
-        // for `xs[1]`); further indices are left on the path, an index too
-        // many for the entry's array (`arrayEntryNamesFromPropIndex`), so
-        // `$l[2].xs[1][1]` names nothing and is reported as `$P.xs[1][1]`
-        // is (D27, NAME-2, #2478), where it was resolved as it is.
+        // for `xs[1]`), or as many as the array has dimensions (`row1` for
+        // `matrix[1]`, `matrixEntry1_2` for `matrix[1][2]`); further indices
+        // are left on the path, an index too many for the entry's array
+        // (`arrayEntryNamesFromPropIndex`), so `$l[2].xs[1][1]` names
+        // nothing and is reported as `$P.xs[1][1]` is (NAMES-1.3, #2478),
+        // where it was resolved as it is.
+        const numRead =
+            entryArrayOf(listClass, second.name, componentInfoObjects)
+                ?.numDimensions ?? 1;
         const entryProperty = indexedEntryProperty(
             listClass,
-            { ...second, index: second.index.slice(0, 1) },
+            { ...second, index: second.index.slice(0, numRead) },
             componentInfoObjects,
         );
         if (entryProperty === undefined) {
@@ -459,7 +564,7 @@ export function listEntryPropertyPath({
                         entryProperty,
                         componentInfoObjects,
                     ),
-                    index: [...first.index, ...second.index.slice(1)],
+                    index: [...first.index, ...second.index.slice(numRead)],
                 },
             ],
             entryProperty,
@@ -468,7 +573,7 @@ export function listEntryPropertyPath({
     }
 
     // An index into the list's value is an index into the list, as
-    // `$m.value[2]` is `$m[2]` (D27): `$l.value[2]` is entry 2, and
+    // `$m.value[2]` is `$m[2]` (NAMES-1.3): `$l.value[2]` is entry 2, and
     // `$l.value[2].x` is `$l[2].x`.
     if (
         unresolvedPath.length <= 2 &&
@@ -650,6 +755,29 @@ function isArrayProperty(
                 listClass.listEntryComponentType
             ]?.stateVariableDescriptions[property] as any
         )?.isArray,
+    );
+}
+
+/**
+ * Whether a value made as a component of type `componentType` has entries an
+ * index selects (NAMES-1.3, by NAMES-1.3's rule for that value): a `<math>` or a type
+ * that is one (entry i of a tuple or vector, row i of a matrix), or a list
+ * (entry i of the list). Decided by the type, never the value (TYPES-2.3).
+ */
+export function typeHasEntries(
+    componentType: string | undefined,
+    componentInfoObjects: ComponentInfoObjects,
+): boolean {
+    if (typeof componentType !== "string") {
+        return false;
+    }
+    return (
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: componentType,
+            baseComponentType: "math",
+        }) ||
+        (componentInfoObjects.allComponentClasses[componentType] as any)
+            ?.listEntryComponentType !== undefined
     );
 }
 

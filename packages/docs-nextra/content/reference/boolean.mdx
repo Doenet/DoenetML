@@ -10,6 +10,55 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<boolean>{:dn}` is a [Logic](../concepts/essentialConcepts#component-types) 
 component that renders the boolean value of `true` or `false` of the enclosed expression.
 
+A number is not true or false. A number where a boolean is wanted, such as
+`<boolean>$n</boolean>{:dn}`, `<boolean>1</boolean>{:dn}` or `hide="$n"`, is read
+as a blank, with a warning, so each of these is `false`. Write `true` or `false`, or a comparison such as
+`<boolean>$n != 0</boolean>{:dn}`. Nor is a boolean a number: to count one as
+1 or 0, write [`<number convertBoolean>$b</number>{:dn}`](number.mdx).
+Comparing a boolean with a number (`<boolean>$b = 1</boolean>{:dn}`) or a
+number with `true` or `false` (`<boolean>$n = true</boolean>{:dn}`) compares a
+blank too, and is `false`.
+
+A `<boolean>{:dn}` is always `true` or `false`, never a blank. A blank
+operand (`＿`: an input left empty, a response not yet submitted, a reference
+that names nothing for now, or a value computed from one) is not true:
+
+- a blank equals nothing, so `＿ = 1` is `false` and `＿ != 1` is `true`
+  (`!=` is `not =`), and so is `＿ != ＿`;
+- a blank is in no set, so `＿ ∈ A` is `false` and `＿ ∉ A` is `true`; each
+  negated relation (`!=`, `∉`, `⊄`, `⊅`) is the negation of its relation;
+- `<`, `>`, `<=` and `>=` with a blank operand are `false`: `＿ < 2` and
+  `＿ >= 2` are both `false`;
+- `not ＿` is `true`, `＿ and true` is `false`, and `＿ or true` is `true`.
+
+So `not ($x = 1)` and `$x != 1` are both `true` while `$x` is blank. An
+`<answer>{:dn}` with nothing entered (every response blank or an empty text)
+earns no credit, unless `matchBlanks` is set, so `<when>$x != 1</when>{:dn}`
+doesn't credit an empty response; its awards of `credit="0"` still give their
+feedback. Otherwise an award credits exactly when its condition is `true`, the
+value the same condition shows in a `<boolean>{:dn}`: with two inputs, one
+of them empty, `<when>$x = 1 or $y = 1</when>{:dn}` credits `x` = 1, and a
+response holding a blank part, such as `(1, ＿)`, is credited by
+`<when>$x != 1</when>{:dn}` and by no `=`.
+
+An empty text, such as an empty `<textInput/>{:dn}` or `<text/>{:dn}`, is the
+empty string, not a blank: it equals itself, so `$ti = <text/>{:dn}` is `true`
+while the text input `ti` is empty. To ask whether something is
+blank, use [`<isBlank>{:dn}`](isBlank), or `isblank()` in a
+`<boolean>{:dn}`'s text: `<boolean>isblank($x) or $x = 1</boolean>{:dn}`.
+
+A number with no value, `NaN` (such as `<number>0/0</number>{:dn}`), isn't a
+blank, but it also equals nothing, not even another `NaN` or itself: `$n = $n`
+is `false` and `$n != $n` is `true` when `n` is `NaN`, and an answer comparing a
+`NaN` response with a `NaN` earns no credit.
+
+A set written with braces is compared as a set: order and repeated elements
+don't matter, so `{1, 2, 2} = {2, 1}` is `true` (with `symbolicEquality`, each
+element counts as often as it is written, so it is `false`). A single value
+never equals a set, even a set of one: `x = {x}` is `false` and `x != {x}` is
+`true`. Parentheses and square brackets around a single value just group it,
+so `(x) = x` is `true` and `(x) = {x}` is `false`.
+
 <AttrPropDisplay name='boolean'/>
 
 
@@ -24,10 +73,51 @@ component that renders the boolean value of `true` or `false` of the enclosed ex
   <p><mathInput name="input" prefill="3"><label><m>1 + 1 = </m></label></mathInput></p>
 ```
 
+```yaml expect
+expect:
+    shows: "The following equation is false. [3]"
+steps:
+    - do: typeMath
+      name: input
+      value: "2"
+      expect:
+          shows: "The following equation is true. [2]"
+```
+
 
 
 A `<boolean>{:dn}` component is used to render whether an 
 equation is `true` or `false` for a user-supplied response
+
+
+
+---
+
+### Example: a blank operand
+
+
+```doenet-editor-horiz
+<p><mathInput name="mi"><label>Enter a number</label></mathInput></p>
+<p>Equals 1: <boolean>$mi = 1</boolean></p>
+<p>Not equal to 1: <boolean>$mi != 1</boolean></p>
+<p>Not (equals 1): <boolean>not ($mi = 1)</boolean></p>
+<p>Blank: <boolean>isblank($mi)</boolean></p>
+```
+
+```yaml expect
+expect:
+    shows: "[] Equals 1: false Not equal to 1: true Not (equals 1): true Blank: true"
+steps:
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect:
+          shows: "[1] Equals 1: true Not equal to 1: false Not (equals 1): false Blank: false"
+```
+
+While the input is empty, its value is a blank, which equals nothing. So
+`$mi = 1` is `false`, and `$mi != 1` and `not ($mi = 1)` are both `true`.
+`isblank()` tells whether the input is still empty.
 
 
 
@@ -45,6 +135,17 @@ equation is `true` or `false` for a user-supplied response
 
   <p>The following statement is <alert><boolean>$line1.slope >= 1</boolean></alert>.</p>
   <p><em>The slope of the line is greater than or equal to <m>1</m>.</em></p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point, point, line] The following statement is true. The slope of the line is greater than or equal to 1."
+steps:
+    - do: drag
+      name: p2
+      to: [4, 0]
+      expect:
+          shows: "[graph: point, point, line] The following statement is false. The slope of the line is greater than or equal to 1."
 ```
 
 
@@ -91,6 +192,22 @@ the line to affect the `<boolean>{:dn}`.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] Is it less than 100? false Is it greater than 20? false How about divisible by 3? false ＿ could be the number... false !"
+steps:
+    - do: typeMath
+      name: userNumber
+      value: "51"
+      expect:
+          shows: "[51] Is it less than 100? true Is it greater than 20? true How about divisible by 3? true 51 could be the number... true !"
+    - do: typeMath
+      name: userNumber
+      value: "50"
+      expect:
+          shows: "[50] Is it less than 100? true Is it greater than 20? true How about divisible by 3? false 50 could be the number... false !"
+```
+
 
 
 Multiple named `<boolean>{:dn}` components can be combined to create 
@@ -108,6 +225,22 @@ more complex boolean expressions.
   <boolean symbolicEquality>$mi = x^2 + 2x + 1</boolean>
 ```
 
+```yaml expect
+expect:
+    shows: "[] false"
+steps:
+    - do: typeMath
+      name: mi
+      value: "x^2+2x+1"
+      expect:
+          shows: "[x^2 + 2 x + 1] true"
+    - do: typeMath
+      name: mi
+      value: "(x+1)^2"
+      expect:
+          shows: "[(x + 1)^2] false"
+```
+
 
 
 Comparing two values with the `symbolicEquality` attribute demands exact syntactical equality.
@@ -122,6 +255,22 @@ Comparing two values with the `symbolicEquality` attribute demands exact syntact
 ```doenet-example
 <p><mathInput name="mi"><label>Enter <m>x^2 + 2x + 1</m> in factored form</label></mathInput></p>
   <boolean expandOnCompare symbolicEquality>$mi = x^2 + 2x + 1</boolean>
+```
+
+```yaml expect
+expect:
+    shows: "[] false"
+steps:
+    - do: typeMath
+      name: mi
+      value: "(x+1)^2"
+      expect:
+          shows: "[(x + 1)^2] true"
+    - do: typeMath
+      name: mi
+      value: "(x+1)(x+2)"
+      expect:
+          shows: "[(x + 1) (x + 2)] false"
 ```
 
 
@@ -141,6 +290,22 @@ allows expressions that are equivalent after expanding to evaluate to `true`.
   <boolean simplifyOnCompare symbolicEquality>$mi = x^2 + 2x + 1</boolean>
 ```
 
+```yaml expect
+expect:
+    shows: "[] false"
+steps:
+    - do: typeMath
+      name: mi
+      value: "x^2+x+x+1"
+      expect:
+          shows: "[x^2 + x + x + 1] true"
+    - do: typeMath
+      name: mi
+      value: "(x+1)^2"
+      expect:
+          shows: "[(x + 1)^2] false"
+```
+
 
 
 Comparing two values with the `simplifyOnCompare` and `symbolicEquality` attributes 
@@ -154,24 +319,46 @@ allows expressions that are equivalent after simplifying to evaluate to `true`.
 
 
 ```doenet-editor-horiz
-<p><mathInput name="mi"><label>Enter <m>1,2,3,4,5</m> in that exact order</label></mathInput></p>
+<p><mathInput name="mi" list><label>Enter <m>1,2,3,4,5</m> in that exact order</label></mathInput></p>
 
 <p><boolean>
-  $mi = <mathList>1 2 3 4 5</mathList>
+  $mi = <list>1 2 3 4 5</list>
 </boolean></p>
 
-<p><mathInput name="mi2"><label>Enter <m>1,2,3,4,5</m> in mixed-up order</label></mathInput></p>
+<p><mathInput name="mi2" list><label>Enter <m>1,2,3,4,5</m> in mixed-up order</label></mathInput></p>
 
 <p><boolean unorderedCompare>
-  $mi2 = <mathList>1 2 3 4 5</mathList>
+  $mi2 = <list>1 2 3 4 5</list>
 </boolean></p>
+```
+
+```yaml expect
+expect:
+    shows: "[] false [] false"
+steps:
+    - do: typeMath
+      name: mi
+      value: "1,2,3,4,5"
+      expect:
+          shows: "[1, 2, 3, 4, 5] true [] false"
+    - do: typeMath
+      name: mi2
+      value: "5,3,1,2,4"
+      expect:
+          shows: "[1, 2, 3, 4, 5] true [5, 3, 1, 2, 4] true"
+    - do: typeMath
+      name: mi
+      value: "5,3,1,2,4"
+      expect:
+          shows: "[5, 3, 1, 2, 4] false [5, 3, 1, 2, 4] true"
 ```
 
 
 
 When multiple values are compared within a single `<boolean>{:dn}` tag, 
 the default behavior is to match the order of the sequenced values. 
-If order is irrelevant, use the `unorderedCompare` attribute.
+If order is irrelevant, use the `unorderedCompare` attribute. Each `<mathInput>{:dn}` here has `list`, so it takes the
+numbers typed, separated by commas, as a list.
 
 
 
@@ -194,6 +381,37 @@ If order is irrelevant, use the `unorderedCompare` attribute.
 <p>Now, observe what happens when you switch the order</p>
 ```
 
+```yaml expect
+expect:
+    shows: "Enter 1,2,3 in that exact order: [], [], [] false Now, observe what happens when you switch the order"
+steps:
+    - do: typeMath
+      name: mi1
+      value: "1"
+      expect:
+          shows: "Enter 1,2,3 in that exact order: [1], [], [] false Now, observe what happens when you switch the order"
+    - do: typeMath
+      name: mi2
+      value: "2"
+      expect:
+          shows: "Enter 1,2,3 in that exact order: [1], [2], [] false Now, observe what happens when you switch the order"
+    - do: typeMath
+      name: mi3
+      value: "3"
+      expect:
+          shows: "Enter 1,2,3 in that exact order: [1], [2], [3] true Now, observe what happens when you switch the order"
+    - do: typeMath
+      name: mi1
+      value: "2"
+      expect:
+          shows: "Enter 1,2,3 in that exact order: [2], [2], [3] false Now, observe what happens when you switch the order"
+    - do: typeMath
+      name: mi2
+      value: "1"
+      expect:
+          shows: "Enter 1,2,3 in that exact order: [2], [1], [3] false Now, observe what happens when you switch the order"
+```
+
 
 
 When multiple responses are evaluated by comparison with a 
@@ -209,18 +427,50 @@ blanks will allow the `<boolean>{:dn}` to evaluate to `true`.
 
 
 ```doenet-example
-<p><mathInput name="mi1"><label>Enter a number within <m>1\%</m> of <m>100</m></label></mathInput></p>
+<p><mathInput name="mi1"><label>Enter a number that differs from <m>100</m> by at most <m>1\%</m> of the larger of the two</label></mathInput></p>
   <boolean allowedErrorInNumbers="0.01">$mi1 = 100</boolean>
 
-<p><mathInput name="mi2"><label>Enter a number within <m>10\%</m> of <m>100</m></label></mathInput></p>
+<p><mathInput name="mi2"><label>Enter a number that differs from <m>100</m> by at most <m>10\%</m> of the larger of the two</label></mathInput></p>
   <boolean allowedErrorInNumbers="0.1">$mi2 = 100</boolean>
+```
+
+```yaml expect
+expect:
+    shows: "[] false [] false"
+steps:
+    - do: typeMath
+      name: mi1
+      value: "100.5"
+      expect:
+          shows: "[100.5] true [] false"
+    - do: typeMath
+      name: mi1
+      value: "102"
+      expect:
+          shows: "[102] false [] false"
+    - do: typeMath
+      name: mi1
+      value: "99.005"
+      expect:
+          shows: "[99.005] true [] false"
+    - do: typeMath
+      name: mi1
+      value: "98.99"
+      expect:
+          shows: "[98.99] false [] false"
+    - do: typeMath
+      name: mi2
+      value: "105"
+      expect:
+          shows: "[98.99] false [105] true"
 ```
 
 
 
 The `allowedErrorInNumbers` attribute may be used to specify the 
 acceptable error of an approximate response when comparing numerical values. 
-By default, the error is specified as a fractional value.
+By default, the error is specified as a fraction of the larger of the two numbers,
+so the order they are compared in doesn't matter.
 
 ---
 
@@ -239,8 +489,29 @@ By default, the error is specified as a fractional value.
   </boolean>
 ```
 
+```yaml expect
+expect:
+    shows: "[] false [] false"
+steps:
+    - do: typeMath
+      name: mi1
+      value: "100.5"
+      expect:
+          shows: "[100.5] true [] false"
+    - do: typeMath
+      name: mi1
+      value: "101.5"
+      expect:
+          shows: "[101.5] false [] false"
+    - do: typeMath
+      name: mi2
+      value: "95"
+      expect:
+          shows: "[101.5] false [95] true"
+```
+
 To specify an allowed error with a specific numerical 
-value (rather than as a fraction of the correct response), use 
+value (rather than as a fraction of the larger number), use 
 the `allowedErrorIsAbsolute` attribute in combination 
 with the `allowedErrorInNumbers` attribute.
 
@@ -257,6 +528,27 @@ with the `allowedErrorInNumbers` attribute.
   <boolean caseInsensitiveMatch>tTkLp = $ti2</boolean>
 ```
 
+```yaml expect
+expect:
+    shows: "[] false [] false"
+steps:
+    - do: typeText
+      name: ti1
+      value: tTkLp
+      expect:
+          shows: "[tTkLp] true [] false"
+    - do: typeText
+      name: ti1
+      value: ttklp
+      expect:
+          shows: "[ttklp] false [] false"
+    - do: typeText
+      name: ti2
+      value: TTKLP
+      expect:
+          shows: "[ttklp] false [TTKLP] true"
+```
+
 
 
 Use the `caseInsensitiveMatch` attribute if capitalization is not relevant for comparison.
@@ -270,10 +562,17 @@ Use the `caseInsensitiveMatch` attribute if capitalization is not relevant for c
 
 ```doenet-editor-horiz
 <p>Compare two expressions with blanks</p>
-<p><mathInput name="mi" prefill="/x"><label>Expression with a blank</label></mathInput> = <math>/x</math></p>
+<p><mathInput name="mi" prefill="()/x"><label>Expression with a blank</label></mathInput> = <math>()/x</math></p>
 
-<p><boolean matchBlanks>$mi = /x</boolean></p>
-<p><boolean>$mi = /x</boolean></p>
+<p name="withMatchBlanks"><boolean matchBlanks>$mi = ()/x</boolean></p>
+<p name="withoutMatchBlanks"><boolean>$mi = ()/x</boolean></p>
+```
+
+```yaml expect
+expect:
+    showsOf:
+        - { name: withMatchBlanks, shows: "true" }
+        - { name: withoutMatchBlanks, shows: "false" }
 ```
 
 
@@ -293,6 +592,17 @@ Use the `matchBlanks` attribute to accurately compare two expressions containing
 <p><c>value</c> = $bool.value</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] false value = false"
+steps:
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect:
+          shows: "[1] true value = true"
+```
+
 
 
 The `value` property of a named `<boolean>{:dn}` returns its value of `true` or `false`.
@@ -308,6 +618,17 @@ The `value` property of a named `<boolean>{:dn}` returns its value of `true` or 
 <p><mathInput name="mi"><label>Enter "1" for true, not "1" for false</label></mathInput></p>
 <p><boolean name="bool">1 = $mi</boolean></p>
 <p><c>text</c> = $bool.text</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] false text = false"
+steps:
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect:
+          shows: "[1] true text = true"
 ```
 
 
@@ -337,6 +658,11 @@ The `value` property does not change: `true` and `false` are DoenetML syntax, so
 <p><c>matchByExactPositions</c> = $bool.matchByExactPositions</p>
 ```
 
+```yaml expect
+expect:
+    shows: "x^{2} + 2 x + 1 = (x + 1) (x + 1) true symbolicEquality = true expandOnCompare = true simplifyOnCompare = none unorderedCompare = false matchByExactPositions = false"
+```
+
 
 
 The above listed attributes of a `<boolean>{:dn}` are also available as properties.
@@ -358,6 +684,11 @@ The above listed attributes of a `<boolean>{:dn}` are also available as properti
 <p><c>allowedErrorIsAbsolute</c> = $bool.allowedErrorIsAbsolute</p>
 <p><c>caseInsensitiveMatch</c> = $bool.caseInsensitiveMatch</p>
 <p><c>matchBlanks</c> = $bool.matchBlanks</p>
+```
+
+```yaml expect
+expect:
+    shows: '100 \approx 99.5 true allowedErrorInNumbers = 1 allowedErrorIsAbsolute = true caseInsensitiveMatch = false matchBlanks = false'
 ```
 
 

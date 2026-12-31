@@ -344,38 +344,50 @@ describe("Matrix tag tests @group3", async () => {
         }
     }
 
-    it("no arguments, 0x0 matrix", async () => {
+    it("no arguments, 0x0 matrix", { tags: ["internal"] }, async () => {
         let matrixML = `
     <p>A: <matrix name="A" /></p>`;
 
         await test_matrix({ matrixML, initialValues: [] });
     });
 
-    it("specify numRows, get 1 column, 2x1 matrix of 0s", async () => {
-        let matrixML = `
+    it(
+        "specify numRows, get 1 column, 2x1 matrix of 0s",
+        { tags: ["internal"] },
+        async () => {
+            let matrixML = `
     <p>A: <matrix name="A" numRows="2" /></p>`;
 
-        let initialValues = [[0], [0]];
-        await test_matrix({ matrixML, initialValues });
-    });
+            let initialValues = [[0], [0]];
+            await test_matrix({ matrixML, initialValues });
+        },
+    );
 
-    it("specify numColumns, get 1 row, 1x2 matrix of zeros", async () => {
-        let matrixML = `
+    it(
+        "specify numColumns, get 1 row, 1x2 matrix of zeros",
+        { tags: ["internal"] },
+        async () => {
+            let matrixML = `
     <p>A: <matrix name="A" numColumns="2" /></p>`;
 
-        let initialValues = [[0, 0]];
-        await test_matrix({ matrixML, initialValues });
-    });
+            let initialValues = [[0, 0]];
+            await test_matrix({ matrixML, initialValues });
+        },
+    );
 
-    it("with string/math children get 1x1 matrix", async () => {
-        let matrixML = `
+    it(
+        "with string/math children get 1x1 matrix",
+        { tags: ["internal"] },
+        async () => {
+            let matrixML = `
     <p>A: <matrix name="A" simplify>2<math>x</math></matrix></p>`;
 
-        let initialValues = [[["*", 2, "x"]]];
-        await test_matrix({ matrixML, initialValues });
-    });
+            let initialValues = [[["*", 2, "x"]]];
+            await test_matrix({ matrixML, initialValues });
+        },
+    );
 
-    it("2x3 matrix by rows", async () => {
+    it("2x3 matrix by rows", { tags: ["internal"] }, async () => {
         let matrixML = `
     <p>A: <matrix name="A" >
       <row>a b c</row>
@@ -390,7 +402,7 @@ describe("Matrix tag tests @group3", async () => {
         await test_matrix({ matrixML, initialValues });
     });
 
-    it("2x3 matrix by columns", async () => {
+    it("2x3 matrix by columns", { tags: ["internal"] }, async () => {
         let matrixML = `
     <p>A: <matrix name="A" >
       <column>a d</column>
@@ -406,7 +418,7 @@ describe("Matrix tag tests @group3", async () => {
         await test_matrix({ matrixML, initialValues });
     });
 
-    it("3x2 matrix, rows, change size", async () => {
+    it("3x2 matrix, rows, change size", { tags: ["internal"] }, async () => {
         let matrixML = `
     <p>numRows: <mathInput name="mi_nRows" prefill="3" />,
       numColumns: <mathInput name="mi_nColumns" prefill="2" /></p>
@@ -430,7 +442,7 @@ describe("Matrix tag tests @group3", async () => {
         });
     });
 
-    it("3x2 matrix, columns, change size", async () => {
+    it("3x2 matrix, columns, change size", { tags: ["internal"] }, async () => {
         let matrixML = `
     <p>numRows: <mathInput name="mi_nRows" prefill="3" />,
       numColumns: <mathInput name="mi_nColumns" prefill="2" /></p>
@@ -455,8 +467,11 @@ describe("Matrix tag tests @group3", async () => {
         });
     });
 
-    it("3x2 matrix, rows, change size, change default entry", async () => {
-        let matrixML = `
+    it(
+        "3x2 matrix, rows, change size, change default entry",
+        { tags: ["internal"] },
+        async () => {
+            let matrixML = `
     <p>Default entry: <mathInput name="de" prefill="q" /></p>
     <p>numRows: <mathInput name="mi_nRows" prefill="3" />,
       numColumns: <mathInput name="mi_nColumns" prefill="2" /></p>
@@ -466,24 +481,28 @@ describe("Matrix tag tests @group3", async () => {
     </matrix>
     </p>`;
 
-        let initialValues = [
-            ["a", "b", "c"],
-            ["d", "e", "f"],
-        ];
-        await test_matrix({
-            matrixML,
-            initialValues,
-            initialNumRows: 3,
-            initialNumColumns: 2,
-            numRowsName: "mi_nRows",
-            numColumnsName: "mi_nColumns",
-            initialDefaultEntry: "q",
-            defaultEntryName: "de",
-        });
-    });
+            let initialValues = [
+                ["a", "b", "c"],
+                ["d", "e", "f"],
+            ];
+            await test_matrix({
+                matrixML,
+                initialValues,
+                initialNumRows: 3,
+                initialNumColumns: 2,
+                numRowsName: "mi_nRows",
+                numColumnsName: "mi_nColumns",
+                initialDefaultEntry: "q",
+                defaultEntryName: "de",
+            });
+        },
+    );
 
-    it("3x2 matrix, columns, change size, change default entry", async () => {
-        let matrixML = `
+    it(
+        "3x2 matrix, columns, change size, change default entry",
+        { tags: ["internal"] },
+        async () => {
+            let matrixML = `
     <p>Default entry: <mathInput name="de" prefill="q" /></p>
     <p>numRows: <mathInput name="mi_nRows" prefill="3" />,
       numColumns: <mathInput name="mi_nColumns" prefill="2" /></p>
@@ -494,21 +513,22 @@ describe("Matrix tag tests @group3", async () => {
     </matrix>
     </p>`;
 
-        let initialValues = [
-            ["a", "b", "c"],
-            ["d", "e", "f"],
-        ];
-        await test_matrix({
-            matrixML,
-            initialValues,
-            initialNumRows: 3,
-            initialNumColumns: 2,
-            numRowsName: "mi_nRows",
-            numColumnsName: "mi_nColumns",
-            initialDefaultEntry: "q",
-            defaultEntryName: "de",
-        });
-    });
+            let initialValues = [
+                ["a", "b", "c"],
+                ["d", "e", "f"],
+            ];
+            await test_matrix({
+                matrixML,
+                initialValues,
+                initialNumRows: 3,
+                initialNumColumns: 2,
+                numRowsName: "mi_nRows",
+                numColumnsName: "mi_nColumns",
+                initialDefaultEntry: "q",
+                defaultEntryName: "de",
+            });
+        },
+    );
 
     it("functionSymbols", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

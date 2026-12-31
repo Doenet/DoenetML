@@ -136,7 +136,7 @@ what the runtime does internally; no componentTypes an author never writes. Attr
 names, child tags and properties are fine — those *are* the author-facing surface. The test
 is whether an author could discover the statement by experimenting. Where a behavior does
 come from something internal, describe the behavior, not the mechanism. The
-[`doenetml-docs-authoring`](../.github/skills/doenetml-docs-authoring/SKILL.md) skill is the
+[`doenetml-docs-authoring`](../.claude/skills/doenetml-docs-authoring/SKILL.md) skill is the
 authority here and covers the specific cases; consult it rather than working from this
 paragraph.
 

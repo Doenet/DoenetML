@@ -1,7 +1,10 @@
 .doenet-document {
     .button,
     .button.action-button {
-        --primary: #3b82f6;
+        /* `DoenetViewer`'s button color, which white text reads on at
+           7:1; the brighter #3b82f6 fell below the 4.5:1 that axe's
+           `color-contrast` asks of its 14px label (#2927). */
+        --primary: var(--mainBlue, #1a5a99);
         --text-color: white;
 
         --bg: var(--primary);

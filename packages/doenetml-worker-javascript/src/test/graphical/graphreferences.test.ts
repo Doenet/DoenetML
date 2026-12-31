@@ -13,7 +13,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Graph Reference Test @group2", async () => {
-    it("graph referenced multiple ways", async () => {
+    it("graph referenced multiple ways", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph name="graphA">
@@ -202,12 +202,12 @@ describe("Graph Reference Test @group2", async () => {
                 expect(
                     stateVariables[
                         line
-                    ].stateValues.xintercept.evaluate_to_constant(),
+                    ].stateValues.xIntercept.evaluate_to_constant(),
                 ).closeTo(xinterceptA, 1e-12);
                 expect(
                     stateVariables[
                         line
-                    ].stateValues.yintercept.evaluate_to_constant(),
+                    ].stateValues.yIntercept.evaluate_to_constant(),
                 ).closeTo(yinterceptA, 1e-12);
             }
             for (let line of linesB) {
@@ -219,12 +219,12 @@ describe("Graph Reference Test @group2", async () => {
                 expect(
                     stateVariables[
                         line
-                    ].stateValues.xintercept.evaluate_to_constant(),
+                    ].stateValues.xIntercept.evaluate_to_constant(),
                 ).closeTo(xinterceptB, 1e-12);
                 expect(
                     stateVariables[
                         line
-                    ].stateValues.yintercept.evaluate_to_constant(),
+                    ].stateValues.yIntercept.evaluate_to_constant(),
                 ).closeTo(yinterceptB, 1e-12);
             }
         }
@@ -646,7 +646,7 @@ describe("Graph Reference Test @group2", async () => {
         });
     });
 
-    it("graph referenced multiple ways 2", async () => {
+    it("graph referenced multiple ways 2", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <text>a</text>

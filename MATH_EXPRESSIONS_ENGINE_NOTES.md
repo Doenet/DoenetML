@@ -36,11 +36,11 @@ measurement, and it was the base's. Each consuming `package.json` declares
 `"math-expressions": "file:../math"`, so the specifier resolves to the workspace package instead
 of the npm library. It is an alias, not a codemod. The practical consequence: every bundler rule —
 `external`, `dedupe` — must name the bare specifier `math-expressions`, because that is what the
-import graph contains (instrumented through a real `packages/doenetml` build, it is the only id
+import graph contains (instrumented through a real `packages/doenetml-legacy` build, it is the only id
 rollup's `external` predicate is ever called with for the seam).
 
 Seven bundler rules name it, and all seven must keep naming the bare specifier.
-`packages/doenetml`, `packages/doenetml-prototype`, `packages/virtual-keyboard`,
+`packages/doenetml-legacy`, `packages/doenetml-prototype`, `packages/virtual-keyboard`,
 `packages/doenetml-worker-rust`, `packages/doenetml-worker-javascript` and `packages/utils`
 externalize; `packages/doenetml-worker` dedupes (it is fetched by URL, so it must stay
 self-contained — one copy is correct, two is a bug). The first four are this diff's own work; the
@@ -62,7 +62,7 @@ engine; to A/B, check out a commit from before the switch.
 ordering constraint, documented in the two files it affects: `packages/math/src/wasm-loader.ts`
 must be *evaluated* before anything parses, so `engine-rust.ts` imports it first, purely for the
 side effect. Browsers refuse to compile a module this size synchronously off-worker, so
-`packages/doenetml/src/utils/docUtils.ts` and `packages/doenetml-prototype`'s dast thunk `await
+`packages/doenetml-legacy/src/utils/docUtils.ts` and `packages/doenetml-prototype`'s dast thunk `await
 initMathWasm()` during startup; in a worker or under node the engine instantiates synchronously as
 it loads and the legacy synchronous `me.*` API works with no `await` anywhere — which is the whole
 reason inlining is worth its bundle cost. The bytes are inlined rather than fetched, mirroring
@@ -73,23 +73,23 @@ diagnostics bug — so no issue number is repeated here.)
 
 **Publishability** is settled. `@doenet/math` is `private: true`, so an externalized
 `math-expressions` import in a published `@doenet/doenetml` tarball would resolve to nothing — or
-to npm's `math-expressions@2.x`, a different engine. `math-expressions@3.0.0-alpha.1` is on the
+to npm's `math-expressions@2.x`, a different engine. `math-expressions@3.0.0-alpha.2` is on the
 registry now (its `package publishability` CI job packs the tarball, installs it into a throwaway
 project outside the workspace and drives both loading paths), and this side swapped the seam per
 Step 6 of `MATH_EXPRESSIONS_RUST_MIGRATION_PLAN.md`. Because the seam is an alias, no call site and
 no bundler rule moved.
 
-**The range a consumer installs is not in `packages/doenetml/package.json`.** That manifest keeps
+**The range a consumer installs is not in `packages/doenetml-legacy/package.json`.** That manifest keeps
 saying `file:../math`, as do the other six; the published range is the
-`MATH_EXPRESSIONS_PUBLISHED_RANGE` constant in `packages/doenetml/vite.config.ts`, handed to
+`MATH_EXPRESSIONS_PUBLISHED_RANGE` constant in `packages/doenetml-legacy/vite.config.ts`, handed to
 `createPackageJsonTransformer` as `publishRanges`. Declaring the registry range in the manifest
 instead was measured and rejected: npm then installs the published package *inside*
-`packages/doenetml`, shadowing the seam in that one workspace, and `tsc` fails on `initMathWasm`,
+`packages/doenetml-legacy`, shadowing the seam in that one workspace, and `tsc` fails on `initMathWasm`,
 which is `@doenet/math`'s export and not upstream's — so the package would type-check and test
 against a different module than it ships. Step 6's checklist carries the same warning against its
 own step 2, which is where the instruction to edit the manifest used to be.
 
-The range is `^3.0.0-alpha.1`, and the dot earns its place twice: npm's caret excludes prereleases,
+The range is `^3.0.0-alpha.2`, and the dot earns its place twice: npm's caret excludes prereleases,
 so the range has to name one, and semver compares an undotted prerelease tail as text, so
 `^3.0.0-alpha1` would match neither `alpha10` nor `alpha11`. When upstream reaches a real `3.0.0`
 this becomes `^3.0.0`, in that one constant. Nothing in either build checks which is right.
@@ -104,15 +104,15 @@ the top of `MATH_EXPRESSIONS_RUST_MIGRATION_PLAN.md`, and that is where it lives
 The mechanism underneath is worth knowing: `scripts/transform-package-json.ts` copies each
 externalized dependency's declared range verbatim into the built `dist/package.json`'s
 `peerDependencies`, except where `publishRanges` names the dependency, in which case the
-declaration is ignored and the named range ships. Read `packages/doenetml/dist/package.json` after
+declaration is ignored and the named range ships. Read `packages/doenetml-legacy/dist/package.json` after
 a build to see which range a consumer would install.
 
 ## Building
 
 A Rust toolchain is required — but it was required before this diff too, and saying otherwise has
 been the standing error here. `packages/doenetml-worker-rust:build:rust` runs
-`npx wasm-pack build lib-js-wasm-binding`, `packages/doenetml:build` depends on it through
-`doenetml-worker`, and `npm run build` *is* `packages/doenetml:build`; that is true at the merge
+`npx wasm-pack build lib-js-wasm-binding`, `packages/doenetml-legacy:build` depends on it through
+`doenetml-worker`, and `npm run build` *is* `packages/doenetml-legacy:build`; that is true at the merge
 base as well, and `wasm-pack` brings its own `wasm32-unknown-unknown` target and bindgen.
 
 **This diff adds nothing to that, as of Step 6.** The engine arrives prebuilt: upstream's tarball
@@ -145,8 +145,8 @@ prebuilt binary the lockfile pins, inlined verbatim, so every build carries iden
 `packages/standalone/bundle-budgets.json` says the same thing, and records that this is what
 retired its "measure on CI, not locally" caveat.
 
-At `math-expressions@3.0.0-alpha.1`: `--target web` WASM 1,772,658 B (1.69 MiB), 2.25 MiB once
-base64'd, `packages/math/dist/engine-rust.js` 2,498,063 B (2.38 MiB), 777 kB gzipped — against
+At `math-expressions@3.0.0-alpha.2`: `--target web` WASM 1,768,719 B (1.69 MiB), 2.25 MiB once
+base64'd, `packages/math/dist/engine-rust.js` 2,492,811 B (2.38 MiB), 783 kB gzipped — against
 roughly 1 MiB for the JavaScript library it replaces. `@doenet/standalone`'s bundles carry one
 inlined core each and no more, which is what `npm run check:size -w packages/standalone` enforces:
 4.30 MiB for the eagerly-parsed chunk, 11.13 MiB for the single-file inline variant, 7.12 MiB for
@@ -260,7 +260,7 @@ engine once the seam was externalized everywhere.
   parentheses and deliberately partial `(2, )` must not be touched.
 - **`getComponent` in `packages/math/src/components.ts`** is a `try`/`catch` over upstream's
   throwing `get_component`, restoring the legacy contract for call sites that use the throw as a
-  type test. The raw `get_component(` sites elsewhere (measured: 36 in `packages/doenetml/src`,
+  type test. The raw `get_component(` sites elsewhere (measured: 36 in `packages/doenetml-legacy/src`,
   4 in `@doenet/utils`, 22 in `doenetml-worker-javascript`) are each guarded by a shape test, a
   `try`/`catch`, or an earlier boolean — except the eight unguarded reads named in the follow-ups
   below, five of which are shadow reads.
@@ -379,7 +379,7 @@ engine once the seam was externalized everywhere.
   <mathInput name="mi" />
   <graph>
     <polygon name="poly" vertices="(0,0) (4,0) (4,4) (0,4)" />
-    <point name="P" x="$mi" y="9"><constraints><constrainTo>$poly</constrainTo></constraints></point>
+    <point name="P" x="$mi" y="9"><constrainTo>$poly</constrainTo></point>
   </graph>
   <answer><award><when>$P = (0,4)</when></award></answer>
   ```
@@ -668,10 +668,10 @@ engine once the seam was externalized everywhere.
    `symbolicInputFs`/`numericInputFs` would make the pairing structural.
 9. **Five packages still do not type-check, and are excluded from the new `tsc` gate.** Until the
    eighteenth pass nothing in CI ran `tsc` at all: `Lint Typescript Code` runs Prettier and a
-   case-insensitive-filename check and nothing else, and `packages/doenetml`'s `vite build` *logs*
+   case-insensitive-filename check and nothing else, and `packages/doenetml-legacy`'s `vite build` *logs*
    every `vite-plugin-dts` diagnostic and still exits `0` (measured: 43 logged, exit 0). That is
    how the sixteenth pass's widening of `evaluate_to_constant` could leave 22 fresh `TS2322`s in
-   `packages/doenetml` and one in `doenetml-worker-rust` without turning anything red; the
+   `packages/doenetml-legacy` and one in `doenetml-worker-rust` without turning anything red; the
    seventeenth pass fixed those 23 by hand.
 
    The gate is now `npm run typecheck` (`scripts/typecheck.mjs`), a step in the **Build** job —
@@ -682,8 +682,8 @@ engine once the seam was externalized everywhere.
    exclusion goes stale and the one the check originally missed, so an excluded package is now
    type-checked like any other and the run fails when one comes back clean. 22 packages pass, 5
    are excluded and confirmed still unclean, in about 36 seconds all told — including
-   `packages/doenetml`, which is where the 22 errors were, and `packages/math`, which is where
-   this branch's type surface lives. Making `packages/doenetml`
+   `packages/doenetml-legacy`, which is where the 22 errors were, and `packages/math`, which is where
+   this branch's type surface lives. Making `packages/doenetml-legacy`
    clean cost three edits, not eighteen: 16 of its 18 pre-existing errors were one
    `LabelLikeJXG.update` declaration (jsxgraph types the `.label` property's `update` as
    `Function`, which is assignable to no specific signature), and the other two were a `RoundType`
@@ -708,9 +708,9 @@ engine once the seam was externalized everywhere.
    one-line follow-up; it is out of scope here only because nothing about it touches the engine.
 
    Note that the seventeenth pass reported "18 pre-existing errors" as the blocker; that was
-   `packages/doenetml` alone. The eighteenth pass corrected it to a repo-wide 75, which is also
+   `packages/doenetml-legacy` alone. The eighteenth pass corrected it to a repo-wide 75, which is also
    wrong — 75 reconciles with nothing measurable, and the five entries in `KNOWN_UNCLEAN` sum to
-   59 (77 if `packages/doenetml`'s own 18, fixed by that pass, are added back).
+   59 (77 if `packages/doenetml-legacy`'s own 18, fixed by that pass, are added back).
 10. **`numberFromSerializedAst` is copied into two packages, and should live in `@doenet/utils`.**
     `packages/doenetml-to-pretext/src/utils/math/math-expression-utils.ts` and
     `packages/doenetml-prototype/src/utils/math/math-expression-utils.ts` are byte-identical
@@ -814,6 +814,9 @@ fixes it; `test/worker-lifetime.test.ts` pins it. Reproducible either way under
 `systemd-run -p MemoryMax=6G`: leaking, the file never finishes; fixed, it passes in ~66 s. On CI
 the file went from 166,595 ms with two failures to ~52,000 ms with none — the extra two minutes
 were the runner thrashing, not work.
+
+(The export has since moved to the cells core, which runs in process, so it has no worker, no
+`dispose()` and no such test now.)
 
 The lesson generalizes past PreTeXt — anything that boots a core worker per document now holds two
 WASM modules per realm, so a missing `terminate()` costs an order of magnitude more than it used

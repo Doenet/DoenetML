@@ -87,6 +87,9 @@ export function KeyboardTray({
     theme,
     translate,
     direction,
+    deferKeys = false,
+    holdUntilTypeset = false,
+    wrapKeys,
 }: {
     onClick: OnClick;
     /**
@@ -113,12 +116,66 @@ export function KeyboardTray({
      * `keyboard.css` pins them, because they are notation.
      */
     direction?: Direction;
+    /**
+     * Draw the keys only once the tray has been opened, or is about to be:
+     * the pointer over its tab, or the tab focused. Until then the closed
+     * (`inert`) container holds only its close button, and a tray opened
+     * before its keys are typeset slides in once they are. Off by default.
+     */
+    deferKeys?: boolean;
+    /**
+     * Show the tray open only once its keys are typeset: opened before
+     * MathJax has typeset them (drawn as it opens, or a moment after the
+     * page loads), the tray would slide in with its keys as raw TeX. Off by
+     * default.
+     */
+    holdUntilTypeset?: boolean;
+    /** Wraps the keys once drawn: the tray's `MathJaxContext`, when MathJax
+     * is to load only with them. */
+    wrapKeys?: (keys: React.ReactNode) => React.ReactNode;
 }) {
     const t = translate ?? untranslated;
+    // Once drawn, the keys stay: closing the tray only slides it away.
+    const [keysWanted, setKeysWanted] = React.useState(!deferKeys || open);
+    if ((!deferKeys || open) && !keysWanted) {
+        setKeysWanted(true);
+    }
+    const wantKeys = deferKeys ? () => setKeysWanted(true) : undefined;
+    // Held, the tray is not shown open until its keys are typeset: drawn as
+    // the reader opens it, they would otherwise slide in as raw TeX for the
+    // half second MathJax takes on a page that has typeset nothing else.
+    const [keysTypeset, setKeysTypeset] = React.useState(false);
+    const shown = open && (keysTypeset || !holdUntilTypeset);
     const openLabel = t("keyboard-open", undefined, "Open Keyboard");
     const closeLabel = t("keyboard-close", undefined, "Close Keyboard");
 
     const containerRef = React.useRef<HTMLDivElement>(null);
+    const toggleRef = React.useRef<HTMLButtonElement>(null);
+
+    React.useEffect(() => {
+        const container = containerRef.current;
+        if (!holdUntilTypeset || keysTypeset || !keysWanted || !container) {
+            return;
+        }
+        const check = () => {
+            const keys = container.querySelectorAll(".key.math");
+            if (
+                keys.length > 0 &&
+                [...keys].every((key) => key.querySelector("mjx-container"))
+            ) {
+                setKeysTypeset(true);
+            }
+        };
+        const observer = new MutationObserver(check);
+        observer.observe(container, { childList: true, subtree: true });
+        check();
+        // Should MathJax never typeset them, the tray still opens.
+        const fallback = setTimeout(() => setKeysTypeset(true), 5000);
+        return () => {
+            observer.disconnect();
+            clearTimeout(fallback);
+        };
+    }, [holdUntilTypeset, keysTypeset, keysWanted]);
 
     /*
      * Open onto the top of the keyboard. The container below is a scroll port
@@ -133,17 +190,35 @@ export function KeyboardTray({
      * frame.
      */
     React.useLayoutEffect(() => {
-        if (open && containerRef.current) {
+        if (shown && containerRef.current) {
             containerRef.current.scrollTop = 0;
         }
-    }, [open]);
+    }, [shown]);
+
+    /*
+     * Closing makes the keyboard container inert, and a browser does not
+     * leave focus inside an inert subtree: Chromium sends a `focusout` and
+     * moves focus to the page body a frame later, so a keyboard user loses
+     * the visible focus and their place. So when the focus is in the
+     * container, hand it to the open/close tab first, which stays reachable
+     * and sits where the reader was. Focus is in there after the reader
+     * tabbed onto a key or the Close button; a pointer press does not move it
+     * (see the root's `onPointerDown`), so a mouse click on the tab or on
+     * Close with focus still on a key gets the same hand-off.
+     */
+    const closeTray = () => {
+        if (containerRef.current?.contains(document.activeElement)) {
+            toggleRef.current?.focus();
+        }
+        onOpenChange(false);
+    };
 
     return createPortal(
         <div
             id={VIRTUAL_KEYBOARD_TRAY_ID}
             data-theme={theme}
             dir={direction}
-            className={classNames({ open })}
+            className={classNames({ open: shown })}
             // Decline focus for the whole tray, keys included: the events from
             // the buttons bubble to here, and cancelling the default action of
             // the pointer press is what stops focus from leaving the input the
@@ -162,22 +237,48 @@ export function KeyboardTray({
         >
             <button
                 className="open-keyboard-button"
-                onClick={() => onOpenChange(!open)}
+                ref={toggleRef}
+                onClick={() => {
+                    if (open) {
+                        closeTray();
+                    } else {
+                        onOpenChange(true);
+                    }
+                }}
                 title={open ? closeLabel : openLabel}
                 aria-label={open ? closeLabel : openLabel}
+                // Deferred keys start drawing as the reader heads for the
+                // tab, which shortens the wait for their typesetting.
+                onPointerEnter={wantKeys}
+                onFocus={wantKeys}
             >
                 <KeyboardIcon />
             </button>
-            <div className="keyboard-container" ref={containerRef}>
+            {/*
+             * A closed tray is only slid below the fold (`keyboard-tray.css`),
+             * so without `inert` its close button and every key stayed in the
+             * Tab order: a keyboard user tabbed through several dozen controls
+             * nobody could see (WCAG 2.4.7, 2.4.11). The open/close tab above
+             * is outside this container and stays reachable.
+             */}
+            <div
+                className="keyboard-container"
+                ref={containerRef}
+                inert={!shown}
+            >
                 <button
                     className="close-keyboard-button"
-                    onClick={() => onOpenChange(false)}
+                    onClick={closeTray}
                     title={closeLabel}
                     aria-label={closeLabel}
                 >
                     &times;
                 </button>
-                <ManagedKeyboard onClick={onClick} />
+                {keysWanted
+                    ? (wrapKeys ?? ((keys) => keys))(
+                          <ManagedKeyboard onClick={onClick} />,
+                      )
+                    : null}
             </div>
         </div>,
         document.body,

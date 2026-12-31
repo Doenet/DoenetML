@@ -26,7 +26,7 @@
  * **Why the other call sites still say `get_component` directly, and should.**
  * They are not an unconverted backlog. Counted at the tenth review pass:
  *
- *   - **36 in `packages/doenetml/src`**, every one of them an `anchor`
+ *   - **36 in `packages/doenetml-legacy/src`**, every one of them an `anchor`
  *     coordinate read inside a `try`/`catch`, with `Number.isFinite` or
  *     `?? NaN` on the result. The `catch` is the point: a non-container anchor
  *     falls back to `[NaN, NaN]` and hides the label, which is a better answer

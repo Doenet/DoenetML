@@ -71,12 +71,10 @@ line-equation-invalid-format = Formato nun bálido para la eiquaçon de la lhinh
 ## `<ray>`
 
 ray-overprescribed-through = L raio stá specificado por through, endpoint i direction. A einorar l through specificado.
-ray-dimension-mismatch = numDimensions nun cundiç ne l raio.
 
 ## `<vector>`
 
 vector-overprescribed-head = L betor stá specificado por head, tail i displacement. A einorar l head specificado.
-vector-dimension-mismatch = numDimensions nun cundiç ne l betor.
 
 ## Attracting and constraining
 
@@ -389,6 +387,10 @@ composite-circular-dependency =
     }
 reference-no-referent = Nun se achou niun referente para la referéncia: `{ $reference }`
 reference-multiple-referents = Achórun-se bários referentes para la referéncia: `{ $reference }`
+
+reference-names-nothing = Nun se achou niun referente para la referéncia: `{ $reference }`
+
+reference-names-several = Achórun-se bários referentes para la referéncia: `{ $reference }`
 
 ## Children that do not match
 

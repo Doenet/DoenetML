@@ -20,6 +20,9 @@ import {
     textFromMath,
     textToMath,
 } from "../utils/valueFunctions/text";
+import { valueOnBlankAttribute, withValueOnBlank } from "../utils/valueOnBlank";
+import { textIsBlank } from "../utils/missing";
+import { renameStateVariable } from "../utils/stateVariables";
 
 export default class Text extends InlineComponent {
     constructor(args) {
@@ -32,6 +35,8 @@ export default class Text extends InlineComponent {
         });
     }
     static componentType = "text";
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
+    static isValue = true;
 
     static componentDocs = {
         summary: "A text string",
@@ -43,6 +48,20 @@ export default class Text extends InlineComponent {
 
     static descendantCompositesMustHaveAReplacement = true;
     static descendantCompositesDefaultReplacementType = "text";
+
+    // a value instead of a blank (VALUES-2.5, `BaseComponent.takesValueOnBlank`),
+    // on `<text>`, not the tags built on it
+    static get takesValueOnBlank() {
+        return this.componentType === "text";
+    }
+
+    // A reference that redefines the text's value as a shadow (an `extend`
+    // of an input or of a property, an adapter) redefines `valuePreBlank`,
+    // so the text's `value` still takes `valueOnBlank` (as `<math>` names
+    // `unnormalizedValue`)
+    static get primaryStateVariableForDefinition() {
+        return this.takesValueOnBlank ? "valuePreBlank" : undefined;
+    }
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -75,6 +94,13 @@ export default class Text extends InlineComponent {
 
         Object.assign(attributes, returnAnchorAttributes());
 
+        if (this.takesValueOnBlank) {
+            attributes.valueOnBlank = valueOnBlankAttribute(
+                "text",
+                "Text to use instead of a blank, when the text would be blank as a whole: an empty input, a response not yet given, or a reference that names nothing. A text that holds a blank among other words keeps it.",
+            );
+        }
+
         return attributes;
     }
 
@@ -89,7 +115,7 @@ export default class Text extends InlineComponent {
                     "_singleCharacterInline",
                     "_inlineRenderInlineChildren",
                     // a bare reference to one thing that names nothing
-                    // (`$nothing`), which reads as a blank (D37)
+                    // (`$nothing`), which reads as a blank (VALUES-1.2)
                     "_missing",
                 ],
             },
@@ -152,7 +178,7 @@ export default class Text extends InlineComponent {
                     dependencyType: "child",
                     childGroups: ["textLike"],
                     // a missing child reads as a blank (`textFromComponent`,
-                    // D37); like any child, whether or not it is hidden, as
+                    // VALUES-1.2); like any child, whether or not it is hidden, as
                     // a `<text>` reads its children's values and ignores
                     // their `hide`
                     variableNames: ["text", "valueMissing"],
@@ -217,6 +243,60 @@ export default class Text extends InlineComponent {
             },
         };
 
+        if (this.takesValueOnBlank) {
+            // a value instead of a blank, when `valueOnBlank` is given (VALUES-2.5).
+            // The value the text holds, its essential one included
+            // (`<text/>`, or one an input bound to it wrote), is
+            // `valuePreBlank` (saved state holds a write under that name);
+            // `value` is it, or `valueOnBlank` while it is blank, as for a
+            // `<math>`.
+            renameStateVariable({
+                stateVariableDefinitions,
+                oldName: "value",
+                newName: "valuePreBlank",
+            });
+            const valuePreBlank = stateVariableDefinitions.valuePreBlank;
+            valuePreBlank.essentialVarName = "value";
+            delete valuePreBlank.public;
+            delete valuePreBlank.shadowingInstructions;
+            valuePreBlank.description =
+                "The text value before `valueOnBlank` takes the place of a blank.";
+
+            stateVariableDefinitions.value = withValueOnBlank(
+                {
+                    description: "The text value.",
+                    public: true,
+                    // what an empty one is, and how a value given to it is
+                    // made a text, for a reference that redefines it as a
+                    // shadow (an adapter, an entry that is not there)
+                    defaultValue: "",
+                    set: valuePreBlank.set,
+                    shadowingInstructions: {
+                        createComponentOfType: this.componentType,
+                    },
+                    returnDependencies: () => ({
+                        valuePreBlank: {
+                            dependencyType: "stateVariable",
+                            variableName: "valuePreBlank",
+                        },
+                    }),
+                    definition: ({ dependencyValues }) => ({
+                        setValue: { value: dependencyValues.valuePreBlank },
+                    }),
+                    inverseDefinition: ({ desiredStateVariableValues }) => ({
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "valuePreBlank",
+                                desiredValue: desiredStateVariableValues.value,
+                            },
+                        ],
+                    }),
+                },
+                textIsBlank,
+            );
+        }
+
         stateVariableDefinitions.text = {
             description: "The text rendered as a plain text string.",
             public: true,
@@ -268,6 +348,18 @@ export default class Text extends InlineComponent {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
+                // Not a `NaN` (`x` typed into an input bound to an entry of
+                // a `<numberList>` made from the text): a text that isn't a
+                // number makes a missing number, not `NaN` (VALUES-1.2), so the
+                // write is refused and the input snaps back (INTERACTION-1.1), as a
+                // `<number>` made from a text refuses it (`Number.js`).
+                const desiredTree = desiredStateVariableValues.math?.tree;
+                if (
+                    typeof desiredTree === "number" &&
+                    Number.isNaN(desiredTree)
+                ) {
+                    return { success: false };
+                }
                 const text = textFromMath({
                     math: desiredStateVariableValues.math,
                     isLatex: dependencyValues.isLatex,

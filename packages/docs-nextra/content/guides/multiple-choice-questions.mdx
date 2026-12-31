@@ -6,13 +6,13 @@ import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
 
 A multiple choice question is one of the quickest things to build in DoenetML: list the options, mark the right one, and Doenet does the rest. This guide starts with that bare-bones version — enough to get a working question in seconds — and then walks through the attributes that change how a question behaves: shuffling the choices, allowing several answers, limiting attempts, and giving immediate feedback. Each section shows a runnable example and explains *what the attribute actually does*, so you can reach for the right one without guessing.
 
-It assumes you already know the basics of writing DoenetML — tags, attributes, and children. For the complete list of every attribute and property, see the [`<answer>{:dn}`](../reference/answer1) and [`<choiceInput>{:dn}`](../reference/choiceInput) reference pages.
+It assumes you already know the basics of writing DoenetML — tags, attributes, and children. For the complete list of every attribute and property, see the [`<answer>{:dn}`](../reference/answer) and [`<choiceInput>{:dn}`](../reference/choiceInput) reference pages.
 
 ---
 
 ## The simplest version
 
-List each option as a [`<choice>{:dn}`](../reference/choice) inside an [`<answer>{:dn}`](../reference/answer1), and mark the correct one with `credit="1"{:dn}`. That is the whole recipe.
+List each option as a [`<choice>{:dn}`](../reference/choice) inside an [`<answer>{:dn}`](../reference/answer), and mark the correct one with `credit="1"{:dn}`. That is the whole recipe.
 
 ```doenet-editor-horiz
 <answer>
@@ -217,7 +217,7 @@ Try it: pick a wrong option and it grays out while you keep going; reach the cor
 
 ## Where to go next
 
-- [`<answer>{:dn}`](../reference/answer1) reference — the full list of `<answer>{:dn}` attributes and properties, including answer types beyond multiple choice.
+- [`<answer>{:dn}`](../reference/answer) reference — the full list of `<answer>{:dn}` attributes and properties, including answer types beyond multiple choice.
 - [`<choiceInput>{:dn}`](../reference/choiceInput) reference — the input the choices live in, for when you need explicit control or want to read properties like `selectedIndices` and `choiceTexts`.
 - [`<choice>{:dn}`](../reference/choice) reference — per-choice options such as `feedbackText{:dn}` (custom feedback for a specific choice) and `preSelect{:dn}`.
 - [Writing Accessible Activities](../guides/accessible-activities) — more on labeling inputs so every reader can use your questions.

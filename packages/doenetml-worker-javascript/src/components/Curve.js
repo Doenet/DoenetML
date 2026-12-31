@@ -13,6 +13,7 @@ import {
 } from "../utils/numberDisplay";
 import { returnWrapNonLabelsDescriptionsSugarFunction } from "../utils/label";
 import { evaluateToNumber, toNumberOrNaN } from "../utils/math";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Curve extends GraphicalComponent {
     static missingWhenEntriesMissing = ["through"];
@@ -46,7 +47,7 @@ export default class Curve extends GraphicalComponent {
         );
     }
 
-    // missing while its content is only missing children (D40,
+    // missing while its content is only missing children (VALUES-2.3,
     // `BaseComponent.missingWhenContentMissing`)
     static missingWhenContentMissing = true;
     static styleOverrideCategories = ["line", "fill"];
@@ -1015,7 +1016,11 @@ export default class Curve extends GraphicalComponent {
                 }
 
                 let instructions = [];
-                for (let arrayKey in desiredStateVariableValues.throughPoints) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (INTERACTION-2.4)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.throughPoints,
+                )) {
                     let [pointInd, dim] = arrayKey.split(",");
                     let varEnding =
                         Number(pointInd) + 1 + "_" + (Number(dim) + 1);
@@ -1745,7 +1750,11 @@ export default class Curve extends GraphicalComponent {
                 }
 
                 let instructions = [];
-                for (let arrayKey in desiredStateVariableValues.controlVectors) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (INTERACTION-2.4)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.controlVectors,
+                )) {
                     let arrayIndices = arrayKey
                         .split(",")
                         .map((x) => Number(x));
@@ -2084,7 +2093,11 @@ export default class Curve extends GraphicalComponent {
                 }
 
                 let instructions = [];
-                for (let arrayKey in desiredStateVariableValues.controlPoints) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (INTERACTION-2.4)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.controlPoints,
+                )) {
                     // if find the control on the control child,
                     // set its value to the desired value
                     let vectorX =

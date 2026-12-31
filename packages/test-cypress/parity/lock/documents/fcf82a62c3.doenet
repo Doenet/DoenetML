@@ -1,0 +1,22 @@
+<!-- from cypress/tagSpecific/paginator.cy.js:1061 -->
+
+    <text>a</text>
+    <variantControl numVariants="100" />
+    <setup>
+      <problem name="problema">
+        <variantControl numVariants="1" />
+        <title>A hard problem</title>
+        <p>What is 1+1? <answer><mathInput /><award>2</award></answer></p>
+      </problem>
+    </setup>
+
+    <paginatorControls paginator="$pgn" name="pcontrols" />
+  
+    <paginator name="pgn">
+      <copy name="problem1" uri="doenet:CID=bafkreifgmyjuw4m6odukznenshkyfupp3egx6ep3jgnlo747d6s5v7nznu" />
+      <copy name="problem2" uri="doenet:CID=bafkreide4mismb45mxved2ibfh5jnj75kty7vjz7w6zo7goyxpwr2e7wti" />
+      <copy name="problem3" target="$problema" link="false" />
+  
+    </paginator>
+    <p>Credit achieved: $_document1.creditAchieved{assignNames="ca"}</p>
+    

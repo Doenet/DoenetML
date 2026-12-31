@@ -40,13 +40,9 @@ line-equation-invalid-format = Ivakarau ni ikuwe ni laini e sega ni dodonu ena v
 
 ray-overprescribed-through = Na serau e vakatakilai ena through, endpoint kei na direction.  Sa beci na through e vakatakilai.
 
-ray-dimension-mismatch = e sega ni veiganiti na numDimensions ena serau.
-
 ## `<vector>`
 
 vector-overprescribed-head = Na vekita e vakatakilai ena head, tail kei na displacement.  Sa beci na head e vakatakilai.
-
-vector-dimension-mismatch = e sega ni veiganiti na numDimensions ena vekita.
 
 ## Attracting and constraining
 
@@ -453,6 +449,10 @@ composite-circular-dependency =
 reference-no-referent = E sega ni kune e dua na ka e dusia na ivakadewa: `{ $reference }`
 
 reference-multiple-referents = E levu na ka e kune e dusia na ivakadewa: `{ $reference }`
+
+reference-names-nothing = E sega ni kune e dua na ka e dusia na ivakadewa: `{ $reference }`
+
+reference-names-several = E levu na ka e kune e dusia na ivakadewa: `{ $reference }`
 
 ## Children that do not match
 

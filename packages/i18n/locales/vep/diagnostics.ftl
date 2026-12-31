@@ -59,13 +59,9 @@ line-equation-invalid-format = Vär form suoren tazoiduseks vajehtuzil { $variab
 
 ray-overprescribed-through = Pol'suor om märitud atributoil through, endpoint da direction.  Märitud through jätetas homaičemata.
 
-ray-dimension-mismatch = numDimensions ei sätu pol'suores.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor om märitud atributoil head, tail da displacement.  Märitud head jätetas homaičemata.
-
-vector-dimension-mismatch = numDimensions ei sätu vektoras.
 
 ## Attracting and constraining
 
@@ -519,6 +515,10 @@ composite-circular-dependency =
 reference-no-referent = Viitusele ei löutud kohtad: `{ $reference }`
 
 reference-multiple-referents = Viitusele löutihe äi kohtad: `{ $reference }`
+
+reference-names-nothing = Viitusele ei löutud kohtad: `{ $reference }`
+
+reference-names-several = Viitusele löutihe äi kohtad: `{ $reference }`
 
 ## Children that do not match
 

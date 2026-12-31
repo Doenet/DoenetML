@@ -668,10 +668,10 @@ describe("Symbolic equality tests @group3", async () => {
         <award><when>$resp=$expAns</when></award>
     </answer>
     <answer symbolicEquality simplifyOnCompare name="ansES">
-        <award><when>$resp=$(eAns{simplify})</when></award>
+        <award><when>$resp=<math extend="$eAns" simplify /></when></award>
     </answer>
     <answer symbolicEquality simplifyOnCompare name="ansEXPS">
-        <award><when>$resp=$(expAns{simplify})</when></award>
+        <award><when>$resp=<math extend="$expAns" simplify /></when></award>
     </answer>
  
     `;

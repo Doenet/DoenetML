@@ -38,13 +38,9 @@ line-equation-invalid-format = Layin-be ekwashan suratu ngǝlani nduwa gǝrǝgin
 
 ray-overprescribed-through = Rei through, endpoint be direction-a lawanzǝna.  through lawanzǝnaga burcǝye.
 
-ray-dimension-mismatch = numDimensions rei-ben zǝmani.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bekta head, tail be displacement-a lawanzǝna.  head lawanzǝnaga burcǝye.
-
-vector-dimension-mismatch = numDimensions bekta-ben zǝmani.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Cirǝwu-ro ndu rukcǝni: `{ $reference }`
 
 reference-multiple-referents = Cirǝwu-ro nduwa kura rukcǝna: `{ $reference }`
+
+reference-names-nothing = Cirǝwu-ro ndu rukcǝni: `{ $reference }`
+
+reference-names-several = Cirǝwu-ro nduwa kura rukcǝna: `{ $reference }`
 
 ## Children that do not match
 

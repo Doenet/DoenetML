@@ -48,13 +48,9 @@ line-equation-invalid-format = Nederīgs taisnes vienādojuma formāts mainīgaj
 
 ray-overprescribed-through = Stars norādīts ar through, endpoint un direction. Norādītais through tiek ignorēts.
 
-ray-dimension-mismatch = numDimensions neatbilstība starā.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektors norādīts ar head, tail un displacement. Norādītais head tiek ignorēts.
-
-vector-dimension-mismatch = numDimensions neatbilstība vektorā.
 
 ## Attracting and constraining
 
@@ -500,6 +496,10 @@ composite-circular-dependency =
 reference-no-referent = Atsaucei nav atrasts objekts: `{ $reference }`
 
 reference-multiple-referents = Atsaucei atrasti vairāki objekti: `{ $reference }`
+
+reference-names-nothing = Atsaucei nav atrasts objekts: `{ $reference }`
+
+reference-names-several = Atsaucei atrasti vairāki objekti: `{ $reference }`
 
 ## Children that do not match
 

@@ -58,13 +58,9 @@ line-equation-invalid-format = Format no valit pe ecuazion de linie tes variabil
 
 ray-overprescribed-through = La semirete e je definide di through, endpoint e direction.  Il through dât al ven ignorât.
 
-ray-dimension-mismatch = numDimensions nol coincît te semirete.
-
 ## `<vector>`
 
 vector-overprescribed-head = Il vetôr al è definît di head, tail e displacement.  Il head dât al ven ignorât.
-
-vector-dimension-mismatch = numDimensions nol coincît tal vetôr.
 
 ## Attracting and constraining
 
@@ -518,6 +514,10 @@ composite-circular-dependency =
 reference-no-referent = Nissun referent cjatât pal riferiment: `{ $reference }`
 
 reference-multiple-referents = Plui referents cjatâts pal riferiment: `{ $reference }`
+
+reference-names-nothing = Nissun referent cjatât pal riferiment: `{ $reference }`
+
+reference-names-several = Plui referents cjatâts pal riferiment: `{ $reference }`
 
 ## Children that do not match
 

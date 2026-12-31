@@ -1,7 +1,6 @@
 import InlineComponent from "./abstract/InlineComponent";
 import {
     buildParsedExpression,
-    logicTreeMissing,
     returnChildrenByCodeStateVariableDefinitions,
 } from "../utils/booleanLogic";
 import { returnSimplifyExpandOnCompareWarning } from "../utils/answer";
@@ -14,15 +13,14 @@ import {
 
 export default class BooleanComponent extends InlineComponent {
     static componentType = "boolean";
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
+    static isValue = true;
 
-    // missing while its content is only missing children (D40,
-    // `BaseComponent.missingWhenContentMissing`)
-    static missingWhenContentMissing = true;
-
-    // missing while its logic is computed from a missing operand, as a
-    // boolean can't hold a blank (D40,
-    // `BaseComponent.missingWhenComputedFromMissing`)
-    static missingWhenComputedFromMissing = true;
+    // never blank: true or false, whatever it is computed from (VALUES-1.3,
+    // `BaseComponent.neverBlank`), here and in every tag that extends this
+    // one. A blank operand of its logic is not true (`not ＿` is `true`), and
+    // a comparison with one is `false` (`evaluateLogic`).
+    static neverBlank = true;
 
     static componentDocs = {
         summary: "A boolean value",
@@ -35,14 +33,6 @@ export default class BooleanComponent extends InlineComponent {
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
-        // Set by core, not by authors, on a boolean made from a text by a
-        // reference written as a `<boolean>` (`<boolean extend="$t"/>`,
-        // D26): its text is read as the word `true` or `false`
-        // (`evaluateLogic`), and written back as one.
-        attributes._textAsWord = {
-            createPrimitiveOfType: "boolean",
-            excludeFromSchema: true,
-        };
         attributes.symbolicEquality = {
             createComponentOfType: "boolean",
             createStateVariable: "symbolicEquality",
@@ -249,60 +239,6 @@ export default class BooleanComponent extends InlineComponent {
             returnChildrenByCodeStateVariableDefinitions(),
         );
 
-        if (this.missingWhenComputedFromMissing) {
-            // Whether an operand of its logic is missing (`logicTreeMissing`,
-            // D40, VAL-5, #2460): `<boolean>not $nothing</boolean>` and
-            // `<boolean>$nothing and true</boolean>` are missing, shown as
-            // `＿`, while `<boolean>$nothing = 1</boolean>` is false.
-            stateVariableDefinitions.computedFromMissing = {
-                // Read from the children's `valueMissing` and the structure
-                // of the logic alone, not the children's values: an
-                // `<answer>` reads the `valueMissing` of every component in
-                // its awards, which must not make it read their values.
-                returnDependencies: () => ({
-                    parsedExpression: {
-                        dependencyType: "stateVariable",
-                        variableName: "parsedExpression",
-                    },
-                    codePre: {
-                        dependencyType: "stateVariable",
-                        variableName: "codePre",
-                    },
-                    children: {
-                        dependencyType: "child",
-                        childGroups: ["comparableTypes"],
-                        variableNames: ["valueMissing"],
-                        variablesOptional: true,
-                    },
-                }),
-                definition({ dependencyValues }) {
-                    const { parsedExpression, codePre, children } =
-                        dependencyValues;
-                    // the codes are those `mathChildrenByCode` gives the
-                    // children, in order
-                    const missingCodes = new Set(
-                        children.flatMap((child, ind) =>
-                            child.stateValues?.valueMissing
-                                ? [codePre + ind]
-                                : [],
-                        ),
-                    );
-                    return {
-                        setValue: {
-                            computedFromMissing:
-                                parsedExpression !== null &&
-                                missingCodes.size > 0 &&
-                                logicTreeMissing({
-                                    logicTree: parsedExpression.tree,
-                                    isMissingCode: (code) =>
-                                        missingCodes.has(code),
-                                }),
-                        },
-                    };
-                },
-            };
-        }
-
         stateVariableDefinitions.value = {
             description: "The boolean value (true or false).",
             public: true,
@@ -365,10 +301,6 @@ export default class BooleanComponent extends InlineComponent {
                 parsedExpression: {
                     dependencyType: "stateVariable",
                     variableName: "parsedExpression",
-                },
-                textAsWord: {
-                    dependencyType: "attributePrimitive",
-                    attributeName: "_textAsWord",
                 },
                 allChildren: {
                     dependencyType: "child",
@@ -442,27 +374,6 @@ export default class BooleanComponent extends InlineComponent {
                 } else if (dependencyValues.allChildren.length === 1) {
                     let child = dependencyValues.allChildren[0];
                     if (typeof child === "string") {
-                        return {
-                            success: true,
-                            instructions: [
-                                {
-                                    setDependency: "allChildren",
-                                    desiredValue:
-                                        desiredStateVariableValues.value.toString(),
-                                    childIndex: 0,
-                                    variableIndex: 0,
-                                },
-                            ],
-                        };
-                    } else if (
-                        dependencyValues.textAsWord &&
-                        componentInfoObjects.isInheritedComponentType({
-                            inheritedComponentType: child.componentType,
-                            baseComponentType: "text",
-                        })
-                    ) {
-                        // a text read as the word `true` or `false`
-                        // (`textAsWord`, `evaluateLogic`)
                         return {
                             success: true,
                             instructions: [

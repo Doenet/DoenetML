@@ -13,8 +13,7 @@ as a `<function>{:dn}` component.
 
 
 A `<piecewiseFunction>{:dn}` is evaluated numerically, so its `symbolic` attribute defaults to `false`.
-A piecewise function has no symbolic formula, so setting `symbolic="true"` makes every
-evaluation give a blank.
+It is evaluated at a number with `symbolic="true"` as well.
 
 
 *Disclaimer*: currently, piecewise functions cannot be used with the `<derivative>{:dn}` component. 
@@ -86,7 +85,7 @@ the `$$functionName(input)` evaluation reference.
   <me>H(x) = $H</me>
 </p>
 
-<graph xmin="-2" xmax="2" ymin="-1" ymax="2">
+<graph xMin="-2" xMax="2" yMin="-1" yMax="2">
   <shortDescription>A graph of the Heaviside step function with endpoints</shortDescription>
   $H
   <endpoint open>(0,$$Hminus(0))</endpoint>

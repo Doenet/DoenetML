@@ -79,13 +79,9 @@ line-equation-invalid-format = Юң { $variable1 } гын { $variable2 } щед�
 
 ray-overprescribed-through = Луч сы юң through, endpoint гын direction дин ща ди. Дин щади through бугуанла.
 
-ray-dimension-mismatch = Луч ли ди numDimensions дуй бушаң.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор сы юң head, tail гын displacement дин ща ди. Дин щади head бугуанла.
-
-vector-dimension-mismatch = Вектор ли ди numDimensions дуй бушаң.
 
 ## Attracting and constraining
 
@@ -525,6 +521,10 @@ composite-circular-dependency =
 reference-no-referent = Җә гә ссылка җы ди дунщи җаобуҗо: `{ $reference }`
 
 reference-multiple-referents = Җә гә ссылка җы ди дунщи җаоҗо бу җы йигә: `{ $reference }`
+
+reference-names-nothing = Җә гә ссылка җы ди дунщи җаобуҗо: `{ $reference }`
+
+reference-names-several = Җә гә ссылка җы ди дунщи җаоҗо бу җы йигә: `{ $reference }`
 
 ## Children that do not match
 

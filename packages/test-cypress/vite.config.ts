@@ -77,6 +77,37 @@ function standaloneCdnPathsPlugin(): Plugin {
     };
 }
 
+/**
+ * Build `prototype-inline-worker.html` beside `index.html`: a page drawn
+ * with the prototype's single-file build, for
+ * `e2e/prototype/inlineWorker.cy.js`. Not when the config is used for a
+ * library build: `cypress-vite` bundles each spec file with this config and
+ * a `build.lib` of its own, which takes no second input.
+ */
+function secondPagePlugin(): Plugin {
+    return {
+        name: "prototype-inline-worker-page",
+        config(config) {
+            if (config.build?.lib) {
+                return;
+            }
+            return {
+                build: {
+                    rollupOptions: {
+                        input: {
+                            main: path.resolve(__dirname, "index.html"),
+                            prototypeInlineWorker: path.resolve(
+                                __dirname,
+                                "prototype-inline-worker.html",
+                            ),
+                        },
+                    },
+                },
+            };
+        },
+    };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
     base: "./",
@@ -84,11 +115,24 @@ export default defineConfig({
         ignoreWireitCachesPlugin(),
         react(),
         standaloneCdnPathsPlugin(),
+        secondPagePlugin(),
         viteStaticCopy({
             targets: [
                 {
                     src: path.join(
                         require.resolve("@doenet/doenetml-worker/index.js"),
+                        "../*",
+                    ),
+                    dest: "doenetml-worker/",
+                    overwrite: false,
+                },
+                // The cells core runs in a worker of its own, built apart
+                // from the published worker (ADR 0020 in packages/cells-core).
+                // The prototype looks for it beside the other worker, at
+                // `/doenetml-worker/cells-worker.js` (`doenetCellsWorkerUrl`).
+                {
+                    src: path.join(
+                        require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
                         "../*",
                     ),
                     dest: "doenetml-worker/",
@@ -142,6 +186,17 @@ export default defineConfig({
                     dest: "standalone/",
                     overwrite: false,
                 },
+                // The prototype viewer's standalone bundle, with the cells
+                // core's worker beside it, for the host page
+                // public/prototype-standalone-page.html.
+                {
+                    src: path.resolve(
+                        __dirname,
+                        "../doenetml-prototype/dist-standalone/*",
+                    ),
+                    dest: "prototype-standalone/",
+                    overwrite: false,
+                },
                 {
                     src: path.join(
                         require.resolve("@doenet/doenetml-worker/index.js"),
@@ -155,5 +210,12 @@ export default defineConfig({
     ],
     server: {
         port: 8012,
+    },
+    preview: {
+        // Not the default, `localhost`: where that is `::1` first, as on CI's
+        // runners, the server listens there alone, and
+        // `public/prototype-cross-origin-page.html` needs `127.0.0.1` too.
+        // `localhost` still reaches it, as a browser tries both addresses.
+        host: "127.0.0.1",
     },
 });

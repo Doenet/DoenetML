@@ -24,7 +24,7 @@ import { comparableValueFromRaw } from "./listValues";
  */
 export function returnListTypeAttribute({ readsTarget = false } = {}) {
     const base =
-        "Component type to interpret bare string children as. Omit it and they are read as what they look like: every piece naming a number makes the list numeric, anything else makes it text.";
+        'Component type to interpret bare string children as. Omit it and they are maths, as in a `<list>`; write `type="text"` for words.';
     return {
         createPrimitiveOfType: "string",
         description: readsTarget
@@ -68,7 +68,7 @@ export function returnListTypeAttribute({ readsTarget = false } = {}) {
  *
  * Omitting `target` is one such: nothing about that document can ever produce
  * an answer, so it is a warning. A target from a reference that names nothing
- * now is an info (DIAG-2). Having no values at all is another, and is only
+ * now is an info (DIAGNOSTICS-2.2). Having no values at all is another, and is only
  * info, since a list driven by an input can legitimately be empty for a
  * while.
  *
@@ -78,7 +78,7 @@ export function returnListTypeAttribute({ readsTarget = false } = {}) {
  * absent `target` does. A warning when the values and target are written in
  * the DoenetML, and an info when one comes from a value that can change: a
  * `<cumulativeSum>` over numbers a student is midway through typing goes in
- * and out of order (DIAG-2).
+ * and out of order (DIAGNOSTICS-2.2).
  *
  * The messages name no offending position or value, so a diagnostic is the
  * same one however the values are rearranged. Every message here is static
@@ -145,13 +145,19 @@ export function diagnosticsForNoIndices(results, componentType) {
  * The `target` attribute of `<indexOf>` and `<searchSorted>`.
  *
  * It is a `_componentListWithSelectableType`, so it follows the component's own
- * `type` attribute (`<indexOf type="text" target="Carol">` compares text) and
- * accepts either one value or a list of them. One target in, one index out;
+ * `type` attribute (`<indexOf type="text" target="Carol">` compares text), is
+ * a math without one, and accepts either one value or a list of them. One target in, one index out;
  * a hundred targets in, a hundred indices out.
  */
 export function returnTargetAttribute(description) {
     return {
         createComponentOfType: "_componentListWithSelectableType",
+        // Read as the operator's text pieces are: maths, unless its `type`
+        // says otherwise (TYPES-2.6), so `<indexOf target="b">a b
+        // c</indexOf>` compares a math with maths. A `type` written on the
+        // operator is copied down, so it still wins.
+        attributesForCreatedComponent: { type: "math" },
+        copyComponentAttributesForCreatedComponent: ["type"],
         description,
         highlighted: true,
     };
@@ -198,7 +204,7 @@ export function returnComparableTargetsStateVariableDefinition() {
  * Run `locate` once per target, supplying the two guards both target-taking
  * operators need: nothing to look for means no answer, so the result is 0; and
  * the comparison is numeric only when the target is numeric as well as the
- * list, so that `<indexOf target="b">a b c</indexOf>` compares as text.
+ * list, so that `<indexOf target="b">1 2 3</indexOf>` compares as text.
  *
  * The three arities are distinct. No `target` attribute at all (`null`) is one
  * unanswerable question, so it gets one 0 and one warning — the same result the

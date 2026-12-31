@@ -27,17 +27,17 @@ function ballotsTabular() {
         "BDBCDBDDBDBDBDBBDCDBDBDBBDCBBDBBDDBCB",
     ];
     const cols =
-        `<col width="5%" endBorder="minor" />` +
-        `<col endBorder="minor" />`.repeat(37);
+        `<column width="5%" endBorder="minor" />` +
+        `<column endBorder="minor" />`.repeat(37);
     const body = rows
         .map(
             (row, i) =>
-                `<row><cell halign="start">${i + 1}st</cell>${[...row]
+                `<row><cell hAlign="start">${i + 1}st</cell>${[...row]
                     .map((letter) => `<cell>${letter}</cell>`)
                     .join("")}</row>`,
         )
         .join("\n");
-    return `<tabular name="ballots" halign="center">${cols}\n${body}</tabular>`;
+    return `<tabular name="ballots" hAlign="center">${cols}\n${body}</tabular>`;
 }
 
 describe("Tabular Tag Tests", { tags: ["@group4"] }, function () {
@@ -140,7 +140,7 @@ ${ballotsTabular()}
                 {
                     doenetML: `
 <tabular name="t" width="200px">
-  <col width="20px" /><col width="20px" /><col width="20px" /><col />
+  <column width="20px" /><column width="20px" /><column width="20px" /><column />
   <row><cell>a</cell><cell colSpan="3">spans three</cell></row>
 </tabular>
 `,
@@ -165,7 +165,7 @@ ${ballotsTabular()}
             });
     });
 
-    it("a tabular without `<col>` children sizes the padding of its narrow columns", () => {
+    it("a tabular without `<column>` children sizes the padding of its narrow columns", () => {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
@@ -188,15 +188,15 @@ ${ballotsTabular()}
         });
     });
 
-    it("the padding follows the column widths the browser settles on when the `<col>` widths do not add up to the table", () => {
+    it("the padding follows the column widths the browser settles on when the `<column>` widths do not add up to the table", () => {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
                     doenetML: `
-<tabular name="over" width="300px">${`<col width="15%" />`.repeat(10)}
+<tabular name="over" width="300px">${`<column width="15%" />`.repeat(10)}
   <row>${"<cell>x</cell>".repeat(10)}</row>
 </tabular>
-<tabular name="under" width="600px">${`<col width="20px" />`.repeat(10)}
+<tabular name="under" width="600px">${`<column width="20px" />`.repeat(10)}
   <row>${"<cell>x</cell>".repeat(10)}</row>
 </tabular>
 `,

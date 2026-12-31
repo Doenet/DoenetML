@@ -39,13 +39,9 @@ line-equation-invalid-format = Ñɔʋ ekwasɩyɔŋ wɛtʋ tɩtʋʋzɩ { $variabl
 
 ray-overprescribed-through = Pɔyɔɔdɩ mintʋsʋʋ nɛ through, endpoint nɛ direction.  Pakpaɣ through weyi pɔyɔɔdaa yɔ falaa.
 
-ray-dimension-mismatch = numDimensions tɩmaɣ mintʋsʋʋ taa.
-
 ## `<vector>`
 
 vector-overprescribed-head = Pɔyɔɔdɩ vɛktɛɛrɩ nɛ head, tail nɛ displacement.  Pakpaɣ head weyi pɔyɔɔdaa yɔ falaa.
-
-vector-dimension-mismatch = numDimensions tɩmaɣ vɛktɛɛrɩ taa.
 
 ## Attracting and constraining
 
@@ -477,6 +473,10 @@ composite-circular-dependency =
 reference-no-referent = Patɩna pʋyʋ nʋmɔʋ yɔɔ: `{ $reference }`
 
 reference-multiple-referents = Pana pʋyʋ sakɩyɛ nʋmɔʋ yɔɔ: `{ $reference }`
+
+reference-names-nothing = Patɩna pʋyʋ nʋmɔʋ yɔɔ: `{ $reference }`
+
+reference-names-several = Pana pʋyʋ sakɩyɛ nʋmɔʋ yɔɔ: `{ $reference }`
 
 ## Children that do not match
 

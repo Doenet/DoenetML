@@ -1,6 +1,7 @@
 import nextraConfig from "nextra";
 import {
     autoInsertAttrPropDescriptions,
+    dropDoenetExpectations,
     expandComponentListings,
     wrapDoenetExample,
     wrapDoenetEditor,
@@ -9,6 +10,7 @@ import {
 } from "./dist/index.js";
 import { createHighlighter, bundledLanguages, bundledThemes } from "shiki";
 import fs from "node:fs";
+import { basePath } from "./docs-versions.mjs";
 
 const withNextra = nextraConfig({
     defaultShowCopyCode: true,
@@ -64,7 +66,12 @@ const withNextra = nextraConfig({
             },
         },
         remarkPlugins: [
-            // `expandComponentListings` runs first so `<ComponentIndex/>` and
+            // `dropDoenetExpectations` runs first: it removes each example's
+            // `yaml expect` block, which the docs-example runner reads and
+            // readers never see, while the example before it is still a code
+            // block.
+            dropDoenetExpectations,
+            // `expandComponentListings` runs next so `<ComponentIndex/>` and
             // `<ComponentTable .../>` are turned into real markdown headings
             // and tables before `autoInsertAttrPropDescriptions` walks the
             // tree looking for other MDX flow elements.
@@ -78,8 +85,9 @@ const withNextra = nextraConfig({
     },
 });
 
-let assetPrefix = "";
-let basePath = "";
+// Empty except in the deploy, which builds `main` under `/0.8` beside the
+// release under `/0.7`. See `docs-versions.mjs`.
+const assetPrefix = basePath;
 
 const fullConfig = withNextra({
     compress: false,

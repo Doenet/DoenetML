@@ -39,13 +39,9 @@ line-equation-invalid-format = { $variable1 } සහ { $variable2 } චරයන
 
 ray-overprescribed-through = කිරණය through, endpoint සහ direction යන තුනෙන්ම නිර්ණය කර ඇත. දක්වා ඇති through නොසලකා හරිනු ලැබේ.
 
-ray-dimension-mismatch = කිරණයේ numDimensions නොගැලපේ.
-
 ## `<vector>`
 
 vector-overprescribed-head = දෛශිකය head, tail සහ displacement යන තුනෙන්ම නිර්ණය කර ඇත. දක්වා ඇති head නොසලකා හරිනු ලැබේ.
-
-vector-dimension-mismatch = දෛශිකයේ numDimensions නොගැලපේ.
 
 ## Attracting and constraining
 
@@ -445,6 +441,10 @@ composite-circular-dependency =
 reference-no-referent = යොමුව සඳහා යොමු වන දෙයක් හමු නොවීය: `{ $reference }`
 
 reference-multiple-referents = යොමුව සඳහා යොමු වන දේවල් කිහිපයක් හමු විය: `{ $reference }`
+
+reference-names-nothing = යොමුව සඳහා යොමු වන දෙයක් හමු නොවීය: `{ $reference }`
+
+reference-names-several = යොමුව සඳහා යොමු වන දේවල් කිහිපයක් හමු විය: `{ $reference }`
 
 ## Children that do not match
 

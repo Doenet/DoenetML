@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { getSchema } from "../scripts/get-schema";
-import { formatComponentSize, isComponentSizeValue } from "../src/schema";
+import {
+    formatComponentSize,
+    isComponentSizeValue,
+    typeLabel,
+    typeLabelIsDescription,
+} from "../src/schema";
 
 describe("generated schema help fields", () => {
     const schema = getSchema();
@@ -73,23 +78,34 @@ describe("generated schema help fields", () => {
     });
 
     it("reuses an attribute's description on its auto-created public property", () => {
-        const withReplacementAttribute = selectFromSequence.attributes.find(
-            (attribute) => attribute.name === "withReplacement",
+        // (A collection's attributes are not properties, LISTS-2.3, so
+        // this reads a `<point>`'s.)
+        const draggableAttribute = point.attributes.find(
+            (attribute) => attribute.name === "draggable",
         );
-        const withReplacementProperty = selectFromSequence.properties.find(
-            (property) => property.name === "withReplacement",
+        const draggableProperty = point.properties.find(
+            (property) => property.name === "draggable",
         );
-        expect(withReplacementProperty?.description).toBeTruthy();
-        expect(withReplacementProperty?.description).toBe(
-            withReplacementAttribute?.description,
+        expect(draggableProperty?.description).toBeTruthy();
+        expect(draggableProperty?.description).toBe(
+            draggableAttribute?.description,
         );
     });
 
     it("flags properties auto-created from a same-named attribute with fromAttribute: true", () => {
-        const withReplacementProperty = selectFromSequence.properties.find(
-            (property) => property.name === "withReplacement",
+        const draggableProperty = point.properties.find(
+            (property) => property.name === "draggable",
         );
-        expect(withReplacementProperty?.fromAttribute).toBe(true);
+        expect(draggableProperty?.fromAttribute).toBe(true);
+    });
+
+    it("lists no attribute of a collection as a property, besides the settings every component has (LISTS-2.3)", () => {
+        const propertyNames = selectFromSequence.properties.map(
+            (property) => property.name,
+        );
+        expect(propertyNames).not.toContain("withReplacement");
+        expect(propertyNames).toContain("numItems");
+        expect(propertyNames).toContain("hide");
     });
 
     it("does not flag explicitly defined state-variable properties with fromAttribute", () => {
@@ -200,6 +216,43 @@ describe("generated schema help fields", () => {
             type: "math",
             latex: "＿",
         });
+    });
+
+    it("labels a type that names a typed list as the list it is", () => {
+        // The typed list tags are deprecated (`<pointList>` is read as
+        // `<list type="point">`), so the docs' attribute and property lists
+        // and the help panel show a typed list type as what it is. The
+        // schema keeps the class name, which the editor reads as a type.
+        const through = elementsByName.angle.attributes.find(
+            (attribute) => attribute.name === "through",
+        );
+        expect(through?.type).toBe("pointList");
+        expect(typeLabel(through!.type!)).toBe("list of points");
+        expect(typeLabel("mathList")).toBe("list of maths");
+        expect(typeLabel("numberList")).toBe("list of numbers");
+        expect(typeLabel("textList")).toBe("list of texts");
+        expect(typeLabel("booleanList")).toBe("list of booleans");
+        expect(typeLabel("vectorList")).toBe("list of vectors");
+        expect(typeLabel("intervalList")).toBe("list of intervals");
+        expect(typeLabelIsDescription("pointList")).toBe(true);
+        // any other type is its own label
+        expect(typeLabel("math")).toBe("math");
+        expect(typeLabelIsDescription("math")).toBe(false);
+        expect(typeLabel("constructor")).toBe("constructor");
+
+        // every type in the schema that names a typed list has a label
+        const typedListType =
+            /^(math|number|text|boolean|point|vector|interval|tuple)List$/;
+        for (const element of schema.elements) {
+            for (const item of [...element.attributes, ...element.properties]) {
+                if (item.type !== undefined && typedListType.test(item.type)) {
+                    expect(
+                        typeLabelIsDescription(item.type),
+                        `${element.name}.${item.name}`,
+                    ).toBe(true);
+                }
+            }
+        }
     });
 
     it("recognizes every componentSize default, however its size is spelled", () => {

@@ -12,6 +12,7 @@ import {
     InitializeResult,
     BrowserMessageWriter,
     BrowserMessageReader,
+    CodeActionKind,
 } from "vscode-languageserver/browser";
 
 import { addFoldingRangeSupport } from "./features/folding-ranges";
@@ -22,6 +23,7 @@ import { addValidationSupport } from "./features/validate";
 import { addDocumentCompletionSupport } from "./features/completions";
 import { addDocumentHoverSupport } from "./features/hover";
 import { addContextHelpSupport } from "./features/context-help";
+import { addCodeActionSupport } from "./features/code-actions";
 
 try {
     // @ts-ignore
@@ -74,6 +76,21 @@ connection.onInitialize((params: InitializeParams) => {
         );
     }
 
+    const cellsWasmUrl = (
+        initializationOptions as { cellsWasmUrl?: unknown } | null
+    )?.cellsWasmUrl;
+    if (typeof cellsWasmUrl === "string" && cellsWasmUrl) {
+        config.cellsWasmUrl = cellsWasmUrl;
+    } else if (
+        initializationOptions &&
+        typeof initializationOptions === "object" &&
+        "cellsWasmUrl" in initializationOptions
+    ) {
+        console.warn(
+            "[DoenetML LSP] ignoring invalid initializationOptions.cellsWasmUrl",
+        );
+    }
+
     const result: InitializeResult = {
         capabilities: {
             textDocumentSync: {
@@ -89,6 +106,9 @@ connection.onInitialize((params: InitializeParams) => {
             foldingRangeProvider: true,
             documentSymbolProvider: true,
             hoverProvider: true,
+            codeActionProvider: {
+                codeActionKinds: [CodeActionKind.QuickFix],
+            },
         },
     };
     if (config.hasWorkspaceFolderCapability) {
@@ -136,6 +156,7 @@ addDocumentFormattingSupport(connection, documentInfo);
 addDocumentCompletionSupport(connection, documentInfo);
 addDocumentHoverSupport(connection, documentInfo);
 addContextHelpSupport(connection, documentInfo);
+addCodeActionSupport(connection, documentInfo);
 
 // Make the text document manager listen on the connection
 // for open, change and close text document events

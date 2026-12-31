@@ -68,13 +68,9 @@ line-equation-invalid-format = Fòrmat równaniô prosti w zmiennëch { $variabl
 
 ray-overprescribed-through = Półprostô je òkreslonô przez through, endpoint a direction.  Pòdóné through je pòminiãté.
 
-ray-dimension-mismatch = numDimensions sã nie zgòdzywô w półprosti.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektor je òkreslony przez head, tail a displacement.  Pòdóné head je pòminiãté.
-
-vector-dimension-mismatch = numDimensions sã nie zgòdzywô w wektorze.
 
 ## Attracting and constraining
 
@@ -512,6 +508,10 @@ composite-circular-dependency =
 reference-no-referent = Do òdwòłaniô `{ $reference }` nie nalazłé żódnégò referentu
 
 reference-multiple-referents = Do òdwòłaniô `{ $reference }` nalazłé wicy referentów
+
+reference-names-nothing = Do òdwòłaniô `{ $reference }` nie nalazłé żódnégò referentu
+
+reference-names-several = Do òdwòłaniô `{ $reference }` nalazłé wicy referentów
 
 ## Children that do not match
 

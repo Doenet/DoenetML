@@ -1,0 +1,32 @@
+/* `.doenet-button` is named so that these win over its own rules
+   (`@doenet/ui-components`), whichever stylesheet a page loads last. */
+.doenet-button.answer-response-button {
+    --button-color: var(--revealButtonSurface);
+    --button-hover-color: color-mix(
+        in srgb,
+        var(--revealButtonSurface) 85%,
+        var(--canvasText)
+    );
+    --button-active-color: color-mix(
+        in srgb,
+        var(--revealButtonSurface) 80%,
+        var(--canvasText)
+    );
+    color: var(--canvasText);
+    padding: 0;
+    height: 2.2em;
+    width: 2.2em;
+}
+.doenet-button.answer-response-button:hover,
+.doenet-button.answer-response-button:active {
+    color: var(--canvasText);
+}
+.answer-response-tooltip-anchor {
+    display: inline;
+}
+.answer-response-tooltip {
+    background-color: var(--canvas);
+    color: var(--canvasText);
+    border: 1px solid var(--canvasText);
+    padding: 0.2em 0.5em;
+}

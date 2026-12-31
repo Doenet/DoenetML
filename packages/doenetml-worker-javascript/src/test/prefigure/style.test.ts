@@ -12,6 +12,7 @@ describe("PreFigure style attributes @group4", () => {
         ["diamonds", "diamond"],
     ])(
         "emits fill-pattern for supported fillStyle value %s",
+        { tags: ["internal"] },
         (fillStyle, expectedPattern) => {
             const diagnostics: DiagnosticRecord[] = [];
             const attrs = styleAttributes({
@@ -36,29 +37,33 @@ describe("PreFigure style attributes @group4", () => {
         },
     );
 
-    it("warns and falls back to solid fill for unsupported fillStyle value", () => {
-        const diagnostics: DiagnosticRecord[] = [];
-        const attrs = styleAttributes({
-            selectedStyle: {
-                fillColor: "#abcd",
-                fillStyle: "crosshatch",
-                fillOpacity: 0.3,
-            },
-            diagnostics,
-            warningPrefix: "test",
-        });
+    it(
+        "warns and falls back to solid fill for unsupported fillStyle value",
+        { tags: ["internal"] },
+        () => {
+            const diagnostics: DiagnosticRecord[] = [];
+            const attrs = styleAttributes({
+                selectedStyle: {
+                    fillColor: "#abcd",
+                    fillStyle: "crosshatch",
+                    fillOpacity: 0.3,
+                },
+                diagnostics,
+                warningPrefix: "test",
+            });
 
-        expect(attrs).toContain('fill="#abcd"');
-        expect(attrs).toContain('fill-opacity="0.3"');
-        expect(attrs.join(" ")).not.toContain("fill-pattern");
-        expect(diagnostics).toHaveLength(1);
-        expect(diagnostics[0].type).toBe("warning");
-        expect(diagnostics[0].message).toContain(
-            `fill style 'crosshatch' is unsupported by PreFigure; falling back to a solid fill.`,
-        );
-    });
+            expect(attrs).toContain('fill="#abcd"');
+            expect(attrs).toContain('fill-opacity="0.3"');
+            expect(attrs.join(" ")).not.toContain("fill-pattern");
+            expect(diagnostics).toHaveLength(1);
+            expect(diagnostics[0].type).toBe("warning");
+            expect(diagnostics[0].message).toContain(
+                `fill style 'crosshatch' is unsupported by PreFigure; falling back to a solid fill.`,
+            );
+        },
+    );
 
-    it("keeps solid fills warning-free", () => {
+    it("keeps solid fills warning-free", { tags: ["internal"] }, () => {
         const diagnostics: DiagnosticRecord[] = [];
         const attrs = styleAttributes({
             selectedStyle: {

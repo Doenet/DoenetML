@@ -1,0 +1,16 @@
+<section name="s">
+    <math>x</math>
+    <number>3</number>
+    <text>apple</text>
+    <boolean>true</boolean>
+    <math fixed>z</math>
+  </section>
+  <p><collect componentType="math" from="$s" name="cm" /></p>
+  <collect componentType="number" from="$s" name="cn" hide />
+  <collect componentType="text" from="$s" name="ct" hide />
+  <collect componentType="boolean" from="$s" name="cb" hide />
+  <mathInput name="mi" bindValueTo="$cm[1]" />
+  <mathInput name="miFixed" bindValueTo="$cm[2]" />
+  <mathInput name="ni" bindValueTo="$cn[1]" />
+  <textInput name="ti" bindValueTo="$ct[1]" />
+  <booleanInput name="bi" bindValueTo="$cb[1]" />

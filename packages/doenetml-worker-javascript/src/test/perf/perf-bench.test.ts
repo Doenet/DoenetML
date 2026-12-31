@@ -32,8 +32,9 @@ import { measureDrag, type DragMeasurement } from "./drag-timing";
 // It only runs when PERFBENCH_RESULT is set. The file carries no `@groupN`
 // tag, so it would otherwise land in the `test:group4` catch-all and spend
 // minutes measuring something no assertion depends on. Times are reported,
-// never asserted. The run fails only when a fixture fails to load, loads as
-// `_error` components, or the instrumentation comes back blank (a phase
+// never asserted. The run fails only when a fixture fails to load, loads
+// with `_error` components other than those its document has as written
+// (`ERRORS_AS_WRITTEN`), or the instrumentation comes back blank (a phase
 // missing, no resolver calls counted, no drag measured on a drag fixture, or
 // a drag whose point did not move); the
 // census snapshot in `census.test.ts` is the gate.
@@ -60,6 +61,21 @@ type FixtureResult = {
     census?: Census;
     profile?: ProfileSummary;
     error?: string;
+};
+
+/**
+ * The `_error` components a fixture has as its author wrote it. A fixture is
+ * kept as reported (`fixtures/README.md`), errors included; any other count
+ * means the bench is not measuring the document the author wrote.
+ *
+ * `hardware-assignment-2`: its first section's 34 references to `a`, `b`,
+ * `aChoice` and `bChoice` name nothing, because the document's `<setup>` and
+ * each later part's `<setup>` both name components so. They were blanks
+ * before (`w0105`); they are errors (`e0105`) since a reference that names
+ * nothing became one, and the bench counts one `_error` for each.
+ */
+const ERRORS_AS_WRITTEN: Record<string, number> = {
+    "hardware-assignment-2": 34,
 };
 
 const PHASES = [
@@ -145,8 +161,11 @@ function instrumentationGaps(r: FixtureResult): string[] {
         gaps.push("no add_nodes_to_resolver calls recorded");
     }
     const errors = r.census?.byType._error ?? 0;
-    if (errors > 0) {
-        gaps.push(`loaded with ${errors} _error component(s)`);
+    const errorsAsWritten = ERRORS_AS_WRITTEN[r.name] ?? 0;
+    if (errors !== errorsAsWritten) {
+        gaps.push(
+            `loaded with ${errors} _error component(s), not the ${errorsAsWritten} its document as written has`,
+        );
     }
     if (r.wantsDrag && !Number.isFinite(r.drag?.medianMs)) {
         gaps.push("no drag measured");
@@ -254,6 +273,7 @@ function summaryMarkdown(results: FixtureResult[]): string {
 describe.runIf(Boolean(RESULT_PATH))("performance bench", () => {
     it(
         "measures the census and load time of each fixture",
+        { tags: ["internal"] },
         async () => {
             const fixtures = [...MICRO_DOCUMENTS, ...benchFixtures()].filter(
                 (f) => !ONLY || ONLY.test(f.name),

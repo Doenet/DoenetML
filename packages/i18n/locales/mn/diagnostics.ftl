@@ -53,13 +53,9 @@ line-equation-invalid-format = { $variable1 } ба { $variable2 } хувьсаг
 
 ray-overprescribed-through = Цацраг нь through, endpoint болон direction-оор өгөгдсөн. Өгөгдсөн through тооцогдохгүй.
 
-ray-dimension-mismatch = цацраг дахь numDimensions таарахгүй байна.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор нь head, tail болон displacement-ээр өгөгдсөн. Өгөгдсөн head тооцогдохгүй.
-
-vector-dimension-mismatch = вектор дахь numDimensions таарахгүй байна.
 
 ## Attracting and constraining
 
@@ -491,6 +487,10 @@ composite-circular-dependency =
 reference-no-referent = Лавлагаанд тохирох объект олдсонгүй: `{ $reference }`
 
 reference-multiple-referents = Лавлагаанд тохирох хэд хэдэн объект олдлоо: `{ $reference }`
+
+reference-names-nothing = Лавлагаанд тохирох объект олдсонгүй: `{ $reference }`
+
+reference-names-several = Лавлагаанд тохирох хэд хэдэн объект олдлоо: `{ $reference }`
 
 ## Children that do not match
 

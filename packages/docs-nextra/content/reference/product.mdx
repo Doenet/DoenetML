@@ -33,16 +33,16 @@ component that renders the product of its arguments.
 
 
 ```doenet-editor-horiz
-<numberList name="numList">
+<list type="number" name="numList">
   1.2 9.9 17.3
-</numberList>
+</list>
 
 <p>product = <product>$numList</product></p> 
 ```
 
 
 
-`<product>{:dn}` renders the product of values in a named `<numberList>{:dn}`.
+`<product>{:dn}` renders the product of values in a named `<list>{:dn}` of numbers.
 
 
 
@@ -79,9 +79,9 @@ with the `<selectRandomNumbers/>{:dn}` component.
 
 
 ```doenet-editor-horiz
-<mathList name="mList">
+<list name="mList">
   x 3y 2x^2 y -3x x^2
-</mathList>
+</list>
 <p>product = 
   <product name="productOfMaths">$mList</product>
 </p> 
@@ -93,5 +93,5 @@ with the `<selectRandomNumbers/>{:dn}` component.
 
 
 
-`<product>{:dn}` renders the product of values in a named `<mathList>{:dn}`. Since `<product>{:dn}` is a math component, `<math>{:dn}` attributes like `simplify` are also available.
+`<product>{:dn}` renders the product of values in a named `<list>{:dn}` of maths. Since `<product>{:dn}` is a math component, `<math>{:dn}` attributes like `simplify` are also available.
 

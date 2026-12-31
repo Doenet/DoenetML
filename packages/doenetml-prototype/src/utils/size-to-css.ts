@@ -1,7 +1,10 @@
 /**
  * Convert a size type to a CSS size string.
  */
-export function sizeToCSS(size?: { size: string; isAbsolute: boolean }) {
+export function sizeToCSS(size?: {
+    size: string | number;
+    isAbsolute: boolean;
+}) {
     let cssSize;
 
     if (size) {

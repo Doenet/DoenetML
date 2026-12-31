@@ -80,13 +80,9 @@ line-equation-invalid-format = Formati tənləyi xətt ba dəyişənhoyi { $vari
 
 ray-overprescribed-through = Şüa həmro ba through, endpoint və direction təyin bire. Throughi təyinbire nəzərə nə migirü.
 
-ray-dimension-mismatch = Ə şüa numDimensions cur nə miyo.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor həmro ba head, tail və displacement təyin bire. Headi təyinbire nəzərə nə migirü.
-
-vector-dimension-mismatch = Ə vektor numDimensions cur nə miyo.
 
 ## Attracting and constraining
 
@@ -474,6 +470,10 @@ composite-circular-dependency =
 reference-no-referent = Bəroyi referens hədəf yoft nəbü: `{ $reference }`
 
 reference-multiple-referents = Bəroyi referens çənd hədəf yoft bire: `{ $reference }`
+
+reference-names-nothing = Bəroyi referens hədəf yoft nəbü: `{ $reference }`
+
+reference-names-several = Bəroyi referens çənd hədəf yoft bire: `{ $reference }`
 
 ## Children that do not match
 

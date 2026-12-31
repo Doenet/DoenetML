@@ -45,13 +45,9 @@ line-equation-invalid-format = { $variable1 } və { $variable2 } dəyişənləri
 
 ray-overprescribed-through = Şüa through, endpoint və direction ilə verilib. Göstərilən through nəzərə alınmır.
 
-ray-dimension-mismatch = şüada numDimensions uyğun gəlmir.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor head, tail və displacement ilə verilib. Göstərilən head nəzərə alınmır.
-
-vector-dimension-mismatch = vektorda numDimensions uyğun gəlmir.
 
 ## Attracting and constraining
 
@@ -483,6 +479,10 @@ composite-circular-dependency =
 reference-no-referent = İstinad üçün obyekt tapılmadı: `{ $reference }`
 
 reference-multiple-referents = İstinad üçün bir neçə obyekt tapıldı: `{ $reference }`
+
+reference-names-nothing = İstinad üçün obyekt tapılmadı: `{ $reference }`
+
+reference-names-several = İstinad üçün bir neçə obyekt tapıldı: `{ $reference }`
 
 ## Children that do not match
 

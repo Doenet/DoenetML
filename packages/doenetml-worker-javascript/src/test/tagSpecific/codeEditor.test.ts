@@ -656,7 +656,7 @@ describe("Code Editor tag tests @group2", async () => {
         );
     });
 
-    it("ignore variants from children", async () => {
+    it("ignore variants from children", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
           <codeEditor name="ce1" showResults ><selectFromSequence/></codeEditor>

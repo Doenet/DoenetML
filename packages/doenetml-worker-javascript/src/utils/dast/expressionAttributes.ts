@@ -449,10 +449,16 @@ function wholeListOf(
     referentsOf: () => ReturnType<typeof documentReferents>,
 ): ExpressionAttribute | undefined {
     const { componentType, readPlanOf } = WHOLE_LISTS[kind];
+    // The `type` an `<indexOf>`'s `target` is given from its owner
+    // (`returnTargetAttribute`) is the owner's `type`, which the slot reads
+    // from the owner itself (`utils/expressionAttribute.js`).
+    const attributeNames = Object.keys(component.attributes ?? {}).filter(
+        (attributeName) => !(kind === "valueList" && attributeName === "type"),
+    );
     if (
         component.componentType !== componentType ||
         component.extending !== undefined ||
-        Object.keys(component.attributes ?? {}).length > 0
+        attributeNames.length > 0
     ) {
         return undefined;
     }

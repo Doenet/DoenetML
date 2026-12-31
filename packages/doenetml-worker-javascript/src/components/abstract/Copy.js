@@ -1,5 +1,10 @@
+import {
+    isPropertyCountVariable,
+    propertyItemType,
+} from "../../core/propertyCountVariables";
 import me from "math-expressions";
-import { publicCaseInsensitiveAliasSubstitutions } from "../../StateVariableNameResolver";
+import { listEntryVariablesByEntry } from "../../utils/listEntrySource";
+import { publicAliasSubstitutions } from "../../StateVariableNameResolver";
 import { SERIALIZE_ENCOUNTERED_COMPONENT_PREFIX } from "./BaseComponent";
 import CompositeComponent from "./CompositeComponent";
 import ValueListComponent from "./ValueListComponent";
@@ -39,7 +44,10 @@ import {
 import AuthoredValueList from "./AuthoredValueList";
 import {
     madeFromInputValue,
+    textReadsAsBlank,
+    typeChangeChecksValue,
     typeChangeRule,
+    unrelatedTypeChangeArgs,
     valueAllowsTypeChange,
 } from "../../utils/typeChange";
 import {
@@ -70,10 +78,21 @@ import {
 } from "../../utils/copySnapshot";
 import { gatherVariantComponents } from "../../utils/variants";
 import {
+    PROPERTY_CHAIN,
+    chainPrefixLength,
+    firstStepNamesNoProperty,
+    indexAfterPropertyChainOf,
+    indexAfterPropertySplit,
+    propertyChainOf,
+    propertyChainReplacements,
+    stepGivesList,
+} from "../../utils/propertyChain";
+import {
     holdAttributeComponentAt,
     listTypeAsWritten,
     holdUnresolvedAttributeAt,
     valueAsWritten,
+    heldValueAsWritten,
 } from "../../utils/heldChoiceAttribute";
 import { returnCopyReplacementsToHideDefinitions } from "../../utils/replacementsToHide";
 import {
@@ -82,6 +101,14 @@ import {
     ownSettingOfWrapper,
 } from "../../utils/wrappers";
 import { instanceKindOf } from "../../utils/indexInstances";
+import {
+    referenceWithPropertyCase,
+    suggestionArgs,
+} from "../../utils/dast/nameCase";
+import {
+    declaredModuleAttributeNames,
+    moduleAttributesWritten,
+} from "../../utils/moduleAttributeNames";
 import {
     branchCanChange,
     pathHasIndexThatCanChange,
@@ -93,9 +120,49 @@ import {
     separateResponseMarks,
     serializeValueReference,
     valueReferenceDiffers,
+    isNameAlone,
+    madeForNameDependencies,
+    hiddenMadeForName,
 } from "../../utils/valueReference";
 
+/**
+ * The collections built as composites whose `asList` a `<group>` holding only
+ * one of them shows them with (LISTS-1.1, LISTS-2.4).
+ */
+const COLLECTIONS_SHOWN_AS_LISTS = new Set([
+    "repeat",
+    "repeatForSequence",
+    "select",
+    "collect",
+]);
+
 export default class Copy extends CompositeComponent {
+    constructor(args) {
+        super(args);
+
+        // A copy made as a shadow (in an iteration of a `<repeat>`, a case
+        // of a `<conditionalContent>`, an option of a `<select>` or a
+        // `<group extend>`) inherits no `compositesMustHaveAReplacement`
+        // from its parent (`ComponentBuilder`), since a shadow usually
+        // copies the replacements its source already made. A copy that
+        // makes its own in a parent whose class needs one
+        // (`descendantCompositesMustHaveAReplacement`: a `<math>`, `<text>`
+        // or `<boolean>`, and those made from them, such as `<not>`, `<abs>`
+        // or `<latex>`) makes them as it would outside a shadow:
+        // `<math>$nothing</math>` there holds a missing `<math>` that takes
+        // a written value, not a `_missing` that can't (#2596).
+        const parentClass = this.ancestors?.[0]?.componentClass;
+        if (
+            args.shadow &&
+            parentClass?.descendantCompositesMustHaveAReplacement === true &&
+            !this.sharedParameters.compositesMustHaveAReplacement
+        ) {
+            this.sharedParameters.compositesMustHaveAReplacement = true;
+            this.sharedParameters.compositesDefaultReplacementType =
+                parentClass.descendantCompositesDefaultReplacementType;
+        }
+    }
+
     static componentType = "_copy";
 
     static excludeFromSchema = true;
@@ -142,8 +209,8 @@ export default class Copy extends CompositeComponent {
             defaultValue: true,
         };
         // Set for `copyWithState`: an unlinked copy that also carries its
-        // source's reader state and random choices (CPY-2, CPY-8). A `copy`
-        // carries neither: it is its source's DoenetML pasted (CPY-1, D33).
+        // source's reader state and random choices (COPIES-1.2, COPIES-1.3). A `copy`
+        // carries neither: it is its source's DoenetML pasted (COPIES-1.1).
         attributes._copyWithState = {
             createPrimitiveOfType: "boolean",
             createStateVariable: "copyWithState",
@@ -274,6 +341,12 @@ export default class Copy extends CompositeComponent {
                         indexDependencyValues:
                             stateValues.refResolutionIndexDependencyValues,
                     },
+                    // A step of a deep property chain is reported as the
+                    // reference the author wrote (`propertyChain.js`)
+                    chainWrittenPath: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "propertyChainWrittenPath",
+                    },
                 };
             },
             definition: ({ dependencyValues }) => {
@@ -283,6 +356,7 @@ export default class Copy extends CompositeComponent {
                         unresolvedPath:
                             dependencyValues.refResolution.unresolvedPath,
                         originalPath:
+                            dependencyValues.chainWrittenPath ??
                             dependencyValues.refResolution.originalPath,
                     },
                 };
@@ -433,10 +507,19 @@ export default class Copy extends CompositeComponent {
                             // A property is not passed into a wrapper
                             // holding several components: the wrapper is
                             // kept, and the property names nothing there
-                            // (D41 decision 3, `wrapperOfSeveralBlank`).
+                            // (LISTS-2.4, `wrapperOfSeveralBlank`).
                             stopAtWrappersOfSeveral: Boolean(
                                 firstPropNameFromPath,
                             ),
+                            // A property a collection that a group holding
+                            // only it stands for has of its own
+                            // (`$g.numItems`, LISTS-2.4) is read of it.
+                            ownPropertyThroughGroups:
+                                firstPropNameFromPath &&
+                                stateValues.extendedComponent.componentType ===
+                                    "group"
+                                    ? firstPropNameFromPath
+                                    : undefined,
                         };
                     }
 
@@ -511,6 +594,7 @@ export default class Copy extends CompositeComponent {
             stateVariablesDeterminingDependencies: [
                 "usedReplacements",
                 "extendedComponent",
+                "unresolvedPath",
             ],
             returnDependencies({ stateValues }) {
                 const dependencies = {
@@ -531,6 +615,25 @@ export default class Copy extends CompositeComponent {
                         variableName: "asList",
                         variablesOptional: true,
                     };
+                    // A property after a `<group>` holding one component
+                    // is that component's (LISTS-2.4): after a group holding
+                    // only `$r` (or a group holding only such a group), the
+                    // items of `r` are shown as `$r.x` shows them, with
+                    // commas (LISTS-1.1, #2548 item 2).
+                    if (
+                        stateValues.extendedComponent.componentType ===
+                            "group" &&
+                        stateValues.unresolvedPath?.[0]?.name
+                    ) {
+                        dependencies.groupContentAsList = {
+                            dependencyType: "replacement",
+                            compositeIdx:
+                                stateValues.extendedComponent.componentIdx,
+                            variableNames: ["asList"],
+                            variablesOptional: true,
+                            throughGroupsOfOne: true,
+                        };
+                    }
                 }
                 return dependencies;
             },
@@ -539,6 +642,24 @@ export default class Copy extends CompositeComponent {
                 // then the `asList` state variable of the extended composite skipped.
                 // In this case, we add look up that `asList` variable
                 // and modify the copy's `asList` if it wasn't specifically set on the copy.
+                const groupContent = (
+                    dependencyValues.groupContentAsList ?? []
+                ).filter((x) => typeof x !== "string" || x.trim() !== "");
+                if (
+                    usedDefault.asListPreliminary &&
+                    groupContent.length === 1 &&
+                    (groupContent[0].componentType === "_copy" ||
+                        COLLECTIONS_SHOWN_AS_LISTS.has(
+                            groupContent[0].componentType,
+                        )) &&
+                    typeof groupContent[0]?.stateValues?.asList === "boolean"
+                ) {
+                    return {
+                        setValue: {
+                            asList: groupContent[0].stateValues.asList,
+                        },
+                    };
+                }
                 if (
                     usedDefault.asListPreliminary &&
                     dependencyValues.usedReplacements &&
@@ -631,9 +752,9 @@ export default class Copy extends CompositeComponent {
                     // (Exception: if the componentType of variableForImplicitProp is undefined, we allow an implicit type)
 
                     let componentTypeFromAttr =
-                        componentInfoObjects.componentTypeLowerCaseMapping[
-                            dependencyValues.typeAttr.toLowerCase()
-                        ];
+                        componentInfoObjects.componentTypeAsWritten(
+                            dependencyValues.typeAttr,
+                        );
 
                     // if createComponentOfType matches the source's componentType,
                     // we won't allow an implicit prop
@@ -652,7 +773,7 @@ export default class Copy extends CompositeComponent {
                         ].stateVariableDescriptions[variableForImplicitProp];
 
                     // An input written as a related type is made from its
-                    // value (D26, REF-5): `<point extend="$mi"/>` is a
+                    // value (REFERENCES-2.2): `<point extend="$mi"/>` is a
                     // point made from mi's value, a math, not from the
                     // mathInput itself, which a point can't hold.
                     if (
@@ -686,7 +807,7 @@ export default class Copy extends CompositeComponent {
                 "usedReplacements",
                 "extendedComponent",
             ],
-            additionalStateVariablesDefined: ["effectivePropNameBySource"],
+            additionalStateVariablesDefined: ["propNameFoundBySource"],
             returnDependencies: function ({
                 stateValues,
                 componentInfoObjects,
@@ -709,7 +830,7 @@ export default class Copy extends CompositeComponent {
                     !stateValues.implicitProp &&
                     stateValues.unresolvedPath?.[0]?.name === "";
                 // A `<conditionalContent>` holds at most one item, the case it
-                // shows (D41): an index past it names nothing, rather than
+                // shows (LISTS-1.3): an index past it names nothing, rather than
                 // being passed to what that case holds (#2520 item 2, #2166).
                 const indexPastConditional =
                     indexPastComposite &&
@@ -744,6 +865,11 @@ export default class Copy extends CompositeComponent {
 
                             if (
                                 typeof source === "string" ||
+                                // a component in error has no properties,
+                                // and its error is reported where it is
+                                // (DIAGNOSTICS-2.5): `$r[1].hidden` of an error in
+                                // place of an iteration is a blank
+                                source.componentType === "_error" ||
                                 indexPastConditional ||
                                 (indexPastComposite &&
                                     componentInfoObjects.allComponentClasses[
@@ -760,17 +886,21 @@ export default class Copy extends CompositeComponent {
                                 unresolvedPath: thisUnresolvedPath,
                                 returnAsComponentObject: true,
                                 variablesOptional: true,
-                                caseInsensitiveVariableMatch: true,
                                 publicStateVariablesOnly: true,
                                 useMappedVariableNames: true,
                                 // `$g.fixed` of a group of several is the
-                                // group's own (D41 decision 3).
+                                // group's own (LISTS-2.4).
                                 ownSettingsOfWrappersOfSeveral: true,
                                 // An index past the composite's items was
                                 // reported where the reference was resolved,
                                 // so it is not reported again as an index
                                 // into each replacement's value.
                                 indexPastComposite,
+                                // An index after a property whose value
+                                // has entries (`$P.coords[1]`) is read a
+                                // step at a time
+                                // (`indexAfterPropertyChainOf`, NAMES-1.3).
+                                indexIntoPropertyValueIsChain: true,
                                 // Only which property is read is needed
                                 // here, so a source withheld from what is
                                 // shown is not evaluated (#2152). Once it is
@@ -802,11 +932,11 @@ export default class Copy extends CompositeComponent {
             },
             definition({ dependencyValues }) {
                 let replacementSources = null;
-                let effectivePropNameBySource = null;
+                let propNameFoundBySource = null;
 
                 if (dependencyValues.replacementSourceIdentities !== null) {
                     replacementSources = [];
-                    effectivePropNameBySource = [];
+                    propNameFoundBySource = [];
 
                     for (let ind in dependencyValues.replacementSourceIdentities) {
                         let targetDep = dependencyValues["target" + ind];
@@ -826,7 +956,7 @@ export default class Copy extends CompositeComponent {
                                 // a propName was specified, but it just wasn't found
                                 propName = "__prop_name_not_found";
                             }
-                            effectivePropNameBySource.push(propName);
+                            propNameFoundBySource.push(propName);
                         } else {
                             const replSource =
                                 dependencyValues.replacementSourceIdentities[
@@ -836,24 +966,183 @@ export default class Copy extends CompositeComponent {
                             if (typeof replSource === "string") {
                                 if (dependencyValues["unresolvedPath" + ind]) {
                                     const propName = "__prop_name_not_found";
-                                    effectivePropNameBySource.push(propName);
+                                    propNameFoundBySource.push(propName);
                                 } else {
                                     replacementSources.push(replSource);
-                                    effectivePropNameBySource.push(undefined);
+                                    propNameFoundBySource.push(undefined);
                                 }
                             } else {
                                 // Target not found. Create an invalid effective prop name so that get no replacement
                                 replacementSources.push(undefined);
-                                effectivePropNameBySource.push(
-                                    "__no_target_found",
-                                );
+                                propNameFoundBySource.push("__no_target_found");
                             }
                         }
                     }
                 }
 
                 return {
-                    setValue: { replacementSources, effectivePropNameBySource },
+                    setValue: { replacementSources, propNameFoundBySource },
+                };
+            },
+        };
+
+        // A deep property chain (`$Q.x.latex`, `$l.points[1].coords`,
+        // PROPERTIES-1.3):
+        // for a source on which the whole path is not one property, the
+        // first step read alone (`chainPrefix`), and the chain read a step
+        // at a time when it names something (`propertyChainOf`). Only then:
+        // reading the first step alone where the path is one property
+        // (`$r[1].x` of a list of points) would depend on more than the path
+        // reads.
+        stateVariableDefinitions.propertyChainBySource = {
+            stateVariablesDeterminingDependencies: [
+                "propNameFoundBySource",
+                "replacementSourceIdentities",
+                "unresolvedPath",
+                "implicitProp",
+            ],
+            returnDependencies({ stateValues }) {
+                const dependencies = {};
+                const path = stateValues.unresolvedPath;
+                const prefixLength = chainPrefixLength(path);
+                // An index after a property, read on the property's value
+                // when it has entries (`$P.coords[1]`, NAMES-1.3)
+                const split = indexAfterPropertySplit(path);
+                if (
+                    stateValues.implicitProp ||
+                    !(prefixLength || split) ||
+                    stateValues.propNameFoundBySource === null
+                ) {
+                    return dependencies;
+                }
+                dependencies.unresolvedPath = {
+                    dependencyType: "value",
+                    value: [...path],
+                };
+                for (const [
+                    ind,
+                    propName,
+                ] of stateValues.propNameFoundBySource.entries()) {
+                    const source =
+                        stateValues.replacementSourceIdentities?.[ind];
+                    if (
+                        typeof source !== "object" ||
+                        source === null ||
+                        source.componentType === "_error" ||
+                        (propName !== "__no_target_found" &&
+                            propName !== "__prop_name_not_found")
+                    ) {
+                        continue;
+                    }
+                    const readPrefix = (unresolvedPath) => ({
+                        dependencyType: "stateVariableFromUnresolvedPath",
+                        componentIdx: source.componentIdx,
+                        unresolvedPath,
+                        returnAsComponentObject: true,
+                        variablesOptional: true,
+                        publicStateVariablesOnly: true,
+                        useMappedVariableNames: true,
+                        withheldValuesNotRead: true,
+                        indexIntoPropertyValueIsChain: true,
+                    });
+                    if (prefixLength) {
+                        dependencies["chainPrefix" + ind] = readPrefix(
+                            path.slice(0, prefixLength),
+                        );
+                    }
+                    if (split) {
+                        dependencies["indexAfterPropertyPrefix" + ind] =
+                            readPrefix(split.prefix);
+                        // the types its properties were given at load (an
+                        // answer's `submittedResponse`)
+                        dependencies["indexAfterPropertyTypes" + ind] = {
+                            dependencyType: "doenetAttribute",
+                            componentIdx: source.componentIdx,
+                            attributeName: "propertyTypes",
+                        };
+                    }
+                }
+                return dependencies;
+            },
+            definition({ dependencyValues, componentInfoObjects }) {
+                const propertyChainBySource = [];
+                const path = dependencyValues.unresolvedPath;
+                const split = indexAfterPropertySplit(path);
+                for (const key in dependencyValues) {
+                    const ind = Number(
+                        key.replace(
+                            /^(chainPrefix|indexAfterPropertyPrefix)/,
+                            "",
+                        ),
+                    );
+                    if (
+                        !/^(chainPrefix|indexAfterPropertyPrefix)/.test(key) ||
+                        propertyChainBySource[ind]
+                    ) {
+                        continue;
+                    }
+                    // A chain whose first step names something, else an
+                    // index after a property read on the property's math
+                    // (`$P.coords[1]`, `$P.coords[1].latex`)
+                    const chain =
+                        (dependencyValues["chainPrefix" + ind] &&
+                            propertyChainOf({
+                                prefix: dependencyValues["chainPrefix" + ind],
+                                unresolvedPath: path,
+                                componentInfoObjects,
+                            })) ||
+                        indexAfterPropertyChainOf({
+                            prefix: dependencyValues[
+                                "indexAfterPropertyPrefix" + ind
+                            ],
+                            split,
+                            propertyTypes:
+                                dependencyValues[
+                                    "indexAfterPropertyTypes" + ind
+                                ],
+                            componentInfoObjects,
+                        });
+                    if (chain) {
+                        propertyChainBySource[ind] = chain;
+                    } else if (
+                        firstStepNamesNoProperty(
+                            dependencyValues["chainPrefix" + ind],
+                        )
+                    ) {
+                        propertyChainBySource[ind] = {
+                            firstStepNamesNoProperty: true,
+                        };
+                    }
+                }
+                return { setValue: { propertyChainBySource } };
+            },
+        };
+
+        // The property each source is read by (`propNameFoundBySource`), or
+        // `PROPERTY_CHAIN` for one read as a deep property chain.
+        stateVariableDefinitions.effectivePropNameBySource = {
+            returnDependencies: () => ({
+                propNameFoundBySource: {
+                    dependencyType: "stateVariable",
+                    variableName: "propNameFoundBySource",
+                },
+                propertyChainBySource: {
+                    dependencyType: "stateVariable",
+                    variableName: "propertyChainBySource",
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        effectivePropNameBySource:
+                            dependencyValues.propNameFoundBySource?.map(
+                                (propName, ind) =>
+                                    dependencyValues.propertyChainBySource[ind]
+                                        ?.rest
+                                        ? PROPERTY_CHAIN
+                                        : propName,
+                            ) ?? null,
+                    },
                 };
             },
         };
@@ -878,9 +1167,9 @@ export default class Copy extends CompositeComponent {
 
                 if (dependencyValues.typeAttr) {
                     let componentType =
-                        componentInfoObjects.componentTypeLowerCaseMapping[
-                            dependencyValues.typeAttr.toLowerCase()
-                        ];
+                        componentInfoObjects.componentTypeAsWritten(
+                            dependencyValues.typeAttr,
+                        );
 
                     if (
                         !(
@@ -888,16 +1177,11 @@ export default class Copy extends CompositeComponent {
                             componentInfoObjects.allComponentClasses
                         )
                     ) {
-                        return {
-                            setValue: { numComponentsSpecified: null },
-                            sendDiagnostics: [
-                                codedDiagnostic({
-                                    type: "warning",
-                                    code: "doenet-w0065",
-                                    args: { type: dependencyValues.typeAttr },
-                                }),
-                            ],
-                        };
+                        // Not reached from authored DoenetML: a tag that is
+                        // no component type, written with `copy` or
+                        // `extend`, is `doenet-e0002` before a copy is made
+                        // (NAMES-1.1), so `doenet-w0065` is retired.
+                        return { setValue: { numComponentsSpecified: null } };
                     }
                     numComponentsSpecified = 1;
                 } else {
@@ -1240,7 +1524,7 @@ export default class Copy extends CompositeComponent {
                 "replacementSourceIdentities",
             ],
             returnDependencies: ({ stateValues, componentInfoObjects }) => ({
-                // A property is a value (VAL-1): its type is the source's
+                // A property is a value (PROPERTIES-1.1): its type is the source's
                 // here (`<point extend="$P.x"/>` is made from a math), as is
                 // that of the value an input is made from (`implicitProp`).
                 ...(propOfTypeChange(stateValues) && {
@@ -1292,9 +1576,9 @@ export default class Copy extends CompositeComponent {
                           dependencyValues.extendedComponent?.componentType);
                 const writtenType =
                     dependencyValues.writtenType &&
-                    componentInfoObjects.componentTypeLowerCaseMapping[
-                        dependencyValues.writtenType.toLowerCase()
-                    ];
+                    componentInfoObjects.componentTypeAsWritten(
+                        dependencyValues.writtenType,
+                    );
                 const writtenClass =
                     componentInfoObjects.allComponentClasses[writtenType];
                 if (
@@ -1304,17 +1588,17 @@ export default class Copy extends CompositeComponent {
                     writtenClass.listEntryComponentType === undefined &&
                     writtenType !== "group"
                 ) {
-                    // A property whose type is that of its value, as the
-                    // `selectedValues` of a `<choiceInput>`, the type of the
-                    // selected choice: checked against its value as a math's
-                    // is, and decided again as it changes (#2488).
+                    // A property whose class declares no type, as the
+                    // `selectedValues` of a `<choiceInput>`, which the
+                    // DoenetML decides at load: one a tag can be made from
+                    // is checked at load, and against its value as a math's
+                    // is, checked again as the value changes (#2488).
                     return {
                         setValue: {
-                            typeChangeValueCheck: typeChangeRule({
+                            typeChangeValueCheck: typeChangeChecksValue({
                                 writtenType,
-                                sourceType: "math",
                                 componentInfoObjects,
-                            }).valueCheck
+                            })
                                 ? "value"
                                 : null,
                         },
@@ -1336,13 +1620,13 @@ export default class Copy extends CompositeComponent {
                     })
                 ) {
                     // What a composite holds is decided when the document
-                    // loads (D36, `utils/dast/typeChangeAtLoad.ts`). It is
+                    // loads (REFERENCES-2.2, `utils/dast/typeChangeAtLoad.ts`). It is
                     // still watched as it changes (`"content"`,
                     // `typeChangeContent`): the copy is made from the one
                     // component it holds (`componentStoodFor`), which
                     // changes when a case or a pick further in does, and
                     // `"contentValue"` when, written as a point, vector,
-                    // coords or boolean, the extend is also checked against
+                    // coords or a number from a text, the extend is also checked against
                     // the value of a math it holds (`typeChangeContentValue`).
                     // A composite tag is made from its own kind only, which
                     // what it holds does not change.
@@ -1352,11 +1636,10 @@ export default class Copy extends CompositeComponent {
                             componentType: writtenType,
                         })
                     ) {
-                        typeChangeValueCheck = typeChangeRule({
+                        typeChangeValueCheck = typeChangeChecksValue({
                             writtenType,
-                            sourceType: "math",
                             componentInfoObjects,
-                        }).valueCheck
+                        })
                             ? "contentValue"
                             : "content";
                     }
@@ -1366,15 +1649,14 @@ export default class Copy extends CompositeComponent {
                     componentInfoObjects.allComponentClasses[sourceType];
                 if (sourceClass?.listEntryComponentType !== undefined) {
                     // `"numEntriesValue"` when, written as a point, vector,
-                    // coords or boolean, the one entry is also checked
+                    // coords or a number from a text, the one entry is also checked
                     // against its value, as a math is.
                     let typeChangeValueCheck = null;
                     if (listIsDecided(sourceType, { componentInfoObjects })) {
-                        typeChangeValueCheck = typeChangeRule({
+                        typeChangeValueCheck = typeChangeChecksValue({
                             writtenType,
-                            sourceType: "math",
                             componentInfoObjects,
-                        }).valueCheck
+                        })
                             ? "numEntriesValue"
                             : "numEntries";
                     }
@@ -1448,15 +1730,6 @@ export default class Copy extends CompositeComponent {
                                 componentIdx: source.componentIdx,
                                 variableName: propName,
                                 variablesOptional: true,
-                                caseInsensitiveVariableMatch: true,
-                            };
-
-                            dependencies["sourceComponentType" + ind] = {
-                                dependencyType: "stateVariableComponentType",
-                                componentIdx: source.componentIdx,
-                                variableName: propName,
-                                variablesOptional: true,
-                                caseInsensitiveVariableMatch: true,
                             };
 
                             // the component a reference to the prop copies
@@ -1535,15 +1808,33 @@ export default class Copy extends CompositeComponent {
                                 : "numEntries",
                         variablesOptional: true,
                     };
+                    if (stateValues.typeChangeValueCheck === "value") {
+                        // whether a text is LaTeX, which decides whether it
+                        // reads as a number (`valueAllowsTypeChange`)
+                        dependencies.typeChangeSourceIsLatex = {
+                            dependencyType: "stateVariable",
+                            componentIdx:
+                                stateValues.extendedComponent.componentIdx,
+                            variableName: "isLatex",
+                            variablesOptional: true,
+                        };
+                    }
                     if (
                         stateValues.typeChangeValueCheck === "numEntriesValue"
                     ) {
                         // the value of the first entry, which is checked
                         // when it is the only one. Only an entry that is a
-                        // math is (`utils/typeChange.js`): of a list of
-                        // maths, `math1`, or of intervals, `interval1`; the
-                        // list has one of them, a list of other entries
-                        // neither.
+                        // math or a text is (`utils/typeChange.js`): of a
+                        // list of maths, `math1`, of intervals, `interval1`,
+                        // or of texts, `text1`; the list has at most one of
+                        // them.
+                        dependencies.typeChangeSourceTextValue = {
+                            dependencyType: "stateVariable",
+                            componentIdx:
+                                stateValues.extendedComponent.componentIdx,
+                            variableName: "text1",
+                            variablesOptional: true,
+                        };
                         dependencies.typeChangeSourceEntryValue = {
                             dependencyType: "stateVariable",
                             componentIdx:
@@ -1588,7 +1879,7 @@ export default class Copy extends CompositeComponent {
         // the value of a math it holds, when that changes
         // (`typeChangeValueCheck` "content", `typeChangeStatus`). Whether
         // the type can be made from it is decided when the document loads
-        // (D36). Unlike `needsReplacementsUpdatedWhenStale`,
+        // (REFERENCES-2.2). Unlike `needsReplacementsUpdatedWhenStale`,
         // it is not needed to expand the extend, so nothing waits on it: an
         // extend inside what it is of, or two extends of each other, would
         // wait on themselves. It is evaluated, and so watches for changes,
@@ -1639,10 +1930,11 @@ export default class Copy extends CompositeComponent {
             },
         };
 
-        // The value of each math in what a composite holds
+        // The value of each math or text in what a composite holds
         // (`typeChangeContent`) when the type an `extend` is written as is
         // checked against it (`typeChangeValueCheck` "contentValue"), such
-        // as a math for `<point extend="$g"/>` of a group holding one, so
+        // as a math for `<point extend="$g"/>` of a group holding one, or a
+        // text for `<number extend="$g"/>`, so
         // the extend is decided again when it changes. Content holding more
         // of them than `MAX_VALUES_WATCHED` does not stand for one
         // component, whatever their values, so they are not watched.
@@ -1669,6 +1961,21 @@ export default class Copy extends CompositeComponent {
                             },
                         ]),
                     ),
+                    // whether a text is LaTeX, which decides whether it
+                    // reads as a number (`valueAllowsTypeChange`)
+                    ...Object.fromEntries(
+                        valueChecked(stateValues.typeChangeContent, {
+                            componentInfoObjects,
+                        }).map((x, i) => [
+                            `isLatex${i}`,
+                            {
+                                dependencyType: "stateVariable",
+                                componentIdx: x.componentIdx,
+                                variableName: "isLatex",
+                                variablesOptional: true,
+                            },
+                        ]),
+                    ),
                 };
             },
             markStale: () => ({ updateReplacements: true }),
@@ -1677,10 +1984,156 @@ export default class Copy extends CompositeComponent {
             }),
         };
 
+        // How many entries each list in what a composite holds has
+        // (`typeChangeContent`), which decides whether it stands for one
+        // component (`typeChangeStatus`): a `<mathList><sequence
+        // length="$n"/></mathList>` in an iteration, so the extend is
+        // decided again when it changes (#2676 item 2).
+        stateVariableDefinitions.typeChangeListCounts = {
+            stateVariablesDeterminingDependencies: ["typeChangeContent"],
+            returnDependencies({ stateValues, componentInfoObjects }) {
+                return Object.fromEntries(
+                    (stateValues.typeChangeContent ?? [])
+                        .filter(
+                            (x) =>
+                                componentInfoObjects.allComponentClasses[
+                                    x.componentType
+                                ]?.listEntryComponentType !== undefined,
+                        )
+                        .map((x, i) => [
+                            `numEntries${i}`,
+                            {
+                                dependencyType: "stateVariable",
+                                componentIdx: x.componentIdx,
+                                variableName: "numEntries",
+                                variablesOptional: true,
+                            },
+                        ]),
+                );
+            },
+            markStale: () => ({ updateReplacements: true }),
+            definition: () => ({
+                setValue: { typeChangeListCounts: true },
+            }),
+        };
+
         Object.assign(
             stateVariableDefinitions,
             returnCopyReplacementsToHideDefinitions(),
         );
+
+        // A component's own `hide` carries to every reference to it (INHERITANCE-2.4,
+        // #246). A reference to a plain component makes a
+        // copy of it, which takes its `hide` with its other attributes. A
+        // reference to a whole composite (`$g` of a `<group>`, a `<select>`,
+        // a `<repeat>`, …), or one that makes a type other than the
+        // composite's (`<text extend="$g"/>`), is made of copies of the
+        // composite's replacements instead, which have no `hide` of their
+        // own. So the copy is hidden when the composite has a `hide` of its
+        // own, and its replacements with it (`sourceCompositeHidden`).
+        // - A `hide` written on the reference is its own, and is passed to
+        //   what it makes (`acceptAnyAttribute`), so `hide="false"` shows it.
+        // - Hiding from the composite's container or a `<setup>` does not
+        //   carry: only the composite's `hide` is read, not its `hidden`.
+        // - A reference to part of the composite (`$r[1]`, `$s.t`) or to a
+        //   property of it is not hidden by this, as an entry referenced on
+        //   its own is not hidden by its list's `hide` (LISTS-1.5 rule 4).
+        // - A named reference of the composite's own type (`<group
+        //   name="g2" extend="$g"/>`) shadows the composite's `hide`, so
+        //   `$g2` reads `g2`'s `hide` here and is hidden too.
+        // - A name does not resolve to a `_copy` itself but to the component
+        //   it made: `$x2` of `<group name="x2" extend="$s"/>` resolves to
+        //   the group a `_copy` made of a hidden `<select>`, and `$e2` of
+        //   `<text name="e2" extend="$s" hide/>` to the text. A reference
+        //   by the name alone is hidden by the composites made for that
+        //   name, up to the `_copy` that made them (`hideMadeForName`,
+        //   #2750 item 5), never by an authored container around it.
+        stateVariableDefinitions.referentHide = {
+            stateVariablesDeterminingDependencies: [
+                "extendedComponent",
+                "usedReplacements",
+                "unresolvedPath",
+                "originalPath",
+            ],
+            returnDependencies: function ({ stateValues }) {
+                const target = stateValues.extendedComponent;
+                if (
+                    !target ||
+                    stateValues.unresolvedPath?.length > 0 ||
+                    this.svComponent?.attributes?.hide !== undefined
+                ) {
+                    return {};
+                }
+                const dependencies = {};
+                if (stateValues.usedReplacements) {
+                    dependencies.targetHide = {
+                        dependencyType: "stateVariable",
+                        componentIdx: target.componentIdx,
+                        variableName:
+                            target.componentType === "_copy"
+                                ? "referentHide"
+                                : "hide",
+                        variablesOptional: true,
+                    };
+                }
+                if (
+                    target.componentType !== "_copy" &&
+                    isNameAlone(stateValues.originalPath)
+                ) {
+                    Object.assign(
+                        dependencies,
+                        madeForNameDependencies(target.componentIdx),
+                    );
+                }
+                return dependencies;
+            },
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    referentHide: Boolean(
+                        dependencyValues.targetHide ||
+                        hiddenMadeForName(dependencyValues),
+                    ),
+                },
+            }),
+        };
+
+        // A `_copy` ends the composites made for a name: what it made is
+        // hidden with what it references (`referentHide`).
+        stateVariableDefinitions.hideMadeForName = {
+            returnDependencies: () => ({
+                referentHide: {
+                    dependencyType: "stateVariable",
+                    variableName: "referentHide",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    hideMadeForName: Boolean(dependencyValues.referentHide),
+                },
+            }),
+        };
+
+        for (const variableName of ["hidden", "hiddenIgnoreParent"]) {
+            const baseDefinition = stateVariableDefinitions[variableName];
+            stateVariableDefinitions[variableName] = {
+                ...baseDefinition,
+                returnDependencies: (args) => ({
+                    ...baseDefinition.returnDependencies(args),
+                    referentHide: {
+                        dependencyType: "stateVariable",
+                        variableName: "referentHide",
+                    },
+                }),
+                definition(args) {
+                    if (!args.dependencyValues.referentHide) {
+                        return baseDefinition.definition(args);
+                    }
+                    return {
+                        setValue: { [variableName]: true },
+                    };
+                },
+            };
+        }
 
         return stateVariableDefinitions;
     }
@@ -1727,10 +2180,10 @@ export default class Copy extends CompositeComponent {
         // Only a `copyWithState` carries its source's state, so only it has
         // a snapshot of that state. A `copy` holds a snapshot only of what it
         // made from a property or a list entry (`holdsValue`), which holds
-        // the value it was made with (CPY-5). It still keeps what decided
+        // the value it was made with (COPIES-1.5). It still keeps what decided
         // what it made (`madeFrom`), so a reload makes it from the same
         // case; its other components save their own state, as written
-        // content's do (D33).
+        // content's do (COPIES-1.1).
         const withState =
             unlinked && (await component.stateValues.copyWithState);
         const snapshotOf = (replacements) =>
@@ -1769,7 +2222,7 @@ export default class Copy extends CompositeComponent {
         allDoenetMLs,
         componentInfoObjects,
         resolveItem,
-        publicCaseInsensitiveAliasSubstitutions,
+        publicAliasSubstitutions,
         heldMadeFrom,
     }) {
         // console.log(`create serialized replacements of ${component.componentIdx}`)
@@ -1811,18 +2264,19 @@ export default class Copy extends CompositeComponent {
         let compositeAttributesObj = this.createAttributesObject();
 
         // What the DoenetML could decide was decided when the document
-        // loaded (D36): its error, or its missing tag, whatever its source
+        // loaded (REFERENCES-2.2): its error, or its missing tag, whatever its source
         // holds or its index names now. Decided before anything is made from
         // the source, which, for a tag in what it is of (`<math
         // extend="$g"/>` in a `<group name="g">` holding two components, or
         // `<math extend="$r"/>` in a repeat), would report it as circular
         // too, once it is made.
-        const atLoad = await typeChangeAtLoadError({
-            component,
-            components,
-            componentInfoObjects,
-            workspace,
-        });
+        const atLoad =
+            (await typeChangeAtLoadError({
+                component,
+                components,
+                componentInfoObjects,
+                workspace,
+            })) ?? (await propExtendErrorAtLoad(component));
         if (atLoad) {
             const stateIdInfo = {
                 prefix: `${component.stateId}|`,
@@ -1877,7 +2331,7 @@ export default class Copy extends CompositeComponent {
 
             if (await isBareReferenceToOneThing(component, components)) {
                 // A bare reference with no referent (`$nothing`) is a blank,
-                // as `<T extend="$nothing"/>` is (D37, REF-1).
+                // as `<T extend="$nothing"/>` is (REFERENCES-1.1, REFERENCES-1.2).
                 replacements = [
                     missingReplacement({
                         nComponents: nComponents++,
@@ -1887,7 +2341,7 @@ export default class Copy extends CompositeComponent {
                 workspace.numReplacementsBySource.push(1);
                 workspace.numNonStringReplacementsBySource.push(1);
             } else if (component.attributes._copyInChildren?.primitive.value) {
-                // The tag is missing, whatever it adds (D37).
+                // The tag is missing, whatever it adds (REFERENCES-1.1).
                 const blank = missingOfWrittenType({
                     component,
                     componentInfoObjects,
@@ -1904,7 +2358,7 @@ export default class Copy extends CompositeComponent {
                 );
             }
 
-            // An index that names nothing now (D36).
+            // An index that names nothing now (REFERENCES-2.2).
             const info = await indexNamesNothing({
                 component,
                 componentInfoObjects,
@@ -1923,7 +2377,7 @@ export default class Copy extends CompositeComponent {
                     components,
                     nComponents,
                     stateIdInfo,
-                    publicCaseInsensitiveAliasSubstitutions,
+                    publicAliasSubstitutions,
                 },
             );
             diagnostics.push(...verificationResult.diagnostics);
@@ -2060,7 +2514,7 @@ export default class Copy extends CompositeComponent {
                 compositeAttributesObj,
                 componentInfoObjects,
                 numComponentsForSource,
-                publicCaseInsensitiveAliasSubstitutions,
+                publicAliasSubstitutions,
 
                 copyInChildren:
                     Number(sourceNum) === 0 &&
@@ -2102,11 +2556,11 @@ export default class Copy extends CompositeComponent {
         );
 
         // A copy written as a different tag than what it copies makes one
-        // only between related types (D26, `typeChangeStatus`).
+        // only between related types (REFERENCES-2.2, `typeChangeStatus`).
         // An extend that would change what its source makes is that error
         // instead (`extendChangesContentErrors`).
         const found = {};
-        const typeChange = heldTypeChange(
+        let typeChange = heldTypeChange(
             replacements.some((x) => x?.doenetAttributes?.inPlaceOfExtend)
                 ? undefined
                 : await typeChangeStatus({
@@ -2119,6 +2573,21 @@ export default class Copy extends CompositeComponent {
                   }),
             heldMadeFrom,
         );
+        if (
+            typeChange?.level === "info" &&
+            typeChange.diagnostic?.args?.valueCheck === "number" &&
+            !(await component.stateValues.link) &&
+            !(await component.stateValues.effectivePropNameBySource)?.[0]
+        ) {
+            // An unlinked copy of a text as a `<number>` is the text's
+            // DoenetML pasted into a `<number>` (COPIES-1.5 holds a value only
+            // for a property): what the text holds is still live
+            // (`<number copy="$t"/>` of `<text>$ti</text>`), so the number
+            // follows it, as `<number>$ti</number>` does, missing with an
+            // info of its own while it isn't a number (`Number.js`), not
+            // missing for good (#2677 item 11).
+            typeChange = null;
+        }
         workspace.typeChangeKey = typeChangeKey(typeChange);
         reportTypeChange(workspace, typeChange);
         if (workspace.typeChangeKey !== undefined) {
@@ -2153,7 +2622,7 @@ export default class Copy extends CompositeComponent {
             return { replacements, diagnostics, nComponents };
         }
         if (typeChange?.level === "info") {
-            // While the value does not convert, the copy is missing (D37).
+            // While the value does not convert, the copy is missing (VALUES-1.2).
             const blank = missingOfWrittenType({
                 component,
                 componentInfoObjects,
@@ -2170,7 +2639,7 @@ export default class Copy extends CompositeComponent {
             typeChange === undefined &&
             namesNothing(numNonStringReplacementsBySource, madeBlankBySource)
         ) {
-            // An index that names nothing now (D36).
+            // An index that names nothing now (REFERENCES-2.2).
             const info = await indexNamesNothing({
                 component,
                 componentInfoObjects,
@@ -2191,7 +2660,7 @@ export default class Copy extends CompositeComponent {
             components,
             nComponents,
             stateIdInfo,
-            publicCaseInsensitiveAliasSubstitutions,
+            publicAliasSubstitutions,
         });
         diagnostics.push(...verificationResult.diagnostics);
         nComponents = verificationResult.nComponents;
@@ -2202,7 +2671,7 @@ export default class Copy extends CompositeComponent {
             (await isBareReferenceToOneThing(component, components))
         ) {
             // A bare reference to one thing that is not there (`$s[2]` of
-            // a select that picked one, `$n.nonexistent`) is a blank (D37).
+            // a select that picked one, `$n.nonexistent`) is a blank (VALUES-1.2).
             // It names no source then, so it is made from its source again
             // once that makes something.
             replacements = [
@@ -2293,6 +2762,11 @@ export default class Copy extends CompositeComponent {
                 }
             }
         }
+        await dropErrorsBesideOthers({
+            results,
+            component: args.component,
+            componentInfoObjects: args.componentInfoObjects,
+        });
         return results;
     }
 
@@ -2308,7 +2782,7 @@ export default class Copy extends CompositeComponent {
         compositeAttributesObj,
         componentInfoObjects,
         numComponentsForSource,
-        publicCaseInsensitiveAliasSubstitutions,
+        publicAliasSubstitutions,
         copyInChildren,
         heldCase,
         inPlaceOfProp,
@@ -2372,6 +2846,65 @@ export default class Copy extends CompositeComponent {
               ];
         let link = await component.stateValues.link;
         const withState = !link && (await component.stateValues.copyWithState);
+
+        // A deep property chain (`$Q.x.latex`, PROPERTIES-1.3) is read a step at a
+        // time, by references this copy makes (`propertyChainReplacements`)
+        if (!heldCase && propName === PROPERTY_CHAIN) {
+            const results = propertyChainReplacements({
+                component,
+                sourceIdx: replacementSource.componentIdx,
+                chain: (await component.stateValues.propertyChainBySource)[
+                    sourceNum
+                ],
+                originalPath: await component.stateValues.originalPath,
+                nComponents,
+                stateIdInfo,
+            });
+            nComponents = results.nComponents;
+            // The copy's attributes, what it is written as and its name pass
+            // to the reference to the rest, which passes them to what it
+            // makes, as to any replacement of a copy.
+            const restStep = results.serializedReplacements[1];
+            const res = convertUnresolvedAttributesForComponentType({
+                attributes: component.attributes,
+                componentType: "_copy",
+                componentInfoObjects,
+                compositeAttributesObj,
+                dontSkipAttributes: ["asList"],
+                nComponents,
+                stateIdInfo,
+            });
+            nComponents = res.nComponents;
+            Object.assign(restStep.attributes, res.attributes);
+            for (const attrName of [
+                "_createComponentOfType",
+                "_createComponentIdx",
+                "_createComponentName",
+            ]) {
+                if (component.attributes[attrName]?.primitive) {
+                    restStep.attributes[attrName] = {
+                        type: "primitive",
+                        name: attrName,
+                        primitive: {
+                            ...component.attributes[attrName].primitive,
+                        },
+                    };
+                }
+            }
+            return {
+                serializedReplacements: results.serializedReplacements,
+                // compared with those made before
+                // (`calculateReplacementChanges`): a chain whose steps
+                // change (an index from a value) is made again
+                propVariablesCopiedByReplacement:
+                    results.serializedReplacements.map(() => [
+                        results.chainKey,
+                    ]),
+                diagnostics,
+                nComponents,
+            };
+        }
+
         if (
             !heldCase &&
             (!link ||
@@ -2426,7 +2959,7 @@ export default class Copy extends CompositeComponent {
                 compositeAttributesObj,
                 componentInfoObjects,
                 numComponentsForSource,
-                publicCaseInsensitiveAliasSubstitutions,
+                publicAliasSubstitutions,
                 sourceNum,
                 heldMadeFrom,
                 madeFrom,
@@ -2437,7 +2970,7 @@ export default class Copy extends CompositeComponent {
             let serializedReplacements = results.serializedReplacements;
             if (!link) {
                 // made from a value, not DoenetML, so held through a reload
-                // (`copySnapshotOf`, CPY-5)
+                // (`copySnapshotOf`, COPIES-1.5)
                 for (const repl of serializedReplacements) {
                     if (typeof repl === "object") {
                         repl.holdsValue = true;
@@ -2453,7 +2986,7 @@ export default class Copy extends CompositeComponent {
             if (copyInChildren && component.serializedChildren.length > 0) {
                 if (serializedReplacements.length === 0) {
                     // The prop gives nothing, so the tag is missing, whatever
-                    // children it adds (D37).
+                    // children it adds (VALUES-1.2).
                     const missing = missingOfWrittenType({
                         component,
                         componentInfoObjects,
@@ -2475,6 +3008,10 @@ export default class Copy extends CompositeComponent {
                         stateIdInfo,
                         diagnostics,
                         link,
+                        components,
+                        writtenAttributeNames: Object.keys(
+                            component.attributes ?? {},
+                        ),
                     });
                 }
             }
@@ -2509,6 +3046,88 @@ export default class Copy extends CompositeComponent {
         // Therefore, we copy the primary state variable
         // and copy the essential state of the source.
 
+        /**
+         * The value of the source in place of a copy of it, where the copy
+         * is in a context that reads a value (a `<label>`, a `<text>`, an
+         * `<m>`, a `<math>`, …, `getSelfReferentialFallbackPropName`) and
+         * the source has a math or text `value`; `undefined` otherwise.
+         */
+        async function valueInPlaceOfCopy() {
+            const fallbackPropName = getSelfReferentialFallbackPropName({
+                componentAncestors: component.ancestors,
+                componentInfoObjects,
+                replacementSourceComponentType:
+                    replacementSourceComponent.componentType,
+            });
+            if (!fallbackPropName) {
+                return undefined;
+            }
+            const fallbackResults = await replacementFromProp({
+                component,
+                components,
+                nComponents,
+                stateIdInfo,
+                replacementSource: replacementSourceComponent,
+                propName: fallbackPropName,
+                allDoenetMLs,
+                compositeAttributesObj,
+                componentInfoObjects,
+                numComponentsForSource,
+                publicAliasSubstitutions,
+            });
+            diagnostics.push(...fallbackResults.diagnostics);
+            nComponents = fallbackResults.nComponents;
+            return {
+                serializedReplacements: fallbackResults.serializedReplacements,
+                propVariablesCopiedByReplacement:
+                    fallbackResults.propVariablesCopiedByReplacement,
+                diagnostics,
+                nComponents,
+            };
+        }
+
+        // A `$` reference to a graphical component (a `<point>`, …) where a
+        // value is read (`<label>$P</label>`, `<text>$P</text>`) reads its
+        // value, as it does in a `<math>` (VALUES-2.2). A copy of the component
+        // would hold its label too, which, for a label holding a reference to
+        // an extend of the component, holds the copy again, without end
+        // (Doenet/DoenetML#2643 item 1). A reference written as content (in a
+        // `<p>`) is still a copy of the component, label and all.
+        if (
+            link &&
+            !heldCase &&
+            sourceToSerialize === replacementSourceComponent &&
+            component.componentType === "_copy" &&
+            component.attributes._createComponentOfType === undefined &&
+            // an answer records the component itself as a response
+            !component.attributes.isResponse &&
+            !component.attributes.isPotentialResponse &&
+            // an attribute takes what it can hold of a component, not its
+            // value (`grid="$P"`)
+            !writtenInAnAttribute(component, components) &&
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType:
+                    replacementSourceComponent.componentType,
+                baseComponentType: "_graphical",
+            })
+        ) {
+            const asValue = await valueInPlaceOfCopy();
+            if (asValue) {
+                // Drawn, as in a `<label>`, it is hidden with the component, as
+                // a copy of it is and as a reference to a hidden `<math>` is;
+                // where a value is read (a `<text>`, an `<m>`), `hide` is
+                // ignored (`hiddenWithReferent` in `ValueRef.js`)
+                for (const repl of asValue.serializedReplacements) {
+                    if (repl?.componentType === "_ref") {
+                        repl.doenetAttributes.hiddenWithReferent = true;
+                    }
+                }
+                // made again only when the source is another component, as
+                // for a copy inside its source (`sourceContainsCopy`)
+                return { ...asValue, sourceContainsCopy: true };
+            }
+        }
+
         let serializedReplacements;
         // Where the copy was made from, when that is a component named in a
         // case of a `<conditionalContent>` (`sourceCaseOf`)
@@ -2534,7 +3153,7 @@ export default class Copy extends CompositeComponent {
                           copyAll: !link,
                           componentSourceAttributesToIgnore: ["labelIsName"],
                           // the source's DoenetML, and, for `copyWithState`,
-                          // its reader state and random choices (D33)
+                          // its reader state and random choices (COPIES-1.2)
                           copyVariants: withState,
                           copyPrimaryEssentialIfShadow: !link,
                           copyEssentialStateIfShadow: withState,
@@ -2564,7 +3183,7 @@ export default class Copy extends CompositeComponent {
                 });
             }
             // An unlinked copy is its source's DoenetML pasted, whose
-            // references keep the referents they have in the source (D1).
+            // references keep the referents they have in the source (COPIES-1.6).
             let res = createNewComponentIndices(
                 serializedReplacements,
                 nComponents,
@@ -2594,43 +3213,14 @@ export default class Copy extends CompositeComponent {
                 // unchanged. Any other component (e.g. <point>, <math>) establishes its own
                 // context, so we stop there. For example, `$a` inside
                 // `<label><math>$a</math></label>` uses math's context rather than label's.
-                const fallbackPropName = getSelfReferentialFallbackPropName({
-                    componentAncestors: component.ancestors,
-                    componentInfoObjects,
-                    replacementSourceComponentType:
-                        replacementSourceComponent.componentType,
-                });
-
-                if (fallbackPropName) {
-                    try {
-                        let fallbackResults = await replacementFromProp({
-                            component,
-                            components,
-                            nComponents,
-                            stateIdInfo,
-                            replacementSource: replacementSourceComponent,
-                            propName: fallbackPropName,
-                            allDoenetMLs,
-                            compositeAttributesObj,
-                            componentInfoObjects,
-                            numComponentsForSource,
-                            publicCaseInsensitiveAliasSubstitutions,
-                        });
-                        diagnostics.push(...fallbackResults.diagnostics);
-                        nComponents = fallbackResults.nComponents;
-                        return {
-                            serializedReplacements:
-                                fallbackResults.serializedReplacements,
-                            propVariablesCopiedByReplacement:
-                                fallbackResults.propVariablesCopiedByReplacement,
-                            diagnostics,
-                            nComponents,
-                            sourceContainsCopy: true,
-                        };
-                    } catch (innerError) {
-                        // Fall through to the circular dependency handler below
-                        // so this still reports as the original self-reference.
+                try {
+                    const fallback = await valueInPlaceOfCopy();
+                    if (fallback) {
+                        return { ...fallback, sourceContainsCopy: true };
                     }
+                } catch (innerError) {
+                    // Fall through to the circular dependency handler below
+                    // so this still reports as the original self-reference.
                 }
             }
 
@@ -2728,12 +3318,68 @@ export default class Copy extends CompositeComponent {
 
             // Found when the document loaded, from what is written, where
             // the DoenetML gives the tag extended, and reported then
-            // (`extendErrorsAtLoad.ts`, DIAG-7): taken from the mark, so they
+            // (`extendErrorsAtLoad.ts`, DIAGNOSTICS-1.1): taken from the mark, so they
             // are the same errors, kept once, whatever index the extend is
             // made with.
             const errorsAtLoad = component.doenetAttributes?.extendErrorsAtLoad;
-            const errors = link
-                ? errorsAtLoad?.length > 0
+            const writtenType =
+                component.attributes._createComponentOfType?.primitive?.value;
+
+            /**
+             * The errors not marked when the document loaded, as where the
+             * DoenetML does not give the tag extended: an `extend` or a
+             * `copyWithState` of a tag that can only be copied (ANSWERS-2.2), then
+             * what an extend would change (REFERENCES-1.9), or what a `copyWithState`
+             * would change of the choices it carries (COPIES-1.3).
+             */
+            async function extendOrCopyWithStateErrors() {
+                if (!link && !withState) {
+                    return [];
+                }
+                const source = referenceAsWritten(
+                    await component.stateValues.originalPath,
+                    replacementSourceComponent,
+                );
+                const onlyCopied = onlyCopiedErrors({
+                    // as the author wrote it, in any case
+                    writtenType:
+                        writtenType === undefined
+                            ? undefined
+                            : (componentInfoObjects.componentTypeAsWritten(
+                                  writtenType,
+                              ) ?? writtenType),
+                    how: link ? "extend" : "copyWithState",
+                    source,
+                });
+                if (onlyCopied.length > 0) {
+                    return onlyCopied;
+                }
+                if (link) {
+                    return extendChangesContentErrors({
+                        replacementType: repl.componentType,
+                        writtenType,
+                        copyInChildren,
+                        attributeNames: Object.keys(attributesFromComposite),
+                        copyAttributeNames: Object.keys(compositeAttributesObj),
+                        children: component.serializedChildren,
+                        sourceChildren: repl.children,
+                        source,
+                        componentInfoObjects,
+                    });
+                }
+                return copyInChildren
+                    ? await copyWithStateChangesChoicesErrors({
+                          replacementType: repl.componentType,
+                          attributeNames: Object.keys(attributesFromComposite),
+                          children: component.serializedChildren,
+                          source: replacementSourceComponent,
+                          componentInfoObjects,
+                      })
+                    : [];
+            }
+
+            const errors =
+                (link || withState) && errorsAtLoad?.length > 0
                     ? errorsAtLoad.map(({ code, args }) =>
                           codedDiagnostic({
                               type: "error",
@@ -2741,33 +3387,8 @@ export default class Copy extends CompositeComponent {
                               args: { ...args },
                           }),
                       )
-                    : extendChangesContentErrors({
-                          replacementType: repl.componentType,
-                          writtenType:
-                              component.attributes._createComponentOfType
-                                  ?.primitive?.value,
-                          copyInChildren,
-                          attributeNames: Object.keys(attributesFromComposite),
-                          copyAttributeNames: Object.keys(
-                              compositeAttributesObj,
-                          ),
-                          children: component.serializedChildren,
-                          sourceChildren: repl.children,
-                          source: referenceAsWritten(
-                              await component.stateValues.originalPath,
-                              replacementSourceComponent,
-                          ),
-                          componentInfoObjects,
-                      })
-                : withState && copyInChildren
-                  ? await copyWithStateChangesChoicesErrors({
-                        replacementType: repl.componentType,
-                        attributeNames: Object.keys(attributesFromComposite),
-                        children: component.serializedChildren,
-                        source: replacementSourceComponent,
-                        componentInfoObjects,
-                    })
-                  : [];
+                    : await extendOrCopyWithStateErrors();
+
             if (errors.length > 0) {
                 // What the extend would change is what it shares with its
                 // source, and what the `copyWithState` would change is what
@@ -2814,6 +3435,7 @@ export default class Copy extends CompositeComponent {
                 const ignored = extendIgnoresAttributesAndChildren({
                     replacementType: repl.componentType,
                     attributeNames: Object.keys(attributesFromComposite),
+                    attributes: component.attributes,
                     copyAttributeNames: Object.keys(compositeAttributesObj),
                     children: component.serializedChildren,
                     componentInfoObjects,
@@ -2833,6 +3455,14 @@ export default class Copy extends CompositeComponent {
                 applyConditionToOnlyCase(repl, attributesFromComposite);
             }
 
+            // Whether a chooser picks one (`onePick`, CHOICES-1.8) is decided by the
+            // tag as written, as the load decided it (`markOnePickChoosers`):
+            // by its own `numToSelect` or `numSamples`, or, with none
+            // written, by its source's.
+            if (copyInChildren) {
+                decideOnePickOfCopy(repl, component, componentInfoObjects);
+            }
+
             // The choice error a `<select>` was marked with when the document
             // loaded (`choiceErrorAtLoad`, `choiceErrorsAtLoad.ts`) is of what
             // its source wrote. A copy that writes attributes or children of
@@ -2844,6 +3474,18 @@ export default class Copy extends CompositeComponent {
                     component.serializedChildren.length > 0)
             ) {
                 delete repl.doenetAttributes.choiceErrorAtLoad;
+            }
+
+            // The types of its properties decided when the document loaded
+            // (`propertyTypes`, `propertyTypesAtLoad.ts`) are of what the
+            // tag copies and what is written in it, which may add to what
+            // decides them (a choice of its own).
+            const typesAtLoad = component.doenetAttributes?.propertyTypes;
+            if (copyInChildren && typesAtLoad) {
+                repl.doenetAttributes = {
+                    ...repl.doenetAttributes,
+                    propertyTypes: typesAtLoad,
+                };
             }
 
             if (!link && attributesFromComposite.type) {
@@ -2871,6 +3513,8 @@ export default class Copy extends CompositeComponent {
                 stateIdInfo,
                 diagnostics,
                 link,
+                components,
+                writtenAttributeNames: Object.keys(component.attributes ?? {}),
             });
         }
 
@@ -2903,9 +3547,10 @@ export default class Copy extends CompositeComponent {
         components,
         workspace,
         componentInfoObjects,
+        allDoenetMLs,
 
         resolveItem,
-        publicCaseInsensitiveAliasSubstitutions,
+        publicAliasSubstitutions,
     }) {
         // console.log(
         //   "Calculating replacement changes for " + component.componentIdx,
@@ -2917,16 +3562,17 @@ export default class Copy extends CompositeComponent {
         }
 
         // What the DoenetML could decide was decided when the document loaded
-        // (D36): its error (or, for a reference that names nothing, its
-        // missing tag, D37), and only that, stays in place of the copy
+        // (REFERENCES-2.2): its error (or, for a reference that names nothing, its
+        // missing tag, REFERENCES-1.1), and only that, stays in place of the copy
         // whatever its source does now, whether it names nothing, is in a
         // case not active (`targetInactive`), or has changed.
-        const atLoad = await typeChangeAtLoadError({
-            component,
-            components,
-            componentInfoObjects,
-            workspace,
-        });
+        const atLoad =
+            (await typeChangeAtLoadError({
+                component,
+                components,
+                componentInfoObjects,
+                workspace,
+            })) ?? (await propExtendErrorAtLoad(component));
         if (atLoad) {
             const key = typeChangeKey(atLoad);
             workspace.sourceIndices = [];
@@ -3016,7 +3662,7 @@ export default class Copy extends CompositeComponent {
                 !previousZeroSourceIndices
             ) {
                 // The missing tag, as when it is made with no source
-                // (`createReplacementsFromSources`, D37)
+                // (`createReplacementsFromSources`, REFERENCES-1.1)
                 const blank = missingOfWrittenType({
                     component,
                     componentInfoObjects,
@@ -3050,7 +3696,7 @@ export default class Copy extends CompositeComponent {
 
             workspace.sourceIndices = [];
             workspace.typeChangeKey = undefined;
-            // An index that names nothing now (D36).
+            // An index that names nothing now (REFERENCES-2.2).
             reportTypeChange(
                 workspace,
                 await indexNamesNothing({
@@ -3072,7 +3718,7 @@ export default class Copy extends CompositeComponent {
                     components,
                     nComponents,
                     stateIdInfo,
-                    publicCaseInsensitiveAliasSubstitutions,
+                    publicAliasSubstitutions,
                 },
             );
             diagnostics.push(...verificationResult.diagnostics);
@@ -3122,7 +3768,7 @@ export default class Copy extends CompositeComponent {
                 })
             ) {
                 // A bare reference to one thing in a case that is not active
-                // (`$cc.x`) is a blank while it is not (D37), not withheld.
+                // (`$cc.x`) is a blank while it is not (VALUES-1.2), not withheld.
                 return {
                     ...missingInPlaceOfReplacements({
                         component,
@@ -3160,7 +3806,7 @@ export default class Copy extends CompositeComponent {
                 !(component.replacementsToWithhold > 0)
             ) {
                 // Already the missing tag it is while what it names is not
-                // active (D37), which `verifyReplacementsMatchSpecifiedType`
+                // active (REFERENCES-1.1), which `verifyReplacementsMatchSpecifiedType`
                 // made in place of its withheld replacement. Withheld and
                 // made again, it would change its parent's children on every
                 // update, which can update the copy again, without end
@@ -3188,7 +3834,7 @@ export default class Copy extends CompositeComponent {
                         components,
                         nComponents,
                         stateIdInfo,
-                        publicCaseInsensitiveAliasSubstitutions,
+                        publicAliasSubstitutions,
                     });
                 diagnostics.push(...verificationResult.diagnostics);
                 nComponents = verificationResult.nComponents;
@@ -3337,7 +3983,7 @@ export default class Copy extends CompositeComponent {
                         workspace,
                         componentInfoObjects,
                         resolveItem,
-                        publicCaseInsensitiveAliasSubstitutions,
+                        publicAliasSubstitutions,
                     });
                     diagnostics.push(...result.diagnostics);
                     return {
@@ -3411,7 +4057,7 @@ export default class Copy extends CompositeComponent {
 
         let recreateRemaining = false;
         // Whether every source is withheld now, as the content of a case
-        // that is not active, which then names nothing (D37)
+        // that is not active, which then names nothing (VALUES-1.2)
         let withheldAll = false;
 
         let numSourcesRecreated = 0;
@@ -3469,7 +4115,7 @@ export default class Copy extends CompositeComponent {
                 ) {
                     // A bare reference to one thing withheld, as in a case
                     // that is not active (`$cc.x`), is a blank while it is
-                    // (D37), as for `targetInactive`, above.
+                    // (VALUES-1.2), as for `targetInactive`, above.
                     return {
                         ...missingInPlaceOfReplacements({
                             component,
@@ -3578,6 +4224,8 @@ export default class Copy extends CompositeComponent {
             // in a copy `S2` of `S`, which names `S2`) is replaced by the
             // circular-dependency error, or by the source's value
             // (`replacementForSource`), neither of which shadows the source.
+            // So is a reference to a graphical component where a value is
+            // read (`<label>$P</label>`, `valueInPlaceOfCopy`).
             // The copy stays inside the source while the source is the same
             // component, so it would be made the same way again. Remaking it
             // would change the source's descendants, which would mark the
@@ -3625,6 +4273,7 @@ export default class Copy extends CompositeComponent {
 
                 let results = await this.recreateReplacements({
                     component,
+                    allDoenetMLs,
                     sourceNum,
                     numReplacementsSoFar,
                     numNonStringReplacementsSoFar,
@@ -3635,7 +4284,7 @@ export default class Copy extends CompositeComponent {
                     compositeAttributesObj,
                     componentInfoObjects,
                     numComponentsForSource,
-                    publicCaseInsensitiveAliasSubstitutions,
+                    publicAliasSubstitutions,
                 });
                 diagnostics.push(...results.diagnostics);
                 nComponents = results.nComponents;
@@ -3713,6 +4362,7 @@ export default class Copy extends CompositeComponent {
 
             let results = await this.createReplacementForSource({
                 component,
+                allDoenetMLs,
                 sourceNum,
                 components,
                 nComponents,
@@ -3722,7 +4372,7 @@ export default class Copy extends CompositeComponent {
                 compositeAttributesObj,
                 componentInfoObjects,
                 numComponentsForSource,
-                publicCaseInsensitiveAliasSubstitutions,
+                publicAliasSubstitutions,
                 copyInChildren:
                     Number(sourceNum) === 0 &&
                     component.attributes._copyInChildren?.primitive.value,
@@ -3874,7 +4524,7 @@ export default class Copy extends CompositeComponent {
         workspace.sourceContainsCopyBySource = sourceContainsCopyBySource;
         workspace.madeBlankBySource = madeBlankBySource;
 
-        // An index that names nothing now, or names something again (D36).
+        // An index that names nothing now, or names something again (REFERENCES-2.2).
         // A value that does not convert reports itself (`doenet-i0053`).
         if (!workspace.typeChangeKey?.startsWith("mismatch")) {
             reportTypeChange(
@@ -3902,7 +4552,7 @@ export default class Copy extends CompositeComponent {
             components,
             nComponents,
             stateIdInfo,
-            publicCaseInsensitiveAliasSubstitutions,
+            publicAliasSubstitutions,
         });
         diagnostics.push(...verificationResult.diagnostics);
         nComponents = verificationResult.nComponents;
@@ -3938,6 +4588,7 @@ export default class Copy extends CompositeComponent {
 
     static async recreateReplacements({
         component,
+        allDoenetMLs,
         sourceNum,
         numReplacementsSoFar,
         numNonStringReplacementsSoFar,
@@ -3948,12 +4599,13 @@ export default class Copy extends CompositeComponent {
         compositeAttributesObj,
         componentInfoObjects,
         numComponentsForSource,
-        publicCaseInsensitiveAliasSubstitutions,
+        publicAliasSubstitutions,
     }) {
         let diagnostics = [];
 
         let results = await this.createReplacementForSource({
             component,
+            allDoenetMLs,
             sourceNum,
             numReplacementsSoFar,
             numNonStringReplacementsSoFar,
@@ -3963,7 +4615,7 @@ export default class Copy extends CompositeComponent {
             compositeAttributesObj,
             componentInfoObjects,
             numComponentsForSource,
-            publicCaseInsensitiveAliasSubstitutions,
+            publicAliasSubstitutions,
             copyInChildren:
                 Number(sourceNum) === 0 &&
                 component.attributes._copyInChildren?.primitive.value,
@@ -4012,8 +4664,69 @@ export default class Copy extends CompositeComponent {
 }
 
 /**
+ * `doenet-w0104` for a reference to a property, after one item, of a
+ * property `source` holds several values in (`$P.xs[2].numItems`,
+ * `$poly.vertices[1].numItems`): the item is one component of its type
+ * (`propertyItemType`), so a property that type lacks names nothing, as
+ * after the component written alone. `undefined` for any other path.
+ */
+function missingPropertyOfPropertyItem({
+    source,
+    unresolvedPath,
+    originalPath,
+    allDoenetMLs,
+    componentInfoObjects,
+    publicAliasSubstitutions,
+}) {
+    const [first, second] = unresolvedPath ?? [];
+    if (
+        !source ||
+        unresolvedPath.length !== 2 ||
+        typeof first.name !== "string" ||
+        first.name === "" ||
+        first.index?.length !== 1 ||
+        typeof second?.name !== "string" ||
+        second.name === "" ||
+        second.index?.length > 0
+    ) {
+        return undefined;
+    }
+    const [arrayName] = publicAliasSubstitutions({
+        stateVariables: [first.name],
+        componentClass: source.constructor,
+    });
+    const itemType = propertyItemType(source, arrayName);
+    if (
+        itemType === undefined ||
+        typeHasProperty({
+            componentType: itemType,
+            propName: second.name,
+            componentInfoObjects,
+        })
+    ) {
+        return undefined;
+    }
+    const reference = doenetMLReferenceAsWritten(originalPath, allDoenetMLs);
+    return codedDiagnostic({
+        type: "warning",
+        code: "doenet-w0104",
+        args: {
+            reference,
+            ...suggestionArgs(
+                referenceWithPropertyCase({
+                    reference,
+                    propName: second.name,
+                    componentTypes: [itemType],
+                    componentInfoObjects,
+                }),
+            ),
+        },
+    });
+}
+
+/**
  * The warning for a reference that reached `replacementSource` with an index
- * left over that names nothing there (D27), or `undefined` when it has already
+ * left over that names nothing there (NAMES-1.3), or `undefined` when it has already
  * been reported.
  *
  * An index left over on a composite (`$s[3]` on a `<select>` that made two
@@ -4025,7 +4738,7 @@ export default class Copy extends CompositeComponent {
  * (`doenet-w0180`). A component with a value (`variableForImplicitProp`) whose
  * value has no entries, as a `<number>` or a `<text>`, is reported as an index
  * into a value with no entries is (`doenet-w0100`), the same as `$n.value[1]`
- * and as `$m[1]` of a `<math>` holding a scalar (D27). A component whose
+ * and as `$m[1]` of a `<math>` holding a scalar (NAMES-1.3). A component whose
  * values an index selects through one of its properties
  * (`indexThroughProperty`, a `<spreadsheet>`'s `cells`) is reported with that
  * property put in (`doenet-w0182`). A component that does produce something
@@ -4112,6 +4825,44 @@ async function diagnosticForUnusedIndex({
         });
     }
 
+    // A property after an entry of a list that the entry's type does not
+    // have (`$g[2].xs` of a `<mathList>`) names nothing, as the same property
+    // of a component of that type does (`$w.xs` of a `<math>`,
+    // `doenet-w0104`), not an index left over (LISTS-2.3, Doenet/DoenetML#2699
+    // item 6); so does one with more steps after it (`$pl[2].bad.latex`,
+    // PROPERTIES-1.3).
+    const entryType = sourceClass?.listEntryComponentType;
+    const unresolvedPath = await component.stateValues.unresolvedPath;
+    const propName = unresolvedPath?.[1]?.name;
+    if (
+        entryType !== undefined &&
+        unresolvedPath.length >= 2 &&
+        unresolvedPath[0].name === "" &&
+        unresolvedPath[0].index?.length === 1 &&
+        propName &&
+        !typeHasProperty({
+            componentType: entryType,
+            propName,
+            componentInfoObjects,
+        })
+    ) {
+        return codedDiagnostic({
+            type: "warning",
+            code: "doenet-w0104",
+            args: {
+                reference,
+                ...suggestionArgs(
+                    referenceWithPropertyCase({
+                        reference,
+                        propName,
+                        componentTypes: [entryType],
+                        componentInfoObjects,
+                    }),
+                ),
+            },
+        });
+    }
+
     return codedDiagnostic({
         type: "warning",
         code: "doenet-w0180",
@@ -4144,7 +4895,7 @@ async function componentInPlaceOfProp({
     sourceNum,
     components,
     componentInfoObjects,
-    publicCaseInsensitiveAliasSubstitutions,
+    publicAliasSubstitutions,
 }) {
     const propName = (await component.stateValues.effectivePropNameBySource)?.[
         sourceNum
@@ -4178,7 +4929,7 @@ async function componentInPlaceOfProp({
     ) {
         return undefined;
     }
-    const varName = publicCaseInsensitiveAliasSubstitutions({
+    const varName = publicAliasSubstitutions({
         stateVariables: [propName],
         componentClass: target.constructor,
     })[0];
@@ -4212,9 +4963,8 @@ async function componentInPlaceOfProp({
         !componentInfoObjects.isInheritedComponentType({
             inheritedComponentType: componentToCopy.componentType,
             baseComponentType:
-                componentInfoObjects.componentTypeLowerCaseMapping[
-                    writtenType.toLowerCase()
-                ] ?? writtenType,
+                componentInfoObjects.componentTypeAsWritten(writtenType) ??
+                writtenType,
         })
     ) {
         return undefined;
@@ -4223,6 +4973,22 @@ async function componentInPlaceOfProp({
         component: componentToCopy,
         propVariablesCopied: [varName, `__copyOf${componentIdx}`],
     };
+}
+
+/**
+ * Whether `propName` is the `numItems` of `target`, a `<sort>`, `<shuffle>`
+ * or `<sortIndices>` whose items are not of one type
+ * (`reorderedItemsAtLoad.ts`), which shows its error in place of them: a
+ * reference to a component in error, a blank that reports nothing more
+ * (DIAGNOSTICS-2.5).
+ */
+function isNumItemsOfReorderError(target, propName) {
+    return (
+        Boolean(target?.doenetAttributes?.reorderErrorAtLoad) &&
+        // in any case: a reference to a component in error reports
+        // nothing more (DIAGNOSTICS-2.4), so not that `$s.NumItems` names nothing
+        propName?.toLowerCase() === "numitems"
+    );
 }
 
 export async function replacementFromProp({
@@ -4237,7 +5003,7 @@ export async function replacementFromProp({
     compositeAttributesObj,
     componentInfoObjects,
     numComponentsForSource,
-    publicCaseInsensitiveAliasSubstitutions,
+    publicAliasSubstitutions,
     sourceNum,
     heldMadeFrom,
     madeFrom,
@@ -4267,15 +5033,69 @@ export async function replacementFromProp({
         varName =
             isListEntryArrayVariable(target, propName) ||
             isValueEntriesVariable(propName) ||
+            // `numItems` of a property holding several values
+            // (`propertyCountVariables.ts`)
+            isPropertyCountVariable(propName) ||
             // `$g.fixed` of a group of several is the group's own
-            // (`ownSettingOfWrapper`, D41 decision 3)
+            // (`ownSettingOfWrapper`, LISTS-2.4)
             (ownSettingOfWrapper(propName) === propName &&
                 isWrapperOfSeveral(target))
                 ? propName
-                : publicCaseInsensitiveAliasSubstitutions({
+                : publicAliasSubstitutions({
                       stateVariables: [propName],
                       componentClass: target.constructor,
                   })[0];
+    }
+
+    // A blank in place of the property: in a parent that needs a component
+    // of a type made from it (`compositesMustHaveAReplacement`: a `<math>`,
+    // or an attribute such as `x="$g.x"`), missing as that type
+    // (`missingOfWrittenType`), as a `_missing` there would be an invalid
+    // child of the parent (`doenet-w0106`).
+    function blankReplacement() {
+        const neededType =
+            !component.attributes._createComponentOfType?.primitive &&
+            component.sharedParameters?.compositesMustHaveAReplacement
+                ? component.sharedParameters.compositesDefaultReplacementType
+                : undefined;
+        if (neededType) {
+            const res = missingOfWrittenType({
+                component,
+                componentInfoObjects,
+                compositeAttributesObj,
+                nComponents,
+                stateIdInfo,
+                componentType: neededType,
+            });
+            return {
+                serializedReplacements: res.replacements,
+                propVariablesCopiedByReplacement: res.replacements.map(
+                    () => [],
+                ),
+                diagnostics,
+                nComponents: res.nComponents,
+            };
+        }
+        return {
+            serializedReplacements: [
+                missingReplacement({
+                    nComponents: nComponents++,
+                    stateIdInfo,
+                }),
+            ],
+            propVariablesCopiedByReplacement: [[]],
+            diagnostics,
+            nComponents,
+        };
+    }
+
+    if (
+        isNumItemsOfReorderError(
+            target,
+            (await component.stateValues.unresolvedPath)?.[0]?.name,
+        )
+    ) {
+        return blankReplacement();
     }
 
     if (varName === undefined || varName.slice(0, 12) === "__not_public") {
@@ -4283,7 +5103,76 @@ export async function replacementFromProp({
             // find name of prop from unresolvedPath position and doenetML
             const unresolvedPath = await component.stateValues.unresolvedPath;
 
-            if (unresolvedPath[0].name === "") {
+            if (replacementSource?.componentType === "_error") {
+                // A component in error has no properties and nothing an
+                // index selects, and its error is reported where it is
+                // (DIAGNOSTICS-2.5): `$r[1].hidden` of a `<repeat>` in `doenet-e0005`
+                // reports nothing more: a blank, as a reference to a
+                // component in error is (VALUES-1.2).
+                return blankReplacement();
+            }
+
+            // A deep property chain whose first step is a property its
+            // source has with an index that selects nothing now, as an
+            // index from a value that is not a number now
+            // (`$P.xs[$n].latex`, `$pl[2].xs[$n].latex` with `n` empty),
+            // names nothing as that step alone does (`$P.xs[$n]`): info
+            // `doenet-i0018`, as a value can change (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2).
+            const chainPrefix = chainPrefixLength(unresolvedPath);
+            const propertyStep = unresolvedPath[chainPrefix - 1];
+            const propertyStepSourceType =
+                chainPrefix === 2
+                    ? components[replacementSource.componentIdx]?.constructor
+                          .listEntryComponentType
+                    : replacementSource.componentType;
+            const chainFirstStepNamesNoProperty =
+                Boolean(
+                    (await component.stateValues.propertyChainBySource)?.[
+                        sourceNum
+                    ]?.firstStepNamesNoProperty,
+                ) &&
+                propertyStep?.index?.length > 0 &&
+                propertyStepSourceType !== undefined &&
+                typeHasProperty({
+                    componentType: propertyStepSourceType,
+                    propName: propertyStep.name,
+                    componentInfoObjects,
+                });
+
+            if (chainFirstStepNamesNoProperty) {
+                // reported below
+            } else if (unresolvedPath[0].name === "") {
+                // A deep property chain after an entry of a list
+                // (`$pl[5].coords.latex`), or an index after a property of
+                // one (`$pl[5].coords[1]`, NAMES-1.3), whose entry is past the end
+                // names nothing, silently, as `$pl[5].coords` does (#1499,
+                // PROPERTIES-1.3).
+                const entryType =
+                    components[replacementSource.componentIdx]?.constructor
+                        .listEntryComponentType;
+                if (
+                    entryType !== undefined &&
+                    (chainPrefixLength(unresolvedPath) === 2 ||
+                        indexAfterPropertySplit(unresolvedPath)?.prefix
+                            .length === 2) &&
+                    typeHasProperty({
+                        componentType: entryType,
+                        propName: unresolvedPath[1].name,
+                        componentInfoObjects,
+                    }) &&
+                    !stepGivesList({
+                        componentType: entryType,
+                        step: unresolvedPath[1],
+                        componentInfoObjects,
+                    })
+                ) {
+                    return {
+                        serializedReplacements: [],
+                        propVariablesCopiedByReplacement: [],
+                        diagnostics,
+                        nComponents,
+                    };
+                }
                 // An index was left over: what the reference reached produces
                 // nothing an index selects, or a composite has no instance at
                 // that index.
@@ -4296,6 +5185,106 @@ export async function replacementFromProp({
                 if (indexDiagnostic) {
                     diagnostics.push(indexDiagnostic);
                 }
+                return {
+                    serializedReplacements: [],
+                    propVariablesCopiedByReplacement: [],
+                    diagnostics,
+                    nComponents,
+                };
+            }
+
+            // A property after one item of a property holding several
+            // values (`$P.xs[2].numItems`) that the item's type does not
+            // have names nothing, as after any one component of that type
+            // (`$m.numItems`, LISTS-1.3). That holds whatever the index
+            // selects now: `$P.xs[$n].bad` with `n` empty is a property
+            // the DoenetML names wrongly, a warning, not the info an empty
+            // index alone gives (DIAGNOSTICS-2.2).
+            const itemPropertyDiagnostic = missingPropertyOfPropertyItem({
+                source: components[replacementSource.componentIdx],
+                unresolvedPath,
+                originalPath: await component.stateValues.originalPath,
+                allDoenetMLs,
+                componentInfoObjects,
+                publicAliasSubstitutions,
+            });
+            if (itemPropertyDiagnostic) {
+                diagnostics.push(itemPropertyDiagnostic);
+                return {
+                    serializedReplacements: [],
+                    propVariablesCopiedByReplacement: [],
+                    diagnostics,
+                    nComponents,
+                };
+            }
+
+            // A deep property chain whose first step is a property the
+            // source has, but names nothing now (`$l.points[3].coords` of a
+            // line through two points), names nothing as that step alone
+            // does (`$l.points[3]`): silent, as an index past an end that
+            // can change is (NAMES-1.3). One whose first step names something
+            // is read a step at a time (`propertyChainReplacements`,
+            // PROPERTIES-1.3).
+            // One whose first step is a list (`$r[1].P.xs.text`, a list the
+            // load could not see, LISTS-2.3) is not a chain, and is reported as
+            // before.
+            if (chainFirstStepNamesNoProperty) {
+                // reported below
+            } else if (
+                unresolvedPath.length > 1 &&
+                unresolvedPath[0].name &&
+                typeHasProperty({
+                    componentType: replacementSource.componentType,
+                    propName: unresolvedPath[0].name,
+                    componentInfoObjects,
+                }) &&
+                !stepGivesList({
+                    componentType: replacementSource.componentType,
+                    step: unresolvedPath[0],
+                    componentInfoObjects,
+                })
+            ) {
+                return {
+                    serializedReplacements: [],
+                    propVariablesCopiedByReplacement: [],
+                    diagnostics,
+                    nComponents,
+                };
+            }
+
+            // A step of a chain that names nothing (`$Q.bad.x`, and `bad` of
+            // `$Q.x.bad.y`, read on the math `$Q.x` gives) gets the warning
+            // and suggestion a single property gets (`$Q.bad`,
+            // `reportMissingProperty`; PROPERTIES-1.3, DIAGNOSTICS-2.7), naming the reference as
+            // written. What follows a composite may be a name it does not
+            // hold now (`pathStartsWithProperty` unset), reported as before.
+            else if (
+                unresolvedPath.length > 1 &&
+                component.doenetAttributes?.pathStartsWithProperty
+            ) {
+                const reference = doenetMLReferenceAsWritten(
+                    await component.stateValues.originalPath,
+                    allDoenetMLs,
+                );
+                diagnostics.push(
+                    codedDiagnostic({
+                        type: "warning",
+                        code: "doenet-w0104",
+                        args: {
+                            reference,
+                            ...suggestionArgs(
+                                referenceWithPropertyCase({
+                                    reference,
+                                    propName: unresolvedPath[0].name,
+                                    componentTypes: [
+                                        replacementSource.componentType,
+                                    ],
+                                    componentInfoObjects,
+                                }),
+                            ),
+                        },
+                    }),
+                );
                 return {
                     serializedReplacements: [],
                     propVariablesCopiedByReplacement: [],
@@ -4333,14 +5322,12 @@ export async function replacementFromProp({
         ) {
             // A wrapper holding several components is only a container: a
             // property after it names nothing, a blank for that item, with
-            // the warning `wrapperOfSeveralDiagnostics` reports (D41
-            // decision 3, COLL-3).
+            // the warning `wrapperOfSeveralDiagnostics` reports (LISTS-2.4).
             // A property some of the options or cases of a `<select>` or
             // `<conditionalContent>` have and this one lacks gives a blank,
-            // with the warning decided at load (D40 decision 5, #2452;
+            // with the warning decided at load (LISTS-2.4, #2452;
             // `checkCollectionItems` in `typeChangeAtLoad.ts`).
-            // Each item gives its own blank, in every parent (D40 decision
-            // 5, VAL-5): `$s.x` of picks one of which lacks `x` is `1, ＿`
+            // Each item gives its own blank, in every parent (LISTS-2.4, VALUES-1.2): `$s.x` of picks one of which lacks `x` is `1, ＿`
             // in a `<p>` and a `<text>`, and `(1, ＿) + 1` in a `<math>`. In
             // a parent that needs a component of a type made from it
             // (`compositesMustHaveAReplacement`: a `<math>`, or an attribute
@@ -4348,41 +5335,7 @@ export async function replacementFromProp({
             // (`missingOfWrittenType`), as when a property names nothing
             // (`doenet-w0104`): a `_missing` there would be an invalid
             // child of the parent (`doenet-w0106`).
-            const neededType =
-                !component.attributes._createComponentOfType?.primitive &&
-                component.sharedParameters?.compositesMustHaveAReplacement
-                    ? component.sharedParameters
-                          .compositesDefaultReplacementType
-                    : undefined;
-            if (neededType) {
-                const res = missingOfWrittenType({
-                    component,
-                    componentInfoObjects,
-                    compositeAttributesObj,
-                    nComponents,
-                    stateIdInfo,
-                    componentType: neededType,
-                });
-                return {
-                    serializedReplacements: res.replacements,
-                    propVariablesCopiedByReplacement: res.replacements.map(
-                        () => [],
-                    ),
-                    diagnostics,
-                    nComponents: res.nComponents,
-                };
-            }
-            return {
-                serializedReplacements: [
-                    missingReplacement({
-                        nComponents: nComponents++,
-                        stateIdInfo,
-                    }),
-                ],
-                propVariablesCopiedByReplacement: [[]],
-                diagnostics,
-                nComponents,
-            };
+            return blankReplacement();
         } else if (propName !== "__prop_name_not_found") {
             diagnostics.push(
                 codedDiagnostic({
@@ -4436,16 +5389,37 @@ export async function replacementFromProp({
             arrayKeys = await stateVarObj.arrayKeys;
         }
 
-        if (arrayStateVarObj.shadowingInstructions?.hasVariableComponentType) {
-            await component.stateValues.replacementSources;
-            if (!arrayStateVarObj.shadowingInstructions.createComponentOfType) {
-                return {
-                    serializedReplacements: [],
-                    propVariablesCopiedByReplacement: [],
-                    diagnostics,
-                    nComponents,
-                };
-            }
+        if (
+            arrayStateVarObj.public &&
+            arrayStateVarObj.shadowingInstructions &&
+            !arrayStateVarObj.shadowingInstructions.createComponentOfType
+        ) {
+            // A type the DoenetML doesn't decide (TYPES-2.3): a reference that
+            // reads it is an error at load (`doenet-e0091`), so one only the
+            // run time finds makes nothing.
+            return {
+                serializedReplacements: [],
+                propVariablesCopiedByReplacement: [],
+                diagnostics,
+                nComponents,
+            };
+        }
+        if (
+            arrayStateVarObj.typeDecidedAtLoad &&
+            stateVarObj.isArray &&
+            arraySize.some((v) => v === 0)
+        ) {
+            // A property whose type the DoenetML decides
+            // (`propertyTypesAtLoad.ts`) holding no entries, as the values of
+            // a `<choiceInput>` with nothing selected, makes nothing, so a
+            // reference to it is missing, shown as a blank (VALUES-1.2), as
+            // before its type was decided at load.
+            return {
+                serializedReplacements: [],
+                propVariablesCopiedByReplacement: [],
+                diagnostics,
+                nComponents,
+            };
         }
 
         // See description of returnWrappingComponents in Core.js.
@@ -4692,6 +5666,16 @@ export async function replacementFromProp({
                                 componentIdx: nComponents++,
                                 stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
                                 responseMarks,
+                                // one reference for each entry of the whole
+                                // array (`$mi`), not one for the entry
+                                // written (`$mi[1]`)
+                                entryOfWholeArray: stateVarObj.isArray,
+                                wholeArrayHoldsOneValue:
+                                    stateVarObj.isArray &&
+                                    (await holdsOneValue(
+                                        target,
+                                        componentInfoObjects,
+                                    )),
                             }),
                         );
                     } else if (link) {
@@ -4886,7 +5870,7 @@ export async function replacementFromProp({
                             // `stateId`, whether or not it is, so the copy's
                             // `stateId`s are the same however many are: an
                             // entry's `styleNumber` is not pasted while the
-                            // entry is blank (D40), and a copy made again on
+                            // entry is blank (VALUES-2.3), and a copy made again on
                             // reload must have the `stateId`s it was made
                             // with for its snapshot to apply
                             // (`applyCopySnapshot`). Each is one component.
@@ -4952,7 +5936,7 @@ export async function replacementFromProp({
                                             stateIdInfo,
                                             undefined,
                                             // pasted from the source, its references keep the
-                                            // referents they have there (D1)
+                                            // referents they have there (COPIES-1.6)
                                             { keepReferents: true },
                                         );
                                         nComponents = res.nComponents;
@@ -5042,7 +6026,7 @@ export async function replacementFromProp({
                                 stateIdInfo,
                                 undefined,
                                 // pasted from the list, its references keep
-                                // the referents they have there (D1)
+                                // the referents they have there (COPIES-1.6)
                                 { keepReferents: true },
                             );
                             nComponents = res.nComponents;
@@ -5399,7 +6383,7 @@ export async function replacementFromProp({
                                                 stateIdInfo,
                                                 undefined,
                                                 // pasted from the source, its references keep the
-                                                // referents they have there (D1)
+                                                // referents they have there (COPIES-1.6)
                                                 { keepReferents: true },
                                             );
                                             nComponents = res.nComponents;
@@ -5517,7 +6501,10 @@ export async function replacementFromProp({
                                 stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
                                 children,
                                 attributes,
-                                doenetAttributes: {},
+                                // a list wrapping them is a list of
+                                // coordinates (`coordinateChildren` in
+                                // `AuthoredValueList`)
+                                doenetAttributes: { coordinateChildren: true },
                                 state: {},
                                 skipSugar: true,
                             },
@@ -5817,15 +6804,10 @@ export async function replacementFromProp({
     } else {
         // not an array or array entry
 
-        if (stateVarObj.shadowingInstructions?.hasVariableComponentType) {
-            // evaluate stateVarObj to make sure createComponentOfType is calculated and up-to-date
-            await stateVarObj.value;
-        }
-
         // A variable that holds `null` for having no value
         // (`nullMeansMissing`), as `maxNumber` of a `<collect>` with no
         // limit or an `<award>`'s `feedbackText` with none, has nothing to
-        // read, so the reference is missing (D37, D40, #2416, #2460). A
+        // read, so the reference is missing (VALUES-1.2, VALUES-2.3, #2416, #2460). A
         // linked one is missing only while the variable holds `null`
         // (`missingWhileEntryEmpty`, as for an array entry with no value):
         // it holds the value once there is one, and a write through it
@@ -6105,7 +7087,7 @@ export async function replacementFromProp({
                                     stateIdInfo,
                                     undefined,
                                     // pasted from the source, its references keep the
-                                    // referents they have there (D1)
+                                    // referents they have there (COPIES-1.6)
                                     { keepReferents: true },
                                 );
                                 nComponents = res.nComponents;
@@ -6222,7 +7204,7 @@ export async function replacementFromProp({
 }
 
 /**
- * A copy is its source's DoenetML pasted (CPY-1), so `type` on a copy of a
+ * A copy is its source's DoenetML pasted (COPIES-1.1), so `type` on a copy of a
  * tag that reads its text as its `type` (`<sort>`, `<shuffle>`,
  * `<sortIndices>`, `<tally>`, `<indexOf>` and the other list index
  * operators) decides how the text written in it is read, as it does on the
@@ -6495,10 +7477,30 @@ function propComponentType({ source, propName }, componentInfoObjects) {
 }
 
 /**
- * Whether the property `propName` of `source` (`propOfTypeChange`) makes a
- * component of the type of its value, which can change, rather than of one
- * type: the `selectedValues` of a `<choiceInput>`, a math or a text as the
- * selected choice is (`hasVariableComponentType`).
+ * The type of the property `propName` of `source`, of which `propVariable`
+ * is the variable (if made): the one its class declares
+ * (`propComponentType`), or else the one the DoenetML decides when the
+ * document loads (`propertyTypesAtLoad.ts`, set on the variable by
+ * `StateVariableInitializer.ts`), when it is one type. `undefined` when
+ * neither gives one: a type is never worked out from a value (TYPES-1.1).
+ */
+function propTypeAtLoad(propVariable, source, propName, componentInfoObjects) {
+    const declared = propComponentType(
+        { source, propName },
+        componentInfoObjects,
+    );
+    if (declared) {
+        return declared;
+    }
+    const atLoad = propVariable?.shadowingInstructions?.createComponentOfType;
+    return typeof atLoad === "string" ? atLoad : undefined;
+}
+
+/**
+ * Whether the property `propName` of `source` (`propOfTypeChange`) is one
+ * whose class declares no type, which the DoenetML decides when the
+ * document loads (`propertyTypesAtLoad.ts`): the `selectedValues` of a
+ * `<choiceInput>`, a math or a text as its choices are.
  */
 function propTypeVaries({ source, propName }, componentInfoObjects) {
     const description =
@@ -6507,22 +7509,6 @@ function propTypeVaries({ source, propName }, componentInfoObjects) {
     return Boolean(
         description?.public && description.createComponentOfType === undefined,
     );
-}
-
-/**
- * The component type a value is held in: a math expression in a `<math>`,
- * and a string, number or boolean in a `<text>`, `<number>` or `<boolean>`.
- * `undefined` for anything else, such as an array of several entries.
- */
-function componentTypeOfValue(value) {
-    if (value instanceof me.class) {
-        return "math";
-    }
-    return {
-        string: "text",
-        number: "number",
-        boolean: "boolean",
-    }[typeof value];
 }
 
 /** Whether a `typeChangeValueCheck` is of what a composite holds. */
@@ -6538,19 +7524,24 @@ const MAX_VALUES_WATCHED = 4;
 
 /**
  * The components of `content` (`typeChangeContent`) whose value a point,
- * vector, coords or boolean is checked against (`typeChangeRule`), or none
- * when there are more than `MAX_VALUES_WATCHED`.
+ * vector or coords (a math's), a number (a text's), or an angle (either's),
+ * is checked against
+ * (`typeChangeRule`), or none when there are more than
+ * `MAX_VALUES_WATCHED`.
  */
 function valueChecked(content, { componentInfoObjects }) {
     const checked = (content ?? []).filter(
         (x) =>
             x.componentType === "_ref" ||
             (componentInfoObjects.allComponentClasses[x.componentType] &&
-                typeChangeRule({
-                    writtenType: "point",
-                    sourceType: x.componentType,
-                    componentInfoObjects,
-                }).valueCheck),
+                ["point", "number", "angle"].some(
+                    (writtenType) =>
+                        typeChangeRule({
+                            writtenType,
+                            sourceType: x.componentType,
+                            componentInfoObjects,
+                        }).valueCheck,
+                )),
     );
     return checked.length > MAX_VALUES_WATCHED ? [] : checked;
 }
@@ -6571,11 +7562,34 @@ function instanceId(component) {
 }
 
 /**
+ * Whether `group`, a `<group>` such as the one a case or a pick makes,
+ * holds a `<conditionalContent>` or a chooser that picks one, which stands
+ * for what it shows (CHOICES-1.8): an extend of the case or pick is made from what
+ * that shows (`componentStoodFor`), so it is made again when that changes.
+ */
+function holdsOneShownThing(group, components) {
+    return (
+        group.componentType === "group" &&
+        (group.replacements ?? []).some((replacement) => {
+            const comp =
+                typeof replacement === "object"
+                    ? components[replacement.componentIdx]
+                    : undefined;
+            return (
+                comp?.componentType === "conditionalContent" ||
+                comp?.doenetAttributes?.onePick === true
+            );
+        })
+    );
+}
+
+/**
  * The components a composite stands for as the dependency
  * `allReplacementIdentities` of `needsReplacementsUpdatedWhenStale` sees
  * them: through the composites it holds other than a `<group>`, which is
  * where that dependency stops, with whether each is inactive, and which
- * instance it is (`instanceId`). When this is
+ * instance it is (`instanceId`). A `<group>` holding a one-shown-thing is
+ * walked too (`holdsOneShownThing`). When this is
  * unchanged, nothing that dependency watches changed, so an extend updated
  * only because what it is of changed further in (`typeChangeContent`) is
  * left as it is when it is decided the same way.
@@ -6601,10 +7615,11 @@ async function replacementIdentity(
                 parts.push(`?${replacement.componentIdx}`);
             } else if (
                 child.isExpanded &&
-                componentInfoObjects.isCompositeComponent({
+                (componentInfoObjects.isCompositeComponent({
                     componentType: child.componentType,
                     includeNonStandard: false,
-                })
+                }) ||
+                    holdsOneShownThing(child, components))
             ) {
                 parts.push(`(${child.componentIdx}`);
                 await walk(child);
@@ -6654,7 +7669,8 @@ async function recordTypeChangeContent({
 /**
  * Watch what the composite `component` is of holds for changes, which
  * decide again whether the type `component` is written as can be made from
- * it (`typeChangeContent`, `typeChangeContentValue`), when `canWatch`: when
+ * it (`typeChangeContent`, `typeChangeContentValue`, `typeChangeListCounts`),
+ * when `canWatch`: when
  * all that content is expanded and does not hold `component`, so that
  * nothing it holds is waited for. Otherwise `component` is decided again
  * only when it is updated for another reason.
@@ -6669,6 +7685,7 @@ async function watchTypeChangeContent(component, canWatch) {
         await readTypeChangeValue(component, async () => {
             await component.stateValues.typeChangeContentValue;
             await component.stateValues.typeChangeContent;
+            await component.stateValues.typeChangeListCounts;
         });
     }
 }
@@ -6746,6 +7763,12 @@ async function componentStoodFor({
     // nothing, such as a `<repeat>` with no iterations, shows nothing.
     const shown = [];
     let decided = true;
+    // Whether what is shown is reached through a `<conditionalContent>` or
+    // a chooser in `source` (a pick or a case holding one), which stands for
+    // what it shows (CHOICES-1.8, LISTS-1.3).
+    let throughOneShown = false;
+    // Whether a `<setup>` was passed over beside what is shown
+    let besideSetup = false;
     async function gather(composite) {
         if (
             !composite.isExpanded ||
@@ -6773,10 +7796,11 @@ async function componentStoodFor({
                 decided = false;
                 continue;
             }
-            if (
-                comp.componentType === "setup" ||
-                (await comp.stateValues.isInactiveCompositeReplacement)
-            ) {
+            if (comp.componentType === "setup") {
+                besideSetup = true;
+                continue;
+            }
+            if (await comp.stateValues.isInactiveCompositeReplacement) {
                 continue;
             }
             if (
@@ -6787,6 +7811,12 @@ async function componentStoodFor({
                     includeNonStandard: true,
                 })
             ) {
+                if (
+                    comp.componentType === "conditionalContent" ||
+                    comp.doenetAttributes?.onePick === true
+                ) {
+                    throughOneShown = true;
+                }
                 await gather(comp);
             } else {
                 shown.push(comp);
@@ -6794,9 +7824,42 @@ async function componentStoodFor({
         }
     }
     await gather(source);
+    if (!decided || shown.length !== 1) {
+        return undefined;
+    }
+    const listClass =
+        componentInfoObjects.allComponentClasses[shown[0].componentType];
+    if (listClass?.listEntryComponentType !== undefined) {
+        // A list holding one entry stands for it, as `<math extend="$x"/>`
+        // of it is made from it (`<repeat for="1">$x</repeat>`, #2676 item
+        // 1); one holding another number is missing, with a warning
+        // (`typeChangeStatus`).
+        return (await shown[0].stateValues.numEntries) === 1 &&
+            !replacementIsOfType(shown[0].componentType, writtenType) &&
+            typeChangeRule({
+                writtenType,
+                sourceType: shown[0].constructor.listEntryComponentType,
+                componentInfoObjects,
+            }).allowed
+            ? shown[0]
+            : undefined;
+    }
+    // A component of the type written is made from as it is, unless it is
+    // what a one-shown-thing in `source` shows: the `<group>` `source` is
+    // made into the type written only from what it holds directly, so a
+    // case or pick holding a `<conditionalContent>` or a one-pick `<select>`
+    // stands for what that shows (#2682 item 4). So does one beside a
+    // `<setup>`, which the group, made into the type written, would hold
+    // as well, leaving it blank: `<math extend="$s"/>` of a pick holding a
+    // `<setup>` and a math is made from the math, as the load-time pass
+    // reads it (`childrenHolding` in `typeChangeAtLoad.ts`).
     if (
-        !decided ||
-        shown.length !== 1 ||
+        (throughOneShown || besideSetup) &&
+        replacementIsOfType(typeStoodFor(shown[0]), writtenType)
+    ) {
+        return shown[0];
+    }
+    if (
         !canStandFor(typeStoodFor(shown[0]), writtenType, {
             componentInfoObjects,
         })
@@ -6821,9 +7884,7 @@ function typeStandingFor(component, { componentInfoObjects }) {
         return undefined;
     }
     const writtenType =
-        componentInfoObjects.componentTypeLowerCaseMapping[
-            writtenValue.toLowerCase()
-        ];
+        componentInfoObjects.componentTypeAsWritten(writtenValue);
     const writtenClass = componentInfoObjects.allComponentClasses[writtenType];
     if (
         !writtenClass ||
@@ -6915,9 +7976,7 @@ async function caseSourceOf({ component, components, componentInfoObjects }) {
         component.attributes._createComponentOfType?.primitive?.value;
     const writtenType =
         writtenValue &&
-        componentInfoObjects.componentTypeLowerCaseMapping[
-            writtenValue.toLowerCase()
-        ];
+        componentInfoObjects.componentTypeAsWritten(writtenValue);
     if (
         writtenType &&
         componentInfoObjects.isInheritedComponentType({
@@ -7074,7 +8133,7 @@ function shadowedInDoenetML(source, components) {
  * case of a `<conditionalContent>` (`heldMadeFrom.sourceCase`, held by a save
  * or kept while the copy was deleted, `sourceCaseOf`), and one of those
  * `<conditionalContent>`s has another case active now, what to make it from
- * again, so it shows what it showed (SAVE-1): `{ group, segment, sourceCase
+ * again, so it shows what it showed (SAVING-2.1): `{ group, segment, sourceCase
  * }`, the serialized component, as it is in the DoenetML of the case it was
  * made from (`ConditionalContent.getReplacements`), found by its `stateId`,
  * and the segment of the `stateId`s of its copy, which are then those the copy
@@ -7156,7 +8215,7 @@ function serializedWithStateId(serialized, stateId) {
  * tuple, which is not one now, is still made from it, and one made while
  * it was not is still missing, as is one made while its index named nothing
  * (`doenet-i0054`, `recordIndexNamesNothing`). What a composite holds is
- * decided when the document loads (D36), so only a value or an index
+ * decided when the document loads (REFERENCES-2.2), so only a value or an index
  * decides it here. A
  * decision that follows from what the author wrote (an error, a warning,
  * or nothing to decide when it was made) is the same on every load, and is
@@ -7182,7 +8241,7 @@ function heldTypeChange(typeChange, heldMadeFrom) {
 
 /**
  * The error found when the document loaded for the reference written as a
- * tag `component` (D36, `doenetAttributes.typeChangeAtLoad`, set by
+ * tag `component` (REFERENCES-2.2, `doenetAttributes.typeChangeAtLoad`, set by
  * `utils/dast/typeChangeAtLoad.ts`), as a `typeChangeStatus` mismatch, or
  * `undefined` when there is none. It names the tag as written: for the copy
  * that fills a list (`forList`), the list's. It names the reference as
@@ -7203,16 +8262,20 @@ async function typeChangeAtLoadError({
     // The list the copy fills is its parent; `forList` is the index of the
     // list as written, which in an iteration of a repeat is in the template,
     // not made.
-    const writtenValue =
+    // a typed list made from a `<list>` is written `<list>`
+    const listWritten =
         forList !== undefined
             ? (components[forList] ?? components[component.parentIdx])
-                  ?.componentType
+            : undefined;
+    const writtenValue =
+        forList !== undefined
+            ? listWritten &&
+              (listWritten.doenetAttributes?.writtenAs ??
+                  listWritten.componentType)
             : component.attributes._createComponentOfType?.primitive?.value;
     const writtenType =
         writtenValue &&
-        (componentInfoObjects.componentTypeLowerCaseMapping[
-            writtenValue.toLowerCase()
-        ] ??
+        (componentInfoObjects.componentTypeAsWritten(writtenValue) ??
             writtenValue);
     const extended = await component.stateValues.extendedComponent;
     const source =
@@ -7227,10 +8290,37 @@ async function typeChangeAtLoadError({
 }
 
 /**
+ * The error found when the document loaded, from what is written
+ * (`doenetAttributes.extendErrorsAtLoad`, `extendErrorsAtLoad.ts`), for an
+ * extend made from a property or an entry of a list (`<number
+ * extend="$l.slope">5</number>`, `<math extend="$ml[1]">+1</math>`, REFERENCES-1.9), as
+ * a mismatch for `inPlaceOfCopy`: the error in its place (DIAGNOSTICS-2.5), as an
+ * extend of a component has (`replacementForSource`). `undefined` otherwise.
+ */
+async function propExtendErrorAtLoad(component) {
+    const marks = component.doenetAttributes?.extendErrorsAtLoad;
+    if (
+        !marks?.length ||
+        !(await component.stateValues.effectivePropNameBySource)?.[0] ||
+        !(
+            (await component.stateValues.link) ||
+            (await component.stateValues.copyWithState)
+        )
+    ) {
+        return undefined;
+    }
+    const { code, args } = marks[0];
+    return {
+        level: "error",
+        diagnostic: codedDiagnostic({ type: "error", code, args: { ...args } }),
+    };
+}
+
+/**
  * The warning for a reference written as a tag, scalar or list, whose
  * property none of its sources has (`$t.nothing`, or `$g.nothing` of a
  * `<group>` holding a `<text>`): the tag is missing, with the warning the
- * same reference written bare gives (D37, #2434). `undefined` otherwise, as
+ * same reference written bare gives (VALUES-1.2, #2434). `undefined` otherwise, as
  * while a composite has made nothing to look in, or for a name a composite
  * does not hold now.
  */
@@ -7248,9 +8338,7 @@ async function missingPropertyError({
             component.attributes._createComponentOfType?.primitive?.value;
         const writtenType =
             writtenValue &&
-            componentInfoObjects.componentTypeLowerCaseMapping[
-                writtenValue.toLowerCase()
-            ];
+            componentInfoObjects.componentTypeAsWritten(writtenValue);
         const writtenClass =
             componentInfoObjects.allComponentClasses[writtenType];
         if (
@@ -7264,7 +8352,18 @@ async function missingPropertyError({
     }
     const extendedComponent = await component.stateValues.extendedComponent;
     const sourceComponent = components[extendedComponent?.componentIdx];
-    if (!sourceComponent) {
+    if (!sourceComponent || sourceComponent.componentType === "_error") {
+        // A component in error has no properties, and its error is reported
+        // already, where it is (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5): `$s.value` of a `<select>`
+        // in error reports nothing more.
+        return undefined;
+    }
+    if (
+        isNumItemsOfReorderError(
+            sourceComponent,
+            (await component.stateValues.unresolvedPath)?.[0]?.name,
+        )
+    ) {
         return undefined;
     }
     const propNames = await component.stateValues.effectivePropNameBySource;
@@ -7307,15 +8406,26 @@ async function missingPropertyError({
         // is an error.
         return undefined;
     }
+    const reference = referenceAsWritten(
+        await component.stateValues.originalPath,
+        sourceComponent,
+    );
     return {
         level: "warning",
         diagnostic: codedDiagnostic({
             type: "warning",
             code: "doenet-w0104",
             args: {
-                reference: referenceAsWritten(
-                    await component.stateValues.originalPath,
-                    sourceComponent,
+                reference,
+                // a property in another case names nothing (NAMES-1.1), and is
+                // suggested in the case the component has
+                ...suggestionArgs(
+                    referenceWithPropertyCase({
+                        reference,
+                        propName,
+                        componentTypes: [sourceComponent.componentType],
+                        componentInfoObjects,
+                    }),
                 ),
             },
         }),
@@ -7325,7 +8435,7 @@ async function missingPropertyError({
 /**
  * The wrappers holding several components among the sources of the copy
  * `component` that a property was not found on ({@link isWrapperOfSeveral}):
- * a property is not passed into them (D41 decision 3).
+ * a property is not passed into them (LISTS-2.4).
  */
 async function wrapperSourcesOfSeveral(
     component,
@@ -7365,10 +8475,10 @@ async function wrapperSourcesOfSeveral(
  * two, `$s.x` of a pick holding two, `$cc.x` of the case shown holding two):
  * the property names nothing there (a blank, `replacementFromProp`), with
  * `doenet-w0193`, which says to name the component and reach it by its name
- * (D41 decision 3, COLL-3). One for the reference, of the first such
+ * (LISTS-2.4). One for the reference, of the first such
  * wrapper.
  *
- * The level is decided as for `doenet-w0188` (DIAG-2): a warning when how
+ * The level is decided as for `doenet-w0188` (DIAGNOSTICS-2.2): a warning when how
  * the wrapper is written decides it, an info, while it lasts, when the
  * reference can come to reach other content, as through an index from a
  * value or in a case shown by an input. When every option or case holds
@@ -7385,11 +8495,19 @@ async function wrapperOfSeveralDiagnostics({
     allDoenetMLs,
 }) {
     const severalAtLoad = component.doenetAttributes?.severalAtLoad;
-    if (severalAtLoad === "every") {
+    if (
+        severalAtLoad === "every" ||
+        // a tag in error at load reports that error only, and one after a
+        // collection, which names nothing, its warning only (LISTS-2.3)
+        component.doenetAttributes?.typeChangeAtLoad?.code?.startsWith(
+            "doenet-e",
+        ) ||
+        component.doenetAttributes?.typeChangeAtLoad?.code === "doenet-w0200"
+    ) {
         return [];
     }
     // Only what it shows: once a `<repeat>` has no iterations, `$r.x` shows
-    // nothing and reports nothing, as after a reload (DIAG-6).
+    // nothing and reports nothing, as after a reload (DIAGNOSTICS-2.6).
     const [wrapper] = await wrapperSourcesOfSeveral(component, components, {
         shownOnly: true,
     });
@@ -7469,18 +8587,9 @@ async function wrapperOfSeveralDiagnostics({
         pathEnd != undefined &&
         propStart > pathStart
     ) {
-        let before = source.substring(pathStart, propStart);
-        // A property after a repeat, or a select that picked several, with
-        // no index (`$r.x`): `$r.P.x` names `P` in several items, so suggest
-        // the first one's, `$r[1].P.x`, which works (DIAG-3). D41 decision
-        // 1 (a property after a collection applies to each item) is PR 14.
-        if (
-            before.endsWith(".") &&
-            !before.endsWith("].") &&
-            canReachSeveralItems(wrapper)
-        ) {
-            before = `${before.slice(0, -1)}[1].`;
-        }
+        // after the wrapper's reference and any index: `$r[1].x` becomes
+        // `$r[1].P.x`
+        const before = source.substring(pathStart, propStart);
         suggestion = `${doenetMLDollarsForReference(
             originalPath,
             allDoenetMLs,
@@ -7542,26 +8651,6 @@ async function wrapperOfSeveralDiagnostics({
 }
 
 /**
- * Whether a reference reaching `wrapper`, a wrapper made for an iteration or
- * a pick, with no index before the property (`$r.x`, `$s.x`), can reach
- * several items, so that naming a child after it (`$r.P.x`) would name it in
- * several: an iteration (a repeat's count can change), or a pick of a select
- * that picked several.
- */
-function canReachSeveralItems(wrapper) {
-    const kind = instanceKindOf(
-        wrapper.attributes?._instanceOf?.primitive?.value,
-    );
-    if (kind === "iteration") {
-        return true;
-    }
-    return (
-        kind === "pick" &&
-        componentsOfWrapper(wrapper.replacementOf ?? {}).length > 1
-    );
-}
-
-/**
  * The name an author gave `component`, or `undefined` if it has none. The
  * names the parser makes up for compatibility start with `_`.
  */
@@ -7589,9 +8678,9 @@ function wrapperKind(instanceOf) {
  * Report, as the `"missingProperty"` condition of the copy `component`
  * (`reportConditionDiagnostics`), a reference not written as a tag to a
  * property that what it names does not have (`$n.nonexistent`, `$$f.x(2)`):
- * `doenet-w0104`, as it is a mistake in what the author wrote (DIAG-2,
+ * `doenet-w0104`, as it is a mistake in what the author wrote (DIAGNOSTICS-2.2,
  * #2434). It is the property the referent's type lacks, not one with no value
- * now: `$P.z` of a point in two dimensions stays silent (VAL-5). What follows
+ * now: `$P.z` of a point in two dimensions stays silent (VALUES-1.2). What follows
  * the referent is first looked up as a name, so it is a property only if no
  * component of the document has that name (`pathStartsWithProperty`,
  * `typeChangeAtLoad.ts`): `$sec.t` of a `t` written elsewhere, or `$cc.c` of a
@@ -7629,7 +8718,15 @@ async function reportMissingProperty({
         : await component.stateValues.extendedComponent;
     const sourceComponent = components[extendedComponent?.componentIdx];
     const propName = (await component.stateValues.unresolvedPath)?.[0]?.name;
-    if (sourceComponent && propName) {
+    if (
+        sourceComponent &&
+        // a component in error has no properties, and its error is reported
+        // already, where it is (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5): `$s.value` of a `<select>`
+        // in error reports nothing more
+        sourceComponent.componentType !== "_error" &&
+        propName &&
+        !isNumItemsOfReorderError(sourceComponent, propName)
+    ) {
         const propNames = await component.stateValues.effectivePropNameBySource;
         const sources =
             (await component.stateValues.replacementSourceIdentities) ?? [];
@@ -7661,18 +8758,37 @@ async function reportMissingProperty({
                     }),
             )
         ) {
+            // as written, `$$` and all (`createReplacementsFromSources`)
+            const reference =
+                workspace.referenceAsWritten ??
+                referenceAsWritten(
+                    await component.stateValues.originalPath,
+                    sourceComponent,
+                );
             diagnostics = [
                 codedDiagnostic({
                     type: "warning",
                     code: "doenet-w0104",
                     args: {
-                        // as written, `$$` and all (`createReplacementsFromSources`)
-                        reference:
-                            workspace.referenceAsWritten ??
-                            referenceAsWritten(
-                                await component.stateValues.originalPath,
-                                sourceComponent,
-                            ),
+                        reference,
+                        // a property in another case names nothing (NAMES-1.1),
+                        // and is suggested in the case the component has
+                        ...suggestionArgs(
+                            referenceWithPropertyCase({
+                                reference,
+                                propName,
+                                componentTypes: [
+                                    sourceComponent.componentType,
+                                    ...sources
+                                        .filter(
+                                            (source) =>
+                                                typeof source === "object",
+                                        )
+                                        .map((source) => source.componentType),
+                                ],
+                                componentInfoObjects,
+                            }),
+                        ),
                     },
                 }),
             ];
@@ -7689,7 +8805,7 @@ async function reportMissingProperty({
  * decided by what the author wrote (`typeChangeAtLoadError`,
  * `missingPropertyError`): an `_error` for an error, and for a warning (a
  * reference that names nothing) the missing tag (`missingOfWrittenType`,
- * D37), or nothing for the copy that fills a list (`forList`), whose list
+ * REFERENCES-1.1), or nothing for the copy that fills a list (`forList`), whose list
  * then has no entries from it, and for a copy not written as a tag.
  * `{ replacements, nComponents }`.
  */
@@ -7753,7 +8869,7 @@ async function heldCopyStateIds(component) {
 
 /**
  * Whether the copy `component` is a bare reference (not written as a tag,
- * with no type it must make) to one thing (D37, rule 1;
+ * with no type it must make) to one thing (VALUES-1.2, rule 1;
  * `referenceNamesOneThing`). Such a reference that makes nothing is a blank
  * (`missingReplacement`). A parent that needs every composite to make
  * something (`compositesMustHaveAReplacement`, a `<math>` or a `<text>`)
@@ -7776,7 +8892,7 @@ async function isBareReferenceToOneThing(
         return false;
     }
     // A list tag written with `removeEmptyArrayEntries` holds no blank entry
-    // for what names nothing, as it holds none for an empty entry (D40):
+    // for what names nothing, as it holds none for an empty entry (VALUES-2.3):
     // `<pointList extend="$s.pointsInCellB3" removeEmptyArrayEntries/>` of a
     // cell that holds no point is empty.
     if (forList && (await component.stateValues.removeEmptyArrayEntries)) {
@@ -7786,9 +8902,33 @@ async function isBareReferenceToOneThing(
 }
 
 /**
+ * Whether `component` is written in an attribute of one of its ancestors
+ * (`grid="$P"` of a `<graph>`), rather than among their children.
+ */
+function writtenInAnAttribute(component, components) {
+    let child = component;
+    for (const ancestor of component.ancestors ?? []) {
+        const parent = components[ancestor.componentIdx];
+        if (!parent) {
+            return false;
+        }
+        if (
+            Object.values(parent.attributes ?? {}).some(
+                (attribute) =>
+                    attribute?.component?.componentIdx === child.componentIdx,
+            )
+        ) {
+            return true;
+        }
+        child = parent;
+    }
+    return false;
+}
+
+/**
  * Make the changes `result` that leave the bare reference to one thing
  * `component` (`isBareReferenceToOneThing`) showing no component leave it
- * showing a blank instead (D37), whatever path decided them: an index that
+ * showing a blank instead (VALUES-1.2), whatever path decided them: an index that
  * comes to name nothing at run time (`$r[3]` once `r` has two iterations,
  * `$m[2]` once `m` is a scalar). The copy then names no source, so it is
  * made from its source again once that makes something.
@@ -7833,7 +8973,15 @@ async function blankInPlaceOfNothing({
         }
     }
     const shown = isComponent.slice(0, isComponent.length - withhold);
-    const oneThing = await isBareReferenceToOneThing(component, components);
+    // Judged as `calculateReplacementChangesOfCopy` judged it: what it names
+    // withheld, as in a case not shown (`$cc.x`), is one thing, a blank, even
+    // when it is a collection. Judged otherwise here, the blank made there
+    // was deleted here, made again on the next update, and so on, without
+    // end, for a copy updated more than once while its target is withheld
+    // (`<list extend="$cc.x"/>` of a collection `x` in a case hidden).
+    const oneThing = await isBareReferenceToOneThing(component, components, {
+        withheld: Boolean(await component.stateValues.targetInactive),
+    });
     const changesTopLevel = (result.replacementChanges ?? []).some(
         (change) =>
             change.changeTopLevelReplacements &&
@@ -7841,7 +8989,7 @@ async function blankInPlaceOfNothing({
     );
     // A change that only withholds some of what it shows (a `<repeat>` with
     // fewer iterations) keeps the blanks of the items still shown (`$r.x`
-    // of iterations of several is `＿` after 2 → 1, D40 decision 5).
+    // of iterations of several is `＿` after 2 → 1, LISTS-2.4).
     const onlyWithholds =
         (result.replacementChanges ?? []).length > 0 &&
         result.replacementChanges.every(
@@ -7869,7 +9017,49 @@ async function blankInPlaceOfNothing({
         workspace.numNonStringReplacementsBySource = [];
         return;
     }
+    /** What the workspace records for a copy showing only the blank. */
+    function setBlankWorkspace() {
+        workspace.numReplacementsBySource = [1];
+        workspace.numNonStringReplacementsBySource = [1];
+        workspace.sourceIndices = [];
+        workspace.propVariablesCopiedBySource = [];
+        workspace.sourceContainsCopyBySource = [];
+    }
+    // A copy that keeps the one blank it shows, with no source (its target
+    // made nothing, as a name in a case not shown yet), records the blank,
+    // so that what it makes once there is something replaces the blank
+    // rather than being put beside it (`H, C, ＿` for a list of two shown
+    // later).
+    if (
+        !changesTopLevel &&
+        withhold === 0 &&
+        component.replacements.length === 1 &&
+        component.replacements[0].componentType === "_missing" &&
+        (workspace.sourceIndices ?? []).length === 0
+    ) {
+        setBlankWorkspace();
+    }
     if (shown.some(Boolean) || !oneThing) {
+        return;
+    }
+    if (
+        (component.replacementsToWithhold ?? 0) === 0 &&
+        component.replacements.length === 1 &&
+        component.replacements[0].componentType === "_missing"
+    ) {
+        // It shows the blank already: keep it, rather than replace it with
+        // a new one, which queues the copy, and what shows it, to be updated
+        // again, without end (`$ls[$i]` with `i` past the end, shown by a
+        // group's copy, Doenet/DoenetML#2643 item 2).
+        result.replacementChanges = (result.replacementChanges ?? []).filter(
+            (change) =>
+                !(
+                    change.changeTopLevelReplacements &&
+                    (change.changeType === "add" ||
+                        change.changeType === "delete")
+                ) && change.changeType !== "changeReplacementsToWithhold",
+        );
+        setBlankWorkspace();
         return;
     }
     const stateIdInfo = {
@@ -7899,17 +9089,13 @@ async function blankInPlaceOfNothing({
             serializedReplacements: [missing],
         },
     ];
-    workspace.numReplacementsBySource = [1];
-    workspace.numNonStringReplacementsBySource = [1];
-    workspace.sourceIndices = [];
-    workspace.propVariablesCopiedBySource = [];
-    workspace.sourceContainsCopyBySource = [];
+    setBlankWorkspace();
 }
 
 /**
  * The changes that make a `_missing` (`missingReplacement`) the one shown
  * replacement of the bare reference to one thing `component` while what it
- * names is withheld, as in a case that is not active (`$cc.x`, D37), and
+ * names is withheld, as in a case that is not active (`$cc.x`, VALUES-1.2), and
  * the workspace that goes with it: it names no source then, so it is made
  * from its source again once the case is active. With `keepShown`, no
  * change when it already shows that blank. `{ replacementChanges,
@@ -7956,11 +9142,27 @@ function missingInPlaceOfReplacements({
 }
 
 /**
+ * Whether the array `target` gives as its value holds its one value, not a
+ * list of them: a `<choiceInput>` selecting one, whose `selectedValues`
+ * has its selected value as its only entry. An `<answer>` records it as
+ * that value, where it records a `<choiceInput selectMultiple>` as the list
+ * (ANSWERS-1.2).
+ */
+async function holdsOneValue(target, componentInfoObjects) {
+    return (
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: target.componentType,
+            baseComponentType: "choiceInput",
+        }) && !(await target.stateValues.selectMultiple)
+    );
+}
+
+/**
  * The position of the entry of the list `source` that a copy made its one
  * replacement from (`workspace.propVariablesCopiedBySource`), as
  * `number1` for `copy="$a[1]"` or `__listEntry_x1_2` for
  * `copy="$pl[2].x"`, when `source` is a list whose entries can be blank
- * entries (`entriesMissing`, D40); otherwise `undefined`.
+ * entries (`entriesMissing`, VALUES-2.3); otherwise `undefined`.
  */
 function listEntryPositionCopied(source, workspace) {
     if (!source?.state.entriesMissing) {
@@ -7983,7 +9185,7 @@ function listEntryPositionCopied(source, workspace) {
  * Make the replacements of the copy `component`, written as a tag, the
  * missing tag (`missingOfWrittenType`) when what it names is itself missing
  * (`BaseComponent.isMissing`): a property of a missing component is missing
- * (D37), so `<number extend="$n.value"/>` of a missing `n` is missing, not a
+ * (REFERENCES-1.1), so `<number extend="$n.value"/>` of a missing `n` is missing, not a
  * `<number>` holding `NaN`. `result` holds the replacements a copy is first
  * made with (`replacements`), or the changes it makes to them
  * (`replacementChanges`), which this replaces with one change to the
@@ -8016,9 +9218,9 @@ async function missingSourceInPlace({
     // good, as it does not follow its source, and one made while it is not
     // stays as it was made. A reload makes it as it was made
     // (`madeFrom.madeMissing`, `heldCopySnapshot`). A linked one is missing
-    // while its source is (`missingWhileSourceMissing`, D40).
+    // while its source is (`missingWhileSourceMissing`, VALUES-2.3).
     // So is one of an entry of a list made while the entry is a blank entry
-    // (D40): `<number copy="$a[1]"/>`, `<math copy="$pl[2].x"/>`
+    // (VALUES-2.3): `<number copy="$a[1]"/>`, `<math copy="$pl[2].x"/>`
     // (`listEntryPositionCopied`); a linked one is missing while the entry is
     // (`missingWhileListEntryMissing`).
     let missingWhenCopied = false;
@@ -8141,7 +9343,7 @@ async function missingSourceInPlace({
 }
 
 /**
- * Make a copy of a component in error missing (VAL-5, #2449): `$m`, `<math
+ * Make a copy of a component in error missing (VALUES-1.2, #2449): `$m`, `<math
  * extend="$m"/>` or `copy="$m"` of an `m` that is an `_error` shows a blank,
  * `＿`, and not the error again. The error is reported once, where its cause
  * is written, and a copy of it reports nothing (`ComponentBuilder`).
@@ -8180,9 +9382,9 @@ function missingInPlaceOfCopiedError({
 
     const writtenType = component.attributes._createComponentOfType?.primitive
         ?.value
-        ? componentInfoObjects.componentTypeLowerCaseMapping[
-              component.attributes._createComponentOfType.primitive.value.toLowerCase()
-          ]
+        ? componentInfoObjects.componentTypeAsWritten(
+              component.attributes._createComponentOfType.primitive.value,
+          )
         : undefined;
 
     /**
@@ -8280,6 +9482,45 @@ function missingInPlaceOfCopiedError({
     }
 }
 
+/**
+ * Mark `repl`, the chooser or sampler a tag written with `copy` or `extend`
+ * (`component`) makes, as picking one (`doenetAttributes.onePick`, CHOICES-1.8)
+ * when the tag was marked so at load (`markOnePickChoosers`: its own
+ * `numToSelect` or `numSamples` written as `1`, or, with none written, its
+ * source picks one), or, for a tag the load didn't see (made as the
+ * document runs), when it writes its own as a literal `1`. The mark its
+ * source carries is not its own.
+ */
+function decideOnePickOfCopy(repl, component, componentInfoObjects) {
+    const componentClass =
+        componentInfoObjects.allComponentClasses[repl.componentType];
+    const classAttributes = componentClass?.createAttributesObject?.() ?? {};
+    const pickAttribute = ["numToSelect", "numSamples"].find(
+        (name) => name in classAttributes,
+    );
+    if (!pickAttribute) {
+        return;
+    }
+    const written = component.attributes?.[pickAttribute];
+    const children = written?.children ?? written?.component?.children;
+    const text =
+        written?.primitive !== undefined
+            ? String(written.primitive.value)
+            : Array.isArray(children) &&
+                children.every((child) => typeof child === "string")
+              ? children.join("")
+              : undefined;
+    const onePick =
+        component.doenetAttributes?.onePick === true || text?.trim() === "1";
+    const doenetAttributes = { ...repl.doenetAttributes };
+    if (onePick) {
+        doenetAttributes.onePick = true;
+    } else {
+        delete doenetAttributes.onePick;
+    }
+    repl.doenetAttributes = doenetAttributes;
+}
+
 /** A `_missing` (`Missing.js`), as the one replacement of a copy. */
 function missingReplacement({ nComponents, stateIdInfo }) {
     return {
@@ -8328,7 +9569,7 @@ function errorInPlaceOfCopy({
 }
 
 /**
- * A missing `T` (D37, `BaseComponent.isMissing`), for the reference
+ * A missing `T` (REFERENCES-1.1, `BaseComponent.isMissing`), for the reference
  * `component` written as the tag `T`: what it is while its source is missing,
  * whatever it adds. That is while it names nothing (a name, a property, or an
  * index that names nothing now, `doenet-i0054`), while the value it is made
@@ -8349,13 +9590,10 @@ function missingOfWrittenType({
     // component of this type (`missingInPlaceOfCopiedError`)
     componentType: typeNeeded,
 }) {
-    const componentType =
-        componentInfoObjects.componentTypeLowerCaseMapping[
-            (
-                typeNeeded ??
-                component.attributes._createComponentOfType.primitive.value
-            ).toLowerCase()
-        ];
+    const componentType = componentInfoObjects.componentTypeAsWritten(
+        typeNeeded ??
+            component.attributes._createComponentOfType.primitive.value,
+    );
 
     if (
         componentInfoObjects.isCompositeComponent({ componentType }) ||
@@ -8365,7 +9603,7 @@ function missingOfWrittenType({
         // A composite, such as a `<group>`, has nothing of its type to be
         // missing as (`convertNormalizedDast.ts`), and a list, such as a
         // `<sequence>`, is missing as one blank, as a `<numberList>` is
-        // (REF-0, #2501).
+        // (REFERENCES-1.1, #2501).
         return {
             replacements: [
                 missingReplacement({
@@ -8409,7 +9647,7 @@ function missingOfWrittenType({
  * nothing now (`<math extend="$r[$i]"/>` past the iterations of `r`,
  * `doenet-i0054`), or that names a composite holding nothing now
  * (`<math extend="$cc"/>` while no case of `cc` is true, `doenet-i0055`),
- * which is then missing (`missingOfWrittenType`, D37) until it names
+ * which is then missing (`missingOfWrittenType`, REFERENCES-1.1) until it names
  * something again: `{ level: "info", diagnostic }`, as `typeChangeStatus`
  * gives, or `undefined` when `component` is not such a reference.
  */
@@ -8427,9 +9665,7 @@ async function indexNamesNothing({
         return undefined;
     }
     const writtenType =
-        componentInfoObjects.componentTypeLowerCaseMapping[
-            writtenValue.toLowerCase()
-        ];
+        componentInfoObjects.componentTypeAsWritten(writtenValue);
     const writtenClass = componentInfoObjects.allComponentClasses[writtenType];
     if (
         !writtenClass ||
@@ -8446,7 +9682,7 @@ async function indexNamesNothing({
         ?.componentType;
     if (!originalPath?.some((part) => part.index.length > 0)) {
         // A composite named as a whole that holds nothing now, such as a
-        // `<conditionalContent>` with no case true and no `<else>` (D37).
+        // `<conditionalContent>` with no case true and no `<else>` (VALUES-1.2).
         const unresolvedPath = await component.stateValues.unresolvedPath;
         if (
             !extendedType ||
@@ -8487,8 +9723,88 @@ async function indexNamesNothing({
 }
 
 /**
+ * A component in error is missing (#2482), so beside others it is not one of
+ * what a tag written with `extend` or `copy` is made from: `<point
+ * extend="$g"/>` of a group holding a math and a `<repeat for="">` is made
+ * from the math (#2488). They are left out of the replacements made for each
+ * source of the copy `component`, so the same holds when what the source
+ * holds changes later, as when a `<conditionalContent>` in the group starts
+ * to show the repeat (#2546), and the copy's count of what each source made
+ * agrees with what it holds. Made from several sources (`$g` stands for
+ * each component the group holds), a source that makes only errors makes
+ * nothing; if every source does, the tag is missing (REFERENCES-1.1), as a tag made
+ * from nothing is. An error is one an `_error` stands for, or a
+ * `<group>` holding only such (a case of a `<conditionalContent>`). Only for
+ * a tag that makes one component, not a list or a `<group>`, which hold
+ * what they are made from; the error is reported where it is.
+ * `verifyReplacementsMatchSpecifiedType` does the same for what the copy
+ * holds as a whole.
+ */
+async function dropErrorsBesideOthers({
+    results,
+    component,
+    componentInfoObjects,
+}) {
+    const writtenValue =
+        component.attributes._createComponentOfType?.primitive?.value;
+    const writtenType =
+        writtenValue &&
+        componentInfoObjects.componentTypeAsWritten(writtenValue);
+    const writtenClass = componentInfoObjects.allComponentClasses[writtenType];
+    const replacements = results.serializedReplacements;
+    if (
+        !writtenClass ||
+        writtenClass.listEntryComponentType !== undefined ||
+        componentInfoObjects.isCompositeComponent({
+            componentType: writtenType,
+        }) ||
+        !Array.isArray(replacements) ||
+        replacements.length === 0
+    ) {
+        return;
+    }
+    // Made from several sources (`$g` of a group stands for each component
+    // it holds), the others are what the other sources make.
+    const severalSources =
+        ((await component.stateValues.replacementSourceIdentities)?.length ??
+            0) > 1;
+    const isBlank = (x) => typeof x === "string" && x.trim() === "";
+    function isError(x) {
+        if (typeof x !== "object" || x === null) {
+            return false;
+        }
+        if (x.componentType === "_error") {
+            return true;
+        }
+        if (
+            !componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: x.componentType,
+                baseComponentType: "group",
+            })
+        ) {
+            return false;
+        }
+        const content = (x.children ?? []).filter((c) => !isBlank(c));
+        return content.length > 0 && content.every(isError);
+    }
+    const keep = replacements.map((x) => !isError(x));
+    if (
+        keep.every(Boolean) ||
+        (!severalSources &&
+            !replacements.some((x, i) => keep[i] && !isBlank(x)))
+    ) {
+        return;
+    }
+    results.serializedReplacements = replacements.filter((x, i) => keep[i]);
+    if (Array.isArray(results.propVariablesCopiedByReplacement)) {
+        results.propVariablesCopiedByReplacement =
+            results.propVariablesCopiedByReplacement.filter((x, i) => keep[i]);
+    }
+}
+
+/**
  * Whether the `extend` or `copy` `component`, written as a different tag than
- * what it is of, makes something allowed (D26, D36, REF-5,
+ * what it is of, makes something allowed (REFERENCES-2.2,
  * `utils/typeChange.js`):
  * - `undefined` when it is not decided, and what it copies is made the type
  *   it is written as without these rules (`verifyReplacementsMatchSpecifiedType`):
@@ -8502,15 +9818,15 @@ async function indexNamesNothing({
  * - otherwise `{ level, diagnostic }`, the mismatch: `level` is `"error"`
  *   when it follows from what the author wrote, and `"info"` when from the
  *   value of a math (`<point extend="$m"/>` while `$m` is not a tuple,
- *   `doenet-i0053`, DIAG-2), or `"warning"` for a reference that names
+ *   `doenet-i0053`, DIAGNOSTICS-2.2), or `"warning"` for a reference that names
  *   nothing found when the document loaded or a property the source does
- *   not have (D37). An error is shown in place of the copy; during an info
+ *   not have (VALUES-1.2). An error is shown in place of the copy; during an info
  *   or a warning the copy is missing (`missingOfWrittenType`), and a linked
  *   extend is decided again when the value changes
  *   (`calculateReplacementChanges`).
  *
  * What a composite, or a list the document makes, holds is decided when the
- * document loads (D36, `utils/dast/typeChangeAtLoad.ts`), which records an
+ * document loads (REFERENCES-2.2, `utils/dast/typeChangeAtLoad.ts`), which records an
  * error on the copy (`typeChangeAtLoad`): a `<select>` whose `numToSelect`
  * is not written as 1, a
  * `<repeat>`, cases of two types. What is left to decide here is the value
@@ -8565,17 +9881,21 @@ async function typeChangeStatus({
         component.attributes._createComponentOfType?.primitive?.value;
     const writtenType =
         writtenValue &&
-        componentInfoObjects.componentTypeLowerCaseMapping[
-            writtenValue.toLowerCase()
-        ];
+        componentInfoObjects.componentTypeAsWritten(writtenValue);
     const writtenClass = componentInfoObjects.allComponentClasses[writtenType];
-    if (
-        !writtenClass ||
-        writtenClass.listEntryComponentType !== undefined ||
-        writtenType === "group"
-    ) {
-        // A list is made from what it copies by its own rules (#2231), and a
-        // `<group>` holds whatever it is made from.
+    if (!writtenClass || writtenClass.listEntryComponentType !== undefined) {
+        // A list is made from what it copies by its own rules (#2231).
+        return undefined;
+    }
+    if (writtenType === "group") {
+        // A `<group>` made from a collection, or from one component that
+        // isn't a composite (a `<math>`, a `<p>`, also as a property or an
+        // entry of a list, `$m.value`, `$ml[1]`), is an error decided when
+        // the document loads, from the tag the source is written as or the
+        // type the property has (REFERENCES-2.2, `groupSourceError` in
+        // `typeChangeAtLoad`), so that it is the same live and after a
+        // reload; made from anything else (a group, an iteration, a pick),
+        // it holds what it is made from.
         return undefined;
     }
 
@@ -8616,8 +9936,13 @@ async function typeChangeStatus({
                     ...args,
                     ...(args.sourceType && {
                         sourceType:
-                            TAGS_OF_LIST_FORMS[args.sourceType] ??
-                            args.sourceType,
+                            // a typed list made from a `<list>` is written
+                            // `<list>`
+                            (args.sourceType ===
+                                sourceComponent.componentType &&
+                                sourceComponent.doenetAttributes?.writtenAs) ||
+                            (TAGS_OF_LIST_FORMS[args.sourceType] ??
+                                args.sourceType),
                     }),
                 },
             }),
@@ -8626,14 +9951,21 @@ async function typeChangeStatus({
 
     /**
      * Whether `writtenType` can be made from a component of `sourceType`,
-     * whose value, if one must be checked, is read by `readValue`. At
+     * whose value, if one must be checked, is read by `readValue`, and
+     * whether that value is LaTeX by `readIsLatex` (else whether
+     * `sourceType` is a `<latex>`). At
      * `level` `"info"`, for the one component a composite holds or the one
      * entry of a list the document makes, only the value is checked: its
      * type was decided when the document loaded (`typeChangeAtLoad`), and
      * a type found otherwise here, such as while a composite in it is made
      * again, is not decided.
      */
-    async function decide({ sourceType, readValue, level = "error" }) {
+    async function decide({
+        sourceType,
+        readValue,
+        readIsLatex,
+        level = "error",
+    }) {
         // What content made at run time is, other than its value, was
         // decided when the document loaded (`typeChangeAtLoad`).
         const valueOnly = level === "info";
@@ -8663,6 +9995,8 @@ async function typeChangeStatus({
                         "prefill" in writtenClass.createAttributesObject()
                             ? "true"
                             : "false",
+                    mix: rule.mix ?? "none",
+                    fittingInput: rule.fittingInput ?? "none",
                 },
             });
         }
@@ -8673,18 +10007,40 @@ async function typeChangeStatus({
             return mismatch({
                 level,
                 code: "doenet-e0065",
-                args: { sourceType },
+                args: unrelatedTypeChangeArgs({
+                    rule,
+                    sourceType,
+                    writtenType,
+                    componentInfoObjects,
+                }),
             });
         }
         if (rule.valueCheck && readValue) {
             const value = await readTypeChangeValue(component, readValue);
-            if (!valueAllowsTypeChange(rule.valueCheck, value)) {
+            // a text that is LaTeX is read as LaTeX, as the `<number>`
+            // made from it reads it (`Text.js`'s `number`)
+            const isLatex =
+                ["number", "measure"].includes(rule.valueCheck) &&
+                ((readIsLatex
+                    ? await readTypeChangeValue(component, readIsLatex)
+                    : undefined) ??
+                    componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: sourceType,
+                        baseComponentType: "latex",
+                    }));
+            if (!valueAllowsTypeChange(rule.valueCheck, value, { isLatex })) {
                 return mismatch({
                     level: "info",
                     code: "doenet-i0053",
                     args: {
                         sourceType,
-                        valueCheck: rule.valueCheck,
+                        // a text that reads as math only as a blank (LaTeX
+                        // without `isLatex`) is said to be one (VALUES-1.2)
+                        valueCheck:
+                            rule.valueCheck === "measure" &&
+                            textReadsAsBlank(value, { isLatex })
+                                ? "measureFromText"
+                                : rule.valueCheck,
                         value: value?.toString?.() ?? String(value),
                     },
                 });
@@ -8693,8 +10049,24 @@ async function typeChangeStatus({
         return null;
     }
 
+    if (
+        propName &&
+        componentInfoObjects.isCompositeComponent({
+            componentType: writtenType,
+        })
+    ) {
+        // A composite is made from its own kind only (below), and a
+        // property, or an entry of one or of a list (`$l[2]`), is a value,
+        // never a composite: `<repeat extend="$s.value"/>` could show
+        // nothing (REFERENCES-2.2, #2546).
+        return mismatch({
+            code: "doenet-e0071",
+            args: { makes: "content", sourceIs: "value" },
+        });
+    }
+
     if (propName) {
-        // A property is a value (VAL-1), checked as a math's is
+        // A property is a value (PROPERTIES-1.1), checked as a math's is
         // (`<point extend="$P.x"/>`), as is the value of an input
         // (`implicitProp`).
         const propSource =
@@ -8716,30 +10088,73 @@ async function typeChangeStatus({
                     ? value[0]
                     : value;
             });
+        if (
+            propVariable?.isArray &&
+            propTypeVaries(
+                { source: propSource, propName },
+                componentInfoObjects,
+            ) &&
+            (await component.stateValues.typeChangeValueCheck) === "value"
+        ) {
+            // Of a property whose type is its value's, made one component
+            // per entry, as the `selectedValues` of a `<choiceInput>`, a tag
+            // checked against its value (a `<point>`) is made from its one
+            // entry. With none (no choice selected) or several, it names no
+            // one thing, so the tag is missing until it does (VALUES-1.2,
+            // #2546), with an info, as its value decides. A tag not checked
+            // against its value (a `<math>`, a `<text>`) is made from the
+            // entries, as before: a blank while there are none.
+            const value = await readTypeChangeValue(
+                component,
+                async () => await propVariable.value,
+            );
+            if (Array.isArray(value) && value.length !== 1) {
+                // What its type decides comes first: with a text among the
+                // choices, a `<point>` is `doenet-e0065` whatever is
+                // selected, also when nothing is (REFERENCES-2.2). The type its entries
+                // are made of is decided when the document loads (TYPES-1.1,
+                // `propertyTypesAtLoad.ts`): a `<choiceInput>`'s is a text
+                // when any choice is one.
+                const propType = propTypeAtLoad(
+                    propVariable,
+                    propSource,
+                    propName,
+                    componentInfoObjects,
+                );
+                const byType =
+                    propType &&
+                    !componentInfoObjects.isCompositeComponent({
+                        componentType: propType,
+                    })
+                        ? await decide({ sourceType: propType })
+                        : null;
+                if (byType && byType.level === "error") {
+                    return byType;
+                }
+                return mismatch({
+                    level: "info",
+                    code: "doenet-i0061",
+                    args: {
+                        count: value.length,
+                        holds: value.length === 0 ? "none" : "several",
+                    },
+                });
+            }
+        }
         if (!propReplacements) {
             // Decided again as the document runs, from the type of the
             // property, when it is checked against its value
             // (`typeChangeValueCheck` "value").
-            let propType =
+            // of the type its class declares, or that the DoenetML decides
+            // when the document loads (TYPES-1.1), never of its value now
+            const propType =
                 propSource &&
-                propComponentType(
-                    { source: propSource, propName },
+                propTypeAtLoad(
+                    propVariable,
+                    propSource,
+                    propName,
                     componentInfoObjects,
                 );
-            if (
-                !propType &&
-                propVariable &&
-                propTypeVaries(
-                    { source: propSource, propName },
-                    componentInfoObjects,
-                )
-            ) {
-                // of the type of its value now, as the selected choice of a
-                // `<choiceInput>` is (#2488)
-                propType = componentTypeOfValue(
-                    await readTypeChangeValue(component, readValue),
-                );
-            }
             if (
                 !propVariable ||
                 !propType ||
@@ -8763,12 +10178,19 @@ async function typeChangeStatus({
         ) {
             return undefined;
         }
-        return decide({ sourceType: typeStoodFor(nonStrings[0]), readValue });
+        return decide({
+            sourceType: typeStoodFor(nonStrings[0]),
+            readValue,
+            readIsLatex: async () => nonStrings[0].stateValues?.isLatex,
+        });
     }
 
     const sourceType = typeStoodFor(sourceComponent);
     if (
         sourceType === "_error" ||
+        // a list holding only errors reported already
+        // (`listTypesAtLoad.ts`), which it shows
+        sourceComponent.doenetAttributes?.holdsOnlyErrors ||
         sourceType === "setup" ||
         // what is missing with no type to be missing as (`Missing.js`), as a
         // missing `<group>`: the copy is missing too (`missingSourceInPlace`)
@@ -8795,6 +10217,18 @@ async function typeChangeStatus({
             })
         ) {
             return null;
+        }
+        if (TAGS_MAKING_THEIR_CONTENT.has(writtenType)) {
+            // One code however the source is written (COPIES-2.4): a
+            // component (`$n`) or an iteration (`$r[1]`) is no more a
+            // `<repeat>` than a property is, so naming its type would
+            // suggest another type might work, which none does. Decided
+            // when the document loads where the DoenetML gives it
+            // (`ownKindError` in `typeChangeAtLoad.ts`).
+            return mismatch({
+                code: "doenet-e0071",
+                args: { makes: "content", sourceIs: "other" },
+            });
         }
         return mismatch({ code: "doenet-e0065", args: { sourceType } });
     }
@@ -8833,7 +10267,7 @@ async function typeChangeStatus({
             // How many a list holds whose `maxNumber` is a value
             // (`maxNumber="$n"`) can change, so the tag is missing while it
             // does not hold one, with an info, and no error appears when a
-            // reader changes the value (DIAG-2, DIAG-7). A count its entries
+            // reader changes the value (DIAGNOSTICS-2.2, DIAGNOSTICS-1.1). A count its entries
             // decide, when they are literals, was decided when the document
             // loaded, and reported from the mark (`typeChangeAtLoad`,
             // `listEntryCountAtLoad.ts`).
@@ -8848,8 +10282,17 @@ async function typeChangeStatus({
                     part: "other",
                     count,
                     holdsNothing: count === 0 ? "true" : "false",
-                    // An index selects an entry of a list.
-                    indexSelectsOne: "true",
+                    // An index selects an entry of a list, unless an entry
+                    // can't be made into the tag either (a `<text>` from a
+                    // `<pointList>`), when no index is suggested (DIAGNOSTICS-2.3)
+                    ...(count > 0 &&
+                    !typeChangeRule({
+                        writtenType,
+                        sourceType: sourceClass.listEntryComponentType,
+                        componentInfoObjects,
+                    }).allowed
+                        ? { indexSelectsOne: "false", itemsFit: "false" }
+                        : { indexSelectsOne: "true" }),
                 },
             });
         }
@@ -8885,6 +10328,7 @@ async function typeChangeStatus({
         return decide({
             sourceType,
             readValue: async () => sourceComponent.stateValues.value,
+            readIsLatex: async () => sourceComponent.stateValues.isLatex,
         });
     }
 
@@ -8897,8 +10341,9 @@ async function typeChangeStatus({
     // (`typeChangeAtLoad`): the one component found here is checked only
     // for its value.
     const content = [];
+    // the lists among `content`, which stand for their entries
+    const lists = [];
     let allExpanded = true;
-    let holdsList = false;
     let holdsSelf = false;
     let holdsShadowOfSelf = false;
     async function gather(composite) {
@@ -8947,7 +10392,8 @@ async function typeChangeStatus({
             componentInfoObjects.allComponentClasses[comp.componentType]
                 ?.listEntryComponentType !== undefined
         ) {
-            holdsList = true;
+            content.push(comp);
+            lists.push(comp);
             return;
         }
         if (
@@ -8965,7 +10411,7 @@ async function typeChangeStatus({
         }
     }
     await gather(sourceComponent);
-    if (holdsSelf || holdsList) {
+    if (holdsSelf) {
         return undefined;
     }
     if (holdsShadowOfSelf) {
@@ -8986,12 +10432,62 @@ async function typeChangeStatus({
     if (content.length === 0 && found.canWatch) {
         // Expanded through every composite in it, and holding nothing now,
         // as a case holding a `<conditionalContent>` no case of which is
-        // true: the tag is missing until it holds one component (D37), with
+        // true: the tag is missing until it holds one component (VALUES-1.2), with
         // the info of what it names holding nothing (`indexNamesNothing`).
         return await indexNamesNothing({
             component,
             componentInfoObjects,
             workspace: workspace ?? {},
+        });
+    }
+    if (lists.length > 0 && !found.canWatch) {
+        // not all made yet: decided when it is
+        return undefined;
+    }
+    if (lists.length > 0) {
+        // A list stands for its entries (`<repeat for="1">$x</repeat>`, an
+        // iteration holding a `<mathList>`): how many it holds was decided
+        // when the document loaded where the DoenetML decides it (`entries`
+        // of `listHolding` in `typeChangeAtLoad.ts`), so what is left is a
+        // count that a value decides, such as `<mathList>$a 2</mathList>` or
+        // `<sequence length="$n"/>`. While it is not one, the tag is
+        // missing, with a warning (VALUES-1.2), not made from the entries
+        // together. Holding one, it is made from that entry
+        // (`componentStoodFor`), whose value is checked as a math's is.
+        let count = content.length - lists.length;
+        for (const list of lists) {
+            count += (await list.stateValues.numEntries) ?? 0;
+        }
+        if (count !== 1) {
+            const alone = content.length === 1;
+            return mismatch({
+                level: "warning",
+                code: "doenet-e0064",
+                args: {
+                    reason: "count",
+                    sourceType: alone
+                        ? typeStoodFor(lists[0])
+                        : typeStoodFor(sourceComponent),
+                    // a list holding nothing has no entry to use
+                    part: alone && count > 0 ? "entries" : "other",
+                    count,
+                    holdsNothing: count === 0 ? "true" : "false",
+                    indexSelectsOne: alone ? "true" : "false",
+                },
+            });
+        }
+        if (content.length !== 1) {
+            // one entry beside a list that holds none, which the copy is
+            // not made from (`componentStoodFor`)
+            return undefined;
+        }
+        const list = lists[0];
+        const listClass = list.constructor;
+        return decide({
+            sourceType: listClass.listEntryComponentType,
+            readValue: async () =>
+                (await list.stateValues[listClass.listValuesArrayName])?.[0],
+            level: "info",
         });
     }
     if (content.length !== 1) {
@@ -9006,6 +10502,7 @@ async function typeChangeStatus({
         readValue: one.stateValues
             ? async () => one.stateValues.value
             : undefined,
+        readIsLatex: async () => one.stateValues?.isLatex,
         level: "info",
     });
 }
@@ -9050,7 +10547,7 @@ async function everyCompositeExpanded(
 }
 
 /**
- * The tags whose content an `extend` cannot change (D32, #2404): those whose
+ * The tags whose content an `extend` cannot change (REFERENCES-1.9, #2404): those whose
  * content is made rather than written. Their extend is the same component
  * again, sharing its source's content, so an attribute that decides the
  * content, or children that would be its content or its inputs, are errors.
@@ -9094,6 +10591,12 @@ const KIND_OF_CHILDREN = {
     select: "options",
     conditionalContent: "cases",
     pretzel: "problems",
+    // the collections whose items are made from attributes or computed
+    // from their sources: more items make a `<list>` from it (REFERENCES-1.9)
+    sequence: "items",
+    sort: "items",
+    shuffle: "items",
+    collect: "items",
 };
 
 /**
@@ -9109,9 +10612,51 @@ export const PARTS_OF_CHOOSING_TAGS = {
 };
 
 /**
+ * The tags that can only be copied (ANSWERS-2.2), each mapped to the tag holding it,
+ * whose submissions it records. An `<award>`'s `awarded` and a `<choice>`'s `submitted` record the
+ * last submission of the answer or choice input holding it (ANSWERS-1.1), so an
+ * `extend` (the same component again, sharing that record) and a
+ * `copyWithState` (a new one, starting from another submission's record) have
+ * no coherent meaning. A `copy` writes it again here (COPIES-1.1).
+ */
+export const TAGS_ONLY_COPIED = {
+    award: "answer",
+    choice: "choiceInput",
+};
+
+/**
+ * The error for an `extend` or a `copyWithState` written as a tag that can
+ * only be copied (`TAGS_ONLY_COPIED`, ANSWERS-2.2), decided by the tag written
+ * (`writtenType`) alone, whatever it is of. None for any other tag, and none
+ * for a bare reference (`$aw`), which has no tag written and is the value
+ * (REFERENCES-1.3). `how` is `extend` or `copyWithState`, and `source` the reference
+ * as written (`$aw`).
+ */
+export function onlyCopiedErrors({ writtenType, how, source }) {
+    if (
+        writtenType === undefined ||
+        !Object.hasOwn(TAGS_ONLY_COPIED, writtenType)
+    ) {
+        return [];
+    }
+    return [
+        codedDiagnostic({
+            type: "error",
+            code: "doenet-e0078",
+            args: {
+                componentType: writtenType,
+                parentType: TAGS_ONLY_COPIED[writtenType],
+                how,
+                source,
+            },
+        }),
+    ];
+}
+
+/**
  * Seed the random choices of what a `copy` (`component`) makes of its
- * source, as written content's are, in place of its source's choices (D33,
- * D17). What it makes draws from random number generators of the copy's
+ * source, as written content's are, in place of its source's choices (COPIES-1.1,
+ * CHOICES-1.7). What it makes draws from random number generators of the copy's
  * own (its `sharedParameters`, with which its replacements are made),
  * seeded from the copy's seed (`freshCopySeed`): made from the variant's
  * seed and where the copy is (its `stateId`), so two copies of one source
@@ -9153,7 +10698,7 @@ function seedFreshCopy(component) {
  * from the module attributes it is given. Each such module attribute
  * gets a warning (`doenet-w0186`), which says to use `copy` to choose again.
  * It is found as the copy is made, as what a module attribute reaches is
- * only known from the module's content (DIAG-2). A value that can't be
+ * only known from the module's content (DIAGNOSTICS-2.2). A value that can't be
  * written back as text (`valueAsWritten`) is left to the module attribute,
  * without a warning.
  */
@@ -9177,17 +10722,19 @@ async function keepChoicesReachedByModuleAttributes({
     }
     // The module attributes written on the copy, by the index of the
     // component in the copy's `<moduleAttributes>` that declares each
+    // (matched as `<moduleAttributes>` matches them: exactly, or, for one
+    // release, in another case, `moduleAttributesWritten`)
     const writtenByIdx = new Map();
-    const writtenNames = new Map(
-        attributeNames.map((name) => [name.toLowerCase(), name]),
-    );
+    const { writtenFor } = moduleAttributesWritten({
+        written: attributeNames,
+        declared: declaredModuleAttributeNames(replacement.children),
+    });
     for (const declaration of (replacement.children ?? [])
         .filter((child) => child?.componentType === "moduleAttributes")
         .flatMap((child) => child.children ?? [])) {
-        const name =
-            declaration?.attributes?.name?.primitive?.value?.toLowerCase();
-        if (name && writtenNames.has(name)) {
-            writtenByIdx.set(declaration.componentIdx, writtenNames.get(name));
+        const name = declaration?.attributes?.name?.primitive?.value;
+        if (name && writtenFor.has(name)) {
+            writtenByIdx.set(declaration.componentIdx, writtenFor.get(name));
         }
     }
     if (writtenByIdx.size === 0) {
@@ -9301,20 +10848,19 @@ async function keepChoicesReachedByModuleAttributes({
         const isWrapper =
             component.componentType === "_copy" && writtenType !== undefined;
         const choosingType = isWrapper
-            ? (componentInfoObjects.componentTypeLowerCaseMapping[
-                  writtenType.toLowerCase()
-              ] ?? writtenType)
+            ? (componentInfoObjects.componentTypeAsWritten(writtenType) ??
+              writtenType)
             : component.componentType;
+        // Matched exactly (NAMES-1.1): one written in another case was given its
+        // spelling before the core read it (`attribute-name-case.ts`).
         const choiceAttributes = new Set(
-            (
-                componentInfoObjects.allComponentClasses[choosingType]
-                    ?.attributesDeterminingChoices ?? []
-            ).map((name) => name.toLowerCase()),
+            componentInfoObjects.allComponentClasses[choosingType]
+                ?.attributesDeterminingChoices ?? [],
         );
         for (const [attrName, attribute] of Object.entries(
             component.attributes ?? {},
         )) {
-            if (!choiceAttributes.has(attrName.toLowerCase())) {
+            if (!choiceAttributes.has(attrName)) {
                 continue;
             }
             if (isWrapper && attribute?.type === "unresolved") {
@@ -9328,11 +10874,8 @@ async function keepChoicesReachedByModuleAttributes({
                 // the value the source's wrapper gave what it made
                 const madeBySource =
                     components[component.originalIdx]?.replacements?.[0];
-                const sourceAttribute = Object.entries(
-                    madeBySource?.attributes ?? {},
-                ).find(
-                    ([name]) => name.toLowerCase() === attrName.toLowerCase(),
-                )?.[1]?.component;
+                const sourceAttribute =
+                    madeBySource?.attributes?.[attrName]?.component;
                 if (madeBySource === undefined && inTemplate) {
                     // held at the value of the source's iteration, as
                     // below
@@ -9371,15 +10914,16 @@ async function keepChoicesReachedByModuleAttributes({
                 }
                 attribute.keepSourceIterationValue = true;
             } else {
-                const text = await valueAsWritten(sourceAttribute);
-                if (text === undefined) {
+                const held = await heldValueAsWritten(sourceAttribute);
+                if (held === undefined) {
                     continue;
                 }
                 // the value the source chose with, in place of what refers
                 // to the module attribute
                 holdAttributeComponentAt({
                     attribute,
-                    text,
+                    text: held.text,
+                    listSplitting: held.listSplitting,
                     componentInfoObjects,
                     listType: await listTypeAsWritten(sourceAttribute),
                 });
@@ -9417,7 +10961,7 @@ async function keepChoicesReachedByModuleAttributes({
 
 /**
  * The errors of a `copyWithState` that writes what decides what its source
- * chooses (D33): an attribute in the class's `attributesDeterminingChoices`,
+ * chooses (COPIES-1.3): an attribute in the class's `attributesDeterminingChoices`,
  * as `numToSelect` on a `<select>`, `doenet-e0068`; or a child added that is
  * one of what the tag chooses from (`choiceChildTypes`), as an `<option>`
  * added to a `<select>`, `doenet-e0069`. Another child, as a `<label>` added
@@ -9449,12 +10993,10 @@ async function copyWithStateChangesChoicesErrors({
     }
     const errors = [];
     const choiceAttributes = new Set(
-        (replacementClass.attributesDeterminingChoices ?? []).map((name) =>
-            name.toLowerCase(),
-        ),
+        replacementClass.attributesDeterminingChoices ?? [],
     );
     for (const attribute of attributeNames) {
-        if (choiceAttributes.has(attribute.toLowerCase())) {
+        if (choiceAttributes.has(attribute)) {
             errors.push(
                 codedDiagnostic({
                     type: "error",
@@ -9483,9 +11025,7 @@ async function copyWithStateChangesChoicesErrors({
             child.attributes?._createComponentOfType?.primitive?.value;
         return written === undefined
             ? child.componentType
-            : (componentInfoObjects.componentTypeLowerCaseMapping[
-                  written.toLowerCase()
-              ] ?? written);
+            : (componentInfoObjects.componentTypeAsWritten(written) ?? written);
     }
     const addedChild = writtenChildren.find(
         (child) =>
@@ -9525,7 +11065,98 @@ async function copyWithStateChangesChoicesErrors({
 }
 
 /**
- * The errors for an `extend` that would change what its source makes (D32,
+ * The attributes of an `<answer>` that decide what it records and how it
+ * grades: its responses, its credit and its attempts, which an `extend`
+ * shares with its source (REFERENCES-1.9). Any other attribute of an answer only
+ * changes how it looks or behaves for the reader (`showCorrectness`,
+ * `submitLabel`, `inline`, …), as `hide` or `disabled` does.
+ */
+const ANSWER_GRADING_ATTRIBUTES = new Set([
+    "type",
+    "weight",
+    "handGraded",
+    "matchPartial",
+    "maxNumAttempts",
+    "creditByAttempt",
+    "symbolicEquality",
+    "simplifyOnCompare",
+    "expandOnCompare",
+    "unorderedCompare",
+    "matchByExactPositions",
+    "numAwardsCredited",
+    "allowedErrorInNumbers",
+    "includeErrorInNumberExponents",
+    "allowedErrorIsAbsolute",
+    "numSignErrorsMatched",
+    "numPeriodicSetMatchesRequired",
+    "caseInsensitiveMatch",
+    "matchBlanks",
+    "selectMultiple",
+    "shuffleOrder",
+    "preserveLastChoice",
+    "splitSymbols",
+    "parseScientificNotation",
+    "video",
+]);
+
+/**
+ * The children an `extend` of an `<answer>` may write: what labels or
+ * describes it, which changes how it looks, not what it grades.
+ */
+const ANSWER_DESCRIBING_CHILDREN = new Set([
+    "label",
+    "shortDescription",
+    "description",
+]);
+
+/**
+ * The errors of an `extend` of an `<answer>` that would change what it
+ * records or how it grades (REFERENCES-1.9): an `extend` shares its source's
+ * responses, credit and attempts, so an attribute that decides them
+ * (`ANSWER_GRADING_ATTRIBUTES`) is `doenet-e0083`, and anything written
+ * inside it but a label or a description (an input, an `<award>`, a
+ * `<considerAsResponses>`, text the answer's sugar would read) is
+ * `doenet-e0084`. `copy` makes an answer of its own, which may.
+ */
+function extendAnswerErrors({ attributeNames, children, source }) {
+    const errors = [];
+    for (const attribute of attributeNames) {
+        if (ANSWER_GRADING_ATTRIBUTES.has(attribute)) {
+            errors.push(
+                codedDiagnostic({
+                    type: "error",
+                    code: "doenet-e0083",
+                    args: { attribute, source },
+                }),
+            );
+        }
+    }
+    const changing = (children ?? []).some((child) => {
+        if (typeof child === "string") {
+            return child.trim() !== "";
+        }
+        // A copy's tag is compared as written: tag names are case-sensitive,
+        // as the answer's sugar compares them (`componentIsSpecifiedType`).
+        const tag =
+            child?.componentType === "_copy"
+                ? child.attributes?._createComponentOfType?.primitive?.value
+                : child?.componentType;
+        return !ANSWER_DESCRIBING_CHILDREN.has(tag);
+    });
+    if (changing) {
+        errors.push(
+            codedDiagnostic({
+                type: "error",
+                code: "doenet-e0084",
+                args: { source },
+            }),
+        );
+    }
+    return errors;
+}
+
+/**
+ * The errors for an `extend` that would change what its source makes (REFERENCES-1.9,
  * #2404). An extend is the same component again: it shares its source's
  * content and state. It can have its own name and look different, but it
  * cannot change what the component makes or what its state can hold.
@@ -9544,7 +11175,10 @@ async function copyWithStateChangesChoicesErrors({
  *   attribute is no parameter of the module, so it is only ignored
  *   (`extendIgnoresAttributesAndChildren`);
  * - on a `<choiceInput>`, `shuffleOrder` and any choices, as an extend shares
- *   its selection, which indexes its source's choices in its source's order.
+ *   its selection, which indexes its source's choices in its source's order;
+ * - on an `<answer>`, a grading attribute and any children but a label or a
+ *   description (`extendAnswerErrors`), as an extend shares its responses
+ *   and credit.
  *
  * `source` is the reference the extend is of, as written (`$r`).
  */
@@ -9618,6 +11252,15 @@ export function extendChangesContentErrors({
         return errors;
     }
 
+    if (
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: replacementType,
+            baseComponentType: "answer",
+        })
+    ) {
+        return extendAnswerErrors({ attributeNames, children, source });
+    }
+
     const isModule =
         replacementType === "module" ||
         replacementClass.prototype instanceof
@@ -9648,18 +11291,15 @@ export function extendChangesContentErrors({
 
     if (isModule) {
         // Only an attribute its `<moduleAttributes>` declares is a module
-        // attribute, matched ignoring case, as `<moduleAttributes>` does.
-        const declared = new Set(
-            (sourceChildren ?? [])
-                .filter((child) => child?.componentType === "moduleAttributes")
-                .flatMap((child) => child.children ?? [])
-                .map((child) =>
-                    child?.attributes?.name?.primitive?.value?.toLowerCase(),
-                )
-                .filter(Boolean),
-        );
+        // attribute, matched as `<moduleAttributes>` matches them: exactly,
+        // or, for one release, in another case (`moduleAttributesWritten`).
+        const { writtenFor } = moduleAttributesWritten({
+            written: changingAttributes,
+            declared: declaredModuleAttributeNames(sourceChildren),
+        });
+        const setsOne = new Set(writtenFor.values());
         changingAttributes = changingAttributes.filter((attrName) =>
-            declared.has(attrName.toLowerCase()),
+            setsOne.has(attrName),
         );
     }
 
@@ -9706,6 +11346,15 @@ export function extendChangesContentErrors({
                     componentType: tag,
                     kind: KIND_OF_CHILDREN[tag] ?? "inputs",
                     source,
+                    // what is written, for the `<list>` suggested to hold
+                    // the reference and it (`items`), when it is text
+                    ...(KIND_OF_CHILDREN[tag] === "items" && {
+                        written: writtenChildren.every(
+                            (child) => typeof child === "string",
+                        )
+                            ? writtenChildren.join("").trim() || "…"
+                            : "…",
+                    }),
                 },
             }),
         );
@@ -9765,6 +11414,7 @@ function referenceAsWritten(originalPath, sourceComponent) {
 function extendIgnoresAttributesAndChildren({
     replacementType,
     attributeNames,
+    attributes,
     copyAttributeNames,
     children,
     componentInfoObjects,
@@ -9795,16 +11445,42 @@ function extendIgnoresAttributesAndChildren({
         (attrName) => !sharedAttributes.has(attrName),
     );
 
+    // A `<module>`'s extend gets here only with attributes its
+    // `<moduleAttributes>` don't declare (one it declares is `e0060`, in
+    // `extendChangesContentErrors`): an attribute the module doesn't have,
+    // `e0004` (DIAGNOSTICS-2.8), as on a module written plainly or copied (`Module.js`).
+    const isModule =
+        replacementType === "module" ||
+        replacementClass.prototype instanceof
+            componentInfoObjects.allComponentClasses.module;
     for (const attrName of ignoredAttributeNames) {
+        const attribute = attributes?.[attrName];
         diagnostics.push(
-            codedDiagnostic({
-                type: "warning",
-                code: "doenet-w0168",
-                args: {
-                    attribute: attrName,
-                    componentType: replacementType,
-                },
-            }),
+            isModule
+                ? codedDiagnostic({
+                      type: "error",
+                      code: "doenet-e0004",
+                      args: {
+                          attribute: attrName,
+                          componentType: "module",
+                          suggestion: "",
+                          hasSuggestion: "false",
+                      },
+                      ...(attribute?.position
+                          ? {
+                                position: attribute.position,
+                                sourceDoc: attribute.sourceDoc,
+                            }
+                          : {}),
+                  })
+                : codedDiagnostic({
+                      type: "warning",
+                      code: "doenet-w0168",
+                      args: {
+                          attribute: attrName,
+                          componentType: replacementType,
+                      },
+                  }),
         );
     }
 
@@ -9875,7 +11551,7 @@ function attributesAnExtendApplies({
  * the children of a tag of that type written on its own (`applySugar`), so a
  * child that is sugar for an attribute sets the attribute: the coordinates
  * `(3,4)` written on `<point copy="$P">` set its `xs`, as `xs="3 4"` would
- * (REF-4a, #2395). Such an attribute takes precedence over the source's and
+ * (REFERENCES-1.7, #2395). Such an attribute takes precedence over the source's and
  * over one written on the copy, as on a tag written on its own the sugar's
  * attribute replaces the written one. The sugar sees only the children
  * written on the copy, not those from the source, which their own sugar has
@@ -9891,10 +11567,10 @@ function attributesAnExtendApplies({
  * A child the component would not use beside those it has from its source
  * (`ignoredBesideSource`) is not added. Of a child it reads only one of (its
  * class's `childGroupsReadOnce`, a `<function>`'s formula), the last one
- * written wins (REF-4a): on a copy the child replaces the source's. An extend
+ * written wins (REFERENCES-1.7): on a copy the child replaces the source's. An extend
  * shares its source's content, so there, and for a child that has no use
  * beside the source's (a `<math>` beside a `<matrix>`'s rows), it is ignored,
- * with a warning (DIAG-1).
+ * with a warning (DIAGNOSTICS-2.1).
  *
  * Returns the new `nComponents`.
  */
@@ -9906,12 +11582,16 @@ export function addChildrenFromComposite({
     stateIdInfo,
     diagnostics,
     link = false,
+    components,
+    // the attributes written on the copy, not its source (`applySugar`)
+    writtenAttributeNames = undefined,
 }) {
     let repl = replacements[0];
     if (!repl.children) {
         repl.children = [];
     }
     let newChildren = deepClone(children);
+    markAsShadowingNothing(newChildren);
     let componentClass =
         componentInfoObjects.allComponentClasses[repl.componentType];
 
@@ -9920,6 +11600,86 @@ export function addChildrenFromComposite({
             (x) => typeof x !== "string" || x.trim() !== "",
         );
     }
+
+    const replacesContent =
+        !link &&
+        copyChildrenReplaceContent(repl.componentType, componentInfoObjects);
+
+    // A child written on such a copy that the tag doesn't take (a `<point>`
+    // on a `<number>`, which can't be made from one; a `<label>` on a tag
+    // that takes no label) makes no value, so it replaces nothing: it is an
+    // invalid child (DIAGNOSTICS-2.1), and the copy keeps its source's content (COPIES-1.10, #2707 item 2).
+    if (replacesContent) {
+        const notTaken = newChildren.filter((child) =>
+            isNotTakenByCopy(child, repl, componentInfoObjects, components),
+        );
+        if (notTaken.length > 0) {
+            diagnostics?.push(
+                codedDiagnostic({
+                    type: "warning",
+                    code: "doenet-w0107",
+                    args: {
+                        componentType: repl.componentType,
+                        children: [
+                            ...new Set(
+                                notTaken.map(
+                                    (child) =>
+                                        "`<" +
+                                        (["_copy", "_ref"].includes(
+                                            child.componentType,
+                                        )
+                                            ? referenceType(
+                                                  child,
+                                                  componentInfoObjects,
+                                                  components,
+                                              )
+                                            : child.componentType) +
+                                        ">`",
+                                ),
+                            ),
+                        ].join(", "),
+                    },
+                }),
+            );
+            newChildren = newChildren.filter(
+                (child) => !notTaken.includes(child),
+            );
+        }
+    }
+
+    // On a copy of a value or an object, the children written that make its
+    // value are its content in place of the source's (COPIES-1.10). What
+    // it had from its source is kept (`fromSource`), for a written child it
+    // ignores makes no value, and replaces none (below).
+    let fromSource;
+    if (
+        replacesContent &&
+        newChildren.some((child) =>
+            typeof child === "string"
+                ? child.trim() !== ""
+                : // the `<_dynamicChildren>` normalization appends to a tag
+                  // taking `addChildren` (a `<spreadsheet>`) isn't written
+                  child.componentType !== "_dynamicChildren" &&
+                  !isBesideContent(child, componentInfoObjects, components),
+        )
+    ) {
+        fromSource = {
+            children: repl.children,
+            attributes: repl.attributes && { ...repl.attributes },
+            state: repl.state && { ...repl.state },
+        };
+        replaceContentOfCopy(
+            repl,
+            componentInfoObjects,
+            components,
+            writtenAttributeNames,
+        );
+    }
+    let setBySugar = false;
+
+    // The children as written, before the sugar, which may add one of its
+    // own (a `<matrixInput>`'s grid) that its source already has.
+    const writtenChildren = new Set(newChildren);
 
     if (newChildren.length > 0) {
         // What is already sugared is marked, so that `applySugar`, which
@@ -9946,13 +11706,15 @@ export function addChildrenFromComposite({
             componentInfoObjects,
             nComponents,
             stateIdInfo,
+            childrenFromSource: repl.children,
+            writtenAttributeNames,
         });
         nComponents = sugarResult.nComponents;
         diagnostics?.push(...sugarResult.diagnostics);
         const sugared = sugarResult.components[0];
         if (sugared.componentType === repl.componentType) {
             newChildren = sugared.children;
-            const setBySugar = Object.keys(sugared.attributes).some(
+            setBySugar = Object.keys(sugared.attributes).some(
                 (attrName) =>
                     sugared.attributes[attrName] !==
                     repl.attributes?.[attrName],
@@ -10029,8 +11791,35 @@ export function addChildrenFromComposite({
         added: newChildren,
         link,
         componentInfoObjects,
+        components,
     });
-    if (ignored.size > 0) {
+    // Only a child written, or made by the sugar from what is written, is
+    // warned of: one the sugar adds holding nothing (a `<matrixInput>`'s
+    // grid, which its source has already) is not the author's (#2677 item
+    // 8).
+    const addedEmpty = (child) =>
+        typeof child === "object" &&
+        !writtenChildren.has(child) &&
+        child.position === undefined &&
+        (child.children ?? []).length === 0;
+    // An input written there is its own error already (`doenet-e0100`, at
+    // load), also in what the sugar made of it (a `<mathInput>`'s
+    // `<math>`): one cause, one diagnostic (DIAGNOSTICS-2.4).
+    const inputError = (child) =>
+        typeof child === "object" &&
+        (child.componentType === "_error"
+            ? child.state?.code === "doenet-e0100"
+            : !writtenChildren.has(child) &&
+              (child.children ?? []).length > 0 &&
+              child.children.every(
+                  (grandchild) =>
+                      (typeof grandchild === "string" &&
+                          grandchild.trim() === "") ||
+                      inputError(grandchild),
+              ));
+    if (
+        [...ignored].some((child) => !addedEmpty(child) && !inputError(child))
+    ) {
         const args = { componentType: repl.componentType };
         diagnostics?.push(
             link
@@ -10045,7 +11834,27 @@ export function addChildrenFromComposite({
                       args,
                   }),
         );
+    }
+    if (ignored.size > 0) {
         newChildren = newChildren.filter((child) => !ignored.has(child));
+    }
+
+    // If every written child that would make the value is ignored (a
+    // `<bezierControls>` on a copy of a curve with no `through` points), the
+    // copy has its source's content, as the warning says (COPIES-1.10).
+    if (
+        fromSource &&
+        !setBySugar &&
+        !newChildren.some((child) =>
+            typeof child === "string"
+                ? child.trim() !== ""
+                : child.componentType !== "_dynamicChildren" &&
+                  !isBesideContent(child, componentInfoObjects, components),
+        )
+    ) {
+        repl.children = fromSource.children;
+        repl.attributes = fromSource.attributes;
+        repl.state = fromSource.state;
     }
 
     repl.children.push(...newChildren);
@@ -10054,20 +11863,391 @@ export function addChildrenFromComposite({
 }
 
 /**
- * The child group of `componentClass` that `child` is matched into, if any.
+ * Mark `components`, the children written on a copy or extend, and what is
+ * in them, as shadowing nothing (`dontShadowOriginalIndex`), so that
+ * `postProcessCopy` gives none of them a `referenceShadow` of the component
+ * it was copied from (`originalIdx`). They are the copy's own (REFERENCES-1.9), not a copy of its source's. Where the copy is written in what a
+ * `<select>` or a `<repeat>` makes, they were copied from what is written
+ * in an option or a template (`createNewComponentIndices` gives each an
+ * `originalIdx`), which is never made, so such a shadow waited for a
+ * component that never came, and the load stopped on a circular dependency
+ * (`<option><group extend="$g"><math>5</math></group></option>`).
  */
-function childGroupOf(componentClass, child, componentInfoObjects) {
+function markAsShadowingNothing(components) {
+    for (const component of components ?? []) {
+        if (typeof component !== "object" || component === null) {
+            continue;
+        }
+        if (component.originalIdx !== undefined) {
+            component.dontShadowOriginalIndex = true;
+        }
+        markAsShadowingNothing(component.children);
+        for (const attribute of Object.values(component.attributes ?? {})) {
+            markAsShadowingNothing([attribute?.component]);
+        }
+        if (component.extending) {
+            for (const part of unwrapSource(component.extending).originalPath ??
+                []) {
+                for (const index of part.index ?? []) {
+                    markAsShadowingNothing(index.value);
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Whether children written on a `copy` of a `componentType` replace the
+ * source's content (COPIES-1.10, REFERENCES-1.7): a value (`<number>`, `<math>`,
+ * `<text>`, an input, an `<m>`, REFERENCES-1.9) or an object
+ * (`<point>`, `<line>`, `<function>`) is what it holds, and what makes its
+ * value is one thing it uses only one of, as a written attribute replaces
+ * the source's. A container (content, LISTS-2.5: `<section>`, `<p>`, `<graph>`),
+ * a composite, and the tags that make their content keep their children
+ * added after the source's (REFERENCES-1.6). So are a tag's whose children are a set
+ * of like things it holds (`static holdsItems = true`: `<answer>`,
+ * `<choiceInput>`, `<triggerSet>`, `<considerAsResponses>`,
+ * `<constraintUnion>`, `<annotations>`, `<styleDefinitions>`,
+ * `<feedbackDefinitions>`, and the lists, `<list>` and every typed list,
+ * REFERENCES-1.9), which are many things, as a container's children are. The
+ * flag doesn't change the tag's kind (LISTS-2.5), and what an `extend` of one
+ * takes stays as REFERENCES-1.9 says.
+ */
+export function copyChildrenReplaceContent(
+    componentType,
+    componentInfoObjects,
+) {
+    const componentClass =
+        componentInfoObjects.allComponentClasses[componentType];
+    if (
+        !componentClass ||
+        componentType.startsWith("_") ||
+        (componentClass.isContent && !componentClass.extendTakesNoContent) ||
+        componentInfoObjects.isCompositeComponent({
+            componentType,
+            includeNonStandard: true,
+        }) ||
+        Object.hasOwn(PARTS_OF_CHOOSING_TAGS, componentType) ||
+        TAGS_MAKING_THEIR_CONTENT.has(componentType) ||
+        componentClass.holdsItems
+    ) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * The tags written beside a component's content rather than as part of it:
+ * a `<label>`, `<shortDescription>` or `<description>`, which change how it
+ * is presented, and a constraint (`<constrainToGrid>`, `<attractTo>`), which
+ * changes where a point may go, not where it is (COPIES-1.10: only the
+ * children that make the value are replaced).
+ */
+const TAGS_BESIDE_CONTENT = [
+    "label",
+    "shortDescription",
+    "description",
+    "_constraint",
+];
+
+/**
+ * Whether the serialized `child` is one of `TAGS_BESIDE_CONTENT` (or a
+ * reference written as one, or naming one), which is not the content of the
+ * component it is written in.
+ */
+function isBesideContent(child, componentInfoObjects, components) {
+    if (typeof child !== "object" || child === null) {
+        return false;
+    }
+    const componentType = ["_copy", "_ref"].includes(child.componentType)
+        ? referenceType(child, componentInfoObjects, components)
+        : child.componentType;
+    return (
+        componentType !== undefined &&
+        TAGS_BESIDE_CONTENT.some((base) =>
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: componentType,
+                baseComponentType: base,
+            }),
+        )
+    );
+}
+
+/**
+ * Whether the serialized `child`, written on a `copy` of a value or an
+ * object whose one replacement is `repl` (`copyChildrenReplaceContent`), is
+ * one the tag doesn't take, so makes none of its value (COPIES-1.10,
+ * DIAGNOSTICS-2.1): a `<label>`, `<shortDescription>` or `<description>` (or a
+ * reference to one) where no child group of the tag names it (a `<text>`,
+ * which would read a label as text it holds, `extendErrorsAtLoad.ts` reads
+ * it the same way), or a component no child group takes that the tag can't
+ * be made from (`typeChangeRule`'s `unrelated`: a `<point>` or a `<circle>`
+ * on a `<number>`). One the tag reads as what it stands in as (a `<line>`
+ * on a `<number>`, a blank with its own warning) is read as on the tag
+ * written alone. A composite, or a reference whose type isn't known yet, is
+ * taken.
+ */
+function isNotTakenByCopy(child, repl, componentInfoObjects, components) {
+    if (typeof child !== "object" || child === null) {
+        return false;
+    }
+    const componentType = ["_copy", "_ref"].includes(child.componentType)
+        ? referenceType(child, componentInfoObjects, components)
+        : child.componentType;
+    const componentClass =
+        componentInfoObjects.allComponentClasses[repl.componentType];
+    if (
+        componentType === undefined ||
+        componentType.startsWith("_") ||
+        !componentClass ||
+        !componentInfoObjects.allComponentClasses[componentType] ||
+        // what a composite stands for is its content, and a `<setup>`
+        // (where a blank's component is kept) is taken anywhere
+        componentInfoObjects.isCompositeComponent({
+            componentType,
+            includeNonStandard: true,
+        })
+    ) {
+        return false;
+    }
+    const inherits = (base) =>
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: componentType,
+            baseComponentType: base,
+        });
+    const presentationBases = ["label", "shortDescription", "description"];
+    if (presentationBases.some(inherits)) {
+        return !componentClass.childGroups.some(({ componentTypes }) =>
+            componentTypes?.some(
+                (type) => presentationBases.includes(type) && inherits(type),
+            ),
+        );
+    }
+    if (
+        isBesideContent(child, componentInfoObjects, components) ||
+        childGroupOf(
+            componentClass,
+            child,
+            componentInfoObjects,
+            components,
+        ) !== undefined
+    ) {
+        return false;
+    }
+    // A reference to a graphical component with a math or a text value,
+    // where the tag reads a value, reads that value (`valueInPlaceOfCopy`,
+    // VALUES-2.2), so is judged as it: `$P` in a `<text>` is the point's
+    // coordinates, as in `<text>$P</text>`, though a `<point>` written there
+    // is not taken.
+    if (
+        child.componentType === "_copy" &&
+        child.attributes?._createComponentOfType === undefined &&
+        inherits("_graphical") &&
+        getSelfReferentialFallbackPropName({
+            componentAncestors: [{ componentClass }],
+            componentInfoObjects,
+            replacementSourceComponentType: componentType,
+        }) !== undefined
+    ) {
+        const variables =
+            componentInfoObjects.publicStateVariableInfo[componentType];
+        const valueType =
+            variables.stateVariableDescriptions.value?.createComponentOfType ??
+            variables.stateVariableDescriptions[variables.aliases.value.target]
+                .createComponentOfType;
+        // a point's `coords` is read as the math it is
+        return isNotTakenByCopy(
+            {
+                componentType: componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: valueType,
+                    baseComponentType: "math",
+                })
+                    ? "math"
+                    : "text",
+            },
+            repl,
+            componentInfoObjects,
+            components,
+        );
+    }
+    // What the tag's sugar makes an attribute of a type of it (a point's
+    // coordinates, a line's equation, a function's formula: a math) is taken
+    // as that type takes it: a `<number>` or a `<text>` in a `<point>` is a
+    // coordinate, a `<circle>` is none.
+    const wrapsContentAs = componentClass
+        .returnSugarInstructions()
+        .map(({ replacementFunction }) => replacementFunction?.wrapsContentAs)
+        .find((type) => type !== undefined);
+    if (
+        wrapsContentAs !== undefined &&
+        componentInfoObjects.allComponentClasses[wrapsContentAs]
+    ) {
+        return isNotTakenByCopy(
+            child,
+            { componentType: wrapsContentAs },
+            componentInfoObjects,
+            components,
+        );
+    }
+    // A child a group of the tag takes through one of the child's adapters,
+    // as the core matches it (`findChildGroup`), is taken: a `<point>` in a
+    // matrix's `<row>` or in an `<m>`, read as the math of its coordinates.
+    // Not where the tag would be made from what the group takes (a
+    // `<number>` from the math a point stands in as), a chain REFERENCES-2.2 doesn't
+    // follow.
+    const childClass = componentInfoObjects.allComponentClasses[componentType];
+    for (let n = 0; n < childClass.numAdapters; n++) {
+        const adapterType = childClass.getAdapterComponentType(
+            n,
+            componentInfoObjects.publicStateVariableInfo,
+        );
+        const takenAs = componentClass
+            .returnChildGroups()
+            .flatMap(({ componentTypes }) => componentTypes ?? [])
+            .find((baseComponentType) =>
+                componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: adapterType,
+                    baseComponentType,
+                }),
+            );
+        if (takenAs === undefined) {
+            continue;
+        }
+        const madeFrom = typeChangeRule({
+            writtenType: repl.componentType,
+            sourceType: takenAs,
+            componentInfoObjects,
+        });
+        if (!madeFrom.allowed && madeFrom.kind !== "mix") {
+            return false;
+        }
+    }
+    const rule = typeChangeRule({
+        writtenType: repl.componentType,
+        sourceType: componentType,
+        componentInfoObjects,
+    });
+    return !rule.allowed && rule.kind === "unrelated";
+}
+
+/**
+ * Drop the content of `repl`, the one replacement of a `copy` of a value or
+ * an object given children of its own (`copyChildrenReplaceContent`): its
+ * children other than a `<label>`, `<shortDescription>` or `<description>`,
+ * which stay unless the copy writes its own (`ignoredBesideSource`), and a
+ * constraint, which stays beside the copy's own (`TAGS_BESIDE_CONTENT`), and the
+ * value it carries from its source (`holdsValue`, or the essential value of
+ * an unlinked copy), which would take precedence over the children.
+ */
+function replaceContentOfCopy(
+    repl,
+    componentInfoObjects,
+    components,
+    // the attributes written on the copy, when known, which are not the
+    // source's and stay
+    writtenAttributeNames = undefined,
+) {
+    repl.children = (repl.children ?? []).filter((child) =>
+        isBesideContent(child, componentInfoObjects, components),
+    );
+    const writtenOnCopy = (attrName) =>
+        writtenAttributeNames?.includes(attrName) ?? false;
+    // What the source's sugar made of its children (a point's `coords` of
+    // `<point><math>(1,2)</math></point>`) is its content too, unless the
+    // copy writes that attribute itself
+    // (`<point copy="$S" coords="(7,8)">(3,4)</point>`).
+    for (const attrName of repl.doenetAttributes?.attributesFromSugar ?? []) {
+        if (!writtenOnCopy(attrName)) {
+            delete repl.attributes?.[attrName];
+        }
+    }
+    // The source's attributes that give what the content gives (a point's
+    // `x`, `y`, `z`, `xs` and `coords`), which come before the content
+    // (VALUES-2.6), are the source's content too; those written on the copy
+    // are not.
+    if (writtenAttributeNames) {
+        const componentClass =
+            componentInfoObjects.allComponentClasses[repl.componentType];
+        for (const attrName of componentClass?.attributesGivingContent ?? []) {
+            if (!writtenOnCopy(attrName)) {
+                delete repl.attributes?.[attrName];
+            }
+        }
+    }
+    if (repl.state) {
+        delete repl.state[
+            primaryEssentialStateVariableOf({
+                componentType: repl.componentType,
+                componentInfoObjects,
+            })
+        ];
+    }
+    // A replacement made from a prop's value (a point of `$V.head`) is
+    // already in its final form and skips its sugar; the children written
+    // in place of that value need it (`<point copy="$V.head">(7,8)</point>`).
+    delete repl.skipSugar;
+}
+
+/**
+ * The child group of `componentClass` that `child` is matched into, if any.
+ * A reference (`$m`) is matched as what it will stand for: the tag it is
+ * written as, or the component it names, when that is known from
+ * `components` and is not a composite, which can stand for anything
+ * (`referenceType`, #2546).
+ */
+function childGroupOf(componentClass, child, componentInfoObjects, components) {
     if (typeof child !== "object") {
         return undefined;
     }
+    const componentType = ["_copy", "_ref"].includes(child.componentType)
+        ? referenceType(child, componentInfoObjects, components)
+        : child.componentType;
+    if (componentType === undefined) {
+        return undefined;
+    }
     return componentClass.returnChildGroups().find(({ componentTypes }) =>
-        componentTypes?.some((componentType) =>
+        componentTypes?.some((baseComponentType) =>
             componentInfoObjects.isInheritedComponentType({
-                inheritedComponentType: child.componentType,
-                baseComponentType: componentType,
+                inheritedComponentType: componentType,
+                baseComponentType,
             }),
         ),
     )?.group;
+}
+
+/**
+ * The type of the component the serialized reference `reference` (a
+ * `_copy`, or the `_ref` a reference read as a value is) stands for, if
+ * known before it is made: the tag it is written as
+ * (`<math extend="$m"/>`), or, for a bare reference that names a component
+ * itself (`$m`, not `$m.x`), that component's type, from `components`.
+ * `undefined` for a composite, which can stand for anything, or what is not
+ * known.
+ */
+function referenceType(reference, componentInfoObjects, components) {
+    const written =
+        reference.attributes?._createComponentOfType?.primitive?.value;
+    let componentType =
+        written && componentInfoObjects.componentTypeAsWritten(written);
+    if (!componentType) {
+        const ref = reference.extending?.Ref;
+        if (
+            !ref ||
+            !components ||
+            (ref.unresolvedPath ?? []).length > 0 ||
+            typeof ref.nodeIdx !== "number"
+        ) {
+            return undefined;
+        }
+        componentType = components[ref.nodeIdx]?.componentType;
+    }
+    if (
+        !componentType ||
+        componentInfoObjects.isCompositeComponent({ componentType })
+    ) {
+        return undefined;
+    }
+    return componentType;
 }
 
 /**
@@ -10075,7 +12255,7 @@ function childGroupOf(componentClass, child, componentInfoObjects) {
  * ones the component would not use beside those it has from its source (its
  * `children` now) and its attributes, which are left out (#2486):
  * - of the child groups its class reads only one child of
- *   (`childGroupsReadOnce`), the last one written wins (REF-4a), so on a
+ *   (`childGroupsReadOnce`), the last one written wins (REFERENCES-1.7), so on a
  *   copy the source's are removed from `replacement`; an extend shares its
  *   source's, so the added ones are ignored;
  * - those its class says it ignores beside the source's
@@ -10089,6 +12269,7 @@ function ignoredBesideSource({
     added,
     link,
     componentInfoObjects,
+    components,
 }) {
     const ignored = new Set();
     const componentClass =
@@ -10106,12 +12287,17 @@ function ignoredBesideSource({
         })
     ) {
         // What describes it (a `<label>`) is not its value, and the last
-        // one written wins (REF-4a).
+        // one written wins (REFERENCES-1.7).
         const describing = ["labels", "descriptions", "shortDescriptions"];
         for (const child of addedComponents) {
             if (
                 !describing.includes(
-                    childGroupOf(componentClass, child, componentInfoObjects),
+                    childGroupOf(
+                        componentClass,
+                        child,
+                        componentInfoObjects,
+                        components,
+                    ),
                 )
             ) {
                 ignored.add(child);
@@ -10123,7 +12309,12 @@ function ignoredBesideSource({
     const readOnce = componentClass.childGroupsReadOnce ?? [];
     const inReadOnce = (child) =>
         readOnce.includes(
-            childGroupOf(componentClass, child, componentInfoObjects),
+            childGroupOf(
+                componentClass,
+                child,
+                componentInfoObjects,
+                components,
+            ),
         );
     if (
         readOnce.length > 0 &&
@@ -10143,7 +12334,8 @@ function ignoredBesideSource({
         fromSource: replacement.children,
         added: addedComponents,
         attributes: replacement.attributes ?? {},
-        groupOf: (c) => childGroupOf(componentClass, c, componentInfoObjects),
+        groupOf: (c) =>
+            childGroupOf(componentClass, c, componentInfoObjects, components),
     }) ?? []) {
         ignored.add(child);
     }
@@ -10348,6 +12540,7 @@ function listEntrySourceDoenetAttributes({
     let variables =
         arrayStateVarObj.shadowingInstructions.listEntrySourceVariables;
     let index = arrayStateVarObj.keyToIndex(arrayKey);
+    const ofContextArrays = !variables;
     if (!variables) {
         // Otherwise, of an entry of a list or a property of one, `fixed` and
         // `fixLocation` of the entry's source (`listEntryContextArrays`,
@@ -10370,6 +12563,16 @@ function listEntrySourceDoenetAttributes({
             componentIdx: target.componentIdx,
             index,
             variables,
+            // its own entry, where the list holds one per entry (NAMES-1.7)
+            ...(ofContextArrays
+                ? {
+                      entryVariables: listEntryVariablesByEntry({
+                          list: target,
+                          variables,
+                          index,
+                      }),
+                  }
+                : {}),
         },
     };
 }

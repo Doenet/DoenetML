@@ -11,7 +11,7 @@
  * references whose target or type is only known then.
  */
 import type { ComponentInfoObjects } from "./componentInfoObjects";
-import { publicCaseInsensitiveAliasSubstitutions } from "../StateVariableNameResolver";
+import { publicAliasSubstitutions } from "../StateVariableNameResolver";
 import { describeReferentVariable } from "./referentDescription";
 import {
     listEntryPropertyPath,
@@ -429,6 +429,7 @@ export function staticValueReferenceTarget({
     targetClass: givenTargetClass,
     unresolvedPath,
     componentInfoObjects,
+    propertyTypes,
 }: {
     targetComponentType: string;
     /**
@@ -438,6 +439,13 @@ export function staticValueReferenceTarget({
     targetClass?: any;
     unresolvedPath: { name: string; index: unknown[] }[] | null | undefined;
     componentInfoObjects: ComponentInfoObjects;
+    /**
+     * The types of the target's properties that its class does not declare,
+     * decided from the DoenetML when the document loaded
+     * (`doenetAttributes.propertyTypes`, `propertyTypesAtLoad.ts`), by
+     * variable name. Without them, such a property is not worked out.
+     */
+    propertyTypes?: Record<string, string | string[]>;
 }):
     | {
           referentComponentType: string;
@@ -510,7 +518,7 @@ export function staticValueReferenceTarget({
         return undefined;
     }
 
-    const [variableName] = publicCaseInsensitiveAliasSubstitutions({
+    const [variableName] = publicAliasSubstitutions({
         stateVariables: [name],
         componentClass: targetClass,
         componentInfoObjects,
@@ -563,7 +571,16 @@ export function staticValueReferenceTarget({
         return undefined;
     }
 
-    const valueComponentType = description.createComponentOfType;
+    const arrayVariableName = description.isArray
+        ? Object.keys(info.stateVariableDescriptions).find(
+              (key) => info.stateVariableDescriptions[key] === description,
+          )
+        : variableName;
+    const valueComponentType =
+        description.createComponentOfType ??
+        (arrayVariableName === undefined
+            ? undefined
+            : propertyTypes?.[arrayVariableName]);
     if (typeof valueComponentType !== "string") {
         return undefined;
     }
@@ -593,6 +610,8 @@ export function serializeValueReference({
     stateId,
     responseMarks = {},
     copiesReferent = false,
+    entryOfWholeArray = false,
+    wholeArrayHoldsOneValue = false,
 }: ValueReferencePlan & {
     /** The referent's variable the author's reference resolved to. */
     referencedVariable: string;
@@ -605,6 +624,17 @@ export function serializeValueReference({
     responseMarks?: Record<string, any>;
     /** Whether the reference stands for a copy of `target` (`copiesReferent`). */
     copiesReferent?: boolean;
+    /**
+     * Whether the copy read the whole array this is an entry of (`$mi` of a
+     * `<mathInput list>`, one reference for each entry), not the entry
+     * itself (`$mi[1]`), whose references are otherwise alike.
+     */
+    entryOfWholeArray?: boolean;
+    /**
+     * Whether that whole array holds its referent's one value, not a list
+     * (`selectedValues` of a `<choiceInput>` selecting one).
+     */
+    wholeArrayHoldsOneValue?: boolean;
 }) {
     const description = describeReferentVariable(target, referencedVariable);
     const doenetAttributes: Record<string, any> = {
@@ -621,6 +651,16 @@ export function serializeValueReference({
             ...(description?.listEntryPosition === undefined
                 ? {}
                 : { listEntryPosition: description.listEntryPosition }),
+            ...(entryOfWholeArray ? { entryOfWholeArray: true } : {}),
+            ...(wholeArrayHoldsOneValue
+                ? { wholeArrayHoldsOneValue: true }
+                : {}),
+            ...(description?.listEntryContextVariables
+                ? {
+                      listEntryContextVariables:
+                          description.listEntryContextVariables,
+                  }
+                : {}),
         },
     };
     if (adapterVariable !== undefined) {
@@ -732,7 +772,7 @@ function childGroupAccepts(
 
 /**
  * The attributes by which an `<answer>` records what a reference in its
- * awards reads as a response, lower-cased: the `isPotentialResponse` an
+ * awards reads as a response, matched exactly: the `isPotentialResponse` an
  * answer with no input of its own gives every reference in its awards
  * (`Answer.js`), and the `isResponse` an `<award referencesAreResponses>`
  * gives the references it names (`Award.js`; `utils/dast/valueReferences.ts`
@@ -740,7 +780,7 @@ function childGroupAccepts(
  * as primitives in its `attributes`, and the `isResponse` and
  * `isPotentialResponse` it makes on demand read them (`ValueRef.js`).
  */
-export const RESPONSE_MARKS = new Set(["isresponse", "ispotentialresponse"]);
+export const RESPONSE_MARKS = new Set(["isResponse", "isPotentialResponse"]);
 
 /**
  * Split `attributes` into the response marks among them and the rest.
@@ -752,7 +792,7 @@ export function separateResponseMarks<T>(attributes: Record<string, T>): {
     const responseMarks: Record<string, T> = {};
     const otherAttributes: Record<string, T> = {};
     for (const name in attributes) {
-        if (RESPONSE_MARKS.has(name.toLowerCase())) {
+        if (RESPONSE_MARKS.has(name)) {
             responseMarks[name] = attributes[name];
         } else {
             otherAttributes[name] = attributes[name];
@@ -814,4 +854,47 @@ export function variableOfCopiedReferentVariable(
     return name.startsWith(COPIED_REFERENT_VARIABLE_PREFIX)
         ? name.slice(COPIED_REFERENT_VARIABLE_PREFIX.length)
         : undefined;
+}
+
+/**
+ * Whether `originalPath`, the path of a reference as written, is a name
+ * alone (`$x2`), with no property or index after it.
+ */
+export function isNameAlone(
+    originalPath: { index?: unknown[] }[] | null | undefined,
+): boolean {
+    return (
+        originalPath?.length === 1 && (originalPath[0].index ?? []).length === 0
+    );
+}
+
+/**
+ * The dependencies of a reference by a name alone (`isNameAlone`) on the
+ * composites made for that name (`hideMadeForName` of `CompositeComponent`),
+ * for the component the name resolves to, `targetIdx`. Read only when that
+ * component is itself made by one, as a shadow (`<text name="e9"
+ * extend="$s"/>`), not authored inside a container (INHERITANCE-2.4).
+ */
+export function madeForNameDependencies(targetIdx: number) {
+    return {
+        madeForNameShadows: {
+            dependencyType: "shadowSource",
+            componentIdx: targetIdx,
+        },
+        madeForName: {
+            dependencyType: "sourceCompositeStateVariable",
+            replacementIdx: targetIdx,
+            variableName: "hideMadeForName",
+        },
+    };
+}
+
+/** Whether `madeForNameDependencies` say the reference is hidden. */
+export function hiddenMadeForName(dependencyValues: {
+    madeForNameShadows?: unknown;
+    madeForName?: unknown;
+}): boolean {
+    return Boolean(
+        dependencyValues.madeForNameShadows && dependencyValues.madeForName,
+    );
 }

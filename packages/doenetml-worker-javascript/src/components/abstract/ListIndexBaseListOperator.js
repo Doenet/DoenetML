@@ -91,10 +91,13 @@ export default class ListIndexBaseListOperator extends ValueListComponent {
         // `parentStateVariable` named `type` — so without a `type` state
         // variable on the operator, `<indexOf type="text" target="Cal">` would
         // convert its target with the default numeric reading and compare NaN.
+        // With no `type`, the target is a math, as text pieces are (TYPES-2.6):
+        // the default here for the state variable, and `returnTargetAttribute`
+        // for the target's own sugar.
         attributes.type = {
             ...returnListTypeAttribute({ readsTarget: true }),
             createStateVariable: "type",
-            defaultValue: null,
+            defaultValue: "math",
         };
 
         attributes.target = returnTargetAttribute(this.targetDescription);
@@ -173,7 +176,7 @@ export default class ListIndexBaseListOperator extends ValueListComponent {
                 },
                 // Whether the target, and the values, are written in the
                 // DoenetML, which makes a diagnostic about them a warning
-                // rather than an info (DIAG-2)
+                // rather than an info (DIAGNOSTICS-2.2)
                 targetDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["target"],

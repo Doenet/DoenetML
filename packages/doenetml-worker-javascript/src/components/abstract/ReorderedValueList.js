@@ -1,5 +1,10 @@
 import AuthoredValueList, { blankValue } from "./AuthoredValueList";
 import { entryKind, entryValueOfType } from "./ValueListComponent";
+import {
+    keepOnlyAttributePropertiesOfComposite,
+    keepOnlyPropertiesOfComposite,
+    listOwnPropertiesOfComposite,
+} from "../../utils/numItems";
 import NumberList from "../NumberList";
 import MathList from "../MathList";
 import TextList from "../TextList";
@@ -49,6 +54,15 @@ export function reorderedValueListClass(Base) {
 
         static listEntriesShownAsSources = true;
 
+        // It takes no write as a whole (ACTIONS-1.4).
+        static listTakesWholeWrite = false;
+
+        // Its class is chosen by the type of its entries, and a list of
+        // points holds `entryFixed` as one value, so the registered class
+        // holds these whole too (`listEntrySettingsPerEntry`). What it
+        // reorders is not among its own entries, so no entry reads another.
+        static listEntrySettingsPerEntry = false;
+
         // The type of the entries, which the document pass records.
         static listEntryTypeAttribute = "type";
 
@@ -92,10 +106,28 @@ export function reorderedValueListClass(Base) {
             );
         }
 
-        // A math whose value is a list (`1, 2, 3`) is one value, as it was
-        // one child the composite reordered.
-        static mergesMathChild() {
-            return false;
+        // The composite this is the list form of (`<sort>` or `<shuffle>`),
+        // whose properties of its own are the list's (LISTS-2.2, LISTS-2.3): a
+        // subclass gives it.
+        static get collectionCompositeClass() {
+            return undefined;
+        }
+
+        // Built as a list, it keeps none of the attributes of the authored
+        // list it is built on as properties, as the composite (LISTS-2.2).
+        static attributePropertiesKept = [];
+
+        static get listOwnProperties() {
+            return listOwnPropertiesOfComposite(this.collectionCompositeClass);
+        }
+
+        static createAttributesObject() {
+            let attributes = super.createAttributesObject();
+            keepOnlyAttributePropertiesOfComposite(
+                attributes,
+                this.collectionCompositeClass,
+            );
+            return attributes;
         }
 
         static returnStateVariableDefinitions() {
@@ -185,6 +217,11 @@ export function reorderedValueListClass(Base) {
                     };
                 },
             };
+
+            keepOnlyPropertiesOfComposite(
+                stateVariableDefinitions,
+                this.collectionCompositeClass,
+            );
 
             return stateVariableDefinitions;
         }

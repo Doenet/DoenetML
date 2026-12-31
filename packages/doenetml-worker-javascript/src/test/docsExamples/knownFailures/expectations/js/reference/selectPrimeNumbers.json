@@ -1,0 +1,18 @@
+{
+    "reference/selectPrimeNumbers.mdx#6b33a8456d": {
+        "ref": "#3888",
+        "reason": "an info that some variants may repeat, at sort, which does not stop the count",
+        "fails": [
+            "after the load (variant 1): unexpected info doenet-i0031 at \"<selectPrimeNumbers",
+            "after the load (variant 2): unexpected info doenet-i0031 at \"<selectPrimeNumbers"
+        ]
+    },
+    "reference/selectPrimeNumbers.mdx#80d6adef52": {
+        "ref": "#3888",
+        "reason": "an info that some variants may repeat, at a constant exclude with from",
+        "fails": [
+            "after the load (variant 1): unexpected info doenet-i0034 at \"<selectPrimeNumbers",
+            "after the load (variant 2): unexpected info doenet-i0034 at \"<selectPrimeNumbers"
+        ]
+    }
+}

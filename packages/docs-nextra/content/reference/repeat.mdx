@@ -23,16 +23,16 @@ The behavior of the `<repeat>{:dn}` component is similar to a for loop in other 
 
 
 ```doenet-editor-horiz
-<numberList name="n">
+<list type="number" name="n">
   1 1 2 3 5 8 13
-</numberList>
+</list>
 
 <graph 
   size="small" 
-  xmin="-1" 
-  xmax="8" 
-  ymin="-2" 
-  ymax="14">
+  xMin="-1" 
+  xMax="8" 
+  yMin="-2" 
+  yMax="14">
     <shortDescription>A graph of rectangles</shortDescription>
     <repeat 
       for="$n" 
@@ -45,6 +45,11 @@ The behavior of the `<repeat>{:dn}` component is similar to a for loop in other 
           filled/>
   </repeat>
 </graph>      
+```
+
+```yaml expect
+expect:
+    shows: "1, 1, 2, 3, 5, 8, 13 [graph: rectangle, rectangle, rectangle, rectangle, rectangle, rectangle, rectangle]"
 ```
 
 
@@ -60,7 +65,7 @@ A `<repeat>{:dn}` can be used to generate multiple graphical elements at once wh
 
 ```doenet-editor-horiz
 <p>
-  <mathInput name="n"><label>How many answers do you have?</label></mathInput></p>
+  <mathInput name="n" prefill="3"><label>How many answers do you have?</label></mathInput></p>
 
 <sequence name="s" from="1" to="$n" hide/>
 
@@ -76,6 +81,22 @@ A `<repeat>{:dn}` can be used to generate multiple graphical elements at once wh
   <c>inputs[n]</c> = $inputs[$n]</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[3] x = [], [], [] Here are your answers: inputs[1] = [], inputs[2] = [], inputs[n] = []"
+    diagnostics:
+        - { level: info, marks: to="$n" }
+        - { level: info, marks: "$inputs[1]" }
+        - { level: info, marks: "$inputs[2]" }
+        - { level: info, marks: "$inputs[$n]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "4"
+      expect:
+          shows: "[4] x = [], [], [], [] Here are your answers: inputs[1] = [], inputs[2] = [], inputs[n] = []"
+```
+
 
 
 A `<repeat>{:dn}` can be used to generate a user-specified number of `<mathInput>{:dn}` components.
@@ -88,18 +109,23 @@ For an alternative way to do this, see the [`<repeatForSequence>{:dn}`](repeatFo
 
 ```doenet-editor-horiz
 <setup>
-<textList name="plant">
+<list type="text" name="plant">
   tree flower cactus
-</textList>
+</list>
 </setup>
 
-<p>Say hello to a list of plants:
+<div>Say hello to a list of plants:
   <repeat for="$plant" valueName="p">
     <p>Hello, $p!</p>
   </repeat>
-</p> 
+</div> 
 
 <p>The second plant is a <c>plant[2]</c> = $plant[2].</p>
+```
+
+```yaml expect
+expect:
+    shows: "Say hello to a list of plants: Hello, tree! Hello, flower! Hello, cactus! The second plant is a plant[2] = flower."
 ```
 
 
@@ -115,13 +141,13 @@ entries can be accessed using array notation.
 
 ```doenet-editor-horiz
 <p>Names: 
-  <textList name="names">Donald Kermit Elmo</textList>
+  <list type="text" name="names">Donald Kermit Elmo</list>
 </p>
 <p>Toys:
-  <textList name="toys">whistles yo-yos</textList>
+  <list type="text" name="toys">whistles yo-yos</list>
 </p> 
 <p>Number of toys:
-  <numberList name="numToys">7 2 5</numberList>
+  <list type="number" name="numToys">7 2 5</list>
 </p><hr/>
 
 <repeat name="nameR" for="$names" valueName="N">
@@ -132,10 +158,15 @@ entries can be accessed using array notation.
   </repeat>
 </repeat><hr/>
 
-<p>The third number of the first toy, belonging to the second name is reference by 
+<div>The third number of the first toy, belonging to the second name is reference by 
   <c>nameR[2].toyR[1].numR[3]</c>: 
   $nameR[2].toyR[1].numR[3]
-</p>
+</div>
+```
+
+```yaml expect
+expect:
+    shows: "Names: Donald, Kermit, Elmo Toys: whistles, yo-yos Number of toys: 7, 2, 5 Donald has 7 whistles. Donald has 2 whistles. Donald has 5 whistles. Donald has 7 yo-yos. Donald has 2 yo-yos. Donald has 5 yo-yos. Kermit has 7 whistles. Kermit has 2 whistles. Kermit has 5 whistles. Kermit has 7 yo-yos. Kermit has 2 yo-yos. Kermit has 5 yo-yos. Elmo has 7 whistles. Elmo has 2 whistles. Elmo has 5 whistles. Elmo has 7 yo-yos. Elmo has 2 yo-yos. Elmo has 5 yo-yos. The third number of the first toy, belonging to the second name is reference by nameR[2].toyR[1].numR[3]: Kermit has 5 whistles."
 ```
 
 
@@ -150,15 +181,15 @@ Use nested `<repeat>{:dn}` components to iterate across all combinations of the 
 
 ```doenet-editor-horiz
 <p>Names: 
-  <textList name="names">Donald Kermit Elmo</textList>
+  <list type="text" name="names">Donald Kermit Elmo</list>
 </p>
 <p>Toys:
   <select 
     name="toys" 
+    type="text" 
     numToSelect="3" 
     withReplacement>
-      <option>whistles</option>
-      <option>yo-yos</option>
+      whistles yo-yos
   </select>
 </p>
 <p>Number of toys:
@@ -176,9 +207,14 @@ Use nested `<repeat>{:dn}` components to iterate across all combinations of the 
     <p>$N has $num[$i] $toys[$i].</p>
 </repeat><hr/>
 
-<p>The second name has <c>nameR[2]</c>: 
+<div>The second name has <c>nameR[2]</c>: 
   $nameR[2]
-</p>
+</div>
+```
+
+```yaml expect
+expect:
+    shows: "Names: Donald, Kermit, Elmo Toys: «t1», «t2», «t3» Number of toys: «n1», «n2», «n3» Donald has «n1» «t1». Kermit has «n2» «t2». Elmo has «n3» «t3». The second name has nameR[2]: Kermit has «n2» «t2»."
 ```
 
 To achieve parallel iterative behavior, a combination of the `indexName` and `valueName`
@@ -192,7 +228,7 @@ attributes can be used.
 
 ```doenet-editor-horiz
 <p>
-  <mathInput name="n"><label>How many points do you want to generate?</label></mathInput></p>
+  <mathInput name="n" prefill="3"><label>How many points do you want to generate?</label></mathInput></p>
 <em>(Note, more than 10 takes some processing time...)</em>
 
 <sequence name="s" from="1" to="$n" hide/>
@@ -217,6 +253,121 @@ attributes can be used.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "[3] (Note, more than 10 takes some processing time...) [graph: point, point, point] The generated points are: randomPoints = «p1», «p2», «p3» The n^{th} generated point is: randomPoints[3] = «p3»"
+    diagnostics:
+        - { level: info, marks: to="$n" }
+        - { level: info, marks: "$randomPoints[$n]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "5"
+      expect:
+          shows: "[5] (Note, more than 10 takes some processing time...) [graph: point, point, point, point, point] The generated points are: randomPoints = «q1», «q2», «q3», «q4», «q5» The n^{th} generated point is: randomPoints[5] = «q5»"
+```
+
 
 A `<repeat>{:dn}` can be used to generate a user-specified number of randomly placed `<point>{:dn}` components.
 For an alternative way to do this, see the [`<repeatForSequence>{:dn}`](repeatForSequence.mdx) component.
+
+
+---
+
+### Example: Reading a named component of one iteration
+
+
+```doenet-editor-horiz
+<repeat name="r" for="1 2 3" valueName="v">
+  <point name="P">($v, $v^2)</point>
+  <text name="t">point $v</text>
+</repeat>
+
+<p>The <c>P</c> of the second iteration: $r[2].P</p>
+<p>Its x-coordinate: $r[2].P.x</p>
+<p>The value of the third iteration: $r[3].v</p>
+```
+
+```yaml expect
+expect:
+    shows: "(1, 1) point 1, (2, 4) point 2, (3, 9) point 3 The P of the second iteration: (2, 4) Its x-coordinate: 2 The value of the third iteration: 3"
+```
+
+A name written inside a `<repeat>{:dn}` is reached through an iteration: an
+index first says which one, so `$r[2].P` is the point of the second iteration
+and `$r[2].P.x` its x-coordinate. The `valueName` and `indexName` are reached
+the same way: `$r[3].v` is the value of the third.
+
+A name or a property right after the `<repeat>{:dn}`, with no index, is the
+`<repeat>{:dn}`'s own, such as `numItems` (below), never each iteration's:
+`$r.P` and `$r.x` name nothing: each is an error that suggests an index.
+
+
+---
+
+### Example: What `for` holds, and one type
+
+
+```doenet-editor-horiz
+<repeat name="data" for="1 2 3" valueName="k">
+  <point name="P">($k, $k^2)</point>
+  <text name="L">P$k</text>
+</repeat>
+
+<p><repeat for="$data" valueName="d">$d.P is labelled $d.L. </repeat></p>
+
+<text name="t">hello</text>
+<p><repeat for="2 $t" type="text" valueName="w">[$w]</repeat></p>
+```
+
+```yaml expect
+expect:
+    shows: "(1, 1) P1, (2, 4) P2, (3, 9) P3 (1, 1) is labelled P1., (2, 4) is labelled P2., (3, 9) is labelled P3. hello [2], [hello]"
+```
+
+The items of `for` are read as a `<shuffle>{:dn}` reads its children. Text written in `for` is split at spaces into items, and a list, or
+a `<repeat>{:dn}` or `<select>{:dn}` whose iterations or options each hold one
+component, gives one item for each of its entries. A `<group>{:dn}` holding
+one component stands for that component. Anything holding several components
+is one item: a `<group>{:dn}` of several, or an iteration of a
+`<repeat>{:dn}` that holds several. So the second repeat above goes once for
+each iteration of `data`, and `$d.P` and `$d.L` are the point and the text
+named in that iteration.
+
+The items of `for` are all of one type, which you can tell from the DoenetML:
+a `<math>{:dn}`, a `<number>{:dn}` or an `<integer>{:dn}` (which count as one
+type), a `<text>{:dn}`, a `<boolean>{:dn}`, one kind of graphical object such
+as `<point>{:dn}`, or content such as `<p>{:dn}` and anything holding several
+components. An input counts as what it holds. Items of more than one type are
+an error, reported when the document loads, and the `<repeat>{:dn}` shows the
+error in place of its iterations.
+
+Text written in `for` is read as math unless `type` says otherwise, so
+`for="2 $t"`, with `t` a `<text>{:dn}`, is an error until it says
+`type="text"`, as above. When `type` is written, an item of another type is
+read as that type, as in a `<list>{:dn}`: with `type="number"`, a
+`<text>{:dn}` holding `5` is the number 5.
+
+---
+
+## Property Examples
+
+### Property Example: numItems
+
+
+```doenet-editor-horiz
+<list type="number" name="values">1 2 3 4</list>
+<p><repeat name="r" for="$values" valueName="v"><math>$v^2</math></repeat></p>
+<p>Number of iterations: $r.numItems</p>
+```
+
+```yaml expect
+expect:
+    shows: "1, 2, 3, 4 «squares» Number of iterations: 4"
+```
+
+`numItems` is the number of iterations, which an index selects among
+(`$r[2]` is the second). A repeat's own properties are `numItems` and the
+settings every component has, such as `hide` and `fixed`. Any other property
+after a repeat names nothing: to read one of what an iteration holds, give
+the iteration's index (`$r[2].x`).

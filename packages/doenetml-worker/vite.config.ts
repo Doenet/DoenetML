@@ -27,7 +27,7 @@ export default defineConfig({
     // Note: for some reason {rollupTypes: true} causes an extra `.d` to be added to the types file name.
     // So, it becomes `index.d.d.ts` instead of `index.d.ts`. So avoid rolling up the types until this can be resolved.
     plugins: [
-        dts(),
+        dts({ pathsToAliases: false }),
         suppressLogPlugin(),
         viteStaticCopy({
             targets: [

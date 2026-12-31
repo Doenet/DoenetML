@@ -73,13 +73,9 @@ line-equation-invalid-format = Inkʼaʼ us li formato re li ekwasion re li raqal
 
 ray-overprescribed-through = Li raqal junpakʼal kʼeebʼil rikʼin through, endpoint ut direction.  Nakanabʼaak li through kʼeebʼil.
 
-ray-dimension-mismatch = Inkʼaʼ nakʼuulun li numDimensions saʼ li raqal junpakʼal.
-
 ## `<vector>`
 
 vector-overprescribed-head = Li bektor kʼeebʼil rikʼin head, tail ut displacement.  Nakanabʼaak li head kʼeebʼil.
-
-vector-dimension-mismatch = Inkʼaʼ nakʼuulun li numDimensions saʼ li bektor.
 
 ## Attracting and constraining
 
@@ -495,6 +491,10 @@ composite-circular-dependency =
 reference-no-referent = Inkʼaʼ xtawmank kʼaʼru naxye li referensia: `{ $reference }`
 
 reference-multiple-referents = Kʼiila li naxye li referensia: `{ $reference }`
+
+reference-names-nothing = Inkʼaʼ xtawmank kʼaʼru naxye li referensia: `{ $reference }`
+
+reference-names-several = Kʼiila li naxye li referensia: `{ $reference }`
 
 ## Children that do not match
 

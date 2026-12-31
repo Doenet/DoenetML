@@ -88,12 +88,10 @@ line-equation-invalid-format = Format neu-chair son co-heeshtaght linney ayns ny
 ## `<ray>`
 
 ray-overprescribed-through = Ta'n goull enmyssit liorish through, endpoint as direction. Lhiggey shaghey yn through enmyssit.
-ray-dimension-mismatch = Cha nel numDimensions cordail ayns y ghoull.
 
 ## `<vector>`
 
 vector-overprescribed-head = Ta'n vectoyr enmyssit liorish head, tail as displacement. Lhiggey shaghey yn head enmyssit.
-vector-dimension-mismatch = Cha nel numDimensions cordail ayns y vectoyr.
 
 ## Attracting and constraining
 
@@ -422,6 +420,10 @@ composite-circular-dependency =
     }
 reference-no-referent = Cha row nhee erbee feddynit son y reference: `{ $reference }`
 reference-multiple-referents = Va ymmodee nheeghyn feddynit son y reference: `{ $reference }`
+
+reference-names-nothing = Cha row nhee erbee feddynit son y reference: `{ $reference }`
+
+reference-names-several = Va ymmodee nheeghyn feddynit son y reference: `{ $reference }`
 
 ## Children that do not match
 

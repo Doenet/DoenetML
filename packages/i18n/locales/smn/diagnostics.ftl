@@ -74,13 +74,9 @@ line-equation-invalid-format = Kelbottes hämi linjá ohtâsâšvuotân muttojá
 
 ray-overprescribed-through = Peelilinjá lii miäruštum through, endpoint já direction peht. Adelum through ij adnuu.
 
-ray-dimension-mismatch = numDimensions ij heivi ray:an.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor lii miäruštum head, tail já displacement peht. Adelum head ij adnuu.
-
-vector-dimension-mismatch = numDimensions ij heivi vector:an.
 
 ## Attracting and constraining
 
@@ -534,6 +530,10 @@ composite-circular-dependency =
 reference-no-referent = Ij kavnum čujottâs ulmen: `{ $reference }`
 
 reference-multiple-referents = Kavnujii maaŋgâ čujottâs ulme: `{ $reference }`
+
+reference-names-nothing = Ij kavnum čujottâs ulmen: `{ $reference }`
+
+reference-names-several = Kavnujii maaŋgâ čujottâs ulme: `{ $reference }`
 
 ## Children that do not match
 

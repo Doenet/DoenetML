@@ -21,7 +21,7 @@ resolve to the first occurrence, and an empty list gives 0.
 
 
 ```doenet-editor-horiz
-<numberList name="nl">3 1 4 1 5 9 2 6</numberList>
+<list type="number" name="nl">3 1 4 1 5 9 2 6</list>
 
 <p>Values: $nl</p>
 <p>Smallest value: <min>$nl</min></p>
@@ -41,8 +41,8 @@ The smallest value 1 occurs twice; `<argMin>{:dn}` reports the first of them.
 
 ```doenet-editor-horiz
 <setup>
-  <textList name="cities">Oslo Cairo Lima Perth</textList>
-  <numberList name="rainfall">33 1 4 22</numberList>
+  <list type="text" name="cities">Oslo Cairo Lima Perth</list>
+  <list type="number" name="rainfall">33 1 4 22</list>
 </setup>
 
 <argMin name="driest">$rainfall</argMin>
@@ -64,7 +64,7 @@ main reason to want an index rather than a value.
 
 
 ```doenet-editor-horiz
-<textList name="fruit">pear apple fig banana</textList>
+<list type="text" name="fruit">pear apple fig banana</list>
 
 <argMin name="first">$fruit</argMin>
 

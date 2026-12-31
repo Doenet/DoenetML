@@ -31,6 +31,12 @@ export type CompositeRange = {
     firstInd: number;
     lastInd: number;
     asList?: boolean;
+    /**
+     * The entries of a list component (`expandListChildren`): a list,
+     * whatever its `asList`, which only says how the list is shown (LISTS-2.9,
+     * LISTS-1.1). A `<math>` separates them as entries.
+     */
+    isList?: boolean;
     hidden?: boolean;
     potentialListComponents?: boolean[];
 };

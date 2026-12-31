@@ -83,13 +83,9 @@ line-equation-invalid-format = قالب معادلهٔ خط با متغیریل 
 
 ray-overprescribed-through = نیم‌خط با through و endpoint و direction مشخص وابیه. through مشخص‌وابیه نادیده گرته بونه.
 
-ray-dimension-mismatch = ناسازگاری numDimensions در نیم‌خط.
-
 ## `<vector>`
 
 vector-overprescribed-head = بردار با head و tail و displacement مشخص وابیه. head مشخص‌وابیه نادیده گرته بونه.
-
-vector-dimension-mismatch = ناسازگاری numDimensions در بردار.
 
 ## Attracting and constraining
 
@@ -514,6 +510,10 @@ composite-circular-dependency =
 reference-no-referent = مرجعی سی ارجاع پیدا نوابی: `{ $reference }`
 
 reference-multiple-referents = بیشتر از یه مرجع سی ارجاع پیدا وابی: `{ $reference }`
+
+reference-names-nothing = مرجعی سی ارجاع پیدا نوابی: `{ $reference }`
+
+reference-names-several = بیشتر از یه مرجع سی ارجاع پیدا وابی: `{ $reference }`
 
 ## Children that do not match
 

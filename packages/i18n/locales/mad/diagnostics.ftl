@@ -43,13 +43,9 @@ line-equation-invalid-format = Format persamaan garis se ta' sah e variabel { $v
 
 ray-overprescribed-through = Sinar èpastèagi bi' through, endpoint ban direction.  through se èpastèagi ta' èanggep.
 
-ray-dimension-mismatch = numDimensions ta' cocok e sinar.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor èpastèagi bi' head, tail ban displacement.  head se èpastèagi ta' èanggep.
-
-vector-dimension-mismatch = numDimensions ta' cocok e vektor.
 
 ## Attracting and constraining
 
@@ -456,6 +452,10 @@ composite-circular-dependency =
 reference-no-referent = Tadâ' se etemmo se èdduduwagi rujuanna: `{ $reference }`
 
 reference-multiple-referents = Bânnya' se etemmo se èdduduwagi rujuanna: `{ $reference }`
+
+reference-names-nothing = Tadâ' se etemmo se èdduduwagi rujuanna: `{ $reference }`
+
+reference-names-several = Bânnya' se etemmo se èdduduwagi rujuanna: `{ $reference }`
 
 ## Children that do not match
 

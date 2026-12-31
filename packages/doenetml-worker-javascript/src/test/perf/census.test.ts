@@ -25,6 +25,7 @@ import { MICRO_DOCUMENTS } from "./fixtures";
 
 describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     "component census of the micro-documents",
+    { tags: ["internal"] },
     () => {
         for (const { name, doenetML } of MICRO_DOCUMENTS) {
             it(name, async () => {

@@ -1,6 +1,8 @@
 import type { Diagnostic, Range } from "vscode-languageserver/browser";
 import { DiagnosticSeverity } from "vscode-languageserver/browser";
 import {
+    LIST_CLOSERS,
+    LIST_OPENERS,
     splitListItems,
     visit,
     type DastElement,
@@ -16,22 +18,14 @@ import { codedLspDiagnostic } from "../../coded-lsp-diagnostic";
  * joins the entry it is written in rather than being an entry of its own.
  */
 const LIST_TAGS = new Set([
-    "mathList",
-    "numberList",
-    "textList",
-    "booleanList",
-    "tupleList",
-    "intervalList",
-    "pointList",
-    "vectorList",
+    // of any type, decided at load (LISTS-1.8); a typed list tag
+    // (`<mathList>`, …) is a `<list>` (the caller's `normalizeElementName`)
+    "list",
 ]);
-
-const OPENERS = "([{";
-const CLOSERS = ")]}";
 
 /**
  * Editor hints for a reference that a list joins to the text beside it
- * (Doenet/DoenetML#2168, D40): in a list separated by spaces, `2$a` is one
+ * (Doenet/DoenetML#2168, LISTS-1.6): in a list separated by spaces, `2$a` is one
  * entry and `2 $a` two, and nothing in the rendered list shows which. Each
  * hint points at such an entry.
  *
@@ -144,9 +138,9 @@ function joinedEntries(
                 part.start,
                 part.end,
             )) {
-                if (OPENERS.includes(char)) {
+                if (LIST_OPENERS.includes(char)) {
                     depth++;
-                } else if (CLOSERS.includes(char)) {
+                } else if (LIST_CLOSERS.includes(char)) {
                     depth = Math.max(0, depth - 1);
                 }
             }

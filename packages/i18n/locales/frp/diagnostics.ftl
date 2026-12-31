@@ -97,13 +97,9 @@ line-equation-invalid-format = Format pas valablo por l'èquacion d'una drêta d
 
 ray-overprescribed-through = La dèmi-drêta est donâ per through, endpoint et direction. Lo through donâ est ignorâ.
 
-ray-dimension-mismatch = numDimensions corrèspond pas dens ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Lo vèctor est donâ per head, tail et displacement. Lo head donâ est ignorâ.
-
-vector-dimension-mismatch = numDimensions corrèspond pas dens vector.
 
 ## Attracting and constraining
 
@@ -557,6 +553,10 @@ composite-circular-dependency =
 reference-no-referent = Gins de rèferent trovâ por la rèference : `{ $reference }`
 
 reference-multiple-referents = Plusiors rèferents trovâs por la rèference : `{ $reference }`
+
+reference-names-nothing = Gins de rèferent trovâ por la rèference : `{ $reference }`
+
+reference-names-several = Plusiors rèferents trovâs por la rèference : `{ $reference }`
 
 ## Children that do not match
 

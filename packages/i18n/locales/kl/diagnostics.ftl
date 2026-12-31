@@ -76,13 +76,9 @@ line-equation-invalid-format = Linjep equationianut formati eqqunngitsoq variabe
 
 ray-overprescribed-through = Ray through, endpoint aamma direction pingasut aalajangersarpaat. Through sumiginnarneqarpoq.
 
-ray-dimension-mismatch = numDimensions ray-mi naapertuutinngilaq.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vector head, tail aamma displacement pingasut aalajangersarpaat. Head sumiginnarneqarpoq.
-
-vector-dimension-mismatch = numDimensions vector-imi naapertuutinngilaq.
 
 ## Attracting and constraining
 
@@ -529,6 +525,10 @@ composite-circular-dependency =
 reference-no-referent = Innersuussutimut referent nassaarineqanngilaq: `{ $reference }`
 
 reference-multiple-referents = Innersuussutimut referent-it arlallit nassaarineqarput: `{ $reference }`
+
+reference-names-nothing = Innersuussutimut referent nassaarineqanngilaq: `{ $reference }`
+
+reference-names-several = Innersuussutimut referent-it arlallit nassaarineqarput: `{ $reference }`
 
 ## Children that do not match
 

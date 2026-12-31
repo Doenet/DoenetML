@@ -37,13 +37,9 @@ line-equation-invalid-format = Érvénytelen formátum az egyenes egyenletéhez 
 
 ray-overprescribed-through = A félegyenest a through, az endpoint és a direction is meghatározza.  A megadott through figyelmen kívül marad.
 
-ray-dimension-mismatch = numDimensions eltérés a félegyenesben.
-
 ## `<vector>`
 
 vector-overprescribed-head = A vektort a head, a tail és a displacement is meghatározza.  A megadott head figyelmen kívül marad.
-
-vector-dimension-mismatch = numDimensions eltérés a vektorban.
 
 ## Attracting and constraining
 
@@ -443,6 +439,10 @@ composite-circular-dependency =
 reference-no-referent = Nem található hivatkozott elem ehhez: `{ $reference }`
 
 reference-multiple-referents = Több hivatkozott elem található ehhez: `{ $reference }`
+
+reference-names-nothing = Nem található hivatkozott elem ehhez: `{ $reference }`
+
+reference-names-several = Több hivatkozott elem található ehhez: `{ $reference }`
 
 ## Children that do not match
 

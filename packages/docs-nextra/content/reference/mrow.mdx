@@ -163,11 +163,11 @@ The `number` attribute can be set to `false` to prevent the default numbering of
 
 ```doenet-editor-horiz
 <md>
-  <mrow>\frac{x}{2} &= 4</mrow>
+  <mrow name="first">\frac{x}{2} &= 4</mrow>
   <mrow>x + \sqrt{y} &= 3</mrow>
 </md>
 
-<p><c>latex</c> = $_mrow1.latex</p>      
+<p><c>latex</c> = $first.latex</p>      
 ```
 
 
@@ -183,11 +183,11 @@ The `latex` property returns the LaTeX code for rendering the `<mrow>{:dn}`.
 
 ```doenet-editor-horiz
 <md>
-  <mrow>\frac{x}{2} &= 4</mrow>
+  <mrow name="first">\frac{x}{2} &= 4</mrow>
   <mrow>x + \sqrt{y} &= 3</mrow>
 </md>
 
-<p><c>text</c> = $_mrow1.text</p>  
+<p><c>text</c> = $first.text</p>  
 ```
 
 

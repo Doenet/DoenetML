@@ -46,13 +46,9 @@ line-equation-invalid-format = Unjildich formaat foar de fergeliking fan in line
 
 ray-overprescribed-through = De healline is fêstlein troch through, endpoint en direction. It opjûne through wurdt negearre.
 
-ray-dimension-mismatch = numDimensions komt net oerien yn ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = De fektor is fêstlein troch head, tail en displacement. It opjûne head wurdt negearre.
-
-vector-dimension-mismatch = numDimensions komt net oerien yn vector.
 
 ## Attracting and constraining
 
@@ -484,6 +480,10 @@ composite-circular-dependency =
 reference-no-referent = Gjin doel fûn foar de ferwizing: `{ $reference }`
 
 reference-multiple-referents = Mear as ien doel fûn foar de ferwizing: `{ $reference }`
+
+reference-names-nothing = Gjin doel fûn foar de ferwizing: `{ $reference }`
+
+reference-names-several = Mear as ien doel fûn foar de ferwizing: `{ $reference }`
 
 ## Children that do not match
 

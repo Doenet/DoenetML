@@ -1,0 +1,10 @@
+{
+    "name": "measures-of-spread",
+    "tier": "real",
+    "mechanism": "dot plots in modules, each a repeat of points over sampled values, with choice inputs asking about spread",
+    "source": {
+        "path": "packages/doenetml-worker-javascript/src/test/perf/fixtures/measures-of-spread.doenet"
+    },
+    "steps": [],
+    "notes": "Author-reported slow document (Doenet/DoenetML#2101): over 10 s to load in the JS core. Load only: its points are inside module copies, which no name path reaches the same way in every core."
+}

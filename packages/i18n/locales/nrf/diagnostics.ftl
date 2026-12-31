@@ -106,13 +106,9 @@ line-equation-invalid-format = Format pon valabl'ye pour l'équâtion d'eune lig
 
 ray-overprescribed-through = La d'mi-ligne est donnée par through, endpoint et direction. Lé through donné est ignoré.
 
-ray-dimension-mismatch = numDimensions n'correspond pon dans ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Lé vecteu est donné par head, tail et displacement. Lé head donné est ignoré.
-
-vector-dimension-mismatch = numDimensions n'correspond pon dans vector.
 
 ## Attracting and constraining
 
@@ -566,6 +562,10 @@ composite-circular-dependency =
 reference-no-referent = Nul référent trouvé pour la référence: `{ $reference }`
 
 reference-multiple-referents = Pus d'un référent trouvé pour la référence: `{ $reference }`
+
+reference-names-nothing = Nul référent trouvé pour la référence: `{ $reference }`
+
+reference-names-several = Pus d'un référent trouvé pour la référence: `{ $reference }`
 
 ## Children that do not match
 

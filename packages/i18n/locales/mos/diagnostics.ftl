@@ -38,13 +38,9 @@ line-equation-invalid-format = Sõor ekwasiõ manesem sẽn pa zems bũmb sẽn 
 
 ray-overprescribed-through = Rayõ wã ningame ne through, endpoint la direction.  D basda through ning-kãnga.
 
-ray-dimension-mismatch = numDimensions ka zems rayõ wã pʋgẽ ye.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vɛktɛɛr ningame ne head, tail la displacement.  D basda head ning-kãnga.
-
-vector-dimension-mismatch = numDimensions ka zems vɛktɛɛr pʋgẽ ye.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = B pa yã baa fʋɩ wilgr yĩng ye: `{ $reference }`
 
 reference-multiple-referents = B yãa bũmb wʋsg wilgr yĩnga: `{ $reference }`
+
+reference-names-nothing = B pa yã baa fʋɩ wilgr yĩng ye: `{ $reference }`
+
+reference-names-several = B yãa bũmb wʋsg wilgr yĩnga: `{ $reference }`
 
 ## Children that do not match
 

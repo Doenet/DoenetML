@@ -1,0 +1,19 @@
+<setup>
+  <math simplify name="solution1">(-$b + sqrt($b^2- 4*$a*$c))/(2*$a)</math>
+  <math simplify name="solution2">(-$b - sqrt($b^2- 4*$a*$c))/(2*$a)</math>
+</setup>
+
+<p>Enter the coefficients for <m>ax^2+bx+c</m>:</p> 
+<p><m>a = </m> <mathInput name="a" prefill="1"/></p>
+<p><m>b = </m> <mathInput name="b" prefill="0"/></p>
+<p><m>c = </m> <mathInput name="c" prefill="-4"/></p>
+
+<p>Enter the solutions to
+  <m><math simplify>$a x^2 + $b x + $c</math>=0</m>
+</p>
+
+<p><m>x = </m>
+  <answer unorderedCompare>
+    <list>$solution1 $solution2</list>
+  </answer>
+</p>

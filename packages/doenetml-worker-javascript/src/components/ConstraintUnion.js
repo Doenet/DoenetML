@@ -4,6 +4,10 @@ import { applyConstraintFromComponentConstraints } from "../utils/constraints";
 
 export default class ConstraintUnion extends ConstraintComponent {
     static componentType = "constraintUnion";
+    // Its children are a set of like things it holds (its constraints), so a
+    // `copy` given children adds them after its source's, as a container's
+    // does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
+    static holdsItems = true;
 
     static componentDocs = {
         summary:

@@ -64,13 +64,9 @@ line-equation-invalid-format = Vigalinõ sirgõ võrrandi vorming muutuin { $var
 
 ray-overprescribed-through = Kiir om annõt through, endpoint ja direction abiga. Annõt through jäetäs tähelepandmalda.
 
-ray-dimension-mismatch = numDimensions ei klapiq kiiren.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor om annõt head, tail ja displacement abiga. Annõt head jäetäs tähelepandmalda.
-
-vector-dimension-mismatch = numDimensions ei klapiq vektorin.
 
 ## Attracting and constraining
 
@@ -524,6 +520,10 @@ composite-circular-dependency =
 reference-no-referent = Viitele es lövvätäq objekti: `{ $reference }`
 
 reference-multiple-referents = Viitele löüti mitu objekti: `{ $reference }`
+
+reference-names-nothing = Viitele es lövvätäq objekti: `{ $reference }`
+
+reference-names-several = Viitele löüti mitu objekti: `{ $reference }`
 
 ## Children that do not match
 

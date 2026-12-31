@@ -1,6 +1,70 @@
 import { createNewComponentIndices } from "../utils/componentIndices";
 import CompositeComponent from "./abstract/CompositeComponent";
-import { deepClone } from "@doenet/utils";
+import { deepClone, serializedComponentsReplacer } from "@doenet/utils";
+
+/**
+ * The `dynamicChildren` essential value records the groups of children added
+ * by `addChildren`, and it is part of a reader's saved state. It is stored as
+ *
+ *     { sources: [serializedComponents, ...], groups: [sourceInd, ...] }
+ *
+ * `groups` has one entry per added group, the index into `sources` of the
+ * serialized components that group was made from. Each distinct set of
+ * serialized components is stored once, however many groups were made from
+ * it, so a `<callAction>` clicked a thousand times adds a thousand small
+ * integers to the saved state, not a thousand copies of its children
+ * (Doenet/DoenetML#2760). What a group must keep from the time it was added —
+ * the values a `copyWithState` carried, the draws of a random component — is
+ * saved under the group's own state ids, not here, so groups made from one
+ * source restore with their own values.
+ *
+ * A saved state written before this format stores an array with one
+ * serialized `<group>` per added group; `normalizeDynamicChildren` reads that
+ * too.
+ */
+export function normalizeDynamicChildren(value) {
+    if (!Array.isArray(value)) {
+        return {
+            sources: value?.sources ?? [],
+            groups: value?.groups ?? [],
+        };
+    }
+
+    // The legacy format: one serialized `<group>` per added group.
+    const sources = [];
+    const sourceKeys = [];
+    const groups = [];
+    for (const group of value) {
+        const children = group?.children ?? [];
+        groups.push(sourceIndexFor({ children, sources, sourceKeys }));
+    }
+    return { sources, groups };
+}
+
+/**
+ * The index of `children` in `sources`, appending it if no source with the
+ * same content is there yet. `sourceKeys` holds the serialization of each
+ * entry of `sources`, built as needed and extended in step with it.
+ */
+function sourceIndexFor({ children, sources, sourceKeys }) {
+    const key = JSON.stringify(children, serializedComponentsReplacer);
+    while (sourceKeys.length < sources.length) {
+        sourceKeys.push(
+            JSON.stringify(
+                sources[sourceKeys.length],
+                serializedComponentsReplacer,
+            ),
+        );
+    }
+    let ind = sourceKeys.indexOf(key);
+    if (ind === -1) {
+        ind = sources.length;
+        sources.push(children);
+        sourceKeys.push(key);
+    }
+    return ind;
+}
+
 export default class DynamicChildren extends CompositeComponent {
     constructor(args) {
         super(args);
@@ -40,7 +104,7 @@ export default class DynamicChildren extends CompositeComponent {
 
         stateVariableDefinitions.dynamicChildren = {
             hasEssential: true,
-            defaultValue: [],
+            defaultValue: { sources: [], groups: [] },
             returnDependencies: () => ({}),
             definition: function () {
                 return {
@@ -106,7 +170,9 @@ export default class DynamicChildren extends CompositeComponent {
             definition({ dependencyValues }) {
                 return {
                     setValue: {
-                        nGroups: dependencyValues.dynamicChildren.length,
+                        nGroups: normalizeDynamicChildren(
+                            dependencyValues.dynamicChildren,
+                        ).groups.length,
                     },
                 };
             },
@@ -141,18 +207,19 @@ export default class DynamicChildren extends CompositeComponent {
         skipRendererUpdate = false,
     }) {
         if (serializedComponents && serializedComponents.length > 0) {
-            const dynamicChildren = [
-                ...(await this.stateValues.dynamicChildren),
-            ];
-            dynamicChildren.push({
-                type: "serialized",
-                componentType: "group",
-                componentIdx: 0, // will be replaced when actual components added
-                attributes: {},
-                doenetAttributes: {},
-                state: {},
+            const { sources, groups } = normalizeDynamicChildren(
+                await this.stateValues.dynamicChildren,
+            );
+            const newSources = [...sources];
+            const sourceInd = sourceIndexFor({
                 children: deepClone(serializedComponents),
+                sources: newSources,
+                sourceKeys: [],
             });
+            const dynamicChildren = {
+                sources: newSources,
+                groups: [...groups, sourceInd],
+            };
 
             return await this.coreFunctions.performUpdate({
                 updateInstructions: [
@@ -182,9 +249,13 @@ export default class DynamicChildren extends CompositeComponent {
         let numberToDelete = Math.min(number, nGroups);
 
         if (numberToDelete > 0) {
-            const dynamicChildren = (
-                await this.stateValues.dynamicChildren
-            ).slice(0, nGroups - numberToDelete);
+            const { sources, groups } = normalizeDynamicChildren(
+                await this.stateValues.dynamicChildren,
+            );
+            const dynamicChildren = dropUnusedSources({
+                sources,
+                groups: groups.slice(0, nGroups - numberToDelete),
+            });
 
             return await this.coreFunctions.performUpdate({
                 updateInstructions: [
@@ -260,8 +331,19 @@ export default class DynamicChildren extends CompositeComponent {
         nComponents,
         workspace,
     }) {
+        const { sources, groups } = normalizeDynamicChildren(
+            await component.stateValues.dynamicChildren,
+        );
         let replacements = [
-            deepClone((await component.stateValues.dynamicChildren)[groupNum]),
+            {
+                type: "serialized",
+                componentType: "group",
+                componentIdx: 0, // replaced by createNewComponentIndices
+                attributes: {},
+                doenetAttributes: {},
+                state: {},
+                children: deepClone(sources[groups[groupNum]]),
+            },
         ];
 
         const stateIdInfo = {
@@ -361,4 +443,22 @@ export default class DynamicChildren extends CompositeComponent {
             nComponents,
         };
     }
+}
+
+/**
+ * `dynamicChildren` with the sources no remaining group was made from
+ * removed and the groups' indices renumbered to match, so deleting groups
+ * also shrinks the saved state.
+ */
+function dropUnusedSources({ sources, groups }) {
+    const newIndex = new Map();
+    const newSources = [];
+    const newGroups = groups.map((ind) => {
+        if (!newIndex.has(ind)) {
+            newIndex.set(ind, newSources.length);
+            newSources.push(sources[ind]);
+        }
+        return newIndex.get(ind);
+    });
+    return { sources: newSources, groups: newGroups };
 }

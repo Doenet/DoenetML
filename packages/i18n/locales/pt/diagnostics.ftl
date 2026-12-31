@@ -44,13 +44,9 @@ line-equation-invalid-format = Formato inválido para a equação da reta nas va
 
 ray-overprescribed-through = A semirreta é determinada por through, endpoint e direction ao mesmo tempo. Ignorando o through especificado.
 
-ray-dimension-mismatch = numDimensions incompatível na semirreta.
-
 ## `<vector>`
 
 vector-overprescribed-head = O vetor é determinado por head, tail e displacement ao mesmo tempo. Ignorando o head especificado.
-
-vector-dimension-mismatch = numDimensions incompatível no vetor.
 
 ## Attracting and constraining
 
@@ -482,6 +478,10 @@ composite-circular-dependency =
 reference-no-referent = Nenhum referente encontrado para a referência: `{ $reference }`
 
 reference-multiple-referents = Vários referentes encontrados para a referência: `{ $reference }`
+
+reference-names-nothing = Nenhum referente encontrado para a referência: `{ $reference }`
+
+reference-names-several = Vários referentes encontrados para a referência: `{ $reference }`
 
 ## Children that do not match
 

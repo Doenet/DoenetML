@@ -1,10 +1,9 @@
 import React from "react";
 import { vscode } from "./utilities/vscode";
 import { VSCodeButton } from "@vscode/webview-ui-toolkit/react";
-// @ts-ignore
-import { DoenetViewer } from "@doenet/doenetml/doenetml-inline-worker.js";
 import "./App.css";
-import "@doenet/doenetml/style.css";
+// After App.css, so the viewer's stylesheet comes later in the cascade.
+import { PreviewViewer } from "./viewer";
 import { onClassChange, setColorStyle } from "./utilities/dark-mode-monitor";
 
 /**
@@ -175,7 +174,7 @@ function App() {
                 </VSCodeButton>
             </div>
             <div className="doenet-preview" ref={previewContainerRef}>
-                <DoenetViewer
+                <PreviewViewer
                     doenetML={source}
                     // A drop-down to switch between the document's variants,
                     // like the one on doenet.org. The viewer disables it if it

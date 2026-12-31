@@ -37,13 +37,9 @@ line-equation-invalid-format = Mawonekedwe olakwika a fanizo la mzere mu zosinth
 
 ray-overprescribed-through = Cheza chafotokozedwa ndi through, endpoint ndi direction nthawi imodzi. through yofotokozedwayo ikunyalanyazidwa.
 
-ray-dimension-mismatch = numDimensions sikugwirizana mu cheza.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekitala yafotokozedwa ndi head, tail ndi displacement nthawi imodzi. head yofotokozedwayo ikunyalanyazidwa.
-
-vector-dimension-mismatch = numDimensions sikugwirizana mu vekitala.
 
 ## Attracting and constraining
 
@@ -443,6 +439,10 @@ composite-circular-dependency =
 reference-no-referent = Palibe cholozedwa chomwe chapezeka pa cholozera: `{ $reference }`
 
 reference-multiple-referents = Zapezeka zolozedwa zambiri pa cholozera: `{ $reference }`
+
+reference-names-nothing = Palibe cholozedwa chomwe chapezeka pa cholozera: `{ $reference }`
+
+reference-names-several = Zapezeka zolozedwa zambiri pa cholozera: `{ $reference }`
 
 ## Children that do not match
 

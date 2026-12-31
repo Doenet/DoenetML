@@ -3,6 +3,7 @@ import { createTestCore } from "../utils/test-core";
 import { componentOrListEntry } from "../utils/list-entries";
 import { createFunctionFromDefinition } from "@doenet/utils";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     movePoint,
     updateBooleanInputValue,
@@ -14,7 +15,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("odeSystem Tag Tests @group4", async () => {
-    it("1D linear system", async () => {
+    it("1D linear system", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <p>a = <mathInput name="a" prefill="1"/></p>
@@ -25,7 +26,7 @@ describe("odeSystem Tag Tests @group4", async () => {
     <rightHandSide simplify="full">$a x</rightHandSide>
 </odeSystem>
 
-<graph xmin="-1">
+<graph xMin="-1">
     <function extend="$ode.numericalSolution" name="f" />
     <point name="point1" x='$zeroFixed' y='$ic' />
 </graph>
@@ -141,141 +142,145 @@ describe("odeSystem Tag Tests @group4", async () => {
         await check_items();
     });
 
-    it("effect of max iterations, chunksize", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "effect of max iterations, chunksize",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p>tol = <mathInput name="tol" parseScientificNotation prefill="1E-6"/></p>
   <p>T = <mathInput name="T" prefill="10"/></p>
   <p>maxIter = <mathInput name="maxIter" prefill="1000"/></p>
   <p>chunkSize = <mathInput name="chunkSize" prefill="10"/></p>
-  <odeSystem name="ode" initialConditions="1" maxIterations="$maxIter" tolerance="$tol" chunksize="$chunkSize">
+  <odeSystem name="ode" initialConditions="1" maxIterations="$maxIter" tolerance="$tol" chunkSize="$chunkSize">
     <rightHandSide>x</rightHandSide>
   </odeSystem>
 
   <p><m name="m1">f($T) = $$(ode.numericalSolution)($T)</m></p>
   `,
-        });
+            });
 
-        let tol = 1e-6;
-        let T = 10;
-        let maxIter = 1000;
-        let chunkSize = 10;
+            let tol = 1e-6;
+            let T = 10;
+            let maxIter = 1000;
+            let chunkSize = 10;
 
-        async function check_items({
-            solverSuccess,
-        }: {
-            solverSuccess: boolean;
-        }) {
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("T")].stateValues
-                    .value.tree,
-            ).eqls(T);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("tol")].stateValues
-                    .value.tree,
-            ).eqls(tol);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("maxIter")]
-                    .stateValues.value.tree,
-            ).eqls(maxIter);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("chunkSize")]
-                    .stateValues.value.tree,
-            ).eqls(chunkSize);
+            async function check_items({
+                solverSuccess,
+            }: {
+                solverSuccess: boolean;
+            }) {
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("T")].stateValues
+                        .value.tree,
+                ).eqls(T);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("tol")]
+                        .stateValues.value.tree,
+                ).eqls(tol);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("maxIter")]
+                        .stateValues.value.tree,
+                ).eqls(maxIter);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("chunkSize")]
+                        .stateValues.value.tree,
+                ).eqls(chunkSize);
 
-            let solutionF = createFunctionFromDefinition(
-                stateVariables[await resolvePathToNodeIdx("ode")].stateValues
-                    .numericalSolutionFDefinitions[0],
-            );
-            let f_T_copied = Number(
-                stateVariables[
-                    await resolvePathToNodeIdx("m1")
-                ].stateValues.text.split("=")[1],
-            );
+                let solutionF = createFunctionFromDefinition(
+                    stateVariables[await resolvePathToNodeIdx("ode")]
+                        .stateValues.numericalSolutionFDefinitions[0],
+                );
+                let f_T_copied = Number(
+                    stateVariables[
+                        await resolvePathToNodeIdx("m1")
+                    ].stateValues.text.split("=")[1],
+                );
 
-            if (!solverSuccess) {
-                // Ensure numerical solution at t=T is NaN
-                expect(solutionF(T)).eqls(NaN);
-                expect(f_T_copied).eqls(NaN);
-            } else {
-                // Ensure numerical solution for range [0,T] follows expected solution
-                const expectedF = (x) => Math.exp(x);
-                for (let x = 0; x <= T; x += 1) {
-                    expect(solutionF(x)).closeTo(
-                        expectedF(x),
-                        tol * Math.max(1, Math.abs(expectedF(x))),
+                if (!solverSuccess) {
+                    // Ensure numerical solution at t=T is NaN
+                    expect(solutionF(T)).eqls(NaN);
+                    expect(f_T_copied).eqls(NaN);
+                } else {
+                    // Ensure numerical solution for range [0,T] follows expected solution
+                    const expectedF = (x) => Math.exp(x);
+                    for (let x = 0; x <= T; x += 1) {
+                        expect(solutionF(x)).closeTo(
+                            expectedF(x),
+                            tol * Math.max(1, Math.abs(expectedF(x))),
+                        );
+                    }
+                    expect(f_T_copied).closeTo(
+                        expectedF(T),
+                        tol * Math.max(1, Math.abs(expectedF(T))),
                     );
                 }
-                expect(f_T_copied).closeTo(
-                    expectedF(T),
-                    tol * Math.max(1, Math.abs(expectedF(T))),
-                );
             }
-        }
 
-        await check_items({ solverSuccess: true });
+            await check_items({ solverSuccess: true });
 
-        // Solver algorithm runs past max iterations before it can
-        // solve f(20) within required threshold
-        T = 20;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("T"),
-            latex: `${T}`,
-            core,
-        });
-        await check_items({ solverSuccess: false });
+            // Solver algorithm runs past max iterations before it can
+            // solve f(20) within required threshold
+            T = 20;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("T"),
+                latex: `${T}`,
+                core,
+            });
+            await check_items({ solverSuccess: false });
 
-        // increase max iterations, now f(20) works
-        maxIter = 2000;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("maxIter"),
-            latex: `${maxIter}`,
-            core,
-        });
-        await check_items({ solverSuccess: true });
+            // increase max iterations, now f(20) works
+            maxIter = 2000;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("maxIter"),
+                latex: `${maxIter}`,
+                core,
+            });
+            await check_items({ solverSuccess: true });
 
-        // Can't make it if decrease tolerance
-        tol = 1e-8;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("tol"),
-            latex: `1E-8`,
-            core,
-        });
-        await check_items({ solverSuccess: false });
+            // Can't make it if decrease tolerance
+            tol = 1e-8;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("tol"),
+                latex: `1E-8`,
+                core,
+            });
+            await check_items({ solverSuccess: false });
 
-        // increase max iterations further
-        maxIter = 5000;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("maxIter"),
-            latex: `${maxIter}`,
-            core,
-        });
-        await check_items({ solverSuccess: true });
+            // increase max iterations further
+            maxIter = 5000;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("maxIter"),
+                latex: `${maxIter}`,
+                core,
+            });
+            await check_items({ solverSuccess: true });
 
-        // decrease max iterations back down to original, fails
-        maxIter = 1000;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("maxIter"),
-            latex: `${maxIter}`,
-            core,
-        });
-        await check_items({ solverSuccess: false });
+            // decrease max iterations back down to original, fails
+            maxIter = 1000;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("maxIter"),
+                latex: `${maxIter}`,
+                core,
+            });
+            await check_items({ solverSuccess: false });
 
-        // decrease chunksize
-        chunkSize = 1;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("chunkSize"),
-            latex: `${chunkSize}`,
-            core,
-        });
-        await check_items({ solverSuccess: true });
-    });
+            // decrease chunksize
+            chunkSize = 1;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("chunkSize"),
+                latex: `${chunkSize}`,
+                core,
+            });
+            await check_items({ solverSuccess: true });
+        },
+    );
 
-    it("change variables 1D", async () => {
+    it("change variables 1D", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <p>independent variable = <mathInput name="iVar" prefill="t"/></p>
@@ -572,7 +577,7 @@ describe("odeSystem Tag Tests @group4", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p>display initial conditions: <booleanInput name="showic" prefill="true"/></p>  
-  <odeSystem name="ode" initialconditions="1" hideInitialCondition="!$showic">
+  <odeSystem name="ode" initialConditions="1" hideInitialCondition="!$showic">
     <rightHandSide>x</rightHandSide>
   </odeSystem>
 `,
@@ -606,18 +611,18 @@ describe("odeSystem Tag Tests @group4", async () => {
         ).eqls(`\\frac{dx}{dt} &=  x\\notag\\\\x(0) &= 1\\notag`);
     });
 
-    it("2D linear system", async () => {
+    it("2D linear system", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p>initial condition 1 = <mathInput name="ic1" prefill="1"/></p>
   <p>initial condition 2 = <mathInput name="ic2" prefill="3"/></p>
-  <odeSystem name="ode" initialconditions="$ic1 $ic2">
+  <odeSystem name="ode" initialConditions="$ic1 $ic2">
     <rightHandSide>-0.2y</rightHandSide>
     <rightHandSide>0.1x + 0.3y</rightHandSide>
   </odeSystem>
 
   <graph>
-    <curve parmin="0" parmax="10">
+    <curve parMin="0" parMax="10">
       <function extend="$ode.numericalSolutions[1]" name="f1" />
       <function extend="$ode.numericalSolutions[2]" name="f2" />
     </curve>
@@ -788,7 +793,7 @@ describe("odeSystem Tag Tests @group4", async () => {
 
         // No variables specified
         let doenetML = `
-<odeSystem name="ode" initialconditions="a b c d e f">
+<odeSystem name="ode" initialConditions="a b c d e f">
 <rightHandSide>q</rightHandSide>
 <rightHandSide>r</rightHandSide>
 <rightHandSide>s</rightHandSide>
@@ -802,7 +807,7 @@ describe("odeSystem Tag Tests @group4", async () => {
 
         // all variables specified
         doenetML = `
-<odeSystem name="ode" initialconditions="a b c d e f" variables="j k l m n p">
+<odeSystem name="ode" initialConditions="a b c d e f" variables="j k l m n p">
 <rightHandSide>q</rightHandSide>
 <rightHandSide>r</rightHandSide>
 <rightHandSide>s</rightHandSide>
@@ -816,7 +821,7 @@ describe("odeSystem Tag Tests @group4", async () => {
 
         // some variables specified
         doenetML = `
-<odeSystem name="ode" initialconditions="a b c d e f" variables="j k l">
+<odeSystem name="ode" initialConditions="a b c d e f" variables="j k l">
 <rightHandSide>q</rightHandSide>
 <rightHandSide>r</rightHandSide>
 <rightHandSide>s</rightHandSide>
@@ -829,10 +834,13 @@ describe("odeSystem Tag Tests @group4", async () => {
         await check_ode_latex({ doenetML, varNames });
     });
 
-    it("copy rightHandSide, initial conditions", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
-  <odeSystem name="ode" initialconditions="c 3">
+    it(
+        "copy rightHandSide, initial conditions",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+  <odeSystem name="ode" initialConditions="c 3">
   <rightHandSide>a*x*y+z</rightHandSide>
   <rightHandSide>x/y</rightHandSide>
   </odeSystem>
@@ -847,65 +855,69 @@ describe("odeSystem Tag Tests @group4", async () => {
   <p>RHS1: <math extend="$ode.rightHandSide" name="rhs1d" /></p>
   <p>Both RHSs: <asList><mathList extend="$ode.rightHandSides" name="rhssb" /></asList></p>
   
-  <p>IC1: <math extend="$ode.initialcondition1" name="ic1a" /></p>
-  <p>IC2: <math extend="$ode.initialcondition2" name="ic2a" /></p>
-  <p>IC1: <math extend="$ode.initialcondition" name="ic1b" /></p>
-  <p>Both ICs: <asList><mathList extend="$ode.initialconditions" name="icsa" /></asList></p>
+  <p>IC1: <math extend="$ode.initialCondition1" name="ic1a" /></p>
+  <p>IC2: <math extend="$ode.initialCondition2" name="ic2a" /></p>
+  <p>IC1: <math extend="$ode.initialCondition" name="ic1b" /></p>
+  <p>Both ICs: <asList><mathList extend="$ode.initialConditions" name="icsa" /></asList></p>
 
   <p>Swap right hand sides and keep initial conditions</p>
 
-  <odeSystem name="odeswap" initialconditions="$(ode.initialconditions)">
+  <odeSystem name="odeswap" initialConditions="$(ode.initialConditions)">
     <rightHandSide>$ode.rhs2</rightHandSide>
     <rightHandSide>$ode.rhs1</rightHandSide>
   </odeSystem>
 `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let rhs1tree = ["+", ["*", "a", "x", "y"], "z"];
-        let rhs2tree = ["/", "x", "y"];
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let rhs1tree = ["+", ["*", "a", "x", "y"], "z"];
+            let rhs2tree = ["/", "x", "y"];
 
-        async function expectValue(origName: string, desiredValue: any) {
+            async function expectValue(origName: string, desiredValue: any) {
+                expect(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            origName,
+                        )
+                    ).stateValues.value.tree,
+                ).eqls(desiredValue);
+            }
+
+            await expectValue("rhs1a", rhs1tree);
+            await expectValue("rhs2a", rhs2tree);
+            await expectValue("rhs1b", rhs1tree);
+            await expectValue("rhssa[1]", rhs1tree);
+            await expectValue("rhssa[2]", rhs2tree);
+
+            await expectValue("rhs1c", rhs1tree);
+            await expectValue("rhs2b", rhs2tree);
+            await expectValue("rhs1d", rhs1tree);
+            await expectValue("rhssb[1]", rhs1tree);
+            await expectValue("rhssb[2]", rhs2tree);
+
+            await expectValue("ic1a", "c");
+            await expectValue("ic2a", 3);
+            await expectValue("ic1b", "c");
+            await expectValue("icsa[1]", "c");
+            await expectValue("icsa[2]", 3);
+
+            let swapLatex = "";
+            swapLatex += "\\frac{dx}{dt} &=  \\frac{x}{y}\\notag\\\\";
+            swapLatex += "\\frac{dy}{dt} &=  a x y + z\\notag\\\\";
+            swapLatex += "x(0) &= c\\notag\\\\";
+            swapLatex += "y(0) &= 3\\notag";
             expect(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        origName,
-                    )
-                ).stateValues.value.tree,
-            ).eqls(desiredValue);
-        }
-
-        await expectValue("rhs1a", rhs1tree);
-        await expectValue("rhs2a", rhs2tree);
-        await expectValue("rhs1b", rhs1tree);
-        await expectValue("rhssa[1]", rhs1tree);
-        await expectValue("rhssa[2]", rhs2tree);
-
-        await expectValue("rhs1c", rhs1tree);
-        await expectValue("rhs2b", rhs2tree);
-        await expectValue("rhs1d", rhs1tree);
-        await expectValue("rhssb[1]", rhs1tree);
-        await expectValue("rhssb[2]", rhs2tree);
-
-        await expectValue("ic1a", "c");
-        await expectValue("ic2a", 3);
-        await expectValue("ic1b", "c");
-        await expectValue("icsa[1]", "c");
-        await expectValue("icsa[2]", 3);
-
-        let swapLatex = "";
-        swapLatex += "\\frac{dx}{dt} &=  \\frac{x}{y}\\notag\\\\";
-        swapLatex += "\\frac{dy}{dt} &=  a x y + z\\notag\\\\";
-        swapLatex += "x(0) &= c\\notag\\\\";
-        swapLatex += "y(0) &= 3\\notag";
-        expect(
-            stateVariables[await resolvePathToNodeIdx("odeswap")].stateValues
-                .latex,
-        ).eqls(swapLatex);
-    });
+                stateVariables[await resolvePathToNodeIdx("odeswap")]
+                    .stateValues.latex,
+            ).eqls(swapLatex);
+        },
+    );
 
     it("warnings", async () => {
         let { core } = await createTestCore({
@@ -972,11 +984,11 @@ describe("odeSystem Tag Tests @group4", async () => {
     it("avoidScientificNotation in odeSystem latex", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<odeSystem name="ode1" initialconditions="0.000000000007">
+<odeSystem name="ode1" initialConditions="0.000000000007">
   <rightHandSide>2000000000000000000000x</rightHandSide>
 </odeSystem>
 
-<odeSystem name="ode2" initialconditions="0.000000000007" avoidScientificNotation>
+<odeSystem name="ode2" initialConditions="0.000000000007" avoidScientificNotation>
   <rightHandSide>2000000000000000000000x</rightHandSide>
 </odeSystem>
 `,
@@ -995,36 +1007,57 @@ describe("odeSystem Tag Tests @group4", async () => {
         expect(ode2Latex).contain("0.000000000007");
         expect(ode2Latex).contain("2000000000000000000000");
     });
-    it("an index after numericalSolution selects a solution, as after numericalSolutions", async () => {
-        // `numericalSolution` stands for `numericalSolution1`, and an index
-        // after it selects among the solutions, as the docs use it
-        // (`$ode.numericalSolution[2]`), not an index into the first.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
-  <odeSystem name="ode" initialconditions="1 3">
+    it(
+        "an index after numericalSolutions selects a solution; after numericalSolution it indexes that function, which has no entries (NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: [...principle("NAMES-1.3", "DIAGNOSTICS-2.1"), "changed"] },
+        async () => {
+            // `numericalSolution` stands for `numericalSolution1`, the first
+            // solution, so an index after it indexes that function's value,
+            // which has no entries (NAMES-1.3; it selected among the solutions
+            // before, by #2518's record). `numericalSolutions[2]` selects one.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+  <odeSystem name="ode" initialConditions="1 3">
     <rightHandSide>-0.2y</rightHandSide>
     <rightHandSide>0.1x + 0.3y</rightHandSide>
   </odeSystem>
-  <function extend="$ode.numericalSolution[1]" name="f1" />
-  <function extend="$ode.numericalSolution[2]" name="f2" />
+  <function extend="$ode.numericalSolutions[1]" name="f1" />
+  <function extend="$ode.numericalSolutions[2]" name="f2" />
   <p><evaluate name="e1" function="$f1" input="2" /> <evaluate name="e2" function="$f2" input="2" /></p>
+  <p name="p2">$ode.numericalSolution[2]</p>
 `,
-        });
+            });
 
-        let expectedFx = (t) => 8 * Math.exp(0.1 * t) - 7 * Math.exp(0.2 * t);
-        let expectedFy = (t) => -4 * Math.exp(0.1 * t) + 7 * Math.exp(0.2 * t);
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const e1 =
-            stateVariables[await resolvePathToNodeIdx("e1")].stateValues.value
-                .tree;
-        const e2 =
-            stateVariables[await resolvePathToNodeIdx("e2")].stateValues.value
-                .tree;
-        expect(e1).closeTo(expectedFx(2), 1e-6);
-        expect(e2).closeTo(expectedFy(2), 1e-6);
+            let expectedFx = (t) =>
+                8 * Math.exp(0.1 * t) - 7 * Math.exp(0.2 * t);
+            let expectedFy = (t) =>
+                -4 * Math.exp(0.1 * t) + 7 * Math.exp(0.2 * t);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const e1 =
+                stateVariables[await resolvePathToNodeIdx("e1")].stateValues
+                    .value.tree;
+            const e2 =
+                stateVariables[await resolvePathToNodeIdx("e2")].stateValues
+                    .value.tree;
+            expect(e1).closeTo(expectedFx(2), 1e-6);
+            expect(e2).closeTo(expectedFy(2), 1e-6);
 
-        const diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.warnings).toEqual([]);
-        expect(diagnosticsByType.infos).toEqual([]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("＿");
+
+            const diagnosticsByType = getDiagnosticsByType(core);
+            expect(diagnosticsByType.warnings.map((w) => w.message)).toEqual([
+                expect.stringContaining("$ode.numericalSolution[2]"),
+            ]);
+            expect(diagnosticsByType.warnings.map((w) => w.code)).toEqual([
+                "doenet-w0100",
+            ]);
+            expect(diagnosticsByType.infos).toEqual([]);
+        },
+    );
 });

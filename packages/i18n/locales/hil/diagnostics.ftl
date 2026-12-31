@@ -42,13 +42,9 @@ line-equation-invalid-format = Indi balido nga pormat sang ekwasyon sang linya s
 
 ray-overprescribed-through = Ang silak gintakda paagi sa through, endpoint kag direction.  Ginabaliwala ang gintakda nga through.
 
-ray-dimension-mismatch = indi nagakadungan ang numDimensions sa silak.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ang bektor gintakda paagi sa head, tail kag displacement.  Ginabaliwala ang gintakda nga head.
-
-vector-dimension-mismatch = indi nagakadungan ang numDimensions sa bektor.
 
 ## Attracting and constraining
 
@@ -455,6 +451,10 @@ composite-circular-dependency =
 reference-no-referent = Wala sing nakita nga ginatudlo sang reperensya: `{ $reference }`
 
 reference-multiple-referents = Madamo ang nakita nga ginatudlo sang reperensya: `{ $reference }`
+
+reference-names-nothing = Wala sing nakita nga ginatudlo sang reperensya: `{ $reference }`
+
+reference-names-several = Madamo ang nakita nga ginatudlo sang reperensya: `{ $reference }`
 
 ## Children that do not match
 

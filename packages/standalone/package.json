@@ -84,7 +84,7 @@
             ],
             "dependencies": [
                 "build:main",
-                "../doenetml:build"
+                "../doenetml-legacy:build"
             ]
         },
         "build:main": {
@@ -117,7 +117,7 @@
                 "dist/locales/**/*"
             ],
             "dependencies": [
-                "../doenetml:build"
+                "../doenetml-legacy:build"
             ]
         }
     },

@@ -60,6 +60,8 @@
  * typesets as its own name there.
  */
 
+import { startTextFont, textFontReady } from "./text-font";
+
 /**
  * The MathJax script Doenet injects when no MathJax is present on the page.
  * Pinned to match the version Doenet is tested against.
@@ -428,6 +430,8 @@ async function primeUnconfiguredEngine(
     for (const packageName of texPackagesFromConfig(config)) {
         await convertForSideEffect(engine, `\\require{${packageName}}`);
     }
+    // Our configuration also holds the first typeset for the text's font.
+    await textFontReady();
     return engine;
 }
 
@@ -508,6 +512,8 @@ export function loadMathJax(
         return cached;
     }
 
+    // Fetched alongside MathJax, which waits for it before it typesets.
+    startTextFont();
     const promise = createMathJaxPromise(options);
     (window as unknown as Record<string, unknown>)[GLOBAL_PROMISE_KEY] =
         promise;

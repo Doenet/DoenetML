@@ -1,4 +1,5 @@
 import { isWrapperOfSeveral } from "../utils/wrappers";
+import { propertyNotOwnOf } from "../utils/numItems";
 import type Core from "../Core";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { errorComponentState } from "../utils/dast/errors";
@@ -282,8 +283,16 @@ export async function expandCompositeOfDefiningChildren({
                     continue;
                 }
 
-                // will either succeed or throw error since is ready to expand
-                await expandCompositeComponent({ core, component: child });
+                // Resolving what it waits for can have expanded it already:
+                // a reference in what it makes reading the composite itself,
+                // as `$b` in the label of `<point name="a">` does in the
+                // `<point name="b" copy="$a"/>` that pastes it
+                // (Doenet/DoenetML#2654 item 3). Making its replacements
+                // again would give a second component the same index.
+                if (!child.isExpanded) {
+                    // will either succeed or throw error since is ready to expand
+                    await expandCompositeComponent({ core, component: child });
+                }
             }
 
             // recurse on replacements
@@ -311,7 +320,7 @@ export async function expandCompositeComponent({
 }: {
     core: Core;
     component: any;
-}) {
+}): Promise<{ success: boolean; compositesExpanded?: number[] }> {
     if (!("readyToExpandWhenResolved" in component.state)) {
         throw Error(
             `Could not find state variable readyToExpandWhenResolved of composite ${component.componentIdx}`,
@@ -334,11 +343,40 @@ export async function expandCompositeComponent({
         // again here would do so without end.
         throw new CircularDependencyError(
             core.dependencies.getCircularDependencyMessage([component]),
+            [component.componentIdx],
         );
     }
 
     core.updateInfo.compositesBeingExpanded.push(component.componentIdx);
 
+    try {
+        return await expandMarkedComposite({ core, component });
+    } catch (e) {
+        // Whatever the expansion threw, the composite is no longer being
+        // expanded: left marked, it would be taken for a cycle the next time
+        // anything expanded it (#2554 item 4).
+        const ind = core.updateInfo.compositesBeingExpanded.indexOf(
+            component.componentIdx,
+        );
+        if (ind !== -1) {
+            core.updateInfo.compositesBeingExpanded.splice(ind, 1);
+        }
+        throw e;
+    }
+}
+
+/**
+ * The expansion of `component` once it is marked as being expanded
+ * (`compositesBeingExpanded`), which `_finishExpanding` unmarks when it
+ * succeeds and `expandCompositeComponent` when it throws.
+ */
+async function expandMarkedComposite({
+    core,
+    component,
+}: {
+    core: Core;
+    component: any;
+}): Promise<{ success: boolean; compositesExpanded?: number[] }> {
     if (component.parent) {
         for (const list of [
             component.parent.unexpandedCompositesReady,
@@ -383,8 +421,7 @@ export async function expandCompositeComponent({
             allDoenetMLs: core.allDoenetMLs,
             flags: core.flags,
             resolveItem: core.dependencies.resolveItem.bind(core.dependencies),
-            publicCaseInsensitiveAliasSubstitutions:
-                core.publicCaseInsensitiveAliasSubstitutions.bind(core),
+            publicAliasSubstitutions: core.publicAliasSubstitutions.bind(core),
         });
 
         // If `core._components` changed in length while `createSerializedReplacements` was executing,
@@ -710,8 +747,7 @@ async function expandShadowingComposite({
             components: core._components,
             nComponents: newNComponents,
             stateIdInfo,
-            publicCaseInsensitiveAliasSubstitutions:
-                core.publicCaseInsensitiveAliasSubstitutions.bind(core),
+            publicAliasSubstitutions: core.publicAliasSubstitutions.bind(core),
         });
 
         for (const diagnostic of verificationResult.diagnostics) {
@@ -1012,9 +1048,9 @@ export async function replaceCompositeChildren({
                 // A composite given a type makes exactly one component,
                 // so it is replaced by a single placeholder.
                 let componentType =
-                    core.componentInfoObjects.componentTypeLowerCaseMapping[
-                        child.attributes._createComponentOfType.primitive.value.toLowerCase()
-                    ];
+                    core.componentInfoObjects.componentTypeAsWritten(
+                        child.attributes._createComponentOfType.primitive.value,
+                    );
                 replacements = [
                     {
                         componentType,
@@ -1108,7 +1144,7 @@ export async function replaceCompositeChildren({
                 replacements.some(
                     (repl: any) => repl.componentType === "_error",
                 ) &&
-                !parent.constructor.canDisplayChildErrors
+                !showsChildErrors(core, parent)
             ) {
                 // The composite returned an error but this parent cannot display child errors,
                 // so remove it from the replacements
@@ -1135,14 +1171,17 @@ export async function replaceCompositeChildren({
             if (child.isExpanded) {
                 parent.compositeReplacementActiveRange.push({
                     compositeIdx: child.componentIdx,
-                    compositeName:
-                        core.rootNames?.[child.componentIdx] ??
-                        "_id_" + child.componentIdx.toString(),
+                    compositeName: core.getRendererId(child),
                     extendIdx: await child.stateValues.extendIdx,
                     unresolvedPath: await child.stateValues.unresolvedPath,
                     firstInd: childInd,
                     lastInd: childInd + replacements.length - 1,
                     asList: await child.stateValues.asList,
+                    // a composite whose replacements are a list, whatever
+                    // its `asList` (LISTS-2.9, LISTS-1.1)
+                    ...(child.constructor.replacementsAreAList
+                        ? { isList: true }
+                        : {}),
                     potentialListComponents: replacementsCanBeInList,
                 });
             }
@@ -1208,6 +1247,24 @@ export async function replaceCompositeChildren({
     }
 }
 
+/**
+ * Whether `component` shows an `_error` child: a container that displays
+ * its children's errors (`canDisplayChildErrors`), or a `<graph>`, which
+ * leaves a child in error out of what it draws and shows it below its
+ * board (`leavesOutChildErrors`, DIAGNOSTICS-2.5), so that an error a composite in
+ * a graph produces is shown below the graph, as one written there is.
+ */
+function showsChildErrors(core: Core, component: any) {
+    return Boolean(
+        component.constructor.canDisplayChildErrors ||
+        (component.constructor.leavesOutChildErrors &&
+            core.componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: component.componentType,
+                baseComponentType: "graph",
+            })),
+    );
+}
+
 async function addUndisplayableErrorChildrenToAncestor({
     core,
     parent,
@@ -1223,7 +1280,7 @@ async function addUndisplayableErrorChildrenToAncestor({
     // Add the errors to the defining children of that ancestor.
     let ancestorToDisplayErrors = parent;
     let definingChildIndToAddError;
-    while (!ancestorToDisplayErrors.constructor.canDisplayChildErrors) {
+    while (!showsChildErrors(core, ancestorToDisplayErrors)) {
         let nextAncestor = core._components[ancestorToDisplayErrors.parentIdx];
 
         definingChildIndToAddError = nextAncestor.definingChildren.indexOf(
@@ -1312,6 +1369,15 @@ export async function changeInactiveComponentAndDescendants({
         inactive
     ) {
         component.state.isInactiveCompositeReplacement.value = inactive;
+        if (component.constructor.holdsUnenteredEdit) {
+            if (inactive) {
+                // a withheld input isn't focused
+                core.inputNoLongerFocused(component.componentIdx);
+            } else {
+                // shown again: an edit it holds is committed (SAVING-2.4)
+                core.inputsToCommit.add(component.componentIdx);
+            }
+        }
         await core.markUpstreamDependentsStale({
             component,
             varName: "isInactiveCompositeReplacement",
@@ -1366,7 +1432,7 @@ export async function changeInactiveComponentAndDescendants({
  * of the replacements keeps the list, commas and all.
  * `stopAtWrappersOfSeveral` does the same for a wrapper holding several
  * components ({@link isWrapperOfSeveral}), which a property is not passed
- * into (D41 decision 3, COLL-3); it is still recorded among
+ * into (LISTS-2.4); it is still recorded among
  * `compositesFound`, so a change of what it holds is followed.
  */
 export function recursivelyReplaceCompositesWithReplacements({
@@ -1413,7 +1479,10 @@ export function recursivelyReplaceCompositesWithReplacements({
                 componentClass: replacement.constructor,
             })[0];
 
-            if (!checkForPublic.startsWith("__not_public_")) {
+            if (
+                !checkForPublic.startsWith("__not_public_") &&
+                !propertyNotOwnOf(replacement, stopIfHaveProp)
+            ) {
                 // The composite has a public state variable that matches `stopIfHaveProp`.
                 // Therefore, we don't recurse to its replacements but treat the composite itself as the replacement.
                 newReplacements.push(replacement);

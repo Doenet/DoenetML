@@ -1,0 +1,931 @@
+//! `<graph>`: the container shapes are drawn in, its visible ranges, and
+//! their scales (ADR 0084).
+
+use super::media::{MEDIUM, layout_following};
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::error::Result;
+use crate::program::{Post, VecOp};
+
+component! {
+    /// `<graph>`: its x and y range, and their scales. With
+    /// `identicalAxisScales` and an `aspectRatio`, the ranges the author
+    /// left out follow from those given and the ratio, as the current
+    /// core's `Graph.js` computes them; without an `aspectRatio`, the ratio
+    /// follows from the scales.
+    tags: ["graph"],
+    flags: [container, gathered_whole],
+    encloses: Graph(xmin, xmax, ymin, ymax),
+    needs: Description,
+    list_item: Top,
+    props {
+        // Pan and zoom request all four.
+        xmin: by_planner { interactive, rendered },
+        xmax: by_planner { interactive, rendered },
+        ymin: by_planner { interactive, rendered },
+        ymax: by_planner { interactive, rendered },
+        // `xmax - xmin`; a request keeps the midpoint and moves both ends,
+        // and is refused for a scale that is not finite and positive.
+        xScale: computed(OpSpec::Vec(VecOp::Span), [xmin, xmax]),
+        yScale: computed(OpSpec::Vec(VecOp::Span), [ymin, ymax]),
+        // What a function's curve is sampled over: past each side by a
+        // tenth of the width, as the current core's curve (its `curve.tsx`,
+        // CORE-REQUESTS row 29); a flipped one's, of the height.
+        xPast: computed(OpSpec::Mul, [xScale, (0.1)]) { private },
+        yPast: computed(OpSpec::Mul, [yScale, (0.1)]) { private },
+        curveXmin: computed(OpSpec::Sub, [xmin, xPast]) { private },
+        curveXmax: computed(OpSpec::Add, [xmax, xPast]) { private },
+        curveYmin: computed(OpSpec::Sub, [ymin, yPast]) { private },
+        curveYmax: computed(OpSpec::Add, [ymax, yPast]) { private },
+        // Width over height.
+        aspectRatio: by_planner { rendered },
+        // Its layout, as an image's (ADR 0078, ADR 0100): a size preset,
+        // its width in pixels, and how it aligns and displays. The
+        // renderer draws all but the preset (#3345).
+        size: by_planner { text },
+        width: by_planner { text, rendered },
+        horizontalAlign: choice(&["center", "left", "right"]) { rendered },
+        displayMode: choice(&["block", "inline"]) { rendered },
+        // What it shows, each a 0/1 value a reference may give (ADR 0100):
+        // a tick label shows as its axis's ticks do unless given.
+        displayXAxis: by_planner { rendered },
+        displayYAxis: by_planner { rendered },
+        displayXAxisTicks: by_planner { rendered },
+        displayYAxisTicks: by_planner { rendered },
+        displayXAxisTickLabels: by_planner { rendered },
+        displayYAxisTickLabels: by_planner { rendered },
+        showNavigation: by_planner { rendered },
+        showBorder: by_planner { rendered },
+        // Whether a pan or a zoom is refused: `fixAxes`, or `fixed`,
+        // planned with what holds it (`plan/fix.rs`).
+        fixAxes: by_planner { rendered },
+        // Where its axes' labels sit, and its grid, settings written as a
+        // text (ADR 0089, ADR 0100). A grid may instead be two spacings,
+        // held by `xGridSpacing` and `yGridSpacing` (missing otherwise).
+        xLabelPosition: choice(&["right", "left"]) { rendered },
+        yLabelPosition: choice(&["top", "bottom"]) { rendered },
+        yLabelAlignment: choice(&["left", "right"]) { rendered },
+        // Whether it describes nothing, so needs no short description
+        // (#3000), as an image's.
+        decorative: by_planner { rendered },
+        // Its axis labels' text: its last `<xLabel>` and `<yLabel>`
+        // child's value, blank with none (#3000). The view draws the
+        // child, with its math typeset.
+        xLabel: by_planner { text },
+        yLabel: by_planner { text },
+        // A factor its ticks are counted in (`xTickScaleFactor="pi"`):
+        // the math written, which the renderer reads; blank with none.
+        xTickScaleFactor: by_planner { expr_of: xTickScaleFactor, rendered },
+        yTickScaleFactor: by_planner { expr_of: yTickScaleFactor, rendered },
+        // Read by the view, no property (a reference to it is unknown, as
+        // on the current core).
+        grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered, private },
+        // A grid's spacings, when given as two positive numbers (ADR 0100).
+        xGridSpacing: by_planner { rendered },
+        yGridSpacing: by_planner { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        identicalAxisScales: echo("false"),
+        addControls: echo_choice(&["none", "all", "slidersonly=slidersOnly", "inputsonly=inputsOnly", "true=all", "false=none"]),
+        controlsPosition: echo_choice(&["left", "bottom", "right", "top"]),
+        hideOffGraphIndicators: echo("false"),
+        renderer: echo_choice(&["doenet", "prefigure"]),
+    }
+    // The current core's names of the ranges (`$g.yMax`).
+    alternate_names {
+        xMin: xmin,
+        xMax: xmax,
+        yMin: ymin,
+        yMax: ymax,
+    }
+    // Which renderer draws it (`doenet`, `prefigure`), and its panel of
+    // controls for what a reader may move in it (`addControls`, where it
+    // sits, `controlsPosition`, CORE-REQUESTS row 198): presentation, as
+    // written (ADR 0089).
+    presentation { renderer, addControls, controlsPosition, hideOffGraphIndicators }
+    // How it is laid out and what it shows, which the renderer reads.
+    attributes {
+        xmin: Value,
+        xmax: Value,
+        ymin: Value,
+        ymax: Value,
+        aspectRatio: Scalar,
+        identicalAxisScales: LiteralFlag,
+        size: ChoiceOrRef(MEDIUM),
+        width: LengthOrRef,
+        displayXAxis: OptFlag,
+        displayYAxis: OptFlag,
+        displayXAxisTicks: OptFlag,
+        displayYAxisTicks: OptFlag,
+        displayXAxisTickLabels: OptFlag,
+        displayYAxisTickLabels: OptFlag,
+        showNavigation: OptFlag,
+        showBorder: OptFlag,
+        decorative: Flag(false),
+        xTickScaleFactor: Math,
+        yTickScaleFactor: Math,
+    }
+    planner: Plan(plan),
+}
+
+/// The ranges as given, each its default (±10) when not, and the aspect
+/// ratio: given, else 1; from the scales with `identicalAxisScales` and
+/// no `aspectRatio`. With both, a range not given follows from the
+/// others, `Graph.js`' `xMin` to `yMax`, until a request writes a value
+/// of its own.
+/// An `aspectRatio` written as a number that isn't above 0.
+const ASPECT_RATIO_NOT_POSITIVE: &str = "doenet-e0112";
+
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let at = Props::PORTS;
+    let mut a = Attrs::of(ctx.record());
+    // A ratio written as text that is no number is an error at it, read
+    // as not written (DIAGNOSTICS-2.8, #3072).
+    if ctx.literal_not_a_number("aspectRatio") {
+        a.aspectRatio = None;
+    }
+    // One written as a number that isn't above 0, too (DIAGNOSTICS-2.8,
+    // #5234).
+    if let Some(text) = ctx.written_attr_text("aspectRatio")
+        && let Ok(r) = text.trim().parse::<f64>()
+        && !(r.is_finite() && r > 0.0)
+    {
+        ctx.error_at_attribute(
+            "aspectRatio",
+            ASPECT_RATIO_NOT_POSITIVE,
+            &format!(
+                "`aspectRatio` is {}, which isn't above 0, so it is read as not written.",
+                text.trim()
+            ),
+            &[("value", text.trim().to_string())],
+        );
+        a.aspectRatio = None;
+    }
+    prefigure_warnings(ctx);
+    // A size, a width or a ratio read from what a reader enters can be
+    // none it reads: an info at it, at load, the graph drawn as if it
+    // weren't written meanwhile (graph.size, DIAGNOSTICS-2.9, #5180).
+    use crate::diagnostics::Meanwhile;
+    ctx.info_if_reader_decides(
+        "size",
+        Meanwhile::Default("medium"),
+        "`size` is read from what a reader enters: while that is no size, the graph is drawn medium",
+    );
+    ctx.info_if_reader_decides(
+        "width",
+        Meanwhile::Unwritten,
+        "`width` is read from what a reader enters: while that is no width, the graph is drawn as if it weren't written",
+    );
+    let reader_decides = a.aspectRatio.as_ref().is_some_and(|ratio| {
+        ctx.input_may_leave_invalid(ratio, |r| r.is_finite() && r > 0.0)
+            .is_some()
+    });
+    if reader_decides {
+        ctx.info_at_attribute(
+            Some("aspectRatio"),
+            "cells-setting-default",
+            "`aspectRatio` is read from what a reader enters: while that is no positive number, the graph is drawn as if it weren't written",
+            &crate::diagnostics::meanwhile_args("aspectRatio", Meanwhile::Unwritten),
+        );
+    }
+    let mut wiring = ElemWiring::of(ComponentType::Graph);
+    // One a reader's value decides is read as not written while it isn't a
+    // positive number (DIAGNOSTICS-2.9).
+    if reader_decides && let Some(ratio) = a.aspectRatio.take() {
+        let x = wiring.hidden(ratio);
+        let zero = wiring.hidden(Source::constant(0.0));
+        let positive = wiring.hidden(Source::computed(OpSpec::Lt, vec![zero, x]));
+        let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![x]));
+        let ok = wiring.hidden(Source::computed(OpSpec::Mul, vec![positive, finite]));
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, ok, 1.0));
+        let one = wiring.hidden(Source::constant(1.0));
+        let chosen = wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, vec![pick, one, x]));
+        a.aspectRatio = Some(Source::own(chosen));
+    }
+    let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM, true)?;
+    // A setting given, else shown: a value of its own where the document
+    // reads a property of its name, which an input bound to it writes
+    // (ATTRIBUTES-2.1, #4076).
+    let given = |source: &Option<Source>, id: Attr| {
+        source
+            .clone()
+            .map(|s| Wire::scalar(s, GivenId::Attr(id, 0)))
+    };
+    let flag = |source: &Option<Source>, id: Attr| {
+        given(source, id).unwrap_or_else(|| match ctx.names_part(id.name()) {
+            true => Wire::given_by(id, 1.0),
+            false => Wire::constant(1.0),
+        })
+    };
+    // A tick label given, else as the axis's ticks, until a change sets it.
+    let labels = |wiring: &mut ElemWiring, source: &Option<Source>, id: Attr, ticks: Port| {
+        given(source, id).unwrap_or_else(|| match ctx.names_part(id.name()) {
+            true => {
+                let own = wiring.hidden_wire(Wire::given_by(id, NO_VALUE));
+                Wire::computed(OpSpec::NanTo, vec![own, ticks])
+            }
+            false => Wire::own(ticks),
+        })
+    };
+    let shows = Shows {
+        size: l.size,
+        width: l.width,
+        x_axis: flag(&a.displayXAxis, attr::displayXAxis),
+        y_axis: flag(&a.displayYAxis, attr::displayYAxis),
+        x_ticks: flag(&a.displayXAxisTicks, attr::displayXAxisTicks),
+        y_ticks: flag(&a.displayYAxisTicks, attr::displayYAxisTicks),
+        x_labels: labels(
+            &mut wiring,
+            &a.displayXAxisTickLabels,
+            attr::displayXAxisTickLabels,
+            at.displayXAxisTicks,
+        ),
+        y_labels: labels(
+            &mut wiring,
+            &a.displayYAxisTickLabels,
+            attr::displayYAxisTickLabels,
+            at.displayYAxisTicks,
+        ),
+        navigation: flag(&a.showNavigation, attr::showNavigation),
+        border: flag(&a.showBorder, attr::showBorder),
+        decorative: Wire::scalar(a.decorative, GivenId::Attr(attr::decorative, 0)),
+        x_label: axis_label(ctx, "xLabel"),
+        y_label: axis_label(ctx, "yLabel"),
+        x_tick_scale: tick_scale(ctx, &mut wiring, a.xTickScaleFactor.as_deref())?,
+        y_tick_scale: tick_scale(ctx, &mut wiring, a.yTickScaleFactor.as_deref())?,
+    };
+    // Bounds a reader sets can come to be reversed or equal: an info at
+    // the graph, at load (graph.crossed-bounds, DIAGNOSTICS-2.9, #5180).
+    let reads = |ctx: &mut PlanCtx<'_, '_>, b: &Option<Source>| {
+        b.as_ref().is_some_and(|s| ctx.input_read_by(s).is_some())
+    };
+    let x_read = reads(ctx, &a.xmin) || reads(ctx, &a.xmax);
+    let y_read = reads(ctx, &a.ymin) || reads(ctx, &a.ymax);
+    if x_read || y_read {
+        let axes = match (x_read, y_read) {
+            (true, true) => "both",
+            (true, false) => "x",
+            _ => "y",
+        };
+        ctx.info_at_attribute(
+            None,
+            "cells-graph-bounds-may-cross",
+            "A reader can set this `<graph>`'s bounds: while a minimum is greater than its maximum, that axis is drawn reversed, and while they are equal, the graph can't be drawn.",
+            &[("axes", axes.to_string())],
+        );
+    }
+    let given = [
+        a.xmin.is_some(),
+        a.xmax.is_some(),
+        a.ymin.is_some(),
+        a.ymax.is_some(),
+    ];
+    // A bound read from what a reader enters keeps its default while
+    // that isn't a number, with an info at the attribute decided at
+    // compile, there for good (DIAGNOSTICS-2.2, #3072, #3949).
+    for (bound, name, default) in [
+        (&mut a.xmin, "xMin", -10.0),
+        (&mut a.xmax, "xMax", 10.0),
+        (&mut a.ymin, "yMin", -10.0),
+        (&mut a.ymax, "yMax", 10.0),
+    ] {
+        let Some(source) = bound.as_ref() else {
+            continue;
+        };
+        let Some(input) = ctx.input_read_by(source) else {
+            continue;
+        };
+        ctx.info_at_attribute(
+            Some(name),
+            "cells-setting-default",
+            &format!(
+                "`{name}` is read from `{input}`, which a reader enters: while it isn't a number, the graph uses the default, {default}"
+            ),
+            &crate::diagnostics::setting_default(name, Some(default.to_string())),
+        );
+        let read = wiring.hidden(source.clone());
+        *bound = Some(Source::computed_k(OpSpec::NanTo, read, default));
+    }
+    let prelim = [
+        Wire::attr(attr::xmin, a.xmin.clone()).unwrap_or_else(|| Wire::given_by(attr::xmin, -10.0)),
+        Wire::attr(attr::xmax, a.xmax.clone()).unwrap_or_else(|| Wire::given_by(attr::xmax, 10.0)),
+        Wire::attr(attr::ymin, a.ymin.clone()).unwrap_or_else(|| Wire::given_by(attr::ymin, -10.0)),
+        Wire::attr(attr::ymax, a.ymax.clone()).unwrap_or_else(|| Wire::given_by(attr::ymax, 10.0)),
+    ];
+    let identical = matches!(a.identicalAxisScales, Some(Some(true)));
+    let ratio = Wire::attr(attr::aspectRatio, a.aspectRatio.clone());
+    // Bounds written equal, or one equal to the other's default, leave no
+    // range to draw: an error at the graph, a box in its place
+    // (graph.crossed-bounds, DIAGNOSTICS-2.1, #4079). A graph in a graph
+    // draws its parent's ranges, so it is checked below.
+    let equal = |lo: &Option<Source>, hi: &Option<Source>, (d0, d1): (f64, f64)| {
+        let of = |b: &Option<Source>, d| match b {
+            None => Some(d),
+            Some(s) => s.literal(),
+        };
+        of(lo, d0).zip(of(hi, d1)).is_some_and(|(lo, hi)| lo == hi)
+    };
+    let equal_bounds = match (
+        equal(&a.xmin, &a.xmax, (-10.0, 10.0)),
+        equal(&a.ymin, &a.ymax, (-10.0, 10.0)),
+    ) {
+        (true, true) => Some("both"),
+        (true, false) => Some("x"),
+        (false, true) => Some("y"),
+        (false, false) => None,
+    };
+    // A graph inside a graph is drawn in it: its ranges are its parent's,
+    // and a request on one is a request on the parent's (`graphParentXmin`).
+    let mut parent = |name| {
+        ctx.ancestor_prop(|ty| ty == ComponentType::Graph, name)
+            .flatten()
+    };
+    if let (Some(xmin), Some(xmax), Some(ymin), Some(ymax)) = (
+        parent("xmin"),
+        parent("xmax"),
+        parent("ymin"),
+        parent("ymax"),
+    ) {
+        wiring.set_planned(Planned {
+            xmin: xmin.into(),
+            xmax: xmax.into(),
+            ymin: ymin.into(),
+            ymax: ymax.into(),
+            aspectRatio: Wire::attr(attr::aspectRatio, a.aspectRatio.clone())
+                .unwrap_or_else(|| Wire::constant(1.0)),
+            size: shows.size,
+            width: shows.width,
+            displayXAxis: shows.x_axis,
+            displayYAxis: shows.y_axis,
+            displayXAxisTicks: shows.x_ticks,
+            displayYAxisTicks: shows.y_ticks,
+            displayXAxisTickLabels: shows.x_labels,
+            displayYAxisTickLabels: shows.y_labels,
+            showNavigation: shows.navigation,
+            showBorder: shows.border,
+            decorative: shows.decorative.clone(),
+            xLabel: shows.x_label.clone(),
+            xTickScaleFactor: shows.x_tick_scale.clone(),
+            yTickScaleFactor: shows.y_tick_scale.clone(),
+            yLabel: shows.y_label.clone(),
+            // Planned with what holds it (`plan/fix.rs`).
+            fixAxes: Wire::absent(),
+            xGridSpacing: Wire::absent(),
+            yGridSpacing: Wire::absent(),
+        });
+        return Ok(wiring);
+    }
+    if let Some(axes) = equal_bounds {
+        return Err(crate::Error::GraphBoundsEqual(axes));
+    }
+    let Some(ratio) = ratio.filter(|_| identical) else {
+        let [xmin, xmax, ymin, ymax] = prelim;
+        let ratio = if identical {
+            Wire::computed(OpSpec::Div, vec![at.xScale, at.yScale])
+        } else {
+            Wire::attr(attr::aspectRatio, a.aspectRatio.clone())
+                .unwrap_or_else(|| Wire::constant(1.0))
+        };
+        wiring.set_planned(Planned {
+            xmin,
+            xmax,
+            ymin,
+            ymax,
+            aspectRatio: ratio,
+            size: shows.size,
+            width: shows.width,
+            displayXAxis: shows.x_axis,
+            displayYAxis: shows.y_axis,
+            displayXAxisTicks: shows.x_ticks,
+            displayYAxisTicks: shows.y_ticks,
+            displayXAxisTickLabels: shows.x_labels,
+            displayYAxisTickLabels: shows.y_labels,
+            showNavigation: shows.navigation,
+            showBorder: shows.border,
+            decorative: shows.decorative.clone(),
+            xLabel: shows.x_label.clone(),
+            xTickScaleFactor: shows.x_tick_scale.clone(),
+            yTickScaleFactor: shows.y_tick_scale.clone(),
+            yLabel: shows.y_label.clone(),
+            // Planned with what holds it (`plan/fix.rs`).
+            fixAxes: Wire::absent(),
+            xGridSpacing: Wire::absent(),
+            yGridSpacing: Wire::absent(),
+        });
+        return Ok(wiring);
+    };
+    let [x0, x1, y0, y1] = given;
+    // Which ranges are their own value: given, or (an x range neither of
+    // whose ends is given, with no y range to follow) the default. Each
+    // other range follows from the others and the ratio, over a value of
+    // its own that starts with none (NaN): `NanTo(own, formula)`, so that a request
+    // (a pan) writes the range's own value, which holds from then on.
+    let follows = [!x0 && (y0 && y1 || x1), !x1 && (y0 && y1 || x0), !y0, !y1];
+    let attrs = [attr::xmin, attr::xmax, attr::ymin, attr::ymax];
+    let [p0, p1, p2, p3] = std::array::from_fn(|i| {
+        let w = if follows[i] {
+            Wire::given_by(attrs[i], NO_VALUE)
+        } else {
+            prelim[i].clone()
+        };
+        wiring.hidden_wire(w)
+    });
+    let r = wiring.hidden_wire(ratio);
+    let w = &mut wiring;
+    let k = |w: &mut ElemWiring, v: f64| w.hidden(Source::constant(v));
+    let op = |w: &mut ElemWiring, op: OpSpec, a: Port, b: Port| {
+        w.hidden(Source::computed(op, vec![a, b]))
+    };
+    let y_scale = (y0 && y1).then(|| {
+        let s = op(w, OpSpec::Sub, p3, p2);
+        op(w, OpSpec::Mul, s, r)
+    });
+    let x_scale = (x0 && x1).then(|| {
+        let s = op(w, OpSpec::Sub, p1, p0);
+        op(w, OpSpec::Div, s, r)
+    });
+    let half = k(w, 2.0);
+    // `20 / r` and `10 / r`: the default scale, as tall as the ratio makes it.
+    let twenty = k(w, 20.0);
+    let ten = k(w, 10.0);
+    let xmin = match (x0, y_scale) {
+        (true, _) => p0,
+        (false, Some(adj)) if x1 => op(w, OpSpec::Sub, p1, adj),
+        (false, Some(adj)) => {
+            let h = op(w, OpSpec::Div, adj, half);
+            w.hidden(Source::computed(OpSpec::Negate, vec![h]))
+        }
+        (false, None) if x1 => op(w, OpSpec::Sub, p1, twenty),
+        (false, None) => p0,
+    };
+    // Every range given: the larger scale wins, `xmin + max(xmax - xmin,
+    // adj)` as `Graph.js` has it, written `max(xmax, xmin + adj)` so that a
+    // request on `xmax` lands on the `xmax` given, as the current core's
+    // does, and not on `xmin` too (which would refuse it, and make a pan
+    // zoom).
+    let xmax = match y_scale {
+        Some(adj) if x0 && x1 => {
+            let m = op(w, OpSpec::Add, p0, adj);
+            op(w, OpSpec::Max, p1, m)
+        }
+        Some(adj) if x0 => op(w, OpSpec::Add, p0, adj),
+        Some(_) if x1 => p1,
+        Some(adj) => op(w, OpSpec::Div, adj, half),
+        None if x1 => p1,
+        None if x0 => op(w, OpSpec::Add, p0, twenty),
+        None => p1,
+    };
+    let twenty_r = op(w, OpSpec::Div, twenty, r);
+    let ten_r = op(w, OpSpec::Div, ten, r);
+    let ymin = match (y0, x_scale) {
+        (true, _) => p2,
+        (false, Some(adj)) if y1 => op(w, OpSpec::Sub, p3, adj),
+        (false, Some(adj)) => {
+            let h = op(w, OpSpec::Div, adj, half);
+            w.hidden(Source::computed(OpSpec::Negate, vec![h]))
+        }
+        (false, None) if y1 => op(w, OpSpec::Sub, p3, twenty_r),
+        (false, None) => w.hidden(Source::computed(OpSpec::Negate, vec![ten_r])),
+    };
+    let ymax = match x_scale {
+        Some(adj) if y0 && y1 => {
+            let m = op(w, OpSpec::Add, p2, adj);
+            op(w, OpSpec::Max, p3, m)
+        }
+        Some(adj) if y0 => op(w, OpSpec::Add, p2, adj),
+        Some(_) if y1 => p3,
+        Some(adj) => op(w, OpSpec::Div, adj, half),
+        None if y1 => p3,
+        None if y0 => op(w, OpSpec::Add, p2, twenty_r),
+        None => ten_r,
+    };
+    let ranges = [(xmin, p0), (xmax, p1), (ymin, p2), (ymax, p3)];
+    let [xmin, xmax, ymin, ymax] = std::array::from_fn(|i| {
+        let (range, own) = ranges[i];
+        if follows[i] {
+            Wire::computed(OpSpec::NanTo, vec![own, range])
+        } else {
+            Wire::own(range)
+        }
+    });
+    wiring.set_planned(Planned {
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        aspectRatio: Wire::own(r),
+        size: shows.size,
+        width: shows.width,
+        displayXAxis: shows.x_axis,
+        displayYAxis: shows.y_axis,
+        displayXAxisTicks: shows.x_ticks,
+        displayYAxisTicks: shows.y_ticks,
+        displayXAxisTickLabels: shows.x_labels,
+        displayYAxisTickLabels: shows.y_labels,
+        showNavigation: shows.navigation,
+        showBorder: shows.border,
+        decorative: shows.decorative.clone(),
+        xLabel: shows.x_label.clone(),
+        xTickScaleFactor: shows.x_tick_scale.clone(),
+        yTickScaleFactor: shows.y_tick_scale.clone(),
+        yLabel: shows.y_label.clone(),
+        // Planned with what holds it (`plan/fix.rs`).
+        fixAxes: Wire::absent(),
+        // Planned with its grid setting (`plan/display.rs`).
+        xGridSpacing: Wire::absent(),
+        yGridSpacing: Wire::absent(),
+    });
+    Ok(wiring)
+}
+
+/// What a graph shows and how it is laid out (ADR 0100).
+struct Shows {
+    size: Wire,
+    width: Wire,
+    x_axis: Wire,
+    y_axis: Wire,
+    x_ticks: Wire,
+    y_ticks: Wire,
+    x_labels: Wire,
+    y_labels: Wire,
+    navigation: Wire,
+    border: Wire,
+    decorative: Wire,
+    x_label: Wire,
+    y_label: Wire,
+    x_tick_scale: Wire,
+    y_tick_scale: Wire,
+}
+
+/// A tick scale factor's math, as written (`pi`); the blank with none,
+/// or with none written in it (ADR 0046).
+fn tick_scale(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: Option<&[crate::dast::NodeId]>,
+) -> Result<Wire> {
+    Ok(match nodes {
+        Some(nodes) if !nodes.is_empty() => {
+            let id = ctx.lenient_math(nodes)?;
+            Wire::own(wiring.hidden(Source::sym_expr(id, Post::None)))
+        }
+        _ => Wire::from(Source::constant(crate::program::MISSING)),
+    })
+}
+
+/// The value of its last child written `<tag>` (`xLabel`, `yLabel`):
+/// blank text with none (#3000).
+pub(crate) fn axis_label(ctx: &PlanCtx<'_, '_>, tag: &str) -> Wire {
+    match ctx.last_child_written(tag) {
+        Some(label) => Wire::from(label.port(super::layout::axis_label::VALUE)),
+        None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "graph.spec.rs"]
+mod spec;
+
+/// The graphical types PreFigure doesn't draw: the current core's
+/// `_graphical` types its converter has none for (`jsTypes.ts`,
+/// `utils/src/prefigure/graph.ts`).
+const PREFIGURE_UNDRAWN: &[&str] = &[
+    "bestFitLine",
+    "cobwebPolyline",
+    "discreteSimulationResultPolyline",
+    "equilibriumCurve",
+    "equilibriumLine",
+    "legend",
+    "parabola",
+    "pegboard",
+    "regionBetweenCurveXAxis",
+    "regionHalfPlane",
+    "regularPolygon",
+    "stickyGroup",
+];
+
+/// What PreFigure would warn of in a graph written `renderer="prefigure"`,
+/// decided at compile from what is written (CORE-REQUESTS row 187, ADR
+/// 0013): an axis label placed where PreFigure can't (`doenet-w0060`,
+/// `doenet-w0061`), a width or ratio that is no positive number
+/// (`doenet-w0063`, `doenet-w0064`), each at its attribute; each
+/// descendant it doesn't draw (`doenet-w0084`), a curve's label it omits
+/// (`doenet-w0086`), and a region it can't draw, flipped (`doenet-w0088`)
+/// or between functions given by points (`doenet-w0089`), at it (a
+/// field's own planner warns of what it can't draw of it). A
+/// labelPosition PreFigure can't place (`doenet-w0090`) is none a
+/// segment or point takes; a curve's function of a type it can't draw
+/// (`doenet-w0087`) is decided by its value. A graph in a graph
+/// is drawn as its enclosing one's part, so warns of nothing; a renderer
+/// given by reference is the run's, so neither.
+fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
+    let written = |ctx: &PlanCtx<'_, '_>, name: &str| {
+        ctx.written_attr_text(name)
+            .map(|t| t.trim().to_ascii_lowercase())
+    };
+    if written(ctx, "renderer").as_deref() != Some("prefigure")
+        || ctx.within(|ty| ty.tag() == "graph")
+    {
+        return;
+    }
+    if written(ctx, "xLabelPosition").as_deref() == Some("left") {
+        ctx.warn_at_attribute(
+            "xLabelPosition",
+            "doenet-w0060",
+            "`<graph>`: xLabelPosition=\"left\" is not supported in prefigure renderer; using right-position behavior.",
+            &[],
+        );
+    }
+    if written(ctx, "yLabelPosition").as_deref() == Some("bottom") {
+        ctx.warn_at_attribute(
+            "yLabelPosition",
+            "doenet-w0061",
+            "`<graph>`: yLabelPosition=\"bottom\" is not supported in prefigure renderer; using top-position behavior.",
+            &[],
+        );
+    }
+    // A leading number, as a size is read (`300px`, `50%`).
+    let leading = |t: &str| -> Option<f64> {
+        let end = t
+            .char_indices()
+            .find(|&(i, c)| !(c.is_ascii_digit() || c == '.' || (i == 0 && (c == '-' || c == '+'))))
+            .map_or(t.len(), |(i, _)| i);
+        t[..end].parse::<f64>().ok().filter(|v| v.is_finite())
+    };
+    if let Some(w) = written(ctx, "width")
+        && !w.is_empty()
+        && leading(&w).is_none_or(|v| v <= 0.0)
+    {
+        ctx.warn_at_attribute(
+            "width",
+            "doenet-w0063",
+            "`<graph>`: invalid width for prefigure conversion; using default diagram width 425.",
+            &[],
+        );
+    }
+    if let Some(r) = written(ctx, "aspectRatio")
+        && let Ok(v) = r.parse::<f64>()
+        && v <= 0.0
+    {
+        ctx.warn_at_attribute(
+            "aspectRatio",
+            "doenet-w0064",
+            "`<graph>`: invalid aspectRatio for prefigure conversion; using default aspect ratio 1.",
+            &[],
+        );
+    }
+    // Every descendant is looked through, so the one at place `i` holds
+    // those whose `within` is `i + 1`.
+    let reached = ctx.children_through(|_| true);
+    let held = |i: usize| reached.iter().filter(move |r| r.within == Some(i + 1));
+    let flag = |ctx: &PlanCtx<'_, '_>, child: &Inner, name: &str| -> bool {
+        ctx.child_written_attr_text(child, name)
+            .is_some_and(|t| matches!(t.trim().to_ascii_lowercase().as_str(), "" | "true"))
+    };
+    for (i, r) in reached.iter().enumerate() {
+        let tag = r.ty.tag();
+        if PREFIGURE_UNDRAWN.contains(&tag) {
+            ctx.warn_at_child(
+                &r.inner,
+                "doenet-w0084",
+                |subject| {
+                    format!(
+                        "{subject}: unsupported in graph prefigure renderer; descendant skipped."
+                    )
+                },
+                &[],
+            );
+            continue;
+        }
+        // One hidden isn't drawn, so is warned of nothing.
+        if flag(ctx, &r.inner, "hide") {
+            continue;
+        }
+        match tag {
+            // A curve's label, written or its name, isn't drawn.
+            "curve"
+                if ctx
+                    .child_written_attr_text(&r.inner, "label")
+                    .is_some_and(|t| !t.trim().is_empty())
+                    || held(i).any(|c| c.ty.tag() == "label")
+                    || (flag(ctx, &r.inner, "labelIsName")
+                        && ctx.child_written_attr_text(&r.inner, "name").is_some()) =>
+            {
+                ctx.warn_at_child(&r.inner, "doenet-w0086", |subject| {
+                    format!(
+                        "{subject}: labels are not supported on converted curve elements; label omitted."
+                    )
+                }, &[]);
+            }
+            // A region drawn with its functions flipped, or between
+            // functions given by points, isn't drawn.
+            "regionBetweenCurves" if flag(ctx, &r.inner, "flipFunctions") => {
+                ctx.warn_at_child(&r.inner, "doenet-w0088", |subject| {
+                    format!(
+                        "{subject}: unsupported flipFunctions attribute on regionBetweenCurves; descendant skipped."
+                    )
+                }, &[]);
+            }
+            "regionBetweenCurves"
+                if held(i)
+                    .filter(|c| c.ty.tag() == "function")
+                    .take(2)
+                    .any(|c| {
+                        ["through", "minima", "maxima", "extrema"]
+                            .iter()
+                            .any(|a| ctx.child_written_attr_text(&c.inner, a).is_some())
+                    }) =>
+            {
+                ctx.warn_at_child(&r.inner, "doenet-w0089", |subject| {
+                    format!(
+                        "{subject}: only formula-typed child functions are supported on regionBetweenCurves; descendant skipped."
+                    )
+                }, &[]);
+            }
+            _ => {}
+        }
+        // A formula PreFigure can't evaluate isn't drawn (`doenet-w0170`):
+        // a curve's, a region's or a field's functions, or a function
+        // drawn on its own.
+        let drawers = ["curve", "regionBetweenCurves", "slopeField", "vectorField"];
+        let functions = match tag {
+            "curve" | "regionBetweenCurves" | "slopeField" | "vectorField" => {
+                ctx.inner_functions(&r.inner, false, FORMULA_ATTRS)
+            }
+            "function"
+                if r.within
+                    .is_none_or(|w| !drawers.contains(&reached[w - 1].ty.tag())) =>
+            {
+                ctx.inner_functions(&r.inner, true, FORMULA_ATTRS)
+            }
+            _ => Vec::new(),
+        };
+        let field = matches!(tag, "slopeField" | "vectorField");
+        let functions = &functions[..functions.len().min(if field { 1 } else { 2 })];
+        let several = field || (tag == "curve" && functions.len() == 2);
+        for (text, attrs) in functions {
+            let Some(feature) = formula_feature(text.as_deref(), attrs, several, field) else {
+                continue;
+            };
+            ctx.warn_at_child(
+                &r.inner,
+                "doenet-w0170",
+                |subject| {
+                    format!(
+                        "{subject}: the PreFigure renderer cannot evaluate '{feature}' in this formula; formula not drawn."
+                    )
+                },
+                &[("feature", feature.clone())],
+            );
+        }
+    }
+    annotation_warnings(ctx, &reached, &flag);
+}
+
+/// The attributes of a `<function>` [`formula_feature`] reads: its
+/// variables, then those that make it no formula.
+const FORMULA_ATTRS: &[&str] = &[
+    "variables",
+    "variable",
+    "through",
+    "minima",
+    "maxima",
+    "extrema",
+    "formula",
+    "hide",
+];
+
+/// What in the formula of a `<function>`, `text` when written as text
+/// alone, with its [`FORMULA_ATTRS`] `attrs`, PreFigure can't evaluate
+/// (`prefigure_formula`): a free symbol but its variables among it, those
+/// written, else `x`; when `several` (a parametric curve's or a field's,
+/// whose variables PreFigure renames) and none are written, any symbol. A
+/// `field`'s outputs are each a formula.
+fn formula_feature(
+    text: Option<&str>,
+    attrs: &[Option<String>],
+    several: bool,
+    field: bool,
+) -> Option<String> {
+    if attrs[2..].iter().any(Option::is_some) {
+        return None;
+    }
+    let text = text?;
+    if text.trim().is_empty() {
+        return None;
+    }
+    let written = attrs[0].as_ref().or(attrs[1].as_ref()).map(|v| {
+        v.split(|c: char| c.is_whitespace() || c == ',')
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    });
+    let allowed = match written {
+        Some(vs) => Some(vs),
+        None if several => None,
+        None => Some(vec!["x".to_string()]),
+    };
+    super::prefigure_formula::unsupported_feature(text, allowed.as_deref(), field)
+}
+
+/// PreFigure's warnings about the annotations it walks, those of the
+/// graph's last `<annotations>`, with an info where it has others
+/// (`doenet-i0020`) (CORE-REQUESTS rows 187 and 238): an annotation
+/// whose `ref` names several components (`doenet-w0096`), one outside the
+/// graph (`doenet-w0097`) or one PreFigure doesn't draw (`doenet-w0098`),
+/// and one with no text (`doenet-w0099`), each at the annotation. A `ref`
+/// that names nothing is an error of its own; one PreFigure finds by the
+/// run (in a repeat) is the run's, so warns of nothing (ADR 0013).
+fn annotation_warnings(
+    ctx: &mut PlanCtx<'_, '_>,
+    reached: &[Reached],
+    flag: &dyn Fn(&PlanCtx<'_, '_>, &Inner, &str) -> bool,
+) {
+    let Some(j) = reached
+        .iter()
+        .rposition(|r| r.within.is_none() && r.ty.tag() == "annotations")
+    else {
+        return;
+    };
+    let under = |i: usize| {
+        let mut at = reached[i].within;
+        while let Some(w) = at {
+            if w - 1 == j {
+                return true;
+            }
+            at = reached[w - 1].within;
+        }
+        false
+    };
+    if let Some(ignored) = reached[..j]
+        .iter()
+        .rfind(|r| r.within.is_none() && r.ty.tag() == "annotations")
+    {
+        ctx.warn_at_child(
+            &ignored.inner,
+            "doenet-i0020",
+            |_| "Multiple `<annotations>` children found in `<graph>`; all but the last one are ignored.".to_string(),
+            &[],
+        );
+    }
+    let graph = ctx.own_elem();
+    for (i, r) in reached.iter().enumerate() {
+        if r.ty.tag() != "annotation" || !under(i) {
+            continue;
+        }
+        let Some(record) = &r.record else { continue };
+        let a = crate::components::containers::annotation::Attrs::of(record);
+        let refs = ctx.child_attr_references(&r.inner, "ref");
+        let warned = if refs > 1 {
+            Some((
+                "doenet-w0096",
+                "`<annotation>`: `ref` resolved to multiple targets; using the first target.",
+            ))
+        } else if let Some(LinkAttr::Component(p)) = &a.r#ref {
+            match ctx.target_elem(*p) {
+                // The graph itself is the figure.
+                Some(e) if e == graph => None,
+                Some(e) => match reached.iter().find(|x| x.inner.elem() == e) {
+                    None => Some((
+                        "doenet-w0097",
+                        "`<annotation>`: invalid `ref`; target is outside the containing graph. Annotation omitted.",
+                    )),
+                    Some(x)
+                        if PREFIGURE_UNDRAWN.contains(&x.ty.tag())
+                            || flag(ctx, &x.inner, "hide") =>
+                    {
+                        Some((
+                            "doenet-w0098",
+                            "`<annotation>`: invalid `ref`; target is not a supported graphical object in prefigure conversion. Annotation omitted.",
+                        ))
+                    }
+                    Some(_) => None,
+                },
+                None => continue,
+            }
+        } else {
+            None
+        };
+        if let Some((code, message)) = warned {
+            ctx.warn_at_child(&r.inner, code, |_| message.to_string(), &[]);
+            if code != "doenet-w0096" {
+                continue;
+            }
+        }
+        // Text written as no text, or not written.
+        let blank = match &a.text {
+            None => true,
+            Some(_) => ctx
+                .child_written_attr_text(&r.inner, "text")
+                .is_some_and(|t| t.trim().is_empty()),
+        };
+        if blank {
+            ctx.warn_at_child(
+                &r.inner,
+                "doenet-w0099",
+                |_| "`<annotation>`: missing or empty `text`; emitting empty text.".to_string(),
+                &[],
+            );
+        }
+    }
+}

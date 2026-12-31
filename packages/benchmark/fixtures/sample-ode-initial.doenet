@@ -1,0 +1,10 @@
+<p>Enter initial conditions:</p>
+<p><mathInput name="ic1" prefill="0"><label><m>x(0) = </m></label></mathInput></p>
+<p><mathInput name="ic2" prefill="1"><label><m>y(0) = </m></label></mathInput></p>
+<odeSystem name="ode" initialConditions="$ic1 $ic2"  variables="x y">
+  <rightHandSide>2x - 5y - sin(2t)</rightHandSide>
+  <rightHandSide>x - 2y + t</rightHandSide>
+</odeSystem>   
+<p><mathInput name="t"><label><m>t = </m></label></mathInput></p>
+<p><m>x($t) = $$ode.numericalSolutions[1]($t)</m></p>
+<p><m>y($t) = $$ode.numericalSolutions[2]($t)</m></p>

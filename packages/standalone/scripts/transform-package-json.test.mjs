@@ -188,6 +188,21 @@ describe("createPackageJsonTransformer", () => {
         expect(pkg.private).toBeUndefined();
     });
 
+    it("rewrites bin paths the way it rewrites exports, in either form", () => {
+        // `exports` names `./dist/index.js`; a bin naming the same file must
+        // come out as the rewritten export does. (What that is depends on
+        // where the test resolves the package root: `dist/` has its own
+        // manifest once built.)
+        const objectForm = transformFields(
+            { bin: { "some-cli": "./dist/index.js" } },
+            [],
+        ).pkg;
+        expect(objectForm.bin["some-cli"]).toBe(objectForm.exports["."].import);
+
+        const stringForm = transformFields({ bin: "./dist/index.js" }, []).pkg;
+        expect(stringForm.bin).toBe(stringForm.exports["."].import);
+    });
+
     it("strips the workspace-only fields", () => {
         const { pkg } = transform({ react: "^19.2.3" }, ["react"]);
 
@@ -201,28 +216,31 @@ describe("createPackageJsonTransformer", () => {
     });
 });
 
+const describeEachPackage = describe.each([
+    "packages/doenetml-legacy",
+    "packages/doenetml-prototype",
+]);
+
 /**
- * The tests above pin the transformer; these pin the one configuration that
- * has to reach it. `math-expressions` must stay in `@doenet/doenetml`'s
- * externalized list and must carry a declared range, because that pair is what
- * puts it into the published manifest's `peerDependencies`. This config once
- * passed a *filtered* copy of the list with `math-expressions` removed, which
- * dropped the seam out of the published manifest entirely — the tarball kept
- * the bare import and told nobody about it.
+ * The tests above pin the transformer; these pin the two configurations that
+ * have to reach it: `@doenet/doenetml`'s, and the prototype's, which takes that
+ * name at 0.8. `math-expressions` must stay in the package's externalized list
+ * and must carry a declared range, because that pair is what puts it into the
+ * published manifest's `peerDependencies`. The first config once passed a
+ * *filtered* copy of the list with `math-expressions` removed, which dropped
+ * the seam out of the published manifest entirely — the tarball kept the bare
+ * import and told nobody about it.
  *
  * Read from source rather than from a build, so the assertion holds without
- * building `@doenet/doenetml` first.
+ * building the package first.
  */
-describe("packages/doenetml externalizes the math seam and declares it", () => {
+describeEachPackage("%s externalizes the math seam and declares it", (dir) => {
     const configSource = readFileSync(
-        path.join(REPO_ROOT, "packages/doenetml/vite.config.ts"),
+        path.join(REPO_ROOT, dir, "vite.config.ts"),
         "utf8",
     );
     const manifest = JSON.parse(
-        readFileSync(
-            path.join(REPO_ROOT, "packages/doenetml/package.json"),
-            "utf8",
-        ),
+        readFileSync(path.join(REPO_ROOT, dir, "package.json"), "utf8"),
     );
 
     /** The `EXTERNAL_DEPS = [...]` array literal, parsed. */

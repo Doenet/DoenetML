@@ -40,8 +40,8 @@ import {
     lezerToDast,
     normalizeDocumentDast,
 } from "@doenet/parser";
-import { defaultFlags } from "../../../../doenetml/src/flags";
-import type { DoenetMLFlags } from "../../../../doenetml/src/flags";
+import { defaultFlags } from "../../../../doenetml-legacy/src/flags";
+import type { DoenetMLFlags } from "../../../../doenetml-legacy/src/flags";
 import { PublicDoenetMLCore as PublicDoenetMLCoreJavascript } from "../../CoreWorker";
 import fs from "node:fs";
 import path from "path";
@@ -166,7 +166,9 @@ export async function createTestCoreRust({
             {},
             {
                 get(_target, name) {
-                    if (typeof name !== "string") {
+                    // `then`: an async helper that returns `stateValues` is
+                    // awaited, which reads `then` before any real read.
+                    if (typeof name !== "string" || name === "then") {
                         return undefined;
                     }
                     assertCurrent(takenAt, `\`${componentType}.${name}\``);

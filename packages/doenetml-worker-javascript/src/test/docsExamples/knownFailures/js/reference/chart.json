@@ -1,0 +1,6 @@
+{
+    "reference/chart.mdx#d5a2d81f13": {
+        "ref": "#5235",
+        "reason": "a chart with no type draws nothing with no diagnostic, not an error at it: marked expect-error, but has no error"
+    }
+}

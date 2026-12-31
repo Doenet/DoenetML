@@ -7,7 +7,7 @@
  * from other packages (for example, @doenet/prefigure publish tags consumed by
  * @doenet/doenetml defaults).
  *
- * See packages/doenetml/src/Viewer/renderers/utils/prefigureConfig.ts for the
+ * See packages/utils/src/prefigure/runtime/prefigureConfig.ts for the
  * independently managed default CDN module URL/publish tag used by
  * @doenet/doenetml.
  *

@@ -121,39 +121,15 @@ function createContext() {
     };
 }
 
-function makeSubarrayBytes(text: string) {
-    const full = new Uint8Array(text.length + 4);
-    full.fill(33);
-    full.set(new TextEncoder().encode(text), 2);
-    return full.subarray(2, 2 + text.length);
-}
-
-function stubUrlStatics(
-    createObjectURL: (blob: Blob) => string,
-    revokeObjectURL: (url: string) => void,
-) {
-    const UrlWithBlobStatics = class extends URL {};
-    UrlWithBlobStatics.createObjectURL = createObjectURL;
-    UrlWithBlobStatics.revokeObjectURL = revokeObjectURL;
-    vi.stubGlobal("URL", UrlWithBlobStatics);
-}
-
-/**
- * The bundled worker reads back cleanly and its blob URL is
- * `blob:doenet-worker`, for tests that are not about either.
- */
-function stubBundledWorker() {
-    hoisted.readFile.mockResolvedValue(
-        makeSubarrayBytes('console.log("worker");'),
-    );
-    stubUrlStatics(() => "blob:doenet-worker", vi.fn());
-}
+/** The first bytes of a WebAssembly file, and the `data:` URL of them. */
+const WASM = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+const WASM_DATA_URL = "data:application/wasm;base64,AGFzbQEAAAA=";
 
 beforeEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.resetModules();
-    // The extension keeps module-level state (the blob URL, the pending
+    // The extension keeps module-level state (the WebAssembly it read, the pending
     // Ctrl+Space flag), so every test imports it afresh against clean mocks.
     // Resetting returns each `hoisted` mock to the implementation it was
     // created with.
@@ -172,6 +148,7 @@ beforeEach(() => {
                     .join("/"),
             ),
     );
+    hoisted.readFile.mockResolvedValue(WASM);
     vi.stubGlobal("Worker", FakeWorker);
 });
 
@@ -181,34 +158,24 @@ afterEach(() => {
 });
 
 describe("Doenet vscode extension", () => {
-    it("passes the bundled worker to the language server and revokes the blob URL on deactivate", async () => {
-        const expectedSource = 'console.log("worker");';
-        hoisted.readFile.mockResolvedValue(makeSubarrayBytes(expectedSource));
-
-        const createObjectURL = vi.fn((blob: Blob) => {
-            expect(blob.type).toBe("application/javascript");
-            return "blob:doenet-worker";
-        });
-        const revokeObjectURL = vi.fn();
-        stubUrlStatics(createObjectURL, revokeObjectURL);
-
+    it("hands the language server the cells core's WebAssembly as a data: URL, and no worker", async () => {
         const { activate, deactivate } = await import("../src/extension/index");
-        const context = createContext();
-        await activate(context as any);
+        await activate(createContext() as any);
 
+        expect(hoisted.readFile).toHaveBeenCalledTimes(1);
         expect(hoisted.readFile).toHaveBeenCalledWith(
             expect.objectContaining({
-                path: expect.stringContaining("build/doenetml-worker/index.js"),
+                path: expect.stringContaining(
+                    "build/doenetml-worker/cells_wasm_bg.wasm",
+                ),
             }),
         );
-        expect(await createObjectURL.mock.calls[0][0].text()).toBe(
-            expectedSource,
-        );
         expect(hoisted.languageClientCalls).toHaveLength(1);
-        expect(hoisted.languageClientCalls[0]?.options).toMatchObject({
-            initializationOptions: {
-                doenetWorkerUrl: "blob:doenet-worker",
-            },
+        const options = hoisted.languageClientCalls[0]?.options as {
+            initializationOptions: unknown;
+        };
+        expect(options.initializationOptions).toEqual({
+            cellsWasmUrl: WASM_DATA_URL,
         });
         expect(FakeWorker.instances[0]?.url).toContain(
             "build/language-server/index.js",
@@ -216,12 +183,9 @@ describe("Doenet vscode extension", () => {
 
         await deactivate();
         expect(hoisted.stop).toHaveBeenCalledTimes(1);
-        expect(revokeObjectURL).toHaveBeenCalledWith("blob:doenet-worker");
     });
 
     it("waits for the language client to finish starting before activate resolves", async () => {
-        stubBundledWorker();
-
         let resolveStart: (() => void) | undefined;
         hoisted.start.mockImplementation(
             () =>
@@ -246,13 +210,7 @@ describe("Doenet vscode extension", () => {
         expect(activateResolved).toBe(true);
     });
 
-    it("revokes the worker blob URL when activation fails after reading the worker", async () => {
-        hoisted.readFile.mockResolvedValue(
-            makeSubarrayBytes('console.log("worker");'),
-        );
-        const createObjectURL = vi.fn(() => "blob:doenet-worker");
-        const revokeObjectURL = vi.fn();
-        stubUrlStatics(createObjectURL, revokeObjectURL);
+    it("rejects activation when the client cannot start", async () => {
         hoisted.start.mockRejectedValue(new Error("start failed"));
 
         const { activate } = await import("../src/extension/index");
@@ -260,35 +218,26 @@ describe("Doenet vscode extension", () => {
         await expect(activate(createContext() as any)).rejects.toThrow(
             "start failed",
         );
-        expect(revokeObjectURL).toHaveBeenCalledWith("blob:doenet-worker");
     });
 
-    it("starts the client without initializationOptions when the bundled worker cannot be read", async () => {
-        hoisted.readFile.mockRejectedValue(new Error("missing worker"));
-        const createObjectURL = vi.fn();
-        const revokeObjectURL = vi.fn();
-        stubUrlStatics(createObjectURL, revokeObjectURL);
+    it("starts the client without initializationOptions when the WebAssembly cannot be read", async () => {
+        hoisted.readFile.mockRejectedValue(new Error("missing file"));
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-        const { activate, deactivate } = await import("../src/extension/index");
+        const { activate } = await import("../src/extension/index");
         await activate(createContext() as any);
 
-        expect(createObjectURL).not.toHaveBeenCalled();
+        expect(hoisted.start).toHaveBeenCalledTimes(1);
         expect(hoisted.languageClientCalls[0]?.options).toMatchObject({
             initializationOptions: undefined,
         });
         expect(warn).toHaveBeenCalledWith(
-            "[DoenetML] Could not load doenetml-worker for LSP rust resolver:",
+            "[DoenetML] Could not load the cells core for the language server:",
             expect.any(Error),
         );
-
-        await deactivate();
-        expect(revokeObjectURL).not.toHaveBeenCalled();
     });
 
     it("registers the language server for Doenet documents on every filesystem", async () => {
-        stubBundledWorker();
-
         const { activate } = await import("../src/extension/index");
         await activate(createContext() as any);
 
@@ -301,8 +250,6 @@ describe("Doenet vscode extension", () => {
     });
 
     it("survives the active editor going away", async () => {
-        stubBundledWorker();
-
         const { activate } = await import("../src/extension/index");
         await activate(createContext() as any);
 
@@ -335,8 +282,6 @@ describe("explicit completion invocation", () => {
      * `triggerSuggest` is the command Ctrl+Space is bound to.
      */
     async function activateForCompletion() {
-        stubBundledWorker();
-
         const vscode = (await import("vscode")) as any;
         vscode.window.activeTextEditor = { document: DOC };
 
@@ -440,7 +385,6 @@ describe("explicit completion invocation", () => {
     });
 
     it("keeps Ctrl+Space bound when the language server fails to start", async () => {
-        stubBundledWorker();
         hoisted.start.mockRejectedValue(new Error("start failed"));
 
         const { activate } = await import("../src/extension/index");

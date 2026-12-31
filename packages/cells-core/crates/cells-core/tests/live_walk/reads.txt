@@ -1,0 +1,27 @@
+list	<list>$r</list>
+nlist	<list type="number">$r</list>
+sort	<sort>$r</sort>
+sortIx	<sortIndices>$r</sortIndices>
+cum	<cumulativeSum>$r</cumulativeSum>
+sum	<sum>$r</sum>
+text	<text>$r</text>
+after	<list>$r 7</list>
+tally	<tally categories="1 33 65">$r</tally>
+idx	$r[33] | $r[$m] | $r[65]
+ixOf	<indexOf target="35 2 129">$r</indexOf>
+nest	<sum><sort><cumulativeSum>$r</cumulativeSum></sort></sum>
+rep	<repeat for="$r" valueName="q"><number>2$q</number></repeat>
+coll	<repeat name="z" for="$r" valueName="q"><number>$q+1</number></repeat> <collect from="$z" componentType="number"/>
+math	<math>($r)</math>
+mean	<mean>$r</mean> <max>$r</max> <count>$r</count>
+cond	<conditionalContent condition="$n>$m"><list>$r</list></conditionalContent>
+ans	<list name="l">$r</list> <answer name="ans"><mathInput name="ai"/><award><when>$ai = $l.numItems</when></award></answer>
+shuf	<sort><shuffle type="number">$r</shuffle></sort>
+answers	<repeat name="z" for="$r" valueName="q"><answer name="an">$q</answer></repeat> $z[1].an.creditAchieved $z[2].an.creditAchieved
+choices	<choiceInput name="ci" inline><repeat for="$r" valueName="q"><choice>$q</choice></repeat></choiceInput>
+shown	<conditionalContent><case condition="$b"><list>$r</list></case><else><sum>$r</sum></else></conditionalContent>
+hidden	<list hide="$b">$r</list>
+ordered	<ol><repeat for="$r" valueName="q"><li>$q</li></repeat></ol>
+inputsOf	<repeat name="z" for="$r" valueName="q"><mathInput name="i" prefill="$q"/></repeat> $z[1].i $z[2].i
+matched	<answer name="ans"><mathInput name="ai" prefill="1"/><award matchPartial><when>$ai = ($r)</when></award></answer> $ans.creditAchieved
+substituted	<text>$t: $r</text>

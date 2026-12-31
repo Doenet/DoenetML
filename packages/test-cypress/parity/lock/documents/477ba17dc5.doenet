@@ -1,0 +1,19 @@
+<!-- from docs/reference/answer.mdx:303 -->
+<p>
+  <answer name="a" matchPartial>
+    <mathInput name="userNumber"><label>Enter an even number greater than 6</label></mathInput>
+    <award>
+      <when>$userNumber > 6 and <mod>$userNumber 2</mod> = 0</when>
+    </award>
+  </answer></p>
+
+<p><answer name="b" matchPartial><label>What is <m>(1,2,3)+(4,5,6)</m>?</label>(5,7,9)</answer></p>
+<p>
+  <answer matchPartial selectMultiple>
+    <label>Select all the warm colors</label>
+    <choice credit="1">yellow</choice>
+    <choice>green</choice>
+    <choice credit="1">orange</choice>
+    <choice credit="1">red</choice>
+    <choice>blue</choice>
+  </answer></p>

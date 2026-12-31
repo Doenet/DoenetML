@@ -1,8 +1,9 @@
 # math-expressions: what DoenetML still needs
 
 **For:** maintainers of [`Doenet/math-expressions`](https://github.com/Doenet/math-expressions)
-**Against:** `math-expressions@3.0.0-alpha.1` as published to npm, which is what `packages/math`
-depends on. (It was a pinned `vendor/math-expressions` submodule revision until the package was
+**Against:** `math-expressions@3.0.0-alpha.1` as published to npm. `packages/math` depends on
+`3.0.0-alpha.2`, which changes only how certified digits are computed, so the entries weren't
+checked again. (It was a pinned `vendor/math-expressions` submodule revision until the package was
 published; entries checked before that name the revision they were checked against.)
 
 This is the ledger the seam refers to: where the Rust engine diverges from the shape the package's
@@ -11,6 +12,10 @@ drop-in for — the divergence is recorded here rather than hidden behind a wide
 patch in `packages/math/src/engine-rust.ts`. (Until Step 6 this repo held its own vendored copy of
 that file and the ledger was measured against it; `packages/math/src/types.ts` now re-exports from
 the package, so there is one declaration file and nothing to keep in step.)
+
+The cells core calls the Rust crate directly, not through the compat package; what it needs from
+the engine, and the workarounds it carries until then, are listed in
+`packages/cells-core/docs/math-expressions-requests.md`.
 
 ## Open — five items
 
@@ -218,7 +223,7 @@ A URL-taking convenience on top would be welcome but is not the request.
 
 What it would replace: `packages/math/src/wasm-loader.ts` in this repository is ~120 lines, and all
 of it except `decodeWasm()` — the base64 that is DoenetML's own inlining decision — is the four
-things above. `packages/doenetml/src/utils/mathWasm.ts` is a second copy of the realm-and-injection
+things above. `packages/doenetml-editor/src/utils/mathWasm.ts` is a second copy of the realm-and-injection
 half, written for consumers of the published library, and it exists because `initMathWasm` is ours
 rather than upstream's. Both would shrink to "decode our bytes, hand them over".
 

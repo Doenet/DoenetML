@@ -98,27 +98,32 @@ editor to see different variants of the document.
 
 ---
 
-### Example: Multiple `<option>{:dn}` types within a `<select>{:dn}`
+### Example: Several `<option>{:dn}` selections at once
 
 
 ```doenet-editor-horiz
 <select name="s" numToSelect="4" hide>
-  <option><number>2</number></option>
   <option><text>pikachu</text></option>
-  <option><math>sqrt(81)</math></option>
-  <option><boolean>1 + 1 = 3</boolean></option>
+  <option><text>bulbasaur</text></option>
+  <option><text>charmander</text></option>
+  <option><text>squirtle</text></option>
+  <option><text>eevee</text></option>
 </select>
 <p>Selection a is $s[1]</p>
 <p>Selection b is $s[2]</p>
 <p>Selection c is $s[3]</p>
 <p>Selection d is $s[4]</p>
-<p>Click page variants to see other randomized values assigned.</p>  
+<p>Click page variants to see other randomized values assigned.</p>
 ```
 
 
 
-The `<option>{:dn}` component is used to define multiple 
-component types as choices within a `<select>{:dn}` block.
+With `numToSelect`, a `<select>{:dn}` picks several of its `<option>{:dn}` children,
+and `$s[1]`, `$s[2]` and so on name each selection in turn. Every option holds the same
+type of component, here a `<text>{:dn}`, so each selection has one type that is known
+when the document loads. Options that hold different types, such as a `<number>{:dn}`
+in one and a `<text>{:dn}` in another, can't be referenced this way: `$s[1]` could be
+either type.
 
 Select a new page variant from the pulldown menu at the top of the 
 editor to see different variants of the document.

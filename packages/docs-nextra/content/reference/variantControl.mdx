@@ -36,6 +36,25 @@ might happen to produce identical output — though the chance grows
 smaller the larger the combination space.
 
 
+### Written out, never computed
+
+A document's variants are decided before anything else in it is made, so
+the attributes of `<variantControl>{:dn}` must be written out. A reference
+such as `numVariants="$n"` can't be read there: it is ignored, with an
+error, and anything written beside it is kept. For the same reason, a
+`<variantControl>{:dn}` can't be made from another with `extend`, `copy` or
+`copyWithState` (`<variantControl extend="$vc"/>{:dn}`): that is an error,
+and it is ignored. Write its attributes out instead.
+
+Nor can a `<variantControl>{:dn}` be shown or read by a reference. It shows
+nothing, and nothing can be read from it: `numVariants` and the others are
+attributes, and even the properties every component has (`hidden`) are not
+read. So `$vc`, `$vc.numVariants` and `$vc.hidden` name nothing, with a
+warning.
+
+A `<variantControl>{:dn}` never stops the document from loading. Whatever it
+can't follow is reported, and the document loads with the rest. The cases are described with each attribute below.
+
 <AttrPropDisplay name='variantControl'/>
 
 
@@ -61,10 +80,15 @@ smaller the larger the combination space.
 ```
 
 
-Without `<variantControl>{:dn}` the document would generate many more
-variants than five. Setting `numVariants="5"` caps the available variants to
-the first five seeds, which is useful when assigning the document to a small
-class.
+Without `<variantControl>{:dn}` the document would have a variant for each
+of the 26 letters. Setting `numVariants="5"` limits it to five, all
+different, which is useful when assigning the document to a small class.
+
+With no `numVariants` and no `variantNames`, a document has at most 100
+variants. Write a larger
+`numVariants` to allow more, up to 1000. A number that isn't whole is rounded
+(`numVariants="3.5"` gives four variants), and one below 1 or above 1000 is
+ignored, with an error.
 
 
 
@@ -144,6 +168,15 @@ the keys used by the [`<option selectForVariants="...">{:dn}`](option)
 attribute, which pins specific options to specific named variants
 instead of leaving the selection to chance.
 
+The names also set how many variants there are: written without
+`numVariants`, three names give three variants, or fewer if the document
+has fewer different versions. Writing `numVariants` with the names, as above,
+says the same.
+
+Each name must be different, compared without case: `Alpha` and `alpha` are
+the same name. A name written again is ignored, with an error, and the first
+is kept.
+
 
 
 ---
@@ -167,4 +200,88 @@ instead of leaving the selection to chance.
 delivered; `variantsToExclude` does the opposite. Both take variant names,
 not indices. Without `variantNames`, the variants are named `a`, `b`, `c`, …,
 so `a c e g i` are the first, third, fifth, seventh and ninth of the ten.
-A name that is not a variant's stops the document from loading.
+The variants left are numbered from 1, those of `variantsToInclude` in the
+order it names them: with `variantsToInclude="d b"`, variant 1 is `d` and
+variant 2 is `b`.
+Names are compared without case. A name that is not a variant's is ignored,
+with an error, and the other names are used; if `variantsToInclude` names no
+variant at all, every variant is included. With unique variants, the
+extras dropped because there are not enough distinguishable outputs are
+not variants: in the `uniqueVariants` example above, with six variants,
+`g` is not a variant's name.
+
+An empty `variantsToInclude=""` is ignored, with an error, as is a
+`numVariants` that isn't a number (`numVariants="abc"`), or that is written
+with no value (`numVariants`). An empty
+`numVariants=""` is reported too, and read as if it weren't written. If the
+names left
+no variant at all (`variantsToExclude` naming every variant, or every one
+`variantsToInclude` names), both are ignored, with an error, and every
+variant is included.
+
+A `<variantControl>{:dn}` in a [`<problem>{:dn}`](problem) or other section
+sets that section's variants, whether or not the variants of the document,
+or of a section around it, are unique.
+
+
+
+---
+
+### Attribute Example: seeds
+
+
+```doenet-editor-horiz
+<variantControl numVariants="4" uniqueVariants="false"
+  seeds="1 2 30 4" />
+
+<problem>
+  <p name="p">Add the numbers
+    <selectFromSequence name="n" from="1" to="100" numToSelect="3" />.
+  </p>
+  <p>
+    <answer>
+      <label>Sum</label>
+      <sum>$n</sum>
+    </answer>
+  </p>
+</problem>
+```
+
+```yaml expect
+variants: [1]
+expect: { showsOf: [{ name: p, shows: "Add the numbers «a»." }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "Add the numbers «b»." }] } }
+    - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "Add the numbers «c»." }] } }
+    - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "Add the numbers «d»." }] } }
+    - { do: load, variant: 1, doenetML: &none '<variantControl numVariants="4" uniqueVariants="false"/><problem><p name="p">Add the numbers <selectFromSequence name="n" from="1" to="100" numToSelect="3"/>.</p><p><answer><label>Sum</label><sum>$n</sum></answer></p></problem>', expect: { showsOf: [{ name: p, shows: "Add the numbers «a»." }] } }
+    - { do: load, variant: 2, doenetML: *none, expect: { showsOf: [{ name: p, shows: "Add the numbers «b»." }] } }
+    - { do: load, variant: 3, doenetML: *none, expect: { showsOf: [{ name: p, shows: "Add the numbers «≠c»." }] } }
+    - { do: load, variant: 4, doenetML: *none, expect: { showsOf: [{ name: p, shows: "Add the numbers «d»." }] } }
+```
+
+
+A variant whose random choices are drawn independently draws them from its
+*seed*: the same seed always gives the same draws. Without `seeds`, the seeds
+are `1`, `2`, `3` and so on, one for each variant in order.
+
+That lets you replace one variant and keep the others. Suppose you don't like
+the numbers that variant 3 gets. Write out the seeds the variants already
+have, and change the third to anything else, as here: `seeds="1 2 30 4"` gives
+variant 3 new numbers, and variants 1, 2 and 4 are what they were without
+`seeds`. A seed can be any word or number.
+
+Write as many seeds as there are variants: as many as `numVariants` says, or as
+there are `variantNames` if you don't write it (100 with neither). If there are fewer, none of them is used, and it is an error. The seeds go
+with the variants as they are before `variantsToInclude` or
+`variantsToExclude` picks among them.
+
+With unique variants, the default, `seeds` has no effect. Doenet counts the
+different versions the document can have, and gives each variant one of them.
+That is why the example has `uniqueVariants="false"`. Without it, `seeds` is
+followed only where the versions can't be counted or are too many to count, or
+where a sampler, such as [`<sampleRandomNumbers>{:dn}`](sampleRandomNumbers),
+has `variantDeterminesSeed`.
+
+The `seeds` of a `<variantControl>{:dn}` in a [`<problem>{:dn}`](problem) or
+other section work the same way, for the variants of that section.

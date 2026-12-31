@@ -1,11 +1,32 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import "./block-quote.css";
 
-type BlockQuoteData = { props: unknown };
+type BlockQuoteData = {
+    props: {
+        /** Whether it leads a list item, beside the item's number. */
+        renderInlineForListItem?: boolean;
+    };
+};
 
+/**
+ * Renders a `<blockQuote>` as the JavaScript viewer does (`blockQuote.tsx`
+ * in `@doenet/doenetml`): a `<blockquote>` with the browser's own margins,
+ * its top margin dropped when it leads a list item so the number lines up
+ * with it.
+ */
 export const BlockQuote: BasicComponentWithPassthroughChildren<
     BlockQuoteData
 > = ({ node, children, htmlId }) => {
-    return <blockquote id={htmlId}>{children}</blockquote>;
+    return (
+        <blockquote
+            id={htmlId}
+            style={
+                node.data.props?.renderInlineForListItem
+                    ? { marginTop: 0 }
+                    : undefined
+            }
+        >
+            {children}
+        </blockquote>
+    );
 };

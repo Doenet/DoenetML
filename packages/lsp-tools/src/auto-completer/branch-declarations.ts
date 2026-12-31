@@ -1,6 +1,6 @@
 /**
  * Names declared in the branches of a branch container, as seen from outside
- * it (D13, D22; issue #2455).
+ * it (CHOICES-1.5; issue #2455).
  *
  * A `<conditionalContent>` shows one of its `<case>`s or its `<else>`, and a
  * `<select>` that picks one shows one of its `<option>`s. The names declared
@@ -14,10 +14,15 @@
  * Whether the name then resolves is decided at load by the every-branch,
  * same-tag rule (`branchDeclaration` in
  * `doenetml-worker-javascript/src/utils/dast/typeChangeAtLoad.ts`): every
- * branch must declare it, once, with the same tag. Otherwise it is missing,
- * with `doenet-w0183` when a branch lacks it or `doenet-w0184` when the tags
- * differ. This module mirrors that rule on the raw DAST the language server
- * has, so autocomplete offers exactly the names that resolve.
+ * branch must declare it, once, with the same tag, and collections with
+ * the same item type, whatever their tags (CHOICES-1.5). A wrapper is
+ * compared as what it stands for (LISTS-2.4, `standsFor`): a `<group>` of one
+ * component as that component. Otherwise it is an error (CHOICES-1.5):
+ * `doenet-e0093` when a branch lacks it or `doenet-e0094` when the tags or
+ * item types differ. This module mirrors that rule on the raw DAST the
+ * language server has, so autocomplete offers the names that resolve
+ * (leaving out collections of different tags whose item types it can't
+ * read from what is written).
  *
  * The mirror is deliberately conservative: anything the language server
  * cannot decide from the DoenetML as written (a branch written with `copy`
@@ -53,7 +58,7 @@ function literalName(element: DastElement): string | null {
 }
 
 /** Whether `element` is written with `copy` or `extend`. */
-function isWrittenAsCopy(element: DastElement): boolean {
+export function isWrittenAsCopy(element: DastElement): boolean {
     return (
         findAttributeKey(element, "copy") !== undefined ||
         findAttributeKey(element, "extend") !== undefined
@@ -305,10 +310,15 @@ function declarationsBelow(
  * - `"none"`: no branch declares `names[0]`;
  * - the declaring elements, one per branch (more for a nested branch
  *   container), when every branch declares the path once and the last
- *   name with the same tag, so that the reference resolves to the active
- *   branch's;
- * - `null` otherwise: a branch lacks it (`doenet-w0183`), the tags differ
- *   (`doenet-w0184`), a branch declares it twice, a child beside the
+ *   name with the same tag, or as collections of one item type
+ *   (`collectionItemType`, CHOICES-1.5), so that the reference
+ *   resolves to the active branch's. A wrapper is compared as what it
+ *   stands for (`comparedAs`, LISTS-2.4): a `<group>` of one `<math>` beside
+ *   a `<math>` declares the name alike, and beside a `<group>` of two
+ *   does not. The first is one not read through, if any;
+ * - `null` otherwise: a branch lacks it (`doenet-e0093`), the tags differ
+ *   or collections' known item types do, or what a wrapper stands for is
+ *   not read here (`doenet-e0094`), a branch declares it twice, a child beside the
  *   branches declares it (`doenet-w0105` with the branches'), the
  *   container has no branches, or what a branch holds is not read here
  *   and is written with an element named `names[0]`.
@@ -359,19 +369,377 @@ export function branchDeclarations(
         }
         result.push(...declared);
     }
-    const tag = result[0].name;
-    if (result.some((element) => element.name !== tag)) {
-        return null;
+    // Compared by what each stands for (`comparedAs`), nested choosers
+    // too (#2745 item 3). A branch container nested in a branch counts as
+    // its branches' declarations, which gives the same verdict as the run
+    // time's reading of it as one declaration.
+    const compared = result.map(comparedAs);
+    const asKnown = compared.every(({ as }) => as !== "unknown");
+    if (asKnown && alike(compared.map(({ as }) => as as Compared))) {
+        // the help and a property after the name describe the first:
+        // one that is what it stands for, if any (a `<math>` beside a
+        // `<group>` of one)
+        const plain = compared.findIndex(
+            ({ as }, ind) => (as as Compared).tag === result[ind].name,
+        );
+        return plain > 0
+            ? [result[plain], ...result.filter((_, ind) => ind !== plain)]
+            : result;
     }
-    return result;
+    return null;
+}
+
+/** What a declaration is compared as: a tag, and a collection's item type. */
+type Compared = { tag: string; itemType?: string };
+
+/**
+ * Whether declarations compared as `compared` declare a name alike, by the
+ * every-branch rule: with one tag, or as collections of one item type
+ * whatever their tags (CHOICES-1.5: a `<repeat>` of maths in one
+ * branch and a `<select>` of maths in another), and not as collections
+ * whose items are known to be of different types (`doenet-e0094`).
+ */
+function alike(compared: Compared[]): boolean {
+    const itemTypes = compared.map(({ itemType }) =>
+        itemType === undefined ? undefined : valueTypeKey(itemType),
+    );
+    if (
+        itemTypes.every((type) => type !== undefined) &&
+        itemTypes.some((type) => type !== itemTypes[0])
+    ) {
+        return false;
+    }
+    if (
+        compared.some(
+            ({ tag }) => valueTypeKey(tag) !== valueTypeKey(compared[0].tag),
+        )
+    ) {
+        return (
+            itemTypes[0] !== undefined &&
+            itemTypes.every((type) => type === itemTypes[0])
+        );
+    }
+    return true;
+}
+
+/**
+ * Integer, number and math are one type (LISTS-2.5), for a name a
+ * branch declares as one and another as another (#2781 decision 2) as for
+ * the items of collections: the key they are compared under, mirroring
+ * `valueTypeKey` in `typeChangeAtLoad.ts`.
+ */
+function valueTypeKey(type: string) {
+    return type === "integer" || type === "number" ? "math" : type;
+}
+
+/** Choosers of numbers, by the attribute that says how many they pick. */
+const NUMBER_CHOOSERS: Record<string, string> = {
+    selectFromSequence: "numToSelect",
+    selectRandomNumbers: "numToSelect",
+    selectPrimeNumbers: "numToSelect",
+    sampleRandomNumbers: "numSamples",
+    samplePrimeNumbers: "numSamples",
+};
+
+/**
+ * Whether `element` is a one-shown-thing (CHOICES-1.8), as far as what is written
+ * says: a `<conditionalContent>`, a `<select>` that picks one
+ * (`branchContainerKind`), or a chooser of numbers whose count is left out
+ * or written as `1`, not written with `copy` or `extend`.
+ */
+function showsOne(element: DastElement): boolean {
+    if (branchContainerKind(element)) {
+        return true;
+    }
+    const attribute = NUMBER_CHOOSERS[element.name];
+    if (attribute === undefined || isWrittenAsCopy(element)) {
+        return false;
+    }
+    const count = getElementAttributeValue(element, attribute);
+    return findAttributeKey(element, attribute) === undefined || count === "1";
+}
+
+/**
+ * The tag of what the chooser of numbers `element` picks, as the worker
+ * reads it from its `type` (`sequenceEntryComponentType`): a number, a math
+ * or, for `letters`, a text; `undefined` when `type` is not written plainly.
+ */
+function chooserEntryTag(element: DastElement): string | undefined {
+    if (element.name !== "selectFromSequence") {
+        return findAttributeKey(element, "type") === undefined
+            ? "number"
+            : undefined;
+    }
+    if (findAttributeKey(element, "type") === undefined) {
+        return "number";
+    }
+    const type = getElementAttributeValue(element, "type")
+        ?.toString()
+        .trim()
+        .toLowerCase();
+    return type === "letters"
+        ? "text"
+        : type === "math" || type === "number"
+          ? type
+          : undefined;
+}
+
+/** `element` compared by its tag, and its items' type for a collection. */
+function ownTag(element: DastElement): Compared {
+    return { tag: element.name, itemType: collectionItemType(element) };
+}
+
+/** What LISTS-2.4 counts among `nodes`: not blank text, a comment or a `<setup>`. */
+function counted(nodes: DastNodes[]): DastNodes[] {
+    return nodes.filter(
+        (node) =>
+            !(node.type === "text" && node.value.trim() === "") &&
+            node.type !== "comment" &&
+            !(node.type === "element" && node.name === "setup"),
+    );
+}
+
+/**
+ * The one component among `nodes`, as LISTS-2.4 counts what a wrapper holds:
+ * not counting blank text, a comment or a `<setup>`. `undefined` when they
+ * hold several, none, or one piece of text (a container); `"unknown"` when
+ * it is a reference (`$y`) or anything else whose type is not read here.
+ */
+function onlyComponent(
+    nodes: DastNodes[],
+): DastElement | "unknown" | undefined {
+    const content = counted(nodes);
+    if (content.length !== 1) {
+        return undefined;
+    }
+    const [only] = content;
+    if (only.type === "element") {
+        return only;
+    }
+    return only.type === "text" ? undefined : "unknown";
+}
+
+/**
+ * Whether a `<group>` holds one thing, as LISTS-2.4 counts (blank text, a
+ * comment or a `<setup>` aside): a component or one piece of text
+ * (`isWrapperOfOneAtLoad`), so that it is read through.
+ */
+function holdsOne(group: DastElement): boolean {
+    return counted(group.children as DastNodes[]).length === 1;
+}
+
+/**
+ * What `element`, a wrapper, stands for, mirroring the description's
+ * `standsFor` (`collectionsAtLoad.ts`, LISTS-2.4): for a `<group>` of one
+ * component, that component; for a one-shown-thing (`showsOne`), what each
+ * of its cases (its `<else>` too) or options holds, when each holds one
+ * component. Through a wrapper in them; a `<group>` of several or none
+ * in them is a `<group>` (so a `<conditionalContent>` whose case holds a
+ * group of two is a `<group>`, as a group of two beside it is). `undefined` when `element` is not
+ * a wrapper, or is a container: a wrapper of several or of one piece of
+ * text, a case or option holding several, or one written with `copy` or
+ * `extend`. `"unknown"` when what it stands for is not read here: a
+ * reference (`$y`) as what it holds, or a chooser of numbers whose
+ * `type` is not written plainly. A chooser of numbers stands for its entry
+ * tag (`chooserEntryTag`).
+ */
+function standsFor(element: DastElement): Compared[] | "unknown" | undefined {
+    if (isWrittenAsCopy(element)) {
+        return undefined;
+    }
+    let parts: DastNodes[][];
+    if (element.name === "group") {
+        parts = [element.children as DastNodes[]];
+    } else if (!showsOne(element)) {
+        return undefined;
+    } else if (NUMBER_CHOOSERS[element.name] !== undefined) {
+        // its entry tag (the worker's `entryTagOf`), when written plainly
+        const entry = chooserEntryTag(element);
+        return entry === undefined ? "unknown" : [{ tag: entry }];
+    } else {
+        const read = branchesOf(element, branchContainerKind(element)!);
+        if (!read || read.length === 0) {
+            return undefined;
+        }
+        parts = read;
+    }
+    const shown: Compared[] = [];
+    let unknown = false;
+    for (const nodes of parts) {
+        const only = onlyComponent(nodes);
+        if (only === undefined) {
+            return undefined;
+        }
+        if (only === "unknown") {
+            unknown = true;
+            continue;
+        }
+        if (isWrittenAsCopy(only)) {
+            // a copy is read as its tag; a wrapper so written stands for
+            // what it copies, which is not read here
+            if (only.name === "group" || showsOne(only)) {
+                unknown = true;
+            } else {
+                shown.push(ownTag(only));
+            }
+            continue;
+        }
+        if (
+            (only.name !== "group" && !showsOne(only)) ||
+            (only.name === "group" && !holdsOne(only))
+        ) {
+            // a component, or a `<group>` of several or none, which is a
+            // container: its own tag, as the run time reads it
+            shown.push(ownTag(only));
+            continue;
+        }
+        const through = standsFor(only);
+        if (through === undefined) {
+            return undefined;
+        }
+        if (through === "unknown") {
+            unknown = true;
+            continue;
+        }
+        shown.push(...through);
+    }
+    return unknown ? "unknown" : shown;
+}
+
+/**
+ * What the every-branch rule compares a declaring `element` as, mirroring
+ * `standsFor` in `typeChangeAtLoad.ts`: what it stands for
+ * (`standsFor`) when that is components of one tag and item type, else
+ * its own tag; `"unknown"` when not read here. Nested choosers too: a
+ * one-pick `<select>` of texts is a text (#2745 item 3, LISTS-1.3).
+ */
+function comparedAs(element: DastElement): {
+    as: Compared | "unknown";
+} {
+    const own = ownTag(element);
+    const shown = standsFor(element);
+    if (shown === "unknown") {
+        return { as: "unknown" };
+    }
+    if (
+        shown === undefined ||
+        shown.length === 0 ||
+        shown.some(
+            ({ tag, itemType }) =>
+                tag !== shown[0].tag || itemType !== shown[0].itemType,
+        )
+    ) {
+        return { as: own };
+    }
+    return { as: shown[0] };
+}
+
+/**
+ * Tags that make their content themselves or hold any number of
+ * components, so that an item written as one is not one value of a known
+ * type (`collectionItemType`).
+ */
+const COMPOSITE_TAGS = new Set([
+    "group",
+    "repeat",
+    "repeatForSequence",
+    "select",
+    "selectFromSequence",
+    "selectRandomNumbers",
+    "selectPrimeNumbers",
+    "sampleRandomNumbers",
+    "samplePrimeNumbers",
+    "conditionalContent",
+    "case",
+    "else",
+    "option",
+    "collect",
+    "sort",
+    "shuffle",
+    "module",
+    "setup",
+    "sequence",
+    "list",
+]);
+
+/**
+ * The one tag of the components among `nodes`, when they are only elements
+ * (blank text aside), each of one tag that is no composite and is not
+ * written with `copy` or `extend`; otherwise `undefined`.
+ */
+function oneTagOf(nodes: DastNodes[]): string | undefined {
+    let tag: string | undefined;
+    for (const node of nodes) {
+        if (node.type === "text" && node.value.trim() === "") continue;
+        if (node.type !== "element") return undefined;
+        if (
+            COMPOSITE_TAGS.has(node.name) ||
+            node.name.endsWith("List") ||
+            isWrittenAsCopy(node) ||
+            (tag !== undefined && node.name !== tag)
+        ) {
+            return undefined;
+        }
+        tag = node.name;
+    }
+    return tag;
+}
+
+/**
+ * The type of the items of the collection `element`, when the DoenetML
+ * says it plainly, mirroring `collectionItemType` in
+ * `typeChangeAtLoad.ts`, conservatively: a `<repeat>` (or
+ * `<repeatForSequence>`) whose template is components of one tag, or a
+ * `<select>` that picks several whose options each hold components of one
+ * tag, the same for every option. `undefined` otherwise (also when not
+ * known from what is written, as for a bare `$v` in a repeat), so the name
+ * is not offered.
+ */
+export function collectionItemType(element: DastElement): string | undefined {
+    if (isWrittenAsCopy(element)) {
+        return undefined;
+    }
+    if (element.name === "repeat" || element.name === "repeatForSequence") {
+        const tag = oneTagOf(element.children as DastNodes[]);
+        // an iteration of several components is an iteration, not one of
+        // them (LISTS-1.3, #2745 item 3)
+        return tag !== undefined &&
+            (element.children as DastNodes[]).filter(
+                (child) => child.type === "element",
+            ).length > 1
+            ? "iteration"
+            : tag;
+    }
+    if (
+        element.name === "select" &&
+        branchContainerKind(element) === undefined
+    ) {
+        let tag: string | undefined;
+        for (const child of element.children) {
+            if (child.type === "text" && child.value.trim() === "") continue;
+            if (child.type !== "element" || child.name !== "option") {
+                return undefined;
+            }
+            if (isWrittenAsCopy(child)) {
+                return undefined;
+            }
+            const held = oneTagOf(child.children as DastNodes[]);
+            if (held === undefined || (tag !== undefined && held !== tag)) {
+                return undefined;
+            }
+            tag = held;
+        }
+        return tag;
+    }
+    return undefined;
 }
 
 /**
  * The element a reference from `container` to its descendant `name`
  * (`$sec.x`) names when `name` is declared in the branches of a branch
  * container below it (`$sec.x` for an `x` in every case of a
- * `<conditionalContent>` in `sec`): the first branch's declaration, which
- * shares its tag with the others. `null` when `container`'s descendants do
+ * `<conditionalContent>` in `sec`): the first declaration
+ * (`branchDeclarations`), which stands for the others. `null` when `container`'s descendants do
  * not declare `name` exactly once so (`declarationsIn`).
  */
 export function branchDeclarationBelow(
@@ -441,7 +809,7 @@ export function sharedBranchNames(
  * The names an element in some branch declares where `sharedBranchNames`
  * (same arguments) leaves them out: below the container, or with `prefix`
  * below what some branch declares by it. A reference through the
- * container by one of them names nothing (`doenet-w0183`), not a property
+ * container by one of them names nothing (`doenet-e0093`), not a property
  * of the container or of the declarations by `prefix`, so neither is
  * offered for it. Read conservatively: every literal name in a branch,
  * hidden or not.

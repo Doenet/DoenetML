@@ -40,14 +40,6 @@ const PassThroughWithoutTagConverter: ComponentWithPassthroughChildren = {
     component: PretextComponent._PassThroughWithoutTag,
     passthroughChildren: true,
 };
-/**
- * Special converter only used for logging.
- */
-const _DEBUG_PassThroughWithLoggingConverter: ComponentWithPassthroughChildren =
-    {
-        component: PretextComponent._PassThroughWithLogging,
-        passthroughChildren: true,
-    };
 const OmitElementConverter = {
     component: PretextComponent._Omit,
     passthroughChildren: false,
@@ -124,6 +116,9 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     isBetween: {
         component: PretextComponent.Boolean,
     },
+    isBlank: {
+        component: PretextComponent.Boolean,
+    },
     isInteger: {
         component: PretextComponent.Boolean,
     },
@@ -146,6 +141,12 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     },
     paginator: PassThroughWithoutTagConverter,
     paginatorControls: OmitElementConverter,
+    // An action with nothing to print. The core API sends it as an
+    // element (for its writable props); the current core sends nothing.
+    animateFromSequence: OmitElementConverter,
+    // Placeholder text: its items, as the current core prints the text it
+    // generates in its place.
+    lorem: { component: PretextComponent.Lorem, passthroughChildren: true },
     pluralize: showAttrOnly("text"),
     hasSameFactoring: {
         component: PretextComponent.Boolean,
@@ -157,7 +158,7 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
         component: PretextComponent.Spreadsheet,
     },
     // `<tabular>`/`<row>`/`<cell>` keep their names in PreTeXt, but not their
-    // attribute spellings, and a `<col>` has to be written from the
+    // attribute spellings, and a PreTeXt `<col>` has to be written from the
     // `<tabular>`'s `columnSpecs` — so they cannot ride the pass-through
     // fallback.
     tabular: {
@@ -242,6 +243,7 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     wrapFunctionPeriodic: { component: PretextComponent.Math },
     wrapNumberPeriodic: { component: PretextComponent.Math },
     graph: { component: PretextComponent.Graph },
+    chart: { component: PretextComponent.Graph },
     point: { component: PretextComponent.PointInText },
     division: {
         component: PretextComponent.Division,
@@ -268,7 +270,8 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
         component: PretextComponent._Fragment,
         passthroughChildren: true,
     },
-    // Ref and Xref are treated the same, but PreTeXt only has <xref>.
+    // Ref and Xref share a renderer: a link within the document becomes a
+    // PreTeXt <xref>, a link to a URL becomes a <url>.
     ref: { component: PretextComponent.Xref, passthroughChildren: true },
     xref: { component: PretextComponent.Xref, passthroughChildren: true },
     ol: { component: PretextComponent.Ol, passthroughChildren: true },

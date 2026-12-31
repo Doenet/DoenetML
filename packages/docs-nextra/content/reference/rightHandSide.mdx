@@ -29,7 +29,7 @@ function of the system's variables and the independent variable is valid.
 <odeSystem name="ode" variables="y" initialConditions="1">
   <rightHandSide>$rhs</rightHandSide>
 </odeSystem>
-<p><m>y(2) = $$ode.numericalSolution[1](2)</m></p>
+<p><m>y(2) = $$ode.numericalSolutions[1](2)</m></p>
 ```
 
 
@@ -54,8 +54,8 @@ expression is read from a `<mathInput>{:dn}` so the equation can be edited inter
     <label><m>t = </m></label>
   </mathInput>
 </p>
-<p><m>x($t) = $$ode.numericalSolution[1]($t)</m></p>
-<p><m>v($t) = $$ode.numericalSolution[2]($t)</m></p>
+<p><m>x($t) = $$ode.numericalSolutions[1]($t)</m></p>
+<p><m>v($t) = $$ode.numericalSolutions[2]($t)</m></p>
 ```
 
 

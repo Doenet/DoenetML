@@ -110,7 +110,19 @@ export function returnGroupIntoListEntriesOfComponentType({
                     : undefined,
                 attributes: {},
                 state: {},
-                doenetAttributes: {},
+                // an entry the author wrote in a list, not a tag of its own,
+                // so a message about it names the list (a `<point>`'s
+                // `doenet-i0053` for `[3,4]` in `endpoints="[3,4] (1,2)"`);
+                // made of the list's text alone (`2` in `<pointList>(1,2)
+                // 2</pointList>`, not `$a+1`), a literal piece of the list,
+                // so its entries are still its own (ACTIONS-1.4,
+                // `entriesOwn`)
+                doenetAttributes: {
+                    entryOfList: true,
+                    ...(children.every((child) => typeof child === "string")
+                        ? { entryOfListText: true }
+                        : {}),
+                },
             };
         }
 
@@ -196,7 +208,7 @@ export function returnGroupIntoListEntriesOfComponentType({
  * (`list-brackets-unmatched`). `componentType` is the component the author
  * wrote: the list, or the owner of the attribute the list is the value of.
  *
- * Its level follows DIAG-1. For a list of texts (`entriesAreText`), an
+ * Its level follows DIAGNOSTICS-2.1. For a list of texts (`entriesAreText`), an
  * unbalanced bracket is valid text, and often meant (`a) apple, b) banana`),
  * so it is an info that only explains the reading. For any other list, an
  * entry with an unbalanced bracket is not a valid value, so it is a warning:

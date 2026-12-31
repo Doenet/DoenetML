@@ -1,0 +1,676 @@
+//! Point, circle, line, line segment, ray, vector, polygon, triangle,
+//! rectangle, polyline and point list, and what is derived from them (a
+//! best-fit line, an intersection, a parabola, an equilibrium point or
+//! line, an endpoint), with what they share: the default
+//! points of a line and a segment, a ray's and a vector's two points and
+//! offset (`pair`), and the limits on a polygon's vertices.
+
+use super::define::*;
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::error::Result;
+
+/// An info at load where a position is read from what a reader enters,
+/// at attribute `attr`, or the element's content with none: while that
+/// isn't coordinates, the object isn't drawn (DIAGNOSTICS-2.9, #5180).
+/// A point's `coords`, a line's `equation`, a circle's `center`, a
+/// segment's `endpoints`, vertices, a vector's head, tail and
+/// displacement, points a curve goes through.
+pub(crate) fn info_if_position_from_input(ctx: &mut PlanCtx<'_, '_>, attr: Option<&str>) {
+    if ctx.position_reads_an_input(attr) {
+        info_position_from_input(ctx, attr);
+    }
+}
+
+/// [`info_if_position_from_input`]'s info, where the position at `attr`
+/// is known to read an input.
+pub(crate) fn info_position_from_input(ctx: &mut PlanCtx<'_, '_>, attr: Option<&str>) {
+    let tag = ctx.component_type().tag();
+    let message = match attr {
+        Some(name) => format!(
+            "`{name}` is read from what a reader enters: while that isn't coordinates, this `<{tag}>` isn't drawn"
+        ),
+        None => format!(
+            "This `<{tag}>`'s position is read from what a reader enters: while that isn't coordinates, it isn't drawn"
+        ),
+    };
+    ctx.info_at_attribute(
+        attr,
+        "cells-position-from-input",
+        &message,
+        &[
+            ("attribute", attr.unwrap_or("content").to_string()),
+            ("componentType", tag.to_string()),
+        ],
+    );
+}
+
+/// An info at attribute `name`, at load, where its value `source` is read
+/// from what a reader enters and they can clear it, or make it a value
+/// `valid` refuses, which leaves the shape blank (DIAGNOSTICS-2.9, #5180):
+/// a circle's `radius`, a line's `slope`, a grid's settings. `effect`
+/// says what it does meanwhile. A slider of values `valid` takes gives
+/// none.
+fn info_if_reader_clears(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
+    source: Option<&Source>,
+    valid: impl Fn(f64) -> bool,
+    effect: &str,
+) {
+    let Some(source) = source else { return };
+    if ctx.written_attr_nodes(name).is_some()
+        && ctx.input_may_leave_invalid(source, valid).is_some()
+    {
+        let (message, args) = clears(name, effect);
+        ctx.info_at_attribute(Some(name), "cells-setting-default", &message, &args);
+    }
+}
+
+/// The info's message and arguments: `name` blank meanwhile, `effect`.
+fn clears(name: &str, effect: &str) -> (String, Vec<(&'static str, String)>) {
+    (
+        format!("`{name}` is read from what a reader enters: while it is blank, {effect}"),
+        crate::diagnostics::meanwhile_args(name, crate::diagnostics::Meanwhile::Blank),
+    )
+}
+
+/// [`info_if_reader_clears`] at node `node`'s attribute `name`, written
+/// with `source`: a member the element plans (a point's grid).
+pub(crate) fn info_at_if_reader_clears(
+    ctx: &mut PlanCtx<'_, '_>,
+    node: crate::dast::NodeId,
+    name: &str,
+    source: &Source,
+    valid: impl Fn(f64) -> bool,
+    effect: &str,
+) {
+    if ctx.input_may_leave_invalid(source, valid).is_some() {
+        let (message, args) = clears(name, effect);
+        ctx.info_at_attribute_of(node, Some(name), "cells-setting-default", &message, &args);
+    }
+}
+
+/// The point `given` for attribute `name` of a shape drawn in the plane:
+/// one of three coordinates, written or named by a reference, loses its
+/// third, with a warning at the attribute (#2989, #4072).
+fn in_plane(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &'static str,
+    given: Option<PointAttr>,
+) -> Result<Option<GivenPoint>> {
+    let point = match given {
+        Some(PointAttr::OtherDims(coords, _)) if coords.len() == 3 => {
+            let mut coords = coords.into_iter();
+            GivenPoint::Tuple([(); 2].map(|()| coords.next().expect("three coordinates")))
+        }
+        Some(PointAttr::Point(GivenPoint::Ref(p))) if ctx.names_three(p) => GivenPoint::Ref(p),
+        Some(PointAttr::Point(GivenPoint::Ref(p))) if let Some(xy) = ctx.pair_of_a_triple(p) => {
+            GivenPoint::Tuple(xy.map(Source::reference))
+        }
+        given => return given.map(PointAttr::point).transpose(),
+    };
+    let message = format!(
+        "the third coordinate of `{name}` is dropped: a {} is in the plane",
+        ctx.component_type().tag()
+    );
+    let args = [
+        ("reason", "attribute".to_string()),
+        ("attribute", name.to_string()),
+    ];
+    let _ = ctx.warn_at_attribute(name, "cells-dropped-coordinate", &message, &args);
+    Ok(Some(point))
+}
+
+/// The points `pieces` give, as [`PlanCtx::point_entries`], at most `max`;
+/// an entry written as an array or a set (`[3, 4]`) isn't coordinates: a
+/// blank point, with a warning at the list naming it and the tuple to
+/// write (DIAGNOSTICS-2.3, #3327, #4868).
+fn list_points(
+    ctx: &mut PlanCtx<'_, '_>,
+    pieces: Vec<ListPiece>,
+    max: f64,
+) -> Result<Vec<GivenPoint>> {
+    let mut out = Vec::with_capacity(pieces.len());
+    let mut run = Vec::new();
+    for piece in pieces {
+        if let ListPiece::Text(text) = &piece
+            && let Some((kind @ ("array" | "set"), suggestion)) = point::not_coordinates(text)
+        {
+            out.extend(ctx.point_entries(std::mem::take(&mut run), f64::INFINITY)?);
+            // Named as written: `<list type="point">` a `<list>`.
+            if let Some(ty) = ComponentType::from_tag(ctx.record().tag()) {
+                point::warn_not_coordinates(ctx, ty, None, text, kind, suggestion);
+            }
+            let blank = || Source::constant(crate::program::MISSING);
+            out.push(GivenPoint::Tuple([blank(), blank()]));
+        } else {
+            run.push(piece);
+        }
+    }
+    out.extend(ctx.point_entries(run, f64::INFINITY)?);
+    if max < out.len() as f64 {
+        out.truncate(if max < 1.0 { 0 } else { max.floor() as usize });
+    }
+    Ok(out)
+}
+
+/// Warns, at a list of points or vectors of two coordinates each, that it
+/// drops the third of those of three among `pieces`, elements written in
+/// it or references (#2989): a list of literals and references of any
+/// dimension keeps each its own (`settle_spatial_point_lists`).
+fn warn_of_dropped_entries(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
+    // An interval, written in the list or named whole, is no coordinates:
+    // the entry it gives is blank, a warning at the list as an array's is
+    // (VALUES-1.1, #4971, #4972).
+    let interval = pieces.iter().find_map(|p| match p {
+        ListPiece::Reference(p) | ListPiece::Element(p)
+            if ctx.ref_prop_name(*p).is_none()
+                && ctx.reference_type(*p).ok().flatten() == Some(ComponentType::Interval) =>
+        {
+            Some(*p)
+        }
+        _ => None,
+    });
+    if let Some(p) = interval {
+        let written = ctx.text_written_at(p).unwrap_or_default();
+        let own = ctx.component_type();
+        point::warn_not_coordinates(ctx, own, None, &written, "interval", None);
+    }
+    let three = pieces.iter().any(
+        |p| matches!(p, ListPiece::Reference(p) | ListPiece::Element(p) if ctx.names_three(*p)),
+    );
+    if three {
+        ctx.warn_with(
+            "cells-dropped-coordinate",
+            "a point of this list has a third coordinate, which is dropped: this list reads two",
+            &[("reason", "list".to_string())],
+        );
+    }
+}
+
+pub(crate) mod angle;
+pub(crate) mod capped_point_list;
+pub mod circle;
+mod drag;
+pub mod line;
+mod pair;
+pub mod point;
+pub(crate) mod point_list;
+pub(crate) mod point_list_entry;
+pub mod polygon;
+pub mod polyline;
+pub(crate) mod ray;
+pub(crate) mod rectangle;
+pub(crate) mod regular_polygon;
+pub mod segment;
+pub(crate) mod triangle;
+pub(crate) mod vector;
+pub(crate) mod vector_list;
+
+pub(crate) mod best_fit_line;
+pub(crate) mod curve;
+pub(crate) mod endpoint;
+pub(crate) mod equilibrium_curve;
+pub(crate) mod equilibrium_line;
+pub(crate) mod equilibrium_point;
+pub(crate) mod intersection;
+pub(crate) mod over_iterations;
+pub(crate) mod parabola;
+// A slope field and a vector field (ADR 0092).
+pub(crate) mod field;
+
+// regions-geometry group
+pub(crate) mod cobweb_polyline;
+pub(crate) mod pegboard;
+pub(crate) mod region_between_curve_x_axis;
+pub(crate) mod region_between_curves;
+pub(crate) mod region_half_plane;
+
+/// The most vertices of a polygon, and of a rigid one.
+pub use crate::limits::{MAX_RIGID_VERTICES, MAX_VERTICES};
+
+/// A line's or segment's default points: a missing first point is (1, 0)
+/// and a missing second one (0, 0); a direction-based line's first point
+/// is the latter.
+pub(crate) const DEFAULT_FIRST_POINT: [f64; 2] = [1.0, 0.0];
+pub(crate) const DEFAULT_SECOND_POINT: [f64; 2] = [0.0, 0.0];
+
+pub(crate) mod constrain_to {
+    use super::*;
+
+    component! {
+        /// `<constrainTo>$c</constrainTo>` among a point's constraints: the
+        /// point is projected onto what the reference names, or onto the
+        /// nearest of several (`<constrainTo>$l1 $l2</constrainTo>`). Only
+        /// ever a member of a point's `constraints` group (ADR 0080).
+        tags: ["constrainTo"],
+        flags: [owned],
+        // Where it is named, its attributes read back (`named_in_owner`).
+        props {
+            relativeToGraphScales: by_planner { boolean },
+        }
+        attributes {
+            relativeToGraphScales: Bool(false),
+        }
+        children: Value,
+        owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::ConstrainTo);
+        wiring.set_planned(Planned {
+            relativeToGraphScales: Wire::constant(f64::from(a.relativeToGraphScales)),
+        });
+        Ok(wiring)
+    }
+}
+
+pub(crate) mod attract_to {
+    use super::*;
+
+    component! {
+        /// `<attractTo threshold="0.5">$c</attractTo>` among a point's
+        /// constraints: the point is projected onto what the reference
+        /// names (the nearest of several) when it is within `threshold` of
+        /// it, else left where it is. Only ever a member of a point's
+        /// `constraints` group (ADR 0080).
+        tags: ["attractTo"],
+        flags: [owned],
+        // Where it is named, its attributes read back, as the current
+        // core's (`named_in_owner`): its threshold, as written, else a
+        // fiftieth of the graph's scale when measured in it, else half a
+        // unit, as its point reads it.
+        props {
+            threshold: by_planner,
+            relativeToGraphScales: by_planner { boolean },
+        }
+        attributes {
+            threshold: Scalar,
+            relativeToGraphScales: Bool(false),
+        }
+        children: Value,
+        owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let default = if a.relativeToGraphScales && ctx.parent_in_graph() {
+            0.02
+        } else {
+            0.5
+        };
+        let mut wiring = ElemWiring::of(ComponentType::AttractTo);
+        wiring.set_planned(Planned {
+            threshold: super::read_back(a.threshold, default),
+            relativeToGraphScales: Wire::constant(f64::from(a.relativeToGraphScales)),
+        });
+        Ok(wiring)
+    }
+}
+
+/// A constraint's attribute read back as a prop where it is named in its
+/// point (`named_in_owner`): as written, else `default`, as its point
+/// reads it.
+fn read_back(source: Option<Source>, default: f64) -> Wire {
+    match source {
+        Some(s) => s.into(),
+        None => Wire::constant(default),
+    }
+}
+
+pub(crate) mod constrain_to_grid {
+    use super::*;
+
+    component! {
+        /// `<constrainToGrid dx dy xoffset yoffset>` among a point's
+        /// constraints: the point snaps to the grid. Only ever a member of a
+        /// point's `constraints` group (ADR 0080).
+        tags: ["constrainToGrid"],
+        flags: [owned],
+        // Where it is named, its attributes read back (`named_in_owner`).
+        props {
+            dx: by_planner,
+            dy: by_planner,
+            dz: by_planner,
+            xOffset: by_planner,
+            yOffset: by_planner,
+            zOffset: by_planner,
+        }
+        attributes {
+            dx: Scalar,
+            dy: Scalar,
+            dz: Scalar,
+            xoffset: Scalar,
+            yoffset: Scalar,
+            zoffset: Scalar,
+        }
+        owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let g = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::ConstrainToGrid);
+        wiring.set_planned(Planned {
+            dx: super::read_back(g.dx, 1.0),
+            dy: super::read_back(g.dy, 1.0),
+            dz: super::read_back(g.dz, 1.0),
+            xOffset: super::read_back(g.xoffset, 0.0),
+            yOffset: super::read_back(g.yoffset, 0.0),
+            zOffset: super::read_back(g.zoffset, 0.0),
+        });
+        Ok(wiring)
+    }
+}
+
+pub(crate) mod attract_to_grid {
+    use super::*;
+
+    component! {
+        /// `<attractToGrid dx dy xoffset yoffset xThreshold yThreshold
+        /// includeGridlines>` among a point's constraints: the point snaps
+        /// to a grid point when both coordinates are within their
+        /// thresholds of it, or each coordinate to a grid line with
+        /// `includeGridlines`. Only ever a member of a point's
+        /// `constraints` group (ADR 0080).
+        tags: ["attractToGrid"],
+        flags: [owned],
+        // Where it is named, its attributes read back, as the current
+        // core's (`named_in_owner`), with its point's defaults.
+        props {
+            dx: by_planner,
+            dy: by_planner,
+            dz: by_planner,
+            xOffset: by_planner,
+            yOffset: by_planner,
+            zOffset: by_planner,
+            xThreshold: by_planner,
+            yThreshold: by_planner,
+            zThreshold: by_planner,
+            includeGridlines: by_planner { boolean },
+        }
+        attributes {
+            dx: Scalar,
+            dy: Scalar,
+            dz: Scalar,
+            xoffset: Scalar,
+            yoffset: Scalar,
+            zoffset: Scalar,
+            xthreshold: Scalar,
+            ythreshold: Scalar,
+            zthreshold: Scalar,
+            includeGridlines: Flag(false),
+        }
+        owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let g = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::AttractToGrid);
+        wiring.set_planned(Planned {
+            dx: super::read_back(g.dx, 1.0),
+            dy: super::read_back(g.dy, 1.0),
+            dz: super::read_back(g.dz, 1.0),
+            xOffset: super::read_back(g.xoffset, 0.0),
+            yOffset: super::read_back(g.yoffset, 0.0),
+            zOffset: super::read_back(g.zoffset, 0.0),
+            xThreshold: super::read_back(g.xthreshold, 0.2),
+            yThreshold: super::read_back(g.ythreshold, 0.2),
+            zThreshold: super::read_back(g.zthreshold, 0.2),
+            includeGridlines: g.includeGridlines.into(),
+        });
+        Ok(wiring)
+    }
+}
+
+pub(crate) mod constrain_to_graph {
+    use super::*;
+
+    component! {
+        /// `<constrainToGraph buffer="0.01"/>` among a point's constraints:
+        /// the point is held inside the graph it is in, `buffer` of the
+        /// graph's width and height in from its edges. Only ever a member
+        /// of a point's `constraints` group (ADR 0080).
+        tags: ["constrainToGraph"],
+        flags: [owned],
+        // Where it is named, its attributes read back (`named_in_owner`).
+        props {
+            buffer: by_planner,
+        }
+        attributes {
+            buffer: Scalar,
+        }
+        owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::ConstrainToGraph);
+        wiring.set_planned(Planned {
+            buffer: super::read_back(a.buffer, 0.01),
+        });
+        Ok(wiring)
+    }
+}
+
+pub(crate) mod constrain_to_interior {
+    use super::*;
+
+    component! {
+        /// `<constrainToInterior>$c</constrainToInterior>` among a point's
+        /// constraints: the point stays where it is inside what the
+        /// reference names (a circle, a polygon), and is moved onto its
+        /// edge from outside. Only ever a member of a point's
+        /// `constraints` group (ADR 0080).
+        tags: ["constrainToInterior"],
+        flags: [owned],
+        // Where it is named, its attribute read back, as `<constrainTo>`'s.
+        props {
+            relativeToGraphScales: by_planner { boolean },
+        }
+        attributes {
+            relativeToGraphScales: Bool(false),
+        }
+        children: Value,
+        owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::ConstrainToInterior);
+        wiring.set_planned(Planned {
+            relativeToGraphScales: Wire::constant(f64::from(a.relativeToGraphScales)),
+        });
+        Ok(wiring)
+    }
+}
+
+pub(crate) mod constrain_to_angles {
+    use super::*;
+
+    component! {
+        /// `<constrainToAngles center="(1,1)">0, pi/2</constrainToAngles>`
+        /// among a point's constraints: the point moves to the nearest of
+        /// the angles (radians) about the center, the origin unless given,
+        /// keeping its distance from it, as the current core's
+        /// `ConstrainToAngles.js`. Its angles are a list (LISTS-1.6): split
+        /// by commas, else by spaces; a reference to a list gives one per
+        /// entry. Only ever a member of a point's `constraints` group, or
+        /// of another constraint's (ADR 0080).
+        tags: ["constrainToAngles"],
+        flags: [owned],
+        attributes {
+            center: Point,
+        }
+        children: List,
+        owner: Point,
+    }
+}
+
+pub(crate) mod attract_to_angles {
+    use super::*;
+
+    component! {
+        /// `<attractToAngles threshold="0.3">` among a point's constraints:
+        /// [`constrain_to_angles`] only when
+        /// that moves the point less than `threshold`, as the current
+        /// core's `AttractToAngles.js`.
+        tags: ["attractToAngles"],
+        flags: [owned],
+        attributes {
+            center: Point,
+            threshold: Scalar,
+        }
+        children: List,
+        owner: Point,
+    }
+}
+
+// regions-geometry group
+
+pub(crate) mod attract_to_constraint {
+    use super::*;
+
+    component! {
+        /// `<attractToConstraint threshold="0.5">` around one constraint
+        /// among a point's constraints: that constraint's result when it
+        /// applied within `threshold` of the point, else the point as it
+        /// was, as the current core's `AttractToConstraint.js`. Only ever a
+        /// member of a point's `constraints` group, or of another
+        /// constraint's (ADR 0080).
+        tags: ["attractToConstraint"],
+        flags: [owned],
+        // Where it is named, its threshold read back, as the current
+        // core's (`named_in_owner`): as written, else half a unit.
+        props {
+            threshold: by_planner,
+        }
+        attributes {
+            threshold: Scalar,
+        }
+        children: None {
+            constraints: [
+                ConstrainTo,
+                ConstrainToGrid,
+                AttractTo,
+                AttractToGrid,
+                ConstrainToGraph,
+                ConstrainToInterior,
+                ConstrainToAngles,
+                AttractToAngles,
+                AttractToConstraint,
+                ConstraintUnion,
+            ],
+        },
+        owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::AttractToConstraint);
+        wiring.set_planned(Planned {
+            threshold: super::read_back(a.threshold, 0.5),
+        });
+        Ok(wiring)
+    }
+}
+
+pub(crate) mod constraint_union {
+    use super::*;
+
+    component! {
+        /// `<constraintUnion>` of constraints among a point's constraints:
+        /// the result nearest the point among those of its constraints that
+        /// applied, as the current core's `ConstraintUnion.js`. Only ever a
+        /// member of a point's `constraints` group, or of another
+        /// constraint's (ADR 0080).
+        tags: ["constraintUnion"],
+        flags: [owned],
+        children: None {
+            constraints: [
+                ConstrainTo,
+                ConstrainToGrid,
+                AttractTo,
+                AttractToGrid,
+                ConstrainToGraph,
+                ConstrainToInterior,
+                ConstrainToAngles,
+                AttractToAngles,
+                AttractToConstraint,
+                ConstraintUnion,
+            ],
+        },
+        owner: Point,
+    }
+}
+
+impl crate::components::ComponentType {
+    /// Whether it is drawn as text outside a graph (a point's coordinates,
+    /// a vector, a line's or a parabola's equation, an angle, a function's
+    /// formula), in the
+    /// text color around it, so a `styleNumber` written on it there colors
+    /// nothing (INHERITANCE-1.5, `doenet-i0067`).
+    pub(crate) fn drawn_as_text_outside_graph(self) -> bool {
+        use crate::components::ComponentType as T;
+        matches!(
+            self,
+            T::Point | T::Vector | T::Line | T::Angle | T::Function | T::Parabola
+        )
+    }
+}
+
+/// How many of the points a shape's count asks for, where a value gives it,
+/// the shape is planned with: `least`, or as many as the load finds it asks
+/// for, up to `most`; past those it is drawn with `most`, and a warning says
+/// so. [`count_read`] says what the count is.
+pub(crate) fn places(ctx: &mut PlanCtx<'_, '_>, least: usize, most: usize) -> usize {
+    let asked = ctx.live_cap_from(least);
+    if asked > most {
+        past_most(ctx, most);
+    }
+    asked.min(most)
+}
+
+/// Warns that the shape is drawn with the first `most` of the points it asks
+/// for.
+pub(crate) fn past_most(ctx: &mut PlanCtx<'_, '_>, most: usize) {
+    let tag = ctx.component_type().tag();
+    ctx.warn_with(
+        crate::diagnostics::LIMIT,
+        &format!(
+            "a <{tag}> of more than {most} points is not supported: it shows the first {most}"
+        ),
+        &crate::diagnostics::limit_args(tag, Some(most)),
+    );
+}
+
+/// Port `count` holds the count [`places`] planned `least` or more places
+/// for, `most` at most. One past the most is all the load is asked for, to
+/// know that it is. Returns the count so held, which the shape's own must
+/// read: a load leaves out what nothing reads.
+pub(crate) fn count_read(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    count: Port,
+    least: usize,
+    most: usize,
+) -> Port {
+    let asked = wiring.hidden(Source::computed_k(OpSpec::Min, count, (most + 1) as f64));
+    wiring.caps(asked, ctx.live_cap_from(least).min(most + 1), most + 1);
+    asked
+}

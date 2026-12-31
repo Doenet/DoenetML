@@ -1,0 +1,396 @@
+import { describe, expect, it } from "vitest";
+import { chartToPrefigure, graphToPrefigure } from ".";
+import type { CellsFlatDastElement, CellsGraphView } from "./view";
+
+const STYLE = {
+    lineColor: "#1f5dff",
+    lineWidth: 4,
+    lineOpacity: 0.7,
+    lineStyle: "solid",
+    fillColor: "#1f5dff",
+    fillOpacity: 0.3,
+    fillStyle: "solid",
+    markerColor: "#1f5dff",
+    markerOpacity: 0.7,
+    markerSize: 5,
+    markerStyle: "circle",
+};
+
+let nextId = 1;
+
+function el(
+    name: string,
+    props: Record<string, unknown>,
+    children: CellsFlatDastElement[] = [],
+): CellsFlatDastElement & { all: CellsFlatDastElement[] } {
+    const element: CellsFlatDastElement = {
+        type: "element",
+        name,
+        data: { id: nextId++, props },
+        children: children.map((c) => ({ id: c.data.id })),
+    };
+    const all = [
+        element,
+        ...children.flatMap(
+            (c) =>
+                (c as unknown as { all?: CellsFlatDastElement[] }).all ?? [c],
+        ),
+    ];
+    return Object.assign(element, { all });
+}
+
+const GRAPH_PROPS = {
+    xMin: -10,
+    xMax: 10,
+    yMin: -10,
+    yMax: 10,
+    width: { size: 425, isAbsolute: true },
+    aspectRatio: 1,
+    grid: "none",
+    displayXAxis: true,
+    displayYAxis: true,
+};
+
+function viewOf(
+    children: CellsFlatDastElement[],
+    graphProps: Record<string, unknown> = {},
+): CellsGraphView {
+    const graph = el("graph", { ...GRAPH_PROPS, ...graphProps }, children);
+    return {
+        elements: Object.fromEntries(graph.all.map((e) => [e.data.id, e])),
+        graphId: graph.data.id,
+    };
+}
+
+describe("graphToPrefigure on the cells view", () => {
+    it("assembles the diagram from the graph's bounds, size and axes", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([], { xLabel: "x", xLabelHasLatex: false }),
+        );
+        expect(xml).toBe(
+            '<diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all"><xlabel alignment="nw" color="currentColor">x</xlabel></axes></coordinates><annotations></annotations></diagram>',
+        );
+        expect(warnings).toEqual([]);
+    });
+
+    it("draws a point from its serialized coordinates, its label at the upper right by default", () => {
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("point", {
+                    x: { math_object: "1" },
+                    y: { math_object: "2" },
+                    selectedStyle: STYLE,
+                    labelForGraph: "P",
+                    labelHasLatex: false,
+                }),
+            ]),
+        );
+        expect(xml).toContain('<point at="point_0" p="(1,2)"');
+        expect(xml).toContain('alignment="ne">P</point>');
+    });
+
+    it("names an endpoint by its own type", () => {
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("point", {
+                    componentType: "endpoint",
+                    open: true,
+                    x: { math_object: "1" },
+                    y: { math_object: "2" },
+                    selectedStyle: STYLE,
+                }),
+            ]),
+        );
+        expect(xml).toContain('<point at="endpoint_0" p="(1,2)"');
+        expect(xml).not.toContain("fill=");
+    });
+
+    it("draws a function by its formula, on the graph's range widened by a tenth", () => {
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("polyline", {
+                    componentType: "function",
+                    numericalVertices: [],
+                    selectedStyle: STYLE,
+                    fDefinitions: [
+                        {
+                            functionType: "formula",
+                            formula: ["^", "x", 2],
+                            variables: ["x"],
+                            domain: null,
+                        },
+                    ],
+                }),
+            ]),
+        );
+        expect(xml).toContain(
+            '<graph at="curve_0" function="curve_0_f(x)=x^2" domain="(-12,12)"',
+        );
+    });
+
+    it("draws a curve of a function on the range the view sends, else its domain cut to the widened range", () => {
+        const curve = (bounds: Record<string, unknown>) =>
+            el("polyline", {
+                componentType: "curve",
+                curveType: "function",
+                numericalVertices: [],
+                selectedStyle: STYLE,
+                flipFunction: false,
+                ...bounds,
+                fDefinitions: [
+                    {
+                        functionType: "formula",
+                        formula: ["^", "x", 2],
+                        variables: ["x"],
+                        domain: [
+                            [
+                                "interval",
+                                ["tuple", -1, 50],
+                                ["tuple", false, false],
+                            ],
+                        ],
+                    },
+                ],
+            });
+        // As the view sends it: the JS core's `parMin` and `parMax`.
+        expect(
+            graphToPrefigure(viewOf([curve({ parMin: -1, parMax: 12 })])).xml,
+        ).toContain('domain="(-1,12)"');
+        // A written range wins over the domain (CORE-REQUESTS row 189).
+        expect(
+            graphToPrefigure(viewOf([curve({ parMin: -1, parMax: 1 })])).xml,
+        ).toContain('domain="(-1,1)"');
+        // None sent: the domain cut to the graph's range widened by a tenth.
+        expect(graphToPrefigure(viewOf([curve({})])).xml).toContain(
+            'domain="(-1,12)"',
+        );
+    });
+
+    it("draws a spline from its through points and control points", () => {
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("polyline", {
+                    componentType: "curve",
+                    curveType: "bezier",
+                    parMin: 0,
+                    parMax: 1,
+                    selectedStyle: STYLE,
+                    numericalThroughPoints: [
+                        [0, 0],
+                        [3, 0],
+                    ],
+                    numericalControlPoints: [
+                        [
+                            [-1, 0],
+                            [1, 1],
+                        ],
+                        [
+                            [2, 1],
+                            [4, -1],
+                        ],
+                    ],
+                }),
+            ]),
+        );
+        expect(xml).toContain("<parametric-curve");
+    });
+
+    it("reports a graphical type it does not draw, and leaves out what is not graphical", () => {
+        const { warnings } = graphToPrefigure(
+            viewOf([el("parabola", {}), el("textInput", {})]),
+        );
+        expect(
+            warnings.map((w) => [
+                (w as { code?: string }).code,
+                (w as { args?: unknown }).args,
+            ]),
+        ).toEqual([["doenet-w0084", { subject: "<parabola>" }]]);
+    });
+
+    it("draws an integer as the number it inherits from", () => {
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("integer", {
+                    numericalAnchor: [5, 5],
+                    positionFromAnchor: "center",
+                    text: "4",
+                }),
+            ]),
+        );
+        expect(xml).toContain(
+            '<label at="integer_0" anchor="(5,5)" alignment="c" color="currentColor">4</label>',
+        );
+    });
+
+    it("leaves out an empty text silently", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([
+                el("text", {
+                    numericalAnchor: [
+                        { math_object: "1" },
+                        { math_object: "1" },
+                    ],
+                    positionFromAnchor: "center",
+                    selectedStyle: STYLE,
+                    value: "",
+                }),
+            ]),
+        );
+        expect(xml).not.toContain("<label");
+        expect(warnings).toEqual([]);
+    });
+
+    it("swaps an angle's points when its measure is the reflex side", () => {
+        const angle = (radians: number) =>
+            graphToPrefigure(
+                viewOf([
+                    el("angle", {
+                        numericalFirstPoint: [1, 0],
+                        numericalVertex: [0, 0],
+                        numericalThirdPoint: [0, 1],
+                        radians,
+                        radius: 1,
+                        selectedStyle: STYLE,
+                    }),
+                ]),
+            ).xml;
+        expect(angle(Math.PI / 2)).toContain('points="((1,0),(0,0),(0,1))"');
+        expect(angle((3 * Math.PI) / 2)).toContain(
+            'points="((0,1),(0,0),(1,0))"',
+        );
+    });
+
+    it("draws a piecewise function piece by piece", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([
+                el("polyline", {
+                    componentType: "piecewiseFunction",
+                    numericalVertices: [],
+                    selectedStyle: STYLE,
+                    fDefinitions: [
+                        {
+                            functionType: "formula",
+                            variables: ["x"],
+                            domain: null,
+                            formula: [
+                                "piecewise",
+                                [
+                                    "tuple",
+                                    ["^", "x", 3],
+                                    [
+                                        "lts",
+                                        ["tuple", -2, "x", 2],
+                                        ["tuple", true, true],
+                                    ],
+                                ],
+                                ["tuple", ["^", "x", 2], ["ge", "x", 5]],
+                                ["tuple", 0, true],
+                            ],
+                        },
+                    ],
+                }),
+            ]),
+        );
+        expect(warnings).toEqual([]);
+        expect(xml).toContain('function="curve_0_0_f(x)=x^3" domain="(-2,2)"');
+        expect(xml).toContain('function="curve_0_1_f(x)=x^2" domain="(5,12)"');
+        expect(xml).toContain('function="curve_0_3_f(x)=0" domain="(-12,-2)"');
+    });
+
+    it("draws a case on a union of domains as pieces, or as one piece when earlier pieces take its gaps", () => {
+        const open = (lo: number, hi: number) => [
+            "lts",
+            ["tuple", lo, "x", hi],
+            ["tuple", true, true],
+        ];
+        const drawn = (pieces: unknown[]) =>
+            graphToPrefigure(
+                viewOf([
+                    el("polyline", {
+                        componentType: "piecewiseFunction",
+                        numericalVertices: [],
+                        selectedStyle: STYLE,
+                        fDefinitions: [
+                            {
+                                functionType: "formula",
+                                variables: ["x"],
+                                domain: null,
+                                formula: ["piecewise", ...pieces],
+                            },
+                        ],
+                    }),
+                ]),
+            ).xml;
+        // Two pieces of one formula, on (-8,-6) and (-6,-4): a piece each.
+        const split = drawn([
+            ["tuple", "x", ["or", open(-8, -6), open(-6, -4)]],
+        ]);
+        expect(split).toContain('function="curve_0_0_f(x)=x" domain="(-8,-6)"');
+        expect(split).toContain('function="curve_0_1_f(x)=x" domain="(-6,-4)"');
+        // What of (-5,5) the piece on (-5,-2) leaves: the one piece.
+        const hull = drawn([
+            ["tuple", -2, open(-5, -2)],
+            ["tuple", 1, ["or", open(-5, -2.5), open(-2, 5)]],
+        ]);
+        expect(hull).toContain('function="curve_0_1_f(x)=1" domain="(-2,5)"');
+        expect(hull).not.toContain('domain="(-5,-2.5)"');
+    });
+
+    it("draws nothing for a graph inside a graph", () => {
+        const inner = el("graph", GRAPH_PROPS);
+        const view = viewOf([inner]);
+        expect(graphToPrefigure({ ...view, graphId: inner.data.id })).toEqual({
+            xml: null,
+            warnings: [],
+            hasAuthorAnnotations: false,
+        });
+    });
+
+    it("says whether the author wrote annotations, even empty ones", () => {
+        expect(graphToPrefigure(viewOf([])).hasAuthorAnnotations).toBe(false);
+        expect(
+            graphToPrefigure(viewOf([el("annotations", {})]))
+                .hasAuthorAnnotations,
+        ).toBe(true);
+        // As the view sends them now: an `annotations` prop, no child.
+        expect(
+            graphToPrefigure(viewOf([], { annotations: [] }))
+                .hasAuthorAnnotations,
+        ).toBe(true);
+    });
+
+    it("draws the annotations the view sends", () => {
+        const view = viewOf([]);
+        const graph = view.elements[view.graphId];
+        graph.data.props.annotations = [
+            {
+                text: "the whole figure",
+                speech: "",
+                sonify: false,
+                circular: false,
+                hasRefAttribute: true,
+                refResolutions: [
+                    { componentIdx: view.graphId, unresolvedPath: null },
+                ],
+                children: [],
+            },
+        ];
+        const { xml, warnings, hasAuthorAnnotations } = graphToPrefigure(view);
+        expect(hasAuthorAnnotations).toBe(true);
+        expect(xml).toContain(
+            '<annotations><annotation ref="figure" text="the whole figure"></annotation></annotations>',
+        );
+        expect(warnings).toEqual([]);
+    });
+
+    it("sends a chart to the chart converter", () => {
+        const chart = el("chart", {});
+        const view = {
+            elements: { [chart.data.id]: chart },
+            graphId: chart.data.id,
+        };
+        expect(graphToPrefigure(view)).toEqual(
+            chartToPrefigure(view, chart.data.id),
+        );
+    });
+});

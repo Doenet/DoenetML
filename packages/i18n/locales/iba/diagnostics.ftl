@@ -64,13 +64,9 @@ line-equation-invalid-format = Format persamaan garis dalam pemubah { $variable1
 
 ray-overprescribed-through = Sinar disebut ngena through, endpoint enggau direction.  through ti disebut enda dititihka.
 
-ray-dimension-mismatch = numDimensions enda sebaka dalam sinar.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor disebut ngena head, tail enggau displacement.  head ti disebut enda dititihka.
-
-vector-dimension-mismatch = numDimensions enda sebaka dalam vektor.
 
 ## Attracting and constraining
 
@@ -510,6 +506,10 @@ composite-circular-dependency =
 reference-no-referent = Nadai utai ditemu ke rujuk: `{ $reference }`
 
 reference-multiple-referents = Mayuh utai ditemu ke rujuk: `{ $reference }`
+
+reference-names-nothing = Nadai utai ditemu ke rujuk: `{ $reference }`
+
+reference-names-several = Mayuh utai ditemu ke rujuk: `{ $reference }`
 
 ## Children that do not match
 

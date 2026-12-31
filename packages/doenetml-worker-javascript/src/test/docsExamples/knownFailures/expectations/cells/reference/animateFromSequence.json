@@ -1,0 +1,15 @@
+{
+    "reference/animateFromSequence.mdx#ed1719db10": {
+        "ref": "#5180",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"animationMode=\\\"$userMode.text\\\"\""]
+    },
+    "reference/animateFromSequence.mdx#16984525fa": {
+        "ref": "#4173",
+        "reason": "no info at load at a value a reader enters",
+        "fails": [
+            "no info at \"animationInterval=\\\"$miA\\\"\"",
+            "no info at \"animationInterval=\\\"$miB\\\"\""
+        ]
+    }
+}

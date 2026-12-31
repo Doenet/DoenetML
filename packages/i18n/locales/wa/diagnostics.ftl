@@ -89,13 +89,9 @@ line-equation-invalid-format = Format nén valåbe po l' ecwåcion d' ene droete
 
 ray-overprescribed-through = Li dimeye-droete est dnêye pa through, endpoint et direction. On passe houte do through dné.
 
-ray-dimension-mismatch = numDimensions ni corespond nén dins ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Li vecteur est dné pa head, tail et displacement. On passe houte do head dné.
-
-vector-dimension-mismatch = numDimensions ni corespond nén dins vector.
 
 ## Attracting and constraining
 
@@ -549,6 +545,10 @@ composite-circular-dependency =
 reference-no-referent = Nou referint di trové pol referince : `{ $reference }`
 
 reference-multiple-referents = Sacwants referints di trovés pol referince : `{ $reference }`
+
+reference-names-nothing = Nou referint di trové pol referince : `{ $reference }`
+
+reference-names-several = Sacwants referints di trovés pol referince : `{ $reference }`
 
 ## Children that do not match
 

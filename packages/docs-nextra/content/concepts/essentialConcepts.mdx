@@ -9,7 +9,7 @@ DoenetML is a **markup language** much like HTML. When creating content in Doene
 
 * **Components** - also called "tags" informally, describe the type of content that is being defined or rendered. Typically, a component will consist of an opening tag `<componentName>` and a closing tag `</componentName>`, with content, content specifications, or other components occuring between these two tags. Some components, if they do not require additional information, may be self-closing, `<componentName/>`.
 
-* **Attributes** - provide information necessary to define the component's desired behavior within the opening tag. The syntax for specifying an attribute is: `<componentName attr="value">`.
+* **Attributes** - provide information necessary to define the component's desired behavior within the opening tag. The syntax for specifying an attribute is: `<componentName attr="value">`. An attribute written with no value, as in `<math simplify>{:dn}`, turns on an attribute that is true or false, or that gives `true` a meaning of its own (`simplify` is `simplify="full"`). On any other attribute, such as `displayDigits` or `prefill`, it is an error. An attribute written empty, `displayDigits=""`, is read as not written, with a warning.
 
 * **Properties (or Props)** - props are stored information relating to a component that may be accessed by referencing the component by name, followed by the name of the property. 
 
@@ -94,8 +94,7 @@ When you need to access the value of the named component or one of its stored pr
 <a id="lists"></a>
 ## Writing a list
 
-Many components take a list written as text: a list like
-`<mathList>{:dn}` or `<numberList>{:dn}`, the options of a `<select>{:dn}`,
+Many components take a list written as text: a `<list>{:dn}`, the options of a `<select>{:dn}`,
 the values a `<repeat>{:dn}` repeats `for`, the numbers a `<sum>{:dn}` or
 `<sort>{:dn}` works on, and attributes such as `vertices` or `variables`. All
 of them separate the entries by the same rule:
@@ -105,34 +104,44 @@ of them separate the entries by the same rule:
   each entry are ignored. Otherwise they are separated by spaces.
   `x + 1, y` is the two entries `x + 1` and `y`, while `x y z` is three.
 * **Brackets keep their contents together.** No comma or space inside
-  parentheses, square brackets or braces separates entries, so `f(x, y) z` and
-  `(1, 2), (3, 4)` are two entries each. Any closing bracket closes any opening
+  parentheses, square brackets, braces or the angle brackets of a vector
+  (`⟨1, 2⟩`) separates entries, so `f(x, y) z`, `(1, 2), (3, 4)` and
+  `⟨5, 6⟩ (1, 2)` are two entries each. Any closing bracket closes any opening
   one, so the half-open interval `(1, 2]` is one entry. If the brackets don't
   balance, they are ignored for the whole list, and Doenet explains this with
-  a warning, or, in a list of texts, where such a bracket is valid text, an
+  a warning (an error where the list is an attribute), or, in a list of texts, where such a bracket is valid text, an
   info.
-  Angle brackets `<` `>` and bars `|` are not brackets.
+  Less-than and greater-than signs `<` `>` and bars `|` are not brackets.
 * **Every comma separates two entries.** A trailing comma (`a, b,`) or two
   commas in a row (`a,,b`) give an empty entry.
 * **Only the text you write decides.** A reference such as `$a` is part of
   the entry it is written in (`2$a + 1, 3`), and a comma in its value does not
-  make the list use commas. In `<sum>{:dn}` and the other math and boolean
-  operators, though, each reference is an entry of its own.
-* **A space beside a reference counts.** Outside those operators, in a list
-  separated by spaces, a reference written with no space beside text or
-  another reference is part of the same entry:
-  `<mathList>2$a</mathList>{:dn}` is one entry, 2 times the value of `$a`,
-  while `<mathList>2 $a</mathList>{:dn}` is two. In `<mathList>{:dn}` and the
-  other list tags, the editor points out such an entry with a hint.
+  make the list use commas.
+* **A space beside a reference counts.** In a list separated by spaces, a
+  reference written with no space beside text or another reference is part of
+  the same entry: `<list>2$a</list>{:dn}` is one entry, 2 times the value of
+  `$a`, while `<list>2 $a</list>{:dn}` is two. In a `<list>{:dn}`, the editor
+  points out such an entry with a hint. In `<sum>{:dn}`, `<sort>{:dn}` and
+  the other tags that work on a list, it is safest to separate references with
+  commas and to write an expression in a tag of its own:
+  `<sum>$a, $b, <number>2$a</number></sum>{:dn}`.
+* **A tag is an entry of its own.** Outside brackets, a tag never joins what is
+  beside it, with or without a space: `<list>2<math>x</math></list>{:dn}` is the
+  two entries 2 and `x`. To use a tag in an expression, write the whole
+  expression in one tag: `<math>2<math>x</math></math>{:dn}`.
 
 Adding one comma changes how the rest of the list is read: `x y, z` is the
 two entries `xy` (the product) and `z`. In a list written between tags,
 anything the rule can't express can be written as children, one per entry.
 
+In an attribute that takes a list, every entry has to be one the attribute takes: one entry
+that isn't, such as the `2` in `parameters="2 y"` of a `<matchesPattern>{:dn}`, is an error at
+the attribute, however many of the others are good.
+
 ```doenet-editor
-<p>Spaces: <mathList name="spaces">x y z</mathList></p>
-<p>Commas: <mathList name="commas">x + 1, y, f(x, y)</mathList></p>
-<p>Intervals: <intervalList>(1, 2], [3, 4)</intervalList></p>
+<p>Spaces: <list name="spaces">x y z</list></p>
+<p>Commas: <list name="commas">x + 1, y, f(x, y)</list></p>
+<p>Intervals: <list type="interval">(1, 2], [3, 4)</list></p>
 <p>The second entry with commas is $commas[2].</p>
 ```
 
@@ -157,9 +166,30 @@ size. You can also write the size in physical units:
 | `450pt` | 450 points, or 600 pixels |
 | `15cm` | 15 centimeters, or about 567 pixels; also spelled `centimeter` or `centimeters` |
 | `150mm` | 150 millimeters, the same size; also spelled `millimeter` or `millimeters` |
+| `20em` | 20 times the font size, as in CSS |
 
-A `height` takes one of these sizes. A `width` takes them too, and may instead
-be written as a percentage.
+A unit may be written in any case: `6IN` is `6in`. The number may be written in
+scientific notation, as in CSS: `1e2px` is 100 pixels. A `height` takes one of
+these sizes. A `width` takes them too, and may instead be written as a percentage.
+
+```doenet-example
+<p>
+  <textInput name="a" width="600"/> <textInput name="b" width="600 pixels"/>
+  <textInput name="c" width="6IN"/> <textInput name="d" width="450pt"/>
+  <textInput name="e" width="1e2px"/>
+</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] [] [] [] []"
+    renders:
+        a: { width: "600px" }
+        b: { width: "600px" }
+        c: { width: "576px" }
+        d: { width: "600px" }
+        e: { width: "100px" }
+```
 
 ### Relative sizes
 
@@ -180,20 +210,98 @@ whatever width it is given, and the line it sits in closes around it, so a
 percentage there would be a share of a box whose own width depends on the input.
 Give a word-sized input an absolute width.
 
-<Callout type="warning">
-**`em` is not a font-relative size here.** Unlike in CSS, DoenetML reads `em` as
-a multiple of 100%, so `width="2em"` means 200% and `width="1em"` means 100%.
-Write the percentage you mean instead.
-</Callout>
+A percentage is a share of the space there is, so one past `100%` is an error, and
+is read as if it weren't written: the input here is 100% wide. (An entry of `widths` or `margins` is read as written.)
+
+```doenet-example expect-error
+<p><textInput name="wide" expanded width="150%"/></p>
+```
+
+```yaml expect
+expect:
+    renders:
+        wide: { width: "100%" }
+    diagnostics:
+        - { level: error, marks: width="150%" }
+```
+
+A size in `em` is a multiple of the font size, as in CSS, so it grows with the
+text: `width="20em"` is twenty times the font size, whatever the column.
+
+```doenet-example
+<p><textInput name="essay" expanded width="20em" height="6em"/></p>
+```
+
+```yaml expect
+expect:
+    shows: "[]"
+    renders:
+        essay: { width: "20em", height: "6em" }
+```
 
 <Callout type="info">
-A unit DoenetML does not recognize is quietly read as pixels: `width="300
-furlongs"` renders 300 pixels wide. A value that does not begin with a number at
-all — `width="wide"` — yields no size. That is not the same as leaving the
-attribute off: the component does not fall back to its default width, it is laid
-out with no width of its own. Delete the attribute rather than give it a value
-DoenetML cannot read.
+A size DoenetML can't use is an error at the attribute, and the component is
+made as if the attribute weren't written, so it keeps its default size: a unit
+it does not recognize (`width="300 furlongs"`), a value that does not begin with
+a number (`width="wide"`), a negative size, and a percentage past `100%`. On a component written with
+`copy`, `copyWithState` or `extend`, such a size is read as if it weren't
+written, so the component keeps the size of what it is made from. A size that
+comes from a reference (`width="$w px"`, or `width="$m"` of a `<math>{:dn}`
+holding `150%`) is read as its value written there, as its value changes too:
+one that can't be used is read as if it weren't written. Each is a warning, not an error: an error comes only from what is
+written, never from a value. Where the value is one that can change, such as
+what is typed in an input, each is an info instead.
 </Callout>
+
+```doenet-example expect-error
+<p>
+  <textInput name="far" width="300 furlongs"/> <textInput name="word" width="wide"/>
+  <textInput name="neg" width="-50px"/>
+</p>
+<p>
+  <textInput name="src" width="250px"/> <textInput name="cp" extend="$src" width="huge"/>
+</p>
+<p>
+  <math name="m">150%</math> <text name="s">wide</text>
+  <textInput name="q" expanded width="$m"/> <textInput name="t" width="$s"/>
+</p>
+<p>
+  <mathInput name="w" prefill="300"/> <textInput name="r" width="$w px"/>
+</p>
+```
+
+```yaml expect
+expect:
+    renders:
+        far: { width: "100px" }
+        word: { width: "100px" }
+        neg: { width: "100px" }
+        cp: { width: "250px" }
+        q: { width: "100%" }
+        t: { width: "100px" }
+        r: { width: "300px" }
+    diagnostics:
+        - { level: error, marks: width="300 furlongs" }
+        - { level: error, marks: width="wide" }
+        - { level: error, marks: width="-50px" }
+        - { level: error, marks: width="huge" }
+        - { level: warning, marks: width="$m" }
+        - { level: warning, marks: width="$s" }
+        - { level: info, marks: width="$w px" }
+steps:
+    - do: typeMath
+      name: w
+      value: "abc"
+      expect:
+          renders:
+              r: { width: "100px" }
+    - do: typeMath
+      name: w
+      value: "200"
+      expect:
+          renders:
+              r: { width: "200px" }
+```
 
 ### Sizes that snap to a preset
 

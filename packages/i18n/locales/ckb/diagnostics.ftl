@@ -47,13 +47,9 @@ line-equation-invalid-format = فۆرمی نادروست بۆ هاوکێشەی �
 
 ray-overprescribed-through = نیوەهێڵ بە through و endpoint و direction دیاری کراوە. through ـی دیاریکراو پشتگوێ دەخرێت.
 
-ray-dimension-mismatch = نەگونجانی numDimensions لە نیوەهێڵدا.
-
 ## `<vector>`
 
 vector-overprescribed-head = ڤێکتۆر بە head و tail و displacement دیاری کراوە. head ـی دیاریکراو پشتگوێ دەخرێت.
-
-vector-dimension-mismatch = نەگونجانی numDimensions لە ڤێکتۆردا.
 
 ## Attracting and constraining
 
@@ -472,6 +468,10 @@ composite-circular-dependency =
 reference-no-referent = هیچ ئامانجێک بۆ ئاماژەی `{ $reference }` نەدۆزرایەوە
 
 reference-multiple-referents = چەند ئامانجێک بۆ ئاماژەی `{ $reference }` دۆزرایەوە
+
+reference-names-nothing = هیچ ئامانجێک بۆ ئاماژەی `{ $reference }` نەدۆزرایەوە
+
+reference-names-several = چەند ئامانجێک بۆ ئاماژەی `{ $reference }` دۆزرایەوە
 
 ## Children that do not match
 

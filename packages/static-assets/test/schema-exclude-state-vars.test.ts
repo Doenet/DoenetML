@@ -47,11 +47,9 @@ describe("excludeFromSchema on state variables (#1089)", () => {
     }
 
     describe("source (a): attribute excludeFromSchema (PR #1090 regression)", () => {
-        it("hides collaborateGroups on inputs (attribute is excludeFromSchema)", () => {
-            const props = getProperties("booleanInput");
-            expect(props.find((p) => p.name === "collaborateGroups")).toBe(
-                undefined,
-            );
+        it("hides xMin on subsetOfRealsInput (attribute is excludeFromSchema)", () => {
+            const props = getProperties("subsetOfRealsInput");
+            expect(props.find((p) => p.name === "xMin")).toBe(undefined);
         });
 
         it("hides permid and isPotentialResponse globally (both excluded on BaseComponent)", () => {

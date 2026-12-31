@@ -14,7 +14,7 @@ export type ViewRef = { current: EditorView | null };
  * Mount the editor on the canvas of `mode`, focused and ready to type into.
  *
  * The wrapper re-declares the CSS custom properties the editor theme reads:
- * they are defined in `@doenet/doenetml`'s `DoenetML.css`, not in this package,
+ * they are defined in `@doenet/doenetml-editor`'s `viewer.css`, not in this package,
  * so without them the component would render with none of the real app colors.
  *
  * It also carries a focusable element outside the editor, so a spec can blur

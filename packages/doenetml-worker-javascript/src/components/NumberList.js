@@ -4,6 +4,10 @@ import { numberFromString } from "../utils/valueFunctions/number";
 
 export default class NumberList extends AuthoredValueList {
     static componentType = "numberList";
+    // Not a tag: the parser rewrites `<numberList>` to a `<list>` (#2678), and
+    // this class is what a `<list>` of its type is made when the document
+    // loads (`utils/dast/listTypesAtLoad.ts`).
+    static excludeFromSchema = true;
 
     static componentDocs = {
         summary: "A list of numbers",
@@ -41,15 +45,5 @@ export default class NumberList extends AuthoredValueList {
     // A number is read from text as a `<number>` reads it.
     static parseTextPiece(text) {
         return plainComplex(numberFromString(text));
-    }
-
-    // A single math child whose value is a list (`1, 2, 3`) is one entry
-    // per item.
-    static mergesMathChild({ sources }) {
-        return (
-            sources.length === 1 &&
-            typeof sources[0] !== "string" &&
-            sources[0].componentType === "math"
-        );
     }
 }

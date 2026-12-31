@@ -1,5 +1,5 @@
 /**
- * What an index selects (D27, NAME-2): an index selects among the instances a
+ * What an index selects (NAMES-1.3): an index selects among the instances a
  * component produces -- the entries of a list, the iterations of a
  * `<repeat>` or `<repeatForSequence>`, the picks of a `<select>`,
  * `<selectFromSequence>`, `<shuffle>`, `<sort>` or `<collect>` -- and never
@@ -24,6 +24,7 @@
 import type { ComponentInfoObjects } from "./componentInfoObjects";
 import type { ReferenceContent } from "@doenet/doenetml-worker";
 import { refResolutionAt } from "./referenceSlot";
+import { showsOneThing } from "./numItems";
 
 /**
  * What a warning calls the instances of a composite: the `iteration`s of a
@@ -43,6 +44,8 @@ const INSTANCE_KINDS = new Map<string, InstanceKind>([
     ["select", "pick"],
     ["selectFromSequence", "pick"],
     ["shuffle", "item"],
+    // a `<list>` of objects or content
+    ["list", "item"],
     ["sort", "item"],
     ["collect", "item"],
 ]);
@@ -143,7 +146,10 @@ function namesInstances(
     unresolvedPath: unknown,
     componentInfoObjects: ComponentInfoObjects,
 ): boolean {
-    if (!referent || unresolvedPath !== null) {
+    if (!referent || unresolvedPath !== null || showsOneThing(referent)) {
+        // A `<conditionalContent>` or a one-pick chooser is not a
+        // collection (CHOICES-1.8): a reference to one stands for what it shows,
+        // which an index reaches into.
         return false;
     }
     const componentType = referent.componentType;
@@ -325,7 +331,7 @@ export function referencedIndexable(
         return referent;
     }
     // A reference to a group whose whole content is one component stands for
-    // it (NAME-2 pass-through), so through it an index is past the instances
+    // it (NAMES-1.3 pass-through), so through it an index is past the instances
     // of a composite it holds as it is past them on the composite itself
     // (`$g[3]` of `<group name="g">$g2</group>`, `g2` holding one repeat,
     // #2520 item 3).

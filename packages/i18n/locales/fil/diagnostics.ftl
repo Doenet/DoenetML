@@ -39,13 +39,9 @@ line-equation-invalid-format = Di-wastong format para sa ekwasyon ng guhit sa mg
 
 ray-overprescribed-through = Tinutukoy ang sinag ng through, endpoint, at direction nang sabay. Binabalewala ang tinukoy na through.
 
-ray-dimension-mismatch = Hindi magkatugma ang numDimensions sa sinag.
-
 ## `<vector>`
 
 vector-overprescribed-head = Tinutukoy ang bektor ng head, tail, at displacement nang sabay. Binabalewala ang tinukoy na head.
-
-vector-dimension-mismatch = Hindi magkatugma ang numDimensions sa bektor.
 
 ## Attracting and constraining
 
@@ -473,6 +469,10 @@ composite-circular-dependency =
 reference-no-referent = Walang natagpuang tinutukoy ng sanggunian: `{ $reference }`
 
 reference-multiple-referents = Maraming natagpuang tinutukoy ng sanggunian: `{ $reference }`
+
+reference-names-nothing = Walang natagpuang tinutukoy ng sanggunian: `{ $reference }`
+
+reference-names-several = Maraming natagpuang tinutukoy ng sanggunian: `{ $reference }`
 
 ## Children that do not match
 

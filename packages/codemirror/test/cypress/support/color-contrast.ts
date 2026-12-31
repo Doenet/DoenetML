@@ -14,7 +14,7 @@ export type ThemeMode = "dark" | "light";
 /** WCAG 2.1 AA for normal-size text. */
 export const AA_CONTRAST = 4.5;
 
-/** Mirrors the light/dark values in `packages/doenetml/src/DoenetML.css`. */
+/** Mirrors the light/dark values in `packages/doenetml-editor/src/styles/viewer.css`. */
 export const THEME_VARS: Record<ThemeMode, Record<string, string>> = {
     light: {
         "--canvas": "white",

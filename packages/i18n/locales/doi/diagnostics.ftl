@@ -38,13 +38,9 @@ line-equation-invalid-format = चर { $variable1 } ते { $variable2 } च �
 
 ray-overprescribed-through = किरण through, endpoint ते direction — तिन्नें कोला तै ऐ। दित्ता गेदा through अनदिक्खा।
 
-ray-dimension-mismatch = किरण च numDimensions नेईं मिलदा।
-
 ## `<vector>`
 
 vector-overprescribed-head = सदिश head, tail ते displacement — तिन्नें कोला तै ऐ। दित्ता गेदा head अनदिक्खा।
-
-vector-dimension-mismatch = सदिश च numDimensions नेईं मिलदा।
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = संदर्भ दा कोई लक्ष्य नेईं मिलेआ: `{ $reference }`
 
 reference-multiple-referents = संदर्भ दे मते लक्ष्य मिले: `{ $reference }`
+
+reference-names-nothing = संदर्भ दा कोई लक्ष्य नेईं मिलेआ: `{ $reference }`
+
+reference-names-several = संदर्भ दे मते लक्ष्य मिले: `{ $reference }`
 
 ## Children that do not match
 

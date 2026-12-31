@@ -414,7 +414,7 @@ fn can_expand_an_extend_attribute_to_a_node_ref() {
 }
 
 /// `copyWithState` is matched as `copy` is, and is marked apart from it, so
-/// the worker can carry the source's state and random choices (D33).
+/// the worker can carry the source's state and random choices (COPIES-1.2).
 #[test]
 fn can_expand_a_copy_with_state_attribute_to_a_node_ref() {
     for attribute in ["copyWithState", "copywithstate"] {
@@ -733,7 +733,7 @@ fn errors_of(flat_root: &FlatRoot) -> Vec<&FlatError> {
 #[test]
 fn an_index_that_names_nothing_is_coded_as_no_referent() {
     for written in ["$l[0]", "$l[-1]", "$l[0].x", "$nothing.x[2]"] {
-        let source = format!(r#"<mathList name="l">1 2</mathList>{written}"#);
+        let source = format!(r#"<list type="math" name="l">1 2</list>{written}"#);
         let dast_root = dast_root(&source);
         let mut flat_root = FlatRoot::from_dast(&dast_root);
         Expander::expand(&mut flat_root);
@@ -770,11 +770,12 @@ fn a_reference_with_more_than_one_referent_is_coded() {
 /// The same index in an `extend` or `copy` attribute keeps the code and the
 /// path, and is marked at the reference inside the attribute rather than at the
 /// whole attribute, as the same reference written as text is (#2407). It is an
-/// error rather than a warning, as a tag always makes that tag (D36).
+/// error rather than a warning, as a tag always makes that tag (REFERENCES-1.1).
 #[test]
 fn an_index_that_names_nothing_in_an_extend_attribute_is_coded() {
     for attribute in ["extend", "copy", "copyWithState"] {
-        let source = format!(r#"<mathList name="l">1 2</mathList><math {attribute}="$l[0]" />"#);
+        let source =
+            format!(r#"<list type="math" name="l">1 2</list><math {attribute}="$l[0]" />"#);
         let dast_root = dast_root(&source);
         let mut flat_root = FlatRoot::from_dast(&dast_root);
         Expander::expand(&mut flat_root);
@@ -798,7 +799,7 @@ fn an_index_that_names_nothing_in_an_extend_attribute_is_coded() {
         assert_eq!(error.parent, Some(math.idx), "{attribute}");
         assert_eq!(error.code.as_deref(), Some("doenet-w0104"), "{attribute}");
         assert!(error.args.is_none(), "{attribute}");
-        // An error, not a warning: the tag cannot be made (D36).
+        // An error, not a warning: the tag cannot be made (REFERENCES-2.2).
         assert!(matches!(error.error_type, ErrorType::Error), "{attribute}");
         assert_eq!(
             error.message,
@@ -909,7 +910,7 @@ fn a_function_reference_that_fails_to_resolve_keeps_its_arguments() {
 }
 
 /// The arguments of a function reference that fails to resolve are made as if
-/// written in a `<setup>` (D40, #2489), so a name written in them names what is
+/// written in a `<setup>` (NAMES-1.5, #2489), so a name written in them names what is
 /// made there: `$m` with `$$f(<math name="m"/>)` is that math, both as the
 /// reference expanded already and as the worker resolves it again.
 #[test]
@@ -954,7 +955,7 @@ fn a_name_in_the_arguments_of_a_function_reference_that_fails_names_what_is_writ
 
 /// A name in the arguments of a function reference that fails to resolve is
 /// declared where the reference is, as a name in a `<setup>` there is, so the
-/// same name in that scope is ambiguous (D40).
+/// same name in that scope is ambiguous (NAMES-1.5).
 #[test]
 fn a_name_in_the_arguments_of_a_function_reference_that_fails_is_declared_in_its_scope() {
     let source = r#"<math name="m"/><p>$$f(<math name="m"/>)</p>$m"#;

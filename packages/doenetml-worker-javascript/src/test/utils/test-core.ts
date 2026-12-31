@@ -23,12 +23,13 @@ import {
 } from "@doenet/parser";
 import { negotiateLocales } from "@doenet/i18n";
 import { resolvePathImmediatelyToNodeIdx } from "@doenet/debug-hooks";
-import { defaultFlags } from "../../../../doenetml/src/flags";
-import type { DoenetMLFlags } from "../../../../doenetml/src/flags";
+import { defaultFlags } from "../../../../doenetml-legacy/src/flags";
+import type { DoenetMLFlags } from "../../../../doenetml-legacy/src/flags";
 
 import util from "util";
 import { createTestCoreRust } from "./test-core-rust";
 import { registerTestCore } from "./errorsAfterLoad";
+import { traceCore, traceResolver } from "./trace-internal-reads";
 import type { ErrorsAfterLoad } from "../../core/DiagnosticsManager";
 
 const origLog = console.log;
@@ -60,7 +61,7 @@ type CreateTestCoreOptions = {
     externalDoenetMLs?: Record<string, string>;
     initialState?: string;
     /**
-     * What happens to an error reported after load (DIAG-7). `"assert"`,
+     * What happens to an error reported after load (DIAGNOSTICS-1.1). `"assert"`,
      * the default in tests, fails the test unless it takes the errors
      * (`takeErrorsReportedAfterLoad`); `"warn"` is what production does.
      */
@@ -70,6 +71,19 @@ type CreateTestCoreOptions = {
      * would. Ignored by the Rust-core stand-in.
      */
     sendEvent?: (payload: Record<string, any>) => void;
+    /**
+     * Receives each batch of renderer instructions, as the viewer's
+     * `updateRenderersCallback` does, the first (`init`) included.
+     */
+    updateRenderersCallback?: (args: any) => void;
+    /**
+     * How the host saves and puts back the resolver, for a load that stops
+     * on a circular dependency to be rebuilt (DIAGNOSTICS-2.5): `"saved"`, the default,
+     * as the worker does; `"none"`, a host that gives no way to (the backstop
+     * is then off); `"restoreFails"`, a host whose `restoreResolver` finds
+     * nothing saved. Ignored by the Rust-core stand-in.
+     */
+    resolverSave?: "saved" | "none" | "restoreFails";
 };
 
 export async function createTestCore({
@@ -87,6 +101,8 @@ export async function createTestCore({
     initialState,
     errorsAfterLoad,
     sendEvent,
+    updateRenderersCallback,
+    resolverSave,
 }: CreateTestCoreOptions): Promise<
     Awaited<ReturnType<typeof createTestCoreJavascript>>
 > {
@@ -122,6 +138,8 @@ export async function createTestCore({
         initialState,
         errorsAfterLoad,
         sendEvent,
+        updateRenderersCallback,
+        resolverSave,
     });
 }
 
@@ -140,6 +158,8 @@ async function createTestCoreJavascript({
     initialState,
     errorsAfterLoad,
     sendEvent = () => null,
+    updateRenderersCallback = () => null,
+    resolverSave = "saved",
 }: CreateTestCoreOptions) {
     const wasmBuffer = fs.readFileSync(
         path.resolve(
@@ -213,6 +233,17 @@ async function createTestCoreJavascript({
     function deleteNodesFromResolver(node_list: NodeList) {
         rustCore.delete_nodes_from_resolver(node_list);
     }
+    // so that a load stopping on a circular dependency is rebuilt from
+    // the resolver as it was before (DIAGNOSTICS-2.5)
+    function saveResolver() {
+        rustCore.save_resolver();
+    }
+    function restoreResolver() {
+        return rustCore.restore_resolver();
+    }
+    function releaseSavedResolver() {
+        rustCore.release_saved_resolver();
+    }
 
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
 
@@ -245,6 +276,16 @@ async function createTestCoreJavascript({
         deleteNodesFromResolver,
         resolvePath,
         updateRootNames,
+        ...(resolverSave === "none"
+            ? {}
+            : {
+                  saveResolver,
+                  restoreResolver:
+                      resolverSave === "restoreFails"
+                          ? () => false
+                          : restoreResolver,
+                  releaseSavedResolver,
+              }),
     });
 
     const scoreState = {
@@ -308,7 +349,7 @@ async function createTestCoreJavascript({
             requestedVariant,
             errorsAfterLoad,
         },
-        () => null,
+        updateRenderersCallback,
         reportScoreAndStateCallback,
         () => null,
         () => null,
@@ -332,8 +373,10 @@ async function createTestCoreJavascript({
     }
 
     return {
-        core,
-        rustCore,
+        // Records the test's reads of private state when
+        // `DOENET_TRACE_INTERNAL` is set; the core itself otherwise.
+        core: traceCore(core),
+        rustCore: traceResolver(rustCore),
         resolvePathToNodeIdx,
         scoreState,
         pendingReports,
@@ -373,7 +416,7 @@ const AVAILABLE_LOCALES = fs
  * tag nothing answers gets nothing and falls back to English, which is what an
  * untranslated locale does anyway.
  */
-function catalogsFor(
+export function catalogsFor(
     locale: string | undefined,
     doenetML: string,
 ): Record<string, string> {

@@ -89,11 +89,10 @@ function compareIndexValues(value1: unknown, value2: unknown) {
  * Attributes are not compared, because an index carries none an author wrote.
  * The only attribute on a component in this position is `_createComponentOfType`,
  * which follows from where the component sits rather than from anything typed,
- * so it is equal on both sides whenever the rest is. Attribute syntax written
- * on a reference inside an index — `$m[$i{fixed}]` — does not reach
- * here at all; it is dropped earlier, in an index and in ordinary content
- * alike. Should that change, this is where the new attributes would need a
- * rule of their own.
+ * so it is equal on both sides whenever the rest is. A reference has no
+ * attribute syntax of its own: `$m[$i{fixed}]` is `$i` followed by the text
+ * `{fixed}` inside the index. Should that change, this is where the new
+ * attributes would need a rule of their own.
  */
 function compareIndexComponents(
     component1: SerializedComponent,
@@ -111,9 +110,13 @@ function compareIndexComponents(
         : null;
 
     if (extending1 || extending2) {
+        // A reference that names nothing (`nodeIdx` -1, the placeholder every
+        // unresolvable reference is given) is a blank, and a blank equals
+        // nothing, another blank included (VALUES-1.2; #1853).
         if (
             !extending1 ||
             !extending2 ||
+            extending1.nodeIdx < 0 ||
             extending1.nodeIdx !== extending2.nodeIdx ||
             !comparePathsIgnorePosition(
                 extending1.unresolvedPath,

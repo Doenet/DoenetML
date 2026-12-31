@@ -1,5 +1,5 @@
 import React from "react";
-import { MathJax } from "better-react-mathjax";
+import { MathJaxWhenReady } from "./_mathjax-when-ready";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 
@@ -12,8 +12,13 @@ export const _ServerSafeMath: React.FC<
     React.PropsWithChildren<{
         latex?: string | null;
         renderMode?: "inline" | "display" | { numbered: string } | "align";
+        /** Called once MathJax has typeset it. */
+        onTypeset?: () => void;
+        /** Typeset synchronously, an input in it being edited
+         * (`MathJaxWhenReady`'s `immediate`). */
+        immediate?: boolean;
     }>
-> = ({ children, latex, renderMode }) => {
+> = ({ children, latex, renderMode, onTypeset, immediate }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
 
     const hasLatex = latex != null && latex !== "";
@@ -35,23 +40,27 @@ export const _ServerSafeMath: React.FC<
         mathStartMarker = `\\begin{equation}\\tag{${renderMode.numbered}}`;
         mathEndMarker = "\\end{equation}";
     } else if (renderMode === "align") {
-        mathStartMarker = "\\begin{align*}";
-        mathEndMarker = "\\end{align*}";
+        // As DoenetViewer's: each row carries its `\tag{}` or `\notag`.
+        mathStartMarker = "\\begin{align}";
+        mathEndMarker = "\\end{align}";
     }
 
     // better-react-mathjax cannot handle multiple children (it will not update
     // when they change), so create a single string. Without a `latex` prop
-    // (rust core) fall back to joining the children.
+    // (rust core) fall back to joining the children. Neither is nothing to
+    // typeset, not the word `undefined` (CORE-REQUESTS row 123).
     const latexString = `${mathStartMarker}${
         hasLatex
             ? latex
-            : Array.isArray(children)
-              ? children.join("")
-              : String(children)
+            : children == null
+              ? ""
+              : Array.isArray(children)
+                ? children.join("")
+                : String(children)
     }${mathEndMarker}`;
     return (
-        <MathJax inline dynamic>
+        <MathJaxWhenReady onTypeset={onTypeset} immediate={immediate}>
             {latexString}
-        </MathJax>
+        </MathJaxWhenReady>
     );
 };

@@ -42,13 +42,9 @@ line-equation-invalid-format = Cogoya tɛ ɲɛ liɲi ekuwasiyɔn na wariyabili {
 
 ray-overprescribed-through = Reyɔn fɔra ni through, endpoint ani direction bɛɛ ye. through fɔlen tɛ jateminɛ.
 
-ray-dimension-mismatch = numDimensions ma bɛn reyɔn kɔnɔ.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wɛkitɛri fɔra ni head, tail ani displacement bɛɛ ye. head fɔlen tɛ jateminɛ.
-
-vector-dimension-mismatch = numDimensions ma bɛn wɛkitɛri kɔnɔ.
 
 ## Attracting and constraining
 
@@ -448,6 +444,10 @@ composite-circular-dependency =
 reference-no-referent = Foyi ma sɔrɔ yirali la: `{ $reference }`
 
 reference-multiple-referents = Fɛn caman sɔrɔla yirali la: `{ $reference }`
+
+reference-names-nothing = Foyi ma sɔrɔ yirali la: `{ $reference }`
+
+reference-names-several = Fɛn caman sɔrɔla yirali la: `{ $reference }`
 
 ## Children that do not match
 

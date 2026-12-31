@@ -102,7 +102,7 @@ Before publishing or bumping the runtime, keep these in sync:
 - `packages/prefigure/package.json` version for the published `@doenet/prefigure` tag
 - `src/worker/compiler-metadata.ts` `PREFIG_VERSION` / `PREFIG_WHEEL_FILENAME`
 - `pyodide_packages/prefig-<version>-py3-none-any.whl` via `npm run setup -w @doenet/prefigure`
-- `packages/doenetml/src/Viewer/renderers/utils/prefigureConfig.ts` default CDN URLs for `@doenet/prefigure` and `diagcess`
+- `packages/utils/src/prefigure/runtime/prefigureConfig.ts` default CDN URLs for `@doenet/prefigure` and `diagcess`
 
 At runtime, `initPrefigure()` defaults to loading wheel assets from an `assets/`
 directory relative to the loaded `prefigure.js` module URL. Pass `indexURL` to
@@ -156,7 +156,7 @@ see which upstream version they are running. Follow these steps when bumping:
 
 1. Update `version` in `packages/prefigure/package.json` to match the new wheel version.
 2. Update `PREFIG_VERSION` in `src/worker/compiler-metadata.ts`.
-3. Update the default CDN module URL in `packages/doenetml/src/Viewer/renderers/utils/prefigureConfig.ts`.
+3. Update the default CDN module URL in `packages/utils/src/prefigure/runtime/prefigureConfig.ts`.
 4. If the bundled accessibility runtime changed, update the default diagcess CDN URL there as well.
 5. Update `prefigure.doenet.org` outside this repository so the fallback build-service path matches the new runtime behavior before local WASM compilation warms up.
 6. Update the hardcoded wheel path in `packages/doenetml-print/src/ptx-compiler.ts` — the Vite `?uint8array&base64` asset import must be a static literal string, so it cannot reference `PREFIG_WHEEL_FILENAME` directly. Search for the old version string and replace it.

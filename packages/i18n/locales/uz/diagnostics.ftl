@@ -45,13 +45,9 @@ line-equation-invalid-format = { $variable1 } va { $variable2 } oʻzgaruvchilari
 
 ray-overprescribed-through = Nur through, endpoint va direction orqali berilgan. Berilgan through eʼtiborga olinmaydi.
 
-ray-dimension-mismatch = nurda numDimensions mos kelmaydi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor head, tail va displacement orqali berilgan. Berilgan head eʼtiborga olinmaydi.
-
-vector-dimension-mismatch = vektorda numDimensions mos kelmaydi.
 
 ## Attracting and constraining
 
@@ -483,6 +479,10 @@ composite-circular-dependency =
 reference-no-referent = Havola uchun obyekt topilmadi: `{ $reference }`
 
 reference-multiple-referents = Havola uchun bir nechta obyekt topildi: `{ $reference }`
+
+reference-names-nothing = Havola uchun obyekt topilmadi: `{ $reference }`
+
+reference-names-several = Havola uchun bir nechta obyekt topildi: `{ $reference }`
 
 ## Children that do not match
 

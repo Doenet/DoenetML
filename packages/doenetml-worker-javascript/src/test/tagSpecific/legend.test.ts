@@ -113,9 +113,12 @@ async function check_legend({
 }
 
 describe("Legend tag tests @group3", async () => {
-    it("legend includes unique styles, points separate, closed path not separate", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "legend includes unique styles, points separate, closed path not separate",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <function styleNumber="3">(x+5)^2</function>
       <point name="P1" styleNumber="1" displayDigits="2">(-3,2)</point>
@@ -133,34 +136,38 @@ describe("Legend tag tests @group3", async () => {
       </legend>
     </graph>
     `,
-        });
+            });
 
-        let legendItems: LegendItem[] = [
-            {
-                swatchType: "line",
-                label: "parabola and circle",
-                hasLatex: false,
-            },
-            {
-                swatchType: "marker",
-                label: "\\(\\left( -3, 2 \\right)\\) and \\(\\left( -5, 6 \\right)\\)",
-                hasLatex: true,
-            },
-            { swatchType: "line", label: "vector", hasLatex: false },
-            { swatchType: "marker", label: "\\(r^2\\)", hasLatex: true },
-        ];
+            let legendItems: LegendItem[] = [
+                {
+                    swatchType: "line",
+                    label: "parabola and circle",
+                    hasLatex: false,
+                },
+                {
+                    swatchType: "marker",
+                    label: "\\(\\left( -3, 2 \\right)\\) and \\(\\left( -5, 6 \\right)\\)",
+                    hasLatex: true,
+                },
+                { swatchType: "line", label: "vector", hasLatex: false },
+                { swatchType: "marker", label: "\\(r^2\\)", hasLatex: true },
+            ];
 
-        await check_legend({
-            core,
-            resolvePathToNodeIdx,
-            legendItems,
-            position: "upperright",
-        });
-    });
+            await check_legend({
+                core,
+                resolvePathToNodeIdx,
+                legendItems,
+                position: "upperright",
+            });
+        },
+    );
 
-    it("displayClosedSwatches separates closed path", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "displayClosedSwatches separates closed path",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <function styleNumber="3">(x+5)^2</function>
       <point name="P1" styleNumber="1" displayDigits="2">(-3,2)</point>
@@ -179,29 +186,30 @@ describe("Legend tag tests @group3", async () => {
       </legend>
     </graph>
     `,
-        });
+            });
 
-        let legendItems: LegendItem[] = [
-            { swatchType: "line", label: "parabola", hasLatex: false },
-            {
-                swatchType: "marker",
-                label: "\\(\\left( -3, 2 \\right)\\) and \\(\\left( -5, 6 \\right)\\)",
-                hasLatex: true,
-            },
-            { swatchType: "rectangle", label: "circle", hasLatex: false },
-            { swatchType: "line", label: "vector", hasLatex: false },
-            { swatchType: "marker", label: "\\(r^2\\)", hasLatex: true },
-        ];
+            let legendItems: LegendItem[] = [
+                { swatchType: "line", label: "parabola", hasLatex: false },
+                {
+                    swatchType: "marker",
+                    label: "\\(\\left( -3, 2 \\right)\\) and \\(\\left( -5, 6 \\right)\\)",
+                    hasLatex: true,
+                },
+                { swatchType: "rectangle", label: "circle", hasLatex: false },
+                { swatchType: "line", label: "vector", hasLatex: false },
+                { swatchType: "marker", label: "\\(r^2\\)", hasLatex: true },
+            ];
 
-        await check_legend({
-            core,
-            resolvePathToNodeIdx,
-            legendItems,
-            position: "upperright",
-        });
-    });
+            await check_legend({
+                core,
+                resolvePathToNodeIdx,
+                legendItems,
+                position: "upperright",
+            });
+        },
+    );
 
-    it("legend with dynamical functions", async () => {
+    it("legend with dynamical functions", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathInput name="n" prefill="2" />
@@ -358,7 +366,7 @@ describe("Legend tag tests @group3", async () => {
         });
     });
 
-    it("legend with forObject", async () => {
+    it("legend with forObject", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
@@ -369,6 +377,8 @@ describe("Legend tag tests @group3", async () => {
     </setup>
 
     <p>display closed swatches: <booleanInput name="closedSwatches" /></p>
+    <number name="five">5</number>
+    <group name="gp" hide><point>(0,0)</point></group>
 
     <graph>
       <lineSegment styleNumber="3" />
@@ -387,7 +397,7 @@ describe("Legend tag tests @group3", async () => {
         <label>second one <m>x^2</m></label>
         <label forObject="$B">targeted point <m>B</m></label>
         <label>third one</label>
-        <label forObject="$incorrect">This will be unused</label>
+        <label forObject="$gp[$five]">This will be unused</label>
         <label>fourth one</label>
       </legend>
     </graph>
@@ -505,13 +515,16 @@ describe("Legend tag tests @group3", async () => {
         await check_items(true);
     });
 
-    it("legend elements carry both themes' colors", async () => {
-        // Which of the two a swatch is painted with is the renderer's to
-        // decide, since the worker has no view of the document's theme. A
-        // legend element that named only one color would be a swatch that
-        // disagreed with the object it labels in the other theme.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "legend elements carry both themes' colors",
+        { tags: ["internal"] },
+        async () => {
+            // Which of the two a swatch is painted with is the renderer's to
+            // decide, since the worker has no view of the document's theme. A
+            // legend element that named only one color would be a swatch that
+            // disagreed with the object it labels in the other theme.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
         <styleDefinition styleNumber="1" lineColor="#1f5dff" lineColorDarkMode="#ffcc00" markerColor="#1f5dff" markerColorDarkMode="#ffcc00" fillColor="#c0d0ff" fillColorDarkMode="#553300" />
     </setup>
@@ -528,44 +541,48 @@ describe("Legend tag tests @group3", async () => {
       </legend>
     </graph>
     `,
-        });
+            });
 
-        await check_legend({
-            core,
-            resolvePathToNodeIdx,
-            legendItems: [
-                {
-                    swatchType: "line",
-                    label: "parabola",
-                    hasLatex: false,
-                    lineColorDarkMode: "#ffcc00",
-                },
-                {
-                    swatchType: "marker",
-                    label: "point",
-                    hasLatex: false,
-                    markerColorDarkMode: "#ffcc00",
-                },
-                {
-                    swatchType: "rectangle",
-                    label: "circle",
-                    hasLatex: false,
-                    lineColorDarkMode: "#ffcc00",
-                    fillColorDarkMode: "#553300",
-                },
-            ],
-        });
+            await check_legend({
+                core,
+                resolvePathToNodeIdx,
+                legendItems: [
+                    {
+                        swatchType: "line",
+                        label: "parabola",
+                        hasLatex: false,
+                        lineColorDarkMode: "#ffcc00",
+                    },
+                    {
+                        swatchType: "marker",
+                        label: "point",
+                        hasLatex: false,
+                        markerColorDarkMode: "#ffcc00",
+                    },
+                    {
+                        swatchType: "rectangle",
+                        label: "circle",
+                        hasLatex: false,
+                        lineColorDarkMode: "#ffcc00",
+                        fillColorDarkMode: "#553300",
+                    },
+                ],
+            });
 
-        // The light-mode colors are still there beside them.
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const legendElements =
-            stateVariables[await resolvePathToNodeIdx("legend1")].stateValues
-                .legendElements;
-        expect(legendElements[0].lineColor).eq("#1f5dff");
-        expect(legendElements[1].markerColor).eq("#1f5dff");
-        expect(legendElements[2].lineColor).eq("#1f5dff");
-        expect(legendElements[2].fillColor).eq("#c0d0ff");
-    });
+            // The light-mode colors are still there beside them.
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const legendElements =
+                stateVariables[await resolvePathToNodeIdx("legend1")]
+                    .stateValues.legendElements;
+            expect(legendElements[0].lineColor).eq("#1f5dff");
+            expect(legendElements[1].markerColor).eq("#1f5dff");
+            expect(legendElements[2].lineColor).eq("#1f5dff");
+            expect(legendElements[2].fillColor).eq("#c0d0ff");
+        },
+    );
 
     it("legend defaults to layer 1 and an unboxed background", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -604,9 +621,12 @@ describe("Legend tag tests @group3", async () => {
         ).eq(true);
     });
 
-    it("legend with forObject, use names of shadow sources", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "legend with forObject, use names of shadow sources",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="p" labelIsName>(3,4)</point>
       <point name="Q" styleNumber="2" labelIsName>(4,5)</point>
@@ -627,30 +647,31 @@ describe("Legend tag tests @group3", async () => {
     </graph>
   
     `,
-        });
+            });
 
-        let legend1Items: LegendItem[] = [
-            { swatchType: "marker", label: "point p", hasLatex: false },
-            { swatchType: "marker", label: "point Q", hasLatex: false },
-        ];
+            let legend1Items: LegendItem[] = [
+                { swatchType: "marker", label: "point p", hasLatex: false },
+                { swatchType: "marker", label: "point Q", hasLatex: false },
+            ];
 
-        let legend2Items: LegendItem[] = [
-            { swatchType: "marker", label: "point Q", hasLatex: false },
-            { swatchType: "marker", label: "point p", hasLatex: false },
-        ];
+            let legend2Items: LegendItem[] = [
+                { swatchType: "marker", label: "point Q", hasLatex: false },
+                { swatchType: "marker", label: "point p", hasLatex: false },
+            ];
 
-        await check_legend({
-            core,
-            resolvePathToNodeIdx,
-            legendName: "legend1",
-            legendItems: legend1Items,
-        });
+            await check_legend({
+                core,
+                resolvePathToNodeIdx,
+                legendName: "legend1",
+                legendItems: legend1Items,
+            });
 
-        await check_legend({
-            core,
-            resolvePathToNodeIdx,
-            legendName: "legend2",
-            legendItems: legend2Items,
-        });
-    });
+            await check_legend({
+                core,
+                resolvePathToNodeIdx,
+                legendName: "legend2",
+                legendItems: legend2Items,
+            });
+        },
+    );
 });

@@ -53,6 +53,7 @@ const BENCH_TIMEOUT_MS = 240000;
 describe.runIf(MEMBENCH_ENABLED)("memory benchmark", () => {
     it(
         "loads the Venn diagram document and reports heap",
+        { tags: ["internal"] },
         () =>
             measure({
                 doenetML,
@@ -64,6 +65,7 @@ describe.runIf(MEMBENCH_ENABLED)("memory benchmark", () => {
 
     it(
         "loads a repeat/shadow-heavy document and reports heap",
+        { tags: ["internal"] },
         () =>
             measure({
                 doenetML: repeatDoenetML,

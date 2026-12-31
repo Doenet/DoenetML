@@ -38,13 +38,9 @@ line-equation-invalid-format = Chimiro hachina kururama pamuenzaniso wemutsara m
 
 ray-overprescribed-through = Mwaranzi wakatsanangurwa ne through, endpoint ne direction zvese. through yakatsanangurwa inofuratirwa.
 
-ray-dimension-mismatch = numDimensions hazvienderani mumwaranzi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vhekita rakatsanangurwa ne head, tail ne displacement zvese. head yakatsanangurwa inofuratirwa.
-
-vector-dimension-mismatch = numDimensions hazvienderani muvhekita.
 
 ## Attracting and constraining
 
@@ -444,6 +440,10 @@ composite-circular-dependency =
 reference-no-referent = Hapana chakawanikwa pachinongedzo: `{ $reference }`
 
 reference-multiple-referents = Zvinhu zvakawanda zvakawanikwa pachinongedzo: `{ $reference }`
+
+reference-names-nothing = Hapana chakawanikwa pachinongedzo: `{ $reference }`
+
+reference-names-several = Zvinhu zvakawanda zvakawanikwa pachinongedzo: `{ $reference }`
 
 ## Children that do not match
 

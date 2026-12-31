@@ -22,10 +22,10 @@ import ValueListComponent from "./abstract/ValueListComponent";
  */
 export default class SampleRandomNumbers extends ValueListComponent {
     /**
-     * A `copyWithState` carries the draws (CPY-8), so they are made before
+     * A `copyWithState` carries the draws (COPIES-1.3), so they are made before
      * this is copied, as a copy made before they were would have none to
      * carry and would draw its own (`drawsCarried`). A `copy` draws its own
-     * (D33). A linked copy (an `extend`) shows this one's draws as they are
+     * (COPIES-1.1). A linked copy (an `extend`) shows this one's draws as they are
      * (`shadowVariable`), and nothing else serialized carries them, so they
      * are not made early for those: made before what they are drawn from is
      * all there, they would be drawn again once it is, and so after each
@@ -46,6 +46,31 @@ export default class SampleRandomNumbers extends ValueListComponent {
         });
     }
     static componentType = "sampleRandomNumbers";
+
+    // The distribution sampled from, computed from what is written (the
+    // expected `mean` of a uniform distribution), documented as properties
+    // (`sampleRandomNumbers.mdx`).
+    static attributePropertiesKept = [
+        "type",
+        "from",
+        "to",
+        "step",
+        "mean",
+        "variance",
+        "standardDeviation",
+        "logMean",
+        "logVariance",
+        "logStandardDeviation",
+        "means",
+        "variances",
+        "standardDeviations",
+        "weights",
+        "numTotal",
+        "numSuccesses",
+        "numDraws",
+        "numTrials",
+        "probability",
+    ];
 
     static listEntryComponentType = "number";
 
@@ -73,7 +98,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
 
     // Writing one of these on a `copyWithState` is an error, as it would
     // change what is chosen, which a `copyWithState` keeps
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static attributesDeterminingChoices = [
         "numSamples",
         "type",
@@ -131,6 +156,10 @@ export default class SampleRandomNumbers extends ValueListComponent {
         // binomial: determined by numTrials and probability
         // poisson: determined by mean
 
+        // Each parameter below is read only by the distributions it names in
+        // `appliesOnlyWhen`; written with another `type`, it does nothing, and
+        // is warned of at load (`doenet-w0217`, DIAGNOSTICS-2.8). They are the parameters
+        // `sampleFromRandomNumbers` and the moments read for each type.
         attributes.type = {
             highlighted: true,
             description: "Distribution from which to sample.",
@@ -189,6 +218,10 @@ export default class SampleRandomNumbers extends ValueListComponent {
         // one of those numbers presented as the default would be wrong half the
         // time. Each distribution supplies its own below, where the type is known.
         attributes.mean = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["gaussian", "poisson"],
+            },
             groupName: "sampling-gaussian",
             createComponentOfType: "number",
             createStateVariable: "specifiedMean",
@@ -198,6 +231,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.standardDeviation = {
+            appliesOnlyWhen: { attribute: "type", values: ["gaussian"] },
             groupName: "sampling-gaussian",
             createComponentOfType: "number",
             createStateVariable: "specifiedStandardDeviation",
@@ -207,6 +241,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.variance = {
+            appliesOnlyWhen: { attribute: "type", values: ["gaussian"] },
             groupName: "sampling-gaussian",
             createComponentOfType: "number",
             createStateVariable: "specifiedVariance",
@@ -221,6 +256,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         // averaging about 1.65, and the reported `mean` disagree with the attribute
         // of the same name.
         attributes.logMean = {
+            appliesOnlyWhen: { attribute: "type", values: ["lognormal"] },
             groupName: "sampling-lognormal",
             createComponentOfType: "number",
             createStateVariable: "specifiedLogMean",
@@ -230,6 +266,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.logStandardDeviation = {
+            appliesOnlyWhen: { attribute: "type", values: ["lognormal"] },
             groupName: "sampling-lognormal",
             createComponentOfType: "number",
             createStateVariable: "specifiedLogStandardDeviation",
@@ -239,6 +276,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.logVariance = {
+            appliesOnlyWhen: { attribute: "type", values: ["lognormal"] },
             groupName: "sampling-lognormal",
             createComponentOfType: "number",
             createStateVariable: "specifiedLogVariance",
@@ -254,6 +292,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         // reports. `means` is also the only one of the three with no default,
         // because its length is what says how many components there are.
         attributes.means = {
+            appliesOnlyWhen: { attribute: "type", values: ["normalmixture"] },
             groupName: "sampling-mixture",
             createComponentOfType: "numberList",
             createStateVariable: "specifiedMeans",
@@ -263,6 +302,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.standardDeviations = {
+            appliesOnlyWhen: { attribute: "type", values: ["normalmixture"] },
             groupName: "sampling-mixture",
             createComponentOfType: "numberList",
             createStateVariable: "specifiedStandardDeviations",
@@ -272,6 +312,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.variances = {
+            appliesOnlyWhen: { attribute: "type", values: ["normalmixture"] },
             groupName: "sampling-mixture",
             createComponentOfType: "numberList",
             createStateVariable: "specifiedVariances",
@@ -281,6 +322,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.weights = {
+            appliesOnlyWhen: { attribute: "type", values: ["normalmixture"] },
             groupName: "sampling-mixture",
             createComponentOfType: "numberList",
             createStateVariable: "specifiedWeights",
@@ -290,6 +332,10 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.from = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["uniform", "discreteuniform"],
+            },
             groupName: "sampling-range",
             createComponentOfType: "number",
             createStateVariable: "specifiedFrom",
@@ -298,6 +344,10 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.to = {
+            appliesOnlyWhen: {
+                attribute: "type",
+                values: ["uniform", "discreteuniform"],
+            },
             groupName: "sampling-range",
             createComponentOfType: "number",
             createStateVariable: "specifiedTo",
@@ -306,6 +356,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.step = {
+            appliesOnlyWhen: { attribute: "type", values: ["discreteuniform"] },
             groupName: "sampling-range",
             createComponentOfType: "number",
             createStateVariable: "specifiedStep",
@@ -315,6 +366,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.exclude = {
+            appliesOnlyWhen: { attribute: "type", values: ["discreteuniform"] },
             groupName: "sampling-range",
             createComponentOfType: "numberList",
             createStateVariable: "specifiedExclude",
@@ -323,6 +375,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.numTotal = {
+            appliesOnlyWhen: { attribute: "type", values: ["hypergeometric"] },
             groupName: "sampling-discrete",
             createComponentOfType: "number",
             createStateVariable: "specifiedNumTotal",
@@ -331,6 +384,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.numSuccesses = {
+            appliesOnlyWhen: { attribute: "type", values: ["hypergeometric"] },
             groupName: "sampling-discrete",
             createComponentOfType: "number",
             createStateVariable: "specifiedNumSuccesses",
@@ -340,6 +394,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.numDraws = {
+            appliesOnlyWhen: { attribute: "type", values: ["hypergeometric"] },
             groupName: "sampling-discrete",
             createComponentOfType: "number",
             createStateVariable: "specifiedNumDraws",
@@ -349,6 +404,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.numTrials = {
+            appliesOnlyWhen: { attribute: "type", values: ["binomial"] },
             groupName: "sampling-discrete",
             createComponentOfType: "number",
             createStateVariable: "specifiedNumTrials",
@@ -358,6 +414,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
         };
 
         attributes.probability = {
+            appliesOnlyWhen: { attribute: "type", values: ["binomial"] },
             groupName: "sampling-discrete",
             createComponentOfType: "number",
             createStateVariable: "specifiedProbability",
@@ -503,9 +560,35 @@ export default class SampleRandomNumbers extends ValueListComponent {
                     }
                     if (dependencyValues.type === "uniform") {
                         to = from + 1;
+                    } else if (!(
+                        Number.isFinite(from) &&
+                        Number.isFinite(step) &&
+                        step !== 0
+                    )) {
+                        // Stepping past an excluded value would never end
+                        // (a step of 0, or a `from` or step that isn't a
+                        // finite number, which an excluded `NaN` or
+                        // `Infinity` matches): the two values are `from` and
+                        // `from + step`, and none when either is excluded.
+                        to = from + step;
+                        if (exclude.includes(from) || exclude.includes(to)) {
+                            to = from;
+                            numDiscreteValues = 0;
+                        } else {
+                            numDiscreteValues = 2;
+                        }
                     } else {
                         // make sure from isn't excluded
+                        // (stopping when a step no longer changes it, as
+                        // from a `from` too large for the step to change,
+                        // or past the largest number: stepping on would
+                        // never end, and the range has no values)
+                        let stuck = false;
                         while (exclude.includes(from)) {
+                            if (from + step === from) {
+                                stuck = true;
+                                break;
+                            }
                             from += step;
                         }
 
@@ -513,14 +596,24 @@ export default class SampleRandomNumbers extends ValueListComponent {
 
                         // make sure to isn't excluded, so that have exactly two values
                         let i = 1;
-                        while (exclude.includes(to)) {
+                        while (!stuck && exclude.includes(to)) {
+                            if (!Number.isFinite(to)) {
+                                // past the largest number, and excluded
+                                stuck = true;
+                                break;
+                            }
                             // Note: make sure calculate to using exact same sequence of operations as actual values
                             // so don't have differences due to floating point rounding
                             i++;
                             to = from + i * step;
                         }
 
-                        numDiscreteValues = 2;
+                        if (stuck) {
+                            to = from;
+                            numDiscreteValues = 0;
+                        } else {
+                            numDiscreteValues = 2;
+                        }
                     }
                 } else {
                     if (from === null) {
@@ -531,7 +624,12 @@ export default class SampleRandomNumbers extends ValueListComponent {
                             numDiscreteValues = Math.floor(
                                 (to - targetFrom) / step + 1,
                             );
-                            if (numDiscreteValues < 1) {
+                            // a step of 0 gives no count (counting without
+                            // end would never finish)
+                            if (
+                                numDiscreteValues < 1 ||
+                                numDiscreteValues === Infinity
+                            ) {
                                 numDiscreteValues = 0;
                                 from = null;
                             } else {
@@ -554,7 +652,12 @@ export default class SampleRandomNumbers extends ValueListComponent {
                             numDiscreteValues = Math.floor(
                                 (to - from) / step + 1,
                             );
-                            if (numDiscreteValues < 1) {
+                            // a step of 0 gives no count (counting without
+                            // end would never finish)
+                            if (
+                                numDiscreteValues < 1 ||
+                                numDiscreteValues === Infinity
+                            ) {
                                 numDiscreteValues = 0;
                             } else {
                                 to = from + (numDiscreteValues - 1) * step;
@@ -1508,7 +1611,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
                     },
                     // whether each distribution's parameters are written in the
                     // DoenetML, which makes a diagnostic about them a warning
-                    // rather than an info (DIAG-2)
+                    // rather than an info (DIAGNOSTICS-2.2)
                     ...samplingParametersDecidedDependencies(),
                 };
                 if (stateValues.variantDeterminesSeed) {

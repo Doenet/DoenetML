@@ -40,3 +40,61 @@
     flex: 1 1 auto;
     overflow: hidden;
 }
+
+.dev-state-variables {
+    padding: 0.5rem 1rem;
+    border-top: 1px solid #ccc;
+    max-height: 40vh;
+    overflow: auto;
+}
+
+.dev-state-variables-toolbar {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    margin: 0.5rem 0;
+}
+
+.dev-state-variables pre {
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+}
+
+/*
+ * The dev page's own chrome (toolbar, state-variables panel). The
+ * prototype's CSS, Tailwind's preflight included, is scoped to the elements
+ * it renders, so this page gets no reset from it: give the chrome its own
+ * font and buttons.
+ */
+.dev-core-toolbar,
+.dev-state-variables {
+    font-family:
+        system-ui,
+        -apple-system,
+        "Segoe UI",
+        Roboto,
+        sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.dev-core-toolbar button,
+.dev-core-toolbar select,
+.dev-state-variables button {
+    font: inherit;
+    padding: 2px 10px;
+    border: 1px solid #bbb;
+    border-radius: 4px;
+    background: #fff;
+    color: inherit;
+    cursor: pointer;
+}
+
+.dev-core-toolbar button:hover,
+.dev-state-variables button:hover {
+    background: #eee;
+}
+
+.dev-mode-link {
+    color: #0b5cad;
+}

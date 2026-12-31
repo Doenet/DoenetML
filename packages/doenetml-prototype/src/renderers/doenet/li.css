@@ -1,5 +1,0 @@
-.doenet-document {
-    .list-label {
-        @apply w-5 inline-block absolute left-0 select-none;
-    }
-}

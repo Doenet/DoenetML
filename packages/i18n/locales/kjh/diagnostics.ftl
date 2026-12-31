@@ -58,13 +58,9 @@ line-equation-invalid-format = { $variable1 } паза { $variable2 } нимел
 
 ray-overprescribed-through = Луч through, endpoint паза direction пастыра пирілген. Кӧзіділген through санға алылбинча.
 
-ray-dimension-mismatch = лучта numDimensions чарасчабинча.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор head, tail паза displacement пастыра пирілген. Кӧзіділген head санға алылбинча.
-
-vector-dimension-mismatch = векторда numDimensions чарасчабинча.
 
 ## Attracting and constraining
 
@@ -504,6 +500,10 @@ composite-circular-dependency =
 reference-no-referent = Сілтегге ниме табылбаан: `{ $reference }`
 
 reference-multiple-referents = Сілтегге кӧп ниме табылған: `{ $reference }`
+
+reference-names-nothing = Сілтегге ниме табылбаан: `{ $reference }`
+
+reference-names-several = Сілтегге кӧп ниме табылған: `{ $reference }`
 
 ## Children that do not match
 

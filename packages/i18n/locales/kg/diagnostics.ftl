@@ -39,13 +39,9 @@ line-equation-invalid-format = Mpila yambi ya kifwanisu kya nsinga mu { $variabl
 
 ray-overprescribed-through = Nsemo yatelwa kwa through, endpoint ye direction.  Through yatelwa yivezwanga.
 
-ray-dimension-mismatch = numDimensions kafwanani ve mu nsemo.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektele yatelwa kwa head, tail ye displacement.  Head yatelwa yivezwanga.
-
-vector-dimension-mismatch = numDimensions kafwanani ve mu vektele.
 
 ## Attracting and constraining
 
@@ -477,6 +473,10 @@ composite-circular-dependency =
 reference-no-referent = Kima ve kyamonana mu ntinu: `{ $reference }`
 
 reference-multiple-referents = Bima biwombo byamonana mu ntinu: `{ $reference }`
+
+reference-names-nothing = Kima ve kyamonana mu ntinu: `{ $reference }`
+
+reference-names-several = Bima biwombo byamonana mu ntinu: `{ $reference }`
 
 ## Children that do not match
 

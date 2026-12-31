@@ -15,11 +15,11 @@ At any time there is one **current line**, developed on `main`, and at most one
 | branch | `main` | `0.7` |
 | takes | everything | patch-only backports |
 | stable tag | `latest` | `0.7-stable` |
-| prerelease tag | `dev`, on every green CI run | `0.7-dev`, on demand only |
+| prerelease tag | `dev`, on every green CI run; `alpha`, `beta` or `rc`, on a prerelease | `0.7-dev`, on demand only |
 | VS Code extension | published | **not** published |
 | PyPI `doenetml-to-pretext` | published | published |
 | `@doenet/prefigure` | published from here | never |
-| docs site | built and deployed from here | not deployed |
+| docs site | deployed at `/0.8/` | deployed at `/0.7/`; the site's root redirects there |
 
 Pre-1.0, a **minor** bump is the breaking-change marker: `0.7` → `0.8` is what
 `1.0` → `2.0` will be later. Breaking changes accumulate on `main` and ship
@@ -32,10 +32,11 @@ is not maintained.
 
 | event | runs | publishes |
 |---|---|---|
-| push to `main`, CI green | `publish.yml` → `dev-release` | `X.Y.Z-dev.<run>` under `dev` |
+| push to `main`, CI green | `publish.yml` → `dev-release` | `X.Y.Z-dev.<run>` under `dev` (`X.Y.Z-alpha.N.dev.<run>` while `main` is on an alpha) |
 | a `dev-release` publish on `main` | `purge-jsdelivr-dev.yml` | nothing; moves jsDelivr's `@dev` URLs to that release once npm serves it |
 | daily, 07:17 UTC | `vscode-prerelease.yml` | a Marketplace and Open VSX **pre-release** of `main`'s tip, versioned `X.Y.<hours since the Unix epoch>` — only when its build differs from the last one published |
 | GitHub Release on `main` | `publish.yml` → `production-release` | `X.Y.Z` under `latest`, plus the stable extension on both registries |
+| GitHub Release of `X.Y.Z-alpha.N` on `main` | `publish.yml` → `production-release` | `X.Y.Z-alpha.N` under `alpha`; no extension |
 | GitHub Release on `0.7` | `publish.yml` → `production-release` | `0.7.Z` under `0.7-stable`; no extension |
 | GitHub Release on either | `publish-doenetml-to-pretext-python.yml` | the PyPI wheel |
 | `packages/prefigure/package.json` version changes on `main` | `publish-prefigure.yml` | `@doenet/prefigure` under `latest` |
@@ -81,8 +82,8 @@ Every floating form is its own CDN cache entry with a 12-hour TTL, so a release
 must purge each one it wants fresh. `purge-jsdelivr.sh <dist-tag> [version]
 [extra-spec…]` waits on the registry dist-tag and then purges the tag plus each
 extra spec; `production-release` derives the line from the version it is
-publishing and passes it. A **prerelease** version gets the dist-tag alone — no
-semver range matches a prerelease, so no range URL tracks one.
+publishing and passes it. A **prerelease** version gets its own dist-tag alone
+(`alpha`) — no semver range matches a prerelease, so no range URL tracks one.
 
 On `main`, `dev-release` does not purge in its own job. It starts
 `purge-jsdelivr-dev.yml` with the version it published and finishes. That
@@ -117,6 +118,51 @@ Guards that run before anything is published, and what they mean if they fail:
 | `validate-tag-versions.mjs` | the tag does not match all **six** manifests (four npm packages plus both VS Code manifests) |
 | "tag commit is on `<branch>`" | the tag was cut from somewhere that branch cannot reach |
 
+## Cutting a prerelease
+
+An alpha, beta or release candidate of the next version, such as `0.8.0-alpha.1`.
+The steps are those of a stable release, with these differences:
+
+1. **Put Changesets in prerelease mode first**, in a PR. In one commit:
+   - run `npx changeset pre enter alpha`;
+   - set every package of the fixed group to `X.Y.0-alpha.0`;
+   - run `npm install --package-lock-only`.
+
+   Changesets numbers prereleases from 0, so the version PR then makes
+   `alpha.1`, and `alpha.2` after that release.
+2. **Mark the GitHub Release as a pre-release.**
+3. **The dist-tag comes from the version.** `release-channel.mjs` turns
+   `0.8.0-alpha.1` into `alpha`, and accepts only `alpha`, `beta` and `rc`.
+   `latest` doesn't move.
+4. **The VS Code extension isn't published**, because the Marketplace accepts only
+   `X.Y.Z`. Open VSX is kept the same. The daily pre-release already ships `main`
+   to both.
+5. **The PyPI wheel is published**, as `0.8.0a1`. `pip` skips it unless asked for
+   a prerelease.
+
+Tell testers to pin the exact version. `@0.8` matches no prerelease, and
+`^0.8.0-alpha.1` also matches dev builds.
+
+In prerelease mode `changeset version` reads the version of every workspace
+package, private ones included, and crashes on one that isn't a version, such as
+`*` ("Cannot read properties of null (reading 'prerelease')"). A package that
+needs no version of its own takes `0.0.0`.
+
+### Leaving prerelease mode
+
+1. In one PR, run `npx changeset pre exit` and empty the `ignore` list in
+   `.changeset/config.json`.
+2. Check that the version PR makes the stable `X.Y.0` and doesn't touch
+   `packages/prefigure`, and merge it.
+3. Put `@doenet/prefigure` back in `ignore`.
+
+The `ignore` step works around a bug in Changesets 2: on leaving prerelease mode
+it gives a patch release to every package it otherwise skips. An ignored
+`@doenet/prefigure` would go up a version, and `publish-prefigure.yml` publishes
+any new version that reaches `main`. A package with no version at all would get
+`null`, so give each one a version. Changesets 3 has the fix
+(`@changesets/assemble-release-plan` 7.0.0).
+
 ## Backporting to the maintenance line
 
 **Upstream-first, always.** Land the fix on `main`, then cherry-pick to `0.7`.
@@ -139,8 +185,17 @@ performance work.
    must become `patch` here. CI enforces this (`check-changeset-bumps.mjs`); a
    `minor` on the maintenance line would compute the next line's version and
    collide with `main`.
+
+   A fix to `@doenet/v06-to-v07` has no changeset on `main`, which doesn't publish
+   it. Write one in the backport PR.
 4. Merge, let the `changeset-release/0.7` version PR accumulate, and release when
    there is enough to warrant one.
+
+**Backport the docs with the fix.** The maintenance line's docs are published
+from the `0.7` branch (see [The docs site](#the-docs-site)), so a backport that
+changes documented behaviour brings its edit to `packages/docs-nextra` with it.
+If the `main` PR's docs edit does not apply to 0.7's pages, write the 0.7
+version in the backport PR.
 
 ## Opening a new line
 
@@ -172,7 +227,22 @@ When `main` accumulates breaking changes and you decide to ship them:
 5. **Apply the branch-local changes** (below) in a PR into the new branch.
 6. **Land the `minor` on `main`.** Usually this rides along with the first breaking
    PR rather than being its own changeset.
-7. **Retire the oldest line** — stop backporting, say so, and drop its branch
+7. **Point `main`'s software and docs at the next line.** In the same PR as
+   the `minor`, so that nothing built from `main` links to the line it has
+   left:
+   - `DEFAULT_DOCS_URL` in `packages/doenetml-editor/src/EditorViewer/EditorViewer.tsx`
+     becomes the next line's path (`https://docs.doenet.org/0.9`), which is
+     where context help and diagnostics link. The new branch keeps its own
+     (`…/0.8`).
+   - In `gh-pages-docs.yml`: add a `build` matrix entry for the new branch at
+     its line's path (`/0.8`), move `main`'s entry to the next path (`/0.9`),
+     list every version in `DOCS_VERSIONS`, and update the deploy job's
+     downloads, trims, `--alias` and checks to match. Once the new line's first
+     stable release is out, point `ROOT_VERSION_PATH` at it and drop
+     `prerelease` from its entry (see [The docs site](#the-docs-site)).
+   - Give the new branch the `trigger-docs-deploy.yml` from the old one, with
+     its branch name.
+8. **Retire the oldest line** — stop backporting, say so, and drop its branch
    from the `production` environment's policy, so the list added to in step 4
    does not accumulate branches nobody releases from.
 
@@ -192,9 +262,10 @@ landing.** The window closes for good once `main` is on the new line's numbers.
 These live only on the maintenance branch. They are never merged back, and a
 cherry-picked backport touches none of them, so the lines do not contend.
 
-- **Each of the four npm line packages pins `--tag <line>-stable`** in its
+- **Each of the npm line packages pins `--tag <line>-stable`** in its
   `publish` script, and a parallel `publish:dev` pins `<line>-dev`; the root
-  `publish:dev` fans out to all four. This is the primary guard: a bare
+  `publish:dev` fans out to all of them (on `0.7` that
+  includes `@doenet/v06-to-v07`, which `main` no longer publishes). This is the primary guard: a bare
   `npm publish` applies `latest`, so without it a backport could move `latest`
   from a laptop as easily as from CI.
 - **`packages/prefigure`'s `publish` script is replaced by a refusal** that
@@ -223,13 +294,21 @@ cherry-picked backport touches none of them, so the lines do not contend.
   confusing button rather than the only thing standing in the way.
 - `vscode-prerelease.yml` → **deleted**. The line publishes no extension, and the
   workflow always builds and publishes `main`'s tip, whichever branch runs it.
-- `gh-pages-docs.yml` → manual only. The docs site is a single unversioned build
-  from `main`.
+- `gh-pages-docs.yml` → **deleted**. The site is deployed by `main`'s copy of
+  the workflow, which builds this branch's docs too; this branch's copy would
+  deploy its docs alone, replacing the whole site.
+- `trigger-docs-deploy.yml` → **added**. A push here that touches what the docs
+  build from dispatches `main`'s `gh-pages-docs.yml`, which rebuilds the site.
+- `packages/docs-nextra`: examples load the line's own engine
+  (`doenetmlVersion: "<line>"`, not `"dev"`), and "Edit this page" links point
+  at the branch.
+- `DEFAULT_DOCS_URL` in `packages/doenetml-editor/src/EditorViewer/EditorViewer.tsx`
+  names the line's own docs path (`https://docs.doenet.org/<line>`).
 - The branch also carries its own copies of `AGENTS.md`, this repo's changesets
   skill and `packages/vscode-extension/README.md`, each amended to say what is
   different here. Read those on the branch rather than `main`'s.
 - The VS Code manifests stay in the changesets `fixed` group even though nothing
-  publishes them, because `validate-tag-versions.mjs` requires all six to match
+  publishes them, because `validate-tag-versions.mjs` requires them to match
   the tag.
 
 ## Things that surprise people
@@ -256,25 +335,75 @@ cherry-picked backport touches none of them, so the lines do not contend.
   over a version already on the registry. Both are useful backstops, but neither
   is a substitute for pinning the tag.
 - **`@doenet/prefigure` versions independently** of everything else and is pinned
-  by exact CDN URL in `packages/doenetml/src/Viewer/renderers/utils/prefigureConfig.ts`.
+  by exact CDN URL in `packages/utils/src/prefigure/runtime/prefigureConfig.ts`.
   A line that needs a newer one bumps the pin to a version already published from
   `main`; it never mints a prefigure release of its own.
-- **The docs site is unversioned.** It is a single build from `main`, and its
-  embedded examples render against the `dev` dist-tag. Once `main` is a new line,
-  the published docs describe that line only, with no counterpart for the
-  maintenance line. Work to change this is tracked under
-  [#1497](https://github.com/Doenet/DoenetML/issues/1497).
 - **A release adds nothing for anyone to regenerate.** The docs know which
   release each schema element, attribute, property and enumerated attribute
   value first appeared in, but that index is derived at docs build time by
   reading the committed schema at every release tag — so cutting a tag is the
   only action needed, with nothing to regenerate or commit afterwards. Note when
-  it becomes visible, though: the Pages deploy runs on pushes to `main`, and the
-  tag is cut in step 2, *after* the version PR merges in step 1 — so the deploy
-  that merge triggered predates the tag. The new release reaches the docs on the
-  next push to `main`, or right away by running the Pages workflow manually from
-  the Actions tab. To see what a release changed, run
+  it becomes visible, though: the Pages deploy runs on pushes (see
+  [The docs site](#the-docs-site)), and the tag is cut in step 2, *after* the
+  version PR merges in step 1 — so the deploy that merge triggered predates the
+  tag. The new release reaches the docs on the next deploy (a push to `main` or
+  `0.7`), or right away by running the Pages workflow manually from the Actions
+  tab. To see what a release changed, run
   `npm run report:schema-changes -w packages/docs-nextra -- <version>`.
+
+## The docs site
+
+docs.doenet.org serves one build of the docs per line, each at a path named
+for the line. The versioned URLs are the canonical ones:
+
+| path | built from | examples run | notes |
+|---|---|---|---|
+| `/0.7/` | the `0.7` branch | `doenetmlVersion="0.7"`, the newest 0.7.x | |
+| `/0.8/` | `main` | the `dev` dist-tag | a banner says it is unreleased; marked `noindex` for search engines |
+| `/demos/` | `main` | | |
+| `/` | — | | redirects to the current release: `/reference/math` → `/0.7/reference/math` |
+| `/dev/` | — | | redirects to `/0.8/`, where `main` was served at first |
+
+Each line of DoenetML links to its own path: context help and diagnostics
+build their links from `DEFAULT_DOCS_URL` in
+`packages/doenetml-editor/src/EditorViewer/EditorViewer.tsx` (a host can override it
+with the `docsURL` prop). So a 0.7 install keeps landing on the 0.7 docs after
+0.8 is released, while links to the root follow whichever line is current.
+0.7 releases from before the `0.7` branch had its own `DEFAULT_DOCS_URL`
+(0.7.29 and earlier) link to the root.
+
+`gh-pages-docs.yml` on `main` builds every version (one `build` matrix entry
+each) and deploys them as one Pages artifact, since each Pages deploy replaces
+the whole site. `DOCS_VERSIONS` in its `env` lists every version for the
+switcher in each site's navbar; `packages/docs-nextra/docs-versions.mjs` reads
+it on both branches, and each build's base path comes from `DOCS_BASE_PATH`.
+CI and local builds set neither, and build an unversioned site at the root
+with no switcher. GitHub Pages has no server-side redirects, so the deploy
+writes them as pages: `packages/docs-nextra/scripts/write-redirects.mjs` adds a
+small page at the root (and under `/dev/`) for every page of the version it
+redirects to, which sends the reader on with the query and hash kept, and the
+site's `404.html`.
+
+It runs on a push to `main`, and on a push to `0.7` (other than changesets and
+changelogs) through that branch's `trigger-docs-deploy.yml`, which dispatches
+it on `main`: a workflow started by a push to `0.7` would run `0.7`'s copy of
+the file, and the `github-pages` environment should accept deploys only from
+`main`. The 0.7 build is cached by its commit, so a push to `main` normally
+rebuilds only `main`'s docs.
+
+Consequences worth knowing:
+
+- **A page that exists in one version only** (a component added on `main`)
+  is a 404 in the other. The version switcher checks first and goes to the
+  other version's home page instead. The site's 404 page, which GitHub Pages
+  most likely serves for a missing path under any version (it documents a
+  custom 404 page only at the root of a site), says which version lacks the
+  page and links to the same page in the versions that have it. A root path
+  the release has no page for, such as `/reference/col`, goes through the 404
+  page to the release (`/0.7/reference/col`), and from there to that message.
+- **The schema badges come from `main` only.** "In development" badges mark
+  schema items in no release, on `/0.8/`. The 0.7 branch has no schema
+  history and shows no badges.
 
 ## Where things are
 
@@ -282,7 +411,8 @@ cherry-picked backport touches none of them, so the lines do not contend.
 |---|---|
 | release workflow | `.github/workflows/publish.yml` |
 | CI gate | `.github/scripts/verify-ci.mjs` |
+| dist-tag for a version | `.github/scripts/release-channel.mjs` |
 | tag/version check | `.github/scripts/validate-tag-versions.mjs` |
 | publish wrapper | `.github/scripts/npm-publish-with-retry.mjs` |
 | CDN purge | `.github/scripts/purge-jsdelivr.sh`, `jsdelivr-purge-lib.sh`; for dev releases, `.github/workflows/purge-jsdelivr-dev.yml` |
-| changeset rules | [`.github/skills/changesets/SKILL.md`](../.github/skills/changesets/SKILL.md) |
+| changeset rules | [`.claude/skills/changesets/SKILL.md`](../.claude/skills/changesets/SKILL.md) |

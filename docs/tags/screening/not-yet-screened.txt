@@ -1,0 +1,7 @@
+# The JavaScript test files not yet screened: one per line, from
+# packages/doenetml-worker-javascript/src/test/. A file here needs no record
+# yet; every other test file the rule covers needs one, listing each of its
+# tests. A PR that writes a file's record removes its line. The rule, and the
+# files that need no record, are in docs/tags/README.md ("Every test is
+# screened").
+copying/external_references.test.ts

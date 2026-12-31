@@ -40,13 +40,9 @@ line-equation-invalid-format = Format persamaan garih nan indak sah pado variabe
 
 ray-overprescribed-through = Sinar ditantukan dek through, endpoint jo direction.  through nan ditantukan diabaikan.
 
-ray-dimension-mismatch = numDimensions indak cocok di sinar.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor ditantukan dek head, tail jo displacement.  head nan ditantukan diabaikan.
-
-vector-dimension-mismatch = numDimensions indak cocok di vektor.
 
 ## Attracting and constraining
 
@@ -453,6 +449,10 @@ composite-circular-dependency =
 reference-no-referent = Indak basuo nan ditunjuak dek rujuakan: `{ $reference }`
 
 reference-multiple-referents = Banyak nan ditunjuak dek rujuakan: `{ $reference }`
+
+reference-names-nothing = Indak basuo nan ditunjuak dek rujuakan: `{ $reference }`
+
+reference-names-several = Banyak nan ditunjuak dek rujuakan: `{ $reference }`
 
 ## Children that do not match
 

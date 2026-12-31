@@ -326,7 +326,12 @@ export const SYMBOL_KEYS = {
     vert: {
         displayName: "|",
         name: "vert",
-        commands: [{ type: "write", command: "\\vert" }],
+        // Types `|` exactly as the physical key does, so a bar entered from
+        // the keyboard behaves like any other bar: it starts an absolute
+        // value, pairs with a single bar, or becomes a given bar (as in
+        // P(A|B)) when its bracket is closed. The `abs` key inserts a fresh
+        // absolute value.
+        commands: [{ type: "type", command: "|" }],
     },
     subset: {
         displayName: "⊂",
@@ -377,6 +382,16 @@ export const SYMBOL_KEYS = {
         displayName: "∅",
         name: "emptySet",
         commands: [{ type: "write", command: "\\emptyset" }],
+    },
+    union: {
+        displayName: "∪",
+        name: "union",
+        commands: [{ type: "write", command: "\\cup" }],
+    },
+    intersection: {
+        displayName: "∩",
+        name: "intersection",
+        commands: [{ type: "write", command: "\\cap" }],
     },
 } satisfies Record<string, KeyDescription>;
 

@@ -26,7 +26,7 @@ import {
 
 export default class PiecewiseFunction extends Function {
     // Each `<function>` child is a piece, so a copy's are added to its
-    // source's (REF-4), not read once as a `<function>`'s are.
+    // source's (REFERENCES-1.6), not read once as a `<function>`'s are.
     static childGroupsReadOnce = [];
 
     static componentType = "piecewiseFunction";
@@ -923,7 +923,7 @@ export default class PiecewiseFunction extends Function {
                     childGroups: ["functions"],
                     variableNames: [
                         "domain",
-                        "xscale",
+                        "xScale",
                         "isInterpolatedFunction",
                         "xs",
                         "coeffs",

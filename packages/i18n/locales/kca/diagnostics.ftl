@@ -60,13 +60,9 @@ line-equation-invalid-format = { $variable1 } па { $variable2 } вєԓщӑты
 
 ray-overprescribed-through = Луч through, endpoint па direction хуват мийӑм. Мийӑм through ӑнт ўԓа.
 
-ray-dimension-mismatch = луч хуща numDimensions ӑнт ит сир.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор head, tail па displacement хуват мийӑм. Мийӑм head ӑнт ўԓа.
-
-vector-dimension-mismatch = вектор хуща numDimensions ӑнт ит сир.
 
 ## Attracting and constraining
 
@@ -520,6 +516,10 @@ composite-circular-dependency =
 reference-no-referent = Кӑтԓӑпса пата вєр ӑнт вөйӑтса: `{ $reference }`
 
 reference-multiple-referents = Кӑтԓӑпса пата ар вєр вөйӑтса: `{ $reference }`
+
+reference-names-nothing = Кӑтԓӑпса пата вєр ӑнт вөйӑтса: `{ $reference }`
+
+reference-names-several = Кӑтԓӑпса пата ар вєр вөйӑтса: `{ $reference }`
 
 ## Children that do not match
 

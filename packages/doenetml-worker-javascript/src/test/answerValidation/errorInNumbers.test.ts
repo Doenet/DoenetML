@@ -107,14 +107,14 @@ async function run_two_response_tests({
 }
 
 describe("Allow error in numbers validation tests @group4", async () => {
-    it("expression with single number", async () => {
+    it("expression with single number", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="ans">
       <award allowedErrorInNumbers="0.00001" name="aw">
         log(32x+c)
       </award>
-      <award extend="$aw" credit="0.8" allowedErrorInNumbers="0.0001" />
-      <award extend="$aw" credit="0.6" allowedErrorInNumbers="0.001" />
+      <award copy="$aw" credit="0.8" allowedErrorInNumbers="0.0001" />
+      <award copy="$aw" credit="0.6" allowedErrorInNumbers="0.001" />
     </answer>
     `;
 
@@ -133,33 +133,37 @@ describe("Allow error in numbers validation tests @group4", async () => {
         await run_single_response_tests({ doenetML, responseCredits });
     });
 
-    it("expression with single number, absolute error", async () => {
-        let doenetML = `
+    it(
+        "expression with single number, absolute error",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
     <answer name="ans">
       <award allowedErrorInNumbers="0.00001" allowedErrorIsAbsolute name="aw">
         log(32x+c)
       </award>
-      <award extend="$aw" credit="0.8" allowedErrorInNumbers="0.0001" />
-      <award extend="$aw" credit="0.6" allowedErrorInNumbers="0.001" />
+      <award copy="$aw" credit="0.8" allowedErrorInNumbers="0.0001" />
+      <award copy="$aw" credit="0.6" allowedErrorInNumbers="0.001" />
     </answer>
     `;
 
-        let responseCredits = {
-            "\\log(32x+c)": 1,
-            "\\log(32.002x+c)": 0,
-            "\\log(32.0005x+c)": 0.6,
-            "\\log(32.00005x+c)": 0.8,
-            "\\log(32.000005x+c)": 1,
-            "\\log(31.999995x+c)": 1,
-            "\\log(31.99995x+c)": 0.8,
-            "\\log(31.9995x+c)": 0.6,
-            "\\log(31.995x+c)": 0,
-        };
+            let responseCredits = {
+                "\\log(32x+c)": 1,
+                "\\log(32.002x+c)": 0,
+                "\\log(32.0005x+c)": 0.6,
+                "\\log(32.00005x+c)": 0.8,
+                "\\log(32.000005x+c)": 1,
+                "\\log(31.999995x+c)": 1,
+                "\\log(31.99995x+c)": 0.8,
+                "\\log(31.9995x+c)": 0.6,
+                "\\log(31.995x+c)": 0,
+            };
 
-        await run_single_response_tests({ doenetML, responseCredits });
-    });
+            await run_single_response_tests({ doenetML, responseCredits });
+        },
+    );
 
-    it("don't ignore exponents", async () => {
+    it("don't ignore exponents", { tags: ["internal"] }, async () => {
         let doenetML1 = `
     <answer name="ans">
       <award allowedErrorInNumbers="0.0001">
@@ -199,109 +203,125 @@ describe("Allow error in numbers validation tests @group4", async () => {
         });
     });
 
-    it("symbolic, expression with single number", async () => {
-        const doenetML = `
+    it(
+        "symbolic, expression with single number",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="ans">
       <award symbolicEquality allowedErrorInNumbers="0.00001" name="aw">
         log(32x+c)
       </award>
-      <award extend="$aw" credit="0.8" allowedErrorInNumbers="0.0001" />
-      <award extend="$aw" credit="0.6" allowedErrorInNumbers="0.001" />
+      <award copy="$aw" credit="0.8" allowedErrorInNumbers="0.0001" />
+      <award copy="$aw" credit="0.6" allowedErrorInNumbers="0.001" />
     </answer>
     `;
 
-        let responseCredits = {
-            "\\log(32x+c)": 1,
-            "\\log(32.04x+c)": 0,
-            "\\log(32.01x+c)": 0.6,
-            "\\log(32.001x+c)": 0.8,
-            "\\log(32.0001x+c)": 1,
-            "\\log(31.9999x+c)": 1,
-            "\\log(31.999x+c)": 0.8,
-            "\\log(31.99x+c)": 0.6,
-            "\\log(31.9x+c)": 0,
-        };
+            let responseCredits = {
+                "\\log(32x+c)": 1,
+                "\\log(32.04x+c)": 0,
+                "\\log(32.01x+c)": 0.6,
+                "\\log(32.001x+c)": 0.8,
+                "\\log(32.0001x+c)": 1,
+                "\\log(31.9999x+c)": 1,
+                "\\log(31.999x+c)": 0.8,
+                "\\log(31.99x+c)": 0.6,
+                "\\log(31.9x+c)": 0,
+            };
 
-        await run_single_response_tests({ doenetML, responseCredits });
-    });
+            await run_single_response_tests({ doenetML, responseCredits });
+        },
+    );
 
-    it("symbolic, expression with single number, absolute error", async () => {
-        let doenetML = `
+    it(
+        "symbolic, expression with single number, absolute error",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
     <answer name="ans">
       <award symbolicEquality allowedErrorInNumbers="0.00001" allowedErrorIsAbsolute name="aw">
         log(32x+c)
       </award>
-      <award extend="$aw" credit="0.8" allowedErrorInNumbers="0.0001" />
-      <award extend="$aw" credit="0.6" allowedErrorInNumbers="0.001" />
+      <award copy="$aw" credit="0.8" allowedErrorInNumbers="0.0001" />
+      <award copy="$aw" credit="0.6" allowedErrorInNumbers="0.001" />
     </answer>
     `;
 
-        let responseCredits = {
-            "\\log(32x+c)": 1,
-            "\\log(32.002x+c)": 0,
-            "\\log(32.0005x+c)": 0.6,
-            "\\log(32.00005x+c)": 0.8,
-            "\\log(32.000005x+c)": 1,
-            "\\log(31.999995x+c)": 1,
-            "\\log(31.99995x+c)": 0.8,
-            "\\log(31.9995x+c)": 0.6,
-            "\\log(31.995x+c)": 0,
-        };
+            let responseCredits = {
+                "\\log(32x+c)": 1,
+                "\\log(32.002x+c)": 0,
+                "\\log(32.0005x+c)": 0.6,
+                "\\log(32.00005x+c)": 0.8,
+                "\\log(32.000005x+c)": 1,
+                "\\log(31.999995x+c)": 1,
+                "\\log(31.99995x+c)": 0.8,
+                "\\log(31.9995x+c)": 0.6,
+                "\\log(31.995x+c)": 0,
+            };
 
-        await run_single_response_tests({ doenetML, responseCredits });
-    });
+            await run_single_response_tests({ doenetML, responseCredits });
+        },
+    );
 
     // Note: removed numeric version of the "complicated expression" tests
     // as they randomly failed depending on samples used for numerical equality
-    it("symbolic, complicated expression with three numbers", async () => {
-        let doenetML = `
+    it(
+        "symbolic, complicated expression with three numbers",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
     <answer name="ans" symbolicEquality simplifyOnCompare>
       <award allowedErrorInNumbers="0.0000001" name="aw">
         10000 exp(7x^2/(0.00003-sqrt(y)))
       </award>
-      <award extend="$aw" credit="0.8" allowedErrorInNumbers="0.000001" />
-      <award extend="$aw" credit="0.6" allowedErrorInNumbers="0.00001" />
+      <award copy="$aw" credit="0.8" allowedErrorInNumbers="0.000001" />
+      <award copy="$aw" credit="0.6" allowedErrorInNumbers="0.00001" />
     </answer>
     `;
 
-        let responseCredits = {
-            "10000 \\exp(7x^2/(0.00003-\\sqrt{y}))": 1, // exact answer
-            "9999 \\exp(7x^2/(0.00003-\\sqrt{y}))": 0, // too large an error in first number
-            "10000 \\exp(7.0001x^2/(0.00003-\\sqrt{y}))": 0, // too large an error in second number
-            "10000 \\exp(7x^2/(0.0000300005-\\sqrt{y}))": 0, // too large an error in third number
-            "9999.91 \\exp(7.00005x^2/(0.0000300002-\\sqrt{y}))": 0.6, // partial credit error in each
-            "9999.991 \\exp(7.000005x^2/(0.00003000002-\\sqrt{y}))": 0.8, // higher partial credit error in each
-            "9999.9991 \\exp(7.0000005x^2/(0.000030000002-\\sqrt{y}))": 1, // acceptable error for full credit
-        };
+            let responseCredits = {
+                "10000 \\exp(7x^2/(0.00003-\\sqrt{y}))": 1, // exact answer
+                "9999 \\exp(7x^2/(0.00003-\\sqrt{y}))": 0, // too large an error in first number
+                "10000 \\exp(7.0001x^2/(0.00003-\\sqrt{y}))": 0, // too large an error in second number
+                "10000 \\exp(7x^2/(0.0000300005-\\sqrt{y}))": 0, // too large an error in third number
+                "9999.91 \\exp(7.00005x^2/(0.0000300002-\\sqrt{y}))": 0.6, // partial credit error in each
+                "9999.991 \\exp(7.000005x^2/(0.00003000002-\\sqrt{y}))": 0.8, // higher partial credit error in each
+                "9999.9991 \\exp(7.0000005x^2/(0.000030000002-\\sqrt{y}))": 1, // acceptable error for full credit
+            };
 
-        await run_single_response_tests({ doenetML, responseCredits });
-    });
+            await run_single_response_tests({ doenetML, responseCredits });
+        },
+    );
 
-    it("symbolic, complicated expression with three numbers, absolute error", async () => {
-        let doenetML = `
+    it(
+        "symbolic, complicated expression with three numbers, absolute error",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
     <answer name="ans" symbolicEquality allowedErrorIsAbsolute simplifyOnCompare>
       <award allowedErrorInNumbers="0.0000001" name="aw">
         10000 exp(7x^2/(0.00003-sqrt(y)))
       </award>
-      <award extend="$aw" credit="0.8" allowedErrorInNumbers="0.000001" />
-      <award extend="$aw" credit="0.6" allowedErrorInNumbers="0.00001" />
+      <award copy="$aw" credit="0.8" allowedErrorInNumbers="0.000001" />
+      <award copy="$aw" credit="0.6" allowedErrorInNumbers="0.00001" />
     </answer>
     `;
 
-        let responseCredits = {
-            "10000 \\exp(7x^2/(0.00003-\\sqrt{y}))": 1, // exact answer
-            "9999.9999 \\exp(7x^2/(0.00003-\\sqrt{y}))": 0, // too large an error in first number
-            "10000 \\exp(7.00002x^2/(0.00003-\\sqrt{y}))": 0, // too large an error in second number
-            "10000 \\exp(7x^2/(0.00005-\\sqrt{y}))": 0, // too large an error in third number
-            "9999.999991 \\exp(7.000005x^2/(0.000032-\\sqrt{y}))": 0.6, // partial credit error in each
-            "9999.9999991 \\exp(7.0000005x^2/(0.0000302-\\sqrt{y}))": 0.8, // higher partial credit error in each
-            "9999.99999991 \\exp(7.00000005x^2/(0.00003002-\\sqrt{y}))": 1, // acceptable error for full credit
-        };
+            let responseCredits = {
+                "10000 \\exp(7x^2/(0.00003-\\sqrt{y}))": 1, // exact answer
+                "9999.9999 \\exp(7x^2/(0.00003-\\sqrt{y}))": 0, // too large an error in first number
+                "10000 \\exp(7.00002x^2/(0.00003-\\sqrt{y}))": 0, // too large an error in second number
+                "10000 \\exp(7x^2/(0.00005-\\sqrt{y}))": 0, // too large an error in third number
+                "9999.999991 \\exp(7.000005x^2/(0.000032-\\sqrt{y}))": 0.6, // partial credit error in each
+                "9999.9999991 \\exp(7.0000005x^2/(0.0000302-\\sqrt{y}))": 0.8, // higher partial credit error in each
+                "9999.99999991 \\exp(7.00000005x^2/(0.00003002-\\sqrt{y}))": 1, // acceptable error for full credit
+            };
 
-        await run_single_response_tests({ doenetML, responseCredits });
-    });
+            await run_single_response_tests({ doenetML, responseCredits });
+        },
+    );
 
-    it("symbolic, don't ignore exponents", async () => {
+    it("symbolic, don't ignore exponents", { tags: ["internal"] }, async () => {
         let doenetML1 = `
     <answer name="ans">
       <award symbolicEquality allowedErrorInNumbers="0.0001">
@@ -341,7 +361,7 @@ describe("Allow error in numbers validation tests @group4", async () => {
         });
     });
 
-    it("symbolic, no simplification", async () => {
+    it("symbolic, no simplification", { tags: ["internal"] }, async () => {
         let doenetML = `
     <answer name="ans" symbolicEquality allowedErrorInNumbers="0.001">
         2.15234262pi+e*25.602348230
@@ -361,26 +381,30 @@ describe("Allow error in numbers validation tests @group4", async () => {
         await run_single_response_tests({ doenetML, responseCredits });
     });
 
-    it("symbolic, evaluate numbers, preserve order", async () => {
-        let doenetML = `
+    it(
+        "symbolic, evaluate numbers, preserve order",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
     <answer name="ans" symbolicEquality allowedErrorInNumbers="0.001" simplifyOnCompare="numbersPreserveOrder">
         sin(2pi+1x+4x+pi+6)
     </answer>
     `;
 
-        let responseCredits = {
-            "\\sin(2\\pi+1x+4x+\\pi+6)": 1, // exact answer
-            "\\sin(2\\pi+\\pi+1x+4x+6)": 0, // Reordering not allowed
-            "\\sin(2\\pi+5x+\\pi+6)": 0, // Combining terms not allowed
-            "\\sin(6.28318+x+4x+9.14159)": 1, // Numeric evaluation OK
-            "\\sin(6.28318+x+4x+9.13)": 0, // Round too much
-            "\\sin(6.27+x+4x+9.14159)": 0, // Round too much
-        };
+            let responseCredits = {
+                "\\sin(2\\pi+1x+4x+\\pi+6)": 1, // exact answer
+                "\\sin(2\\pi+\\pi+1x+4x+6)": 0, // Reordering not allowed
+                "\\sin(2\\pi+5x+\\pi+6)": 0, // Combining terms not allowed
+                "\\sin(6.28318+x+4x+9.14159)": 1, // Numeric evaluation OK
+                "\\sin(6.28318+x+4x+9.13)": 0, // Round too much
+                "\\sin(6.27+x+4x+9.14159)": 0, // Round too much
+            };
 
-        await run_single_response_tests({ doenetML, responseCredits });
-    });
+            await run_single_response_tests({ doenetML, responseCredits });
+        },
+    );
 
-    it("symbolic, evaluate numbers", async () => {
+    it("symbolic, evaluate numbers", { tags: ["internal"] }, async () => {
         let doenetML = `
     <answer name="ans" symbolicEquality allowedErrorInNumbers="0.001" simplifyOnCompare="numbers">
         sin(2pi+1x+4x+pi+6)
@@ -399,7 +423,7 @@ describe("Allow error in numbers validation tests @group4", async () => {
         await run_single_response_tests({ doenetML, responseCredits });
     });
 
-    it("symbolic, full simplification", async () => {
+    it("symbolic, full simplification", { tags: ["internal"] }, async () => {
         let doenetML = `
     <answer name="ans" symbolicEquality allowedErrorInNumbers="0.001" simplifyOnCompare>
         sin(2pi+1x+4x+pi+6)
@@ -418,43 +442,51 @@ describe("Allow error in numbers validation tests @group4", async () => {
         await run_single_response_tests({ doenetML, responseCredits });
     });
 
-    it("expression with vector, matchPartial", async () => {
-        let doenetML = `
+    it(
+        "expression with vector, matchPartial",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
     <answer name="ans" allowedErrorInNumbers="0.001" matchPartial>
        (log(32x+c), 42)
     </answer>
     `;
 
-        let responseCredits = {
-            "(\\log(32x+c), 42)": 1, // exact answer
-            "(\\log(32.04x+c), 42)": 0.5, // too large an error in first component
-            "(\\log(32.04x+c), 42.3)": 0, // too large an error in both components
-            "(\\log(32.01x+c), 42.3)": 0.5, // shrink error in first component
-            "(\\log(32.01x+c), 42.03)": 1, // shrink error in second component
-            "(42, \\log(32x+c))": 0.5, // order matters, so just one component matches
-        };
+            let responseCredits = {
+                "(\\log(32x+c), 42)": 1, // exact answer
+                "(\\log(32.04x+c), 42)": 0.5, // too large an error in first component
+                "(\\log(32.04x+c), 42.3)": 0, // too large an error in both components
+                "(\\log(32.01x+c), 42.3)": 0.5, // shrink error in first component
+                "(\\log(32.01x+c), 42.03)": 1, // shrink error in second component
+                "(42, \\log(32x+c))": 0.5, // order matters, so just one component matches
+            };
 
-        await run_single_response_tests({ doenetML, responseCredits });
-    });
+            await run_single_response_tests({ doenetML, responseCredits });
+        },
+    );
 
-    it("expression with vector, matchPartial, unordered", async () => {
-        let doenetML = `
+    it(
+        "expression with vector, matchPartial, unordered",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
     <answer name="ans" allowedErrorInNumbers="0.001" matchPartial>
        <math unordered>(log(32x+c), 42)</math>
     </answer>
     `;
 
-        let responseCredits = {
-            "(42, \\log(32x+c))": 1, // exact answer
-            "(42, \\log(32.04x+c))": 0.5, // too large an error in first component
-            "(42.3, \\log(32.04x+c))": 0, // too large an error in both components
-            "(42.3, \\log(32.01x+c))": 0.5, // shrink error in first component
-            "(42.03, \\log(32.01x+c))": 1, // shrink error in second component
-            "(\\log(32x+c), 42)": 1, // order doesn't matter
-        };
+            let responseCredits = {
+                "(42, \\log(32x+c))": 1, // exact answer
+                "(42, \\log(32.04x+c))": 0.5, // too large an error in first component
+                "(42.3, \\log(32.04x+c))": 0, // too large an error in both components
+                "(42.3, \\log(32.01x+c))": 0.5, // shrink error in first component
+                "(42.03, \\log(32.01x+c))": 1, // shrink error in second component
+                "(\\log(32x+c), 42)": 1, // order doesn't matter
+            };
 
-        await run_single_response_tests({ doenetML, responseCredits });
-    });
+            await run_single_response_tests({ doenetML, responseCredits });
+        },
+    );
 
     it("expression with math lists, matchPartial", async () => {
         let doenetML = `

@@ -9,7 +9,7 @@
  * stays a composite: the replacements whose source is hidden by a container
  * of it inside the composite, such as a `<group hide>` or a
  * `<repeatForSequence hide>` among its children, or by a hidden list whose
- * entry it is (D29 rule 3, #2394).
+ * entry it is (LISTS-1.5 rule 3, #2394).
  *
  * Each replacement is a copy of its source, made apart from that container,
  * so the container's `hide` would be lost. `hidden` and `hiddenIgnoreParent`
@@ -149,7 +149,7 @@ function parseSourceKey(key) {
  * reproduces its content, the hidden containers included, so each
  * replacement of the copy whose shadow source the composite hides is hidden
  * too. A reference to one entry (`$s[1]`), or to a property, is not hidden
- * by this, as an entry referenced on its own is shown (D29 rule 4).
+ * by this, as an entry referenced on its own is shown (LISTS-1.5 rule 4).
  */
 export function returnCopyReplacementsToHideDefinitions() {
     return {

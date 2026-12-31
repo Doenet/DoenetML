@@ -41,13 +41,9 @@ line-equation-invalid-format = متغیٖر { $variable1 } تہٕ { $variable2 }
 
 ray-overprescribed-through = کِرَن چھِ through، endpoint تہٕ direction — ترؠیوے سٕتؠ طےٕ کرنہٕ آمٕتؠ۔ دِنہٕ آمُت through چھُ نظرانداز۔
 
-ray-dimension-mismatch = کِرَنس منٛز چھُ نہٕ numDimensions میٚلان۔
-
 ## `<vector>`
 
 vector-overprescribed-head = سَدِش چھُ head، tail تہٕ displacement — ترؠیوے سٕتؠ طےٕ کرنہٕ آمُت۔ دِنہٕ آمُت head چھُ نظرانداز۔
-
-vector-dimension-mismatch = سَدِشَس منٛز چھُ نہٕ numDimensions میٚلان۔
 
 ## Attracting and constraining
 
@@ -479,6 +475,10 @@ composite-circular-dependency =
 reference-no-referent = حوالس ہُنٛد کہٕنٛہہ ہدف نہٕ لَبۆو: `{ $reference }`
 
 reference-multiple-referents = حوالس ہٕنٛد زیادٕ ہدف لَبؠ: `{ $reference }`
+
+reference-names-nothing = حوالس ہُنٛد کہٕنٛہہ ہدف نہٕ لَبۆو: `{ $reference }`
+
+reference-names-several = حوالس ہٕنٛد زیادٕ ہدف لَبؠ: `{ $reference }`
 
 ## Children that do not match
 

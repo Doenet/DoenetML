@@ -70,13 +70,9 @@ line-equation-invalid-format = A foomati fu a ekwasi fu a lin a ini den vaariabe
 
 ray-overprescribed-through = A sitaali poti anga through, endpoint anga direction.  Wi no e teli a through di poti.
 
-ray-dimension-mismatch = A numDimensions no e fiti a ini a sitaali.
-
 ## `<vector>`
 
 vector-overprescribed-head = A vekitoo poti anga head, tail anga displacement.  Wi no e teli a head di poti.
-
-vector-dimension-mismatch = A numDimensions no e fiti a ini a vekitoo.
 
 ## Attracting and constraining
 
@@ -495,6 +491,10 @@ composite-circular-dependency =
 reference-no-referent = Wi no feni no wan sani di a refeensi ya e sori: `{ $reference }`
 
 reference-multiple-referents = Wi feni moo enke wan sani di a refeensi ya e sori: `{ $reference }`
+
+reference-names-nothing = Wi no feni no wan sani di a refeensi ya e sori: `{ $reference }`
+
+reference-names-several = Wi feni moo enke wan sani di a refeensi ya e sori: `{ $reference }`
 
 ## Children that do not match
 

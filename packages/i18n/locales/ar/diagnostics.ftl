@@ -51,13 +51,9 @@ line-equation-invalid-format = صيغة غير صالحة لمعادلة مست�
 
 ray-overprescribed-through = الشعاع محدد بواسطة through وendpoint وdirection. سيتم تجاهل through المحددة.
 
-ray-dimension-mismatch = عدم تطابق numDimensions في الشعاع.
-
 ## `<vector>`
 
 vector-overprescribed-head = المتجه محدد بواسطة head وtail وdisplacement. سيتم تجاهل head المحددة.
-
-vector-dimension-mismatch = عدم تطابق numDimensions في المتجه.
 
 ## Attracting and constraining
 
@@ -500,6 +496,10 @@ composite-circular-dependency =
 reference-no-referent = لم يُعثر على عنصر يشير إليه المرجع: `{ $reference }`
 
 reference-multiple-referents = وُجد أكثر من عنصر يشير إليه المرجع: `{ $reference }`
+
+reference-names-nothing = لم يُعثر على عنصر يشير إليه المرجع: `{ $reference }`
+
+reference-names-several = وُجد أكثر من عنصر يشير إليه المرجع: `{ $reference }`
 
 ## Children that do not match
 

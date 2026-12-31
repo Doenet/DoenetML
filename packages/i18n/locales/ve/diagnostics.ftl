@@ -38,13 +38,9 @@ line-equation-invalid-format = Tshivhumbeo tsho khakheaho tsha ikweishini ya mut
 
 ray-overprescribed-through = Reyi yo bulwa nga through, endpoint na direction.  Hu khou fhelelwa through yo bulwaho.
 
-ray-dimension-mismatch = numDimensions a i tshimbilelani kha reyi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vhekhithara yo bulwa nga head, tail na displacement.  Hu khou fhelelwa head yo bulwaho.
-
-vector-dimension-mismatch = numDimensions a i tshimbilelani kha vhekhithara.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = A ho ngo wanala tshithu kha tshisumbedzo: `{ $reference }`
 
 reference-multiple-referents = Ho wanala zwithu zwinzhi kha tshisumbedzo: `{ $reference }`
+
+reference-names-nothing = A ho ngo wanala tshithu kha tshisumbedzo: `{ $reference }`
+
+reference-names-several = Ho wanala zwithu zwinzhi kha tshisumbedzo: `{ $reference }`
 
 ## Children that do not match
 

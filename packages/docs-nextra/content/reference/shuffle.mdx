@@ -30,6 +30,17 @@ component that re-orders a list of referenced components and creates document va
  
 ```
 
+```yaml expect
+# Variants 1 and 2 show different orders: the shuffle is the document's only selection, and variants are unique.
+expect:
+    shows: "1 2 3 4 The shuffled list is: «a»"
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "1 2 3 4 The shuffled list is: «≠a»" }
+```
+
+
 
 
 Four `<number>{:dn}` components are defined and then re-ordered (which in turn creates document variants) using 
@@ -57,6 +68,17 @@ editor to see different variants of the document.
 </ol>
 ```
 
+```yaml expect
+# Variants 1 and 2 show different orders: the shuffle is the document's only selection, and variants are unique.
+expect:
+    shows: "«a»"
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "«≠a»" }
+```
+
+
 
 
 Four `<li>{:dn}` (list item) components are defined within an `<ol>{:dn}` (ordered list) and then re-ordered using the `<shuffle>{:dn}` component.
@@ -67,16 +89,27 @@ editor to see different variants of the document.
 
 ---
 
-### Example: Shuffle a `<textList>{:dn}`
+### Example: Shuffle a list of texts
 
 
 ```doenet-editor-horiz
-<textList name="animal">chicken duck goose cow</textList>
+<list type="text" name="animal">chicken duck goose cow</list>
 
 <p>Hello, <shuffle>$animal</shuffle>!</p>
 ```
 
-A named `<textList>{:dn}` is defined, then re-ordered using the `<shuffle>{:dn}` component.
+```yaml expect
+# Variants 1 and 2 show different orders: the shuffle is the document's only selection, and variants are unique.
+expect:
+    shows: "chicken, duck, goose, cow Hello, «a»!"
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "chicken, duck, goose, cow Hello, «≠a»!" }
+```
+
+
+A named `<list type="text">{:dn}` is defined, then re-ordered using the `<shuffle>{:dn}` component.
 
 Select a new page variant from the pulldown menu at the top of the 
 editor to see different variants of the document.
@@ -112,7 +145,60 @@ editor to see different variants of the document.
 </tabular>
 ```
 
+```yaml expect
+# Variants 1 and 2 show different orders: the shuffle is the document's only selection, and variants are unique.
+expect:
+    shows: "Rank the flavors from 1 to 4, where 1 is your favorite. «a»"
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "Rank the flavors from 1 to 4, where 1 is your favorite. «≠a»" }
+```
+
+
 The individual `<row>{:dn}` components within a `<table>{:dn}` can be re-ordered using the `<shuffle>{:dn}` component.
 
 Select a new page variant from the pulldown menu at the top of the 
 editor to see different variants of the document.
+
+
+
+---
+
+### Example: Keep components together with `<group>{:dn}`
+
+
+```doenet-editor-horiz
+<p>
+  <shuffle>
+    <group><m>x^2</m> <text>squared</text></group>
+    <group><m>x^3</m> <text>cubed</text></group>
+    <group><m>\sqrt{x}</m> <text>square root</text></group>
+  </shuffle>
+</p>
+```
+
+```yaml expect
+expect:
+    shows: "«a», «b», «c»"
+```
+
+
+
+A `<group>{:dn}` holding several components is moved as one item, so each formula
+stays next to its name. The items are separated by commas, as the items of a
+[`<repeat>{:dn}`](repeat) are, and the components of each are shown as written in the
+group. A `<group>{:dn}` holding one component is shuffled as that component.
+
+A `<shuffle>{:dn}` takes items of one type, as a [`<sort>{:dn}`](sort#example-items-of-one-type-and-lists-sorted-together)
+does: a list among its children gives its entries as items. A value is of its value's
+type (a `<number>{:dn}` and a `<math>{:dn}` are one type), an object is of its tag (a
+`<line>{:dn}` and a `<circle>{:dn}` are two types), and all content is one type, so
+paragraphs, feedback and groups of several components shuffle together. A
+`<math>{:dn}` beside a `<text>{:dn}`, or beside a `<group>{:dn}` of several components,
+is an error. Give each type a `<shuffle>{:dn}` of its own, or, for values, write `type`,
+which converts a value of another type, as on a `<list>{:dn}`.
+
+Select a new page variant from the pulldown menu at the top of the
+editor to see different variants of the document.
+

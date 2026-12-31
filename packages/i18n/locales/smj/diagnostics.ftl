@@ -70,13 +70,9 @@ line-equation-invalid-format = Gusstuhis hábme linnjá dásádussaj variábelij
 
 ray-overprescribed-through = Bielulinnjá la mierreduvvam through, endpoint ja direction baktu. Vaddum through ij adneduvá.
 
-ray-dimension-mismatch = numDimensions ij hiebada ray:aj.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor la mierreduvvam head, tail ja displacement baktu. Vaddum head ij adneduvá.
-
-vector-dimension-mismatch = numDimensions ij hiebada vector:aj.
 
 ## Attracting and constraining
 
@@ -530,6 +526,10 @@ composite-circular-dependency =
 reference-no-referent = Ij gávnadum gehtjalvisá åjvvedimusj: `{ $reference }`
 
 reference-multiple-referents = Moadda gehtjalvisá åjvvedimusá gávnaduvvin: `{ $reference }`
+
+reference-names-nothing = Ij gávnadum gehtjalvisá åjvvedimusj: `{ $reference }`
+
+reference-names-several = Moadda gehtjalvisá åjvvedimusá gávnaduvvin: `{ $reference }`
 
 ## Children that do not match
 

@@ -36,9 +36,9 @@ which is worse than a build error.
 The one mechanism to know: `scripts/transform-package-json.ts` writes each externalized
 dependency's range into the built `dist/package.json`'s `peerDependencies`, and that range is
 exactly what a consumer installs. For `math-expressions` it comes from `publishRanges` in
-`packages/doenetml/vite.config.ts` (`^3.0.0-alpha.1`) rather than from the manifest, which keeps
+`packages/doenetml-legacy/vite.config.ts` (`^3.0.0-alpha.2`) rather than from the manifest, which keeps
 saying `file:../math`. Step 6 records why: declaring the registry range in the manifest makes npm
-install the published package *inside* `packages/doenetml`, shadowing the seam there while every
+install the published package *inside* `packages/doenetml-legacy`, shadowing the seam there while every
 sibling still resolves it.
 
 > There used to be a build-time shape test on that range that forced `"private": true` when it
@@ -128,7 +128,7 @@ helpers. Re-spot-checked at the eighteenth pass (non-test sources only): `evalua
 The previous spot-check said 194/17/42 and had gone stale in all three. Re-measure before quoting
 one.
 
-| Call | `worker-javascript/src` | `utils/src` | `doenetml/src` |
+| Call | `worker-javascript/src` | `utils/src` | `doenetml-legacy/src` |
 | --- | ---: | ---: | ---: |
 | `me.fromAst` | 621 | 54 | 22 |
 | `.tree` (getter) | 522 | 77 | 2 |
@@ -237,7 +237,7 @@ changes. Ship it, measure it, and let it soak while Stage 2 is built.
 >   bundler rules (`external`, `dedupe`) must name the specifier `math-expressions`.
 >
 > - **⚠️ The submodule seam is a deliberate temporary bridge; the decided exit is npm.**
->   `packages/math` is `"private": true` and is never published, while `packages/doenetml` (and its
+>   `packages/math` is `"private": true` and is never published, while `packages/doenetml-legacy` (and its
 >   siblings) externalize the bare specifier `math-expressions`. Inside the workspace that is
 >   correct — a `file:` dependency resolves and `@doenet/standalone` bundles exactly one copy. In a
 >   *published* tarball it is not: the shipped `@doenet/doenetml` carries a bare `math-expressions`
@@ -439,7 +439,7 @@ was executed.
 
 **What does *not* change — this is what the alias design bought.** No call site moves: the
 files still say `import me from "math-expressions"`, and every bundler rule already names that bare
-specifier, so all seven survive untouched — `external` in `packages/doenetml`,
+specifier, so all seven survive untouched — `external` in `packages/doenetml-legacy`,
 `packages/doenetml-prototype`, `packages/doenetml-worker-javascript`,
 `packages/doenetml-worker-rust`, `packages/utils` and `packages/virtual-keyboard`, and `dedupe` in
 `packages/doenetml-worker`. `packages/standalone/scripts/check-bundle-size.mjs`'s two-binaries rule
@@ -451,7 +451,7 @@ so no extra network request is made, and calling `setWasmModule` with the `--tar
 Upstream ships the glue and the binary; deciding to *inline* them is this repo's choice, and
 `wasm-loader.ts` is where it lives. So the seven consumer manifests keep
 `"math-expressions": "file:../math"` and it is `packages/math/package.json` that gains the npm
-dependency. `packages/doenetml`'s entry is the exception — see step 2.
+dependency. `packages/doenetml-legacy`'s entry is the exception — see step 2.
 
 **The question that used to decide how much else changes — which wasm the published package ships
 — is settled, and re-verified.** `packages/math` exists to hand the compat layer a `--target web`
@@ -526,18 +526,18 @@ registry is still `2.0.0-alpha95` — 3.x is not published as of the twentieth p
    first (it packs, installs into a throwaway project outside the workspace and drives both loading
    paths), then publish. Note the exact published version string.
 
-2. **`packages/doenetml/package.json`** — **not what was done, and doing it would break the
+2. **`packages/doenetml-legacy/package.json`** — **not what was done, and doing it would break the
    workspace.** Declaring the registry range here makes npm install the published package at
-   `packages/doenetml/node_modules/math-expressions`, shadowing the seam in that one workspace:
+   `packages/doenetml-legacy/node_modules/math-expressions`, shadowing the seam in that one workspace:
    `tsc` then fails on `initMathWasm`, which is `@doenet/math`'s and not upstream's, and the
    package would test against a different module than it ships. Measured, not reasoned about.
    The declared range stays `file:../math`; the published range is named in
-   `packages/doenetml/vite.config.ts` and reaches the manifest through
+   `packages/doenetml-legacy/vite.config.ts` and reaches the manifest through
    `createPackageJsonTransformer`'s `publishRanges`. The original instruction read: change it
    (line 95, in `dependencies`) to the published range. This is the one that matters for publication:
    `scripts/transform-package-json.ts` copies an externalized dependency's declared range verbatim
    into the built `dist/package.json`'s `peerDependencies`, so this range is exactly what a
-   consumer installs. Rebuild and read `packages/doenetml/dist/package.json` to confirm.
+   consumer installs. Rebuild and read `packages/doenetml-legacy/dist/package.json` to confirm.
 
    The other six consumer manifests (`doenetml-prototype`:109, `doenetml-to-pretext`:117,
    `doenetml-worker-javascript`:64, `doenetml-worker-rust`:116, `test-cypress`:63, `utils`:66) stay
@@ -622,7 +622,7 @@ registry is still `2.0.0-alpha95` — 3.x is not published as of the twentieth p
 10. **⚠️ The Rust toolchain does *not* go away — only the pinned `wasm-bindgen-cli` does.**
     `packages/doenetml-worker-rust` is a full Cargo workspace and its `build:rust` script runs
     `npx wasm-pack build lib-js-wasm-binding --target web`, which itself requires
-    `rustup target add wasm32-unknown-unknown`. That build is on `packages/doenetml:build`'s
+    `rustup target add wasm32-unknown-unknown`. That build is on `packages/doenetml-legacy:build`'s
     critical path, so a contributor still needs `cargo` + `wasm32-unknown-unknown` + `wasm-pack`
     after this step. What leaves is the *version-locked* `wasm-bindgen-cli` that had to match the
     submodule's `wasm-bindgen = "=0.2.126"` pin, and the explicit
@@ -661,9 +661,9 @@ registry is still `2.0.0-alpha95` — 3.x is not published as of the twentieth p
 
 12. **Verify.** `npm run build:all-no-docs`; `npm run test -w packages/math`;
     `npm run test -w packages/standalone` (the transform-package-json tests read
-    `packages/doenetml/vite.config.ts` and `package.json` from source); read the four built
+    `packages/doenetml-legacy/vite.config.ts` and `package.json` from source); read the four built
     `dist/package.json` files and confirm `@doenet/doenetml`'s `peerDependencies.math-expressions`
-    is the published range; then `npm pack` `packages/doenetml/dist` and install the tarball into a
+    is the published range; then `npm pack` `packages/doenetml-legacy/dist` and install the tarball into a
     scratch project outside the workspace to confirm the import resolves to the registry package.
 
 **Upstream's side is done.** The three things that used to make `math-expressions@3.x`
@@ -758,7 +758,7 @@ that evaluates JS source. Stage 2 deletes that layer outright.
 
 ### The main thread is the one thing Stage 2 does not solve
 
-`packages/doenetml` renderers use a thin slice — 22 `fromAst`, 41 `evaluate_to_constant`, 15
+`packages/doenetml-legacy` renderers use a thin slice — 22 `fromAst`, 41 `evaluate_to_constant`, 15
 `toString`, 1 `.f()` — and the main thread does not load the Rust core WASM. Three options, to be
 decided during Stage 2: **(a)** keep the v3 compat package on the main thread only (two engines,
 small divergence surface, but a real one); **(b)** ship a second, feature-minimal WASM build for

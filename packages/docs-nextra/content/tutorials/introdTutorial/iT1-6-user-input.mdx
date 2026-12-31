@@ -110,7 +110,7 @@ The contents of an `<answer>` can depend on other objects. Below, you can enter 
  <p><m>x = </m> <answer>$solution</answer></p>
 ```
 
-### Multiple Answers and `<mathList>`
+### Multiple Answers and `<list>`
 Often a question has more than one answer; a quadratic equation could have two solutions, for example. The following code combines a few of our previous examples. You can adjust the coefficients of a quadratic equation, and then check whether you can correctly compute the solutions. You can enter both solutions, separated by a comma, and then check your answer.
 
 ```doenet-editor-horiz
@@ -130,15 +130,15 @@ Often a question has more than one answer; a quadratic equation could have two s
 
 <p><m>x = </m>
   <answer unorderedCompare>
-    <mathList>$solution1 $solution2</mathList>
+    <list>$solution1 $solution2</list>
   </answer>
 </p>
 ```
 
-As you can see in the code, the correct response is defined as a `<mathList>`, which is a list of `<math>` objects:
+As you can see in the code, the correct response is defined as a `<list>`, here a list of `<math>` objects:
 
 ```doenet
-<mathList>$object1 ... $objectN</mathList>
+<list>$object1 ... $objectN</list>
 ```
 
 Although the `<math>` components are separated by spaces in the code, the user's answers should be separated by commas in the answer blank.

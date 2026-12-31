@@ -30,13 +30,9 @@ line-equation-invalid-format = འགྱུར་ཚད་ { $variable1 } དང
 
 ray-overprescribed-through = འོད་ཟེར་ནི་ through དང་ endpoint དང་ direction གསུམ་ཀས་བཀོད་ཡོད། བཀོད་པའི་ through སྣང་མེད་དུ་བཞག
 
-ray-dimension-mismatch = འོད་ཟེར་ནང་ numDimensions མི་མཐུན།
-
 ## `<vector>`
 
 vector-overprescribed-head = ཕྱོགས་ཚད་ནི་ head དང་ tail དང་ displacement གསུམ་ཀས་བཀོད་ཡོད། བཀོད་པའི་ head སྣང་མེད་དུ་བཞག
-
-vector-dimension-mismatch = ཕྱོགས་ཚད་ནང་ numDimensions མི་མཐུན།
 
 ## Attracting and constraining
 
@@ -436,6 +432,10 @@ composite-circular-dependency =
 reference-no-referent = ཞིབ་འཇུག་གི་དམིགས་ཡུལ་མ་རྙེད། `{ $reference }`
 
 reference-multiple-referents = ཞིབ་འཇུག་གི་དམིགས་ཡུལ་མང་པོ་རྙེད་བྱུང་། `{ $reference }`
+
+reference-names-nothing = ཞིབ་འཇུག་གི་དམིགས་ཡུལ་མ་རྙེད། `{ $reference }`
+
+reference-names-several = ཞིབ་འཇུག་གི་དམིགས་ཡུལ་མང་པོ་རྙེད་བྱུང་། `{ $reference }`
 
 ## Children that do not match
 

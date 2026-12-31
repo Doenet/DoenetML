@@ -72,13 +72,9 @@ line-equation-invalid-format = Furmè brîṡa vàlid pr l'equaziån dla lénnia
 
 ray-overprescribed-through = La semirèta l'é definé da through, endpoint e direction.  Al through dè al vén ignorè.
 
-ray-dimension-mismatch = numDimensions an n va brîṡa d'acôrd int la semirèta.
-
 ## `<vector>`
 
 vector-overprescribed-head = Al vetåur l é definé da head, tail e displacement.  Al head dè al vén ignorè.
-
-vector-dimension-mismatch = numDimensions an n va brîṡa d'acôrd int al vetåur.
 
 ## Attracting and constraining
 
@@ -511,6 +507,10 @@ composite-circular-dependency =
 reference-no-referent = Inción referänt truvè pr al riferimänt: `{ $reference }`
 
 reference-multiple-referents = Pió referént truvè pr al riferimänt: `{ $reference }`
+
+reference-names-nothing = Inción referänt truvè pr al riferimänt: `{ $reference }`
+
+reference-names-several = Pió referént truvè pr al riferimänt: `{ $reference }`
 
 ## Children that do not match
 

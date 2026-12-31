@@ -12,48 +12,52 @@ vi.mock("hyperformula");
  * attempt instead of eagerly at component construction.
  */
 describe("Lazy state variable tests @group4", async () => {
-    it("undemanded state variables have no dependency structures until first read", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "undemanded state variables have no dependency structures until first read",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">sin(x)</function>
     <function name="g" maxima="(1,2) (4,3)" />
     `,
-        });
+            });
 
-        const fIdx = await resolvePathToNodeIdx("f");
-        const gIdx = await resolvePathToNodeIdx("g");
-        const components = core.core!.components!;
-        const dependencies = core.core!.dependencies;
+            const fIdx = await resolvePathToNodeIdx("f");
+            const gIdx = await resolvePathToNodeIdx("g");
+            const components = core.core!.components!;
+            const dependencies = core.core!.dependencies;
 
-        // `formula` is demanded by the renderer, so its dependencies exist
-        expect(dependencies.downstreamDependencies[fIdx].formula).toBeTypeOf(
-            "object",
-        );
-        expect(components[fIdx].state.formula.isResolved).eq(true);
+            // `formula` is demanded by the renderer, so its dependencies exist
+            expect(
+                dependencies.downstreamDependencies[fIdx].formula,
+            ).toBeTypeOf("object");
+            expect(components[fIdx].state.formula.isResolved).eq(true);
 
-        // extrema were never demanded: no dependency slot, no blocker-ledger
-        // entries, not resolved
-        expect(dependencies.downstreamDependencies[fIdx].allMaxima).eq(
-            undefined,
-        );
-        expect(components[fIdx].state.allMaxima.isResolved).eq(false);
-        const ledgerEntriesOfF = [
-            ...dependencies.resolveBlockers.neededToResolve.values(),
-        ].flatMap((entries) =>
-            [...entries].filter(
-                ([code]) => code.split("|")[0] === String(fIdx),
-            ),
-        );
-        expect(JSON.stringify(ledgerEntriesOfF)).not.contain("allMaxima");
+            // extrema were never demanded: no dependency slot, no blocker-ledger
+            // entries, not resolved
+            expect(dependencies.downstreamDependencies[fIdx].allMaxima).eq(
+                undefined,
+            );
+            expect(components[fIdx].state.allMaxima.isResolved).eq(false);
+            const ledgerEntriesOfF = [
+                ...dependencies.resolveBlockers.neededToResolve.values(),
+            ].flatMap((entries) =>
+                [...entries].filter(
+                    ([code]) => code.split("|")[0] === String(fIdx),
+                ),
+            );
+            expect(JSON.stringify(ledgerEntriesOfF)).not.contain("allMaxima");
 
-        // first read materializes the dependencies and produces the correct
-        // value
-        expect(await components[gIdx].state.numMaxima.value).eq(2);
-        expect(components[gIdx].state.numMaxima.isResolved).eq(true);
-        expect(dependencies.downstreamDependencies[gIdx].numMaxima).toBeTypeOf(
-            "object",
-        );
-    });
+            // first read materializes the dependencies and produces the correct
+            // value
+            expect(await components[gIdx].state.numMaxima.value).eq(2);
+            expect(components[gIdx].state.numMaxima.isResolved).eq(true);
+            expect(
+                dependencies.downstreamDependencies[gIdx].numMaxima,
+            ).toBeTypeOf("object");
+        },
+    );
 
     it("inverse-setting a never-read variable of a never-rendered component works", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

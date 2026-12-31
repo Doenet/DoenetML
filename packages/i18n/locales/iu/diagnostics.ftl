@@ -279,6 +279,10 @@ reference-no-referent = ᓇᓂᔭᐅᙱᑦᑐᖅ: `{ $reference }`
 
 reference-multiple-referents = ᐊᒥᓱᑦ ᓇᓂᔭᐅᔪᑦ: `{ $reference }`
 
+reference-names-nothing = ᓇᓂᔭᐅᙱᑦᑐᖅ: `{ $reference }`
+
+reference-names-several = ᐊᒥᓱᑦ ᓇᓂᔭᐅᔪᑦ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-ᒧᑦ { $attribute } ᑕᒻᒪᖅᓯᒪᔪᖅ.
@@ -403,10 +407,6 @@ line-points-too-few-dimensions = ᐊᖅᑯᑎᖏᑦ ᒪᕐᕉᓐᓂᒃ dimension
 line-points-depend-on-variables = ᐊᖅᑯᑎᖏᑦ variable-ᓄᑦ ᑐᙵᕗᑦ: { $variables }.
 
 line-equation-invalid-format = variable-ᐃᑦ { $variable1 } ᐊᒻᒪ { $variable2 } ᑕᒻᒪᖅᓯᒪᔪᑦ.
-
-ray-dimension-mismatch = numDimensions ᓈᒻᒪᙱᑦᑐᖅ.
-
-vector-dimension-mismatch = numDimensions ᓈᒻᒪᙱᑦᑐᖅ.
 
 choice-input-indices-count-mismatch = choiceInput-ᒧᑦ index-ᖏᑦ ᐊᑐᖅᑕᐅᙱᑦᑐᑦ, ᐊᒥᓲᓂᖏᑦ ᓈᒻᒪᙱᒻᒪᑕ.
 

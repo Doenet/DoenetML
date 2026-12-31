@@ -23,7 +23,8 @@
         "dev": "vite",
         "build": "wireit",
         "build:dev": "wireit",
-        "preview": "vite preview"
+        "preview": "vite preview",
+        "test": "vitest"
     },
     "wireit": {
         "build:dev": {

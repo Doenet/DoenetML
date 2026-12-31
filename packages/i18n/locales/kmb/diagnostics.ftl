@@ -39,13 +39,9 @@ line-equation-invalid-format = O kifwa kya ikwasau ya nlonji ki kyabhonga ko mu 
 
 ray-overprescribed-through = O mwenyu wa tumbwa ni through, endpoint ni direction.  O through ya tumbwa i xisiwa.
 
-ray-dimension-mismatch = numDimensions ki i sokela mu mwenyu ko.
-
 ## `<vector>`
 
 vector-overprescribed-head = O vetoru ya tumbwa ni head, tail ni displacement.  O head ya tumbwa i xisiwa.
-
-vector-dimension-mismatch = numDimensions ki i sokela mu vetoru ko.
 
 ## Attracting and constraining
 
@@ -477,6 +473,10 @@ composite-circular-dependency =
 reference-no-referent = Ki kwa sangelwe kima ko mu kizwelu: `{ $reference }`
 
 reference-multiple-referents = Kwa sangwa ima yavulu mu kizwelu: `{ $reference }`
+
+reference-names-nothing = Ki kwa sangelwe kima ko mu kizwelu: `{ $reference }`
+
+reference-names-several = Kwa sangwa ima yavulu mu kizwelu: `{ $reference }`
 
 ## Children that do not match
 

@@ -1,0 +1,6 @@
+{
+    "reference/updateValue.mdx#b93a82a703": {
+        "ref": "#4120",
+        "reason": "an updateValue that can never act draws a button with no diagnostic, not an error at load: marked expect-error, but has no error"
+    }
+}

@@ -1,0 +1,6 @@
+<!-- from tags/text.md:132 -->
+<text name="b"><boolean>true</boolean></text>
+<text name="n"><number>5-2</number></text>
+<text name="m"><math>5-2</math></text>
+<text name="s"><math simplify>x+x</math></text>
+<text name="all">a <math>x+1</math> b <number>2</number> c <boolean>false</boolean></text>

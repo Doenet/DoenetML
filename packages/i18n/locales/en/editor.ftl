@@ -146,6 +146,30 @@ editor-format-as-doenetml = Format as DoenetML
 editor-format-as-xml = Format as XML
 
 
+## The prototype's own editor (`EditorViewer` in @doenet/doenetml-prototype)
+##
+## `$shortcut` is a key combination such as "ctrl+s" and stays as written.
+## `$format` is the name of a format, "Markdown" or "PreTeXt", and stays as
+## written.
+
+editor-pretty-print = Pretty Print
+editor-as-doenetml = as DoenetML
+editor-as-xml = as XML
+editor-version = Version: { $version }
+editor-errors-heading = Errors
+editor-diagnostics = Diagnostics
+editor-export = Export
+editor-export-title = Export in various formats
+editor-export-out-of-sync = Warning: The exported code and the code in the editor are out of sync. Press "Update" before you download to synchronize them.
+editor-convert-failed = Could not convert to { $format }
+editor-exported = Exported
+editor-copy-to-clipboard = Copy to clipboard
+editor-close = Close
+# Downloading the exported file, or all of them when there are several.
+editor-download = Download
+editor-download-all = Download All
+
+
 ## The diagnostics panel
 
 # Where in the source a diagnostic was found. `$line` arrives as text, not as a

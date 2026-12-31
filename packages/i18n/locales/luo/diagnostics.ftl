@@ -38,13 +38,9 @@ line-equation-invalid-format = Chal ma ok kare mar ikweno mar laini e gik maloko
 
 ray-overprescribed-through = Ray oket gi through, endpoint kod direction.  Through moket ok kwan.
 
-ray-dimension-mismatch = numDimensions ok owinjre e ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekta oket gi head, tail kod displacement.  Head moket ok kwan.
-
-vector-dimension-mismatch = numDimensions ok owinjre e vekta.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Onge gima oyudi kuom ranyisi: `{ $reference }`
 
 reference-multiple-referents = Oyud gik mang'eny kuom ranyisi: `{ $reference }`
+
+reference-names-nothing = Onge gima oyudi kuom ranyisi: `{ $reference }`
+
+reference-names-several = Oyud gik mang'eny kuom ranyisi: `{ $reference }`
 
 ## Children that do not match
 

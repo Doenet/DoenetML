@@ -233,7 +233,8 @@ export default class Ion extends InlineComponent {
         };
 
         stateVariableDefinitions.name = {
-            description: 'The full name of the ion (e.g. "sodium ion").',
+            description:
+                'The full name of the ion (e.g. "Chloride" or "Iron (II)").',
             public: true,
             shadowingInstructions: {
                 createComponentOfType: "text",
@@ -547,6 +548,12 @@ export default class Ion extends InlineComponent {
 
         return stateVariableDefinitions;
     }
+
+    /**
+     * The property a message suggests in place of a type change this ion
+     * doesn't stand in as (REFERENCES-2.2, `valuePropertyFor`).
+     */
+    static valueProperties = { number: "charge" };
 
     static adapters = ["math", "name"];
 }

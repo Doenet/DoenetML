@@ -58,13 +58,9 @@ line-equation-invalid-format = Furmato ca nun va bbuono p''a equazione d''a line
 
 ray-overprescribed-through = 'A semiretta è definita 'a through, endpoint e direction.  'O through dato vene lassato stà.
 
-ray-dimension-mismatch = numDimensions nun cumbaccia dint''a semiretta.
-
 ## `<vector>`
 
 vector-overprescribed-head = 'O vettore è definito 'a head, tail e displacement.  'O head dato vene lassato stà.
-
-vector-dimension-mismatch = numDimensions nun cumbaccia dint''o vettore.
 
 ## Attracting and constraining
 
@@ -502,6 +498,10 @@ composite-circular-dependency =
 reference-no-referent = Nisciuno referente truvato p''o riferimento: `{ $reference }`
 
 reference-multiple-referents = Cchiù referente truvate p''o riferimento: `{ $reference }`
+
+reference-names-nothing = Nisciuno referente truvato p''o riferimento: `{ $reference }`
+
+reference-names-several = Cchiù referente truvate p''o riferimento: `{ $reference }`
 
 ## Children that do not match
 

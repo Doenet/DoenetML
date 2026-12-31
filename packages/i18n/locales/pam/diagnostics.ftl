@@ -45,13 +45,9 @@ line-equation-invalid-format = Ali balido a pormat ning ekwasyon ning linya kari
 
 ray-overprescribed-through = Ing sinag metakda ya king through, endpoint at direction.  Ali papansinan ing metakdang through.
 
-ray-dimension-mismatch = ali mitutugma ing numDimensions king sinag.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ing bektor metakda ya king head, tail at displacement.  Ali papansinan ing metakdang head.
-
-vector-dimension-mismatch = ali mitutugma ing numDimensions king bektor.
 
 ## Attracting and constraining
 
@@ -458,6 +454,10 @@ composite-circular-dependency =
 reference-no-referent = Alang mekit a tinuturu ning referensia: `{ $reference }`
 
 reference-multiple-referents = Dakal a mekit a tinuturu ning referensia: `{ $reference }`
+
+reference-names-nothing = Alang mekit a tinuturu ning referensia: `{ $reference }`
+
+reference-names-several = Dakal a mekit a tinuturu ning referensia: `{ $reference }`
 
 ## Children that do not match
 

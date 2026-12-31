@@ -116,7 +116,27 @@ type PerformUpdateArgs = {
      * at `inputUpdateImmediateValue` in `utils/input.js`.
      */
     transient?: boolean;
+    /**
+     * Leave everything as it was when two of this update's writes give one
+     * value different values (`EssentialValueWriter.writesDisagreeIn`).
+     * A graphical object's rigid-translation follow-up sets it: when the
+     * writes that would move the rest of the object along disagree, the move
+     * can't be rigid, and the object keeps what the drag's own writes gave
+     * (INTERACTION-1.4, #2781 decision 5). The renderers of the update's targets are
+     * sent core's values.
+     */
+    cancelIfWritesDisagree?: boolean;
     sourceInformation?: SourceInformation;
+};
+
+/**
+ * What `performUpdate` tells its caller: whether two of its writes gave one
+ * value different values (the first won, INTERACTION-2.4), and whether it
+ * then left everything as it was (`cancelIfWritesDisagree`).
+ */
+export type PerformUpdateResult = {
+    writesDisagreed: boolean;
+    cancelled: boolean;
 };
 
 /**
@@ -144,11 +164,11 @@ export class UpdateExecutor {
     /**
      * Merge the essential values definitions set since the last update
      * (`essentialValuesSavedInDefinition`) into what is saved
-     * (`cumulativeStateVariableChanges`). Done at the start of each update,
-     * and before each save (`StatePersistence.saveState`), so that values a
-     * definition drew at random, such as a sampler's, are saved even when no
-     * update has come since they were drawn, as when a reader reloads a
-     * document they have only looked at (COMP-8, #2477).
+     * (`cumulativeStateVariableChanges`). Done at the start and at the end
+     * of each update, and before each save (`StatePersistence.saveState`),
+     * so that values a definition drew at random, such as a sampler's, are
+     * saved even when no update has come since they were drawn, as when a
+     * reader reloads a document they have only looked at (CHOICES-1.1, #2477).
      */
     mergeEssentialValuesSavedInDefinition() {
         if (
@@ -393,8 +413,9 @@ export class UpdateExecutor {
      *     post-loop submission-event recording (and triggers an
      *     immediate save).
      *   - `setComponentNeedingUpdateValue` /
-     *     `unsetComponentNeedingUpdateValue`: flag bookkeeping for
-     *     downstream answer-submission detection.
+     *     `unsetComponentNeedingUpdateValue`: record which input the reader
+     *     is editing (`Core.componentBeingEdited`), whose edit not entered
+     *     `Core.commitUnenteredEdits` leaves alone.
      *
      * After the loop, `executeUpdateStateVariables` runs once more on
      * any leftover `newStateVariableValues`. Unless
@@ -430,8 +451,9 @@ export class UpdateExecutor {
         canSkipUpdatingRenderer = false,
         skipRendererUpdate = false,
         transient = false,
+        cancelIfWritesDisagree = false,
         sourceInformation = {},
-    }: PerformUpdateArgs) {
+    }: PerformUpdateArgs): Promise<PerformUpdateResult | undefined> {
         if (diagnostics) {
             for (let diagnostic of diagnostics) {
                 this.core.addDiagnostic(diagnostic);
@@ -455,6 +477,13 @@ export class UpdateExecutor {
 
             return;
         }
+
+        // Values definitions set since the last update, before this update
+        // can delete their component (a `<conditionalContent>` switching
+        // cases), which would drop them: an input read after its value
+        // changed clears the record of the reader's edit, and that must be
+        // saved with it (#2554 item 1).
+        this.mergeEssentialValuesSavedInDefinition();
 
         // Keyed by component-index string (the form `for...in` yields); the
         // inner record is keyed by state-variable name. Indices are coerced
@@ -557,14 +586,55 @@ export class UpdateExecutor {
             } else if (
                 instruction.updateType === "setComponentNeedingUpdateValue"
             ) {
-                this.core.cumulativeStateVariableChanges.__componentNeedingUpdateValue =
-                    this.core._components[instruction.componentIdx!]!.stateId;
+                // the input the reader is editing, whose edit is not
+                // committed when it is made (SAVING-2.4, `commitUnenteredEdits`)
+                this.core.componentBeingEdited = instruction.componentIdx!;
             } else if (
                 instruction.updateType === "unsetComponentNeedingUpdateValue"
             ) {
-                delete this.core.cumulativeStateVariableChanges
-                    .__componentNeedingUpdateValue;
+                // the input's edit is entered: it is not being edited, unless
+                // the reader is editing another
+                if (
+                    instruction.componentIdx === undefined ||
+                    instruction.componentIdx === this.core.componentBeingEdited
+                ) {
+                    this.core.componentBeingEdited = null;
+                }
             }
+        }
+
+        const writesDisagreed = [
+            ...newStateVariableValuesProcessed,
+            newStateVariableValues,
+        ].some((values) =>
+            this.core.essentialValueWriter.writesDisagreeIn(values),
+        );
+
+        if (
+            writesDisagreed &&
+            cancelIfWritesDisagree &&
+            newStateVariableValuesProcessed.length === 0
+        ) {
+            // Nothing is written. The targets' renderers get core's values
+            // again, so what the reader dragged goes back.
+            const componentNamesToUpdate = updateInstructions
+                .map((instruction) => instruction.componentIdx)
+                .filter(
+                    (componentIdx): componentIdx is ComponentIdx =>
+                        componentIdx != undefined,
+                );
+            for (const componentIdx of componentNamesToUpdate) {
+                this.core.updateInfo.componentsToUpdateRenderers.add(
+                    componentIdx,
+                );
+            }
+            if (!skipRendererUpdate) {
+                await this.core.updateAllChangedRenderers(
+                    sourceInformation,
+                    actionId,
+                );
+            }
+            return { writesDisagreed, cancelled: true };
         }
 
         recordUnsavedWrites();
@@ -606,7 +676,13 @@ export class UpdateExecutor {
             );
         }
 
-        await this.core.processStateVariableTriggers();
+        // While writes are tentative, triggers wait for them to be kept or
+        // undone (`EssentialValueWriter.endTentativeWrites`): a drag that is
+        // undone sets nothing off, records no triggered event and saves no
+        // triggered submission.
+        if (!this.core.essentialValueWriter.writesAreTentative) {
+            await this.core.processStateVariableTriggers();
+        }
 
         if (!skipRendererUpdate) {
             if (transient) {
@@ -732,6 +808,8 @@ export class UpdateExecutor {
         if (event) {
             this.core.requestRecordEvent(event);
         }
+
+        return { writesDisagreed, cancelled: false };
     }
 
     /**

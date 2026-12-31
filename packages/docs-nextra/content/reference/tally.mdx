@@ -21,7 +21,7 @@ are in total, `<tally>{:dn}` reports how many there are of each kind.
 
 ```doenet-editor-horiz
 <setup>
-  <textList name="fruit">apple fig apple pear fig apple</textList>
+  <list type="text" name="fruit">apple fig apple pear fig apple</list>
   <tally name="t">$fruit</tally>
 </setup>
 
@@ -29,6 +29,12 @@ are in total, `<tally>{:dn}` reports how many there are of each kind.
 <p>Categories: $t.categories</p>
 <p>Counts: $t</p>
 ```
+
+```yaml expect
+expect:
+    shows: "Fruit: apple, fig, apple, pear, fig, apple Categories: apple, fig, pear Counts: 3, 2, 1"
+```
+
 
 
 
@@ -44,8 +50,8 @@ in sorted order.
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="pop">30 45 12 60</numberList>
-  <textList name="labels">North South East West</textList>
+  <list type="number" name="pop">30 45 12 60</list>
+  <list type="text" name="labels">North South East West</list>
   <cumulativeSum name="cum">$pop</cumulativeSum>
   <number name="total"><sum>$pop</sum></number>
 </setup>
@@ -67,6 +73,12 @@ in sorted order.
 </callAction>
 ```
 
+```yaml expect
+expect:
+    shows: "Subpopulation sizes: 30, 45, 12, 60 (total 147) Regions: North, South, East, West Sampled counts: «a» Total sampled: 60 Draw again"
+```
+
+
 
 
 Three tags do the whole simulation:
@@ -83,10 +95,18 @@ subpopulation, the counts always sum to the number of samples.
 
 
 ```doenet-editor-horiz
-<numberList name="scores">1 2 9 9</numberList>
+<list type="number" name="scores">1 2 9 9</list>
 
 <p>Counts: <tally categories="1 2">$scores</tally></p>
 ```
+
+```yaml expect
+expect:
+    shows: "1, 2, 9, 9 Counts: 1, 1"
+    diagnostics:
+        - { level: info, marks: '<tally categories="1 2">$scores</tally>' }
+```
+
 
 
 
@@ -101,17 +121,28 @@ message.
 
 
 ```doenet-editor-horiz
-<numberList name="rolls">3 1 6 3 3 5 1</numberList>
+<list type="number" name="rolls">3 1 6 3 3 5 1</list>
 
 <p>Rolls: $rolls</p>
 <p>Counts: <tally categories="1 2 3 4 5 6">$rolls</tally></p>
 ```
+
+```yaml expect
+expect:
+    shows: "3, 1, 6, 3, 3, 5, 1 Rolls: 3, 1, 6, 3, 3, 5, 1 Counts: 2, 0, 3, 0, 1, 1"
+```
+
 
 
 
 Declaring the categories keeps a slot for the ones nothing matched — 2 and 4 here — so
 the counts stay lined up with the faces they are counts of. Left to infer its own
 categories, `<tally>{:dn}` would report only the four values that actually appeared.
+
+A category written as text counts the values it names: a number by its value
+(`categories="1/2"` counts `0.5`), and, with no `type`, a math as the math it reads as
+(`categories="x+1"` counts `x+1`, which shows as `x + 1`, and `categories="2x 2*x"` names
+one math twice).
 
 
 
@@ -121,30 +152,33 @@ categories, `<tally>{:dn}` would report only the four values that actually appea
 
 
 ```doenet-editor-horiz
-<tally name="inferred">007 008 007</tally>
-<p>Inferred: $inferred.categories</p>
+<tally name="asMath">2x 2*x 2x</tally>
+<p>As maths: $asMath.categories — $asMath</p>
 
-<tally name="asText" type="text">007 008 007</tally>
-<p>With <c>type="text"</c>: $asText.categories</p>
+<tally name="asText" type="text">2x 2*x 2x</tally>
+<p>With <c>type="text"</c>: $asText.categories — $asText</p>
 
-<tally name="inferredMath">2x 2*x 2x</tally>
-<p>Inferred: $inferredMath.categories — $inferredMath</p>
+<tally name="words" type="text">apple fig apple</tally>
+<p>Words, with <c>type="text"</c>: $words.categories — $words</p>
+```
 
-<tally name="asMath" type="math">2x 2*x 2x</tally>
-<p>With <c>type="math"</c>: $asMath.categories — $asMath</p>
+```yaml expect
+expect:
+    shows: '3 As maths: 2 x — 3 1, 2 With type="text": 2*x, 2x — 1, 2 2, 1 Words, with type="text": apple, fig — 2, 1'
 ```
 
 
 
-Bare strings are read as what they look like, so `007` and `008` count as the numbers 7
-and 8, and the leading zeros are gone from the categories. `type="text"` keeps a numeral
-that is a label rather than a quantity — a jersey number, a ZIP code, a room number —
-whole.
 
-`type="math"` is for the other direction. Neither `2x` nor `2*x` is a number, so both are
-read as text and compared letter by letter, which makes them two categories. Read as
-maths they are the same expression, and the three values are one category counted three
-times.
+Bare strings are maths unless `type` says otherwise, as the text of a
+[`<list>{:dn}`](list) is, and are counted by value: `2x` and `2*x` are the same expression,
+so the three values are one category counted three times. `type="text"` compares them
+letter by letter, which makes them two categories. It is also what counts words, which as
+maths are products of their letters, and numerals that are labels rather than quantities —
+a jersey number, a ZIP code, a room number — whose leading zeros a math drops.
+
+A blank (`＿`, or text that does not read as a math, unless `type="text"`) and a number with
+no value (`NaN`) equal nothing, not even another blank or another `NaN`, so it is counted in no category and is not one of the categories found.
 
 
 
@@ -156,7 +190,7 @@ times.
 
 
 ```doenet-editor-horiz
-<textList name="fruit">apple fig apple pear fig apple</textList>
+<list type="text" name="fruit">apple fig apple pear fig apple</list>
 <tally name="t">$fruit</tally>
 
 <p>Categories: $t.categories</p>
@@ -168,7 +202,22 @@ times.
 </chart>
 ```
 
+```yaml expect
+expect:
+    shows: "apple, fig, apple, pear, fig, apple 3, 2, 1 Categories: apple, fig, pear Counts: 3, 2, 1"
+```
+
+
 
 
 The categories a `<tally>{:dn}` inferred are readable back, so a chart or a table is
 driven off the same component that did the counting.
+
+Their type is decided by what is written, before anything is counted. With `categories`
+written, they are of the `type` they are read as, texts by default. Otherwise they are of
+the type of the values: numbers when every value is a number by its tag (a
+`<number>{:dn}`), maths when there are maths among them (a `<math>{:dn}`, or text written
+without `type`, so `<tally>1 2 1</tally>{:dn}` has the categories `1, 2` as maths), and
+texts for texts. A `<number>{:dn}` beside a `<text>{:dn}` is an error, as in a
+[`<sort>{:dn}`](sort): give each type a `<tally>{:dn}` of its own, or write `type`, which
+converts a value of another type, as on a `<list>{:dn}`.

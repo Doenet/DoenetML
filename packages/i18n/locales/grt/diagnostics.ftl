@@ -65,13 +65,9 @@ line-equation-invalid-format = { $variable1 } aro { $variable2 } variable-rango 
 
 ray-overprescribed-through = Ray-ko through, endpoint aro direction-chi songaha.  On·ahagipa through-ko ra·gija.
 
-ray-dimension-mismatch = Ray-o numDimensions mikkang ka·ja.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vector-ko head, tail aro displacement-chi songaha.  On·ahagipa head-ko ra·gija.
-
-vector-dimension-mismatch = Vector-o numDimensions mikkang ka·ja.
 
 ## Attracting and constraining
 
@@ -492,6 +488,10 @@ composite-circular-dependency =
 reference-no-referent = Ia reference-ni gimin maiba man·jaha: `{ $reference }`
 
 reference-multiple-referents = Ia reference-ni gimin bang·gipa jinis man·aha: `{ $reference }`
+
+reference-names-nothing = Ia reference-ni gimin maiba man·jaha: `{ $reference }`
+
+reference-names-several = Ia reference-ni gimin bang·gipa jinis man·aha: `{ $reference }`
 
 ## Children that do not match
 

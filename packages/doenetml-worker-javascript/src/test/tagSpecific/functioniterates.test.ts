@@ -366,7 +366,7 @@ describe("FunctionIterates tag tests @group2", async () => {
         await checkIterates({ a: -4, b: 7, c: 6, d: -1, u1: -8, u2: 9, n: 5 });
     }
 
-    it("2D linear function", async () => {
+    it("2D linear function", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p>variables: <mathInput name="x" prefill="x" /> and <mathInput name="y" prefill="y" />.
@@ -383,9 +383,12 @@ describe("FunctionIterates tag tests @group2", async () => {
         await test_2d_linear(core, resolvePathToNodeIdx);
     });
 
-    it("2D linear function, with alt vectors", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "2D linear function, with alt vectors",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p>variables: <mathInput name="x" prefill="x" /> and <mathInput name="y" prefill="y" />.
   <m>a = </m> <mathInput name="a" prefill="3" />, <m>b = </m> <mathInput name="b" prefill="-2" />, <m>c = </m> <mathInput name="c" prefill="1" />, <m>d = </m> <mathInput name="d" prefill="4" />.
   <m>f($x, $y) =</m> <function name="f" simplify variables="$x $y">⟨$a$x+$b$y, $c$x+$d$y⟩</function>
@@ -395,9 +398,10 @@ describe("FunctionIterates tag tests @group2", async () => {
   <p>Iterates: <mathList extend="$fis.iterates" name="iterates" /></p>
 
   `,
-        });
-        await test_2d_linear(core, resolvePathToNodeIdx);
-    });
+            });
+            await test_2d_linear(core, resolvePathToNodeIdx);
+        },
+    );
 
     it("warning for scalar function of two variables", async () => {
         let { core } = await createTestCore({
@@ -424,16 +428,16 @@ describe("FunctionIterates tag tests @group2", async () => {
         expect(diagnosticsByType.warnings[0].position.end.column).eq(34);
     });
 
-    it("change dimensions", async () => {
+    it("change dimensions", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <p>variables: <mathInput name="vars" prefill="x,y" />.
+  <p>variables: <mathInput list name="vars" prefill="x,y" />.
   <m>f($vars) =</m> <mathInput name="fformula" prefill="(xy, x+y)" />.
   <m>u = </m> <mathInput name="u" prefill="(2,1)" /></p>
 
   <p>Iterates: <mathList extend="$fis.iterates" name="iterates" /></p>
 
-  <p hide><mathList mergeMathLists name="varList">$vars</mathList><function name="f" variables="$varList" symbolic simplify expand>$fformula</function><functionIterates function="$f" initialValue="$u" numIterates="3" name="fis" /></p>
+  <p hide><mathList name="varList">$vars.list</mathList><function name="f" variables="$varList" symbolic simplify expand>$fformula</function><functionIterates function="$f" initialValue="$u" numIterates="3" name="fis" /></p>
   `,
         });
 
@@ -520,16 +524,16 @@ describe("FunctionIterates tag tests @group2", async () => {
         expect(cleanLatex(iterates[2].stateValues.latex)).eq(`(40,36,0)`);
     });
 
-    it("change dimensions, numerical", async () => {
+    it("change dimensions, numerical", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <p>variables: <mathInput name="vars" prefill="x,y" />.
+  <p>variables: <mathInput list name="vars" prefill="x,y" />.
   <m>f($vars) =</m> <mathInput name="fformula" prefill="(xy, x+y)" />.
   <m>u = </m> <mathInput name="u" prefill="(2,1)" /></p>
 
   <p>Iterates: <mathList extend="$fis.iterates" name="iterates" /></p>
 
-  <p hide><mathList mergeMathLists name="varList">$vars</mathList><function name="f" variables="$varList" symbolic="false">$fformula</function><functionIterates function="$f" initialValue="$u" numIterates="3" name="fis" /></p>
+  <p hide><mathList name="varList">$vars.list</mathList><function name="f" variables="$varList" symbolic="false">$fformula</function><functionIterates function="$f" initialValue="$u" numIterates="3" name="fis" /></p>
 
   `,
         });
@@ -658,9 +662,12 @@ describe("FunctionIterates tag tests @group2", async () => {
      * too; this test is about the *initial value* being the thing with no
      * numeric value.)
      */
-    it("a symbolic initial value never yields the orbit of the origin", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a symbolic initial value never yields the orbit of the origin",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <function name="f" simplify variables="x y">⟨2x, 3y⟩</function>
   <functionIterates function="$f" initialValue="(a,b)" numIterates="2" name="fis" forceNumeric />
   <mathList extend="$fis.iterates" name="iterates" />
@@ -668,29 +675,83 @@ describe("FunctionIterates tag tests @group2", async () => {
   <functionIterates function="$g" initialValue="a" numIterates="2" name="gis" forceNumeric />
   <mathList extend="$gis.iterates" name="giterates" />
   `,
+            });
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+
+            const iterates = entriesOrReplacements(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("iterates"),
+            );
+            expect(iterates.length).eq(2);
+            for (const n of iterates) {
+                // `(NaN,NaN)`, and in particular not `(0,0)`.
+                expect(n.stateValues.value.tree).eqls(["vector", NaN, NaN]);
+            }
+
+            const gIterates = entriesOrReplacements(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("giterates"),
+            );
+            expect(gIterates.length).eq(2);
+            for (const n of gIterates) {
+                expect(n.stateValues.value.tree).eq("\uff3f");
+            }
+        },
+    );
+
+    it("is a collection: shows its iterates as a list, and an index selects one (LISTS-1.3)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<function name="f">2x</function>
+<mathInput name="n" prefill="3"/>
+<p name="p1"><functionIterates name="fi" function="$f" initialValue="1" numIterates="$n"/></p>
+<p name="p2">$fi[2] $fi.numItems</p>
+<p name="p3">$fi</p>
+<p name="p4"><sum>$fi</sum></p>
+<p name="p5">$fi.iterates</p>
+<p name="p6">$fi.finalIterate</p>
+`,
         });
-
-        const stateVariables = await core.returnAllStateVariables(false, true);
-
-        const iterates = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("iterates"),
-        );
-        expect(iterates.length).eq(2);
-        for (const n of iterates) {
-            // `(NaN,NaN)`, and in particular not `(0,0)`.
-            expect(n.stateValues.value.tree).eqls(["vector", NaN, NaN]);
+        async function texts() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result: Record<string, string> = {};
+            for (const name of ["p1", "p2", "p3", "p4", "p5", "p6"]) {
+                result[name] =
+                    stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.text;
+            }
+            return result;
         }
-
-        const gIterates = entriesOrReplacements(
+        expect(await texts()).eqls({
+            p1: "2, 4, 8",
+            p2: "4 3",
+            p3: "2, 4, 8",
+            p4: "14",
+            p5: "2, 4, 8",
+            p6: "8",
+        });
+        await updateMathInputValue({
+            latex: "4",
+            componentIdx: await resolvePathToNodeIdx("n"),
             core,
-            stateVariables,
-            await resolvePathToNodeIdx("giterates"),
-        );
-        expect(gIterates.length).eq(2);
-        for (const n of gIterates) {
-            expect(n.stateValues.value.tree).eq("\uff3f");
-        }
+        });
+        expect(await texts()).eqls({
+            p1: "2, 4, 8, 16",
+            p2: "4 4",
+            p3: "2, 4, 8, 16",
+            p4: "30",
+            p5: "2, 4, 8, 16",
+            p6: "16",
+        });
     });
 });

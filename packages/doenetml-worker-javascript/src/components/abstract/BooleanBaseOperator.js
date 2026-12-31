@@ -4,10 +4,6 @@ import { returnGroupIntoListEntriesOfComponentType } from "../commonsugar/lists"
 export default class BooleanOperator extends BooleanComponent {
     static componentType = "_booleanOperator";
 
-    // Its children are operands, among which a missing one is a blank
-    // (D37), so it is not missing for one
-    // (`BaseComponent.missingWhenContentMissing`).
-    static missingWhenContentMissing = false;
     static rendererType = "boolean";
 
     static descendantCompositesMustHaveAReplacement = false;
@@ -56,7 +52,7 @@ export default class BooleanOperator extends BooleanComponent {
             {
                 group: "booleans",
                 // `_missing`: a bare reference to one thing that names
-                // nothing (`$nothing`), a blank operand (D37), as
+                // nothing (`$nothing`), a blank operand (REFERENCES-1.1), as
                 // `<boolean extend="$nothing"/>` is
                 componentTypes: ["boolean", "_missing"],
             },
@@ -70,30 +66,6 @@ export default class BooleanOperator extends BooleanComponent {
         delete stateVariableDefinitions.mathChildrenByCode;
 
         let constructor = this;
-
-        // Whether an operand is missing (D40, VAL-5, #2460): a boolean can't
-        // hold a blank, so `<and>$nothing true</and>` and `<or>$nothing
-        // true</or>` are missing, whatever the other operands.
-        stateVariableDefinitions.computedFromMissing = {
-            returnDependencies: () => ({
-                booleanChildren: {
-                    dependencyType: "child",
-                    childGroups: ["booleans"],
-                    variableNames: ["valueMissing"],
-                    variablesOptional: true,
-                },
-            }),
-            definition({ dependencyValues }) {
-                return {
-                    setValue: {
-                        computedFromMissing:
-                            dependencyValues.booleanChildren.some(
-                                (child) => child.stateValues.valueMissing,
-                            ),
-                    },
-                };
-            },
-        };
 
         stateVariableDefinitions.value = {
             description:
@@ -114,9 +86,8 @@ export default class BooleanOperator extends BooleanComponent {
             definition: function ({ dependencyValues }) {
                 // A missing operand (`valueMissing`: a value reference with
                 // nothing to read, such as `$bl[$i]` with `$i` past the end
-                // of the list, or a missing component) makes the operator
-                // missing (`computedFromMissing`, D40); the value it holds
-                // meanwhile takes the operand as not true.
+                // of the list) is not true (VALUES-1.3): `<and>$nothing
+                // true</and>` is false, `<or>$nothing true</or>` true.
                 return {
                     setValue: {
                         value: constructor.applyBooleanOperator(

@@ -59,13 +59,9 @@ line-equation-invalid-format = Пāстэй форма линия уравнен
 
 ray-overprescribed-through = Луч ля мēрртэм through, endpoint я direction кāвьт. Мēрртэм through ей лоагк.
 
-ray-dimension-mismatch = numDimensions ей соабэ ray сӣзьн.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор ля мēрртэм head, tail я displacement кāвьт. Мēрртэм head ей лоагк.
-
-vector-dimension-mismatch = numDimensions ей соабэ vector сӣзьн.
 
 ## Attracting and constraining
 
@@ -519,6 +515,10 @@ composite-circular-dependency =
 reference-no-referent = Ссылка объект элль кāвн: `{ $reference }`
 
 reference-multiple-referents = Ссылка мāҏhа объект кāввнма: `{ $reference }`
+
+reference-names-nothing = Ссылка объект элль кāвн: `{ $reference }`
+
+reference-names-several = Ссылка мāҏhа объект кāввнма: `{ $reference }`
 
 ## Children that do not match
 

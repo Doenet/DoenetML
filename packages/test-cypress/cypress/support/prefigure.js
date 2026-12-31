@@ -2,13 +2,19 @@ export const PREFIGURE_BUILD_DEBOUNCE_MS = 1000;
 export const REQUEST_SETTLE_BUFFER_MS = 300;
 export const PREFIGURE_BUILD_URL_PATTERN = "**/build";
 
+/**
+ * Answer the build requests and count them. `responseForRequest` can give the
+ * response of each by its number; one with `sendAfter`, a promise, is held
+ * until that resolves (at most `defaultCommandTimeout`).
+ */
 export function installPrefigureBuildIntercept(responseForRequest) {
     const tracker = { count: 0 };
 
-    cy.intercept("POST", PREFIGURE_BUILD_URL_PATTERN, (req) => {
-        tracker.count += 1;
+    cy.intercept("POST", PREFIGURE_BUILD_URL_PATTERN, async (req) => {
+        const requestNumber = ++tracker.count;
 
-        const customResponse = responseForRequest?.(tracker.count);
+        const customResponse = responseForRequest?.(requestNumber);
+        await customResponse?.sendAfter;
 
         req.reply({
             statusCode: 200,
@@ -16,7 +22,7 @@ export function installPrefigureBuildIntercept(responseForRequest) {
             body: {
                 svg:
                     customResponse?.svg ??
-                    `<svg xmlns=\"http://www.w3.org/2000/svg\"><text>${tracker.count}</text></svg>`,
+                    `<svg xmlns=\"http://www.w3.org/2000/svg\"><text>${requestNumber}</text></svg>`,
                 annotationsXml:
                     customResponse?.annotationsXml ??
                     "<annotations></annotations>",
@@ -34,27 +40,72 @@ export function expectBuildRequestCount(tracker, count) {
     });
 }
 
+/** Wait until `count` build requests were sent, then that no more follow at once. */
+export function waitForBuildRequestCount(tracker, count) {
+    cy.wrap(tracker, { log: false }).its("count").should("be.gte", count);
+    cy.wait(REQUEST_SETTLE_BUFFER_MS);
+    expectBuildRequestCount(tracker, count);
+}
+
 export function waitPastDebounceWindow() {
     cy.wait(PREFIGURE_BUILD_DEBOUNCE_MS + REQUEST_SETTLE_BUFFER_MS);
 }
 
-export function postDebounceTestDoenetML() {
-    cy.window().then(async (win) => {
+/**
+ * Stop the page's `setTimeout`, so that a debounced build is never sent and an
+ * immediate one still is. With this, a test can wait as long as a slow machine
+ * needs for an immediate build and not mistake a debounced one for it.
+ */
+export function holdDebouncedBuilds() {
+    cy.clock(null, ["setTimeout", "clearTimeout"]);
+}
+
+/**
+ * Visit the harness with a local PreFigure runtime that never becomes ready.
+ * A ready runtime builds in the page and sends no request to count.
+ */
+export function visitWithPrefigureRuntimeNeverReady() {
+    visitWithMockPrefigureModule(
+        installMockPrefigureModule({ initDelayMs: 24 * 60 * 60 * 1000 }),
+    );
+}
+
+/**
+ * Load a document with a PreFigure graph, or with `withPrefigure: false` the
+ * same without it, and wait until it is on the page. The page shows the old
+ * document until the new one is ready, so each load needs a `marker` of its own.
+ * `#Px` shows where P is. `extra` is merged into the message:
+ * `{ usePrototype: true }` loads the document into the prototype viewer.
+ */
+export function loadDebounceTestDocument({
+    marker,
+    withPrefigure = true,
+    extra = {},
+}) {
+    cy.window().then((win) => {
         win.postMessage(
             {
+                ...extra,
                 doenetML: `
-<text name="ready">ready</text>
+<text name="${marker}">${marker}</text>
 <graph name="g">
   <point name="P">(0,0)</point>
 </graph>
-<graph name="prefig" renderer="prefigure" extend="$g" />
+<number name="Px" displayDigits="2">$P.x</number>
+${withPrefigure ? '<graph name="prefig" renderer="prefigure" extend="$g" />' : ""}
 `,
             },
             "*",
         );
     });
 
-    cy.get("#ready").should("have.text", "ready");
+    cy.get(`#${marker}`).should("have.text", marker);
+    cy.get("#prefig").should(withPrefigure ? "exist" : "not.exist");
+}
+
+/** The same document for a test that loads only one. */
+export function postDebounceTestDoenetML(extra = {}) {
+    loadDebounceTestDocument({ marker: "ready", extra });
 }
 
 /**

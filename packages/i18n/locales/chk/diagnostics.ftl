@@ -95,13 +95,9 @@ line-equation-invalid-format = Napanapen ewe equation fánin ewe nain mi mwáál
 
 ray-overprescribed-through = Ewe reey a affat ren through, endpoint, me direction.  Esap áeá ewe through mi affat.
 
-ray-dimension-mismatch = numDimensions ese fich non ewe reey.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ewe pekitá a affat ren head, tail, me displacement.  Esap áeá ewe head mi affat.
-
-vector-dimension-mismatch = numDimensions ese fich non ewe pekitá.
 
 ## Attracting and constraining
 
@@ -535,6 +531,10 @@ composite-circular-dependency =
 reference-no-referent = Esap wor mettóch mi kúna fán ei reference: `{ $reference }`
 
 reference-multiple-referents = Chómmóng mettóch ra kúna fán ei reference: `{ $reference }`
+
+reference-names-nothing = Esap wor mettóch mi kúna fán ei reference: `{ $reference }`
+
+reference-names-several = Chómmóng mettóch ra kúna fán ei reference: `{ $reference }`
 
 ## Children that do not match
 

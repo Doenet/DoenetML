@@ -55,13 +55,9 @@ line-equation-invalid-format = Njepłaćiwy format runanja runicy we warjablomaj
 
 ray-overprescribed-through = Połrunica je přez through, endpoint a direction postajena.  Podate through so ignoruje.
 
-ray-dimension-mismatch = numDimensions w połrunicy so njekryje.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektor je přez head, tail a displacement postajeny.  Podate head so ignoruje.
-
-vector-dimension-mismatch = numDimensions we wektorje so njekryje.
 
 ## Attracting and constraining
 
@@ -529,6 +525,10 @@ composite-circular-dependency =
 reference-no-referent = Za referencu `{ $reference }` njeje so žadyn referent namakał
 
 reference-multiple-referents = Za referencu `{ $reference }` je so wjacore referenty namakało
+
+reference-names-nothing = Za referencu `{ $reference }` njeje so žadyn referent namakał
+
+reference-names-several = Za referencu `{ $reference }` je so wjacore referenty namakało
 
 ## Children that do not match
 

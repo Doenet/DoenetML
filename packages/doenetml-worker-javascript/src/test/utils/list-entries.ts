@@ -95,7 +95,7 @@ export function listEntryRecord(
  * The record of the component `name` resolves to, or, when `name` ends with
  * an index into a list component (`s[2]`, `rep[1].s[3]`), of that entry, or,
  * when it ends with an index after an iteration, a pick or a `<group>`
- * (`s[1][1]`), which names nothing (D27), of the component at that position
+ * (`s[1][1]`), which names nothing (NAMES-1.3), of the component at that position
  * of what it holds (`childOfInstance`).
  */
 export async function componentOrListEntry(

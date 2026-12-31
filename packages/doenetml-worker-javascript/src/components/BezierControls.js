@@ -100,6 +100,10 @@ export default class BezierControls extends InlineComponent {
             };
         };
 
+        // each child but a `<controlVectors>` is read as the vector of one,
+        // which a `copy` given children reads (`Copy.js`, `isNotTakenByCopy`)
+        createControlVectorsList.wrapsContentAs = "controlVectors";
+
         sugarInstructions.push({
             replacementFunction: createControlVectorsList,
         });

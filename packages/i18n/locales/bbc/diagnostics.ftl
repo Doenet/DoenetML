@@ -73,13 +73,9 @@ line-equation-invalid-format = Format ni persamaan garis di variabel { $variable
 
 ray-overprescribed-through = Sinar ditontuhon rap marhite through, endpoint dohot direction. Ndang diparrohahon through na ditontuhon i.
 
-ray-dimension-mismatch = numDimensions ni sinar ndang tudos.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor ditontuhon rap marhite head, tail dohot displacement. Ndang diparrohahon head na ditontuhon i.
-
-vector-dimension-mismatch = numDimensions ni vektor ndang tudos.
 
 ## Attracting and constraining
 
@@ -498,6 +494,10 @@ composite-circular-dependency =
 reference-no-referent = Ndang jumpang na ditudu referensi: `{ $reference }`
 
 reference-multiple-referents = Torop na ditudu referensi: `{ $reference }`
+
+reference-names-nothing = Ndang jumpang na ditudu referensi: `{ $reference }`
+
+reference-names-several = Torop na ditudu referensi: `{ $reference }`
 
 ## Children that do not match
 

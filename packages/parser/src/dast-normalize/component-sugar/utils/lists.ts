@@ -116,7 +116,7 @@ export function groupTextAndReferencesIntoListEntries({
  * an unbalanced bracket is valid text and often meant (`a) apple, b)
  * banana`), so it is an info that only explains how the list was read. For
  * any other list (math, the default), an entry with an unbalanced bracket is
- * not a valid value, so it is a warning (DIAG-1).
+ * not a valid value, so it is a warning (DIAGNOSTICS-2.1).
  */
 export function listBracketsUnmatchedError(
     node: DastElement,
@@ -131,6 +131,25 @@ export function listBracketsUnmatchedError(
         position,
         source_doc: node.source_doc,
     });
+}
+
+/**
+ * A new element `name` holding `children`, an entry of a list, with the
+ * position of what it holds, so that a diagnostic about it marks what the
+ * author wrote.
+ */
+export function wrapInElement(
+    name: string,
+    children: DastElementContent[],
+    source_doc?: number,
+): DastElement {
+    return createElementFromChildren(
+        name,
+        children as (DastText | DastMacro | DastFunctionMacro | DastElement)[],
+        true,
+        children.find((child) => child.source_doc !== undefined)?.source_doc ??
+            source_doc,
+    ) as DastElement;
 }
 
 /**

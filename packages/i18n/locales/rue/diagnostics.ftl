@@ -72,13 +72,9 @@ line-equation-invalid-format = Неправилный формат рівнан�
 
 ray-overprescribed-through = Полпряма є задана через through, endpoint а direction.  Задане through ся іґнорує.
 
-ray-dimension-mismatch = Незгода numDimensions в полпрямій.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор є заданый через head, tail а displacement.  Задане head ся іґнорує.
-
-vector-dimension-mismatch = Незгода numDimensions в векторї.
 
 ## Attracting and constraining
 
@@ -532,6 +528,10 @@ composite-circular-dependency =
 reference-no-referent = Про одклик ся не найшов жаден референт: `{ $reference }`
 
 reference-multiple-referents = Про одклик ся найшло веце референтів: `{ $reference }`
+
+reference-names-nothing = Про одклик ся не найшов жаден референт: `{ $reference }`
+
+reference-names-several = Про одклик ся найшло веце референтів: `{ $reference }`
 
 ## Children that do not match
 

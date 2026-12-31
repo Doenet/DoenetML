@@ -50,13 +50,9 @@ line-equation-invalid-format = { $variable1 } һәм { $variable2 } үҙгәре
 
 ray-overprescribed-through = Нур through, endpoint һәм direction аша бирелгән. Бирелгән through иҫәпкә алынмай.
 
-ray-dimension-mismatch = нурҙа numDimensions тап килмәй.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор head, tail һәм displacement аша бирелгән. Бирелгән head иҫәпкә алынмай.
-
-vector-dimension-mismatch = векторҙа numDimensions тап килмәй.
 
 ## Attracting and constraining
 
@@ -488,6 +484,10 @@ composite-circular-dependency =
 reference-no-referent = Һылтанма өсөн объект табылманы: `{ $reference }`
 
 reference-multiple-referents = Һылтанма өсөн бер нисә объект табылды: `{ $reference }`
+
+reference-names-nothing = Һылтанма өсөн объект табылманы: `{ $reference }`
+
+reference-names-several = Һылтанма өсөн бер нисә объект табылды: `{ $reference }`
 
 ## Children that do not match
 

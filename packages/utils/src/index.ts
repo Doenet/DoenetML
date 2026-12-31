@@ -1,6 +1,8 @@
 export * from "./ast/logging";
 export * from "./diagnostics/types";
 export * from "./diagnostics/coded";
+export * from "./flags/flags";
+export * from "./headless/types";
 export * from "./keyboard/keyboardShortcuts";
 export * from "./keyboard/pointerType";
 export * from "./media/cid";
@@ -35,6 +37,8 @@ export * from "./theme/theme";
 export * from "./types/core";
 export * from "./url/url";
 export * from "./version/doenetMLversion";
+export * from "./binning";
+export * from "./summaryStatistics";
 
 import * as subsets from "./math/subset-of-reals";
 export { subsets };

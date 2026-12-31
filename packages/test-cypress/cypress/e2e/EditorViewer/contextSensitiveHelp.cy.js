@@ -2,7 +2,7 @@ import { isMacPlatform } from "@doenet/utils";
 
 // End-to-end smoke tests for the context-sensitive help panel.
 //
-// Unit tests in packages/doenetml/src/EditorViewer/contextHelp/
+// Unit tests in packages/lsp-tools/src/context-help/
 // computeContextHelp.test.ts cover the cursor-position branching exhaustively.
 // These tests exercise the rest of the pipeline: schema bundling, the
 // `onCursorChange` debounce in EditorViewer, the Help tab rendering in
@@ -88,7 +88,8 @@ describe("Context-sensitive help panel", { tags: ["@group5"] }, function () {
                 .should("match", /<math>\s+\S/);
             cy.get(".help-docs-link")
                 .should("have.attr", "href")
-                .and("include", "/reference/math");
+                // The default `docsURL` names this line's docs.
+                .and("include", "https://docs.doenet.org/0.8/reference/math");
         });
     });
 

@@ -43,13 +43,9 @@ line-equation-invalid-format = Bifti hiikaa sararaa jijjiiramtoota { $variable1 
 
 ray-overprescribed-through = Ifni sararaa through, endpoint fi direction waliin ibsameera. through ibsame ni dhiifama.
 
-ray-dimension-mismatch = numDimensions ifa sararaa keessatti wal hin simu.
-
 ## `<vector>`
 
 vector-overprescribed-head = Veektarri head, tail fi displacement waliin ibsameera. head ibsame ni dhiifama.
-
-vector-dimension-mismatch = numDimensions veektara keessatti wal hin simu.
 
 ## Attracting and constraining
 
@@ -449,6 +445,10 @@ composite-circular-dependency =
 reference-no-referent = Wabii `{ $reference }` irratti wanti argame hin jiru
 
 reference-multiple-referents = Wabii `{ $reference }` irratti wantoonni hedduun argamaniiru
+
+reference-names-nothing = Wabii `{ $reference }` irratti wanti argame hin jiru
+
+reference-names-several = Wabii `{ $reference }` irratti wantoonni hedduun argamaniiru
 
 ## Children that do not match
 

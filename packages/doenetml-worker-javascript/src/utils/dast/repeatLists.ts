@@ -843,20 +843,6 @@ export function convertRepeatsToLists({
             if (node.componentType === "number" && children.length > 1) {
                 return false;
             }
-            if (
-                node.componentType === "number" &&
-                children.length === 1 &&
-                indexedReference(children[0])
-            ) {
-                // A `<number>` that is only a reference with an index
-                // (`<number>$l[$i]</number>`, `<number>$x[3]</number>`) is
-                // missing in an iteration where the index names nothing (D40,
-                // `BaseComponent.missingWhenContentMissing`). An entry of
-                // `_repeatValueList`, computed from the template, can't be
-                // missing (an authored list's entry can, `entriesMissing`),
-                // so the repeat stays a composite.
-                return false;
-            }
             return contentQualifies(children);
         }
 
@@ -1260,10 +1246,51 @@ export function convertRepeatsToLists({
             : entryType !== undefined;
     }
 
-    /** The class of the list under `nodeIdx`, if it is one. */
+    /**
+     * Whether `component` is built as an error it holds as the document
+     * runs: it holds an `_error` as a child, or in a child that is built
+     * as that error too (`<math><bogus/></math>`). A component that can't
+     * show an error among its children becomes it (`ComponentBuilder`);
+     * a composite (a `<group>`) or one that can show it (a `<p>`) stops
+     * it there.
+     */
+    function builtAsHeldError(component: SerializedComponent): boolean {
+        return (component.children ?? []).some((child) => {
+            if (typeof child !== "object") {
+                return false;
+            }
+            const type = child.componentType;
+            if (type === "_error") {
+                return true;
+            }
+            const childClass: any =
+                componentInfoObjects.allComponentClasses[type];
+            return (
+                childClass !== undefined &&
+                !childClass.canDisplayChildErrors &&
+                !componentInfoObjects.isCompositeComponent({
+                    componentType: type,
+                }) &&
+                builtAsHeldError(child)
+            );
+        });
+    }
+
+    /**
+     * The class of the list under `nodeIdx`, if it is one. Not of a list
+     * holding an error (an input written in it, `doenet-e0100`, a `<math>`
+     * with commas, `doenet-e0098`, an unknown tag, `doenet-e0002`, also
+     * inside a `<math>` there): a list can't show an error among its
+     * children, so it is built as that error, which has no entries to read
+     * (`builtAsHeldError`).
+     */
     function entryListClass(nodeIdx: number) {
         const type = referentType(nodeIdx);
-        if (type === undefined) {
+        const component = componentsByIdx.get(nodeIdx);
+        if (
+            type === undefined ||
+            (component !== undefined && builtAsHeldError(component))
+        ) {
             return undefined;
         }
         const listClass = referentClass(nodeIdx, type) as any;
@@ -1405,10 +1432,9 @@ export function convertRepeatsToLists({
         if (created?.type !== "primitive") {
             return false;
         }
-        const type =
-            componentInfoObjects.componentTypeLowerCaseMapping[
-                String(created.primitive.value).toLowerCase()
-            ];
+        const type = componentInfoObjects.componentTypeAsWritten(
+            String(created.primitive.value),
+        );
         return (
             type !== undefined &&
             componentInfoObjects.isInheritedComponentType({
@@ -1500,20 +1526,6 @@ const BOOLEAN_NODE_ATTRIBUTES = new Set([
  * number (`utils/repeatTemplate.js`): what a `<round>` rounds to.
  */
 const INTEGER_NODE_ATTRIBUTES = new Set(["numdecimals", "numdigits"]);
-
-/** Whether `child` is a reference whose path holds an index (`$l[$i]`). */
-function indexedReference(child: SerializedComponent | string): boolean {
-    if (
-        typeof child === "string" ||
-        !child.extending ||
-        !("Ref" in child.extending)
-    ) {
-        return false;
-    }
-    return (child.extending.Ref.unresolvedPath ?? []).some(
-        (part: SerializedRefResolutionPathPart) => part.index.length > 0,
-    );
-}
 
 /**
  * Whether `attribute` is written as an integer and nothing else (`2`), which

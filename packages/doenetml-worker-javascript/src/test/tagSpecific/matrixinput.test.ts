@@ -1776,7 +1776,7 @@ describe("MathInput tag tests @group3", async () => {
         ).eq("Entry: z");
     });
 
-    it("parse scientific notation", async () => {
+    it("parse scientific notation", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p><matrixInput name="mi1" prefill="5E+1" /> <math name="m1" extend="$mi1" /></p>
@@ -1857,7 +1857,7 @@ describe("MathInput tag tests @group3", async () => {
         expect(stateVariables[entryName2].stateValues.text).eq("2 x - 300");
     });
 
-    it("minComponentWidth attribute", async () => {
+    it("minComponentWidth attribute", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <p>Specify min component width: <mathInput name="mcw" prefill="0" /></p>
@@ -2521,7 +2521,7 @@ describe("MathInput tag tests @group3", async () => {
         expect(diagnosticsByType.accessibility[1].position.end.line).eq(6);
     });
 
-    it("focused state variable", async () => {
+    it("focused state variable", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <matrixInput name="mi" numRows="1" numColumns="2">
@@ -2575,61 +2575,72 @@ describe("MathInput tag tests @group3", async () => {
         ).eq(false);
     });
 
-    it("focused state variable still updates when readOnly", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "focused state variable still updates when readOnly",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <matrixInput name="mi" numRows="1" numColumns="2">
       <label>hello</label>
     </matrixInput>
     <boolean extend="$mi.focused" name="f" />
     `,
-            flags: { readOnly: true },
-        });
+                flags: { readOnly: true },
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .focused,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.value,
-        ).eq(false);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .focused,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .value,
+            ).eq(false);
 
-        // MatrixInput sugars in MatrixComponentInput children.
-        const miStateVars = stateVariables[await resolvePathToNodeIdx("mi")];
-        expect(miStateVars.activeChildren[0].componentType).eq(
-            "_matrixComponentInput",
-        );
-        const cellIdx = miStateVars.activeChildren[0].componentIdx;
+            // MatrixInput sugars in MatrixComponentInput children.
+            const miStateVars =
+                stateVariables[await resolvePathToNodeIdx("mi")];
+            expect(miStateVars.activeChildren[0].componentType).eq(
+                "_matrixComponentInput",
+            );
+            const cellIdx = miStateVars.activeChildren[0].componentIdx;
 
-        // Focus the first cell
-        await focusChanged({
-            focused: true,
-            componentIdx: cellIdx,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .focused,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.value,
-        ).eq(true);
+            // Focus the first cell
+            await focusChanged({
+                focused: true,
+                componentIdx: cellIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .focused,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .value,
+            ).eq(true);
 
-        // Blur the first cell
-        await focusChanged({
-            focused: false,
-            componentIdx: cellIdx,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .focused,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.value,
-        ).eq(false);
-    });
+            // Blur the first cell
+            await focusChanged({
+                focused: false,
+                componentIdx: cellIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .focused,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .value,
+            ).eq(false);
+        },
+    );
 });

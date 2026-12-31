@@ -9,8 +9,12 @@ import {
 } from "../../utils/missing";
 import { SHARED_STATE_VARIABLE_DEFINITIONS } from "../../core/StateVariableDefinitionFactory";
 import { flattenDeep, mapDeep } from "@doenet/utils";
-import { deepClone, enumerateCombinations } from "@doenet/utils";
+import { deepClone, combinationAtIndex } from "@doenet/utils";
 import { gatherVariantComponents } from "../../utils/variants";
+import {
+    defaultStyleNumber,
+    styleNumbersNotInherited,
+} from "../../utils/defaultStyleNumber";
 import { variableRefSnapshot } from "../../utils/variableRefAttribute";
 import { copyOfLiteralAttribute } from "../../utils/literalAttribute";
 import { copyOfExpressionAttribute } from "../../utils/expressionAttributeNames";
@@ -24,6 +28,10 @@ import {
     returnDefaultArrayVarNameFromPropIndex,
     returnDefaultGetArrayKeysFromVarName,
 } from "../../utils/stateVariables";
+import {
+    attributesAsProperties,
+    stateVariablesAsProperties,
+} from "../../utils/numItems";
 
 export const SERIALIZE_ENCOUNTERED_COMPONENT_PREFIX = "Encountered ";
 
@@ -127,7 +135,7 @@ export default class BaseComponent {
         }
         // What it was made with, before a reader's change or a value drawn
         // at random was kept, which a `copy` of it starts from
-        // (`withoutReaderState` in `serialize`, D33). One made with state
+        // (`withoutReaderState` in `serialize`, COPIES-1.1). One made with state
         // carried from another component (a `copyWithState`, an `extend`, a
         // snapshot applied on a reload) is given the initial state of what
         // it was made from (`serialize`), so a `copy` of it starts as that
@@ -150,8 +158,18 @@ export default class BaseComponent {
             );
         }
 
-        if (this.doenetAttributes.missing) {
+        if (this.constructor.neverBlank) {
+            // A boolean is never blank (VALUES-1.3, `neverBlank`): one made for a
+            // reference that names nothing, or whose source is missing, has
+            // no `valueMissing`, and holds the value `<boolean/>` holds.
+        } else if (this.doenetAttributes.missing) {
             this.state.valueMissing = missingDefinition();
+            // made for a reference that names nothing
+            // (`contentNamesNothingDefinition`)
+            this.state.namesNothing = {
+                returnDependencies: () => ({}),
+                definition: () => ({ setValue: { namesNothing: true } }),
+            };
         } else if (this.doenetAttributes.missingWhileEntryEmpty) {
             this.state.valueMissing = missingWhileEntryEmptyDefinition();
         } else if (
@@ -163,6 +181,10 @@ export default class BaseComponent {
             this.state.valueMissing = missingWhileSourceMissingDefinition();
         } else if (this.doenetAttributes.missingWhileAdaptedMissing) {
             this.state.valueMissing = missingWhileAdaptedMissingDefinition();
+            // it names nothing while what it adapts does: the `coords` of
+            // `<point>$pl[2]</point>` of a blank entry (#2544)
+            this.state.namesNothing =
+                missingWhileAdaptedMissingDefinition("namesNothing");
         } else if (
             this.doenetAttributes.missingWhenContentMissing &&
             !this.constructor.missingWhenContentMissing
@@ -215,6 +237,24 @@ export default class BaseComponent {
     static definitionEssentialValuesAreReproducible = true;
 
     /**
+     * Whether this component draws in a style's line, marker or fill colors
+     * (graphical objects, charts, buttons), which decides its default
+     * `styleNumber`, and that it doesn't inherit style 0
+     * (`utils/defaultStyleNumber.ts`).
+     */
+    static drawsInStyleColors = false;
+
+    /**
+     * Whether this graphical object is drawn as text outside a graph (a
+     * point's coordinates, a vector, a line's equation, an angle, a
+     * function's formula). That text is in the text color of its container's
+     * style, as a `<text>` there would be, not its own (`textStyleWhereDrawn`,
+     * made on demand where it is drawn so, `utils/defaultStyleNumber.ts`;
+     * INHERITANCE-1.5).
+     */
+    static drawnAsTextOutsideGraph = false;
+
+    /**
      * Set on a list component: one component that holds its entries as
      * arrays, but that a parent sees as one child of this type per entry,
      * and that the viewer draws as one renderer of this type per entry
@@ -243,7 +283,9 @@ export default class BaseComponent {
      * computes from another entry property (`from`) with `compute`, as a
      * component of the entries' type computes them from its value
      * (`$l[2].numDimensions`), held in a component of `componentType`
-     * (`utils/listEntryReference.ts`).
+     * (`utils/listEntryReference.ts`). One marked `isFrom` is the property it
+     * derives from under another name (`$vl[2].displacement` is the entry's
+     * value), so a write to it is a write to that property.
      */
     static listEntryDerivedProperties = {};
 
@@ -264,6 +306,24 @@ export default class BaseComponent {
      * (`utils/listEntryReference.ts`).
      */
     static listOwnProperties = [];
+
+    /**
+     * Whether the attributes of this component are properties an author
+     * reads (`$P.draggable`). A collection's are not (LISTS-2.3,
+     * LISTS-2.3): a property after a collection applies to each item, so an
+     * attribute of the collection must not shadow the items' properties
+     * (`$c.maxNumber` of a `<collect>`). The settings every component has
+     * stay properties, with those in `attributePropertiesKept`
+     * (`utils/numItems.ts`, `attributeNamesNotProperties`).
+     */
+    static attributesAreProperties = true;
+
+    /**
+     * For a collection, the properties named as its attributes that stay
+     * properties, as they are documented for authors and computed beyond
+     * what is written (a `<tally>`'s `categories`).
+     */
+    static attributePropertiesKept = [];
 
     /**
      * Whether a linked copy of this component (a shadow, `serialize`
@@ -303,13 +363,14 @@ export default class BaseComponent {
     /**
      * The renderer this component is drawn by: its class's, or, for a
      * missing component (`isMissing`), the blank renderer, which shows `＿`
-     * inline, is not drawn in a graph, and draws none of its children (D37,
-     * VAL-5).
+     * inline, is not drawn in a graph, and draws none of its children (REFERENCES-1.1,
+     * VALUES-1.2).
      */
     get rendererType() {
         if (
             (this.isMissing || this.drawnMissing) &&
-            this.constructor.rendererType !== undefined
+            this.constructor.rendererType !== undefined &&
+            !this.constructor.neverBlank
         ) {
             return BLANK_RENDERER_TYPE;
         }
@@ -336,9 +397,12 @@ export default class BaseComponent {
     get canBecomeMissing() {
         return (
             !this.isMissing &&
+            !this.constructor.neverBlank &&
             (this.constructor.missingWhenContentMissing ||
                 this.constructor.missingWhenComputedFromMissing ||
                 this.constructor.missingWhenEntriesMissing.length > 0 ||
+                this.constructor.missingWhenPointsMissing.length > 0 ||
+                this.constructor.missingWhenContentNamesNothing ||
                 Boolean(
                     this.doenetAttributes.missingWhenContentMissing ||
                     this.doenetAttributes.missingWhileEntryEmpty ||
@@ -351,29 +415,47 @@ export default class BaseComponent {
 
     /**
      * Whether a component of this type is missing while its content is only
-     * missing children (D40, VAL-5, #2461; `missingWhenContentMissingDefinitions`):
+     * missing children (VALUES-2.3, VALUES-1.2, #2461; `missingWhenContentMissingDefinitions`):
      * `<number>$nothing</number>` is a missing number, `＿`, not `NaN`. Set
      * on the types whose value is made from their children (`<number>`,
-     * `<boolean>`, `<function>` and the shapes), not on a `<math>` or a
+     * `<function>` and the shapes), not on a `<math>` or a
      * `<text>`, in which a blank takes part (`<math>$nothing + 1</math>` is
      * `＿ + 1`), nor on a container (`<p>`), which shows the blank inline.
      */
     static missingWhenContentMissing = false;
 
     /**
+     * Whether a component of this type is never blank (VALUES-1.3): set on
+     * `<boolean>`, so on every tag whose value is a boolean, which is true or
+     * false whatever it is computed from. It has no `valueMissing`, so it is
+     * never drawn as a blank and equals what its value equals, also when it
+     * is made for a reference that names nothing (`isMissing`).
+     */
+    static neverBlank = false;
+
+    /**
+     * Whether a component of this type takes `valueOnBlank` (VALUES-2.5):
+     * the value it has instead of a blank, given by the attribute, so that
+     * it is not missing while one is given
+     * (`missingWhenContentMissingDefinitions`). Set on `<number>`,
+     * `<integer>`, `<math>` and `<text>`.
+     */
+    static takesValueOnBlank = false;
+
+    /**
      * Whether a component of this type is missing while its value is
-     * computed from a missing input (D40, VAL-5, #2460;
-     * `missingWhenContentMissingDefinitions`): a number or a boolean can't
-     * hold a blank, so `<number>$nothing + 1</number>` is missing, not `NaN`,
-     * and `<boolean>not $nothing</boolean>` is missing, not `true`. A type
-     * that sets it defines `computedFromMissing`.
+     * computed from a missing input (VALUES-2.3, VALUES-1.2, #2460;
+     * `missingWhenContentMissingDefinitions`): a number can't hold a blank,
+     * so `<number>$nothing + 1</number>` is missing, not `NaN`. (A boolean
+     * is never blank instead, `neverBlank`, VALUES-1.3.) A type that sets it
+     * defines `computedFromMissing`.
      */
     static missingWhenComputedFromMissing = false;
 
     /**
      * The attributes giving a shape its points (`vertices`, `through`,
      * `endpoints`, each a `pointList`) whose missing entry makes it missing
-     * (D40, VAL-5): `<polygon vertices="(1,0) (0,0) $pl[3]"/>` while `pl` has
+     * (VALUES-2.3, VALUES-1.2): `<polygon vertices="(1,0) (0,0) $pl[3]"/>` while `pl` has
      * two points is a missing polygon, not drawn, rather than one with a
      * vertex at the origin, and is made from its points again when the
      * entry is there (`missingWhenContentMissingDefinitions`).
@@ -381,7 +463,27 @@ export default class BaseComponent {
     static missingWhenEntriesMissing = [];
 
     /**
-     * Whether this component is missing (D37): a tag whose source is
+     * The attributes giving a shape one point (`center`, `vertex`, a ray's
+     * `endpoint` and `through`) whose missing point makes it missing (VALUES-2.3,
+     * VALUES-1.2): `<circle center="$pl[3]"/>` while `pl` has two points is a
+     * missing circle, as `missingWhenEntriesMissing` is for a list of points.
+     */
+    static missingWhenPointsMissing = [];
+
+    /**
+     * Whether a component of this type is missing while what it holds is
+     * only references that name nothing now, or a blank entry of a list
+     * (`contentNamesNothing`; VALUES-2.3, VALUES-1.2, #2544): `<point>$pl[$i]</point>`
+     * while `i` is past the end of `pl` is a missing point, not `(＿, 0)`.
+     * Set on `<point>` and `<vector>`, which can't use
+     * `missingWhenContentMissing`: that reads whether a reference's source is
+     * missing, which for a point and a vector defined from each other reads
+     * each other's missingness, a real cycle.
+     */
+    static missingWhenContentNamesNothing = false;
+
+    /**
+     * Whether this component is missing (REFERENCES-1.1): a tag whose source is
      * missing (`<math extend="$nothing"/>`, `<p extend="$r[$i]">` while the
      * index names nothing, `<point extend="$m"/>` while `m` is not a tuple),
      * which a copy makes with `doenetAttributes.missing` (`Copy.js`,
@@ -402,7 +504,7 @@ export default class BaseComponent {
     get allPotentialRendererTypes() {
         // `_error` is seeded here rather than contributed by a component: the
         // viewer needs the error renderer available for any document at all.
-        // So is the blank renderer, which draws whatever is missing (D37).
+        // So is the blank renderer, which draws whatever is missing (REFERENCES-1.1).
         const rendererTypes = new Set(["_error", BLANK_RENDERER_TYPE]);
         this.addPotentialRendererTypes(rendererTypes, new Set());
         return [...rendererTypes];
@@ -727,15 +829,27 @@ export default class BaseComponent {
                 description:
                     "Whether this component's location is fixed (preventing it from being moved while still allowing other modifications).",
             },
+            // With no `styleNumber` written on a component or around it, the
+            // component's own default, decided in `utils/defaultStyleNumber.ts`
+            // (INHERITANCE-1.5, #2695).
             styleNumber: {
                 createComponentOfType: "integer",
                 createStateVariable: "styleNumber",
-                defaultValue: 1,
+                defaultValue: defaultStyleNumber(this),
+                fallBackIgnoresValues: styleNumbersNotInherited(this),
+                // a 0 reached through a reference (`styleNumber="$n"`) is
+                // read as if `styleNumber` weren't written, with an info
+                ...(this.drawsInStyleColors
+                    ? { invalidValues: styleNumbersNotInherited(this) }
+                    : {}),
                 public: true,
                 fallBackToParentStateVariable: "styleNumber",
                 fallBackToSourceCompositeStateVariable: "styleNumber",
                 description:
-                    "The style number used to select this component's visual styling from the available style definitions.",
+                    "The style number used to select this component's visual styling from the available style definitions. " +
+                    (this.drawsInStyleColors
+                        ? "Style 0, the page's text, draws no lines or markers, so it can't be used here."
+                        : "Style 0 is the page's text."),
             },
             isResponse: {
                 createPrimitiveOfType: "boolean",
@@ -1227,14 +1341,19 @@ export default class BaseComponent {
         if (
             this.missingWhenContentMissing ||
             this.missingWhenComputedFromMissing ||
-            this.missingWhenEntriesMissing.length > 0
+            this.missingWhenEntriesMissing.length > 0 ||
+            this.missingWhenPointsMissing.length > 0 ||
+            this.missingWhenContentNamesNothing
         ) {
             Object.assign(
                 stateVariableDefinitions,
                 missingWhenContentMissingDefinitions({
                     contentMissing: this.missingWhenContentMissing,
                     entriesAttributes: this.missingWhenEntriesMissing,
+                    pointAttributes: this.missingWhenPointsMissing,
                     computedMissing: this.missingWhenComputedFromMissing,
+                    contentNamesNothing: this.missingWhenContentNamesNothing,
+                    valueOnBlank: this.takesValueOnBlank,
                 }),
             );
         }
@@ -1342,6 +1461,9 @@ export default class BaseComponent {
             }
         }
 
+        // A collection's attributes are not properties (LISTS-2.3).
+        stateVariablesAsProperties(this, stateVariableDefinitions);
+
         return stateVariableDefinitions;
     }
 
@@ -1349,7 +1471,10 @@ export default class BaseComponent {
         onlyPublic = false,
         onlyForRenderer = false,
     } = {}) {
-        let attributeObject = this.createAttributesObject();
+        let attributeObject = attributesAsProperties(
+            this,
+            this.createAttributesObject(),
+        );
 
         let stateVariableDescriptions = {};
         let arrayEntryPrefixes = {};
@@ -1748,7 +1873,7 @@ export default class BaseComponent {
 
                 // The text as authored, for a component made from this
                 // serialization with the text as the reader rewrote it, so a
-                // `copy` of that one takes the text as authored (D33)
+                // `copy` of that one takes the text as authored (COPIES-1.1)
                 if (
                     !parameters.withoutReaderState &&
                     this.authoredPrimitiveChildren
@@ -1876,7 +2001,7 @@ export default class BaseComponent {
                     // What was written on a `_copy` in place of a value a
                     // `copyWithState` kept (`authoredChildren`, as
                     // `authoredComponent` of an attribute component, in
-                    // `Copy.js`), which a `copy` writes again (D33)
+                    // `Copy.js`), which a `copy` writes again (COPIES-1.1)
                     const serializedAttribute =
                         serializedComponent.attributes[attrName];
                     if (
@@ -1915,7 +2040,7 @@ export default class BaseComponent {
         // A `copy` (`withoutReaderState`) starts as written content does,
         // from the essential state its source was made with
         // (`initialEssentialState`), not what the reader did since or what
-        // was drawn at random (D33).
+        // was drawn at random (COPIES-1.1).
         const essentialState = parameters.withoutReaderState
             ? this.initialEssentialState
             : this.essentialState;
@@ -1938,7 +2063,7 @@ export default class BaseComponent {
         // What this component was made with, which a component made from
         // this serialization with the state carried keeps as its own
         // (`initialEssentialState` in the constructor), so a `copy` of that
-        // one starts as this one was written (D33)
+        // one starts as this one was written (COPIES-1.1)
         if (!parameters.withoutReaderState) {
             serializedComponent.initialEssentialState = deepClone(
                 this.initialEssentialState ?? {},
@@ -1953,8 +2078,8 @@ export default class BaseComponent {
         // computes the value from that attribute, as the referent does.
         // A `copy` (`withoutReaderState`) holds it only for a reference to
         // a property or a list entry, which has no DoenetML of its own
-        // (CPY-5); of a reference to a component, it is that component's
-        // DoenetML written again, which starts as that was written (D33).
+        // (COPIES-1.5); of a reference to a component, it is that component's
+        // DoenetML written again, which starts as that was written (COPIES-1.1).
         const definedByAttribute =
             this.constructor.attributesDefiningPrimaryValue?.some(
                 (name) => serializedComponent.attributes?.[name],
@@ -2015,7 +2140,7 @@ export default class BaseComponent {
 
         // A component made from a property or a list entry has no DoenetML
         // of its own: what it holds is the value, which a `copy` takes too
-        // (CPY-5, `snapshotListEntrySource`)
+        // (COPIES-1.5, `snapshotListEntrySource`)
         const holdsValue = parameters.copyAll && shadowsValue;
         if (holdsValue) {
             // which a `copy` holds through a reload (`copySnapshotOf`)
@@ -2048,11 +2173,11 @@ export default class BaseComponent {
             }
         }
 
-        // The value captured from a property or a list entry (CPY-5) is what
+        // The value captured from a property or a list entry (COPIES-1.5) is what
         // a component made from this with the state carried is defined
         // with, not a reader's change to it: it keeps it as what it was
         // made with (`initialEssentialState`), which a `copy` of it starts
-        // from (D33)
+        // from (COPIES-1.1)
         if (
             !parameters.withoutReaderState &&
             shadowsValue &&
@@ -2109,6 +2234,16 @@ export default class BaseComponent {
                     nodesInResolvedPath: deepClone(
                         this.refResolution.nodesInResolvedPath,
                     ),
+                    ...(this.refResolution.standIn
+                        ? { standIn: { ...this.refResolution.standIn } }
+                        : {}),
+                    ...(this.refResolution.responseSlot
+                        ? {
+                              responseSlot: {
+                                  ...this.refResolution.responseSlot,
+                              },
+                          }
+                        : {}),
                 },
             };
         }
@@ -2122,7 +2257,7 @@ export default class BaseComponent {
                 this.doenetAttributes.missingWhileListEntryMissing)
         ) {
             // An unlinked copy follows neither the entry nor the source, so
-            // it is missing if this is now, and for good (D37).
+            // it is missing if this is now, and for good (VALUES-1.2).
             delete serializedComponent.doenetAttributes.missingWhileEntryEmpty;
             delete serializedComponent.doenetAttributes
                 .missingWhileSourceMissing;
@@ -2554,10 +2689,10 @@ export default class BaseComponent {
         let subvariants = [];
 
         if (descendantVariantComponents.length > 0) {
-            let indicesForEachDescendant = enumerateCombinations({
+            let indicesForEachDescendant = combinationAtIndex({
                 numberOfOptionsByIndex: numVariantsByDescendant,
-                maxNumber: variantIndex,
-            })[variantIndex - 1].map((x) => x + 1);
+                index: variantIndex - 1,
+            }).map((x) => x + 1);
 
             // for each descendant, get unique variant corresponding
             // to the selected variant number and include that as a subvariant
@@ -2676,7 +2811,7 @@ async function serializeShadowedAttributes({
             if (attribute.type === "literal") {
                 // a literal written on `comp`, with what a reader wrote over
                 // it, as an attribute component is copied with its state,
-                // except for a `copy`, which carries no reader state (D33)
+                // except for a `copy`, which carries no reader state (COPIES-1.1)
                 serializedComponent.attributes[attrName] =
                     copyOfLiteralAttribute(
                         attribute,
@@ -2790,7 +2925,7 @@ function shadowAround(component, from) {
  * Serialize the attribute component `attribute`. A value a `copyWithState`
  * kept in place of what was written (`authoredComponent` in `Copy.js`) a
  * `copy` (`withoutReaderState`) writes again, so computes the value from it
- * (D33); otherwise it is serialized as it is, keeping what was written with
+ * (COPIES-1.1); otherwise it is serialized as it is, keeping what was written with
  * it, for a `copy` of what is made from it. `idxMap`, for an attribute taken
  * from what the component shadows, renumbers what that refers to.
  */

@@ -1,11 +1,19 @@
 import type { DastElement, DastNodes } from "@doenet/parser";
 import type { DoenetSourceObject } from "../doenet-source-object";
 import { isRepeatLikeElement } from "./repeat-elements";
-import { hasImplicitSingleIndex } from "./select-family";
+import {
+    hasImplicitIndex,
+    hasImplicitSingleIndex,
+    isWrittenAsCopyOrExtend as isWrittenWithCopyAttribute,
+    SELECT_FAMILY_COUNT_ATTRIBUTE,
+} from "./select-family";
+import { findAttributeKey } from "./dast-attribute-utils";
+import { readBareReferencePath } from "./module-attributes";
 import {
     branchContainerKind,
     branchDeclarations,
     countVisibleDeclarations,
+    isWrittenAsCopy,
     namesElement,
     namesSharedByBranchesIn,
     sharedBranchNames,
@@ -215,7 +223,7 @@ function resolveThroughBranches(
         // (`$v.head` for a vector `v` in every branch) only when no
         // branch's declaration has an element by the next one; otherwise
         // a branch lacking it makes the path name nothing
-        // (`doenet-w0183`), as the run time decides it (`reach` in
+        // (`doenet-e0093`), as the run time decides it (`reach` in
         // `branchDeclaration`, `typeChangeAtLoad.ts`).
         if (
             consumed < names.length &&
@@ -320,6 +328,16 @@ export interface ResolverCore {
     }>;
 }
 
+/** Whether `element`, or a component written inside it, is named `name`. */
+function declaresName(element: DastElement, name: string): boolean {
+    if (getElementNameAttributeValue(element) === name) {
+        return true;
+    }
+    return element.children.some(
+        (child) => child.type === "element" && declaresName(child, name),
+    );
+}
+
 /** Matches the Rust WASM FlatPathPart shape expected by resolve_path. */
 interface FlatPathPartForResolver {
     type: "flatPathPart";
@@ -360,6 +378,12 @@ export class RustResolverAdapter {
     readonly _dastElementToRustIndex: Map<DastElement, number> = new Map();
     _sourceRevision = 0;
     readonly _visibleDescendantNamesCache: Map<string, string[]> = new Map();
+    /**
+     * For each select-family element written with `copy`, `copyWithState`
+     * or `extend` and no count attribute, whether it picks one, as its
+     * source does (`copyPicksOne`), found when the source is synced.
+     */
+    readonly _copyPicksOne: Map<DastElement, boolean> = new Map();
     /** `getBranchSharedNames`'s result, for the source it was computed on. */
     _branchSharedNames: { source: string; names: string[] } | null = null;
 
@@ -465,6 +489,7 @@ export class RustResolverAdapter {
                 : null;
             this._buildMappings(flatDast, normalizedNodes);
             this._enabled = true;
+            await this._findCopyPicks();
         } catch (e) {
             console.warn("RustResolverAdapter: failed to sync source:", e);
             this._disableAdapterState();
@@ -485,6 +510,99 @@ export class RustResolverAdapter {
         this._enabled = false;
         this._rustIndexToDastElement.clear();
         this._dastElementToRustIndex.clear();
+        this._copyPicksOne.clear();
+    }
+
+    /**
+     * Whether `element`, a select-family element written with `copy`,
+     * `copyWithState` or `extend` and no count attribute, picks one, as its
+     * source does; `undefined` for any other element, or before a sync.
+     * Passed to the select-family rules (`CopyPicksOne`).
+     */
+    copyPicksOne(element: DastElement): boolean | undefined {
+        return this._copyPicksOne.get(element);
+    }
+
+    /**
+     * Fill `_copyPicksOne` for the source just synced, as the worker decides
+     * it at load (`copyPicksOne` in `namesAfterCollectionsAtLoad.ts`): a copy
+     * with no count attribute picks one when the bare reference it is written
+     * with names an element of the same tag that picks one, as written
+     * (`hasImplicitSingleIndex`) or, a copy in turn, as its source does. A
+     * reference that names nothing, or something else, picks none. Called
+     * from `_syncSource`, so it resolves with the core directly.
+     */
+    async _findCopyPicks(): Promise<void> {
+        this._copyPicksOne.clear();
+        const sources = new Map<DastElement, DastElement | null>();
+        for (const [element, origin] of this._dastElementToRustIndex) {
+            const countAttribute = SELECT_FAMILY_COUNT_ATTRIBUTE[element.name];
+            if (
+                !Object.prototype.hasOwnProperty.call(
+                    SELECT_FAMILY_COUNT_ATTRIBUTE,
+                    element.name,
+                ) ||
+                findAttributeKey(element, countAttribute) !== undefined ||
+                !isWrittenWithCopyAttribute(element)
+            ) {
+                continue;
+            }
+            const names =
+                readBareReferencePath(element, "copy") ??
+                readBareReferencePath(element, "copyWithState") ??
+                readBareReferencePath(element, "extend");
+            let source: DastElement | null = null;
+            if (names) {
+                try {
+                    const resolution = await this._core!.resolvePath({
+                        path: {
+                            path: names.map((name) => ({
+                                type: "flatPathPart" as const,
+                                name,
+                                index: [],
+                            })),
+                        },
+                        origin,
+                        skipParentSearch: false,
+                    });
+                    if (
+                        !resolution.unresolvedPath ||
+                        resolution.unresolvedPath.length === 0
+                    ) {
+                        source =
+                            this._rustIndexToDastElement.get(
+                                resolution.nodeIdx,
+                            ) ?? null;
+                    }
+                } catch {
+                    // names nothing: picks none
+                }
+            }
+            sources.set(element, source);
+        }
+        const picksOne = (
+            element: DastElement,
+            seen: Set<DastElement>,
+        ): boolean => {
+            const known = this._copyPicksOne.get(element);
+            if (known !== undefined) {
+                return known;
+            }
+            if (seen.has(element)) {
+                return false;
+            }
+            seen.add(element);
+            const source = sources.get(element);
+            if (!source || source.name !== element.name) {
+                return false;
+            }
+            return sources.has(source)
+                ? picksOne(source, seen)
+                : hasImplicitSingleIndex(source);
+        };
+        for (const element of sources.keys()) {
+            this._copyPicksOne.set(element, picksOne(element, new Set()));
+        }
     }
 
     /**
@@ -670,7 +788,7 @@ export class RustResolverAdapter {
         }));
 
         try {
-            const resolution = await this._core.resolvePath({
+            const resolution = await this._resolvePath({
                 path: { path: flatPath },
                 origin: originIndex,
                 skipParentSearch: false,
@@ -695,6 +813,148 @@ export class RustResolverAdapter {
             // per-instance augmentation applies" (canonical schema decides).
             return null;
         }
+    }
+
+    /**
+     * Whether the core leaves a name after `element` unresolved
+     * (`names_per_item` in the core's resolver): a `<repeat>` or
+     * `<repeatForSequence>`, a `<select>` that picks several, and a
+     * `<collect>` (a name it holds more than once), none written with `copy`
+     * or `extend`. A name after one of these is the collection's own, so
+     * names nothing (LISTS-2.3); a name after one of its items (`$r[1].x`) is the
+     * item's.
+     */
+    _namesPerItem(element: DastElement): boolean {
+        if (isRepeatLikeElement(element)) {
+            return true;
+        }
+        if (element.name === "select") {
+            return branchContainerKind(element, false) === undefined;
+        }
+        return element.name === "collect" && !isWrittenAsCopy(element);
+    }
+
+    /**
+     * `_core.resolvePath`, reading a name after a collection whose items each
+     * hold their own names (`$rep[2].x`) in what is written inside it, as the
+     * members an item has. The core leaves such a name unresolved
+     * (`_namesPerItem`), but completions and help are read from the DoenetML
+     * as written: the name is resolved from a component written inside the
+     * collection, and kept only if it is one written inside it. The callers
+     * require an index before it: with none (`$rep.x`), a name after a
+     * collection names nothing (LISTS-2.3), and only the collection's own
+     * properties are offered after `$rep.`.
+     */
+    async _resolvePath(args: {
+        path: { path: Array<FlatPathPartForResolver> };
+        origin: number;
+        skipParentSearch: boolean;
+    }): ReturnType<ResolverCore["resolvePath"]> {
+        const resolution = await this._core!.resolvePath(args);
+        const unresolved = resolution.unresolvedPath;
+        if (!unresolved || unresolved.length === 0 || !unresolved[0].name) {
+            return resolution;
+        }
+        const collection = this._rustIndexToDastElement.get(resolution.nodeIdx);
+        if (!collection || !this._namesPerItem(collection)) {
+            return resolution;
+        }
+        // The search starts from a component written inside that does not
+        // declare the name itself, so that it reaches the name as the
+        // collection has it (once, in branches, or more than once). With
+        // only one, it has the name as the collection does.
+        const name = unresolved[0].name;
+        const written = collection.children.filter(
+            (child): child is DastElement =>
+                child.type === "element" &&
+                this._dastElementToRustIndex.has(child),
+        );
+        const inside =
+            written.find((child) => !declaresName(child, name)) ??
+            (written.length === 1 ? written[0] : undefined);
+        if (!inside) {
+            return resolution;
+        }
+        const insideIdx = this._dastElementToRustIndex.get(inside)!;
+        let first: Awaited<ReturnType<ResolverCore["resolvePath"]>>;
+        try {
+            first = await this._core!.resolvePath({
+                path: { path: [unresolved[0] as FlatPathPartForResolver] },
+                origin: insideIdx,
+                skipParentSearch: false,
+            });
+        } catch {
+            return resolution;
+        }
+        const named = this._rustIndexToDastElement.get(first.nodeIdx);
+        if (
+            !named ||
+            named === collection ||
+            !this._isInside(named, collection)
+        ) {
+            return resolution;
+        }
+        if ((first.unresolvedPath?.length ?? 0) > 0) {
+            // A name declared in the branches of a container written inside
+            // the collection, which the core leaves for that container.
+            return {
+                ...resolution,
+                nodeIdx: first.nodeIdx,
+                nodesInResolvedPath: [
+                    ...resolution.nodesInResolvedPath,
+                    ...first.nodesInResolvedPath.filter(
+                        (idx, i) => i > 0 || idx === first.nodeIdx,
+                    ),
+                ],
+                unresolvedPath: [
+                    ...first.unresolvedPath!,
+                    ...unresolved.slice(1),
+                ],
+            };
+        }
+        if (unresolved.length === 1) {
+            return {
+                ...resolution,
+                nodeIdx: first.nodeIdx,
+                nodesInResolvedPath: [
+                    ...resolution.nodesInResolvedPath,
+                    first.nodeIdx,
+                ],
+                unresolvedPath: null,
+            };
+        }
+        const rest = await this._resolvePath({
+            path: {
+                path: unresolved.slice(1) as FlatPathPartForResolver[],
+            },
+            origin: first.nodeIdx,
+            skipParentSearch: true,
+        });
+        return {
+            ...rest,
+            originalPath: resolution.originalPath,
+            nodesInResolvedPath: [
+                ...resolution.nodesInResolvedPath,
+                ...rest.nodesInResolvedPath,
+            ],
+        };
+    }
+
+    /** Whether `element` is written inside `container`. */
+    _isInside(element: DastElement, container: DastElement): boolean {
+        const start = element.position?.start?.offset;
+        const end = element.position?.end?.offset;
+        const containerStart = container.position?.start?.offset;
+        const containerEnd = container.position?.end?.offset;
+        if (
+            start == null ||
+            end == null ||
+            containerStart == null ||
+            containerEnd == null
+        ) {
+            return false;
+        }
+        return start > containerStart && end <= containerEnd;
     }
 
     async _resolveRefMemberContainer(
@@ -735,7 +995,7 @@ export class RustResolverAdapter {
         }));
 
         try {
-            const resolution = await this._core.resolvePath({
+            const resolution = await this._resolvePath({
                 path: { path: flatPath },
                 origin: originIndex,
                 skipParentSearch: false,
@@ -764,6 +1024,11 @@ export class RustResolverAdapter {
                 indexed: boolean;
                 namesIndexed: boolean[];
             } | null = null;
+            // The other branches' declarations of the name, when every
+            // one is a collection (a `<repeat>` in one case and a
+            // `<select>` of several in another, alike by item type, CHOICES-1.5): a property after it is offered only when every
+            // one's tag has it (#2745 item 7, as the worker's `e0093`)
+            let otherDeclarations: { otherDeclarations?: DastElement[] } = {};
 
             if (unresolvedPathParts.length > 0) {
                 // When there are unresolved parts, the path is invalid for
@@ -831,7 +1096,7 @@ export class RustResolverAdapter {
                 // `r`). Every node on the way is an intermediate.
                 const namedPrefix =
                     containerPartIndex >= 0
-                        ? await this._core.resolvePath({
+                        ? await this._resolvePath({
                               path: {
                                   path: flatPath.slice(
                                       0,
@@ -872,6 +1137,18 @@ export class RustResolverAdapter {
                             ],
                         ),
                     );
+                // An index after a `<conditionalContent>` or a one-pick
+                // `<select>` reaches into what the branch shown holds, not
+                // the branch (CHOICES-1.8): `$cc[1].x` is an index into the case's
+                // component, then `.x`, not the case's `x`. What it is
+                // depends on what the cases hold, so nothing is offered.
+                if (indexed && branchContainerKind(coreResolvedNode, false)) {
+                    return {
+                        node: null,
+                        unresolvedPathParts,
+                        visibleDescendantNames: [],
+                    };
+                }
                 const through = resolveThroughBranches(
                     coreResolvedNode,
                     unresolvedPathParts,
@@ -941,6 +1218,19 @@ export class RustResolverAdapter {
                     };
                 }
                 resolvedNode = through.declarations[0];
+                const declaredTags = new Set(
+                    through.declarations.map(({ name }) => name),
+                );
+                if (
+                    declaredTags.size > 1 &&
+                    [...declaredTags].every((tag) =>
+                        this._componentTakesIndex(tag),
+                    )
+                ) {
+                    otherDeclarations = {
+                        otherDeclarations: through.declarations.slice(1),
+                    };
+                }
                 branchHop = {
                     container: coreResolvedNode,
                     names: unresolvedPathParts,
@@ -974,11 +1264,15 @@ export class RustResolverAdapter {
                 effectivePathPartHasIndex[resolvedPathPartIndex] ?? false;
             // Strict-rule shorthand from issue #1181: a select-family
             // container whose count attribute is absent or literal "1"
-            // resolves `$s.t` like `$s[1].t`. Both the takesIndex-block
-            // and the composite-children branches treat that as if the
-            // bracket index were authored.
+            // resolves `$s.t` to the `t` in its pick. Both the
+            // takesIndex-block and the composite-children branches treat
+            // that as if the pick were reached (an authored index, CHOICES-1.8,
+            // reaches into the pick instead: see below).
             const resolvedPartHasEffectiveIndex =
-                resolvedPartHasIndex || hasImplicitSingleIndex(resolvedNode);
+                resolvedPartHasIndex ||
+                hasImplicitIndex(resolvedNode, (element) =>
+                    this.copyPicksOne(element),
+                );
 
             // When the resolved element takes an index, descendants
             // are only accessible via $name[n].member — suppress them
@@ -989,6 +1283,7 @@ export class RustResolverAdapter {
             ) {
                 return {
                     node: resolvedNode,
+                    ...otherDeclarations,
                     unresolvedPathParts: [],
                     visibleDescendantNames: [],
                 };
@@ -1008,11 +1303,28 @@ export class RustResolverAdapter {
                 };
             }
 
+            // An index after a `<conditionalContent>` or a one-pick
+            // `<select>` reaches into what the branch shown holds, not the
+            // branch (CHOICES-1.8): a name after it (`$sel[1].a`, or `$s[1].a` for
+            // a one-pick `s` in every case) is not a name in the branches.
+            // What it is depends on what they hold, so none is offered.
+            if (
+                resolvedPartHasIndex &&
+                branchContainerKind(resolvedNode, false)
+            ) {
+                return {
+                    node: null,
+                    unresolvedPathParts: [],
+                    visibleDescendantNames: [],
+                };
+            }
+
             // A name the core left for a branch container: the names
             // below it are those every branch's declaration shares.
             if (branchHop) {
                 return {
                     node: resolvedNode,
+                    ...otherDeclarations,
                     unresolvedPathParts: [],
                     visibleDescendantNames: sharedBranchNames(
                         branchHop.container,
@@ -1037,6 +1349,7 @@ export class RustResolverAdapter {
             ) {
                 return {
                     node: resolvedNode,
+                    ...otherDeclarations,
                     unresolvedPathParts: [],
                     visibleDescendantNames: sharedBranchNames(
                         resolvedNode,
@@ -1074,6 +1387,7 @@ export class RustResolverAdapter {
                     getDerivedRepeatNamesFromElement(resolvedNode);
                 return {
                     node: resolvedNode,
+                    ...otherDeclarations,
                     unresolvedPathParts: [],
                     visibleDescendantNames: [...names, ...derivedRepeatNames],
                 };
@@ -1099,6 +1413,7 @@ export class RustResolverAdapter {
 
             return {
                 node: resolvedNode,
+                ...otherDeclarations,
                 unresolvedPathParts: [],
                 visibleDescendantNames,
             };
@@ -1129,7 +1444,7 @@ export class RustResolverAdapter {
         const probeResults = await Promise.all(
             allNames.map(async (name) => {
                 try {
-                    const probe = await this._core!.resolvePath({
+                    const probe = await this._resolvePath({
                         path: {
                             path: [
                                 {
@@ -1225,7 +1540,10 @@ export class RustResolverAdapter {
             if (!pathNode) continue;
             const segmentHasIndex = pathPartHasIndex[pathPartIndex] ?? false;
             const segmentHasEffectiveIndex =
-                segmentHasIndex || hasImplicitSingleIndex(pathNode);
+                segmentHasIndex ||
+                hasImplicitIndex(pathNode, (element) =>
+                    this.copyPicksOne(element),
+                );
             const takesIndex = this._componentTakesIndex(pathNode.name);
             if (
                 takesIndex &&
@@ -1342,7 +1660,7 @@ export class RustResolverAdapter {
      * (`Ref::Branches`), to the active branch's declaration, when every
      * branch declares it with one tag (`branchDeclarations`); the first
      * branch's declaration is returned, standing for them all. Otherwise
-     * the runtime reports it missing (`doenet-w0183`, `doenet-w0184`), and
+     * the worker reports it as an error (`doenet-e0093`, `doenet-e0094`), and
      * it names none here.
      */
     async _resolveBareName(
@@ -1354,7 +1672,7 @@ export class RustResolverAdapter {
         if (resolveFromIndex == null) return null;
 
         try {
-            const resolution = await this._core.resolvePath({
+            const resolution = await this._resolvePath({
                 path: {
                     path: [
                         {
@@ -1611,7 +1929,7 @@ export class RustResolverAdapter {
         }));
 
         try {
-            const resolution = await this._core.resolvePath({
+            const resolution = await this._resolvePath({
                 path: { path: flatPath },
                 origin: resolveFromIndex,
                 skipParentSearch: false,

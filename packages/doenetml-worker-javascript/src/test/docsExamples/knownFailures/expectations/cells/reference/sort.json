@@ -1,0 +1,7 @@
+{
+    "reference/sort.mdx#ae40cf201b": {
+        "ref": "#5180",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"sortByComponent=\\\"$i\\\"\""]
+    }
+}

@@ -58,13 +58,9 @@ line-equation-invalid-format = Ugyldig format på likninga til linja i variablan
 
 ray-overprescribed-through = Halvlinja er bestemt av through, endpoint og direction.  Ignorerer through slik han er oppgjeven.
 
-ray-dimension-mismatch = numDimensions stemmer ikkje i halvlinja.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektoren er bestemt av head, tail og displacement.  Ignorerer head slik han er oppgjeven.
-
-vector-dimension-mismatch = numDimensions stemmer ikkje i vektoren.
 
 ## Attracting and constraining
 
@@ -504,6 +500,10 @@ composite-circular-dependency =
 reference-no-referent = Fann ingen referent for referansen: `{ $reference }`
 
 reference-multiple-referents = Fann fleire referentar for referansen: `{ $reference }`
+
+reference-names-nothing = Fann ingen referent for referansen: `{ $reference }`
+
+reference-names-several = Fann fleire referentar for referansen: `{ $reference }`
 
 ## Children that do not match
 

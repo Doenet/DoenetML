@@ -32,6 +32,12 @@ declare global {
          * simply reports no palettes.
          */
         getDoenetStylePalettes?: () => unknown[];
+        /**
+         * The keyboard keys protocol the bundle speaks
+         * (`KEYBOARD_KEYS_PROTOCOL` of `@doenet/virtual-keyboard`), defined
+         * by bundles that speak one. Feature-detected like the palettes.
+         */
+        doenetKeyboardKeys?: unknown;
     }
 }
 
@@ -377,13 +383,32 @@ function renderWithLastAugmentedProps() {
  * `window.doenetGlobalConfig` exists (the bundle creates or adopts it) —
  * and before anything renders a viewer.
  */
+/**
+ * The worker script the parent's pool should host this core on: the cells
+ * core's for a viewer that asks for it (the prototype viewer passes
+ * `{ core: "cells" }`), and otherwise none, which the pool reads as the
+ * JavaScript core's `index.js`.
+ */
+function sharedCoreWorkerFile(options?: { core?: string }) {
+    return options?.core === "cells" ? "cells-worker.js" : undefined;
+}
+
 function installSharedCorePortProvider() {
     let coreCounter = 0;
-    window.doenetGlobalConfig.createExternalCoreWorkerPort = () => {
+    window.doenetGlobalConfig.createExternalCoreWorkerPort = (options?: {
+        core?: string;
+    }) => {
         const coreId = `${viewerId}-core-${++coreCounter}`;
         const channel = new MessageChannel();
         window.parent.postMessage(
-            { origin: viewerId, data: { type: "createSharedCore", coreId } },
+            {
+                origin: viewerId,
+                data: {
+                    type: "createSharedCore",
+                    coreId,
+                    workerFile: sharedCoreWorkerFile(options),
+                },
+            },
             window.parent.origin,
             [channel.port2],
         );
@@ -419,6 +444,7 @@ function installSharedCorePortProvider() {
         messageParentFromViewer({
             iframeReady: true,
             stylePalettes: readStylePalettesFromBundle(),
+            keyboardKeys: readKeyboardKeysFromBundle(),
         });
     } else {
         messageParentFromViewer({
@@ -455,6 +481,12 @@ function readStylePalettesFromBundle(): unknown[] | null {
         );
         return null;
     }
+}
+
+/** The keyboard keys protocol the bundle speaks, or 0 for none. */
+function readKeyboardKeysFromBundle(): number {
+    const version = window.doenetKeyboardKeys;
+    return typeof version === "number" ? version : 0;
 }
 
 /**

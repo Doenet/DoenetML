@@ -35,13 +35,9 @@ line-equation-invalid-format = รูปแบบสมการของเส�
 
 ray-overprescribed-through = รังสีถูกกำหนดด้วย through, endpoint และ direction พร้อมกัน จะละเว้น through ที่ระบุ
 
-ray-dimension-mismatch = numDimensions ในรังสีไม่ตรงกัน
-
 ## `<vector>`
 
 vector-overprescribed-head = เวกเตอร์ถูกกำหนดด้วย head, tail และ displacement พร้อมกัน จะละเว้น head ที่ระบุ
-
-vector-dimension-mismatch = numDimensions ในเวกเตอร์ไม่ตรงกัน
 
 ## Attracting and constraining
 
@@ -441,6 +437,10 @@ composite-circular-dependency =
 reference-no-referent = ไม่พบสิ่งที่การอ้างอิงนี้ชี้ถึง: `{ $reference }`
 
 reference-multiple-referents = พบสิ่งที่การอ้างอิงนี้ชี้ถึงหลายรายการ: `{ $reference }`
+
+reference-names-nothing = ไม่พบสิ่งที่การอ้างอิงนี้ชี้ถึง: `{ $reference }`
+
+reference-names-several = พบสิ่งที่การอ้างอิงนี้ชี้ถึงหลายรายการ: `{ $reference }`
 
 ## Children that do not match
 

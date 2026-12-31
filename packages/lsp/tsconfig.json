@@ -1,8 +1,12 @@
 {
     "extends": "../../tsconfig.build.json",
+    // Not a composite project: the server loads the cells core through the
+    // core API (`src/cells-core.ts`), whose source it imports from
+    // `packages/doenetml-core`, as the cells worker's project does.
     "compilerOptions": {
         "outDir": "./dist/",
-        "rootDir": "./src",
+        "composite": false,
+        "incremental": false,
         "lib": ["ES2020", "WebWorker"]
     },
     "include": ["./**/*.ts", "./**/*.tsx"],

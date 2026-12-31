@@ -40,10 +40,11 @@ type ExampleKind = "attribute" | "property";
 
 // Worked examples appear under one of two heading conventions:
 //   1. A typed item heading that names its own kind, e.g.
-//      "### Attribute Example: functionSymbols" (used on the math pages).
+//      "### Attribute Example: functionSymbols" (the convention every
+//      reference page follows).
 //   2. A bare "### Example: <name>" item beneath a "## Attribute Examples" or
-//      "## Property Examples" section heading (used on the answer pages),
-//      where the section supplies the kind.
+//      "## Property Examples" section heading, where the section supplies the
+//      kind. No page uses this form now, but it is still accepted.
 const SECTION_HEADING_RE = /^(attribute|property) examples?$/i;
 const TYPED_EXAMPLE_RE = /^(attribute|property) example:\s*(.+)$/i;
 const BARE_EXAMPLE_RE = /^examples?:\s*(.+)$/i;
@@ -137,11 +138,12 @@ function collectExampleHeadings(tree: MdastRoot): ExampleHeading[] {
 }
 
 /**
- * Multi-page references (e.g. `math` + `math2`, `answer1`…`answer4`) spread a
- * component's worked examples across several pages, while the attribute/property
- * listing may live on only one of them. To link a listing to every example of
- * its component, we index examples across ALL reference pages, keyed by the
- * component each page documents.
+ * A multi-page reference would spread a component's worked examples across
+ * several pages, while the attribute/property listing lives on only one of
+ * them. No reference is split across pages any more, but the index still
+ * allows it: to link a listing to every example of its component, we index
+ * examples across ALL reference pages, keyed by the component each page
+ * documents.
  *
  * The component is read from each page's `# <tag>` H1 — every reference page
  * (including continuation pages with no display tag) declares it there — so no

@@ -3,7 +3,10 @@ import {
     returnNumberDisplayAttributeComponentShadowing,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
-import { returnGraphControlOrderAttribute } from "../utils/graphical";
+import {
+    allFinite,
+    returnGraphControlOrderAttribute,
+} from "../utils/graphical";
 import Curve from "./Curve";
 import GraphicalComponent from "./abstract/GraphicalComponent";
 
@@ -11,6 +14,7 @@ import me from "math-expressions";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { levelFromSource } from "../utils/decidedByDoenetML";
 import { evaluateToNumber } from "../utils/math";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Circle extends Curve {
     constructor(args) {
@@ -24,6 +28,10 @@ export default class Circle extends Curve {
         });
     }
     static componentType = "circle";
+
+    // Missing while its center is a missing point (VALUES-2.3, VALUES-1.2;
+    // `BaseComponent.missingWhenPointsMissing`).
+    static missingWhenPointsMissing = ["center"];
 
     static componentDocs = {
         summary:
@@ -424,7 +432,11 @@ export default class Circle extends Curve {
                 }
 
                 let instructions = [];
-                for (let arrayKey in desiredStateVariableValues.throughPoints) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (INTERACTION-2.4)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.throughPoints,
+                )) {
                     let [pointInd, dim] = arrayKey.split(",");
                     let varEnding =
                         Number(pointInd) + 1 + "_" + (Number(dim) + 1);
@@ -933,7 +945,7 @@ export default class Circle extends Curve {
             definition: function ({ dependencyValues }) {
                 if (dependencyValues.haveNonNumericalThroughPoints) {
                     // a warning for points written so, an info for points
-                    // from values that can change, as a blank input (DIAG-2)
+                    // from values that can change, as a blank input (DIAGNOSTICS-2.2)
                     let diagnostic = codedDiagnostic({
                         type: levelFromSource(
                             dependencyValues.throughDecidedByDoenetML,
@@ -1488,7 +1500,7 @@ export default class Circle extends Curve {
                     // whether the radius and the points are written in the
                     // DoenetML, so a circle they don't determine is a
                     // warning, or come from values that can change, so it is
-                    // an info (DIAG-2)
+                    // an info (DIAGNOSTICS-2.2)
                     radiusThroughDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["radius", "through"],
@@ -1991,7 +2003,7 @@ export default class Circle extends Curve {
                     // whether what determines the circle is written in the
                     // DoenetML, so a radius it can't be changed to is a
                     // warning, or comes from values that can change, so it is
-                    // an info (DIAG-2)
+                    // an info (DIAGNOSTICS-2.2)
                     decidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["through", "center", "radius"],
@@ -2336,7 +2348,7 @@ export default class Circle extends Curve {
                     // whether the radius and the points are written in the
                     // DoenetML, so a circle they don't determine is a
                     // warning, or come from values that can change, so it is
-                    // an info (DIAG-2)
+                    // an info (DIAGNOSTICS-2.2)
                     radiusThroughDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["radius", "through"],
@@ -2853,20 +2865,35 @@ export default class Circle extends Curve {
             return;
         }
 
+        // a circle whose center or a point it passes through isn't a number
+        // doesn't move (`allFinite`)
+        if (
+            !allFinite([
+                await this.stateValues.numericalCenter,
+                ...(await this.stateValues.numericalThroughPoints),
+            ])
+        ) {
+            return;
+        }
+
         let instructions = [];
 
         let numThroughPoints = await this.stateValues.numThroughPoints;
         let numericalPrescribedCenter =
             await this.stateValues.numericalPrescribedCenter;
 
+        // The center's write, if it has one, goes last (below): it is the
+        // circle's first point, so it wins when it and a point the circle
+        // passes through reach one value (INTERACTION-2.4).
+        let centerInstruction = null;
         if (numThroughPoints <= 1 || numericalPrescribedCenter.length > 0) {
-            instructions.push({
+            centerInstruction = {
                 updateType: "updateValue",
                 componentIdx: this.componentIdx,
                 stateVariable: "numericalCenter",
                 value: center,
                 sourceDetails,
-            });
+            };
         }
 
         let numericalThroughPoints = [];
@@ -2902,6 +2929,9 @@ export default class Circle extends Curve {
                 value: numericalThroughPoints,
                 sourceDetails,
             });
+        }
+        if (centerInstruction) {
+            instructions.push(centerInstruction);
         }
 
         // Note: we set skipRendererUpdate to true
@@ -2967,12 +2997,21 @@ export default class Circle extends Curve {
                     ],
                 ];
 
+                // The center is written too, where it is, so that a write of
+                // the through point that disagrees with it is seen and the
+                // follow-up cancelled; the center's write last, to win.
                 let newInstructions = [
                     {
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "numericalThroughPoints",
                         value: newNumericalThroughPoints,
+                    },
+                    {
+                        updateType: "updateValue",
+                        componentIdx: this.componentIdx,
+                        stateVariable: "numericalCenter",
+                        value: [...resultingCenter],
                     },
                 ];
                 return await this.coreFunctions.performUpdate({
@@ -2982,6 +3021,9 @@ export default class Circle extends Curve {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate,
+                    // a follow-up whose writes disagree can't make the move rigid,
+                    // so the object keeps what the drag's writes gave (#2781 decision 5)
+                    cancelIfWritesDisagree: true,
                 });
             } else if (centerUnchanged && !throughPointUnchanged) {
                 let theta = throughAngles[0];
@@ -2992,7 +3034,19 @@ export default class Circle extends Curve {
                         radius * Math.sin(theta),
                 ];
 
+                // The through point is written too, where it is, so that a
+                // write of the center that disagrees with it is seen and the
+                // follow-up cancelled (#2781 decision 5); the center's write
+                // last, to win.
                 let newInstructions = [
+                    {
+                        updateType: "updateValue",
+                        componentIdx: this.componentIdx,
+                        stateVariable: "numericalThroughPoints",
+                        value: resultingNumericalThroughPoints.map((pt) => [
+                            ...pt,
+                        ]),
+                    },
                     {
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
@@ -3007,6 +3061,9 @@ export default class Circle extends Curve {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate,
+                    // a follow-up whose writes disagree can't make the move rigid,
+                    // so the object keeps what the drag's writes gave (#2781 decision 5)
+                    cancelIfWritesDisagree: true,
                 });
             }
         } else if (numThroughPoints >= 2) {
@@ -3101,6 +3158,9 @@ export default class Circle extends Curve {
                         actionId,
                         sourceInformation,
                         skipRendererUpdate,
+                        // a follow-up whose writes disagree can't make the move rigid,
+                        // so the object keeps what the drag's writes gave (#2781 decision 5)
+                        cancelIfWritesDisagree: true,
                     });
                 }
             }

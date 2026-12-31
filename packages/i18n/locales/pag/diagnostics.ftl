@@ -79,13 +79,9 @@ line-equation-invalid-format = Aliwan format na ekwasyon na linya ed saray barya
 
 ray-overprescribed-through = Say sinag et nibaga ed through, endpoint, tan direction.  Ag-uusaren so nibagan through.
 
-ray-dimension-mismatch = Ag manpaparaan so numDimensions ed sinag.
-
 ## `<vector>`
 
 vector-overprescribed-head = Say bektor et nibaga ed head, tail, tan displacement.  Ag-uusaren so nibagan head.
-
-vector-dimension-mismatch = Ag manpaparaan so numDimensions ed bektor.
 
 ## Attracting and constraining
 
@@ -525,6 +521,10 @@ composite-circular-dependency =
 reference-no-referent = Anggapoy naromog a tutukoyen na reference: `{ $reference }`
 
 reference-multiple-referents = Dakel so naromog a tutukoyen na reference: `{ $reference }`
+
+reference-names-nothing = Anggapoy naromog a tutukoyen na reference: `{ $reference }`
+
+reference-names-several = Dakel so naromog a tutukoyen na reference: `{ $reference }`
 
 ## Children that do not match
 

@@ -9,12 +9,14 @@
  * ~6.5 MB copy. Which source is used depends on how the worker was started;
  * the first available step of this ladder wins:
  *
- * 1. `self.__doenetWorkerWasmUrl` — set (before the worker script runs) by
- *    consumers that need a single-file worker with no network access:
- *    @doenet/doenetml's inline-worker entry and the VS Code extension bake
- *    the WASM in as a `data:` URL, which is decoded to bytes here and handed
- *    straight to wasm-bindgen. Fetching data:/blob: URLs is blocked in VS
- *    Code's web extension host, so a `data:` URL is never fetched.
+ * 1. `self.__doenetWorkerWasmUrl` (the Rust core's WASM) or
+ *    `self.__doenetCellsWasmUrl` (the cells core's, `cells_wasm_bg.wasm`) —
+ *    set (before the worker script runs) by consumers that need a
+ *    single-file worker with no network access: @doenet/doenetml's and the
+ *    prototype's inline-worker entries, which the VS Code extension's preview
+ *    runs on, bake the WASM in as a `data:` URL, which is decoded to bytes
+ *    here and handed straight to wasm-bindgen. A `data:` URL is never
+ *    fetched: VS Code blocks that.
  *    Any other value is treated as a URL and fetched (the codemirror
  *    component specs pass a pre-fetched `blob:` URL this way).
  * 2. The file beside `self.__doenetWorkerScriptUrl` — set by the same-origin
@@ -45,6 +47,22 @@
 
 const WASM_FILE_NAME = "lib_doenetml_worker_bg.wasm";
 
+/**
+ * The global a single-file worker's starter sets to hand over each WASM it
+ * bakes in (step 1 of the ladder), by the WASM's file name. A file with no
+ * entry has no injected step.
+ */
+const INJECTED_WASM_URL_GLOBALS: Record<string, string> = {
+    [WASM_FILE_NAME]: "__doenetWorkerWasmUrl",
+    "cells_wasm_bg.wasm": "__doenetCellsWasmUrl",
+};
+
+/** The WASM URL the worker's starter injected for `fileName`, if any. */
+function injectedWasmUrl(fileName: string): string | undefined {
+    const name = INJECTED_WASM_URL_GLOBALS[fileName];
+    return name === undefined ? undefined : injectedGlobal(name);
+}
+
 // Injected by the vite configs from `packages/standalone/package.json`.
 declare const __DOENET_STANDALONE_VERSION__: string;
 
@@ -74,14 +92,14 @@ export function decodeWasmDataUrl(dataUrl: string): ArrayBuffer | null {
  * The URLs to try fetching the WASM from, in order — the ladder above, minus
  * the decoded-bytes case handled in `resolveWasmInput`.
  */
-export function wasmUrlCandidates(): string[] {
+export function wasmUrlCandidates(fileName = WASM_FILE_NAME): string[] {
     const candidates: string[] = [];
     function push(url: string) {
         if (!candidates.includes(url)) {
             candidates.push(url);
         }
     }
-    const provided = injectedGlobal("__doenetWorkerWasmUrl");
+    const provided = injectedWasmUrl(fileName);
     if (provided !== undefined) {
         push(provided);
     }
@@ -94,14 +112,17 @@ export function wasmUrlCandidates(): string[] {
             continue;
         }
         try {
-            push(new URL(WASM_FILE_NAME, base).href);
+            push(new URL(fileName, base).href);
         } catch {
             // An opaque base (`blob:`, `data:`) has no "beside it".
         }
     }
-    push(
-        `https://cdn.jsdelivr.net/npm/@doenet/standalone@${__DOENET_STANDALONE_VERSION__}/doenetml-worker/${WASM_FILE_NAME}`,
-    );
+    // The published worker directory carries only the Rust core's WASM.
+    if (fileName === WASM_FILE_NAME) {
+        push(
+            `https://cdn.jsdelivr.net/npm/@doenet/standalone@${__DOENET_STANDALONE_VERSION__}/doenetml-worker/${WASM_FILE_NAME}`,
+        );
+    }
     return candidates;
 }
 
@@ -110,8 +131,10 @@ export function wasmUrlCandidates(): string[] {
  * inlined `data:` URL was supplied, otherwise the response of the first
  * candidate URL that fetches successfully.
  */
-export async function resolveWasmInput(): Promise<ArrayBuffer | Response> {
-    const provided = injectedGlobal("__doenetWorkerWasmUrl");
+export async function resolveWasmInput(
+    fileName = WASM_FILE_NAME,
+): Promise<ArrayBuffer | Response> {
+    const provided = injectedWasmUrl(fileName);
     if (provided !== undefined && /^data:.*;base64,/.test(provided)) {
         const bytes = decodeWasmDataUrl(provided);
         if (bytes) {
@@ -121,7 +144,7 @@ export async function resolveWasmInput(): Promise<ArrayBuffer | Response> {
         // try the URL-based candidates.
     }
     let lastError: unknown = undefined;
-    for (const url of wasmUrlCandidates()) {
+    for (const url of wasmUrlCandidates(fileName)) {
         if (url.startsWith("data:")) {
             continue;
         }

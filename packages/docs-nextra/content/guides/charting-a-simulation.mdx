@@ -27,8 +27,8 @@ category, count, chart.
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="pop">30 45 12 60</numberList>
-  <textList name="labels">North South East West</textList>
+  <list type="number" name="pop">30 45 12 60</list>
+  <list type="text" name="labels">North South East West</list>
   <cumulativeSum name="cum">$pop</cumulativeSum>
   <number name="total"><sum>$pop</sum></number>
   <sampleRandomNumbers name="draws" type="discreteUniform"
@@ -109,8 +109,8 @@ color, and its `<label>{:dn}` names it in the legend.
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="edges">-3 -2 -1 0 1 2 3</numberList>
-  <textList name="bins">-2.5 -1.5 -0.5 0.5 1.5 2.5</textList>
+  <list type="number" name="edges">-3 -2 -1 0 1 2 3</list>
+  <list type="text" name="bins">-2.5 -1.5 -0.5 0.5 1.5 2.5</list>
   <sampleRandomNumbers name="a" type="gaussian" mean="0" variance="1"
     numSamples="200" />
   <sampleRandomNumbers name="b" type="gaussian" mean="1" variance="1"
@@ -197,11 +197,11 @@ relationship between them is what the reader sees.
     numSamples="40" />
   <sampleRandomNumbers name="noise" type="gaussian" mean="0" variance="16"
     numSamples="40" />
-  <numberList name="weight">
+  <list type="number" name="weight">
     <repeat for="$height" valueName="h" indexName="i">
       <number>0.9 * $h - 90 + $noise[$i]</number>
     </repeat>
-  </numberList>
+  </list>
 </setup>
 
 <chart type="scatter">

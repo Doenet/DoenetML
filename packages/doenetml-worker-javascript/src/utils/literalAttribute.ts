@@ -57,7 +57,7 @@ export type LiteralAttribute = {
      * What the author wrote (`text`, `coordinateTexts` or `value`), kept
      * when a copy with reader state (`copyWithState`) took a value a reader
      * wrote over it as its `value`, so that a `copy` of that copy is as the
-     * author wrote it (D33, `copyOfLiteralAttribute`).
+     * author wrote it (COPIES-1.1, `copyOfLiteralAttribute`).
      */
     authored?: Pick<LiteralAttribute, "text" | "coordinateTexts" | "value">;
     /** Where the author wrote it, for diagnostics about the attribute. */
@@ -311,15 +311,9 @@ export function literalAttributeValue(
         case "text":
             return textFromChildren([text]);
         case "number":
-            return plainComplex(
-                numberFromString(text, { componentInfoObjects } as any),
-            );
+            return plainComplex(numberFromString(text));
         case "integer":
-            return Math.round(
-                plainComplex(
-                    numberFromString(text, { componentInfoObjects } as any),
-                ),
-            );
+            return Math.round(plainComplex(numberFromString(text)));
     }
     throw Error(
         `An attribute of type ${attribute.componentType} cannot be a literal.`,
@@ -423,7 +417,82 @@ export function serializedAttributeComponent(
             children: attribute.text === undefined ? [] : [attribute.text],
         } as SerializedComponent;
     }
+    if (attribute?.component?.componentType === "_selectionParameter") {
+        return attributeComponentOfSelectionParameter(attribute.component);
+    }
     return attribute?.component;
+}
+
+/**
+ * The attribute component a compiled selection parameter
+ * (`utils/selectionParameters.ts`) stands for, as code that reads what an
+ * attribute is written as sees it (how many variants a selection has,
+ * `determineNumberOfUniqueVariants`): one written as its value, when it
+ * holds no slot, and otherwise one written with a reference, which that code
+ * reads as not constant, as it read the attribute component it replaced.
+ */
+function attributeComponentOfSelectionParameter(
+    component: SerializedComponent,
+): SerializedComponent {
+    const parameter = component.doenetAttributes?.selectionParameter;
+    const componentType: string =
+        component.doenetAttributes?.attributeComponentType ?? "math";
+    const make = (type: string, children: any[]): SerializedComponent =>
+        ({
+            type: "serialized",
+            componentType: type,
+            componentIdx: -1,
+            attributes: {},
+            doenetAttributes: {},
+            state: {},
+            children,
+        }) as SerializedComponent;
+    const reference = make("_copy", []);
+    const textOf = (v: any) =>
+        typeof v === "number"
+            ? String(v)
+            : parameter?.output === "boolean"
+              ? v
+                  ? "true"
+                  : "false"
+              : String(v?.symbolic ?? "");
+    const valueType = parameter?.output === "text" ? "text" : "number";
+    // a constant written as a math is the math it is written as
+    // (`ParameterTemplate`)
+    const constantOf = (template: any) =>
+        template?.k !== "const"
+            ? undefined
+            : template.math !== undefined && parameter?.output === "math"
+              ? { symbolic: me.fromAst(template.math).toString() }
+              : template.value;
+
+    if (parameter?.kind === "scalar") {
+        const value = constantOf(parameter.template);
+        if (componentType === "_componentWithSelectableType") {
+            return make(componentType, [
+                make(
+                    valueType,
+                    value === undefined ? [reference] : [textOf(value)],
+                ),
+            ]);
+        }
+        let text = value;
+        if (value !== undefined && parameter.output === "boolean") {
+            text = textOf(typeof value === "number" ? value !== 0 : false);
+        } else if (value !== undefined) {
+            text = textOf(value);
+        }
+        return make(componentType, value === undefined ? [reference] : [text]);
+    }
+    if (parameter?.kind === "list") {
+        const entries = parameter.entries.map((entry: any) =>
+            entry.k === "entry" && constantOf(entry.template) !== undefined
+                ? make(valueType, [textOf(constantOf(entry.template))])
+                : reference,
+        );
+        return make(componentType, entries);
+    }
+    return make(componentType, [reference]);
 }
 
 /**
@@ -467,7 +536,7 @@ export function literalWithValue(
  * what the author wrote, as a copy of the attribute component it stands for
  * took that component's essential state; what the author wrote is kept
  * (`authored`). Without `withWrites`, as for a `copy`, which carries no
- * reader state (D33), it is as the author wrote it, also when `attribute`
+ * reader state (COPIES-1.1), it is as the author wrote it, also when `attribute`
  * itself took a reader's write from the source of a `copyWithState`.
  */
 export function copyOfLiteralAttribute(

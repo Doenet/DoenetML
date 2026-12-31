@@ -38,13 +38,9 @@ line-equation-invalid-format = Mushindu kawuena muimpe wa dilingakaja dia mulong
 
 ray-overprescribed-through = Leyo udi muteka kudi through, endpoint ne direction.  Tudi tulengulula through muteka.
 
-ray-dimension-mismatch = numDimensions kayena yumvuangana mu leyo.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekitere udi muteka kudi head, tail ne displacement.  Tudi tulengulula head muteka.
-
-vector-dimension-mismatch = numDimensions kayena yumvuangana mu vekitere.
 
 ## Attracting and constraining
 
@@ -476,6 +472,10 @@ composite-circular-dependency =
 reference-no-referent = Kakuena cintu cisanganyibue ku cilejilu: `{ $reference }`
 
 reference-multiple-referents = Bintu bia bungi bisanganyibue ku cilejilu: `{ $reference }`
+
+reference-names-nothing = Kakuena cintu cisanganyibue ku cilejilu: `{ $reference }`
+
+reference-names-several = Bintu bia bungi bisanganyibue ku cilejilu: `{ $reference }`
 
 ## Children that do not match
 

@@ -85,12 +85,10 @@ line-equation-invalid-format = Format anwiw rag equasyon linen y'n chanjadowyow 
 ## `<ray>`
 
 ray-overprescribed-through = Yma an dewynn ervirys gans through, endpoint ha direction. Ow skonya an through menegys.
-ray-dimension-mismatch = Nyns yw numDimensions ow tesedha y'n dewynn.
 
 ## `<vector>`
 
 vector-overprescribed-head = Yma an vektor ervirys gans head, tail ha displacement. Ow skonya an head menegys.
-vector-dimension-mismatch = Nyns yw numDimensions ow tesedha y'n vektor.
 
 ## Attracting and constraining
 
@@ -414,6 +412,10 @@ composite-circular-dependency =
     }
 reference-no-referent = Ny veu kevys kevarwodhyas vyth rag an kevarwodh: `{ $reference }`
 reference-multiple-referents = Kevys lies kevarwodhyas rag an kevarwodh: `{ $reference }`
+
+reference-names-nothing = Ny veu kevys kevarwodhyas vyth rag an kevarwodh: `{ $reference }`
+
+reference-names-several = Kevys lies kevarwodhyas rag an kevarwodh: `{ $reference }`
 
 ## Children that do not match
 

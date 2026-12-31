@@ -71,13 +71,9 @@ line-equation-invalid-format = { $variable1 } আর { $variable2 } চলকো
 
 ray-overprescribed-through = রশ্মি through, endpoint আর direction তিনটা দিয়াউ ঠিক করা অইছে।  দেওয়া through গণায় লওয়া অয় নায়।
 
-ray-dimension-mismatch = রশ্মিও numDimensions মিলে নায়।
-
 ## `<vector>`
 
 vector-overprescribed-head = ভেক্টর head, tail আর displacement তিনটা দিয়াউ ঠিক করা অইছে।  দেওয়া head গণায় লওয়া অয় নায়।
-
-vector-dimension-mismatch = ভেক্টরো numDimensions মিলে নায়।
 
 ## Attracting and constraining
 
@@ -517,6 +513,10 @@ composite-circular-dependency =
 reference-no-referent = সন্দর্ভের লাগি কোনো লক্ষ্য পাওয়া গেছে নায়: `{ $reference }`
 
 reference-multiple-referents = সন্দর্ভের লাগি একের বেশি লক্ষ্য পাওয়া গেছে: `{ $reference }`
+
+reference-names-nothing = সন্দর্ভের লাগি কোনো লক্ষ্য পাওয়া গেছে নায়: `{ $reference }`
+
+reference-names-several = সন্দর্ভের লাগি একের বেশি লক্ষ্য পাওয়া গেছে: `{ $reference }`
 
 ## Children that do not match
 

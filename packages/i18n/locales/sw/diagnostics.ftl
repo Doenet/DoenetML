@@ -38,13 +38,9 @@ line-equation-invalid-format = Muundo si sahihi kwa mlinganyo wa mstari katika v
 
 ray-overprescribed-through = Mwale umebainishwa kwa through, endpoint na direction kwa pamoja. through iliyobainishwa inapuuzwa.
 
-ray-dimension-mismatch = numDimensions hailingani katika mwale.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekta imebainishwa kwa head, tail na displacement kwa pamoja. head iliyobainishwa inapuuzwa.
-
-vector-dimension-mismatch = numDimensions hailingani katika vekta.
 
 ## Attracting and constraining
 
@@ -444,6 +440,10 @@ composite-circular-dependency =
 reference-no-referent = Hakuna kirejelewa kilichopatikana kwa rejeleo: `{ $reference }`
 
 reference-multiple-referents = Virejelewa vingi vimepatikana kwa rejeleo: `{ $reference }`
+
+reference-names-nothing = Hakuna kirejelewa kilichopatikana kwa rejeleo: `{ $reference }`
+
+reference-names-several = Virejelewa vingi vimepatikana kwa rejeleo: `{ $reference }`
 
 ## Children that do not match
 

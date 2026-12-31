@@ -36,13 +36,9 @@ line-equation-invalid-format = 以变量 { $variable1 } 和 { $variable2 } 表�
 
 ray-overprescribed-through = 射线同时由 through、endpoint 和 direction 确定。忽略所指定的 through。
 
-ray-dimension-mismatch = 射线中的 numDimensions 不一致。
-
 ## `<vector>`
 
 vector-overprescribed-head = 向量同时由 head、tail 和 displacement 确定。忽略所指定的 head。
-
-vector-dimension-mismatch = 向量中的 numDimensions 不一致。
 
 ## Attracting and constraining
 
@@ -442,6 +438,10 @@ composite-circular-dependency =
 reference-no-referent = 未找到该引用所指的对象：`{ $reference }`
 
 reference-multiple-referents = 该引用指向了多个对象：`{ $reference }`
+
+reference-names-nothing = 未找到该引用所指的对象：`{ $reference }`
+
+reference-names-several = 该引用指向了多个对象：`{ $reference }`
 
 ## Children that do not match
 

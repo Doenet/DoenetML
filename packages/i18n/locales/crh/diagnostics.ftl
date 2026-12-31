@@ -66,13 +66,9 @@ line-equation-invalid-format = { $variable1 } ve { $variable2 } deñişkenlerine
 
 ray-overprescribed-through = Işın aynı vaqıtta through, endpoint ve direction ile belgilengen. Belgilengen through esapqa alınmay.
 
-ray-dimension-mismatch = Işında numDimensions uyğun kelmey.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor aynı vaqıtta head, tail ve displacement ile belgilengen. Belgilengen head esapqa alınmay.
-
-vector-dimension-mismatch = Vektorda numDimensions uyğun kelmey.
 
 ## Attracting and constraining
 
@@ -491,6 +487,10 @@ composite-circular-dependency =
 reference-no-referent = Referens içün gönderme tapılmadı: `{ $reference }`
 
 reference-multiple-referents = Referens içün birden çoq gönderme tapıldı: `{ $reference }`
+
+reference-names-nothing = Referens içün gönderme tapılmadı: `{ $reference }`
+
+reference-names-several = Referens içün birden çoq gönderme tapıldı: `{ $reference }`
 
 ## Children that do not match
 

@@ -1,6 +1,6 @@
 /**
  * The error of a `<select>` that its literals keep from selecting, decided
- * when the document loads (DIAG-7, D38, #2463): `doenet-e0035`, more to
+ * when the document loads (DIAGNOSTICS-1.1, #2463): `doenet-e0035`, more to
  * select without replacement than the options written in it.
  *
  * Such a select fails in every variant. It reports the error when it is
@@ -145,17 +145,16 @@ function selectErrorAtLoad(
     return { code: "doenet-e0035", args: { numToSelect, numOptions } };
 }
 
-/** An attribute of `component`, matched without regard to case. */
+/**
+ * An attribute of `component`, matched exactly (NAMES-1.1): one written
+ * in another case was given the component's spelling before the document
+ * loads (`doenet-w0197`), or is an attribute the component doesn't have.
+ */
 export function attributeOf(component: SerializedComponent, name: string) {
-    const lower = name.toLowerCase();
-    for (const [attrName, attribute] of Object.entries(
-        component.attributes ?? {},
-    )) {
-        if (attrName.toLowerCase() === lower) {
-            return attribute as SerializedAttribute;
-        }
-    }
-    return undefined;
+    const attributes = component.attributes ?? {};
+    return Object.hasOwn(attributes, name)
+        ? (attributes[name] as SerializedAttribute)
+        : undefined;
 }
 
 /**
@@ -164,7 +163,7 @@ export function attributeOf(component: SerializedComponent, name: string) {
  * it is written as anything else (`""`, `1`, `1>0`, a reference), which is
  * read when the document runs.
  */
-function literalBoolean(attribute: SerializedAttribute) {
+export function literalBoolean(attribute: SerializedAttribute) {
     const attr: any = attribute;
     if (attr.type === "primitive") {
         return typeof attr.primitive.value === "boolean"

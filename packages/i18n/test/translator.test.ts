@@ -68,6 +68,31 @@ describe("createTranslator", () => {
         expect(mr("ratio", { ratio: 4.53 })).toBe("4.53:1");
     });
 
+    it("formats a number sent as a string where the catalog asks for NUMBER()", () => {
+        // The cells core sends every diagnostic argument as a string, so a
+        // contrast ratio arrives as "2.14". Fluent's own NUMBER() throws on a
+        // string, and the message read "{NUMBER()}:1".
+        const t = createTranslator(["en"], {
+            en: "ratio = { NUMBER($ratio, minimumFractionDigits: 2, maximumFractionDigits: 2) }:1",
+        });
+        expect(t("ratio", { ratio: "2.14" })).toBe("2.14:1");
+        expect(t("ratio", { ratio: "4.5" })).toBe("4.50:1");
+        expect(t("ratio", { ratio: 2.14 })).toBe("2.14:1");
+
+        const mr = createTranslator(["mr"], {
+            mr: "ratio = { NUMBER($ratio, minimumFractionDigits: 2, maximumFractionDigits: 2) }:1",
+        });
+        expect(mr("ratio", { ratio: "4.53" })).toBe("4.53:1");
+    });
+
+    it("still fails on a string that isn't a number", () => {
+        const t = createTranslator(["en"], {
+            en: "ratio = { NUMBER($ratio) }:1",
+        });
+        expect(t("ratio", { ratio: "high" })).toBe("{NUMBER()}:1");
+        expect(t("ratio", { ratio: "" })).toBe("{NUMBER()}:1");
+    });
+
     it("keeps the counting rules of a locale whose digits it pins", () => {
         // The pin is on the numbering system alone. Plural selection reads the
         // same locale and must still get Polish's four categories — `few` for

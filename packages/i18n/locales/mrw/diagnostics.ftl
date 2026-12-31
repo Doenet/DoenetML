@@ -81,13 +81,9 @@ line-equation-invalid-format = Di ontol a format o equation o line ko manga vari
 
 ray-overprescribed-through = So ray na miyatëndo sabap ko through, endpoint, go direction.  Di pëkhagamit so miyatëndo a through.
 
-ray-dimension-mismatch = Di makaphagayon so numDimensions ko ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = So vector na miyatëndo sabap ko head, tail, go displacement.  Di pëkhagamit so miyatëndo a head.
-
-vector-dimension-mismatch = Di makaphagayon so numDimensions ko vector.
 
 ## Attracting and constraining
 
@@ -527,6 +523,10 @@ composite-circular-dependency =
 reference-no-referent = Da mailay a pëtoroon o reference: `{ $reference }`
 
 reference-multiple-referents = Madakël a pëtoroon a miyailay o reference: `{ $reference }`
+
+reference-names-nothing = Da mailay a pëtoroon o reference: `{ $reference }`
+
+reference-names-several = Madakël a pëtoroon a miyailay o reference: `{ $reference }`
 
 ## Children that do not match
 

@@ -1,0 +1,9 @@
+{
+    "reference/polyline.mdx#cc7b9041ad": {
+        "ref": "#4139, #3949",
+        "reason": "no info at a reflection a reader can have refused",
+        "fails": [
+            "no info at \"<callAction target=\\\"$poly2\\\" actionName=\\\"reflectPolyline\\\" triggerWhenObjectsClicked=\\\"$poly2\\\"/>\""
+        ]
+    }
+}

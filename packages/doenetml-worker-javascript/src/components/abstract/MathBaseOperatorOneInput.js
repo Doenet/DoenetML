@@ -49,8 +49,8 @@ export default class MathOperatorOneInput extends MathComponent {
                 const unnormalizedValue = dependencyValues.mathOperator(
                     dependencyValues.value,
                 );
-                // A `NaN` caused by a missing or blank input is missing (D40,
-                // VAL-5, #2460): `<clampNumber>$nothing</clampNumber>` is
+                // A `NaN` caused by a missing or blank input is missing (VALUES-2.3,
+                // VALUES-1.2, #2460): `<clampNumber>$nothing</clampNumber>` is
                 // `＿`. A `NaN` from a present input
                 // (`<clampNumber>x</clampNumber>`) stays.
                 if (

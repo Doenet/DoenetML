@@ -9,12 +9,9 @@
 import { codedDiagnostic } from "./diagnostics";
 import { levelFromSource } from "./decidedByDoenetML";
 
-/**
- * The default `markLength` of a `<slopeField>`, in pixels. The PreFigure
- * conversion reads it to tell an author's `markLength`, which it cannot honor,
- * from the default, which it does not warn about.
- */
-export const SLOPE_FIELD_DEFAULT_MARK_LENGTH = 20;
+// The default `markLength` of a `<slopeField>`: in `@doenet/utils`, beside the
+// field's lattice, since the PreFigure conversion there reads it too.
+export { SLOPE_FIELD_DEFAULT_MARK_LENGTH } from "@doenet/utils";
 
 /**
  * The child group both field components take their function from.
@@ -59,7 +56,7 @@ export function returnFieldVariablesAttribute() {
 /**
  * The lattice attributes both field components take.
  *
- * `dx`, `dy`, `xoffset` and `yoffset` deliberately match `<pegboard>`, which
+ * `dx`, `dy`, `xOffset` and `yOffset` deliberately match `<pegboard>`, which
  * describes the same lattice.
  *
  * @param {string} markNoun plural noun for the marks ("marks", "arrows"), used
@@ -90,17 +87,17 @@ export function returnFieldLatticeAttributes({
             forRenderer: true,
             description: `Vertical spacing between ${markNoun}.`,
         },
-        xoffset: {
+        xOffset: {
             createComponentOfType: "number",
-            createStateVariable: "xoffset",
+            createStateVariable: "xOffset",
             defaultValue: 0,
             public: true,
             forRenderer: true,
             description: "Horizontal offset of the lattice origin.",
         },
-        yoffset: {
+        yOffset: {
             createComponentOfType: "number",
-            createStateVariable: "yoffset",
+            createStateVariable: "yOffset",
             defaultValue: 0,
             public: true,
             forRenderer: true,
@@ -170,7 +167,7 @@ export function returnFieldFunctionStateVariableDefinitions({ numOutputs }) {
                 },
                 // whether the function is written in the DoenetML, so one
                 // with the wrong number of outputs is a warning, or comes
-                // from values that can change, so it is an info (DIAG-2);
+                // from values that can change, so it is an info (DIAGNOSTICS-2.2);
                 // a label is not the function
                 functionDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",

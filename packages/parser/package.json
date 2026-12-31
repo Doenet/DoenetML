@@ -2,7 +2,7 @@
     "name": "@doenet/parser",
     "type": "module",
     "description": "Parse DoenetML",
-    "version": "*",
+    "version": "0.0.0",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
     "private": true,
@@ -25,6 +25,14 @@
         "./list-separation": {
             "import": "./dist/list-separation.js",
             "types": "./dist/list-separation.d.ts"
+        },
+        "./typed-list-tags": {
+            "import": "./dist/typed-list-tags.js",
+            "types": "./dist/typed-list-tag-names.d.ts"
+        },
+        "./attribute-name-case": {
+            "import": "./dist/attribute-name-case.js",
+            "types": "./dist/attribute-name-case.d.ts"
         },
         "./*": {
             "import": "./dist/*.js"

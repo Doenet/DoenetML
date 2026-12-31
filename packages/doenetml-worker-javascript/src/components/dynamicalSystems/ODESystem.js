@@ -215,7 +215,7 @@ export default class ODESystem extends InlineComponent {
                     // whether the variables are written in the DoenetML, so
                     // one that is the independent variable is a warning, or
                     // come from values that can change, so it is an info
-                    // (DIAG-2)
+                    // (DIAGNOSTICS-2.2)
                     variablesDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["variables", "independentVariable"],
@@ -286,7 +286,7 @@ export default class ODESystem extends InlineComponent {
                 addAttributeComponentsShadowingStateVariables:
                     returnNumberDisplayAttributeComponentShadowing(),
             },
-            entryPrefixes: ["rhs", "righthandside"],
+            entryPrefixes: ["rhs", "rightHandSide"],
             returnArraySizeDependencies: () => ({
                 numDimensions: {
                     dependencyType: "stateVariable",
@@ -334,13 +334,13 @@ export default class ODESystem extends InlineComponent {
             description:
                 "The right-hand-side expression of the first ODE in the system.",
         };
-        stateVariableDefinitions.righthandside = {
+        stateVariableDefinitions.rightHandSide = {
             isAlias: true,
             targetVariableName: "rhs1",
             description:
                 "The right-hand-side expression of the first ODE in the system.",
         };
-        stateVariableDefinitions.righthandsides = {
+        stateVariableDefinitions.rightHandSides = {
             isAlias: true,
             targetVariableName: "rhss",
             description:
@@ -630,7 +630,7 @@ export default class ODESystem extends InlineComponent {
                 // whether the variables and the right-hand sides are written
                 // in the DoenetML, so ones that give no function are a
                 // warning, or come from values that can change, so they are
-                // an info (DIAG-2)
+                // an info (DIAGNOSTICS-2.2)
                 variablesDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["variables", "independentVariable"],

@@ -242,14 +242,13 @@ describe("compact palette expansion", () => {
     });
 });
 
-describe("style 1's neutral text color overrides palette data", () => {
+describe("a palette's style 1 text color is its own", () => {
     // `paletteColorDistinctness.test.ts` checks that every *registered*
-    // palette ends up with neutral style-1 text, but no built-in palette
-    // authors those keys, so that check cannot tell "force" apart from
-    // "fill in when missing". A palette that paints style 1's text is
-    // exactly the case the rule exists to defuse — content with no
-    // `styleNumber` lands on style 1, so the authored color would recolor
-    // every unstyled `<text>` and `<m>` in the document.
+    // palette gives style 1 its high-contrast color for text, but no built-in
+    // palette authors those keys, so that check cannot tell "keep" apart from
+    // "fill in when missing". Style 1's text is its own color, as every
+    // style's is (#2695): unstyled text is style 0, the page's text, so an
+    // authored style 1 text color recolors no unstyled `<text>` or `<m>`.
     const paintedTextPalette: StylePalette = {
         name: "testPaintedText",
         description: "Palette that paints style 1's text, for expansion tests.",
@@ -270,20 +269,19 @@ describe("style 1's neutral text color overrides palette data", () => {
         },
     };
 
-    it("replaces authored style-1 text colors and re-derives their words", () => {
+    it("keeps authored style-1 text colors and their words", () => {
         const expanded = expandStylePalette(paintedTextPalette);
 
-        expect(getStyleValueString(expanded[1], "textColor")).toBe("black");
+        expect(getStyleValueString(expanded[1], "textColor")).toBe("#D4042D");
         expect(getStyleValueString(expanded[1], "textColorDarkMode")).toBe(
-            "white",
+            "#F1466A",
         );
-        // The authored words described the discarded colors, so they must be
-        // discarded too rather than left describing a color nothing uses.
+        // The authored words describe the colors kept.
         expect(getStyleValueString(expanded[1], "textColorWord")).toBe(
-            colorValueToWord("black"),
+            "crimson",
         );
         expect(getStyleValueString(expanded[1], "textColorWordDarkMode")).toBe(
-            colorValueToWord("white"),
+            "crimson",
         );
         // Style 1 keeps its own color on every other key.
         expect(getStyleValueString(expanded[1], "lineColor")).toBe("#D4042D");
@@ -400,9 +398,11 @@ describe("dark-mode high contrast follows dark-mode text", () => {
     });
 
     it("does not apply to style 1, whose text color is not the style's own", () => {
-        // `applyNeutralTextColor` has already replaced style 1's text color
-        // with the canvas text color, so pairing off it would paint style 1's
-        // high contrast white regardless of the style's actual color.
+        // This palette's style 1 states neither a text color nor a
+        // high-contrast color, so there is nothing to pair: pairing must not
+        // paint its high contrast white from some other source. (Before #2695
+        // style 1's text was forced to the page's text color, which pairing
+        // had to ignore; the case stays as a guard.)
         const expanded = expandStylePalette(pairedPalette);
         expect(
             getStyleValueString(expanded[1], "highContrastColorDarkMode"),

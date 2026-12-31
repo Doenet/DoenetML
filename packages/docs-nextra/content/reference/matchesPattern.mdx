@@ -99,7 +99,7 @@ ensure that the case where $x$ does not have a coefficient are allowed.
   $mi
 </matchesPattern>
 
-<p>Matched <m>u = $mp.patternMatch1</m></p>
+<p>Matched <m>u = $mp.patternMatches[1]</m></p>
 ```
 
 Naming `u` once and using it twice is what makes this work: a parameter that occurs more than once
@@ -116,7 +116,7 @@ A few things to know when using `parameters`:
   exactly.
 * A parameter must be a variable name — a plain symbol such as `u`, or a subscripted one such as
   `x_1` — the same names every other attribute that takes a list of variables accepts. Anything
-  else, such as a number or a compound expression, is ignored with a warning. A function name
+  else, such as a number or a compound expression, is left out, with an error. A function name
   counts, and is a useful case in its own right: `pattern="f(x) + f(y)" parameters="f"` matches
   `sin(x) + sin(y)` but not `sin(x) + cos(y)`.
 

@@ -2,7 +2,7 @@
     "name": "@doenet/doenetml-worker-rust",
     "type": "module",
     "description": "Repo for compiled WebWorker code for DoenetML",
-    "version": "*",
+    "version": "0.0.0",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
     "private": true,
@@ -31,8 +31,7 @@
         "build:rust": "wireit",
         "build:rust-wasm-test": "wireit",
         "build:js": "wireit",
-        "build": "wireit",
-        "bench": "cargo bench -p doenetml-core"
+        "build": "wireit"
     },
     "wireit": {
         "build": {
@@ -87,6 +86,7 @@
             "files": [
                 "lib-*/**/*.rs",
                 "lib-js-wasm-binding/**/*.ts",
+                "!lib-js-wasm-binding/pkg/**",
                 "**/*/Cargo.toml"
             ],
             "output": [
@@ -101,6 +101,7 @@
             "files": [
                 "lib-*/**/*.rs",
                 "lib-js-wasm-test/**/*.ts",
+                "!lib-js-wasm-test/pkg/**",
                 "**/*/Cargo.toml"
             ],
             "output": [

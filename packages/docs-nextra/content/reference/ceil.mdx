@@ -22,6 +22,11 @@ The $\text{ceiling}$ function returns the least integer greater than or equal to
 <m>\lceil 4.2 \rceil = <ceil>4.2</ceil></m>
 ```
 
+```yaml expect
+expect:
+    shows: '\lceil 4.2 \rceil = 5'
+```
+
 A `<ceil>{:dn}` component returns the result of the 
 ceiling function evaluated at the enclosed math.
 
@@ -32,6 +37,17 @@ ceiling function evaluated at the enclosed math.
 ```doenet-editor-horiz
 <p><mathInput name="n"><label>Compute the <m>\text{ceiling}</m> of</label></mathInput></p>
 <p><m>\lceil $n \rceil = <ceil>$n</ceil></m></p>
+```
+
+```yaml expect
+expect:
+    showsOf: [{ name: n, shows: "[]" }]
+steps:
+    - do: typeMath
+      name: n
+      value: "4.2"
+      expect:
+          shows: '[4.2] \lceil 4.2 \rceil = 5'
 ```
 
 A `<ceil>{:dn}` component returns the result of the 

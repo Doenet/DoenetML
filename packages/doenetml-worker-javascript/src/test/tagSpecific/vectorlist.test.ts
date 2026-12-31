@@ -40,9 +40,12 @@ describe("VectorList tag tests @group3", async () => {
         }
     }
 
-    it("vectorList and rounding, from strings", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "vectorList and rounding, from strings",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><vectorList name="ml1" displayDigits="4">(2345.1535268, 3.52343) (0.5, 0.00000000000052523) (0.000000000000000000006, 0)</vectorList></p>
     <p name="p2"><vectorList name="ml2" displayDigits="4" padZeros>(2345.1535268, 3.52343) (0.5, 0.00000000000052523) (0.000000000000000000006, 0)</vectorList></p>
     <p name="p3"><vectorList name="ml3" displayDecimals="3">(2345.1535268, 3.52343) (0.5, 0.00000000000052523) (0.000000000000000000006, 0)</vectorList></p>
@@ -70,75 +73,78 @@ describe("VectorList tag tests @group3", async () => {
     <section name="sec3" copy="$sec1" />
 
     `,
-        });
+            });
 
-        let vals = [
-            [2345.1535268, 3.52343],
-            [0.5, 0.00000000000052523],
-            [0.000000000000000000006, 0],
-        ];
-        let text1 = "(2345, 3.523), (0.5, 5.252 * 10⁻¹³), (0, 0)";
-        let text2 = "(2345, 3.523), (0.5000, 5.252 * 10⁻¹³), (0.000, 0.000)";
-        let text3 = "(2345.154, 3.523), (0.5, 0), (0, 0)";
-        let text4 = "(2345.154, 3.523), (0.500, 0.000), (0.000, 0.000)";
-        let text5 = "(2345.1535, 3.5234), (0.5, 5.25 * 10⁻¹³), (6 * 10⁻²¹, 0)";
-        let text6 =
-            "(2345.1535, 3.5234), (0.5000, 5.25 * 10⁻¹³), (6.00 * 10⁻²¹, 0.0000)";
+            let vals = [
+                [2345.1535268, 3.52343],
+                [0.5, 0.00000000000052523],
+                [0.000000000000000000006, 0],
+            ];
+            let text1 = "(2345, 3.523), (0.5, 5.252 * 10⁻¹³), (0, 0)";
+            let text2 =
+                "(2345, 3.523), (0.5000, 5.252 * 10⁻¹³), (0.000, 0.000)";
+            let text3 = "(2345.154, 3.523), (0.5, 0), (0, 0)";
+            let text4 = "(2345.154, 3.523), (0.500, 0.000), (0.000, 0.000)";
+            let text5 =
+                "(2345.1535, 3.5234), (0.5, 5.25 * 10⁻¹³), (6 * 10⁻²¹, 0)";
+            let text6 =
+                "(2345.1535, 3.5234), (0.5000, 5.25 * 10⁻¹³), (6.00 * 10⁻²¹, 0.0000)";
 
-        for (const post of ["", "a", "b"]) {
-            const preOptions = post === "" ? [""] : ["", "sec2.", "sec3."];
-            for (const pre of preOptions) {
-                await test_vectorList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml1${post}`,
-                    maths: vals,
-                    pName: `${pre}p1${post}`,
-                    text: text1,
-                });
-                await test_vectorList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml2${post}`,
-                    maths: vals,
-                    pName: `${pre}p2${post}`,
-                    text: text2,
-                });
-                await test_vectorList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml3${post}`,
-                    maths: vals,
-                    pName: `${pre}p3${post}`,
-                    text: text3,
-                });
-                await test_vectorList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml4${post}`,
-                    maths: vals,
-                    pName: `${pre}p4${post}`,
-                    text: text4,
-                });
-                await test_vectorList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml5${post}`,
-                    maths: vals,
-                    pName: `${pre}p5${post}`,
-                    text: text5,
-                });
-                await test_vectorList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml6${post}`,
-                    maths: vals,
-                    pName: `${pre}p6${post}`,
-                    text: text6,
-                });
+            for (const post of ["", "a", "b"]) {
+                const preOptions = post === "" ? [""] : ["", "sec2.", "sec3."];
+                for (const pre of preOptions) {
+                    await test_vectorList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml1${post}`,
+                        maths: vals,
+                        pName: `${pre}p1${post}`,
+                        text: text1,
+                    });
+                    await test_vectorList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml2${post}`,
+                        maths: vals,
+                        pName: `${pre}p2${post}`,
+                        text: text2,
+                    });
+                    await test_vectorList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml3${post}`,
+                        maths: vals,
+                        pName: `${pre}p3${post}`,
+                        text: text3,
+                    });
+                    await test_vectorList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml4${post}`,
+                        maths: vals,
+                        pName: `${pre}p4${post}`,
+                        text: text4,
+                    });
+                    await test_vectorList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml5${post}`,
+                        maths: vals,
+                        pName: `${pre}p5${post}`,
+                        text: text5,
+                    });
+                    await test_vectorList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml6${post}`,
+                        maths: vals,
+                        pName: `${pre}p6${post}`,
+                        text: text6,
+                    });
+                }
             }
-        }
-    });
+        },
+    );
 
     it("compare unordered vector lists", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

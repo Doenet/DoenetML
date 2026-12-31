@@ -119,16 +119,25 @@ export function captureReports(): Cypress.Chainable<any[]> {
     });
 }
 
+/**
+ * A captured report's serialized core state: the JavaScript core's
+ * `coreState`, or the cells core's `state` (`stateReport` in
+ * `doenetml-core/src/cells/bridge`), whichever bundle the iframe runs.
+ */
+function serializedCoreState(report: any): string {
+    return String(report.state?.coreState ?? report.state?.state);
+}
+
 /** Whether any captured report carries `value` in its serialized core state. */
 export function reported(reports: any[], value: string): boolean {
-    return reports.some((r) => String(r.state?.coreState).includes(value));
+    return reports.some((r) => serializedCoreState(r).includes(value));
 }
 
 /** The most recent captured report carrying `value`, if any. */
 export function lastReportWith(reports: any[], value: string) {
     return [...reports]
         .reverse()
-        .find((r) => String(r.state?.coreState).includes(value));
+        .find((r) => serializedCoreState(r).includes(value));
 }
 
 /** The (same-origin srcdoc) iframe's body, once the viewer has rendered. */

@@ -2,7 +2,10 @@ import { defineConfig } from "cypress";
 import vitePreprocessor from "cypress-vite";
 import fs from "fs";
 import { version as iframeVersion } from "./package.json";
-import { serveDoenetmlWorkerPlugin } from "./serve-doenetml-worker-plugin";
+import {
+    serveDoenetmlWorkerPlugin,
+    servePrototypeStandalonePlugin,
+} from "./serve-doenetml-worker-plugin";
 
 export default defineConfig({
     // Match @doenet/test-cypress's policy: retry twice in CI (runMode), no
@@ -43,6 +46,9 @@ export default defineConfig({
                     // `<origin>/doenetml-worker/index.js`. Serve the built
                     // worker there.
                     serveDoenetmlWorkerPlugin(),
+                    // The prototype viewer's standalone bundle, on the cells
+                    // core, at /prototype-standalone/.
+                    servePrototypeStandalonePlugin(),
                     {
                         // The @doenet/standalone bundle (~32 MB JS, plus a
                         // multi-MB CSS file) is imported as `?raw` and wrapped
@@ -50,7 +56,7 @@ export default defineConfig({
                         // literal, the JS bundle exceeds esbuild's parser
                         // limit for string-literal source files. Decode at
                         // runtime instead — the same workaround used in
-                        // ../doenetml/cypress.config.ts for its LSP/worker
+                        // ../doenetml-legacy/cypress.config.ts for its LSP/worker
                         // bundles.
                         name: "raw-large-bundle",
                         enforce: "pre" as const,

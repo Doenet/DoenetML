@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
  * `file:../math`, which is what makes a bare `import me from
  * "math-expressions"` resolve to `@doenet/math` — the seam that inlines the
  * WASM core. Writing the registry range into that manifest instead would make
- * npm install the published package *inside* `packages/doenetml`, shadowing
+ * npm install the published package *inside* `packages/doenetml-legacy`, shadowing
  * the seam there while every sibling still resolved it, so this package would
  * type-check and test against a different module than it ships. The declared
  * range therefore stays local and the published one is named here, where it is
@@ -119,6 +119,25 @@ export function createPackageJsonTransformer({
                 }
                 return filePath;
             });
+        }
+        // `bin` names files by the same `./dist` paths, and npm links the
+        // command to whatever it says, so it is rewritten the same way.
+        if (typeof pkg.bin === "string") {
+            pkg.bin = getPathRelativeToPackageJson(
+                pkg.bin,
+                outputPackageJsonPath,
+                pkgRootDir,
+            );
+        } else if (pkg.bin && typeof pkg.bin === "object") {
+            for (const [command, binPath] of Object.entries(
+                pkg.bin as Record<string, string>,
+            )) {
+                pkg.bin[command] = getPathRelativeToPackageJson(
+                    binPath,
+                    outputPackageJsonPath,
+                    pkgRootDir,
+                );
+            }
         }
         for (const exp of Object.values(pkg.exports ?? {}) as Record<
             string,

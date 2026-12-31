@@ -64,7 +64,7 @@ export default class EigenDecomposition extends BaseComponent {
                 },
                 // whether the matrix is written in the DoenetML, so one whose
                 // eigenvalues can't be found is a warning, or comes from
-                // values that can change, so it is an info (DIAG-2)
+                // values that can change, so it is an info (DIAGNOSTICS-2.2)
                 matrixDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     childGroups: ["maths"],

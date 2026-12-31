@@ -56,13 +56,9 @@ line-equation-invalid-format = { $variable1 } hám { $variable2 } ózgeriwshiler
 
 ray-overprescribed-through = Nur through, endpoint hám direction arqalı berilgen. Kórsetilgen through itibarǵa alınbaydı.
 
-ray-dimension-mismatch = nurda numDimensions sáykes kelmeydi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor head, tail hám displacement arqalı berilgen. Kórsetilgen head itibarǵa alınbaydı.
-
-vector-dimension-mismatch = vektorda numDimensions sáykes kelmeydi.
 
 ## Attracting and constraining
 
@@ -502,6 +498,10 @@ composite-circular-dependency =
 reference-no-referent = Siltemege obekt tabılmadı: `{ $reference }`
 
 reference-multiple-referents = Siltemege bir neshe obekt tabıldı: `{ $reference }`
+
+reference-names-nothing = Siltemege obekt tabılmadı: `{ $reference }`
+
+reference-names-several = Siltemege bir neshe obekt tabıldı: `{ $reference }`
 
 ## Children that do not match
 

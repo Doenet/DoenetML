@@ -1,0 +1,14 @@
+{
+    "reference/tally.mdx#7ab8f6d758": {
+        "ref": "#4180",
+        "reason": "no info that values matched none of the declared categories",
+        "fails": [
+            "after the load: no info at \"<tally categories=\\\"1 2\\\">$scores</tally>\""
+        ]
+    },
+    "reference/tally.mdx#ca714701f7": {
+        "ref": "#4180",
+        "reason": "a tally with no categories keeps its operands' count, so the chart of it draws 3 counts and 3 blanks",
+        "fails": ["after the load: shows"]
+    }
+}

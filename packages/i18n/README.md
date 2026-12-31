@@ -8,7 +8,7 @@ This package is **never published**. Its `vite.config.ts` has no
 `.github/workflows/publish.yml`, so its source rides out inside
 `@doenet/doenetml` (and from there `@doenet/standalone` and
 `@doenet/doenetml-iframe`). Never list it in a changeset — see
-[`.github/skills/changesets/SKILL.md`](../../.github/skills/changesets/SKILL.md).
+[`.claude/skills/changesets/SKILL.md`](../../.claude/skills/changesets/SKILL.md).
 
 ## The two locales
 
@@ -4361,7 +4361,7 @@ any BCP-47 tag, and an unlisted one draws no diagnostic.
 
 A locale that is not inlined still has to reach the browser. `load.ts` does
 that, and the viewer calls it for you: `useLocaleCatalogs` (in
-`@doenet/doenetml`'s `utils/i18n.tsx`) loads the catalogs for whatever tags are
+`@doenet/doenetml-editor`'s `utils/i18n.tsx`) loads the catalogs for whatever tags are
 in play and merges them *under* the host's `localeResources`, so a deployment
 correcting a shipped translation still wins. Adding `locales/pt/` and running
 `npm run codegen` is therefore the whole job — no list of languages to register
@@ -4430,7 +4430,9 @@ with a source build of this package can hit it — counted per emitted script,
 since a script is what shares a module registry: a package that emits both a
 bundle and a worker holds a copy in each quite correctly, while the code-split
 standalone bundle is judged over its entry and `chunks/` together, because
-those load into one registry.
+those load into one registry. The chunks of `test-viewer` and `test-cypress`,
+which draw the legacy viewer and the prototype, may hold two, one per viewer:
+they install no loaders.
 
 Two lists have to agree for any of this to hold, and `lint:i18n` checks that
 they do: the locales excluded from the glob in `load.ts` are exactly
@@ -4522,7 +4524,7 @@ Resolution order is the negotiated chain → the bundled English catalogs → th
 ### In the viewer
 
 React chrome does not call `createTranslator` directly. `@doenet/doenetml`
-mounts a provider (`src/utils/i18n.tsx`) over `createChromeTranslator`, and
+mounts a provider (`I18nProvider`, from `packages/doenetml-editor/src/utils/i18n.tsx`) over `createChromeTranslator`, and
 renderers read it with `useT()`:
 
 ```tsx
@@ -5160,6 +5162,12 @@ the conflict is resolved by hand. Give the later branch the next free number in
 lint passes once the two agree again. Never resolve it by editing a code that
 is already on `main`.
 
+The cells core's own codes (`cells-…`, words rather than a number) are in
+`CELLS_DIAGNOSTIC_CODES`, beside the numbered ones. They are not in the lock
+until a release has that core, so until then one may still be renamed or merged
+into another. A code without an entry shows the core's English in every
+language; `test/cellsDiagnosticCodes.test.ts` lists those.
+
 The registry is also what makes these messages visible to the lint. They are
 reached by code rather than by a literal `t("key")`, which the call-site scan
 cannot see, so `lint:i18n` reads the registry as a call site of its own. A
@@ -5474,7 +5482,7 @@ A pin on a *block* needs a width with it: an element as wide as its container
 aligns its left-to-right contents to the container's left edge, stranding the
 widget at the far side of the page from the prose it belongs to.
 `ltrIslandProps()` in
-`packages/doenetml/src/Viewer/renderers/utils/direction.ts` carries the pair, so
+`packages/doenetml-legacy/src/Viewer/renderers/utils/direction.ts` carries the pair, so
 the sizing half cannot be left off by accident. It shrink-wraps by default and
 takes a width for a widget the author can size — the slider passes its own,
 because a percentage inside a shrink-wrapped box would measure against the box

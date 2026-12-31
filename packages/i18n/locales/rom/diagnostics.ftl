@@ -95,13 +95,9 @@ line-equation-invalid-format = Bičačo formato vaš e ekvacia la liniaki ande l
 
 ray-overprescribed-through = E raza si dinadi le through, endpoint thaj direction.  O dino through či lel pes ande gindo.
 
-ray-dimension-mismatch = numDimensions či malavel pes ande raza.
-
 ## `<vector>`
 
 vector-overprescribed-head = O vektoro si dinado le head, tail thaj displacement.  O dino head či lel pes ande gindo.
-
-vector-dimension-mismatch = numDimensions či malavel pes ando vektoro.
 
 ## Attracting and constraining
 
@@ -530,6 +526,10 @@ composite-circular-dependency =
 reference-no-referent = Nisavo referento či arakhadilo vaš e referensa: `{ $reference }`
 
 reference-multiple-referents = But referentura arakhadile vaš e referensa: `{ $reference }`
+
+reference-names-nothing = Nisavo referento či arakhadilo vaš e referensa: `{ $reference }`
+
+reference-names-several = But referentura arakhadile vaš e referensa: `{ $reference }`
 
 ## Children that do not match
 
