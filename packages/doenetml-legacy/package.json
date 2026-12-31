@@ -30,7 +30,14 @@
         "preview": "vite preview",
         "test": "vitest",
         "test-cypress": "cypress open --component",
-        "test-cypress-all": "cypress run --component -b 'chrome' --config video=false --headless"
+        "test-cypress-all": "cypress run --component -b 'chrome' --config video=false --headless",
+        "test:group1": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='@group1',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:group2": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='@group2',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:group3": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='@group3',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:group4": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='@group4',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:group5": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='@group5',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:mistagged": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='-@group1+-@group2+-@group3+-@group4+-@group5',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:prefigure-live-accessibility": "cypress open --e2e --env RUN_LIVE_PREFIGURE_ACCESSIBILITY=1 --config specPattern=test/cypress/e2e/prefigure/prefigureLiveAccessibility.cy.js"
     },
     "wireit": {
         "build:dev": {

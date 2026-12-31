@@ -1,7 +1,6 @@
 /**
  * `DocViewer/docViewerAttributes.cy.js` ported to the prototype viewer on
- * the cells core (#2934): each load is sent to the prototype
- * (`usePrototype`).
+ * the cells core (#2934): each load is drawn by the new viewer (`/`).
  *
  * The original reads the variant index and whether the core started from
  * `returnAllStateVariables1`. Here the variant is read from what is drawn
@@ -50,7 +49,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="t">Hello</text>
     <selectFromSequence from="1" to="7" />
@@ -88,7 +86,6 @@ describe(
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `
         <selectFromSequence from="1" to="1000" name="n" />
       `,
@@ -109,7 +106,6 @@ describe(
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `<text name="a">a</text>`,
                         },
                         "*",
@@ -132,7 +128,6 @@ describe(
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `
         <selectFromSequence from="1" to="1000" name="n" />
       `,
@@ -158,7 +153,6 @@ describe(
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `<text name="a">a</text>`,
                         },
                         "*",

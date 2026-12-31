@@ -1,6 +1,6 @@
 /**
  * `prefigure/prefigureDebounce.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  *
  * The prototype draws a graph with `renderer="prefigure"`, and a chart,
  * through PreFigure (`doenet/prefigure.tsx`, #2925), its diagram XML made
@@ -34,7 +34,7 @@ describe(
         it("sends initial PreFigure build request immediately", () => {
             requestTracker = installPrefigureBuildIntercept();
             holdDebouncedBuilds();
-            postDebounceTestDoenetML({ usePrototype: true });
+            postDebounceTestDoenetML();
 
             waitForBuildRequestCount(requestTracker, 1);
 
@@ -46,7 +46,7 @@ describe(
 
         it("coalesces rapid point updates into one additional build", () => {
             requestTracker = installPrefigureBuildIntercept();
-            postDebounceTestDoenetML({ usePrototype: true });
+            postDebounceTestDoenetML();
 
             waitForBuildRequestCount(requestTracker, 1);
             waitPastDebounceWindow();
@@ -86,7 +86,7 @@ describe(
                 };
             });
 
-            postDebounceTestDoenetML({ usePrototype: true });
+            postDebounceTestDoenetML();
 
             waitForBuildRequestCount(requestTracker, 1);
 
@@ -107,14 +107,12 @@ describe(
 
             loadDebounceTestDocument({
                 marker: "first",
-                extra: { usePrototype: true },
             });
             waitForBuildRequestCount(requestTracker, 1);
 
             loadDebounceTestDocument({
                 marker: "second",
                 withPrefigure: false,
-                extra: { usePrototype: true },
             });
             waitPastDebounceWindow();
             expectBuildRequestCount(requestTracker, 1);
@@ -122,7 +120,6 @@ describe(
             holdDebouncedBuilds();
             loadDebounceTestDocument({
                 marker: "third",
-                extra: { usePrototype: true },
             });
             waitForBuildRequestCount(requestTracker, 2);
         });

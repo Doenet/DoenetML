@@ -2,8 +2,7 @@
  * Mounting the prototype's `DoenetEditor` for the ports of
  * `packages/doenetml-legacy/test/cypress/component/DoenetEditor.*.cy.tsx`.
  *
- * The test app mounts the legacy editor with the prototype's viewer when a
- * message carries `usePrototype` (CypressTest.tsx, `PrototypeEditor`). The
+ * The test app mounts the editor around the new viewer (CypressTest.tsx). The
  * chrome is the legacy editor's, so a component spec's selectors apply as
  * they are. `doenetML`, `uiLocale` and `documentLocale` are posted as the
  * test app's own keys; every other key of `props` is one of the editor's
@@ -19,7 +18,6 @@ export function mountPrototypeEditor(props) {
     cy.window().then((win) => {
         win.postMessage(
             {
-                usePrototype: true,
                 editorProps,
                 doenetML,
                 ...(uiLocale === undefined ? {} : { uiLocale }),

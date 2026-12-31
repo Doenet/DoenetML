@@ -24,7 +24,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly" controlsPosition="left" width="640px">

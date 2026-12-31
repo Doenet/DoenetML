@@ -4,7 +4,7 @@ import fs from "fs";
 import { version as iframeVersion } from "./package.json";
 import {
     serveDoenetmlWorkerPlugin,
-    servePrototypeStandalonePlugin,
+    serveStandalonePlugin,
 } from "./serve-doenetml-worker-plugin";
 
 export default defineConfig({
@@ -46,9 +46,9 @@ export default defineConfig({
                     // `<origin>/doenetml-worker/index.js`. Serve the built
                     // worker there.
                     serveDoenetmlWorkerPlugin(),
-                    // The prototype viewer's standalone bundle, on the cells
-                    // core, at /prototype-standalone/.
-                    servePrototypeStandalonePlugin(),
+                    // The standalone bundle as a host serves it, at
+                    // /standalone/, for the spec that loads it from a URL.
+                    serveStandalonePlugin(),
                     {
                         // The @doenet/standalone bundle (~32 MB JS, plus a
                         // multi-MB CSS file) is imported as `?raw` and wrapped

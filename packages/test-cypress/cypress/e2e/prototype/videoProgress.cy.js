@@ -1,6 +1,6 @@
 /**
  * `answerValidation/videoProgress.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 import { knownFailure } from "./prototype";
 describe("Prototype Video progress tests", { tags: ["@group3"] }, function () {
@@ -18,7 +18,6 @@ describe("Prototype Video progress tests", { tags: ["@group3"] }, function () {
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `
     <video name="v" width="560 px" youtube="tJ4ypc5L6uU" />
 

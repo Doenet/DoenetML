@@ -1,7 +1,7 @@
 /**
  * `packages/doenetml-legacy/test/cypress/component/DoenetEditor.initialOpenTab.cy.tsx`
  * ported to the prototype's `DoenetEditor` (#2934): the legacy editor with
- * the prototype's viewer, mounted by the test app (`usePrototype`), its
+ * the prototype's viewer, mounted by the test app, its
  * props posted as `editorProps`. `console.warn` is stubbed on the app's
  * window, the one the editor warns in.
  */

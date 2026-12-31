@@ -29,7 +29,7 @@
         "test:group4": "cypress run -b 'chrome' --config video=false --headless --expose grepTags='@group4',grepFilterSpecs=true,grepOmitFiltered=true",
         "test:group5": "cypress run -b 'chrome' --config video=false --headless --expose grepTags='@group5',grepFilterSpecs=true,grepOmitFiltered=true",
         "test:mistagged": "cypress run -b 'chrome' --config video=false --headless --expose grepTags='-@group1+-@group2+-@group3+-@group4+-@group5',grepFilterSpecs=true,grepOmitFiltered=true",
-        "test:prefigure-live-accessibility": "cypress open --env RUN_LIVE_PREFIGURE_ACCESSIBILITY=1 --config specPattern=cypress/e2e/prefigure/prefigureLiveAccessibility.cy.js",
+        "test:prefigure-live-accessibility": "cypress open --env RUN_LIVE_PREFIGURE_ACCESSIBILITY=1 --config specPattern=cypress/e2e/prototype/prefigureLiveAccessibility.cy.js",
         "parity:test": "node --test parity/compare.test.mjs parity/extract.test.mjs parity/report.test.mjs"
     },
     "wireit": {
@@ -37,13 +37,14 @@
             "command": "vite build",
             "files": [
                 "index.html",
-                "prototype-inline-worker.html",
+                "legacy.html",
+                "inline-worker.html",
                 "public/**/*",
                 "src/**/*.ts",
                 "src/**/*.tsx",
-                "src/**/*.jsx",
                 "tsconfig.json",
-                "vite.config.ts"
+                "vite.config.ts",
+                "../../scripts/worker-files.ts"
             ],
             "output": [
                 "dist/**"
@@ -54,8 +55,8 @@
                 "../prefigure:build",
                 "../ui-components:build",
                 "../standalone:build",
-                "../doenetml:build:standalone",
-                "../math:build"
+                "../math:build",
+                "../doenetml-worker:build"
             ]
         }
     },
@@ -65,6 +66,7 @@
     },
     "dependencies": {
         "@doenet/doenetml": "*",
+        "@doenet/doenetml-legacy": "*",
         "@doenet/i18n": "*",
         "@doenet/utils": "^*",
         "math-expressions": "file:../math",

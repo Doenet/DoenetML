@@ -719,7 +719,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <choiceInput name="outerRadioCi">
       <choice>
@@ -761,7 +760,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><text>a</text></p>
     <p><text>a</text></p>
@@ -811,7 +809,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><text>a</text></p>
     <p><text>a</text></p>
@@ -879,7 +876,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><text>a</text></p>
     <p><text>a</text></p>
@@ -957,7 +953,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><text>a</text></p>
     <p><text>a</text></p>
@@ -1063,7 +1058,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><text>a</text></p>
     <p><text>a</text></p>
@@ -1140,7 +1134,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <choiceInput name="ci">
       <label>pick one</label>

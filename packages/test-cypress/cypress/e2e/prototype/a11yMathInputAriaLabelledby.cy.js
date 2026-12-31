@@ -38,7 +38,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <p name="p1">
             <mathInput name="mi1" prefill="x^2">
@@ -100,7 +99,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p name="p2a"><label for="$mi2">External label for math:</label></p>
     <p name="p2b"><mathInput name="mi2" prefill="y^3" /></p>
@@ -147,7 +145,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <p name="p3">
             <mathInput name="mi3" prefill="a+b">
@@ -214,7 +211,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <p name="p4a"><mathInput name="a1"><label>Internal label:</label></mathInput></p>
         <p name="p4b"><label for="$a2">External label:</label></p>
@@ -244,7 +240,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <p><booleanInput name="showLabel"><label>Show label</label></booleanInput></p>
         <conditionalContent condition="$showLabel">

@@ -51,7 +51,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <setup>
     <cell extend="$spreadsheet1.cellA1" name="A1" />
@@ -508,7 +507,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="a">a</text>
  
@@ -613,7 +611,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="a">a</text>
 
@@ -716,7 +713,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="a">a</text>
 
@@ -819,7 +815,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="a">a</text>
 
@@ -930,7 +925,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="a">a</text>
 
@@ -1014,7 +1008,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="a">a</text>
 
@@ -1097,7 +1090,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="a">a</text>
 
@@ -1180,7 +1172,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="a">a</text>
 
@@ -1259,7 +1250,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <spreadsheet minNumRows="3" minNumColumns="3" name="spreadsheet1">
@@ -1351,7 +1341,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <spreadsheet minNumRows="3" minNumColumns="3" name="spreadsheet1">
@@ -1439,7 +1428,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <spreadsheet minNumRows="3" minNumColumns="3" name="spreadsheet1"
@@ -1501,7 +1489,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <booleanInput name="bi" />
@@ -1547,7 +1534,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <spreadsheet minNumRows="2" minNumColumns="2" name="spreadsheet1" fixed>
@@ -1587,7 +1573,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <spreadsheet minNumRows="3" minNumColumns="3" name="spreadsheet1">
@@ -1635,7 +1620,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <spreadsheet name="spreadsheet1" width="240px" height="120px"
@@ -1730,7 +1714,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <booleanInput name="bi" />
@@ -1770,7 +1753,6 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <spreadsheet name="viaCol" columnHeaders="false" rowHeaders="false" width="400px" minNumColumns="2">

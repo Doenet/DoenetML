@@ -6,11 +6,44 @@ import type { Plugin } from "vite";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 const MIME: Record<string, string> = {
+    ".css": "text/css",
     ".js": "text/javascript",
     ".mjs": "text/javascript",
     ".map": "application/json",
     ".wasm": "application/wasm",
 };
+
+/** Serve `root`'s files at `at` on the dev server, with those in `names`
+ * under another name. */
+function serveDirectory(
+    at: string,
+    root: string,
+    names: Record<string, string> = {},
+): Plugin {
+    return {
+        name: `serve${at.replace(/\//g, "-")}`,
+        configureServer(server) {
+            server.middlewares.use(at, (req, res, next) => {
+                const rel = (req.url ?? "")
+                    .replace(/[?#].*$/, "")
+                    .replace(/^\/+/, "");
+                const file = path.join(root, names[rel] ?? rel);
+                if (
+                    !file.startsWith(root + path.sep) ||
+                    !fs.existsSync(file) ||
+                    fs.statSync(file).isDirectory()
+                ) {
+                    return next();
+                }
+                res.setHeader(
+                    "content-type",
+                    MIME[path.extname(file)] ?? "application/octet-stream",
+                );
+                fs.createReadStream(file).pipe(res);
+            });
+        },
+    };
+}
 
 /**
  * Dev-server plugin that serves the externalized core worker at
@@ -29,31 +62,21 @@ const MIME: Record<string, string> = {
  * served next to the bundle and resolved relative to the bundle URL.
  */
 export function serveDoenetmlWorkerPlugin(): Plugin {
-    const cellsDist = path.resolve(HERE, "../doenetml-worker/dist-cells");
-    return {
-        name: "serve-doenetml-worker",
-        configureServer(server) {
-            server.middlewares.use("/doenetml-worker", (req, res, next) => {
-                const rel = (req.url ?? "")
-                    .replace(/[?#].*$/, "")
-                    .replace(/^\/+/, "");
-                const file = path.join(
-                    cellsDist,
-                    rel === "" || rel === "index.js" ? "cells-worker.js" : rel,
-                );
-                if (
-                    !file.startsWith(cellsDist + path.sep) ||
-                    !fs.existsSync(file) ||
-                    fs.statSync(file).isDirectory()
-                ) {
-                    return next();
-                }
-                res.setHeader(
-                    "content-type",
-                    MIME[path.extname(file)] ?? "application/octet-stream",
-                );
-                fs.createReadStream(file).pipe(res);
-            });
-        },
-    };
+    return serveDirectory(
+        "/doenetml-worker",
+        path.resolve(HERE, "../doenetml-worker/dist-cells"),
+        { "index.js": "cells-worker.js" },
+    );
+}
+
+/**
+ * Dev-server plugin that serves `@doenet/standalone`'s `dist/` at
+ * `/standalone/*`, as a host does: the code-split bundle, with its chunks and
+ * its worker beside it.
+ */
+export function serveStandalonePlugin(): Plugin {
+    return serveDirectory(
+        "/standalone",
+        path.resolve(HERE, "../standalone/dist"),
+    );
 }

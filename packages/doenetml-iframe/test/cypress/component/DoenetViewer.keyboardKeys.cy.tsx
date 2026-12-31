@@ -14,10 +14,10 @@ import {
  * The page's keyboard tray holds its keys, and the MathJax that typesets
  * them, for the iframe's viewer (`holdKeysForIframe`, the keys protocol):
  *
- * - a bundle that doesn't speak the protocol (`@doenet/standalone`, the
- *   old viewer) has them drawn as soon as it has loaded, before its document
- *   renders, without the tray being opened;
- * - the prototype's bundle, which does, has them drawn once its document has
+ * - a bundle that doesn't speak the protocol (version 0.7 of
+ *   `@doenet/standalone`) has them drawn as soon as it has loaded, before its
+ *   document renders, without the tray being opened;
+ * - this version's, which does, has them drawn once its document has
  *   a math input, and otherwise only when the reader opens the tray; the
  *   page then loads no MathJax until that opening, and the tray slides in
  *   with its keys typeset, never as raw TeX.
@@ -28,10 +28,25 @@ import {
  * The tests share the page, so the one that reads the page's MathJax as not
  * loaded runs first.
  */
-const prototypeBundle = () => ({
-    standaloneUrl: `${window.location.origin}/prototype-standalone/doenet-standalone.js`,
-    cssUrl: `${window.location.origin}/prototype-standalone/style.css`,
-});
+const thisBundle = {
+    standaloneUrl: STANDALONE_BLOB_URL,
+    cssUrl: STANDALONE_CSS_BLOB_URL,
+};
+
+/** This version's bundle without the global that says it speaks the protocol,
+ * as version 0.7's has none. */
+const bundleWithoutProtocol = {
+    standaloneUrl: URL.createObjectURL(
+        new Blob(
+            [
+                `import ${JSON.stringify(STANDALONE_BLOB_URL)};\n`,
+                "delete window.doenetKeyboardKeys;\n",
+            ],
+            { type: "application/javascript" },
+        ),
+    ),
+    cssUrl: STANDALONE_CSS_BLOB_URL,
+};
 
 /** The text of the body of the viewer's iframe. */
 function frameBody() {
@@ -57,11 +72,11 @@ function SilentIframe() {
 }
 
 describe("The page's keyboard tray and the iframe's keys protocol", () => {
-    it("on the prototype's bundle without a math input, the keys wait for the opening", () => {
+    it("without a math input, the keys wait for the opening", () => {
         cy.mount(
             <DoenetViewer
                 doenetML={`<p>No math input here: <number>2+3</number>.</p>`}
-                {...prototypeBundle()}
+                {...thisBundle}
             />,
         );
         frameBody().should("contain.text", "No math input here: 5.");
@@ -130,12 +145,11 @@ describe("The page's keyboard tray and the iframe's keys protocol", () => {
         cy.get("#virtual-keyboard-tray").should("not.have.class", "open");
     });
 
-    it("on the old viewer's bundle, the keys are drawn without an opening", () => {
+    it("on a bundle that doesn't speak the protocol, the keys are drawn without an opening", () => {
         cy.mount(
             <DoenetViewer
                 doenetML={`<p>No math input here: <number>2+3</number>.</p>`}
-                standaloneUrl={STANDALONE_BLOB_URL}
-                cssUrl={STANDALONE_CSS_BLOB_URL}
+                {...bundleWithoutProtocol}
             />,
         );
         frameBody().should("contain.text", "No math input here: 5.");
@@ -145,11 +159,11 @@ describe("The page's keyboard tray and the iframe's keys protocol", () => {
         cy.get("#virtual-keyboard-tray").should("not.have.class", "open");
     });
 
-    it("on the prototype's bundle with a math input, the keys are drawn as it loads", () => {
+    it("with a math input, the keys are drawn as it loads", () => {
         cy.mount(
             <DoenetViewer
                 doenetML={`<p>Type here: <mathInput name="mi" /></p>`}
-                {...prototypeBundle()}
+                {...thisBundle}
             />,
         );
         frameBody().find("#mi").should("exist");

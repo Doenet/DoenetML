@@ -12,11 +12,12 @@ const doenetML = `<p name="p1">Hello</p>
 <section name="s"><title>S</title><p name="p2">There</p></section>
 <m>x</m>`;
 
-/** Load `doenetML` in either viewer, wait `seconds`, hide the page, and
+/** Load `doenetML` in the viewer of `page`, wait `seconds`, hide the page, and
  * give the `isVisible` events it sent, each `[componentType, seconds]` of
  * the components it names, by their html ids. */
-function isVisibleEvents(usePrototype, seconds) {
+function isVisibleEvents(page, seconds) {
     const events = [];
+    cy.visit(page);
     cy.get("#testRunner_toggleControls").click();
     // The test app keeps its settings in localStorage: on the second
     // load, events are already allowed.
@@ -37,7 +38,7 @@ function isVisibleEvents(usePrototype, seconds) {
                 });
             }
         });
-        win.postMessage({ usePrototype, doenetML }, "*");
+        win.postMessage({ doenetML }, "*");
     });
     cy.get("#p2").should("contain.text", "There");
     cy.wait(seconds * 1000);
@@ -68,12 +69,11 @@ function byName(event) {
 describe("Prototype visibility events", { tags: ["@group3"] }, function () {
     beforeEach(() => {
         cy.clearIndexedDB();
-        cy.visit("/");
     });
 
     it("the page hidden sends the time the document, its paragraphs and its section were on screen, as the current core does", () => {
         let current;
-        isVisibleEvents(false, 3).then((events) => {
+        isVisibleEvents("/legacy.html", 3).then((events) => {
             current = events[0];
         });
         cy.then(() => {
@@ -89,8 +89,7 @@ describe("Prototype visibility events", { tags: ["@group3"] }, function () {
             ]);
         });
 
-        cy.visit("/");
-        isVisibleEvents(true, 3).then((events) => {
+        isVisibleEvents("/", 3).then((events) => {
             const [event] = events;
             expect(event.object).eql(current.object);
             const named = byName(event);
@@ -109,7 +108,7 @@ describe("Prototype visibility events", { tags: ["@group3"] }, function () {
     });
 
     it("a section on screen is measured, as the current core measures it", () => {
-        isVisibleEvents(true, 2).then((events) => {
+        isVisibleEvents("/", 2).then((events) => {
             expect(byName(events[0]).s).within(2, 4);
         });
     });

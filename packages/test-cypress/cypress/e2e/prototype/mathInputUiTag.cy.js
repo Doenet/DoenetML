@@ -751,7 +751,6 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -772,7 +771,6 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -1318,7 +1316,6 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.window().then((win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph name="g">
         <mathInput name="mi" anchor="(3,4)" prefill="x" />
@@ -1354,7 +1351,6 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <mathInput name="mi" prefillLatex="\\frac{}{} \\cdot a^{}" />
     `,

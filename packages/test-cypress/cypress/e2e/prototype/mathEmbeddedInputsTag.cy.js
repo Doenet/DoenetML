@@ -26,7 +26,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">x = <textInput name="ti" /> + 3</m></p>
     <p>Value: <text extend="$ti" name="echo" /></p>
@@ -48,7 +47,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">x = <textInput name="ti" /> + 3</m></p>
     `,
@@ -90,7 +88,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">x = <choiceInput inline name="ci">
       <choice>1</choice><choice>2</choice>
@@ -145,7 +142,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><mathInput name="coef" prefill="1" /></p>
     <p><m name="m">$coef x = <textInput name="ti" /> + 3</m></p>
@@ -187,7 +183,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">x = <mathInput name="mi" /> + 3</m></p>
     <p name="entered">$mi.latex</p>
@@ -246,7 +241,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">x = <mathInput name="mi" /> + 3</m></p>
     `,
@@ -320,7 +314,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">$mi.immediateValue = <mathInput name="mi" /></m></p>
     `,
@@ -349,7 +342,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">$mi = <mathInput name="mi" /></m></p>
     `,
@@ -378,7 +370,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">$ti = <textInput name="ti" /></m></p>
     `,
@@ -410,7 +401,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">$ci.selectedValue = <choiceInput inline name="ci">
       <choice>7</choice><choice>8</choice>
@@ -435,7 +425,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <md name="md">
       <mrow>f(x) \\amp = x^2</mrow>
@@ -481,7 +470,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <md name="md">
       <mrow>f(x) \\amp = x^2</mrow>
@@ -546,7 +534,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <md name="md">
       <mrow>f(x) \\amp = x^2</mrow>
@@ -599,7 +586,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <me name="me">
       \\int_{<mathInput name="lower" minWidth="20" />}^{<mathInput name="upper" minWidth="20" />}
@@ -658,7 +644,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">x = <textInput name="ti" /> + 3</m></p>
     `,
@@ -678,7 +663,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">x = <textInput name="ti">
       <label>the missing term</label>
@@ -709,7 +693,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">y = <textInput name="ti">
       <label>the <m>x^2</m> coefficient</label>
@@ -735,7 +718,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <md name="md">
       <mrow>f(x) &amp;= x^2</mrow>
@@ -785,7 +767,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">x = \\doenetInputSlot{1} + 3</m></p>
     `,
@@ -805,7 +786,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <md name="md">
       <mrow>f(x) \\amp = a + b + c + d + e + f + g + h</mrow>
@@ -849,7 +829,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><booleanInput name="h"><label>hide</label></booleanInput></p>
     <p><m name="m">x = <textInput name="ti" hide="$h" /> + 3</m></p>
@@ -878,7 +857,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><m name="m">\\sin(x)</m></p>
     `,

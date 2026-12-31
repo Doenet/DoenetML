@@ -6,7 +6,7 @@ import { cesc } from "@doenet/utils";
 
 function postDoenetML(doenetML, darkMode) {
     cy.window().then((win) => {
-        win.postMessage({ usePrototype: true, doenetML, darkMode }, "*");
+        win.postMessage({ doenetML, darkMode }, "*");
     });
 }
 

@@ -25,7 +25,6 @@ describe("Prototype UpdateValue Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <number name="m">1</number>
     <p><sampleRandomNumbers name="srn" numSamples="1" from="1" to="9" /></p>
@@ -84,7 +83,6 @@ describe("Prototype UpdateValue Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <graph name="g">
       <rectangle name="r" vertices="(0,0) (4,2)" filled />
@@ -129,7 +127,6 @@ describe("Prototype UpdateValue Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <graph name="g">
       <curve name="c"><function>x-1</function></curve>

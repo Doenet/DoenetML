@@ -4,7 +4,7 @@
  *
  * The harness in `CypressTest.tsx` renders the prototype `DoenetML` component
  * (instead of the `@doenet/doenetml` viewer) when a message carries
- * `usePrototype: true`. The prototype wraps its output in
+ * The prototype wraps its output in
  * `.doenet-document`, so the assertions below target that subtree.
  */
 

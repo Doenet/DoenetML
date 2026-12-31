@@ -413,7 +413,6 @@ async function scanOne(context, base, doc, opts) {
                 window.postMessage(
                     {
                         doenetML,
-                        usePrototype: true,
                         ...(initialState ? { initialState } : {}),
                     },
                     "*",

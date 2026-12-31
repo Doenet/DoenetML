@@ -74,18 +74,12 @@ export function visitWithPrefigureRuntimeNeverReady() {
  * Load a document with a PreFigure graph, or with `withPrefigure: false` the
  * same without it, and wait until it is on the page. The page shows the old
  * document until the new one is ready, so each load needs a `marker` of its own.
- * `#Px` shows where P is. `extra` is merged into the message:
- * `{ usePrototype: true }` loads the document into the prototype viewer.
+ * `#Px` shows where P is.
  */
-export function loadDebounceTestDocument({
-    marker,
-    withPrefigure = true,
-    extra = {},
-}) {
+export function loadDebounceTestDocument({ marker, withPrefigure = true }) {
     cy.window().then((win) => {
         win.postMessage(
             {
-                ...extra,
                 doenetML: `
 <text name="${marker}">${marker}</text>
 <graph name="g">
@@ -104,8 +98,8 @@ ${withPrefigure ? '<graph name="prefig" renderer="prefigure" extend="$g" />' : "
 }
 
 /** The same document for a test that loads only one. */
-export function postDebounceTestDoenetML(extra = {}) {
-    loadDebounceTestDocument({ marker: "ready", extra });
+export function postDebounceTestDoenetML() {
+    loadDebounceTestDocument({ marker: "ready" });
 }
 
 /**

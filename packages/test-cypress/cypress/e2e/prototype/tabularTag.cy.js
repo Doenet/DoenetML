@@ -55,7 +55,6 @@ describe("Prototype Tabular Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 ${ballotsTabular()}
 <tabular name="ordinary">
@@ -143,7 +142,6 @@ ${ballotsTabular()}
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 <tabular name="t" width="200px">
   <column width="20px" /><column width="20px" /><column width="20px" /><column />
@@ -175,7 +173,6 @@ ${ballotsTabular()}
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 <tabular name="t" width="300px">
   <row>${"<cell>x</cell>".repeat(20)}</row>
@@ -199,7 +196,6 @@ ${ballotsTabular()}
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 <tabular name="over" width="300px">${`<column width="15%" />`.repeat(10)}
   <row>${"<cell>x</cell>".repeat(10)}</row>

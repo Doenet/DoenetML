@@ -1,6 +1,6 @@
 /**
  * `DocViewer/clickToNavigate.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 describe(
     "Prototype Click-to-navigate Tests",
@@ -58,10 +58,7 @@ describe(
 
         it("cmd+clicking a rendered element reports its exact source range", () => {
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML: threeParagraphs },
-                    "*",
-                );
+                win.postMessage({ doenetML: threeParagraphs }, "*");
             });
 
             cy.get("#p2").should("have.text", "Second paragraph.");
@@ -71,10 +68,7 @@ describe(
 
         it("a plain click (no modifier) does not navigate", () => {
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML: threeParagraphs },
-                    "*",
-                );
+                win.postMessage({ doenetML: threeParagraphs }, "*");
             });
 
             cy.get("#p2").should("have.text", "Second paragraph.");
@@ -95,10 +89,7 @@ describe(
 
         it("cmd+clicking a different element reports a different, correct range", () => {
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML: threeParagraphs },
-                    "*",
-                );
+                win.postMessage({ doenetML: threeParagraphs }, "*");
             });
 
             cy.get("#p3").should("have.text", "Third paragraph.");
@@ -115,7 +106,7 @@ describe(
             const doenetML = paragraphs.join("\n");
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#p80").should("have.text", "Paragraph number 80.");
@@ -162,7 +153,7 @@ describe(
             ].join("\n");
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#p1").should("have.text", "A paragraph.");
@@ -222,7 +213,7 @@ describe(
             ].join("\n");
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#p1").should("have.text", "A paragraph.");
@@ -260,7 +251,7 @@ describe(
             ].join("\n");
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#p1").should("have.text", "A paragraph.");
@@ -293,7 +284,7 @@ describe(
             ].join("\n");
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#p1").should("have.text", "A paragraph.");
@@ -325,7 +316,7 @@ describe(
             ].join("\n");
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#p1").should("have.text", "A paragraph.");
@@ -362,7 +353,7 @@ describe(
             ].join("\n");
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#beta").should("have.text", "Beta content.");

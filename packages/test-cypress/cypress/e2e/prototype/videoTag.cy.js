@@ -6,7 +6,7 @@
  * SKIP_YOUTUBE_TESTS to leave them out); the fake-player cases don't.
  */
 import { widthsBySize } from "@doenet/utils";
-import { assertCenteredWhenDescriptionOpens } from "../tagSpecific/utils/mediaAlignment";
+import { assertCenteredWhenDescriptionOpens } from "../utils/mediaAlignment";
 
 import { knownFailure } from "./prototype";
 
@@ -33,7 +33,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <p>An introduction to Doenet.</p>
   <video name="video1" width="560 px" youtube="tJ4ypc5L6uU" />
@@ -59,7 +58,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <video name="video1" width="560 px" source="https://jsoncompare.org/LearningContainer/SampleFiles/Video/MP4/Sample-MP4-Video-File-for-Testing.mp4" />
   `,
@@ -179,7 +177,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `
   <choiceInput name="videoCode">
     <label>Video code:</label>
@@ -219,7 +216,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `
   <choiceInput name="videoCode">
     <label>Video code:</label>
@@ -270,7 +266,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `
   <p>An introduction to Doenet.</p>
   <video youtube="tJ4ypc5L6uU" name="v" />
@@ -389,7 +384,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `
   <p>An introduction to Doenet.</p>
   <video youtube="tJ4ypc5L6uU" name="v" />
@@ -678,7 +672,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <video youtube="tJ4ypc5L6uU" name="v" />
   <p>Time: <number extend="$v.time" name="time" /></p>
@@ -779,7 +772,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <video name="video" source="https://jsoncompare.org/LearningContainer/SampleFiles/Video/MP4/Sample-MP4-Video-File-for-Testing.mp4">
         <shortDescription>A video</shortDescription>
@@ -839,7 +831,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <video name="video" source="https://jsoncompare.org/LearningContainer/SampleFiles/Video/MP4/Sample-MP4-Video-File-for-Testing.mp4" width="300px" horizontalAlign="center">
         <shortDescription>A video</shortDescription>
@@ -866,7 +857,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <video name="video" displayMode="inline" source="https://jsoncompare.org/LearningContainer/SampleFiles/Video/MP4/Sample-MP4-Video-File-for-Testing.mp4">
         <shortDescription>A video</shortDescription>
@@ -916,7 +906,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <video name="video" source="https://jsoncompare.org/LearningContainer/SampleFiles/Video/MP4/Sample-MP4-Video-File-for-Testing.mp4">
         <shortDescription>A video</shortDescription>
@@ -944,7 +933,6 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <video name="video" displayMode="inline" source="https://jsoncompare.org/LearningContainer/SampleFiles/Video/MP4/Sample-MP4-Video-File-for-Testing.mp4">
         <shortDescription>A video</shortDescription>

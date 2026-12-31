@@ -78,7 +78,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
             <p>value: <number name="a">1</number></p>
 
@@ -154,7 +153,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
             <p>value: <number name="a">1</number></p>
 
@@ -213,7 +211,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
             <p>value: <text name="a">z</text></p>
 
@@ -314,7 +311,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
             <text>a</text>
 
@@ -370,7 +366,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 
                 <p>value: <number name="a">-600</number></p>
@@ -489,7 +484,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
             <p name="pa">value: $a</p> 
             <slider name="a" initialValue="89.8" from="1" to="100" step="0.1" />
@@ -651,7 +645,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
                 <p name="pa">value: $a</p> 
                 <slider name="a" initialValue="89.8" from="1" to="100" step="0.1" />
@@ -756,7 +749,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML,
                     },
                     "*",
@@ -782,7 +774,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML,
                     },
                     "*",
@@ -800,7 +791,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
                 <p>value: <number name="a">1</number></p>
 
@@ -922,7 +912,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
                     <p>value: <number name="a">1</number></p>
 
@@ -967,7 +956,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
                 <p name="p1">values: <group name="grp">
                     <number name="n1">1</number>
@@ -1371,7 +1359,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
                 <p>values: <group name="grp">
                     <number name="n1">1</number>
@@ -1658,7 +1645,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 
   <group name="grp">
@@ -1938,7 +1924,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 
   <p name="p1"><point name="A">(1, 2, 3)</point></p>
@@ -2158,7 +2143,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 
   <graph>
@@ -2385,7 +2369,6 @@ describe(
                 cy.window().then(async (win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `
   <number name="n">1</number>
   <p name="p">1</p>
@@ -2468,7 +2451,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <number name="t">1</number>
   <animateFromSequence name="timeAnimation" target="$t" from="1" to="100" 
@@ -2508,7 +2490,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 
   <p>value: <math name="a"><number>1</number></math></p>

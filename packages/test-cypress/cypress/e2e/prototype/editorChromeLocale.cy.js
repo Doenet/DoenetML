@@ -1,7 +1,7 @@
 /**
  * `packages/doenetml-legacy/test/cypress/component/DoenetEditor.chromeLocale.cy.tsx`
  * ported to the prototype's `DoenetEditor` (#2934): the legacy editor with
- * the prototype's viewer, mounted by the test app (`usePrototype`).
+ * the prototype's viewer, mounted by the test app.
  *
  * The editor chrome had no `useT()` in it at all, so a reader who asked for
  * Spanish got a Spanish document inside an English editor (#1580). The whole

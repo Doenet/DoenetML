@@ -1,13 +1,13 @@
 /**
  * `DocViewer/i18n.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 import { knownFailure } from "./prototype";
 import { plainTextIncluding, stripBidiIsolates } from "../utils/bidi";
 import {
     verifyListItemNumberGutterSide,
     verifyListItemNumbersAlign,
-} from "../tagSpecific/utils/listItemNumberAlignment";
+} from "../utils/listItemNumberAlignment";
 
 /** Any of the four Unicode bidi isolates Fluent wraps a placeable in. */
 const ISOLATE = /[\u2066-\u2069]/;
@@ -22,10 +22,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
     function render({ doenetML, documentLocale, uiLocale }) {
         cy.window().then((win) => {
-            win.postMessage(
-                { usePrototype: true, doenetML, documentLocale, uiLocale },
-                "*",
-            );
+            win.postMessage({ doenetML, documentLocale, uiLocale }, "*");
         });
     }
 

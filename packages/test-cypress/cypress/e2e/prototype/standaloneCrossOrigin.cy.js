@@ -1,12 +1,12 @@
 /**
- * The prototype viewer's standalone bundle on another origin than the page, as
- * from a CDN (`public/prototype-cross-origin-page.html`). The editor's language
+ * The standalone bundle on another origin than the page, as
+ * from a CDN (`public/cross-origin-page.html`). The editor's language
  * server and its viewer both load the cells core from beside the bundle, and
  * nothing asks the page's own origin, which has a `/doenetml-worker/` here, for
  * a worker or its WebAssembly.
  */
 describe(
-    "Prototype standalone bundle from another origin Tests",
+    "Standalone bundle from another origin Tests",
     { tags: ["@group1"] },
     function () {
         it("draws a document and completes a reference in its editor", () => {
@@ -18,11 +18,9 @@ describe(
             });
             // Says why, if the server isn't reached by the other name
             // (`preview.host` in `vite.config.ts`).
-            cy.request(
-                "http://127.0.0.1:4173/prototype-standalone/doenet-standalone.js",
-            );
+            cy.request("http://127.0.0.1:4173/standalone/doenet-standalone.js");
             cy.clearIndexedDB();
-            cy.visit("/prototype-cross-origin-page.html");
+            cy.visit("/cross-origin-page.html");
             cy.window().should(
                 "have.property",
                 "renderDoenetEditorToContainer",
@@ -52,7 +50,7 @@ describe(
                     requested.filter(
                         (url) =>
                             new URL(url).origin === origin ||
-                            !/\/cells(-worker\.js|_wasm_bg\.wasm)$/.test(url),
+                            !/\/(index\.js|cells_wasm_bg\.wasm)$/.test(url),
                     ),
                 ).to.deep.eq([]);
             });

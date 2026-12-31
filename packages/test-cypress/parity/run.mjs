@@ -82,40 +82,53 @@ function parseArgs(argv) {
 }
 
 /**
- * What a cached render depends on: the content of every file of the built
- * host the page can load at run time (all of `dist/` but source maps and
- * type declarations), and the harness's own reading of a page. The
- * JavaScript viewer's render ignores the prototype's chunks and the cells
- * worker and wasm; the prototype's depends on everything (the page's global
- * stylesheet and the JS worker's shared code included), so a change only to
- * the cells core (its wasm) renders the prototype again.
+ * What a cached render depends on: the content of every file of the built host
+ * that the viewer's page can load, and the harness's own reading of a page.
+ * Those files are the page, its core's worker, and whatever the page's scripts
+ * and stylesheets name, and so on, so a change to one viewer or its core leaves
+ * the other's renders in the cache.
  */
 function fingerprints(dist = path.join(PKG, "dist")) {
-    const files = [];
-    function walk(d) {
-        for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-            const p = path.join(d, e.name);
-            if (e.isDirectory()) walk(p);
-            else if (!/\.(map|d\.ts)$/.test(e.name)) files.push(p);
-        }
-    }
-    walk(dist);
     const digest = (p) =>
         createHash("sha256").update(fs.readFileSync(p)).digest("hex");
-    const entries = files.map((p) => `${path.relative(dist, p)} ${digest(p)}`);
-    // the harness's own reading of a page is part of every render
-    for (const f of ["extract.js", "render.mjs"]) {
-        entries.push(`${f} ${digest(path.join(here, f))}`);
-    }
-    const isProto = (e) => /PrototypeRenderer|prototype|cells[-_]/i.test(e);
-    const h = (list) =>
-        createHash("sha256")
-            .update(list.sort().join("\n"))
+    const assets = new Map(
+        fs
+            .readdirSync(path.join(dist, "assets"))
+            .filter((name) => !name.endsWith(".map"))
+            .map((name) => [name, path.join(dist, "assets", name)]),
+    );
+    const of = (page, workerDir) => {
+        const worker = path.join(dist, workerDir);
+        const files = new Set([
+            path.join(dist, page),
+            ...fs
+                .readdirSync(worker)
+                .filter((name) => !name.endsWith(".map"))
+                .map((name) => path.join(worker, name)),
+        ]);
+        for (const file of files) {
+            if (!/\.(html|js|css)$/.test(file) || file.startsWith(worker))
+                continue;
+            const text = fs.readFileSync(file, "utf8");
+            for (const [name] of text.matchAll(/[\w~.-]+\.[a-z0-9]+/g)) {
+                if (assets.has(name)) files.add(assets.get(name));
+            }
+        }
+        const entries = [...files].map(
+            (p) => `${path.relative(dist, p)} ${digest(p)}`,
+        );
+        // the harness's own reading of a page is part of every render
+        for (const f of ["extract.js", "render.mjs"]) {
+            entries.push(`${f} ${digest(path.join(here, f))}`);
+        }
+        return createHash("sha256")
+            .update(entries.sort().join("\n"))
             .digest("hex")
             .slice(0, 12);
+    };
     return {
-        js: h(entries.filter((e) => !isProto(e))),
-        prototype: h(entries),
+        js: of("legacy.html", "legacy-doenetml-worker"),
+        prototype: of("index.html", "doenetml-worker"),
     };
 }
 

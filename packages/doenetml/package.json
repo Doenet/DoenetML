@@ -15,11 +15,13 @@
     ],
     "exports": {
         ".": {
+            "types": "./dist/index.d.ts",
             "import": "./dist/index.js",
-            "types": "./dist/index.d.ts"
+            "require": "./dist/index.js"
         },
         "./*": {
-            "import": "./dist/*"
+            "import": "./dist/*",
+            "require": "./dist/*"
         }
     },
     "scripts": {

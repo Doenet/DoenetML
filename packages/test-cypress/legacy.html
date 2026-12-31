@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- The same page as index.html with the viewer of DoenetML 0.7, on the
+     JavaScript core, for packages/doenetml-legacy's own specs and for those
+     that compare the two viewers. -->
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <link rel="shortcut icon" href="/favicon.ico" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>DoenetML Viewer (0.7)</title>
+        <script>
+            // Its worker, which would otherwise be looked for where the cells
+            // core's is, under the same name.
+            window.doenetGlobalConfig = {
+                doenetWorkerUrl: new URL(
+                    "/legacy-doenetml-worker/index.js",
+                    location.href,
+                ).href,
+            };
+        </script>
+    </head>
+    <body>
+        <main role="main" id="root"></main>
+        <script type="module" src="/src/legacy-main.tsx"></script>
+    </body>
+</html>

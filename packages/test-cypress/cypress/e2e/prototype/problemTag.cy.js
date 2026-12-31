@@ -18,11 +18,11 @@ import { cesc } from "@doenet/utils";
 import {
     computedAlignItems,
     verifySideBySideColumnTopAlignment,
-} from "../tagSpecific/utils/listItemAlignment";
+} from "../utils/listItemAlignment";
 import {
     verifyListItemNumbersAlign,
     verifySectionNumberSharesRowWith,
-} from "../tagSpecific/utils/listItemNumberAlignment";
+} from "../utils/listItemNumberAlignment";
 import { knownFailure, loadPrototype, setRunnerFlag } from "./prototype";
 
 function shows(selector, kind) {
@@ -480,7 +480,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <document documentWideCheckWork="$dwcw" name="theDocument">
         <title>The problem</title>
@@ -647,7 +646,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
             win.postMessage(
                 {
                     doenetML,
-                    usePrototype: true,
                     requestedVariantIndex: 1,
                 },
                 "*",
@@ -688,7 +686,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
                     win.postMessage(
                         {
                             doenetML,
-                            usePrototype: true,
                         },
                         "*",
                     );
@@ -718,7 +715,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
                     win.postMessage(
                         {
                             doenetML,
-                            usePrototype: true,
                         },
                         "*",
                     );
@@ -742,7 +738,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
                     win.postMessage(
                         {
                             doenetML,
-                            usePrototype: true,
                         },
                         "*",
                     );
@@ -935,7 +930,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problem>
             <section name="s1">
@@ -963,7 +957,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problem>
             <section name="s1">
@@ -990,7 +983,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problem name="problem">
             <introduction name="intro">List of tasks</introduction>
@@ -1011,7 +1003,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problem name="problem">
             <introduction name="intro">List of parts</introduction>
@@ -1032,7 +1023,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problem name="problem">
             <introduction name="intro">List of tasks</introduction>
@@ -1067,7 +1057,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problem name="problem">
             <task name="task1"><p>Paragraph first child</p></task>
@@ -1130,7 +1119,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <problem name="problem">
         <task name="task1"><answer name="a1"><mathInput name="mi1"/><award>x</award></answer></task>
@@ -1173,7 +1161,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problems name="problems">
             <introduction name="intro">List of problems</introduction>
@@ -1200,7 +1187,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problems name="problems">
             <cascade name="cascade">
@@ -1228,7 +1214,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problems name="problems">
             <problem name="problem1">1+1=<answer name="ans1"><mathInput name="mi1" /><award>2</award></answer></problem>
@@ -1270,7 +1255,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problems name="problems">
             <cascade name="cascade">
@@ -1317,7 +1301,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problems name="problems">
         <cascade name="cascade">
@@ -1367,7 +1350,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problems name="problems">
             <cascade name="cascade">
@@ -1419,7 +1401,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problems name="problems">
             <problem name="p1"><text>Hello plus more text to make it longer so that it wraps to the next line here</text></problem>
@@ -1445,7 +1426,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problems name="problems">
             <problem name="p1"><answer><label>Hello.</label>x</answer></problem>
@@ -1471,7 +1451,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problems name="problems">
             <cascade revealAll name="cascade">
@@ -1498,7 +1477,6 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <problem>
             <part name="part1">

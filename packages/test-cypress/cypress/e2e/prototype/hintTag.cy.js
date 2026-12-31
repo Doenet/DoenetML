@@ -67,7 +67,6 @@ describe("Prototype hint tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
       <hint name="hint1">
         <title name="title1">Hint 1</title>
@@ -146,7 +145,6 @@ describe("Prototype hint tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
       <hint name="hint1">
         <title>Hello</title>

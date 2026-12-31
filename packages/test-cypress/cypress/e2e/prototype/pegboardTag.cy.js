@@ -82,7 +82,7 @@ function expectBoardXmax(xmax) {
  */
 function loadDoenetML(doenetML) {
     cy.window().then((win) => {
-        win.postMessage({ usePrototype: true, doenetML }, "*");
+        win.postMessage({ doenetML }, "*");
     });
 
     cy.get("#a").should("have.text", "a");

@@ -280,7 +280,6 @@ describe(
   
   `,
                         externalDoenetMLs,
-                        usePrototype: true,
                     },
                     "*",
                 );
@@ -1127,7 +1126,6 @@ describe(
   <p>Credit achieved: <number extend="$_document1.creditAchieved" name="ca" /></p>
   `,
                             externalDoenetMLs,
-                            usePrototype: true,
                         },
                         "*",
                     );
@@ -1522,7 +1520,6 @@ describe(
   <cobwebPolyline name="cobweb" function="$f"
     initialPoint="$x0" numPoints="20" lockToSolution />
 </graph>`,
-                        usePrototype: true,
                     },
                     "*",
                 );
@@ -1554,7 +1551,6 @@ describe(
   </conditionalContent>
 </module>`,
                         },
-                        usePrototype: true,
                     },
                     "*",
                 );

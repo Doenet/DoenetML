@@ -13,7 +13,6 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <p><booleanInput name="bi"><label>Keep <delete name="d1">A</delete> <insert name="i1">B</insert></label></booleanInput></p>
   <p><textInput name="ti"><label>Text <em name="em1">C</em></label></textInput></p>
@@ -65,7 +64,6 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <p><answer name="ans"><label>Enter <delete name="d1">y</delete> <insert name="i1">x</insert></label>x</answer></p>
   `,
@@ -85,7 +83,6 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <p><booleanInput name="bi"><label><delete name="d1">Label</delete></label><description><p name="descP">Details</p></description></booleanInput></p>
   <p><booleanInput name="named" labelIsName /></p>
@@ -108,7 +105,6 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <graph>
     <mathInput name="mi"><label><delete name="d1">old</delete> <m name="m1">w</m> <text name="t1">tt</text> <number name="n1">7</number></label></mathInput>
@@ -131,7 +127,6 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <p><label name="l1">Before <delete name="d1">gone</delete></label></p>
   <p><label for="$ti" name="l2"><insert name="i1">Name</insert></label> <textInput name="ti" /></p>
@@ -149,7 +144,6 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <p><answer name="ans"><label>Q <delete name="d1">q</delete></label><award><when>$mi=x</when></award></answer> <mathInput name="mi"/></p>
   <p><booleanInput asToggleButton name="tb"><label>Toggle <m name="m1">x</m></label></booleanInput></p>

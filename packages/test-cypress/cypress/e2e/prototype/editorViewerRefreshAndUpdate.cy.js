@@ -32,7 +32,7 @@ function showEditorWith(doenetML) {
     cy.wait(100);
     cy.get("#testRunner_toggleControls").click();
     cy.window().then((win) => {
-        win.postMessage({ usePrototype: true, doenetML }, "*");
+        win.postMessage({ doenetML }, "*");
     });
 }
 

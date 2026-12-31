@@ -21,7 +21,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <aside name="aside1">
       <title>Starting closed</title>
@@ -173,7 +172,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
       <section includeAutoName includeAutoNumber name="sec">
         <title>A title</title>
@@ -215,7 +213,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
       <section includeAutoName includeAutoNumber name="sec">
         <title name="title1">A title</title>
@@ -260,7 +257,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
       <aside name="aside1">
         <p><lorem generateSentences="1" /></p>
@@ -323,7 +319,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 
     <exercise name="exer">
@@ -380,7 +375,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 
 <section>
@@ -432,7 +426,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 
 <section>
@@ -461,7 +454,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 
 <section>
@@ -490,7 +482,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 
 <section>
@@ -519,7 +510,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 
 <section>
@@ -550,7 +540,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 
 <section>
@@ -593,7 +582,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 
 <section name="sec1">
@@ -671,7 +659,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <problem name="aProb">
       <title>This is a problem</title>
@@ -741,7 +728,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <problem name="aProb">
       <title>This is a problem</title>
@@ -814,7 +800,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <section name="top">
       <title>Top</title>
@@ -850,7 +835,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <section name="s1" />
     <section name="s2">

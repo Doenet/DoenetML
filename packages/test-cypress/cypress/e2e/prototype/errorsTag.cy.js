@@ -1,6 +1,6 @@
 /**
  * `errorsAndWarnings/errors.cy.js` ported to the prototype viewer on the
- * cells core (#2934): each load is sent to the prototype (`usePrototype`).
+ * cells core (#2934): each load is drawn by the new viewer (`/`).
  *
  * The original reads a graph's `graphicalDescendants` and a point's `xs`
  * from `returnAllStateVariables1`. Here the same is read from what the
@@ -45,7 +45,6 @@ describe("Prototype Error Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <text name="text1">
   <text>
@@ -144,7 +143,6 @@ describe("Prototype Error Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <graph name="graph1">
   <foo/>
@@ -179,7 +177,6 @@ describe("Prototype Error Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 <text name="text0">before</text>
 <graph name="graph1">
@@ -215,7 +212,6 @@ describe("Prototype Error Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 <mathInput name="n" prefill="0"/>
 <sideBySide>

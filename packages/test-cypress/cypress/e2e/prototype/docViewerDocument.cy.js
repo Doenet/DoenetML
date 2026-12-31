@@ -18,10 +18,7 @@ import { loadPrototype } from "./prototype";
 describe("Prototype document frame Tests", { tags: ["@group3"] }, function () {
     function renderDoenetML(doenetML, documentLocale) {
         cy.window().then((win) => {
-            win.postMessage(
-                { doenetML, documentLocale, usePrototype: true },
-                "*",
-            );
+            win.postMessage({ doenetML, documentLocale }, "*");
         });
     }
 
