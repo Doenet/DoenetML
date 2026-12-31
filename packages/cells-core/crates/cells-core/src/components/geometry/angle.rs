@@ -222,6 +222,40 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         source_radians = e.radians.clone().map(|s| wiring.hidden(s));
     }
+    // A measure written on a copy replaces its source's, whichever way
+    // each is written: radians, degrees or content are one measure
+    // (COPIES-1.9, COPIES-2.3, #5636).
+    let own = [
+        ctx.written_attr_nodes("radians").is_some(),
+        ctx.written_attr_nodes("degrees").is_some(),
+        !ctx.content_nodes().is_empty(),
+    ];
+    if own.contains(&true) {
+        if !own[0] {
+            attrs.radians = None;
+        }
+        if !own[1] {
+            attrs.degrees = None;
+        }
+        if !own[2] {
+            attrs.children = None;
+        }
+    }
+    // Points written on a copy replace its source's lines, as lines do its
+    // points, and three points or two lines, which give a measure, its
+    // source's measure (angle.extend, #5684).
+    if extending.is_none() && ctx.extends() {
+        let points = written(ctx, "through");
+        let lines = written(ctx, "betweenLines");
+        if points && !lines {
+            attrs.betweenLines.clear();
+        }
+        let measured =
+            lines && attrs.betweenLines.len() >= 2 || points && !lines && attrs.through.len() >= 3;
+        if measured && !own.contains(&true) {
+            (attrs.radians, attrs.degrees, attrs.children) = (None, None, None);
+        }
+    }
     let lines = between_lines(ctx, &mut wiring, &attrs.betweenLines)?;
     // The first point and the vertex, when `through` gives them; the
     // vertex is the origin when it gives one point, as in the current core.
@@ -249,25 +283,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         [_, _, p3, ..] => Some(wiring.hidden_point_of(p3, attr::through, 2)),
         _ => None,
     };
-    // A measure written on a copy replaces its source's, whichever way
-    // each is written: radians, degrees or content are one measure
-    // (COPIES-1.9, COPIES-2.3, #5636).
-    let own = [
-        ctx.written_attr_nodes("radians").is_some(),
-        ctx.written_attr_nodes("degrees").is_some(),
-        !ctx.content_nodes().is_empty(),
-    ];
-    if own.contains(&true) {
-        if !own[0] {
-            attrs.radians = None;
-        }
-        if !own[1] {
-            attrs.degrees = None;
-        }
-        if !own[2] {
-            attrs.children = None;
-        }
-    }
     // The measure's unit, its number and its expression; or a number in
     // radians.
     let (in_degrees, number, expr) = if let Some(r) = &attrs.radians {

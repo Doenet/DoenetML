@@ -3097,6 +3097,23 @@ pub(crate) fn attr_is_boolean(tag: &str, attr: &str) -> bool {
     })
 }
 
+/// Whether an element of type `ty` takes attribute `attr`.
+pub(crate) fn accepts_attribute(ty: ComponentType, attr: &str) -> bool {
+    (accepted_attributes(ty).iter()).any(|(name, _)| name.eq_ignore_ascii_case(attr))
+}
+
+/// Whether attribute `attr` of a `<tag>` is one every tag takes (`hide`,
+/// `isResponse`), or one its planner declares, which checks what is written
+/// itself; any other is a setting echoed as written.
+pub(crate) fn attr_is_read(tag: &str, attr: &str) -> bool {
+    ["hide", "isResponse"]
+        .iter()
+        .any(|a| attr.eq_ignore_ascii_case(a))
+        || ComponentType::from_tag(tag).is_some_and(|ty| {
+            (ty.def().attributes.iter()).any(|a| crate::dast::same_attr(attr, a.name))
+        })
+}
+
 /// Whether a component of type `ty` is one a graph has no place for, a
 /// paragraph or a division: it isn't drawn there, with a warning at the
 /// graph (graph.children, #4061).

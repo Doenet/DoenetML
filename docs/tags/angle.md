@@ -588,20 +588,6 @@ expectedFailures:
             - '$bp.degrees is'
             - '$bl.degrees is'
             - '$cp.degrees is'
-    cells:
-        ref: "#5684"
-        reason: "the source's measure or its lines stay"
-        fails:
-            - 'renders ap: arc'
-            - 'renders al: arc'
-            - 'renders bp: arc'
-            - 'renders bl: arc'
-            - 'renders cp: arc'
-            - '$ap.degrees is'
-            - '$al.degrees is'
-            - '$bp.degrees is'
-            - '$bl.degrees is'
-            - '$cp.degrees is'
 ```
 
 ```yaml case
@@ -635,12 +621,6 @@ expectedFailures:
         fails:
             - 'renders e: vertex'
             - 'renders e: arc'
-    cells:
-        ref: "#5684"
-        reason: "the source's line stays, and the points are ignored"
-        fails:
-            - 'renders e: vertex'
-            - 'renders e: arc'
 ```
 
 ```yaml case
@@ -659,13 +639,6 @@ expect:
     diagnostics: []
 expectedFailures:
     js:
-        ref: "#5684"
-        reason: "points on a copy of an angle made by lines are ignored"
-        fails:
-            - 'renders b2: vertex'
-            - 'renders b2: arc'
-            - 'p shows'
-    cells:
         ref: "#5684"
         reason: "points on a copy of an angle made by lines are ignored"
         fails:

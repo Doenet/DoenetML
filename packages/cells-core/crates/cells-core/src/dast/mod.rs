@@ -1407,9 +1407,10 @@ impl Dast {
     /// (`hide="2 > 1"`) is read as the `true` or `false` it says, by every
     /// reader (ATTRIBUTES-1.3). One holding a type mix (`hide="not 1"`) is
     /// taken out, read as not written, with the lint's error at it
-    /// (VALUES-1.4, DIAGNOSTICS-2.8, #4485, #5234).
+    /// (VALUES-1.4, DIAGNOSTICS-2.8, #4485, #5234); so is one that is
+    /// neither, where no planner reads it (`switchable="maybe"`, #5536).
     fn settle_conditions(&mut self) {
-        let mut mixed = Vec::new();
+        let mut refused = Vec::new();
         for n in NodeId::below(self.len()) {
             if self.kind(n) != NodeKind::Element {
                 continue;
@@ -1429,7 +1430,23 @@ impl Dast {
                 if written.eq_ignore_ascii_case("true") || written.eq_ignore_ascii_case("false") {
                     continue;
                 }
+                // One the element doesn't accept is refused as such, not
+                // taken out.
+                let accepted = |d: &Dast| {
+                    crate::components::ComponentType::from_tag(d.str(n))
+                        .is_some_and(|ty| crate::components::accepts_attribute(ty, d.attr_name(a)))
+                };
                 let Some(says) = crate::compile::constant_condition(written) else {
+                    // A word that is neither, on one no planner reads
+                    // (`switchable="maybe"`): each that reads its own
+                    // says so itself.
+                    let word = !written.is_empty() && written.chars().all(char::is_alphabetic);
+                    if word
+                        && !crate::components::attr_is_read(self.str(n), self.attr_name(a))
+                        && accepted(self)
+                    {
+                        refused.push((n, a, Rejected::Boolean));
+                    }
                     continue;
                 };
                 let was = self.str_id(text);
@@ -1437,24 +1454,15 @@ impl Dast {
                     self.intern_late(if says.holds { "true" } else { "false" });
                 let rare = self.rare_mut();
                 rare.settled.push((text, was));
-                // One the element doesn't accept is refused as such, not
-                // taken out.
-                let accepted = || {
-                    crate::components::ComponentType::from_tag(self.str(n)).is_some_and(|ty| {
-                        crate::components::accepted_attributes(ty)
-                            .iter()
-                            .any(|(name, _)| name.eq_ignore_ascii_case(self.attr_name(a)))
-                    })
-                };
-                if says.mixed && accepted() {
-                    mixed.push((n, a));
+                if says.mixed && accepted(self) {
+                    refused.push((n, a, Rejected::Mixed));
                 }
             }
         }
         // The last of an element's first, so each earlier one stands where
         // it did.
-        for (n, a) in mixed.into_iter().rev() {
-            self.take_out(n, a, Rejected::Mixed);
+        for (n, a, why) in refused.into_iter().rev() {
+            self.take_out(n, a, why);
         }
     }
 
