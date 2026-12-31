@@ -1690,11 +1690,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#5927"
-        reason: "the label or the short description is taken into the value bound to"
+        reason: "the label or the short description is taken into the value bound to, and the input is an error box, so nothing can be typed in it"
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error'
-            - 'after step 1 (typeMath): $a'
+            - 'after step 1 (typeMath): Error'
 ```
 
 ```yaml case

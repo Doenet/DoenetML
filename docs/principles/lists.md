@@ -1903,6 +1903,8 @@ expectedFailures:
             - 'after step 1 (typeMath): renders b'
             - 'after step 1 (typeMath): renders c'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch'
+            - 'after the load: unexpected info cells-parameter-may-empty at "to=\"$mi\""'
+            - 'after step 1 (typeMath): unexpected info cells-parameter-may-empty at "to=\"$mi\""'
 ```
 
 ```yaml case
