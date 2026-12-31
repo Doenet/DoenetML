@@ -1143,8 +1143,9 @@ impl<'a> Planning<'a> {
                             })
                 })
         });
-        if mixed && !negate && split_equality(spelled).is_some() {
-            return Ok(wiring.hidden(Source::constant(0.0)));
+        // So `!=` is true (`boolean.compare-text`, #5153).
+        if mixed && split_equality(spelled).is_some() {
+            return Ok(wiring.hidden(Source::constant(f64::from(u8::from(negate)))));
         }
         let mut side = |cp: &mut Self, s: &str| -> Result<Port> {
             let lone = s
@@ -1705,6 +1706,9 @@ impl<'a> Planning<'a> {
         for tok in toks {
             let Token::Cell(p) = tok else { continue };
             let (written, ty) = match self.rd.static_target(&self.ar, t, *p) {
+                // A property of it is a new value, compared in order
+                // (PROPERTIES-1.1, #4451).
+                Some((tt, e)) if self.spells_a_prop(tt, e, *p) => continue,
                 Some((tt, e)) => (
                     self.unordered_as_written(tt, e),
                     self.rd.referent_row(tt, e).component_type,
@@ -1734,6 +1738,27 @@ impl<'a> Planning<'a> {
             }
         }
         (fixed, by_value)
+    }
+
+    /// Whether reference `p`, which names element `e` of template `t`, is
+    /// written with a property of it at its end (`$m.value`).
+    fn spells_a_prop(&self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        let d = self.rd.dast;
+        let node = self.ar.refs[p.index()].node;
+        if node == NodeId::NONE || d.kind(node) != NodeKind::Macro {
+            return false;
+        }
+        let [_, .., last] = d.macro_path(node) else {
+            return false;
+        };
+        let row = self.rd.referent_row(t, e);
+        let last = d.strings.get(*last);
+        let its_name = row.node != NodeId::NONE
+            && (d.attr(row.node, "name"))
+                .is_some_and(|a| self.rd.attr_text(a).as_deref() == Some(last));
+        !its_name
+            && !row.component_type.def().flags.compares_unordered
+            && row.component_type.resolve_prop(last).is_some()
     }
 
     /// Whether content `nodes` of element `at`, an award or an answer, is one value
@@ -2936,11 +2961,17 @@ impl<'t> CondParser<'t> {
         n: Port,
     ) -> Port {
         // Only a math can be an expression that is no number as it
-        // stands, a reference to one or one written there; a number, a
-        // boolean or a text reference can't.
-        let written = a.numeric.is_none() && !self.names_list(a);
+        // stands, a reference to one or one with a letter written there; a
+        // number, a boolean or a text reference can't.
+        let toks = &self.toks[a.span.clone()];
+        let written = a.numeric.is_none()
+            && !self.names_list(a)
+            && toks.iter().enumerate().any(|(i, t)| {
+                matches!(t, Token::Ident(w) if !matches!(w.as_str(), "pi" | "e" | "infinity"))
+                    && toks.get(i + 1) != Some(&Token::LParen)
+            });
         let reads_math = written
-            || self.toks[a.span.clone()].iter().any(|t| match t {
+            || toks.iter().any(|t| match t {
                 Token::Cell(p) => self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Math),
                 _ => false,
             });
