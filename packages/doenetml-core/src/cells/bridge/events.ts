@@ -525,6 +525,29 @@ export function answerNumbers(dast: DastRoot): Map<number, number> {
     return numbers;
 }
 
+/**
+ * The `context` of the `submitted` event of answer `c`, or a component
+ * scored as one block, as the JavaScript core gives it (`UpdateExecutor`):
+ * which of the document's scored items it counts in, from 1, a section that
+ * aggregates its scores being one; that item's credit; and the document's.
+ * One that is no part of the score has only the document's.
+ */
+export function submissionContext(
+    bridge: CellsBridge,
+    c: number,
+): Record<string, number> {
+    const [componentNumber, item] = bridge.core.scored_item(c);
+    return {
+        ...(item !== undefined
+            ? {
+                  componentNumber,
+                  componentCreditAchieved: bridge.credit(item) || 0,
+              }
+            : {}),
+        docCreditAchieved: bridge.credit(bridge.table.root()),
+    };
+}
+
 function submittedEvent(
     bridge: CellsBridge,
     c: number,

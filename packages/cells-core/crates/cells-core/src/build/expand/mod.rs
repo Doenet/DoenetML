@@ -936,6 +936,7 @@ impl<'c> Builder<'c> {
                 own_entries: Default::default(),
                 settings_from: Default::default(),
                 holds_input: Default::default(),
+                unscored: Default::default(),
                 hidden_with: Default::default(),
                 hidden_around: Default::default(),
                 pieces: Default::default(),

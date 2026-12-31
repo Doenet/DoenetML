@@ -839,6 +839,20 @@ impl Core {
             .collect()
     }
 
+    /// The scored item of the document that `answer` counts in: its number,
+    /// from 1, and its component, `answer` or the outermost container around
+    /// it that aggregates its scores. Empty for one that is no part of the
+    /// score.
+    pub fn scored_item(&self, answer: u32) -> Vec<u32> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .scored_item(CompIdx::new(answer))
+            .map(|(number, item)| vec![number as u32, item.get()])
+            .unwrap_or_default()
+    }
+
     /// The input each response in `answer_submitted` reads, in its order:
     /// `u32::MAX` for a value the answer records (ADR 0098).
     pub fn answer_recorded_inputs(&self, answer: u32) -> Vec<u32> {

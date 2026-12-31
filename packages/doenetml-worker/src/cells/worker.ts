@@ -37,6 +37,7 @@ import {
     matchEvent,
     matchesOf,
     experiencedEvent,
+    submissionContext,
     inputEvent,
     inputEntry,
     boxValue,
@@ -676,7 +677,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             this._recordEvent(event);
         }
         const submitted = (result?.answers ?? []).filter((a) => a.submitted);
+        const bridge = this._cells.bridge;
         for (const answer of submitted) {
+            const c = bridge?._componentById.get(answer.component);
             this._recordEvent({
                 verb: "submitted",
                 object: {
@@ -698,6 +701,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                         answer.numAttemptsLeft ??
                         null,
                 },
+                ...(bridge && c !== undefined
+                    ? { context: submissionContext(bridge, c) }
+                    : {}),
             });
         }
         return submitted.length > 0;

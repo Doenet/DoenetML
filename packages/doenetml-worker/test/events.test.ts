@@ -970,10 +970,14 @@ describe("what a host receives of a submission", () => {
                             delete o.componentIdx;
                             delete o.rootName;
                             delete o.componentName;
+                            // An id, which each core numbers its own way.
+                            const context = p(e.context);
+                            delete context.answerAncestor;
                             return {
                                 verb: e.verb,
                                 object: o,
                                 result: p(e.result),
+                                context,
                             };
                         });
                 };
@@ -1146,6 +1150,87 @@ describe("the answer a submission names", () => {
                 presses.map(([name], k) => [name, k + 1, null]),
             );
         }
+    });
+});
+
+/** The `context` of a submission: which of the document's scored items the
+ * answer counts in, that item's credit, and the document's. */
+const RIGHT = "<answer><booleanInput/><award>1</award></answer>";
+const HALF = `<answer weight="3"><booleanInput/><award credit="0.5">1</award></answer>`;
+const LOST = `<answer><mathInput/><award><when>$nothing</when></award></answer>`;
+const ITEMS: Record<string, string> = {
+    "answers of the document": RIGHT + HALF + RIGHT,
+    "a section that doesn't aggregate its scores": `${RIGHT}<section>${RIGHT}${HALF}</section>${RIGHT}`,
+    "a section that does": `${RIGHT}<section aggregateScores weight="2">${RIGHT}${HALF}</section>${RIGHT}`,
+    "a problem": `<problem>${RIGHT}${HALF}</problem><problem>${RIGHT}</problem>`,
+    "one aggregating section in another": `<section aggregateScores>${RIGHT}<section aggregateScores>${HALF}${RIGHT}</section></section>${RIGHT}`,
+    "an aggregating section in one that doesn't": `<section>${RIGHT}<section aggregateScores>${HALF}${RIGHT}</section></section>${RIGHT}`,
+    "an aggregating section with nothing to score": `<problem><p>Read.</p></problem>${RIGHT}<section aggregateScores><problem/></section>${RIGHT}`,
+    "an aggregating section whose answers weigh nothing": `<problem><answer weight="0"><booleanInput/><award>1</award></answer></problem>${RIGHT}`,
+    "a check work's section": `<section sectionWideCheckWork>${RIGHT}</section>${RIGHT}`,
+    "answers in a paragraph and a list": `<p>${RIGHT}</p><ol><li>${RIGHT}</li><li>${HALF}</li></ol>`,
+    "a case not taken": `<conditionalContent><case condition="false">${RIGHT}</case><else>${HALF}</else></conditionalContent>${RIGHT}`,
+    "a repeat": `${RIGHT}<repeatForSequence from="1" to="3">${HALF}</repeatForSequence>${RIGHT}`,
+    "a repeat of problems": `<repeatForSequence from="1" to="2"><problem>${RIGHT}${HALF}</problem></repeatForSequence>${RIGHT}`,
+    "an answer lost to an error": LOST + RIGHT,
+    "an answer in a cascade": `<cascade><section>${RIGHT}</section><problem>${HALF}${RIGHT}</problem></cascade>${RIGHT}`,
+    "an extend of an answer in another item": `<problem><answer name="a"><booleanInput/><award>1</award></answer></problem><problem><answer extend="$a"/></problem>${RIGHT}`,
+};
+describe("the context of a submission", () => {
+    it.each(Object.keys(ITEMS))("%s", async (name) => {
+        const source = ITEMS[name];
+        const sent: any = {};
+        for (const kind of ["javascript", "cells"] as const) {
+            const w: any =
+                kind === "cells" ? new CellsCoreWorker() : new CoreWorker();
+            w.setCoreType(kind);
+            await w.setSource({
+                source,
+                dast: normalizeDocumentDast(
+                    lezerToDast(source),
+                    kind === "javascript",
+                ),
+            });
+            const events: any[] = [];
+            w.setEventSender((e: any) => events.push(e));
+            w.setStateReporter(() => {});
+            await w.initialize({
+                flags: FLAGS,
+                activityId: "a",
+                docId: "d",
+                attemptNumber: 1,
+            });
+            const root = await w.returnDast();
+            // In the order the page shows them.
+            const answers: number[] = [];
+            const visit = (n: any) => {
+                if (n?.name === "answer") answers.push(n.data.id);
+                for (const c of n?.children ?? []) {
+                    if (c?.id !== undefined) visit(root.elements[c.id]);
+                }
+            };
+            visit(root);
+            for (const componentIdx of answers.reverse()) {
+                await w.dispatchAction({
+                    component: "answer",
+                    componentIdx,
+                    actionName: "submitAnswer",
+                    args: {},
+                });
+            }
+            await new Promise((ok) => setTimeout(ok, 50));
+            const p = (x: any) => (typeof x === "string" ? JSON.parse(x) : x);
+            sent[kind] = events
+                .filter((e) => e.verb === "submitted")
+                .map((e) => p(e.context));
+        }
+        expect(sent.javascript.length).toBeGreaterThan(0);
+        const rounded = (contexts: any[]) =>
+            contexts.map((c) => ({
+                ...c,
+                docCreditAchieved: +c.docCreditAchieved.toFixed(12),
+            }));
+        expect(rounded(sent.cells)).toEqual(rounded(sent.javascript));
     });
 });
 
