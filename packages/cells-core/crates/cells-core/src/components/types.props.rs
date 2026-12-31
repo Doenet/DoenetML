@@ -1799,7 +1799,6 @@ impl ComponentType {
                 ("size", Is(Text)),
                 ("width", Is(Number)),
                 ("values", ListOf(Number)),
-                ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),
                 ("showLegend", Is(Boolean)),
                 ("xLabel", Is(Text)),

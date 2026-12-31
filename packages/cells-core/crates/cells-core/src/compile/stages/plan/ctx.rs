@@ -8181,7 +8181,11 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let ty = self.ref_elem_type(p)?;
         let live = ty.live_len()?;
-        let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
+        // A count no reference names (a chart's `numValues`) by its place.
+        let name = ty.prop_defs()[live].name;
+        let count = self
+            .ref_prop(p, name)
+            .or_else(|| self.with_private_prop(p, ty, name))?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
         Some((LiveCount::of(count), items))
     }

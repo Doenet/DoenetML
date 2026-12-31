@@ -30,7 +30,8 @@ component! {
     props {
         // The live length (ADR 0129): fewer than its entries where a
         // collection among its values has fewer.
-        numValues: list_len { rendered },
+        // Not named: the current core has none (#5250).
+        numValues: list_len { rendered, private },
         // How many positions its values have, the longest series'; none on
         // a box plot or a histogram, whose positions are not its values.
         numPositions: by_planner { rendered, private },

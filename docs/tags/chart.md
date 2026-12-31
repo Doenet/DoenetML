@@ -2155,12 +2155,6 @@ expectedFailures:
         reason: "legendPosition is outsidebottom"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5250"
-        reason: "numValues is a property"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$c.numValues"'
 ```
 
 ```yaml case

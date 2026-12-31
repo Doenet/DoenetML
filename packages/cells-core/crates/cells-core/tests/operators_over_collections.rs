@@ -87,20 +87,20 @@ fn what_reads_a_fixed_count_refuses_a_collection() {
 #[test]
 fn a_chart_follows_the_count_of_its_values() {
     for body in [
-        r#"<chart name="c" type="bar">$r</chart>$c.values|$c.numValues|$c.categories"#,
-        r#"<chart name="c" type="bar"><series>$r</series></chart>$c.values|$c.numValues|$c.categories"#,
+        r#"<chart name="c" type="bar">$r</chart>$c.values|$c.categories"#,
+        r#"<chart name="c" type="bar"><series>$r</series></chart>$c.values|$c.categories"#,
     ] {
         let mut doc = doc_of(REPEAT, body);
         assert!(errors(&doc).is_empty(), "{body}: {:?}", errors(&doc));
-        assert!(shown(&doc).ends_with("1, 2|2|1, 2"), "{}", shown(&doc));
+        assert!(shown(&doc).ends_with("1, 2|1, 2"), "{}", shown(&doc));
         type_into(&mut doc, "n", "4");
         assert!(
-            shown(&doc).ends_with("1, 2, 3, 4|4|1, 2, 3, 4"),
+            shown(&doc).ends_with("1, 2, 3, 4|1, 2, 3, 4"),
             "{}",
             shown(&doc)
         );
         type_into(&mut doc, "n", "0");
-        assert!(shown(&doc).ends_with("|0|"), "{}", shown(&doc));
+        assert!(shown(&doc).ends_with("|"), "{}", shown(&doc));
     }
 }
 
