@@ -766,15 +766,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#5714"
-        reason: "the property reads `true` or `false`, not the word it stands for, and a `simplifyOnCompare` of false simplifies"
+        reason: "a `simplifyOnCompare` of false simplifies"
         fails:
-            - "after the load: $g.addControls is"
-            - "after the load: $P.addControls is"
-            - "after the load: $m.simplify is"
             - "after step 1 (setBoolean): p shows"
-            - "after step 1 (setBoolean): $g.addControls is"
-            - "after step 1 (setBoolean): $P.addControls is"
-            - "after step 1 (setBoolean): $m.simplify is"
 ```
 
 ```yaml case
@@ -811,17 +805,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#5714"
-        reason: "the property reads `true` or `false`, not the word it stands for"
+        reason: "a word of several is in its tag's camel case, `centerAndRadius`, not in lower case"
         fails:
-            - "$e.addControls is"
-            - "$q.addControls is"
-            - "$v.addControls is"
-            - "$s.addControls is"
-            - "$p.addControls is"
-            - "$t.addControls is"
-            - "$c.addControls is"
-            - "$r.addControls is"
-            - "$w.addControls is"
+            - "after the load: $c.addControls is"
+            - "after the load: $r.addControls is"
+            - "after the load: $w.addControls is"
 ```
 
 ```yaml case
@@ -986,17 +974,9 @@ expectedFailures:
             - 'after the load: no warning at "simplifyOnCompare=\"$t\""'
     cells:
         ref: "#5711, #5714"
-        reason: "each text is read as the boolean it says"
+        reason: "a simplifyOnCompare from a reference simplifies whatever it reads"
         fails:
             - "after the load: p shows"
-            - "after the load: renders g: grid"
-            - "after the load: $g.addControls is"
-            - "after the load: $P.addControls is"
-            - 'after the load: no warning at "grid=\"$t\""'
-            - 'after the load: no warning at "addControls=\"$t\""'
-            - 'after the load: no warning at "addControls=\"$f\""'
-            - 'after the load: no warning at "simplify=\"$t\""'
-            - 'after the load: no warning at "simplifyOnCompare=\"$t\""'
 ```
 
 ```yaml case
@@ -1145,18 +1125,11 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<boolean symbolicEquality simplifyOnCompare=\"$t\"><math>x+x</math> = <math>2x</math></boolean>"'
     cells:
         ref: "#5713, #5656, #5714"
-        reason: "no diagnostic, and the property reads the text"
+        reason: "no diagnostic at a size or a line style, and a simplifyOnCompare from a reference simplifies whatever it reads"
         fails:
             - "after the load: p shows"
-            - "after the load: $g.addControls is"
-            - "after the load: $P.addControls is"
-            - 'after the load: no warning at "grid=\"$t\""'
             - 'after the load: no warning at "size=\"$t\""'
-            - 'after the load: no warning at "addControls=\"$t\""'
-            - 'after the load: no warning at "labelPosition=\"$t\""'
             - 'after the load: no warning at "lineStyle=\"$t\""'
-            - 'after the load: no warning at "simplify=\"$t\""'
-            - 'after the load: no warning at "simplifyOnCompare=\"$t\""'
 ```
 
 ```yaml case
@@ -1205,15 +1178,6 @@ expectedFailures:
             - 'after step 3 (typeText): unexpected info doenet-i0048 at "<math simplify=\"$t\">x+x</math>"'
             - 'after step 4 (typeText): unexpected info doenet-i0048 at "<point name=\"P\" addControls=\"$t\">(1,2)</point>"'
             - 'after step 4 (typeText): unexpected info doenet-i0048 at "<math simplify=\"$t\">x+x</math>"'
-    cells:
-        ref: "#5180, #5711, #5714"
-        reason: "no info at load where a reader could cause it, a text of true is read as true, and an empty one simplifies in full"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: $P.addControls is'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 2 (typeText): renders g: grid'
-            - 'after step 2 (typeText): $P.addControls is'
 ```
 
 ```yaml case

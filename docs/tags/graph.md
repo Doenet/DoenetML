@@ -1847,11 +1847,6 @@ expectedFailures:
             - "after the load: renders h: grid"
             - 'no info at "grid=\"$t\""'
             - 'after step 4 (typeText): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$t\"/>"'
-    cells:
-        ref: "#5711"
-        reason: "a text of true is read as true"
-        fails:
-            - "after the load: renders h: grid"
 ```
 
 ```yaml case
