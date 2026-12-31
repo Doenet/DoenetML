@@ -324,6 +324,7 @@ impl<'a> Outlining<'a> {
             ar: {
                 let mut ar = Arenas::default();
                 ar.naming_nothing = boxes.naming_nothing.cloned().unwrap_or_default();
+                ar.never_given = boxes.never_given.cloned().unwrap_or_default();
                 ar
             },
             boxes,

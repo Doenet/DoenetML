@@ -295,6 +295,11 @@ pub enum Error {
     /// Never reported.
     #[error("collections of more items than what reads them was compiled for")]
     MoreItems(Vec<(crate::dast::NodeId, u32)>),
+    /// References past the entries a math is written with that nothing can
+    /// give one: the next compile has each an error where it reads it
+    /// (#5341). Never reported.
+    #[error("references that can never give anything")]
+    NeverGiven(Vec<crate::dast::NodeId>),
     /// A reference, written as `shown`, is read where one value is and
     /// names a component with none (a list of groups, a `<circle>`): a
     /// type mismatch, a warning at it and the blank in its place

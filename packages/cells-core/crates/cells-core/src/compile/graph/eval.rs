@@ -250,6 +250,37 @@ impl<'a, 'c> Constants<'a, 'c> {
         !self.nonconst[n.index()]
     }
 
+    /// Whether node `n` reads one of `seeds` or a counted value, whichever
+    /// case of a conditional or iteration it reads them in.
+    fn changes_from(&self, n: GraphNode, seeds: &[bool]) -> bool {
+        let mut seen = crate::fx::HashSet::default();
+        let mut stack = vec![n];
+        while let Some(u) = stack.pop() {
+            // What is constant reads nothing that changes.
+            if self.is_constant(u) || !seen.insert(u) {
+                continue;
+            }
+            if seeds[u.index()] || self.g.counted.contains(&u) {
+                return true;
+            }
+            // Which case shows doesn't say whether one of them can be given
+            // an entry.
+            let choice = match &self.g.defs[u.index()] {
+                Def::Op(op) => match **op {
+                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => Some(op.inputs()[0]),
+                    _ => None,
+                },
+                _ => None,
+            };
+            for &v in self.g.reads(u) {
+                if Some(v) != choice {
+                    stack.push(v);
+                }
+            }
+        }
+        false
+    }
+
     /// Per node, whether it is a constant: what [`PortAttrs::CONSTANT`]
     /// marks.
     pub(crate) fn constants(&self) -> Vec<bool> {
@@ -990,6 +1021,7 @@ pub(crate) fn check_choices(
     picks.order_by_key(|p| p.0);
     picks.dedup_by_key(|p| p.0);
     check_draw_indexes(g, k, c, &picks)?;
+    check_written_entries(g, k, c)?;
     warn_value_indexes(g, k, c);
     Ok(picks)
 }
@@ -1270,6 +1302,52 @@ fn check_draw_indexes(
         });
     }
     Ok(())
+}
+
+/// A literal index past the entries a math is written with: an info where
+/// something can give it that entry, and a failure naming the references
+/// where nothing changes the math, which the next compile finds in error
+/// where it reads them (DIAGNOSTICS-2.7, #5341).
+fn check_written_entries(
+    g: &TemplateGraph,
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+) -> std::result::Result<(), Failure> {
+    if c.plans.past_written.is_empty() {
+        return Ok(());
+    }
+    let reached = k.d.reached(g, c);
+    // One nothing in the graph reads is an error, as nothing shows that it
+    // could name an entry.
+    let mut never = c.plans.past_written.clone();
+    for &(math, p) in &g.past_written {
+        if !k.changes_from(math, &reached) {
+            continue;
+        }
+        let written = c.dast.macro_written(c.plans.refs[p.index()].node);
+        for m in same_written(c, p) {
+            never.remove(&m);
+            let info = Diagnostic::info(
+                "doenet-i0054",
+                Some(m),
+                format!(
+                    "'${written}' names nothing while what it indexes has no such entry, and what it indexes can change: it shows a blank then"
+                ),
+            );
+            if !k.warnings.contains(&info) {
+                k.warnings.push(info);
+            }
+        }
+    }
+    if never.is_empty() {
+        return Ok(());
+    }
+    let mut never: Vec<NodeId> = never.into_iter().collect();
+    never.order();
+    Err(Failure {
+        error: Error::NeverGiven(never),
+        node: None,
+    })
 }
 
 /// An element that reads the first items of a collection (ADR 0129):

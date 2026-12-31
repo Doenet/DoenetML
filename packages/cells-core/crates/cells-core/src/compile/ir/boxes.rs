@@ -42,6 +42,10 @@ pub(in crate::compile) struct Boxes<'a> {
     /// nothing now, and the tag is made with the blank (DIAGNOSTICS-2.7,
     /// #4594). Outlining hands them to the arenas.
     pub(in crate::compile) naming_nothing: Option<&'a HashSet<NodeId>>,
+    /// References past the entries a math is written with, which an earlier
+    /// compile found nothing can give one: each an error (DIAGNOSTICS-2.7,
+    /// #5341). Outlining hands them to the arenas.
+    pub(in crate::compile) never_given: Option<&'a HashSet<NodeId>>,
     /// The lists an earlier compile found differ in length under a name
     /// every branch of a choice declares (`Error::BranchListsDiffer`):
     /// each is a capped list now, its length a cell.
@@ -64,6 +68,7 @@ impl<'a> Boxes<'a> {
             restart: None,
             stage: Stage::Outline,
             naming_nothing: None,
+            never_given: None,
             live_lists: None,
             marked: HashSet::default(),
             silent: HashSet::default(),
@@ -74,6 +79,13 @@ impl<'a> Boxes<'a> {
     /// nothing ([`Boxes::naming_nothing`]).
     pub(in crate::compile) fn naming_nothing(mut self, refs: &'a HashSet<NodeId>) -> Self {
         self.naming_nothing = Some(refs);
+        self
+    }
+
+    /// The same record, with the references an earlier compile found nothing
+    /// gives an entry ([`Boxes::never_given`]).
+    pub(in crate::compile) fn never_given(mut self, refs: &'a HashSet<NodeId>) -> Self {
+        self.never_given = Some(refs);
         self
     }
 
@@ -95,6 +107,7 @@ impl<'a> Boxes<'a> {
             restart: self.restart,
             stage: self.stage,
             naming_nothing: None,
+            never_given: None,
             live_lists: None,
             marked: self.marked,
             silent: self.silent,

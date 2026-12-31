@@ -4117,7 +4117,9 @@ mod tests {
         // drawn only when a reference makes one in it (#2934).
         // `warn_content_needed` and `ref_formula_outputs`: a tag given less
         // than it needs, and a field's function by reference (#5461, #5466).
-        const PLAN_CTX_METHODS: usize = 412;
+        // `called_by_an_action`: a component an action calls can change though
+        // no graph draws it (#5341).
+        const PLAN_CTX_METHODS: usize = 413;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

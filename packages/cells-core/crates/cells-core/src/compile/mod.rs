@@ -1377,6 +1377,8 @@ fn plan_and_check<T>(
     // nothing in the compiles after, and its tag is made with the blank,
     // the box after it (DIAGNOSTICS-2.7, #4594).
     let mut naming_nothing: HashSet<NodeId> = HashSet::default();
+    // The references past a math's entries that nothing can give one.
+    let mut never_given: HashSet<NodeId> = HashSet::default();
     // The selections found to draw nothing as they were planned, which
     // the variants are found again without (#5061).
     let mut draws_nothing: HashSet<NodeId> = HashSet::default();
@@ -1533,10 +1535,11 @@ fn plan_and_check<T>(
             let _s = crate::trace::span("plan");
             let planned = Compiler::compile(
                 dast,
-                &boxed,
-                &naming_nothing,
+                Boxes::new(&boxed)
+                    .naming_nothing(&naming_nothing)
+                    .never_given(&never_given)
+                    .live_lists(&live_lists),
                 &draws_nothing,
-                &live_lists,
                 share,
                 host.clone(),
             );
@@ -1664,6 +1667,15 @@ fn plan_and_check<T>(
                 {
                     continue;
                 }
+                // References past a math's entries that nothing can give one:
+                // compiled again, each an error where it is read (#5341).
+                if let Error::NeverGiven(found) = &f.error {
+                    let known = never_given.len();
+                    never_given.extend(found);
+                    if never_given.len() > known {
+                        continue;
+                    }
+                }
                 // An extend of an option, no option, says why its select
                 // has too few: kept, as the select boxed next outlines its
                 // options no more (REFERENCES-1.9, #5087).
@@ -1708,29 +1720,23 @@ fn plan_and_check<T>(
 pub(crate) use crate::fx::FxMap;
 
 impl Compiler {
-    /// Compile `dast`, with the nodes in `boxed` as `_error` elements, and
+    /// Compile `dast`, with the nodes boxed before as `_error` elements, and
     /// every element that fails to plan boxed where it fails. A failure
     /// names the node to box before compiling again, when there is one;
     /// sealing's type checks return every element's at once (ADR 0050,
     /// decision 4).
     pub(in crate::compile) fn compile<'a>(
         dast: &'a Dast,
-        boxed: &'a HashSet<NodeId>,
-        naming_nothing: &'a HashSet<NodeId>,
+        boxes: Boxes<'a>,
         draws_nothing: &'a HashSet<NodeId>,
-        live_lists: &'a HashSet<NodeId>,
         share: bool,
         host: HostSettings,
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
         let live_needs = host.live_needs.clone();
         // What boxing records, handed to each stage that boxes.
-        let (mut settled, tables, mut ar, mut boxes, mut work) = stages::outline::outline(
-            dast,
-            Boxes::new(boxed)
-                .naming_nothing(naming_nothing)
-                .live_lists(live_lists),
-        );
+        let (mut settled, tables, mut ar, mut boxes, mut work) =
+            stages::outline::outline(dast, boxes);
         boxes.restart_if_needed().map_err(one)?;
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
@@ -1835,6 +1841,8 @@ impl Compiler {
             boolean_refs,
             style_zero,
             list_entries,
+            past_written,
+            called,
             ..
         } = ar;
         // The references that read the flag of a list's entry, which a
@@ -1881,6 +1889,8 @@ impl Compiler {
             text_reads,
             inlined_refs,
             boolean_refs,
+            past_written,
+            called,
             choices: (choices.into_iter().zip(choice_seals))
                 .map(|(def, seal)| seal.into_def(def))
                 .collect(),

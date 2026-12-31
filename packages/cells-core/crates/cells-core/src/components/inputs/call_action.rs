@@ -104,6 +104,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             );
         }
     }
+    if let Some(target) = attrs.target {
+        ctx.called_by_an_action(target);
+    }
     if let (Some(target), Some(name)) = (attrs.target, &attrs.actionName)
         // An entry of a list of maths is the `<math>` there (LISTS-2.6,
         // #4695).

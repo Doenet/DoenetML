@@ -462,6 +462,10 @@ pub(crate) struct TemplateGraph {
     /// length by, with the list and the node of its length: held so too
     /// where a selection draws the list.
     pub(crate) list_indexes: Vec<(Comp, GraphNode, i64, RefId)>,
+    /// Each reference whose literal index is past the entries a math is
+    /// written with, and the math's node: an error where that can't change,
+    /// else an info (DIAGNOSTICS-2.7, #5341).
+    pub(crate) past_written: Vec<(GraphNode, RefId)>,
     /// Each index a value gives (`$l[$k]`) into the entries a list has,
     /// with how many it has and the node of its length where that can
     /// change: past the end, where the load fixes the index, a warning
@@ -550,6 +554,8 @@ pub(crate) struct GraphComp {
     pub(crate) n_ports: u32,
     /// Whether a renderer shows it.
     pub(crate) rendered: bool,
+    /// Whether a graph draws it, where it may be dragged.
+    pub(crate) in_graph: bool,
     /// Whether it is drawn in text as its value, not rendered there (a
     /// function outside a graph): its default prop an output.
     pub(crate) as_value: bool,
@@ -1265,6 +1271,7 @@ impl<'c> Stamp<'c> {
     fn place_comps(&mut self) {
         use crate::components::Renders;
         let mut placed: FxMap<Comp, (bool, bool)> = FxMap::default();
+        let mut in_graphs: crate::fx::HashSet<Comp> = Default::default();
         let mut as_value: FxMap<Comp, bool> = FxMap::default();
         let root = self.root_children(TemplateId::new(0))[0];
         let mut stack = vec![(root, false, false, false)];
@@ -1286,6 +1293,9 @@ impl<'c> Stamp<'c> {
                 _ => {}
             }
             placed.insert(c, (true, sticky));
+            if in_graph && !notation {
+                in_graphs.insert(c);
+            }
             if (!in_graph || notation) && ty.def().flags.value_in_text {
                 as_value.insert(c, true);
             }
@@ -1377,6 +1387,7 @@ impl<'c> Stamp<'c> {
                         Comp::Made(_) => n_public as u32,
                     },
                     rendered,
+                    in_graph: in_graphs.contains(&c),
                     as_value: as_value.get(&c).copied().unwrap_or(false),
                     in_sticky,
                     parent: parent.get(&c).copied().unwrap_or(u32::MAX),

@@ -8465,7 +8465,9 @@ impl<'a> SourceReader<'a> {
                                             {
                                                 // One of another case, maybe.
                                             } else if path.is_empty() {
-                                                self.entry_written(&index, n, cur_t, e, display)?;
+                                                let r = self
+                                                    .entry_written(&index, n, cur_t, e, display);
+                                                self.unless_it_changes(ar, m, (cur_t, e), r)?;
                                             } else {
                                                 let r = self.entry_written_at(
                                                     &index, n, cur_t, e, display, &path,
@@ -9284,7 +9286,7 @@ impl<'a> SourceReader<'a> {
                         && let Err(error) = self.entry_written(&index, n, cur_t, e, display)
                         && !(after_iface && self.some_branch_has_entry(ar, &steps, &index))
                     {
-                        return Err(error);
+                        self.unless_it_changes(ar, m, (cur_t, e), Err(error))?;
                     }
                     // An entry inside one (`$tt[1][3]`), each index before
                     // it a literal (#3075).
@@ -16172,6 +16174,30 @@ impl SourceReader<'_> {
     /// fixes: an error that boxes what holds it where it is content, and
     /// one at the reference alone in an attribute, which leaves its tag
     /// made (`bindValueTo="$tt[1][3]"`, DIAGNOSTICS-2.7).
+    /// `r`, the check of reference `m`'s literal index against the entries
+    /// math `e` is written with: where it is past them, and the math is a
+    /// value something can change, the graph says whether anything does
+    /// ([`Arenas::past_written`], #5341). A matrix written with its rows
+    /// keeps its size.
+    fn unless_it_changes(
+        &self,
+        ar: &mut Arenas,
+        m: NodeId,
+        (t, e): (TemplateId, ElemId),
+        r: Result<()>,
+    ) -> Result<()> {
+        match r {
+            Err(_)
+                if !ar.never_given.contains(&m)
+                    && !self.elem(t, e).component_type.def().flags.matrix =>
+            {
+                ar.past_written.insert(m);
+                Ok(())
+            }
+            r => r,
+        }
+    }
+
     fn at_reference(&self, ar: &mut Arenas, m: NodeId, r: Result<()>) -> Result<()> {
         match r {
             Err(error) if self.settled.attr_owner.contains_key(&m) => {

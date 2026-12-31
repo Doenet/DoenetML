@@ -128,6 +128,13 @@ pub(crate) struct Plans {
     /// the prop they name doesn't say so (a tally's `categories`), as
     /// planning found them.
     pub(crate) boolean_refs: crate::fx::HashSet<RefId>,
+    /// The references whose literal index is past the entries a math is
+    /// written with, by node: each an error where nothing changes the math
+    /// (DIAGNOSTICS-2.7, #5341), as the reader found them.
+    pub(crate) past_written: crate::fx::HashSet<crate::dast::NodeId>,
+    /// The elements an action calls, by node, as planning found them: NONE
+    /// for one no reference shows.
+    pub(crate) called: crate::fx::HashSet<crate::dast::NodeId>,
     pub(crate) choices: Vec<ChoiceDef>,
     /// The source's version hash.
     pub(crate) version: u64,

@@ -1380,6 +1380,12 @@ impl<'c> Stamp<'c> {
             _ => None,
         };
         let (mut nodes, mut label) = self.targets_of(at, prop, label, t, None);
+        let written_at = self.c.plans.refs[p.index()].node;
+        if self.c.plans.past_written.contains(&written_at)
+            && let Some(math) = nodes.first().copied().flatten()
+        {
+            self.g.past_written.push((math, p));
+        }
         for (i, entry) in entries.iter().enumerate() {
             self.last_index = None;
             (nodes, label) = self.entry_of(&nodes, entry, label, t);

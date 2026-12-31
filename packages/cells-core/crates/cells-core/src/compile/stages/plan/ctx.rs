@@ -9757,6 +9757,15 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(values.iter().map(f64::to_string).collect())
     }
 
+    /// Notes that an action calls the component `p` names, which it can
+    /// change though no graph draws it (#5341).
+    pub(crate) fn called_by_an_action(&mut self, p: RefId) {
+        let rd = &self.p.rd;
+        let node = (rd.static_target(&self.p.ar, self.t, p))
+            .map_or(NodeId::NONE, |(t, e)| rd.referent_row(t, e).node);
+        self.p.ar.called.insert(node);
+    }
+
     /// How a reader can set the `x` that reference `p` gives, a point named
     /// whole (`whole`) or a coordinate (DIAGNOSTICS-2.9, #5193): exactly,
     /// where it is typed, a slider's that can take a value `avoid` refuses,

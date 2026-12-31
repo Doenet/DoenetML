@@ -1,0 +1,88 @@
+//! A literal index into a math written as one number: an info where
+//! something can give the math that entry, and an error where the DoenetML
+//! proves nothing does (DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, #5341).
+
+use cells_core::testing::test_utils::load;
+
+/// The codes of the diagnostics about entries that `$a[2]`, read by a
+/// paragraph beside `rest`, reports.
+fn codes(rest: &str) -> Vec<&'static str> {
+    let doc = load(&format!(
+        r#"<setup><math name="a">5</math></setup>{rest}<p name="p">$a[2]</p>"#
+    ))
+    .unwrap();
+    doc.diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| ["doenet-i0054", "cells-no-entry"].contains(c))
+        .collect()
+}
+
+#[test]
+fn an_info_where_something_writes_the_math() {
+    for rest in [
+        r#"<mathInput bindValueTo="$a"/>"#,
+        r#"<updateValue target="$a" newValue="(1,2)"/>"#,
+        r#"<graph><point>($a, 1)</point></graph>"#,
+        r#"<setup><math name="m">$a+1</math></setup><mathInput bindValueTo="$m"/>"#,
+        r#"<point name="P">($a, 1)</point><callAction target="$P" actionName="movePoint"/>"#,
+        // In a case not shown yet.
+        r#"<booleanInput name="b"/><conditionalContent condition="$b"><mathInput bindValueTo="$a"/></conditionalContent>"#,
+    ] {
+        assert_eq!(codes(rest), ["doenet-i0054"], "{rest}");
+    }
+}
+
+#[test]
+fn an_error_where_nothing_does() {
+    for rest in [
+        "",
+        // Drawn nowhere, so not dragged.
+        r#"<setup><point>($a, 1)</point></setup>"#,
+        // Outside a graph, so not dragged.
+        r#"<point>($a, 1)</point>"#,
+        r#"<graph><point fixed>($a, 1)</point></graph>"#,
+        r#"<setup><point name="Q">($a, 1)</point></setup><graph><point copy="$Q" fixed/></graph>"#,
+    ] {
+        assert_eq!(codes(rest), ["cells-no-entry"], "{rest}");
+    }
+}
+
+/// An error is one at the reference, wherever it is written: the rest of
+/// the document loads.
+#[test]
+fn an_error_leaves_the_rest_of_the_document() {
+    for inside in [
+        r#"<math>$a[2]+1</math>"#,
+        r#"<point x="$a[2]" y="1"/>"#,
+        r#"<mathInput bindValueTo="$a[2]"/>"#,
+        r#"<math extend="$a[2]"/>"#,
+        r#"<math copy="$a[2]"/>"#,
+    ] {
+        let doc = load(&format!(
+            r#"<math name="a">5</math>{inside}<p name="p">hi</p>"#
+        ))
+        .unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "hi", "{inside}");
+        let errors = (doc.diagnostics().iter())
+            .filter(|d| d.code == "cells-no-entry")
+            .count();
+        assert_eq!(errors, 1, "{inside}");
+    }
+}
+
+/// The entry shows once the math has it.
+#[test]
+fn the_entry_shows_once_typed() {
+    let mut doc = load(
+        r#"<math name="a">x</math><mathInput name="i" bindValueTo="$a"/><p name="p">$a[2]</p>"#,
+    )
+    .unwrap();
+    let i = doc.resolve_path("i").unwrap();
+    let h = doc.parse_math("(1,2)").unwrap();
+    doc.act(i, "updateImmediateValue", &[h]);
+    doc.act(i, "updateValue", &[]);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "2");
+}

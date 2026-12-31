@@ -1374,7 +1374,8 @@ impl Error {
             | UnsupportedFor { .. }
             | NoGridYet(_)
             | BranchListsDiffer { .. }
-            | MoreItems(_) => "cells-unsupported",
+            | MoreItems(_)
+            | NeverGiven(_) => "cells-unsupported",
             NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children
