@@ -955,20 +955,8 @@ fn entry_wire(
                     },
                     EntryKind::Text => Wire::given_text(id, ctx.intern(&text)),
                     EntryKind::Boolean => {
-                        let word = text.trim();
-                        // A word is not true or false (VALUES-1.4): an
-                        // error at the list, and not true (#5734).
-                        if !word.eq_ignore_ascii_case("true")
-                            && !word.eq_ignore_ascii_case("false")
-                            && word.parse::<f64>().is_err()
-                            && word.chars().all(char::is_alphanumeric)
-                        {
-                            let message = format!(
-                                "`{word}` is not true or false: write `true` or `false`, or compare it"
-                            );
-                            ctx.type_mix(None, &message);
-                        }
-                        Wire::given(id, f64::from(u8::from(text.eq_ignore_ascii_case("true"))))
+                        let v = text_as_boolean(ctx, &text);
+                        Wire::given(id, f64::from(u8::from(v)))
                     }
                     // As written: a given expression a write may change, or
                     // blank for text that is no math.
@@ -2458,4 +2446,23 @@ pub mod tuple {
         });
         wiring
     }
+}
+
+/// Whether bare text among booleans, as an entry or an item, is `true`. A
+/// number or another word is neither true nor false (VALUES-1.4): an error
+/// at the tag, and not true (#5734, #5763).
+pub(crate) fn text_as_boolean(ctx: &mut PlanCtx<'_, '_>, text: &str) -> bool {
+    let word = text.trim();
+    let is = |b: &str| word.eq_ignore_ascii_case(b);
+    if !is("true") && !is("false") {
+        let number = word.parse::<f64>().is_ok();
+        if number || word.chars().all(char::is_alphanumeric) {
+            let what = if number { "a number, " } else { "" };
+            let message = format!(
+                "`{word}` is {what}not true or false: write `true` or `false`, or compare it"
+            );
+            ctx.type_mix(None, &message);
+        }
+    }
+    is("true")
 }

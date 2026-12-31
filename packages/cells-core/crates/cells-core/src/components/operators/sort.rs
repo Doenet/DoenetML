@@ -214,6 +214,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         sortByProp: attrs.sortByProp,
         children: split_joined(ctx, attrs.children),
     };
+    empty_prop_name(ctx);
     let drawn = order == Order::Drawn;
     let holds = holds_through_drags(drawn, &how.children);
     // Its operands components, objects or content, with no value (LISTS-2.5):
@@ -245,6 +246,25 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         dragPin: drag_pin(holds),
     });
     Ok(wiring)
+}
+
+/// A `sortByProp` written empty is read as not written, with a warning at it
+/// (DIAGNOSTICS-2.8, #5768).
+pub(crate) fn empty_prop_name(ctx: &mut PlanCtx<'_, '_>) {
+    if ctx
+        .written_attr_text("sortByProp")
+        .is_some_and(|t| t.trim().is_empty())
+    {
+        let tag = ctx.component_type().tag();
+        ctx.warn_at_attribute(
+            "sortByProp",
+            crate::diagnostics::IGNORED,
+            &format!(
+                "`sortByProp` is written empty, so the <{tag}> is made as if it weren't written."
+            ),
+            &crate::diagnostics::ignored("sortByProp", "empty"),
+        );
+    }
 }
 
 /// References written side by side are one operand, their product, as
@@ -908,16 +928,26 @@ pub(crate) fn wire_order(
     if converted.is_none() {
         one_type(ty, &mut ops, &empty, written)?;
     }
-    // A pair written beside a point is a point (#4405).
+    // A pair written beside a point is a point (#4405), and one value is a
+    // point of one coordinate, as in a list (LISTS-2.5, #5763).
     let mut pairs = Vec::new();
+    let mut lone = false;
     if !written && ops.iter().any(|o| o.kind == ValueKind::Point) {
         for (i, o) in ops.iter_mut().enumerate() {
-            if let ListEntry::Text(_, text) = &o.entry
-                && let Ok(points) = ctx.point_entries(vec![ListPiece::Text(text.clone())], 1.0)
+            let ListEntry::Text(_, text) = &o.entry else {
+                continue;
+            };
+            if let Ok(points) = ctx.point_entries(vec![ListPiece::Text(text.clone())], 1.0)
                 && let [GivenPoint::Tuple(xy)] = &points[..]
             {
                 o.kind = ValueKind::Point;
                 pairs.push((i, xy.clone()));
+            } else if !text.contains(',')
+                && let Some(x) = ctx.entry_math(&o.entry)
+            {
+                o.kind = ValueKind::Point;
+                pairs.push((i, [Source::math(x), Source::constant(NO_VALUE)]));
+                lone = true;
             }
         }
     }
@@ -953,7 +983,7 @@ pub(crate) fn wire_order(
     // missing value would be a word. A `<sortIndices>`'s positions only
     // where one collection comes last, so a position is its operand's.
     // Points of two coordinates each, by one of them.
-    let spatial = mode == Mode::Point && of_other_dims(ctx, &ops);
+    let spatial = mode == Mode::Point && (lone || of_other_dims(ctx, &ops));
     let ordered = match mode {
         Mode::Number => true,
         Mode::Point => !spatial && by_prop.is_none(),
@@ -1781,8 +1811,8 @@ pub(crate) fn operand_ports_read(
                         Wire::given_math(id, parsed.ok())
                     }
                     Mode::Boolean => {
-                        let v = text.trim().eq_ignore_ascii_case("true");
-                        Wire::given(id, if v { 1.0 } else { 0.0 })
+                        let v = crate::components::values::text_as_boolean(ctx, &text);
+                        Wire::given(id, f64::from(u8::from(v)))
                     }
                     Mode::Number | Mode::Point => match text.parse::<f64>() {
                         Ok(v) if !text.contains(['e', 'E', 'x', 'X', 'b', 'B', 'n', 'N']) => {

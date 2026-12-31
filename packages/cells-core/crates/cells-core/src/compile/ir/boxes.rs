@@ -431,11 +431,13 @@ impl Boxes<'_> {
         // and dropped by the compile's loop from a box no cycle made
         // (`plan_and_check`, #4346).
         // So is a setting written as a reference to a point, an error at
-        // its attribute reported beside the box's (DIAGNOSTICS-2.8, #3072).
+        // its attribute reported beside the box's (DIAGNOSTICS-2.8, #3072),
+        // and an attribute read as not written, a warning at it (#5768).
         warnings.retain(|d| {
             d.node.is_none_or(|n| !boxes.contains(&n))
                 || crate::compile::variants::is_variant_stop(d.code)
                 || (d.code == "doenet-w0106" && d.attribute.is_some())
+                || (d.code == crate::diagnostics::IGNORED && d.attribute.is_some())
         });
     }
 

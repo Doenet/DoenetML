@@ -6915,13 +6915,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: unexpected error doenet-e0076 at "<sort><point>(4,2)</point> 3</sort>"'
             - 'after the load: unexpected error doenet-e0076 at "<sort><vector>(4,2)</vector> 3</sort>"'
-    cells:
-        ref: "#5763"
-        reason: "a point or a vector beside 3 is refused"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<sort><point>(4,2)</point> 3</sort>"'
-            - 'after the load: unexpected error cells-unsupported at "<sort><vector>(4,2)</vector> 3</sort>"'
 ```
 
 ```yaml case
@@ -6937,12 +6930,6 @@ expectedFailures:
         reason: "3 is read as a math, so the sort is a type mix, an error at it, with no items"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5763"
-        reason: "3 is false, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sort><boolean>true</boolean> 3</sort>"'
 ```
 
 ```yaml case
@@ -7005,11 +6992,6 @@ expect:
 expectedFailures:
     js:
         ref: "#5768"
-        reason: "no warning at an empty sortByProp"
-        fails:
-            - 'after the load: no warning at "sortByProp=\"\""'
-    cells:
-        ref: "#5764, #5768"
         reason: "no warning at an empty sortByProp"
         fails:
             - 'after the load: no warning at "sortByProp=\"\""'
