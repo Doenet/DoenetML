@@ -6076,7 +6076,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// piece is a reference alone, which may stand for any number.
     pub(crate) fn ref_written_items(&self, p: RefId) -> Option<usize> {
         self.ref_written_pieces(p)?;
-        let row = self.ref_written_row(p)?;
+        // Its children are of the template it is written in, which an
+        // action in a repeat is not in.
+        let (rt, row) = self.ref_written_at(p)?;
         let node = row.node;
         let d = self.p.rd.dast;
         let mut elems = row.children.iter().filter_map(|c| match c {
@@ -6092,7 +6094,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 // (#2989).
                 NodeKind::Element => {
                     let e = elems.next()?;
-                    let own = self.p.rd.own_row(self.t, e);
+                    let own = self.p.rd.referent_row(rt, e);
                     if own.node != k
                         || !matches!(
                             own.component_type.text_kind(),
@@ -6200,6 +6202,12 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
+        self.ref_written_at(p).map(|(_, row)| row)
+    }
+
+    /// The element of [`Self::ref_written_row`], with the template it is
+    /// written in, which its children are of.
+    fn ref_written_at(&self, p: RefId) -> Option<(TemplateId, &Elem)> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()
             || !r.entries.is_empty()
@@ -6212,7 +6220,7 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let t = self.p.rd.template_up(self.t, r.hops);
         let (t, last) = self.written_at(t, last);
-        Some(self.p.rd.referent_row(t, last))
+        Some((t, self.p.rd.referent_row(t, last)))
     }
 
     /// Where element `e` of template `t` is written: a clone an unlinked
@@ -6542,7 +6550,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if self.p.ar.refs[p.index()].hops != 0 {
             return None;
         }
-        let row = self.ref_written_row(p)?;
+        let (rt, row) = self.ref_written_at(p)?;
         let Some(&Step::Elem(x)) = self.p.ar.refs[p.index()].steps.last() else {
             return None;
         };
@@ -6580,10 +6588,10 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
                 NodeKind::Element => {
                     let e = elems.next()?;
-                    if self.p.rd.own_row(self.t, e).node != k {
+                    if self.p.rd.referent_row(rt, e).node != k {
                         return None;
                     }
-                    out.push(self.p.rd.written_dims(self.t, e));
+                    out.push(self.p.rd.written_dims(rt, e));
                 }
                 _ => return None,
             }
