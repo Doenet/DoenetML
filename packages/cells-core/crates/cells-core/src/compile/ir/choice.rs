@@ -66,7 +66,8 @@ pub(crate) struct ChoiceDef {
     pub(crate) replacement_by: Option<((TemplateId, ElemId), Vec<bool>)>,
     /// How likely each option is to be picked, against the others: 1 where
     /// not written, and for one written with a reference, until the check
-    /// evaluates it.
+    /// evaluates it; NaN for one the iteration or the variant decides,
+    /// which a build reads as the build before found it.
     pub(crate) weights: Vec<f64>,
     /// Each option's `selectWeight` that is no literal, by the option's
     /// position, and the element that writes it: a document constant the check evaluates into `weights`

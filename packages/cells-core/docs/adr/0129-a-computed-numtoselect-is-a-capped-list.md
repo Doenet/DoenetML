@@ -4,6 +4,7 @@ Status: implemented 2026-12-22 for `<selectFromSequence>` of numbers,
 `<selectRandomNumbers>` and `<selectPrimeNumbers>` (#3004, #3012).
 Amended 2026-12-23: the list-making operators over a collection whose
 count is a cell (#4176); see "Amendment" below.
+Amended 2026-12-31: an option's `selectWeight` (#5805); see the last amendment.
 Builds on ADR 0037 (a load-time choice reads constants, and the check
 evaluates them) and ADR 0041 decision 2 (a dynamic sequence is a capped
 list). `<select>` kept its document-constant `numToSelect` until the
@@ -285,3 +286,15 @@ scope (a selection's value, an iteration's index), as a selection's is.
 - Options of different types make no such repeat, and a `<collect>` reads
   none: those are refused, as before. Options that each hold a list make a
   list of lists, an error (LISTS-2.11).
+
+## Amendment 2026-12-31: a `<select>`'s weights
+
+An `<option>`'s `selectWeight` written with a reference is a document
+constant the check evaluates. One that differs by the iteration or the
+variant (`<repeat for="0 1" valueName="v"><select><option
+selectWeight="$v">`) is known only where it is drawn, so a build draws by
+the value the build before found, and is followed by another where it drew by
+a value that is no longer the weight (`Structure::weights`), as a count is.
+It is kept among the counts as the bits of an `f32`. One that is no positive
+number is 0; where all are 0 the last option is picked, as on the JavaScript
+core.

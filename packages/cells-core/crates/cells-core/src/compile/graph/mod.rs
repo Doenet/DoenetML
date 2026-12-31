@@ -30,6 +30,7 @@
 
 use super::*;
 use crate::compile::FxMap;
+use crate::compile::ir::num_to_select_port;
 use crate::components::SameCell;
 use crate::components::{Collection, PropAt, PropSel};
 use crate::error::Error;
@@ -1599,6 +1600,15 @@ impl<'c> Stamp<'c> {
         {
             let count = self.g.port(t, e, pi);
             self.g.view_reads.push(count);
+        }
+        // An option's weight its scope decides is read once built
+        // (`Structure::weights`).
+        for i in 0..def.weights_at.len() {
+            let port = num_to_select_port(self.component_type(Comp::Elem(t, e))) + 1 + i;
+            if port < self.g.n_ports[t.index()][e.index()] as usize {
+                let weight = self.g.port(t, e, port);
+                self.g.view_reads.push(weight);
+            }
         }
         let mut cases = Vec::new();
         for b in branches {

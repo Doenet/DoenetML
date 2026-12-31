@@ -313,6 +313,8 @@ fn compile_once(
         plans.structural_depth = found.structural_depth;
         let mut picks: Vec<Vec<(ElemId, PickCount)>> = vec![Vec::new(); plans.templates.len()];
         for (cid, weights) in found.weights {
+            // Known a pass after what they read is, as a count is.
+            plans.structural_depth += u32::from(weights.iter().any(|w| w.is_nan()));
             plans.choices[cid.index()].weights = weights;
         }
         for &(cid, n) in &found.picks {

@@ -54,3 +54,49 @@ fn a_copy_of_a_select_weighs_its_options_alike() {
     let p = shows(&doc, "p");
     assert!(p.contains('b') && !p.contains('a'), "{p}");
 }
+
+/// One the iteration or the variant decides weighs each select's own
+/// options, and those of iterations a reader adds.
+#[test]
+fn a_weight_may_differ_by_iteration_and_by_variant() {
+    let select = |a: &str, b: &str| {
+        format!(
+            r#"<select><option selectWeight="{a}"><text>x</text></option><option selectWeight="{b}"><text>y</text></option></select>"#
+        )
+    };
+    let doc = load(&format!(
+        r#"<list name="l">0 5 0</list>
+        <p name="p"><repeat for="0 1 0 1" valueName="v">{}</repeat></p>
+        <p name="q"><repeat for="1 2 3" valueName="v" indexName="i">{}</repeat></p>
+        <p name="r"><repeat for="0 1" valueName="u"><repeat for="0 1" valueName="v">{}</repeat></repeat></p>
+        <setup><selectFromSequence name="k" from="0" to="1"/></setup><p name="s">$k {}</p>"#,
+        select("$v", "1-$v"),
+        select("$l[$i]", "($v-2)^2"),
+        select("($u-$v)^2", "1-($u-$v)^2"),
+        select("$k", "1-$k"),
+    ))
+    .unwrap();
+    assert_eq!(codes(&doc), [""; 0], "{:?}", doc.diagnostics());
+    let plain = |name: &str| shows(&doc, name).replace([',', ' '], "");
+    assert_eq!(plain("p"), "yxyx");
+    assert_eq!(plain("q"), "yxy");
+    assert_eq!(plain("r"), "yxxy");
+    assert!(
+        ["0y", "1x"].contains(&plain("s").as_str()),
+        "{}",
+        plain("s")
+    );
+
+    let mut doc = load(&format!(
+        r#"<mathInput name="n" prefill="2"/><p name="p"><repeatForSequence length="$n" valueName="v">{}</repeatForSequence></p>"#,
+        select("2-$v", "$v-1"),
+    ))
+    .unwrap();
+    let plain = |doc: &Document| shows(doc, "p").replace([',', ' '], "");
+    assert_eq!(plain(&doc), "xy");
+    let n = doc.resolve_path("n").unwrap();
+    let four = doc.parse_math_for(n, "4").unwrap();
+    doc.act(n, "updateImmediateValue", &[four]);
+    doc.act(n, "updateValue", &[]);
+    assert_eq!(plain(&doc), "xyyy");
+}

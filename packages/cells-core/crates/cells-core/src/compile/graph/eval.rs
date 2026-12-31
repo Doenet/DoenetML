@@ -2701,7 +2701,7 @@ fn check_primes(
 
 /// An option's weight written with a reference, attribute `a` of `option`,
 /// planned at port `n`: one number wherever the select is drawn, and in
-/// every variant. An error is marked at the attribute.
+/// every variant, or NaN where it may differ. An error is marked at the attribute.
 fn option_weight(
     k: &mut Constants<'_, '_>,
     c: CompiledRef<'_>,
@@ -2715,17 +2715,12 @@ fn option_weight(
     } else {
         match k.range(n).as_point() {
             Some(w) if w.is_finite() => return Ok(w),
+            // One that differs by the iteration or the variant: read where
+            // it is drawn.
+            None => return Ok(f64::NAN),
             Some(_) => Error::BadValue {
                 attr: attr.into(),
                 text: written(),
-            }
-            .at_attr(attr),
-            // One that differs by the variant or the iteration isn't read yet.
-            None => Error::ChoiceNotAnalysable {
-                tag: "option".into(),
-                attr: attr.into(),
-                part: written(),
-                within: None,
             }
             .at_attr(attr),
         }
@@ -2832,7 +2827,8 @@ fn check_select(
                 options: n,
             });
         }
-        let drawable = weights.iter().filter(|&&w| w > 0.0).count();
+        // One not known here may be drawn.
+        let drawable = (weights.iter()).filter(|&&w| w > 0.0 || w.is_nan()).count();
         if drawable == 0 || !def.with_replacement && num as usize > drawable {
             return Err(Error::Unsupported(
                 "a <select> whose remaining options all have weight 0".into(),

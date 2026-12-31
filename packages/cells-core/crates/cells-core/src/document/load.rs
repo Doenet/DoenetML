@@ -255,6 +255,11 @@ impl Built {
                 .all(|l| self.live_length(l) == l.gathered)
             && self
                 .structure
+                .weights
+                .iter()
+                .all(|w| self.weight(w) == w.drawn)
+            && self
+                .structure
                 .indexed
                 .iter()
                 .all(|i| self.indexed_present(i) == i.open)
@@ -263,6 +268,11 @@ impl Built {
     /// Whether what an indexed reference a collect gathers names exists.
     pub fn indexed_present(&self, i: &crate::build::Indexed) -> bool {
         self.cells[i.present.index()] == 1.0
+    }
+
+    /// The option's weight `w` now is, as a count.
+    pub fn weight(&self, w: &crate::build::Weight) -> u32 {
+        crate::build::Weight::bits(self.cells[w.cell.index()])
     }
 
     /// How many entries list `l`, which a collect gathers from, now has.
