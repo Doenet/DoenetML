@@ -856,14 +856,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#5715"
-        reason: "a boolean isn't a number, a warning at it"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-w0203 at "$b"'
-            - "after step 1 (setBoolean): p shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0203 at "$b"'
 ```
 
 ```yaml case

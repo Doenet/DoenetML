@@ -592,20 +592,17 @@ impl Planning<'_> {
     }
 
     /// `source`, what a `displaySmallAsZero` is written as, where that is no
-    /// number, which leaves small numbers as they are: a boolean, a type mix
-    /// with a warning (VALUES-1.4), not a threshold of 1; and an
-    /// expression, while it is none. None for any other.
+    /// number: a boolean stands for the thresholds `true` and `false` are,
+    /// `1e-14` and `0` (ATTRIBUTES-1.4, #5715); and an expression leaves
+    /// small numbers as they are while it is none. None for any other.
     fn no_threshold(&mut self, t: TemplateId, e: ElemId, source: &Source) -> Option<Source> {
         match *source {
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
                 if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Boolean) {
                     return None;
                 }
-                let node = self.ar.refs[p.index()].node;
-                let message =
-                    crate::compile::read::boolean_as_number(&self.rd.dast.macro_display(node));
-                self.ar.type_mix(node, &message);
-                Some(Source::constant(0.0))
+                let on = self.hide(t, e, source.clone());
+                Some(Source::computed_k(OpSpec::Mul, on, 1e-14))
             }
             Source::Flow(_) => {
                 let held = self.hide(t, e, source.clone());

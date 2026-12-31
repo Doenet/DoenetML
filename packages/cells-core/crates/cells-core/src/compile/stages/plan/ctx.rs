@@ -10255,6 +10255,33 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(out)
     }
 
+    /// A child of a `<piecewiseFunction>` that is no function, written at
+    /// `node`, is left out, with one warning at it (DIAGNOSTICS-2.1, #5211).
+    fn no_piece(&mut self, node: NodeId, child: String) {
+        const CODE: &str = "doenet-w0107";
+        if node == NodeId::NONE
+            || self
+                .p
+                .ar
+                .warnings
+                .iter()
+                .any(|d| d.code == CODE && d.node == Some(node))
+        {
+            return;
+        }
+        let tag = self.component_type().tag();
+        self.p.ar.warn_with(
+            node,
+            CODE,
+            &format!("`{child}` is no function, so it is no piece of the `<{tag}>`"),
+            Vec::from([
+                ("componentType", tag.to_string()),
+                ("children", format!("`{child}`")),
+                ("rowOfTabular", "false".to_string()),
+            ]),
+        );
+    }
+
     fn functions_in(&mut self, at: ElemId, depth: usize, out: &mut Vec<Reached>) -> Result<()> {
         use crate::components::Role;
         let tag = self.component_type().tag();
@@ -10288,6 +10315,11 @@ impl<'a> PlanCtx<'_, 'a> {
                             within: None,
                             depth,
                         });
+                    } else if self.component_type() == ComponentType::PiecewiseFunction
+                        && ty != ComponentType::Label
+                        && !self.p.rd.is_not_content(row.node)
+                    {
+                        self.no_piece(row.node, format!("<{}>", ty.tag()));
                     }
                 }
                 // One that names nothing is reported where it stands; one
@@ -10309,6 +10341,9 @@ impl<'a> PlanCtx<'_, 'a> {
                                 && !row.component_type.is_function()
                     }) {
                         return refused(&self.p.ar.ref_display(self.p.rd.dast, p));
+                    }
+                    if self.component_type() == ComponentType::PiecewiseFunction {
+                        self.no_piece(node, format!("${}", self.p.rd.dast.macro_written(node)));
                     }
                 }
             }

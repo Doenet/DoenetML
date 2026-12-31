@@ -158,16 +158,25 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Warned when the source decides them (DIAG-2): a variable that is
     // the independent variable, two the same.
     let names: Vec<&str> = vars.iter().filter_map(|v| v.name.as_deref()).collect();
+    let cause = match ctx.written_attr_nodes("variables").is_some() {
+        true => "variables",
+        false => "independentVariable",
+    };
     if ind_name.as_deref().is_some_and(|ind| names.contains(&ind)) {
-        ctx.warn(
+        // Where the author wrote the cause (DIAGNOSTICS-2.4, #5538).
+        ctx.warn_at_attribute(
+            cause,
             "doenet-w0045",
             "Variables of `<odeSystem>` must be different than independent variable",
+            &[],
         );
     }
     if (1..names.len()).any(|i| names[..i].contains(&names[i])) {
-        ctx.warn(
+        ctx.warn_at_attribute(
+            "variables",
             "doenet-w0046",
             "Can't define ODE RHS functions with duplicate dependent variable names",
+            &[],
         );
     }
     let vars: Vec<Port> = vars

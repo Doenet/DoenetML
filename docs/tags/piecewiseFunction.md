@@ -534,11 +534,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<piecewiseFunction name=\"f\"><math>x^2</math><function domain=\"(0,1)\">x</function><function>2</function></piecewiseFunction>"'
             - 'after the load: unexpected warning doenet-w0107 at "$$f(0.5)"'
             - 'after the load: unexpected warning doenet-w0107 at "$$f(3)"'
-    cells:
-        ref: "#5211"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<math>x^2</math>"'
 ```
 
 ## Open items

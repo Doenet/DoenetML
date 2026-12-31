@@ -222,14 +222,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "variables=\"x x\""'
             - 'after the load: unexpected warning doenet-w0046 at "<odeSystem name=\"b\" variables=\"x x\">'
-    cells:
-        ref: "#5538"
-        reason: "the warning is at the tag"
-        fails:
-            - 'after the load: no warning at "variables=\"y\""'
-            - 'after the load: no warning at "variables=\"x x\""'
-            - 'after the load: unexpected warning doenet-w0045 at "<odeSystem name=\"a\" variables=\"y\" independentVariable=\"y\">'
-            - 'after the load: unexpected warning doenet-w0046 at "<odeSystem name=\"b\" variables=\"x x\">'
 ```
 
 ```yaml case
@@ -247,12 +239,6 @@ expectedFailures:
         reason: "the document does not load"
         fails:
             - "does not load: Error: dopri"
-    cells:
-        ref: "#5538"
-        reason: "the warning is at the tag"
-        fails:
-            - 'after the load: no warning at "variables=\"x x\""'
-            - 'after the load: unexpected warning doenet-w0046 at "<odeSystem name=\"b\"'
 ```
 
 ```yaml case
