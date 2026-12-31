@@ -146,6 +146,14 @@ impl crate::components::ComponentType {
         matches!(self, T::Sort | T::Shuffle)
     }
 
+    /// Whether this type takes references written side by side as one
+    /// operand, their product, as a list does (LISTS-1.6, #5686): a
+    /// `<sort>`'s and a `<shuffle>`'s, whose plan splits them again where
+    /// they are not numbers or maths.
+    pub(crate) fn joins_references(self) -> bool {
+        self.reads_literals_as_math()
+    }
+
     /// Whether this type puts its operands in an order drawn, comparing
     /// none: a `<shuffle>`'s, which moves a group of several whole where a
     /// sort can't compare one (LISTS-2.5, #3163).
@@ -204,7 +212,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         sortByComponent: attrs.sortByComponent.unwrap_or(Source::given(1.0)),
         sortVectorsBy: attrs.sortVectorsBy,
         sortByProp: attrs.sortByProp,
-        children: attrs.children,
+        children: split_joined(ctx, attrs.children),
     };
     let drawn = order == Order::Drawn;
     let holds = holds_through_drags(drawn, &how.children);
@@ -237,6 +245,39 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         dragPin: drag_pin(holds),
     });
     Ok(wiring)
+}
+
+/// References written side by side are one operand, their product, as
+/// in a list (LISTS-1.6, #5686), where each is a number or a math; of
+/// other values (points, texts, booleans) each is its own.
+fn split_joined(ctx: &mut PlanCtx<'_, '_>, children: Vec<ListPiece>) -> Vec<ListPiece> {
+    let mut out = Vec::with_capacity(children.len());
+    for piece in children {
+        let ListPiece::Math(frags) = &piece else {
+            out.push(piece);
+            continue;
+        };
+        let refs: Option<Vec<RefId>> = frags
+            .iter()
+            .map(|f| match f {
+                PieceFrag::Ref(p) => Some(*p),
+                PieceFrag::Text(_) => None,
+            })
+            .collect();
+        let numeric = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
+            matches!(
+                ctx.entry_kind(&ListEntry::Ref(p)),
+                Some(ValueKind::Number | ValueKind::Math)
+            )
+        };
+        match refs {
+            Some(refs) if refs.len() > 1 && !refs.iter().all(|&p| numeric(ctx, p)) => {
+                out.extend(refs.into_iter().map(ListPiece::Reference))
+            }
+            _ => out.push(piece),
+        }
+    }
+    out
 }
 
 /// The operands of a `<sort>` or `<shuffle>` whose children are all
@@ -1609,10 +1650,14 @@ pub(crate) fn operand_ports_read(
                     ctx.read_as(id, opts.clone());
                 }
                 let m = wiring.hidden(Source::sym_expr(id, Post::None));
-                if mode == Mode::Text {
-                    wiring.hidden(Source::computed(text_of(false), vec![m]))
-                } else {
-                    m
+                match mode {
+                    Mode::Text => wiring.hidden(Source::computed(text_of(false), vec![m])),
+                    // A formula among numbers is the number it evaluates
+                    // to (`2$x` under `type="number"`, #5690).
+                    Mode::Number => {
+                        wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![m]))
+                    }
+                    _ => m,
                 }
             }
             ListEntry::Ref(_) => match (mode, kind) {

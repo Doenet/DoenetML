@@ -1470,10 +1470,14 @@ impl Reader<'_> {
             let value = self.parse_attr(ar, t, scope, node, decl)?;
             record.values.push(value);
         }
-        let joins = matches!(
-            component_type.list_entry(),
-            Some(crate::components::EntryKind::Number | crate::components::EntryKind::Math)
-        );
+        // A sort's or shuffle's operands split as a list's (LISTS-1.6,
+        // #5686); its plan splits those not numbers or maths again.
+        let sorts = component_type.joins_references();
+        let joins = sorts
+            || matches!(
+                component_type.list_entry(),
+                Some(crate::components::EntryKind::Number | crate::components::EntryKind::Math)
+            );
         let was = std::mem::replace(&mut ar.refs_join, joins);
         let children = self.parse_children(
             ar,
@@ -2988,7 +2992,9 @@ impl SourceReader<'_> {
         // A list's references side by side are one entry; an operator's
         // are operands of their own.
         let joins = ar.refs_join
-            && ComponentType::from_tag(owner).is_some_and(crate::components::values::list::is_list);
+            && ComponentType::from_tag(owner).is_some_and(|ty| {
+                crate::components::values::list::is_list(ty) || ty.joins_references()
+            });
         fn end(
             frags: &mut Vec<PieceFrag>,
             piece: &mut String,

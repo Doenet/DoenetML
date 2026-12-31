@@ -216,12 +216,6 @@ doenetML: |
     <number name="x">10</number><number name="y">3</number>
     <p name="p"><shuffle name="s" type="number">$x$y 30</shuffle>; $s.numItems</p>
 expect: { showsOf: [{ name: p, shows: "30, 30; 2" }] }
-expectedFailures:
-    cells:
-        ref: "#5686"
-        reason: "each reference is an item of its own"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### shuffle.follows: a shuffle holds every item when it has more or fewer
