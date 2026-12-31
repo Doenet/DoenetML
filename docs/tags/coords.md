@@ -171,12 +171,6 @@ doenetML: |
     <graph><point name="P">$c</point><circle name="o" center="$c"/><lineSegment name="s" endpoints="$c (0,0)"/><vector name="v">$c</vector></graph>
     <p name="p">$P|$o.center|$s.endpoints|$v.displacement</p>
 expect: { showsOf: [{ name: p, shows: "(4,6)|(4,6)|(4,6), (0,0)|(4,6)" }] }
-expectedFailures:
-    cells:
-        ref: "#5745"
-        reason: "the point is wrong, and the vector a blank"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case

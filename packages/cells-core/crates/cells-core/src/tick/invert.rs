@@ -1170,6 +1170,11 @@ impl RequestEngine<'_> {
         let engine = &mut *self.sym.engine;
         let mut held = Vec::with_capacity(links.len());
         for (at, &(kind, _, k)) in links.iter().enumerate().rev() {
+            // A coordinate of arithmetic on tuples is one of the tuple it
+            // gives, which the write replaces it with (#5745).
+            if kind == SymKind::CoordEntry {
+                h = engine.as_tuple(h);
+            }
             held.push((kind, k, h));
             if at > 0 {
                 h = match kind {

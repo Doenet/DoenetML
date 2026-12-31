@@ -156,6 +156,8 @@ pub(crate) fn with_entries_vector(engine: &mut Engine, h: Handle, d: Handle) -> 
 /// point's is, 0 for one past those it has; blanks where it holds none.
 pub(crate) fn point_in_space(engine: &mut Engine, h: Handle, dims: f64) -> Handle {
     let n = if dims == 3.0 { 3 } else { 2 };
+    // Arithmetic on tuples is the tuple it gives (#5745).
+    let h = engine.as_tuple(h);
     let xs = crate::sym::engine::vector_entries(engine.expr(h));
     let xs: Vec<Expr> = (0..n)
         .map(|k| match xs.get(k) {

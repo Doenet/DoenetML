@@ -2067,6 +2067,16 @@ impl Engine {
         Some(self.push(e))
     }
 
+    /// `h`, or the tuple it gives where it is arithmetic on tuples
+    /// (`(1,2)+(3,4)` is `(4,6)`), of any count: what a coordinate of it
+    /// reads (#5745).
+    pub fn as_tuple(&mut self, h: Handle) -> Handle {
+        match tuple_arithmetic_of_any(&self.exprs[h.index()]) {
+            Some(e) => self.push(e),
+            None => h,
+        }
+    }
+
     /// Whether `h` is a tuple, or arithmetic on tuples that gives one: no
     /// one coordinate (INTERACTION-1.6, #4857).
     pub fn gives_entries(&self, h: Handle) -> bool {
