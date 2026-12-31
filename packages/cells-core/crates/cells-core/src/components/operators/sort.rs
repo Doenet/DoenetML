@@ -223,9 +223,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         .sortByProp
         .as_deref()
         .is_some_and(|s| !s.trim().is_empty());
-    if let Some(refs) = component_operands(ctx, &how.children, drawn, by_prop)? {
+    if let Some((refs, item)) = component_operands(ctx, &how.children, drawn, by_prop)? {
         let n = refs.len();
-        let mut wiring = wire_components(ctx, &how, drawn, &refs)?;
+        let mut wiring = wire_components(ctx, &how, drawn, &refs, item)?;
         wiring.set_planned(Planned {
             numComponents: Wire::constant(n as f64),
             asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
@@ -303,20 +303,20 @@ fn split_joined(ctx: &mut PlanCtx<'_, '_>, children: Vec<ListPiece>) -> Vec<List
 /// The operands of a `<sort>` or `<shuffle>` whose children are all
 /// components, objects or content, each an element written in it (LISTS-2.5): a
 /// reference to each; none where any child is text or a value. A
-/// `<shuffle>`'s (`drawn`) may be groups of several, each kept whole.
+/// `<shuffle>`'s (`drawn`) may be groups of several, each kept whole. With
+/// them, the one type objects compared by a prop are, whose props alone
+/// each has (LISTS-2.8, #4719).
 fn component_operands(
     ctx: &mut PlanCtx<'_, '_>,
     children: &[ListPiece],
     drawn: bool,
     by_prop: bool,
-) -> Result<Option<Vec<RefId>>> {
+) -> Result<Option<(Vec<RefId>, Option<ComponentType>)>> {
     use crate::components::types::TypeKind;
     let mut written = Vec::with_capacity(children.len());
     let mut text = false;
-    // A list given by reference that says its type (`type="polygon"`)
-    // makes its items that type, which this core doesn't model for
-    // objects (#4719): its items are compared by a prop as they are only
-    // where it says none or theirs.
+    // The types lists given by reference say (`type="polygon"`), which
+    // their items are (LISTS-2.8, #4719).
     let mut said: Vec<Option<String>> = Vec::new();
     // A repeat's iterations in a shuffle, each one operand, kept whole
     // (#3163).
@@ -353,20 +353,48 @@ fn component_operands(
         }
     }
     // Compared by a prop, objects read elsewhere as their entries (a
-    // rectangle's vertices) are the components compared where all are of
-    // one type, so each has the prop as it is (LISTS-2.5, #4717); of
-    // several types, a list of them is of a type they share (#4719).
-    let by_prop = by_prop && {
-        let mut types = written
+    // rectangle's vertices) are the components compared (LISTS-2.5,
+    // #4717), all of the type a list of them says or, with none, of the
+    // nearest type they share (#4719).
+    let item = by_prop
+        .then(|| {
+            let mut types: Vec<ComponentType> = written
+                .iter()
+                .map(|&p| ctx.reference_type(p).ok().flatten())
+                .collect::<Option<_>>()?;
+            for ty in said.iter().flatten() {
+                types.push(ComponentType::from_tag(ty)?);
+            }
+            crate::components::types::join(&types)
+        })
+        .flatten();
+    // Objects that share none are two types (LISTS-2.5).
+    if by_prop && item.is_none() {
+        let types: Vec<ComponentType> = written
             .iter()
-            .map(|&p| ctx.reference_type(p).ok().flatten());
-        let first = types.next().flatten();
-        first.is_some_and(|first| {
-            said.iter()
-                .flatten()
-                .all(|ty| ty.eq_ignore_ascii_case(first.tag()))
-        }) && types.all(|ty| ty == first)
-    };
+            .filter_map(|&p| ctx.reference_type(p).ok().flatten())
+            .collect();
+        let object = |ty: &ComponentType| {
+            ty.response().is_none() && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
+        };
+        if !text && types.len() == written.len() && types.iter().all(object) {
+            let mut kinds: Vec<String> = Vec::new();
+            for t in &types {
+                let k = format!("<{}>", t.tag());
+                if !kinds.contains(&k) {
+                    kinds.push(k);
+                }
+            }
+            if kinds.len() > 1 {
+                return Err(Error::ListKindsMix {
+                    tag: ctx.component_type().tag().into(),
+                    kinds: kinds.join(", "),
+                    args: Box::default(),
+                });
+            }
+        }
+    }
+    let by_prop = item.is_some();
     let mut refs = Vec::with_capacity(written.len());
     // The tags of those with a value, and of content, where both are there.
     let mut values: Vec<&'static str> = Vec::new();
@@ -492,7 +520,7 @@ fn component_operands(
     if text || refs.len() < written.len() {
         return Ok(None);
     }
-    Ok((!refs.is_empty()).then_some(refs))
+    Ok((!refs.is_empty()).then_some((refs, item)))
 }
 
 /// Whether `ty` is content (LISTS-2.5), which a sort compares no value of,
@@ -602,6 +630,7 @@ fn wire_components(
     how: &How,
     drawn: bool,
     refs: &[RefId],
+    item: Option<ComponentType>,
 ) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let mut wiring = ElemWiring::with_list(ty, refs.len());
@@ -615,6 +644,17 @@ fn wire_components(
             .iter()
             .map(|_| wiring.hidden(Source::constant(NO_VALUE)))
             .collect(),
+        // A property their one type hasn't, though some of them do: they
+        // keep the order written (LISTS-2.8, #4719).
+        (false, Some(name))
+            if let Some(item) = item
+                && !has_prop(item, name) =>
+        {
+            names_no_prop(ctx, item, name);
+            refs.iter()
+                .map(|_| wiring.hidden(Source::constant(NO_VALUE)))
+                .collect()
+        }
         (false, Some(name)) => refs
             .iter()
             .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), None, name))
@@ -1731,7 +1771,22 @@ fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
         }
         first = first.or(ty);
     }
-    let Some(item) = first else { return };
+    if let Some(item) = first {
+        names_no_prop(ctx, item, name);
+    }
+}
+
+/// Whether a component of type `ty` has a prop `name`, in any letter case.
+fn has_prop(ty: ComponentType, name: &str) -> bool {
+    ty.resolve_prop(name).is_some()
+        || (ty.prop_defs().iter().map(|d| d.name))
+            .chain(ty.def().combined_props.iter().map(|(n, _)| *n))
+            .chain(ty.alternate_names().map(|(n, _)| n))
+            .any(|n| n.eq_ignore_ascii_case(name))
+}
+
+/// The error at `sortByProp="name"` that a `<item>` has no such property.
+fn names_no_prop(ctx: &mut PlanCtx<'_, '_>, item: ComponentType, name: &str) {
     let (component, item) = (ctx.component_type().tag(), item.tag());
     ctx.unusable_parameters(
         "doenet-w0198",

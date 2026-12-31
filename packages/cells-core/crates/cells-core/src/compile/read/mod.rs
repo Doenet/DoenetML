@@ -46,6 +46,7 @@ pub(in crate::compile) use refs::{
 };
 pub(in crate::compile) mod same_as;
 mod source;
+pub(in crate::compile) use source::read_as_entries;
 mod types;
 mod value_elems;
 pub(in crate::compile) mod values;

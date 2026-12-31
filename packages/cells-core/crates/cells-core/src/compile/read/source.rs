@@ -369,7 +369,7 @@ impl SourceReader<'_> {
                 _ => false,
             });
         let kids = self.elem_children(t, e);
-        // Compared by a prop (`sortByProp`), objects of one type read
+        // Compared by a prop (`sortByProp`), objects that share a type, read
         // elsewhere as their entries (a rectangle's vertices) are kept
         // whole too, as the sort plans them (`sort::component_operands`,
         // #4717).
@@ -377,18 +377,12 @@ impl SourceReader<'_> {
             && d.attr_peek(el.node, "sortByProp")
                 .and_then(|a| self.attr_text(a))
                 .is_some_and(|s| !s.trim().is_empty());
-        let first = kids
-            .first()
-            .map(|&k| self.outlined(t).elems[k.index()].component_type);
-        let object = |k: ElemId| {
-            let ty = self.outlined(t).elems[k.index()].component_type;
-            Some(ty) == first
-                && ty.response().is_none()
-                && ty.list_entry().is_some()
-                && ty
-                    .typing()
-                    .is_some_and(|x| x.kind == crate::components::types::TypeKind::Object)
-        };
+        let types: Vec<ComponentType> = (kids.iter())
+            .filter(|&&k| !self.kept_whole(t, k))
+            .map(|&k| self.outlined(t).elems[k.index()].component_type)
+            .collect();
+        let by_prop = by_prop && crate::components::types::join(&types).is_some();
+        let object = |k: ElemId| read_as_entries(self.outlined(t).elems[k.index()].component_type);
         // A shuffle moves a repeat's iterations whole, each one (#3163).
         let drawn = el.component_type.orders_by_draw();
         let all = !el.children.is_empty()
@@ -548,6 +542,17 @@ impl SourceReader<'_> {
             .filter(|&n| d.kind(n) != NodeKind::Element && !self.is_blank(n))
             .collect()
     }
+}
+
+/// Whether a component of type `ty` is an object read elsewhere as its
+/// entries (a rectangle, as its vertices), which a sort by a prop compares
+/// as itself (LISTS-2.5, #4717).
+pub(in crate::compile) fn read_as_entries(ty: ComponentType) -> bool {
+    ty.response().is_none()
+        && ty.list_entry().is_some()
+        && ty
+            .typing()
+            .is_some_and(|x| x.kind == crate::components::types::TypeKind::Object)
 }
 
 /// Whether `el` is a group or a module, whose content its parent reads as

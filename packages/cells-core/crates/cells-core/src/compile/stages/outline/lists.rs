@@ -767,6 +767,15 @@ impl Outlining<'_> {
         }
     }
 
+    /// Whether `el` is a sort that names the property it compares its items
+    /// by (`sortByProp`).
+    fn sorts_by_prop(&self, el: &Elem) -> bool {
+        !el.component_type.orders_by_draw()
+            && (self.dast.attr_peek(el.node, "sortByProp"))
+                .and_then(|a| self.rd().attr_text(a))
+                .is_some_and(|s| !s.trim().is_empty())
+    }
+
     /// Whether the elements written in `e` of template `t`, and what the
     /// references `macros` written there name, are all components.
     fn holds_components(&mut self, t: TemplateId, e: ElemId, macros: &[NodeId]) -> bool {
@@ -782,9 +791,14 @@ impl Outlining<'_> {
                     .plays(Role::Group)
                 && this.rd().kept_whole(rt, k)
         };
+        // Compared by a prop, an object read elsewhere as its entries (a
+        // rectangle, as its vertices) is one too (LISTS-2.5, #4719).
+        let by_prop = self.sorts_by_prop(&self.outlined(t).elems[e.index()]);
+        let held = |ty: ComponentType| {
+            is_component(ty) || by_prop && crate::compile::read::read_as_entries(ty)
+        };
         self.rd().elem_children(t, e).into_iter().all(|k| {
-            is_component(self.outlined(t).elems[k.index()].component_type)
-                || whole_group(self, t, k)
+            held(self.outlined(t).elems[k.index()].component_type) || whole_group(self, t, k)
         }) && macros.iter().all(|&m| {
             let rd = Reader::new(self.dast, &self.settled);
             let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, e, m) else {
@@ -795,7 +809,7 @@ impl Outlining<'_> {
             }
             match self.rd().static_target(&self.ar, t, p) {
                 Some((rt, x)) => {
-                    is_component(self.outlined(rt).elems[x.index()].component_type)
+                    held(self.outlined(rt).elems[x.index()].component_type)
                         || whole_group(self, rt, x)
                 }
                 None => false,
@@ -1832,12 +1846,16 @@ impl Outlining<'_> {
             }
             held.push(self.rd().static_target(&self.ar, t, p)?);
         }
+        let by_prop = self.sorts_by_prop(el);
         let mut first = None;
         for (at, x) in held {
             let ty = self.outlined(at).elems[x.index()].component_type;
             // A group of several is one item (LISTS-2.11).
             let group = ty.plays(Role::Group) && self.rd().elem_children(at, x).len() > 1;
-            if !is_component(ty) && !group {
+            if !is_component(ty)
+                && !group
+                && !(by_prop && crate::compile::read::read_as_entries(ty))
+            {
                 return None;
             }
             let item = match ty.plays(Role::ItemList) {
