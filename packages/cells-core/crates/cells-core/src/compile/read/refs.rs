@@ -3421,7 +3421,10 @@ impl<'a> SourceReader<'a> {
                         }
                         return true;
                     }
+                    // A list over a value (`<list>$i</list>`) holds that
+                    // value's entries, not a count of its own (#5779).
                     if values_only
+                        && !crate::components::values::over_value::is_over_value(el.component_type)
                         && self
                             .count_attrs(el.component_type)
                             .is_some_and(|c| !c.is_empty())
@@ -12914,11 +12917,23 @@ impl<'a> SourceReader<'a> {
     /// bare name and nothing else (`<group>$ml</group>`) names: its
     /// template and element.
     fn lone_ref_elem(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
-        let tpl = self.outlined(t);
-        let el = &tpl.elems[x.index()];
+        let el = &self.outlined(t).elems[x.index()];
         if !(el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)) {
             return None;
         }
+        self.lone_ref_child(t, x)
+    }
+
+    /// What element `x` of template `t` holding one `$ref` by a bare name
+    /// and nothing else names, whatever its type (`<list>$i</list>`): its
+    /// template and element.
+    pub(in crate::compile) fn lone_ref_child(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let tpl = self.outlined(t);
+        let el = &tpl.elems[x.index()];
         // Its one `$ref`, written as its only child: the child itself, or
         // the copy made for it, its clones perhaps not yet made, or none
         // while it is planned.
