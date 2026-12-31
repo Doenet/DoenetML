@@ -1402,7 +1402,7 @@ impl Outlining<'_> {
 
     /// The one reference element `e` of template `t` writes as its extend,
     /// not planned yet, and the scope it is read from.
-    fn extend_written(&self, t: TemplateId, e: ElemId) -> Option<(ElemId, NodeId)> {
+    pub(super) fn extend_written(&self, t: TemplateId, e: ElemId) -> Option<(ElemId, NodeId)> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         if el.extend.is_some() || el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
