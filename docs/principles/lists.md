@@ -12957,7 +12957,7 @@ expectedFailures:
             - 'no info at "$e"'
             - 'no info at "<sequence length=\"$n\"/>"'
     cells:
-        ref: "#4315, #5180, #3798"
+        ref: "#4315, #5180"
         reason: "a point of four coordinates is blank, with an info at the sequence; no info for the empty list"
         fails:
             - 'unexpected info cells-unsupported at "$l"'

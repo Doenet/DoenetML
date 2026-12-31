@@ -7331,7 +7331,7 @@ expectedFailures:
             - 'no info at "to=\"$num-1\""'
             - 'no info at "credit=\"$m/($num-1)\""'
     cells:
-        ref: "#3694, #3798, #3734"
+        ref: "#3694, #3734"
         reason: "a repeat among the choices is cells-unsupported; no info at load where a reader could cause it"
         fails:
             - 'after the load (variant 1): shows'

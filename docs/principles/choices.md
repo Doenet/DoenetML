@@ -672,8 +672,8 @@ expectedFailures:
         fails:
             - 'no info at "from=\"$n\""'
     cells:
-        ref: "#3798, #3896, #5345"
-        reason: "no info at load where a reader could cause it, and the error for an index quotes the list alone"
+        ref: "#3896, #5345"
+        reason: "the error for an index quotes the list alone"
         fails:
             - 'no error at "to=\"$l[$n]\""'
             - 'unexpected error doenet-e0070 at "to=\"$l[$n]\""'
@@ -888,8 +888,8 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0014 at "<selectFromSequence from=\"$v\" to=\"$v\"/>"'
             - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence from=\"$v\" to=\"$v\"/>"'
     cells:
-        ref: "#3798, #5346"
-        reason: "no info at load where a reader could cause it, and the value of a repeat over a written list is an error"
+        ref: "#5346"
+        reason: "the value of a repeat over a written list is an error"
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error doenet-e0074 at "from=\"$v\""'
@@ -2154,8 +2154,8 @@ expectedFailures:
         fails:
             - 'after the load: no info at "to=\"$n\""'
     cells:
-        ref: "#3798, #5395"
-        reason: "no info at load where a reader could cause it, and errors on selections that can always be made"
+        ref: "#5395"
+        reason: "errors on selections that can always be made"
         fails:
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i3\" to=\"$i3+5\" numToSelect=\"3\"/>"'
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"$i4\" numToSelect=\"$i4\"/>"'

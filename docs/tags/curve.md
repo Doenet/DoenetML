@@ -761,8 +761,8 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
     cells:
-        ref: "#5262, #3798"
-        reason: "the curve is refused, and no info at load"
+        ref: "#5262"
+        reason: "the curve is refused"
         fails:
             - 'after the load: p shows'
             - 'after the load: renders c: it'

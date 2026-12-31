@@ -150,8 +150,8 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
     cells:
-        ref: "#5777, #3798"
-        reason: "an arity error in place of the line, and no info at load where a reader could cause it"
+        ref: "#5777"
+        reason: "an arity error in place of the line"
         fails:
             - 'after the load: renders l: it is not drawn'
             - 'after the load: unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
@@ -1994,7 +1994,7 @@ expectedFailures:
             - 'no info at "parallelTo=\"$d\""'
             - 'no info at "perpendicularTo=\"$e\""'
     cells:
-        ref: "#3798"
+        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "parallelTo=\"$d\""'
