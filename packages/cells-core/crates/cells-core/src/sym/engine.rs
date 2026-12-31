@@ -1036,6 +1036,12 @@ impl Engine {
         self.notation_text(&strip_alignment_markers(latex), false)
     }
 
+    /// Whether `latex` is read as math, no blank ([`Self::math_of_latex`]).
+    pub fn latex_is_math(&mut self, latex: &str) -> bool {
+        let h = self.math_of_latex(latex);
+        !matches!(self.exprs[h.index()], Expr::Blank)
+    }
+
     /// The expression `latex` is, read as LaTeX, stored once: a `<text
     /// isLatex>`'s `math` (#2988), a word holding a digit (`x2y`) one
     /// symbol, as the current core's `latexToMathFactory` reads it. LaTeX

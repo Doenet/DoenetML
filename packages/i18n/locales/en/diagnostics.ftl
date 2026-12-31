@@ -1330,6 +1330,10 @@ action-target-not-one-value = { $container ->
 # $latex is the LaTeX as written. The tags stay in English.
 latex-not-read-as-math = The LaTeX of this `<{ $component }>`, `{ $latex }`, can't be read as math, so the math made from it is a blank.
 
+# At a tag of math notation such as `<m>` ($component is its tag) whose LaTeX
+# holds text a reader enters, where a `<math>` is made from it.
+latex-from-input = If a reader enters text that isn't math in LaTeX, the math made from this `<{ $component }>` is a blank.
+
 # The content of a `<point>` or `<vector>` ($componentType) that its
 # attributes override entirely, so it isn't used (VALUES-2.6). A point takes
 # each coordinate from `x`, `y` or `z` first, then from `coords` or `xs`, then

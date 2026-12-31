@@ -680,6 +680,7 @@ export type MessageKey =
     | "copy-children-ignored"
     | "action-target-not-one-value"
     | "latex-not-read-as-math"
+    | "latex-from-input"
     | "content-unused-attributes-give-value"
     | "matrix-math-child-ignored"
     | "copy-attribute-invalid-for-component"
@@ -1779,6 +1780,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "copy-children-ignored",
     "action-target-not-one-value",
     "latex-not-read-as-math",
+    "latex-from-input",
     "content-unused-attributes-give-value",
     "matrix-math-child-ignored",
     "copy-attribute-invalid-for-component",

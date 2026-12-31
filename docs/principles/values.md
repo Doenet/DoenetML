@@ -1061,13 +1061,6 @@ expectedFailures:
         reason: "the info goes once the LaTeX is math"
         fails:
             - 'after step 1 (typeText): no info at "<m>$t</m>"'
-    cells:
-        ref: "#5767"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "<m>\\text{ho}</m>"'
-            - 'no warning at "<m name=\"mm\">\\text{hi}</m>"'
-            - 'no info at "<m>$t</m>"'
 ```
 
 ### VALUES-1.7: something that holds nothing acts as if nothing were written there
