@@ -7059,10 +7059,8 @@ expectedFailures:
             - 'after the load: no warning at "sortByProp=\"\""'
     cells:
         ref: "#5764, #5768"
-        reason: "intervals are sorted, and no warning at an empty sortByProp"
+        reason: "no warning at an empty sortByProp"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<sort><interval>(1,2)</interval><interval>(0,2)</interval></sort>"'
             - 'after the load: no warning at "sortByProp=\"\""'
 ```
 

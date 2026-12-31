@@ -571,15 +571,6 @@ expect:
         - { name: p, shows: "\\text{C}, \\text{O}" }
         - { name: q, shows: "\\text{K}, \\text{Na}" }
         - { name: r, shows: "a, b" }
-expectedFailures:
-    cells:
-        ref: "#5566"
-        reason: "a warning at each sort of atoms"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error doenet-w0203 at "<sort sortByProp=\"symbol\"><atom symbol=\"O\"/><atom symbol=\"C\"/></sort>"'
-            - 'after the load: unexpected error doenet-w0203 at "<sort sortByProp=\"name\"><atom symbol=\"Na\"/><atom symbol=\"K\"/></sort>"'
 ```
 
 ```yaml case

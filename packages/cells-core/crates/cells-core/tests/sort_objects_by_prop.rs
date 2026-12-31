@@ -67,3 +67,25 @@ fn a_list_typed_as_its_rectangles_is_sorted_by_their_width() {
         "B A"
     );
 }
+
+/// A sort by `text` elsewhere reads each paragraph's text, but names it in
+/// no reference: a paragraph holding a sort of atoms has no diagnostic
+/// (#5566), and paragraphs sorted by their text still are.
+#[test]
+fn a_sort_by_text_elsewhere_says_nothing_of_a_sort_of_atoms() {
+    let doc = load(
+        r#"<p name="p"><sort sortByProp="symbol"><atom symbol="O"/><atom symbol="C"/></sort></p><p name="q"><sort sortByProp="text"><text>b</text><text>a</text></sort></p><sort name="ps" sortByProp="text"><p>z</p><p>y</p></sort>"#,
+    )
+    .unwrap();
+    let said: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .map(|d| d.code)
+        .collect();
+    assert!(said.is_empty(), "{said:?}");
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        r"\text{C}, \text{O}"
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "a, b");
+    assert_eq!(doc.rendered_text(doc.resolve_path("ps").unwrap()), "yz");
+}

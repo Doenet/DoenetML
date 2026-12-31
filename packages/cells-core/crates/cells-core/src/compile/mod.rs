@@ -2276,11 +2276,10 @@ fn read_names(
                 .iter()
                 .find(|&&d| d.eq_ignore_ascii_case(spelled.trim()))
             {
+                // Read, but named by no reference's path: an item whose
+                // prop isn't known is the sort's to refuse (#5566).
                 if !read.contains(&name) {
                     read.push(name);
-                }
-                if !by_path.contains(&name) {
-                    by_path.push(name);
                 }
             }
         }

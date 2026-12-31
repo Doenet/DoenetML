@@ -1049,6 +1049,12 @@ impl<'a> PlanCtx<'_, 'a> {
                     None,
                     RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
                 ));
+                // A list of components (a sort of atoms by a prop) shows in
+                // no text a join makes: only a build knows, and nothing
+                // reads it as a <text> (#5566).
+                if self.names_components_in_order(p) {
+                    return Ok(None);
+                }
                 return Ok(Some(show(self, wiring, p)));
             }
         };
