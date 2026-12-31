@@ -53,6 +53,7 @@ import { cellsWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
     AnswerChange,
+    SubmissionContext,
     Attempt,
     Update,
     ComponentIdx,
@@ -1978,6 +1979,7 @@ export class CellsDocument implements DoenetDocument {
                     componentTypes,
                     numSubmissions,
                     numAttemptsLeft,
+                    context: event.context as unknown as SubmissionContext,
                 });
             }
         }

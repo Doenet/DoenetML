@@ -416,7 +416,9 @@ export function inputEvent(
         },
         result: { response: after.value, responseText: text },
     };
-    // The answer it is in, as the current core names it (its element).
+    // The answer it is in, as the current core names it (its element);
+    // it names none for a matrix's or a fraction input's box.
+    if (entry.box) return event;
     const { table } = bridge;
     let at = bridge._componentById.get(action.componentIdx);
     while (at !== undefined && at !== null) {
@@ -486,13 +488,37 @@ export function submittedEvents(
         const count = table.cell(c, "numSubmissions");
         if (count === undefined || !(number <= table.value(count))) continue;
         const answerNumber = numbers.get(table.node(c));
-        out.push(
+        const event =
             table.componentType(c) === "answer"
                 ? submittedEvent(bridge, c, answerNumber, number, left)
-                : blockSubmittedEvent(bridge, c, answerNumber, number),
-        );
+                : blockSubmittedEvent(bridge, c, answerNumber, number);
+        out.push({ ...event, context: submissionContext(bridge, c) });
     }
     return out;
+}
+
+/**
+ * What a submission of `c` counts toward, as the current core tells a host
+ * (`UpdateExecutor`), which records the response under it: the document's
+ * scored item it is in (an aggregating section, else the answer), by its
+ * place from 1, that item's credit, and the document's; one that is no part
+ * of the score has only the document's. A check work's submissions are one
+ * press, so each tells the credit once all are in.
+ */
+function submissionContext(
+    bridge: CellsBridge,
+    c: number,
+): Record<string, unknown> {
+    const [componentNumber, item] = bridge.core.scored_item(c);
+    return {
+        ...(item === undefined
+            ? {}
+            : {
+                  componentNumber,
+                  componentCreditAchieved: bridge.credit(item) || 0,
+              }),
+        docCreditAchieved: bridge.credit(bridge.table.root()),
+    };
 }
 
 /**
@@ -581,7 +607,12 @@ function checkWorkEvent(
     c: number,
     numSubmissions: number,
 ): EventBody {
-    const { table } = bridge;
+    const { core, table } = bridge;
+    const type = table.componentType(c);
+    // A `<problem>` is a section to the core, and a `<subsection>` a
+    // `<division type="subsection">` once the source is read.
+    let tag = type === "section" ? core.written_tag(c) : undefined;
+    if (tag === "division") tag = table.attrThrough(c, "type") ?? undefined;
     const value = (prop: string) => {
         const cell = table.cell(c, prop);
         return cell === undefined ? NaN : table.value(cell);
@@ -591,7 +622,7 @@ function checkWorkEvent(
         verb: "submitted",
         object: {
             componentIdx: bridge._idByComponent.get(c) ?? -1,
-            componentType: table.componentType(c),
+            componentType: tag ?? type,
         },
         result: {
             creditAchieved: bridge.credit(c),

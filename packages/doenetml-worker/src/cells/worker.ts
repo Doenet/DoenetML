@@ -578,6 +578,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         }
         const submitted = (result?.answers ?? []).filter((a) => a.submitted);
         for (const answer of submitted) {
+            const { context, ...said } = answer.submitted!;
             this._recordEvent({
                 verb: "submitted",
                 object: {
@@ -588,17 +589,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                     rootName: answer.rootName,
                 },
                 result: {
-                    ...answer.submitted,
+                    ...said,
                     creditAchieved: answer.creditAchieved,
                     numSubmissions:
-                        answer.submitted!.numSubmissions ??
-                        answer.numSubmissions,
+                        said.numSubmissions ?? answer.numSubmissions,
                     maxNumAttempts: answer.maxNumAttempts ?? null,
                     numAttemptsLeft:
-                        answer.submitted!.numAttemptsLeft ??
-                        answer.numAttemptsLeft ??
-                        null,
+                        said.numAttemptsLeft ?? answer.numAttemptsLeft ?? null,
                 },
+                context: { ...context },
             });
         }
         return submitted.length > 0;

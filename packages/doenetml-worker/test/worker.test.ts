@@ -1514,7 +1514,8 @@ describe("events for a host", () => {
                 componentType: "_fractionInputComponent",
             },
         ]);
-        expect(recorded[0].context).toEqual({ answerAncestor: id("answer") });
+        // Neither names the answer it is in (compared in `events.test.ts`).
+        expect(recorded[0].context).toEqual({});
         expect(recorded[1].context).toEqual({});
         expect(recorded.map((e) => e.result.responseText)).toEqual(["1", "3"]);
     });

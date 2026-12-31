@@ -224,6 +224,17 @@ pub(crate) trait AggregateTree {
     /// Where the document's own counters of divisions start
     /// ([`Plans::counters_start`](crate::compile::ir::Plans)).
     fn counters_start(&self) -> crate::components::containers::CountersStart;
+    /// Whether `c` is passed over by the walks for scored items: a repeat's
+    /// item, never drawn, is no component of the current core's, and what
+    /// `$v` shows of it is scored, not it (#4346); an answer the author's
+    /// error lost is no item (#4818), nor is any other refused element.
+    fn is_unscored(&self, c: Self::C) -> bool {
+        self.is_iteration_item(c)
+            || match self.written_answer(c) {
+                Some(lost) => lost,
+                None => self.type_of(c).plays(Role::Refused),
+            }
+    }
     /// Every component an aggregate may sit on.
     fn all_components(&self) -> Vec<Self::C>;
     /// Whether any component's type is one `pred` takes, without listing
@@ -607,20 +618,10 @@ pub(crate) trait AggregateTree {
     ) {
         for k in self.children_of(c) {
             let aggregates = self.aggregates_scores(k);
-            // A repeat's item, never drawn, is no component of the current
-            // core's: what `$v` shows of it is scored, not it (#4346).
-            if self.is_iteration_item(k) {
-                continue;
-            }
-            // One the author's error lost is no item (#4818).
-            let answer = self.written_answer(k);
-            if answer == Some(true) {
+            if self.is_unscored(k) {
                 continue;
             }
             if self.type_of(k).plays(Role::Refused) {
-                if answer.is_none() {
-                    continue;
-                }
                 let one = self.constant_node(1.0);
                 let zero = self.constant_node(0.0);
                 let weight = self.gate_by(gate, one, k);
@@ -868,19 +869,10 @@ pub(crate) trait AggregateTree {
     ) {
         for k in self.children_of(c) {
             let aggregates = self.aggregates_scores(k);
-            // A repeat's item, never drawn: not it (#4346).
-            if self.is_iteration_item(k) {
-                continue;
-            }
-            // One the author's error lost is no item (#4818).
-            let answer = self.written_answer(k);
-            if answer == Some(true) {
+            if self.is_unscored(k) {
                 continue;
             }
             if self.type_of(k).plays(Role::Refused) {
-                if answer.is_none() {
-                    continue;
-                }
                 let one = self.constant_node(1.0);
                 let zero = self.constant_node(0.0);
                 let weight = self.gate_by(gate, one, k);

@@ -76,6 +76,11 @@ pub struct ComponentTable {
     /// (`<math>$v</math>`, `$v` an item of a repeat over inputs): they take
     /// the settings it writes, not its type's own defaults (#3630).
     pub holds_input: crate::fx::HashSet<CompIdx>,
+    /// The components that are no scored item, nor looked into for one,
+    /// whatever their type is to scoring: what a refused element other than
+    /// an answer, an answer the author's error lost (#4818) and a repeat's
+    /// item (#4346) are built as.
+    pub unscored: crate::fx::HashSet<CompIdx>,
     /// Each made row of a list that a component written or named in the
     /// list gives (`$h`, a list written in it), with that component and
     /// the row's place among its entries (0-based): the row is hidden
@@ -374,6 +379,7 @@ impl ComponentTable {
             + self.settings_from.capacity() * 8
             + self.of_property.capacity() * 4
             + self.holds_input.capacity() * 4
+            + self.unscored.capacity() * 4
             + self.hidden_with.capacity() * 12
             + self.hidden_around.capacity() * 8
             + self.pieces.capacity() * 28

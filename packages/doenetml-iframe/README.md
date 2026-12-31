@@ -757,6 +757,17 @@ those attempts. Any other submission inside it (a pretzel's own button,
 auto-submit, a direct action, or a submission of a nested container) reports
 the section's count unchanged.
 
+Its `context` says where in the document's score the submission counts:
+
+- `componentNumber`: which of the document's scored items the answer is in,
+  from 1. A section that aggregates its scores counts as one item.
+- `componentCreditAchieved`: that item's credit, from 0 to 1.
+- `docCreditAchieved`: the document's credit, from 0 to 1.
+
+An answer that is no part of the score (in a `<solution>`, say) has only
+`docCreditAchieved`, and the event of a section-wide check work itself has an
+empty `context`; each answer it submits has its own.
+
 A submission made after the attempts are used up is ignored and sends no
 event.
 
