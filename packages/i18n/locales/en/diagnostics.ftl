@@ -4661,3 +4661,8 @@ orbital-diagram-entry-not-a-box =
 # $componentType is a division shown as a list, such as `problems`.
 list-draws-only-items =
     A `<{ $componentType }>` draws only the items of its list, so this isn't drawn. Put it in an item, or in an `<introduction>` or a `<conclusion>`.
+
+# `sortByComponent` written as a number that names no coordinate of the
+# points sorted. $value is the number as written; $component the tag.
+sort-by-no-coordinate =
+    `sortByComponent="{ $value }"` names no coordinate of a point, so the `<{ $component }>` keeps its items in the order written: write 1 or 2.

@@ -1006,6 +1006,7 @@ export type MessageKey =
     | "ionic-compound-charges-same-sign"
     | "orbital-diagram-entry-not-a-box"
     | "list-draws-only-items"
+    | "sort-by-no-coordinate"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -2093,6 +2094,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "ionic-compound-charges-same-sign",
     "orbital-diagram-entry-not-a-box",
     "list-draws-only-items",
+    "sort-by-no-coordinate",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

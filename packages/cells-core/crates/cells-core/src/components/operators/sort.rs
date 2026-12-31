@@ -898,6 +898,28 @@ pub(crate) fn wire_order(
         Some(mode) => mode,
         None => mode_of(ty, &ops)?,
     };
+    // A coordinate no point has (`sortByComponent="3"` of points of two)
+    // is an error at the attribute; they keep the order written
+    // (DIAGNOSTICS-2.8, #5823).
+    if mode == Mode::Point
+        && by_prop.is_none()
+        && let Some(c) = by_component.literal()
+        && !matches!(c.round(), 1.0 | 2.0)
+    {
+        let tag = ty.tag();
+        let written = crate::program::texts::js_number_text(c);
+        ctx.error_at_attribute(
+            "sortByComponent",
+            "cells-sort-by-no-coordinate",
+            &format!(
+                "`sortByComponent=\"{written}\"` names no coordinate of a point, so the `<{tag}>` keeps its items in the order written: write 1 or 2."
+            ),
+            &[
+                ("component", tag.to_string()),
+                ("value", written.clone()),
+            ],
+        );
+    }
     // A collection whose count only the run knows: its items are live
     // entries of a capped list, whose order puts the missing value after
     // every other; texts only where each is one, as another's text of the
