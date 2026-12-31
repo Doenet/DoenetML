@@ -1726,10 +1726,6 @@ expectedFailures:
         ref: "#5914"
         reason: "the table in the setup is counted"
         fails: ["after the load: q"]
-    cells:
-        ref: "#5914"
-        reason: "the table in the setup is counted"
-        fails: ["after the load: q"]
 ```
 
 ```yaml case
@@ -1741,10 +1737,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "1" }] }
 expectedFailures:
     js:
-        ref: "#5914"
-        reason: "the figure in the setup is counted"
-        fails: ["after the load: q"]
-    cells:
         ref: "#5914"
         reason: "the figure in the setup is counted"
         fails: ["after the load: q"]
@@ -1761,10 +1753,6 @@ expectedFailures:
         ref: "#5914"
         reason: "the equation in the setup is counted"
         fails: ["after the load: q"]
-    cells:
-        ref: "#5914"
-        reason: "the equation in the setup is counted"
-        fails: ["after the load: q"]
 ```
 
 ```yaml case
@@ -1778,10 +1766,6 @@ expectedFailures:
         ref: "#5914"
         reason: "the three rows in the setup are counted"
         fails: ["after the load: q"]
-    cells:
-        ref: "#5914"
-        reason: "the three rows in the setup are counted"
-        fails: ["after the load: q"]
 ```
 
 ```yaml case
@@ -1792,10 +1776,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "1" }] }
 expectedFailures:
     js:
-        ref: "#5914"
-        reason: "the footnote in the setup is counted"
-        fails: ["after the load: q"]
-    cells:
         ref: "#5914"
         reason: "the footnote in the setup is counted"
         fails: ["after the load: q"]
@@ -1821,10 +1801,6 @@ expectedFailures:
         ref: "#5914"
         reason: "the four tables in the setup are counted"
         fails: ["after the load: q"]
-    cells:
-        ref: "#5914"
-        reason: "the four tables in the setup are counted"
-        fails: ["after the load: q"]
 ```
 
 ```yaml case
@@ -1835,10 +1811,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "1" }] }
 expectedFailures:
     js:
-        ref: "#5914"
-        reason: "the table in the setup is counted"
-        fails: ["after the load: q"]
-    cells:
         ref: "#5914"
         reason: "the table in the setup is counted"
         fails: ["after the load: q"]

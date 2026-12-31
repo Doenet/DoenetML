@@ -2476,7 +2476,13 @@ impl ComponentType {
     /// nor the vertices of a shape over a repeat's or a collect's points,
     /// which are the shape's own (#3847).
     pub fn collected_through(self) -> bool {
-        self != ComponentType::Setup && self.def().machinery != Some(Machinery::OverIterations)
+        !self.is_defined_not_shown() && self.def().machinery != Some(Machinery::OverIterations)
+    }
+
+    /// Whether what it holds is defined there and shown only elsewhere (a
+    /// `<setup>`): it takes no number among what is shown (PROPERTIES-2.4).
+    pub fn is_defined_not_shown(self) -> bool {
+        self == ComponentType::Setup
     }
 
     /// The structural cell of a type built like a repeat (one scope per

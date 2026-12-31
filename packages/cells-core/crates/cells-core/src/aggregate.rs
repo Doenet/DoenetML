@@ -33,7 +33,8 @@
 //! **Equations** (ADR 0044, amended): a numbered equation's `number` (a
 //! `<men>`'s, a numbered `<mrow>`'s) is 1 plus the gates of the numbered
 //! equations before it in the whole document, through every container,
-//! repeat and choice. One that is not numbered takes no number (NaN).
+//! repeat and choice, but those a `<setup>` holds, which are numbered apart
+//! (PROPERTIES-2.4). One that is not numbered takes no number (NaN).
 //!
 //! A collection that crosses a repeat makes the aggregate a *counted
 //! value* (ADR 0028).
@@ -1481,6 +1482,13 @@ pub(crate) trait AggregateTree {
     ) {
         for k in self.children_of(c) {
             let ty = self.type_of(k);
+            // What a `<setup>` holds is numbered apart, as its sections
+            // are: it takes no number among those shown (PROPERTIES-2.4).
+            if ty.is_defined_not_shown() {
+                let mut apart = [Counter::default(), Counter::default(), Counter::default()];
+                self.number_equations(k, None, &mut apart);
+                continue;
+            }
             match ty.structure_kind() {
                 Some(StructureKind::Gate { .. }) => {
                     let g = self.gate_through(gate, k);
