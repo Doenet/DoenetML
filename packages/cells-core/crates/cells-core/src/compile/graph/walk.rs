@@ -504,18 +504,22 @@ impl<'c> Stamp<'c> {
             let first = types.next().flatten();
             first.is_some() && types.all(|ty| ty == first)
         };
-        // A group of one beside a component of its type stands for the one
-        // it holds (CHOICES-1.5, #3668), as the build has it. One that
-        // writes a `hide` does not: its hide would be lost.
-        if !of_one_type(self, &members) {
-            for m in members.iter_mut().flatten() {
-                while self.component_type(*m).stands_for_its_one()
-                    && !self.writes(*m, "hide")
-                    && let [one] = self.shown_children(*m)[..]
-                {
-                    *m = one;
-                }
+        // A group of one stands for the one it holds (CHOICES-1.5, #3668),
+        // as the build has it: beside a component of its type, or where
+        // every option holds such a group (one extending another, #5513).
+        // One that writes a `hide` does not: its hide would be lost.
+        let whole = of_one_type(self, &members);
+        let mut held = members.clone();
+        for m in held.iter_mut().flatten() {
+            while self.component_type(*m).stands_for_its_one()
+                && !self.writes(*m, "hide")
+                && let [one] = self.shown_children(*m)[..]
+            {
+                *m = one;
             }
+        }
+        if !whole || of_one_type(self, &held) {
+            members = held;
         }
         let alike = of_one_type(self, &members);
         let first = members.first().copied().flatten();

@@ -2552,19 +2552,7 @@ impl Outlining<'_> {
     /// The reference element `n`, a `<group>` that writes nothing of its own
     /// but a `name`, extends or copies.
     fn group_from(&self, n: NodeId) -> Option<NodeId> {
-        let d = self.dast;
-        if n == NodeId::NONE || d.kind(n) != NodeKind::Element || d.str(n) != "group" {
-            return None;
-        }
-        let mut attrs = d.attrs(n).filter(|&a| d.attr_name(a) != "name");
-        let (Some(a), None) = (attrs.next(), attrs.next()) else {
-            return None;
-        };
-        let bare = (d.children(n).iter())
-            .all(|&c| d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty());
-        (bare && matches!(d.attr_name(a), "extend" | "copy"))
-            .then(|| self.rd().single_macro(a))
-            .flatten()
+        self.rd().bare_group_of(n, &["extend", "copy"])
     }
 
     /// Whether reference `p` of template `t` names a group of one, which an
@@ -2628,7 +2616,9 @@ impl Outlining<'_> {
                 .record_responses(&self.ar, t, p)
                 .map_or(0, |(made, _)| made.len());
             if n == 0 {
-                out.push(p);
+                // A pick that is a group is of the type of what that holds.
+                let q = rd.through_picks_of_one(&mut self.ar, t, p).unwrap_or(p);
+                out.push(if self.names_group_of_one(t, q) { q } else { p });
             }
             for k in 1..=n {
                 if let Some(one) = rd.record_entry(&self.ar, t, p, k) {

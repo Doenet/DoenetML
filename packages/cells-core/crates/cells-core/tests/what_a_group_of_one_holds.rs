@@ -127,3 +127,27 @@ fn a_text_of_a_group_with_spaces_around_its_one_component_is_that_component() {
         assert_eq!(common::text(&doc, "p"), want, "{held}");
     }
 }
+
+/// A select whose option holds a group made from another, or a reference to
+/// one, is the value of what that group holds (CHOICES-1.8, LISTS-2.4).
+#[test]
+fn a_pick_that_is_a_group_made_from_another_is_what_that_holds() {
+    for held in [r#"<group extend="$g"/>"#, r#"<group copy="$g"/>"#, "$g"] {
+        let doc = load(&format!(
+            r#"<setup><group name="g"><math>1</math></group><select name="s"><option>{held}</option></select></setup><p name="p"><math>$s+1</math>|<number>$s+1</number>|<text>a$s</text>|<sum>$s 3</sum>|<list>$s 3</list></p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), "1 + 1|2|a1|4|1, 3", "{held}");
+        assert!(
+            (doc.diagnostics().iter()).all(|d| d.code != "doenet-w0203"),
+            "{held}: {:?}",
+            doc.diagnostics()
+        );
+    }
+    let doc = load(
+        r#"<setup><group name="g"><text>w</text></group><select name="s"><option><group extend="$g"/></option></select></setup><p name="p"><list>$s a</list></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "w, a");
+    assert!((doc.diagnostics().iter()).all(|d| d.code != "doenet-w0213"));
+}

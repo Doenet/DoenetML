@@ -2644,6 +2644,24 @@ impl SourceReader<'_> {
         Ok(p)
     }
 
+    /// The reference element `n`, a `<group>` that writes nothing of its own
+    /// but a `name`, is made from by one of the attributes `by`.
+    pub(in crate::compile) fn bare_group_of(&self, n: NodeId, by: &[&str]) -> Option<NodeId> {
+        let d = self.dast;
+        if n == NodeId::NONE || d.kind(n) != NodeKind::Element || d.str(n) != "group" {
+            return None;
+        }
+        let mut attrs = d.attrs(n).filter(|&a| d.attr_name(a) != "name");
+        let (Some(a), None) = (attrs.next(), attrs.next()) else {
+            return None;
+        };
+        let bare = (d.children(n).iter())
+            .all(|&c| d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty());
+        (bare && by.contains(&d.attr_name(a)))
+            .then(|| self.single_macro(a))
+            .flatten()
+    }
+
     /// The one reference option `b` holds, nothing else beside it, as
     /// planned from the option.
     fn option_ref(&self, ar: &Arenas, b: TemplateId) -> Option<RefPlan> {
@@ -2651,16 +2669,23 @@ impl SourceReader<'_> {
             Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
             c => !self.never_shown(b, c),
         });
-        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
-            return None;
+        let node = match (kids.next(), kids.next()) {
+            (Some(&Child::Macro(id)), None) => {
+                let child = self.outlined(b).ref_children[id.index()];
+                if child.owner.is_some() {
+                    return None;
+                }
+                child.node
+            }
+            // A group that only extends another is what that is, linked.
+            (Some(&Child::Elem(x)), None) => {
+                self.bare_group_of(self.outlined(b).elems[x.index()].node, &["extend"])?
+            }
+            _ => return None,
         };
-        let child = self.outlined(b).ref_children[id.index()];
-        if child.owner.is_some() {
-            return None;
-        }
         // Planned apart: the option's own plan reports it.
         let mut apart = ar.apart();
-        let q = self.plan_ref(&mut apart, b, ROOT_SCOPE, child.node).ok()?;
+        let q = self.plan_ref(&mut apart, b, ROOT_SCOPE, node).ok()?;
         Some(apart.refs[q.index()].clone())
     }
 
