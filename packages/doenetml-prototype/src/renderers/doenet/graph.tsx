@@ -174,7 +174,20 @@ export const GraphInGraph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     );
 };
 
-export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
+/**
+ * A graph: made anew, its board with it, when its controls panel comes or
+ * goes (`addControls` from a reference). The board's element sits deeper in
+ * the page beside a panel, so React replaces it, and a board draws only in
+ * the element it was made in.
+ */
+export const Graph: BasicComponent<GraphData> = (props) => (
+    <GraphWithBoard
+        key={hasGraphControls(props.node.data.props) ? "controls" : "alone"}
+        {...props}
+    />
+);
+
+const GraphWithBoard: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // The board is the element named as the graph, as `DoenetViewer`'s is,
     // so JSXGraph names its parts after it (`<id>_navigationbar`).
     const boardId = useElementId(htmlId);

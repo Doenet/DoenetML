@@ -143,6 +143,16 @@ describe("a graph's axes", () => {
         }
     });
 
+    test("leave nothing on the board when they are made anew", () => {
+        const board = drawGraph({ grid: "none" });
+        const count = board.objectsList.length;
+        for (const grid of ["dense", "none", "medium", "none"]) {
+            redraw({ grid });
+            expect(axes(board)).toHaveLength(2);
+        }
+        expect(board.objectsList).toHaveLength(count);
+    });
+
     test("are drawn as each is shown, made and removed as that changes", () => {
         const board = drawGraph({ displayXAxis: false });
         expect(axes(board)).toHaveLength(1);
@@ -312,6 +322,31 @@ describe("a graph's controls panel (#3345)", () => {
             graphicalDescendantsForControls: [point("both")],
         });
         expect([inputs("range"), inputs("text")]).toEqual([0, 1]);
+    });
+
+    test("coming or going leaves the graph drawn", () => {
+        drawGraph({ addControls: "none", xLabel: "time", yLabel: "" });
+        const drawn = () => {
+            const box = host.querySelector(".jxgbox#g")!;
+            return [
+                // Its axes, and the label of one.
+                box.querySelectorAll("svg line").length,
+                box.textContent!.includes("time"),
+            ];
+        };
+        expect(drawn()).toEqual([2, true]);
+        for (const addControls of ["all", "none", "all"]) {
+            redraw({
+                addControls,
+                graphicalDescendantsForControls: [point("both")],
+                xLabel: "time",
+                yLabel: "",
+            });
+            expect(host.querySelector("#g-controls") !== null).toBe(
+                addControls === "all",
+            );
+            expect(drawn()).toEqual([2, true]);
+        }
     });
 
     test("draws none without the mode or anything to control", () => {
