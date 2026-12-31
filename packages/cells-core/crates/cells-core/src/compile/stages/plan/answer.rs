@@ -30,6 +30,32 @@ use crate::components::prop::{
 };
 use crate::limits::{MAX_CHOICES, MAX_VEC_IN};
 
+/// The text of the response at `one`, of kind `kind`, to `digits`.
+fn shown_to_digits(
+    wiring: &mut ElemWiring,
+    one: Port,
+    kind: Option<ValueKind>,
+    digits: Port,
+) -> Port {
+    let not_given = wiring.hidden(Source::constant(crate::compile::NO_VALUE));
+    let number = kind == Some(ValueKind::Number);
+    let mut args = match number {
+        true => vec![not_given, one],
+        false => vec![one, wiring.hidden(Source::value_of(one, one))],
+    };
+    args.push(digits);
+    args.extend([not_given; 5]);
+    wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number,
+            rounded: false,
+            plain: number,
+        }),
+        args,
+    ))
+}
+
 /// The most awards that may show feedback an answer joins the feedback of
 /// (`Planning::answer_feedback`); past it, the answer shows none.
 const MAX_FEEDBACK_AWARDS: usize = 40;
@@ -135,6 +161,30 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The digits answer `e` shows its responses to, as a port.
+    fn answer_digits(&mut self, t: TemplateId, e: ElemId, wiring: &mut ElemWiring) -> Port {
+        let display = RefDisplay::Spelled("(an answer)".into());
+        let own = (self.ar).push_ref(RefPlan::made(0, vec![Step::Elem(e)], None, display));
+        wiring.hidden(match self.response_digits(t, own) {
+            Some(super::lists::Setting::Of(q)) => Source::reference(q),
+            Some(super::lists::Setting::Written(v)) => Source::constant(v),
+            None => Source::constant(10.0),
+        })
+    }
+
+    /// The kind of response `r` where it shows to some digits: a math or a
+    /// number.
+    fn digits_kind(&self, t: TemplateId, r: ElemId) -> Option<ValueKind> {
+        let input = (self.response_kinds.iter()).find(|k| (k.0, k.1) == (t, r));
+        if let Some(&(_, _, kind)) = input {
+            return matches!(kind, ResponseKind::Math(_)).then_some(ValueKind::Math);
+        }
+        let (_, e, _) = self.rd.enclosing_row(t, r)?;
+        let &(p, _) = (self.rd.value_responses_of(t, e).iter()).find(|v| v.1 == r)?;
+        self.recorded_kind(t, p)
+            .filter(|k| matches!(k, ValueKind::Math | ValueKind::Number))
+    }
+
     /// An answer's `currentResponses` and `submittedResponses` where its
     /// responses are one per iteration of repeats whose counts are written
     /// (`record`, [`iteration_record`](crate::compile::read::SourceReader::iteration_record)):
@@ -146,13 +196,25 @@ impl<'a> Planning<'a> {
         d: &crate::dast::Dast,
         wiring: &mut ElemWiring,
         record: &crate::compile::read::IterationRecord,
+        (t, e): (TemplateId, ElemId),
         ever: Port,
     ) -> (Source, Source) {
         let mut live = Vec::new();
         let mut sent = Vec::new();
+        let mut kinds = Vec::new();
+        for (rep, _, responses) in record {
+            if let Body::Repeat { template } = self.rd.own_row(t, *rep).body {
+                kinds.extend(
+                    (responses.iter()).map(|&(r, _)| ((*rep, r), self.digits_kind(template, r))),
+                );
+            }
+        }
+        let digits =
+            (kinds.iter().any(|k| k.1.is_some())).then(|| self.answer_digits(t, e, wiring));
         for (rep, n, responses) in record {
             for k in 1..=*n {
                 for &(r, boolean) in responses {
+                    let kind = kinds.iter().find(|k| k.0 == (*rep, r)).and_then(|k| k.1);
                     for (port, into) in [
                         (response::Props::AT.response, &mut live),
                         (response::Props::AT.submitted, &mut sent),
@@ -178,6 +240,8 @@ impl<'a> Planning<'a> {
                         // A boolean is `true` or `false` among them.
                         into.push(if boolean {
                             wiring.hidden(crate::components::values::join(vec![one], true))
+                        } else if let Some(digits) = digits.filter(|_| kind.is_some()) {
+                            shown_to_digits(wiring, one, kind, digits)
                         } else {
                             one
                         });
@@ -1487,8 +1551,14 @@ impl<'a> Planning<'a> {
         let listed = {
             let made = self.rd.responses_in_order(t, e);
             if let Some(record) = self.rd.iteration_record(t, e) {
-                self.iteration_listed(d, wiring, &record, ever)
+                self.iteration_listed(d, wiring, &record, (t, e), ever)
             } else if made.len() > 1 && made.len() < crate::limits::MAX_VEC_IN {
+                // A number or a math to the digits the answer asks.
+                let kinds: Vec<(ElemId, Option<ValueKind>)> =
+                    made.iter().map(|&r| (r, self.digits_kind(t, r))).collect();
+                let kind_of = |r: ElemId| kinds.iter().find(|k| k.0 == r).and_then(|k| k.1);
+                let digits =
+                    (kinds.iter().any(|k| k.1.is_some())).then(|| self.answer_digits(t, e, wiring));
                 let mut ports = |port: Port| -> Vec<Port> {
                     made.iter()
                         .map(|&r| {
@@ -1498,6 +1568,8 @@ impl<'a> Planning<'a> {
                                 == Some(Role::BooleanValue.ty());
                             if boolean {
                                 wiring.hidden(crate::components::values::join(vec![one], true))
+                            } else if let Some(digits) = digits.filter(|_| kind_of(r).is_some()) {
+                                shown_to_digits(wiring, one, kind_of(r), digits)
                             } else {
                                 one
                             }

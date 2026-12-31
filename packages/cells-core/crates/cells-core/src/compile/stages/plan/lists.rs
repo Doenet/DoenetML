@@ -3491,10 +3491,71 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// The digits a response shows by, where reference `p` of template `t`
+    /// names one: an answer, which stands for its response, a prop of it
+    /// that is one, or a response it records. What the answer writes as
+    /// `displayDigitsForResponses`, else 10
+    /// (answer.display-digits-for-responses).
+    pub(super) fn response_digits(&mut self, t: TemplateId, p: RefId) -> Option<Setting> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.then.is_some() {
+            return None;
+        }
+        let prop = plan.prop;
+        let mut owner = plan.clone();
+        owner.prop = None;
+        owner.entries.clear();
+        let owner = self.ar.push_ref(owner);
+        let (_, Some((rt, x))) = self.rd.ref_target(&self.ar, t, owner).ok()? else {
+            return None;
+        };
+        let ty = self.rd.referent_row(rt, x).component_type;
+        let of_answer = ty.def().machinery == Some(crate::components::Machinery::Answer);
+        let answer = if ty.plays(Role::Response) {
+            let (at, a, _) = self.rd.enclosing_row(rt, x)?;
+            (at == rt).then_some(a)?
+        } else if of_answer
+            && prop.is_none_or(|rp| {
+                let name = rp.name();
+                matches!(
+                    &*name,
+                    "response" | "submitted" | "currentResponses" | "submittedResponses"
+                )
+            })
+        {
+            x
+        } else {
+            return None;
+        };
+        const NAME: &str = "displayDigitsForResponses";
+        let usual = Some(Setting::Written(10.0));
+        let Some(node) = self.setting_node(rt, answer, NAME) else {
+            return usual;
+        };
+        let written = self.rd.dast.attr_peek(node, NAME)?;
+        if let Some(text) = self.rd.attr_text(written) {
+            let digits = text.trim().parse().ok().filter(|v: &f64| v.is_finite());
+            return digits.map(Setting::Written).or(usual);
+        }
+        // One a value gives, which its echo holds.
+        let mut of = self.ar.refs[owner.index()].clone();
+        if !of_answer {
+            *of.steps.last_mut()? = Step::Elem(answer);
+        }
+        let of = self.ar.push_ref(of);
+        let held = self.rd.plan_with_prop(&mut self.ar, t, of, NAME);
+        held.ok().map(Setting::Of).or(usual)
+    }
+
     fn shown_by_within(&mut self, t: TemplateId, p: RefId, depth: u8) -> Option<ShownBy> {
         // No more than a chain of references a cycle would not end.
         if depth > 16 {
             return None;
+        }
+        if let Some(digits) = self.response_digits(t, p) {
+            let mut by = [None; 6];
+            by[0] = Some(digits);
+            return Some(ShownBy::Settings(by));
         }
         let plan = self.ar.refs[p.index()].clone();
         if plan.then.is_some() {

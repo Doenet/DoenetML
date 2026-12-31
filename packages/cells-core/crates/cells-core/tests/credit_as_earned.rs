@@ -136,3 +136,47 @@ fn a_choice_answer_by_a_path_is_the_choice_submitted() {
     doc.submit(a);
     assert_eq!(text(&doc, "p"), "red, true, red");
 }
+
+/// A group of one text is that text in a condition (LISTS-2.4), in an
+/// answer or outside one, beside others and in an iteration.
+#[test]
+fn a_group_of_a_text_is_compared_as_the_text() {
+    let source = r#"<group name="g"><textInput name="ti"/></group><group name="n"><math>3</math></group>
+        <repeat name="r" for="1 2"><group name="h"><text>hi</text></group></repeat>
+        <answer name="a"><award><when>$g = hi there and $n = 3</when></award></answer>
+        <p name="p">$a.creditAchieved <boolean>$g = hi there</boolean> <boolean>$g != hi</boolean> <boolean>$r[2].h = hi</boolean></p>"#;
+    let mut doc = load(source).unwrap();
+    let typed = doc.typed_text("hi there");
+    common::set(&mut doc, "ti", "value", typed);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(text(&doc, "p"), "1 true true true");
+}
+
+/// A response shows to the answer's `displayDigitsForResponses`, 10 by
+/// default, however it is read: by the answer's name, in a text or a math,
+/// and among several (answer.display-digits-for-responses).
+#[test]
+fn a_response_shows_to_its_answers_digits_however_it_is_read() {
+    let of = |digits: &str| {
+        format!(
+            r#"<number name="n">4</number><answer name="a"{digits}><mathInput name="mi"/><award>1</award></answer>
+            <answer name="b"{digits}><mathInput name="m1"/><mathInput name="m2"/><award><when>$m1 = $m2</when></award></answer>
+            <p name="p">$a <text>$a</text> <math>$a</math> <text>$a.submittedResponse</text> <text><math>$a</math></text>|$b.submittedResponses|<text>$b.submittedResponses.m1</text></p>"#
+        )
+    };
+    let typed: Vec<_> = ["mi", "m1", "m2"]
+        .map(|n| (n, "0.33333333333333333"))
+        .into();
+    for (digits, x) in [
+        ("", "0.3333333333"),
+        (r#" displayDigitsForResponses="2""#, "0.33"),
+        (r#" displayDigitsForResponses="$n""#, "0.3333"),
+    ] {
+        assert_eq!(
+            submitted(&of(digits), &typed, &["a", "b"]),
+            format!("{x} {x} {x} {x} {x}|{x}, {x}|{x}"),
+            "{digits}"
+        );
+    }
+}
