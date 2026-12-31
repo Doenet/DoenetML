@@ -6145,19 +6145,6 @@ doenetML: <graph name="g" renderer="prefigure"><curve parMin="-10" parMax="10"><
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[-2, null], [0.5, 0.25], [2, null]] }] }
-expectedFailures:
-    js:
-        ref: "#5665"
-        reason: "it is drawn past the domain"
-        fails:
-            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (-2, 4), expected none at x = -2'
-            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (2, 4), expected none at x = 2'
-    cells:
-        ref: "#5665"
-        reason: "it is drawn past the domain"
-        fails:
-            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (-2, 4), expected none at x = -2'
-            - 'after the load: renders g: draws[1].passesThrough: it is drawn at (2, 4), expected none at x = 2'
 ```
 
 ```yaml case
@@ -6173,9 +6160,8 @@ expect:
 expectedFailures:
     js:
         ref: "#5664"
-        reason: "a warning at each"
+        reason: "a warning at the second"
         fails:
-            - 'after the load: unexpected warning doenet-w0085 at "<curve parMin=\"-1\" parMax=\"1\"><piecewiseFunction><function domain=\"(2,3)\">x^2</function><function domain=\"(3,4)\">x^3</function></piecewiseFunction></curve>"'
             - 'after the load: unexpected warning doenet-w0085 at "<curve through=\"(0,0) (a,2) (2,1)\"/>"'
 ```
 

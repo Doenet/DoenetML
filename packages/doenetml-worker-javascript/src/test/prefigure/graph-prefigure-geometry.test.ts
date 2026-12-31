@@ -1399,7 +1399,7 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         ).eq(true);
     });
 
-    it("renderer=prefigure uses curve parameter bounds instead of child function domain", async () => {
+    it("renderer=prefigure cuts curve parameter bounds to the child function domain", async () => {
         const prefigureXML = await getPrefigureXML(
             prefigureGraph(
                 '<curve parMin="-10" parMax="10"><function domain="(-1,1)">x^2</function></curve>',
@@ -1408,8 +1408,8 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
 
         expect(prefigureXML).toContain(`<graph at="curve_0"`);
         expect(prefigureXML).toContain(`function="curve_0_f(x)=x^2"`);
-        expect(prefigureXML).toContain(`domain="(-10,10)"`);
-        expect(prefigureXML).not.toContain(`domain="(-1,1)"`);
+        expect(prefigureXML).toContain(`domain="(-1,1)"`);
+        expect(prefigureXML).not.toContain(`domain="(-10,10)"`);
     });
 
     it("renderer=prefigure maps parameterized curve to PreFigure parametric-curve", async () => {
@@ -1622,7 +1622,7 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         expect(prefigureXML).not.toContain(`domain="(2,3)"`);
     });
 
-    it("renderer=prefigure emits one warning when supported piecewise curve has no overlapping pieces", async () => {
+    it("renderer=prefigure says nothing when a supported piecewise curve has no overlapping pieces", async () => {
         const doenetML = prefigureGraph(
             '<curve parMin="-1" parMax="1"><piecewiseFunction><function domain="(2,3)">x^2</function><function domain="(3,4)">x^3</function></piecewiseFunction></curve>',
         );
@@ -1640,7 +1640,7 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
                 ),
         );
 
-        expect(relevantWarnings.length).eq(1);
+        expect(relevantWarnings.length).eq(0);
     });
 
     it("renderer=prefigure does not report supported empty piecewise child as unsupported", async () => {

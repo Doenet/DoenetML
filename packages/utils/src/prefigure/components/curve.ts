@@ -1,5 +1,6 @@
+import me from "math-expressions";
 import { find_effective_domains_piecewise_children } from "../../components/domain";
-import { escapeXml, pushWarning } from "../common";
+import { emptyGroup, escapeXml, pushWarning } from "../common";
 import {
     astToVariableName,
     parseFormulaDefinition,
@@ -669,6 +670,37 @@ function intervalPiecesFromMathTree(tree: unknown): IntervalPiece[] {
 }
 
 /**
+ * `bounds` cut to the domain written on the function `definition`: null for a
+ * curve with none of it. A domain that isn't one interval of numbers leaves
+ * them as they are.
+ */
+function boundsWithinDomain(
+    bounds: { min: number; max: number },
+    definition: CurveFunctionDefinition | null,
+): { min: number; max: number } | null {
+    const written = Array.isArray(definition?.domain)
+        ? definition.domain[0]
+        : null;
+    const interval = (written?.tree ?? written) as unknown;
+    if (!Array.isArray(interval) || interval[0] !== "interval") {
+        return bounds;
+    }
+    const ends = interval[1] as unknown[];
+    const [low, high] = [1, 2].map((i) => {
+        const end = ends?.[i];
+        if (typeof end === "number") return end;
+        try {
+            return Number(me.fromAst(end as never).evaluate_to_constant());
+        } catch {
+            return NaN;
+        }
+    });
+    const min = Number.isNaN(low) ? bounds.min : Math.max(bounds.min, low);
+    const max = Number.isNaN(high) ? bounds.max : Math.min(bounds.max, high);
+    return min <= max ? { min, max } : null;
+}
+
+/**
  * Determine which interval's open/closed endpoint flags should be used for
  * the result of an interval intersection operation.
  *
@@ -1130,12 +1162,18 @@ function convertFunctionCurve({
 }: ConverterArgs): string | null {
     const definition = curveDefinitionAtIndex(sv.fDefinitions, 0);
 
-    const curveBounds = domainBoundsFromStateValues({
+    const parameterBounds = domainBoundsFromStateValues({
         parMin: sv.parMin,
         parMax: sv.parMax,
     });
-    if (!curveBounds) {
+    if (!parameterBounds) {
         return null;
+    }
+    // A written range past the function's domain stops at its ends
+    // (`curve.function-domain`).
+    const curveBounds = boundsWithinDomain(parameterBounds, definition);
+    if (!curveBounds) {
+        return emptyGroup(handle);
     }
 
     const result = parsedFormulaPiecesFromDefinition({
