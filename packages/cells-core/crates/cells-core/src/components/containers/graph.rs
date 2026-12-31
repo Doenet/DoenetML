@@ -887,6 +887,37 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
             &[],
         );
     }
+    // A grid with more lines on an axis than PreFigure is asked to draw
+    // (`utils/src/prefigure/grid.ts`), by spacings and bounds written as
+    // numbers: one a reader's value gives is an info of its own (#5409).
+    const MOST_LINES: f64 = 1000.0;
+    let bound = |ctx: &PlanCtx<'_, '_>, name: &str, default: f64| match written(ctx, name) {
+        Some(t) => t.parse::<f64>().ok(),
+        None => ctx.written_attr_nodes(name).is_none().then_some(default),
+    };
+    let axis = |ctx: &PlanCtx<'_, '_>, [min, max]: [&str; 2]| {
+        Some([bound(ctx, min, -10.0)?, bound(ctx, max, 10.0)?])
+    };
+    if ctx.written_attr_nodes("identicalAxisScales").is_none()
+        && let Some(grid) = written(ctx, "grid")
+        && let [Ok(dx), Ok(dy)] = grid
+            .split_whitespace()
+            .map(str::parse::<f64>)
+            .collect::<Vec<_>>()[..]
+        && let Some(x) = axis(ctx, ["xmin", "xmax"])
+        && let Some(y) = axis(ctx, ["ymin", "ymax"])
+        && [(dx, x), (dy, y)].into_iter().any(|(spacing, [a, b])| {
+            let lines = (a.max(b) / spacing).floor() - (a.min(b) / spacing).ceil() + 1.0;
+            spacing > 0.0 && lines > MOST_LINES
+        })
+    {
+        ctx.warn_at_attribute(
+            "grid",
+            "doenet-w0118",
+            "`<graph>`: the grid spacing is too fine for the axis limits; the grid is omitted in the prefigure renderer.",
+            &[],
+        );
+    }
     // Every descendant is looked through, so the one at place `i` holds
     // those whose `within` is `i + 1`.
     let reached = ctx.children_through(|_| true);

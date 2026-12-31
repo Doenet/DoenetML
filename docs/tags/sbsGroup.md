@@ -376,11 +376,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<p>x</p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<sbsGroup><p>x</p><sideBySide><p>a</p></sideBySide></sbsGroup>"'
-    cells:
-        ref: "#5232"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<p>x</p>"'
 ```
 
 ## Open items

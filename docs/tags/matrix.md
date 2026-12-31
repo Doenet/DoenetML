@@ -56,12 +56,6 @@ expectedFailures:
         fails:
             - 'no warning at "<math>x</math>"'
             - 'unexpected warning doenet-w0194 at "<matrix><row>1 2</row><row>3 4</row><math>x</math></matrix>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the matrix"
-        fails:
-            - 'no warning at "<math>x</math>"'
-            - 'unexpected warning doenet-w0194 at "<matrix><row>1 2</row><row>3 4</row><math>x</math></matrix>"'
 ```
 
 ```yaml case
@@ -72,12 +66,6 @@ doenetML: |
 expect: { shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}|\\begin{bmatrix} 1 \\ 2 \\end{bmatrix}|\\begin{bmatrix} 1 & 2 \\end{bmatrix}", diagnostics: [{ level: warning, marks: "<math>5</math>" }] }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the matrix"
-        fails:
-            - 'no warning at "<math>5</math>"'
-            - 'unexpected warning doenet-w0194 at "<matrix><group><row>1 2</row><math>5</math></group></matrix>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the matrix"
         fails:

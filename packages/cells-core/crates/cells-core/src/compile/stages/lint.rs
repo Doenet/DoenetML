@@ -29,19 +29,12 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
         // `for`, which planning gives, in place of the parser's warning
         // (DIAGNOSTICS-2.8, #5234).
         .filter(|e| !crate::compile::stages::plan::repeat_for_brackets_warning(e))
-        // An attribute written twice on a tag that is no component type:
-        // that tag's error is the one diagnostic (#5253), as the JS core
-        // drops the parser's warning there.
-        .filter(|e| {
-            e.code.as_deref() != Some("doenet-w0201")
-                || e.args
-                    .iter()
-                    .find(|(k, _)| k == "componentType")
-                    .is_none_or(|(_, tag)| {
-                        ComponentType::ALL
-                            .iter()
-                            .any(|k| k.def().tags.iter().any(|t| t.eq_ignore_ascii_case(tag)))
-                    })
+        // An attribute written twice, or in another case, on a tag that is
+        // no component type: that tag's error is the one diagnostic
+        // (#5253, #5344), as the JS core drops the parser's warning there.
+        .filter(|e| match e.code.as_deref() {
+            Some("doenet-w0197" | "doenet-w0201") => !on_no_component(dast, e),
+            _ => true,
         })
         .map(Diagnostic::parse);
     let shown = shown_as_source(dast);
@@ -81,6 +74,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(stray_styles(dast, &shown));
     list.extend(collects_of_nothing(dast, &shown, &names));
     list.extend(types_in_another_case(dast, &shown));
+    list.extend(passed_on_in_another_case(dast, &shown));
     list.extend(quotes_compared(dast, &shown, &names));
     list.extend(comma_text_entries(dast, &shown));
     list.extend(graph_settings(dast, &shown));
@@ -1393,6 +1387,9 @@ fn content_after_a_run(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diag
 /// but an item (`doenet-w0107`, #4124); a division in a `<p>` (#4087); what is no
 /// block in a `<sideBySide>`, which says to put it in a `<stack>` (#4359);
 /// an `<answer>` in an `<m>`, an `<me>` or a row, which draws none (#4413);
+/// a rule in a `<p>`, and anything but a `<setup>` in an `<hr>`, which
+/// draws none; what is no side by side in an `<sbsGroup>`; a `<title>` in a
+/// `<cascade>`, which has no heading (`doenet-w0167`);
 /// and a `<styleDefinitions>`, which isn't needed (#4202). A group, a repeat
 /// or a case is looked through. Only tags known to be misplaced are told of.
 fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
@@ -1427,7 +1424,20 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
         }
         let tag = d.str(n);
         let in_math = matches!(tag, "m" | "me" | "men" | "mrow");
-        if !in_math && !matches!(tag, "ol" | "ul" | "p" | "sideBySide" | "styleDefinitions") {
+        if tag == "cascade" {
+            for &c in d.children(n) {
+                if d.kind(c) == NodeKind::Element && d.str(c) == "title" {
+                    found.push(Diagnostic::warning(
+                        "doenet-w0167",
+                        Some(c),
+                        "A `<cascade>` has no heading, so this `<title>` is not shown. To give it one, wrap the `<cascade>` in a `<section>` and move the `<title>` to the `<section>`.".to_string(),
+                    ));
+                }
+            }
+            continue;
+        }
+        let only_some = matches!(tag, "ol" | "ul" | "sideBySide" | "hr" | "sbsGroup");
+        if !in_math && !only_some && !matches!(tag, "p" | "styleDefinitions") {
             continue;
         }
         if tag == "styleDefinitions" {
@@ -1445,11 +1455,10 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
         let mut todo: Vec<NodeId> = d.children(n).iter().rev().copied().collect();
         while let Some(c) = todo.pop() {
             let (name, at) = match d.kind(c) {
-                NodeKind::Text
-                    if matches!(tag, "ol" | "ul" | "sideBySide") && !d.str(c).trim().is_empty() =>
-                {
+                NodeKind::Text if only_some && !d.str(c).trim().is_empty() => {
                     ("string".to_string(), n)
                 }
+                NodeKind::Macro if tag == "hr" => (format!("`${}`", d.macro_written(c)), c),
                 NodeKind::Element if LOOKED_THROUGH.contains(&d.str(c)) => {
                     todo.extend(d.children(c).iter().rev().copied());
                     continue;
@@ -1457,10 +1466,14 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                 NodeKind::Element => {
                     let t = d.str(c);
                     let is_stray = match tag {
+                        "hr" => t != "setup" && ComponentType::from_tag(t).is_some(),
+                        "sbsGroup" => {
+                            NO_BLOCK.contains(&t) || BLOCKS.contains(&t) || is_division(t)
+                        }
                         "ol" | "ul" => {
                             NO_BLOCK.contains(&t) || BLOCKS.contains(&t) || is_division(t)
                         }
-                        "p" => is_division(t) || t == "pre",
+                        "p" => is_division(t) || matches!(t, "pre" | "hr"),
                         "sideBySide" => NO_BLOCK.contains(&t),
                         _ => t == "answer",
                     };
@@ -1950,6 +1963,89 @@ fn quotes_compared(d: &Dast, shown: &crate::fx::HashSet<NodeId>, names: &Names) 
     found
 }
 
+/// Whether the parser's warning `e` about an attribute is on a tag that is
+/// no component type, a `<division>` whose `type` names none among them.
+fn on_no_component(d: &Dast, e: &crate::dast::ParseError) -> bool {
+    let is_type = |tag: &str| {
+        (ComponentType::ALL.iter())
+            .any(|k| k.def().tags.iter().any(|t| t.eq_ignore_ascii_case(tag)))
+    };
+    let Some((_, tag)) = e.args.iter().find(|(k, _)| k == "componentType") else {
+        return false;
+    };
+    if tag != "division" {
+        return !is_type(tag);
+    }
+    // One in another case names the division by its `type`, where that is a
+    // type; one written twice is among the division's children.
+    e.code.as_deref() == Some("doenet-w0197")
+        || NodeId::below(d.len())
+            .find(|&n| d.kind(n) == NodeKind::Element && d.children(n).contains(&e.node))
+            .is_some_and(|division| {
+                let ty = d.attr_peek(division, "type").map(|a| d.attr_children(a));
+                match ty {
+                    None => true,
+                    Some(&[text]) if d.kind(text) == NodeKind::Text => !is_type(d.str(text).trim()),
+                    Some(_) => false,
+                }
+            })
+}
+
+/// An attribute a `<collect>` passes on to what it gathers, written in
+/// another case than the type it names has it: applied for now, with a
+/// warning at it (`doenet-w0197`, NAMES-1.1, #5344). The parser tells of a
+/// tag's own attributes.
+fn passed_on_in_another_case(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || d.str(n) != "collect" || shown.contains(&n) {
+            continue;
+        }
+        let Some(a) = d.attr_peek(n, "componentType") else {
+            continue;
+        };
+        let &[text] = d.attr_children(a) else {
+            continue;
+        };
+        let written = d.str(text).trim();
+        let named = (d.kind(text) == NodeKind::Text)
+            .then(|| {
+                (ComponentType::ALL.iter())
+                    .flat_map(|k| k.def().tags.iter().copied())
+                    .find(|t| t.eq_ignore_ascii_case(written))
+            })
+            .flatten();
+        let Some(known) = named.and_then(super::link::unread::language_attributes) else {
+            continue;
+        };
+        for a in d.attrs(n) {
+            let attr = d.attr_name(a);
+            if known.iter().any(|k| k == attr) {
+                continue;
+            }
+            let Some(name) = known.iter().find(|k| k.eq_ignore_ascii_case(attr)) else {
+                continue;
+            };
+            found.push(Diagnostic {
+                attribute: Some(attr.to_string()),
+                args: texts(vec![
+                    ("attribute", attr.to_string()),
+                    ("suggestion", name.clone()),
+                    ("componentType", "collect".to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0197",
+                    Some(n),
+                    format!(
+                        "Attribute names are case-sensitive: write `{name}`, not `{attr}`, on a `<collect>`. It is applied for now, but will be an error in a later release."
+                    ),
+                )
+            });
+        }
+    }
+    found
+}
+
 /// A `type` written in another case than the type it names, applied for
 /// now, with a warning at it (`doenet-w0197`, TYPES-2.5, #4567). A
 /// `<list>`'s and an `<answer>`'s are told where they are read.
@@ -2269,9 +2365,9 @@ fn points_in_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagno
 
 /// Content an award holds that it can't (#3667), a warning
 /// (`doenet-w0107`), as the current core's invalid children: a `<p>` in an
-/// `<award>`, looked through groups, at the award, whose content is what
-/// it compares; and a `<when>` in a `<p>`, where it is no condition, at
-/// the when (#5232).
+/// `<award>`, looked through groups, whose content is what it compares;
+/// and a `<when>` in a `<p>`, where it is no condition: each at the tag
+/// itself (#5232).
 fn misplaced_award_content(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let is = |n: NodeId, tag: &str| d.kind(n) == NodeKind::Element && d.str(n) == tag;
     let mut out = Vec::new();
@@ -2293,12 +2389,11 @@ fn misplaced_award_content(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<
                         ]),
                         ..Diagnostic::warning(
                             "doenet-w0107",
-                            Some(n),
+                            Some(c),
                             "Invalid children for `<award>`: Found invalid children: `<p>`"
                                 .to_string(),
                         )
                     });
-                    break;
                 }
             }
         } else if is(n, "p") {

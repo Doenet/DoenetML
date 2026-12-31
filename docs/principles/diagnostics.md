@@ -7233,14 +7233,6 @@ expect:
         - { level: error, marks: '<division name="e" name="f" type="foo"><title>U</title></division>' }
         - { level: error, marks: '<division name="h" name="i"><title>V</title></division>' }
         - { level: error, marks: '<division Name="j"><title>W</title></division>' }
-expectedFailures:
-    cells:
-        ref: "#5344"
-        reason: "a warning at the second name, or at one in another case, beside the error of the tag"
-        fails:
-            - 'after the load: unexpected warning doenet-w0201 at "name=\"f\""'
-            - 'after the load: unexpected warning doenet-w0201 at "name=\"i\""'
-            - 'after the load: unexpected warning doenet-w0197 at "Name=\"j\""'
 ```
 
 ```yaml case

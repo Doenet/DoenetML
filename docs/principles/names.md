@@ -193,21 +193,6 @@ expect:
         - { level: error, marks: '<mathlist/>', quotes: ['`<list type="math">`'] }
         - { level: error, marks: '<PointList/>', quotes: ['`<list type="point">`'] }
         - { level: error, marks: '<numberlist extend="$l"/>', quotes: ["`<list>`"] }
-expectedFailures:
-    cells:
-        ref: "#5343"
-        reason: "the errors suggest no name"
-        fails:
-            - 'after the load: no error at "<Math name=\"a\" copy=\"$m\"/>"'
-            - 'after the load: no error at "<maTh copyWithState=\"$m\"/>"'
-            - 'after the load: no error at "<mathlist/>"'
-            - 'after the load: no error at "<PointList/>"'
-            - 'after the load: no error at "<numberlist extend=\"$l\"/>"'
-            - 'after the load: unexpected error doenet-e0002 at "<Math name=\"a\" copy=\"$m\"/>"'
-            - 'after the load: unexpected error doenet-e0002 at "<maTh copyWithState=\"$m\"/>"'
-            - 'after the load: unexpected error doenet-e0002 at "<mathlist/>"'
-            - 'after the load: unexpected error doenet-e0002 at "<PointList/>"'
-            - 'after the load: unexpected error doenet-e0002 at "<numberlist extend=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -231,12 +216,6 @@ expect:
         - { level: error, marks: '<foo extend="$m"/>', quotes: ["`<foo>`"] }
         - { level: error, marks: '<foo copy="$m"/>', quotes: ["`<foo>`"] }
         - { level: error, marks: '<foo Extend="$m"/>', quotes: ["`<foo>`"] }
-expectedFailures:
-    cells:
-        ref: "#5344"
-        reason: "a warning at `Extend`, beside the unknown tag's error"
-        fails:
-            - 'after the load: unexpected warning doenet-w0197 at "Extend=\"$m\""'
 ```
 
 ```yaml case
@@ -320,14 +299,6 @@ expectedFailures:
             - 'after the load: no error at "$P.X"'
             - 'after the load: unexpected error doenet-e0106 at "<math extend=\"$P.X\"/>"'
             - 'after the load: unexpected warning doenet-w0104 at "$r.numitems"'
-    cells:
-        ref: "#5343"
-        reason: "the errors suggest no name"
-        fails:
-            - 'after the load: no error at "$P.X"'
-            - 'after the load: no error at "$g.Fixed"'
-            - 'after the load: unexpected error doenet-e0106 at "$P.X"'
-            - 'after the load: unexpected error doenet-e0106 at "$g.Fixed"'
 ```
 
 ```yaml case
@@ -364,13 +335,6 @@ expect:
         - { level: warning, marks: 'componentType="Math"', quotes: ['componentType="math"'] }
         - { level: warning, marks: 'DisplayDigits="2"', quotes: ["`displayDigits`"] }
         - { level: warning, marks: 'Hide', quotes: ["`hide`"] }
-expectedFailures:
-    cells:
-        ref: "#5344"
-        reason: "applied, with no warning"
-        fails:
-            - 'after the load: no warning at "DisplayDigits=\"2\""'
-            - 'after the load: no warning at "Hide"'
 ```
 
 ```yaml case
@@ -498,32 +462,20 @@ expect:
 expectedFailures:
     cells:
         ref: "#5343, #5344"
-        reason: "the errors suggest no name, and three of the spellings are read"
+        reason: "five of the errors suggest no name, and three of the spellings are read"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "$rp.circumradius"'
             - 'after the load: no error at "$rp.inradius"'
-            - 'after the load: no error at "$pb.xoffset"'
-            - 'after the load: no error at "$a.ythreshold"'
-            - 'after the load: no error at "$r.valign"'
-            - 'after the load: no error at "$ce.halign"'
             - 'after the load: no error at "$s.valigns"'
             - 'after the load: no error at "$s.valign2"'
             - 'after the load: no error at "$f.xscale"'
-            - 'after the load: no error at "$l.xintercept"'
             - 'after the load: no error at "$l.coeffvar1"'
-            - 'after the load: no error at "$o.righthandside"'
             - 'after the load: no error at "$o.righthandside1"'
             - 'after the load: no error at "$o.RHS1"'
-            - 'after the load: unexpected error doenet-e0106 at "$pb.xoffset"'
-            - 'after the load: unexpected error doenet-e0106 at "$a.ythreshold"'
-            - 'after the load: unexpected error doenet-e0106 at "$r.valign"'
-            - 'after the load: unexpected error doenet-e0106 at "$ce.halign"'
             - 'after the load: unexpected error doenet-e0106 at "$s.valigns"'
             - 'after the load: unexpected error doenet-e0106 at "$s.valign2"'
             - 'after the load: unexpected error doenet-e0106 at "$f.xscale"'
-            - 'after the load: unexpected error doenet-e0106 at "$l.xintercept"'
-            - 'after the load: unexpected error doenet-e0106 at "$o.righthandside"'
             - 'after the load: unexpected error doenet-e0106 at "$o.righthandside1"'
             - 'after the load: unexpected error doenet-e0106 at "$o.RHS1"'
 ```

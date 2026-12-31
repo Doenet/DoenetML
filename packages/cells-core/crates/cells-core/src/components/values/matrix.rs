@@ -224,6 +224,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut others = Vec::new();
     // How many of `others` are `<math>` children (REFERENCES-1.7).
     let mut maths = 0;
+    // Where each is written.
+    let mut maths_at = Vec::new();
     // A repeat of rows or of columns counted literally: each iteration's
     // one (#5093).
     let mut pieces = Vec::with_capacity(attrs.children.len());
@@ -267,7 +269,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Some(ComponentType::MatrixRow) => &mut rows,
             Some(ComponentType::MatrixColumn) => &mut columns,
             _ => {
-                maths += usize::from(kind == Some(ComponentType::Math));
+                if kind == Some(ComponentType::Math) {
+                    maths += 1;
+                    if let ListPiece::Reference(p) | ListPiece::Element(p) = &piece {
+                        maths_at.extend(ctx.piece_written(*p).map(|w| w.0));
+                    }
+                }
                 others.push(piece);
                 continue;
             }
@@ -308,14 +315,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         intervals,
     };
     // A `<math>` beside rows or columns is ignored, a warning
-    // (`doenet-w0194`). Of several `<math>` children, the last is used,
+    // at it (`doenet-w0194`, #5232). Of several `<math>` children, the last is used,
     // an info at each other, at load (REFERENCES-1.7, #5444).
     if maths > 0 && !(rows.is_empty() && columns.is_empty()) {
-        ctx.warn_with(
-            "doenet-w0194",
-            "A <math> written beside the <row> or <column> children of a <matrix> is ignored: the rows or columns give the matrix its entries.",
-            &[("reason", "rows".into())],
-        );
+        for at in maths_at {
+            ctx.warn_at_attribute_of(
+                at,
+                None,
+                "doenet-w0194",
+                "A <math> written beside the <row> or <column> children of a <matrix> is ignored: the rows or columns give the matrix its entries.",
+                &[("reason", "rows".into())],
+            );
+        }
     }
     // Rows or columns that come and go (#5381), and one math that may be a
     // matrix, cut or filled out to the size written (#5373): the matrix of

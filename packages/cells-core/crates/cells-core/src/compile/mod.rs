@@ -69,6 +69,7 @@ pub(crate) mod compare;
 pub(crate) mod diagnostics;
 pub(crate) mod graph;
 pub(crate) mod ir;
+mod name_case;
 mod read;
 mod stages;
 pub(crate) mod variants;
@@ -367,7 +368,9 @@ fn compile_once(
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
     tell_at_originals(&dast, &mut list);
     cycles_at_references(&dast, &mut list);
+    misplaced_beside_no_error(&mut list);
     quote_references(&dast, &mut list);
+    name_case::suggest_names(&dast, &mut list);
     say_what_is_refused(&dast, &mut list);
     one_position_info_at_a_place(&dast, &mut list);
     never_working_is_an_error(&mut list);
@@ -975,6 +978,20 @@ fn cycles_at_references(dast: &Dast, list: &mut Vec<Diagnostic>) {
     list.retain(|d| !is_cycle(d) || d.node.is_none() || seen.insert((d.node, d.message.clone())));
 }
 
+/// A misplaced child with an error of its own (a reference that names
+/// nothing, in an `<hr>`) has that alone (DIAGNOSTICS-2.4).
+fn misplaced_beside_no_error(list: &mut Vec<Diagnostic>) {
+    const MISPLACED: &str = "doenet-w0107";
+    if !list.iter().any(|d| d.code == MISPLACED) {
+        return;
+    }
+    let failed: Vec<Option<NodeId>> = (list.iter())
+        .filter(|d| d.kind == Kind::Error && d.code != MISPLACED && d.attribute.is_none())
+        .map(|d| d.node)
+        .collect();
+    list.retain(|d| d.code != MISPLACED || d.kind == Kind::Error || !failed.contains(&d.node));
+}
+
 /// An error or a warning at a reference names it as written, so an author
 /// finds it (#3045): one whose message quotes only part of it (`$cc` for
 /// `$cc[1]`, `$x.value` for `$cc.x.value`) is told where it is.
@@ -1146,7 +1163,9 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     }
     tell_at_originals(dast, &mut list);
     cycles_at_references(dast, &mut list);
+    misplaced_beside_no_error(&mut list);
     quote_references(dast, &mut list);
+    name_case::suggest_names(dast, &mut list);
     say_what_is_refused(dast, &mut list);
     one_position_info_at_a_place(dast, &mut list);
     crate::diagnostics::sort(&mut list);
