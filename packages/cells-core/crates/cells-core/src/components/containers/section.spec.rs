@@ -247,8 +247,9 @@ spec! {
     }
 
     // A proof and an aside take a place among the list items; the parts
-    // take one among the divisions too, so the subsection after them is
-    // the fifth division.
+    // take one among the titled blocks too, not among the sections, so the
+    // aside is the third block and the subsection the first section, as in
+    // the current core (#4091).
     case "the parts of a problem are its list items" {
         doenet r#"<problem name="p">
                     <part name="a"/>
@@ -259,8 +260,8 @@ spec! {
                     <subsection name="e" includeParentNumber="false"/>
                   </problem>"#;
         expect {
-            "a.sectionNumber" = "1", "b.sectionNumber" = "3", "c.number" = 1,
-            "d.sectionNumber" = "5", "e.sectionNumber" = "4",
+            "a.sectionNumber" = "1", "b.sectionNumber" = "3", "c.number" = 3,
+            "d.sectionNumber" = "5", "e.sectionNumber" = "1",
         }
     }
 
@@ -278,7 +279,22 @@ spec! {
 
     case "a part shows no parent number" {
         doenet r#"<section name="s"><part name="a" includeParentNumber/><subsection name="b"/></section>"#;
-        expect { "a.sectionNumber" = "1", "b.sectionNumber" = "1.2" }
+        expect { "a.sectionNumber" = "1", "b.sectionNumber" = "1.1" }
+    }
+
+    // #4091: parts and tasks in no problem.
+    case "a section after loose parts is the first, and a problem after them follows them" {
+        doenet r#"<part name="a"/><problem name="b"/><task name="c"/>
+                  <section name="s"><part name="d"/><example name="e"/></section><problem name="q"/>"#;
+        expect {
+            "a.sectionNumber" = "1", "b.sectionNumber" = "2", "c.sectionNumber" = "3",
+            "s.sectionNumber" = "1", "d.sectionNumber" = "1", "e.sectionNumber" = "2", "q.sectionNumber" = "4",
+        }
+    }
+
+    case "a list of sections and blocks keeps the counters around it" {
+        doenet r#"<section name="s" asList><section name="a"/><part name="b"/><problem name="c"/></section><problem name="d"/>"#;
+        expect { "s.sectionNumber" = "1", "a.sectionNumber" = "1", "b.sectionNumber" = "2", "c.sectionNumber" = "3", "d.sectionNumber" = "1" }
     }
 
     case "the problems of a problems are its list items" {

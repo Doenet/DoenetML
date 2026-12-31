@@ -204,18 +204,13 @@ fn title_word(label: usize) -> &'static str {
 
 /// Whether the tag at `label` is a titled block, numbered on the blocks'
 /// counter (PROPERTIES-2.2): not a section at some depth, not `<paragraphs>`
-/// or a list of problems, not a list item.
+/// or a list of problems. A `<part>` or a `<task>` is one, which matters
+/// where it isn't in a list: a section after two of them is Section 1, as in
+/// the current core (#4091).
 fn is_block(label: usize) -> bool {
     !matches!(
         SECTION_TAGS[label].tag,
-        "section"
-            | "subsection"
-            | "subsubsection"
-            | "paragraphs"
-            | "problems"
-            | "exercises"
-            | "part"
-            | "task"
+        "section" | "subsection" | "subsubsection" | "paragraphs" | "problems" | "exercises"
     )
 }
 

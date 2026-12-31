@@ -21,6 +21,8 @@ a block that is no div bounds the sequence: cells 40 · essential 5 · constant 
 the parts of a problem are its list items: cells 55 · essential 7 · constant 48 · instrs 0 · components 9
 a part inside a div is counted among the div's children: cells 43 · essential 5 · constant 38 · instrs 0 · components 7
 a part shows no parent number: cells 26 · essential 3 · constant 23 · instrs 0 · components 4
+a section after loose parts is the first, and a problem after them follows them: cells 58 · essential 7 · constant 51 · instrs 0 · components 8
+a list of sections and blocks keeps the counters around it: cells 45 · essential 5 · constant 40 · instrs 0 · components 6
 the problems of a problems are its list items: cells 73 · essential 8 · constant 65 · instrs 0 · components 11
 a problems not as a list numbers its problems as divisions: cells 45 · essential 4 · constant 41 · instrs 0 · components 6
 numbers follow a count of divisions that changes at runtime: cells 109 · essential 19 · constant 69 · instrs 17 · components 21

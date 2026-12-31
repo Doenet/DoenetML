@@ -1299,13 +1299,17 @@ pub(crate) trait AggregateTree {
                         continue;
                     }
                     // A list item is numbered among the list items, and
-                    // takes its place among the divisions all the same, as
-                    // in the current core.
+                    // takes its place on its own counter all the same, a
+                    // part on the blocks', as in the current core (#4091).
                     match seq.items.as_mut() {
                         Some(i) if list_item => {
                             let item_gate = i.gate;
                             self.take_number(&mut i.counter, s, item_gate, k);
-                            self.advance(&mut seq.div, gate, k);
+                            if self.is_block(k) {
+                                self.advance(&mut seq.blocks, gate, k);
+                            } else {
+                                self.advance(&mut seq.div, gate, k);
+                            }
                         }
                         _ => {
                             self.take_number(&mut seq.div, s, gate, k);
