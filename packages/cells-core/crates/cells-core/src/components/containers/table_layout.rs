@@ -264,9 +264,26 @@ pub(crate) fn setting_words(name: &str) -> Option<&'static [&'static str]> {
     }
 }
 
+/// Whether `text` is a value layout setting `name` takes, not read as not
+/// written.
+pub(crate) fn takes(name: &str, text: &str) -> bool {
+    if let Some(words) = setting_words(name) {
+        return vocabulary(text, words).is_some();
+    }
+    match name.to_ascii_lowercase().as_str() {
+        "widths" | "width" => sizes_readable(text),
+        "margins" => margins_readable(text),
+        "valigns" | "valign" => valigns_readable(text),
+        "height" => parse_size(text).is_some(),
+        "colspan" => !col_span_value(Some(text)).is_nan(),
+        "colnum" => matches!(col_num(Some(text)), ColNum::At(_)),
+        _ => false,
+    }
+}
+
 /// The private prop that holds the text a setting written with a reference
-/// reads (`hAlign="$a"`, #4032), of a tabular, a row, a column or a cell;
-/// none for a name that is no setting.
+/// reads (`hAlign="$a"`, #4032), of a tabular, a row, a column, a cell or
+/// an `<sbsGroup>`; none for a name that is no such setting.
 pub(crate) fn read_prop(name: &str) -> Option<&'static str> {
     Some(match name.to_ascii_lowercase().as_str() {
         "halign" => "hAlignRead",
@@ -275,8 +292,132 @@ pub(crate) fn read_prop(name: &str) -> Option<&'static str> {
         "startborder" => "startBorderRead",
         "bottomborder" => "bottomBorderRead",
         "endborder" => "endBorderRead",
+        "colspan" => "colSpanRead",
+        "colnum" => "colNumRead",
+        "width" => "widthRead",
+        "height" => "heightRead",
+        "widths" => "widthsRead",
+        "margins" => "marginsRead",
+        "valigns" => "vAlignsRead",
         _ => return None,
     })
+}
+
+/// The words a setting a `<column>` gives its cells takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Words {
+    /// An alignment's ([`HALIGNS`]).
+    HAlign,
+    /// A border's ([`BORDERS`]).
+    Border,
+}
+
+impl Words {
+    /// The words, the default first.
+    fn values(self) -> &'static [&'static str] {
+        match self {
+            Words::HAlign => HALIGNS,
+            Words::Border => BORDERS,
+        }
+    }
+}
+
+/// What `SymKind::TableSetting` reads of a tabular's texts, where one is
+/// written with a reference (ATTRIBUTES-1.2, #4032), by the rules one
+/// written as literal text is read by. A text not written is the missing
+/// value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TableRead {
+    /// The word a cell takes from its tabular's `<column>`s, blank for
+    /// none (`tabular.column-placement`): from the `colSpan`s of the
+    /// `before` cells before it in its row, its own, and each `<column>`'s
+    /// `colNum` and setting.
+    Column {
+        /// The words it takes.
+        words: Words,
+        /// How many cells are before it in its row.
+        before: u8,
+        /// How many `<column>`s the tabular has.
+        columns: u8,
+        /// Whether the column is the last the cell covers, not the first.
+        last: bool,
+    },
+    /// A `colSpan` as its property reads it ([`col_span_value`]).
+    ColSpan,
+    /// How many columns a `colSpan` covers ([`col_span`]).
+    Covers,
+    /// The furthest column that `<column>`s of these `n` `colNum`s land
+    /// at ([`place_columns`]).
+    Reach {
+        /// How many `<column>`s.
+        n: u8,
+    },
+    /// A size as its property reads it ([`size_text`]).
+    Size,
+}
+
+impl TableRead {
+    /// How many texts it reads.
+    pub(crate) const fn n_in(self) -> usize {
+        match self {
+            TableRead::Column {
+                before, columns, ..
+            } => 1 + before as usize + 2 * columns as usize,
+            TableRead::Reach { n } => n as usize,
+            TableRead::ColSpan | TableRead::Covers | TableRead::Size => 1,
+        }
+    }
+
+    /// Whether what it reads is a text.
+    pub(crate) fn makes_text(self) -> bool {
+        matches!(self, TableRead::Column { .. } | TableRead::Size)
+    }
+
+    /// The number it reads from its `text`s, by input; NaN where it makes
+    /// a text.
+    pub(crate) fn number<'a>(self, text: impl Fn(usize) -> Option<&'a str>) -> f64 {
+        match self {
+            TableRead::ColSpan => col_span_value(text(0)),
+            TableRead::Covers => col_span(text(0)) as f64,
+            TableRead::Reach { n } => place_columns((0..usize::from(n)).map(|k| col_num(text(k))))
+                .into_iter()
+                .flatten()
+                .max()
+                .unwrap_or(0) as f64,
+            TableRead::Column { .. } | TableRead::Size => crate::compile::api::NO_VALUE,
+        }
+    }
+
+    /// The text it reads from its `text`s, by input; none where it makes a
+    /// number, or where there is none.
+    pub(crate) fn text<'a>(self, text: impl Fn(usize) -> Option<&'a str>) -> Option<String> {
+        match self {
+            TableRead::Size => text(0).and_then(size_text),
+            TableRead::Column {
+                words,
+                before,
+                columns,
+                last,
+            } => {
+                let (before, columns) = (usize::from(before), usize::from(columns));
+                let span = |k: usize| col_span(text(k));
+                let start = 1 + (0..before).map(span).sum::<usize>();
+                let at = match last {
+                    true => start + span(before) - 1,
+                    false => start,
+                };
+                let of = |k: usize| 1 + before + 2 * k;
+                place_columns((0..columns).map(|k| col_num(text(of(k)))))
+                    .into_iter()
+                    .enumerate()
+                    .filter(|&(_, landed)| landed == Some(at))
+                    .filter_map(|(k, _)| vocabulary(text(of(k) + 1)?, words.values()))
+                    .next_back()
+                    .map(str::to_string)
+            }
+            _ => None,
+        }
+    }
 }
 
 /// The element's own setting `name`: the wire of its [`read_prop`], planned
@@ -508,6 +649,32 @@ mod tests {
         );
         assert_eq!(col_num(Some("0.4")), ColNum::Bad);
         assert_eq!(col_num(Some("aa")), ColNum::At(27.0));
+    }
+
+    #[test]
+    fn a_cell_reads_its_column_by_the_cells_before_it() {
+        // Two cells before it, the second covering two columns: it starts
+        // in column 4 and covers 4 and 5.
+        let texts = [
+            None,
+            Some("2"),
+            Some("2"),
+            Some("D"),
+            Some("minor"),
+            None,
+            Some("Medium"),
+        ];
+        let read = |last| TableRead::Column {
+            words: Words::Border,
+            before: 2,
+            columns: 2,
+            last,
+        };
+        assert_eq!(read(false).n_in(), texts.len());
+        let text = |k: usize| texts[k];
+        assert_eq!(read(false).text(text).as_deref(), Some("minor"));
+        assert_eq!(read(true).text(text).as_deref(), Some("medium"));
+        assert_eq!(TableRead::Reach { n: 2 }.number(|k| texts[3 + 2 * k]), 5.0);
     }
 
     #[test]

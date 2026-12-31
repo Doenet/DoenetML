@@ -138,6 +138,13 @@ impl Planning<'_> {
                     // (ATTRIBUTES-1.4, #5714).
                     None => match def.choices {
                         Some(choices) => self.plan_echo_setting(t, e, a, def.name, choices)?,
+                        // A layout's (`colNum`, a tabular's `width`): the
+                        // text of what is written together (#4032).
+                        None if kind == Some(ValueKind::Text)
+                            && crate::components::containers::layout::lays_out(component_type) =>
+                        {
+                            self.echo_joined(t, e, a)?
+                        }
                         None => self.echo_reference(t, e, a, def.name, kind)?,
                     },
                 },
@@ -265,19 +272,7 @@ impl Planning<'_> {
                 Some(text) => self.echo_literal(kind, &text),
                 // What the renderer alone draws by, a text: what is written
                 // together, a number as it shows.
-                None if echo.drawn && echo.text() => {
-                    let (scope, nodes) = (
-                        self.rd.own_row(t, e).name_scope,
-                        (d.attr_children(a).iter().copied())
-                            .filter(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
-                            .collect::<Vec<NodeId>>(),
-                    );
-                    let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
-                    let mut wiring = ElemWiring::resume(component_type, ports);
-                    let held = self.plan_text_of(t, e, scope, &mut wiring, &nodes, true);
-                    self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
-                    Source::own(held?)
-                }
+                None if echo.drawn && echo.text() => self.echo_joined(t, e, a)?,
                 // A reference in one of words: the word it stands for
                 // (ATTRIBUTES-1.4, #5714).
                 None if echo.choices.is_some() && echo.specified.is_none() => {
@@ -1967,6 +1962,25 @@ impl Planning<'_> {
         let given = self.hide(t, e, source);
         let rounded = self.hide(t, e, Source::computed(OpSpec::Round, vec![given]));
         Source::computed_k(OpSpec::NanTo, rounded, none)
+    }
+
+    /// An echoed attribute of text written with references: what is written
+    /// together, a number as it shows.
+    fn echo_joined(&mut self, t: TemplateId, e: ElemId, a: AttrId) -> Result<Source> {
+        let d = self.rd.dast;
+        let Elem {
+            component_type,
+            name_scope: scope,
+            ..
+        } = *self.rd.own_row(t, e);
+        let nodes: Vec<NodeId> = (d.attr_children(a).iter().copied())
+            .filter(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
+            .collect();
+        let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+        let mut wiring = ElemWiring::resume(component_type, ports);
+        let held = self.plan_text_of(t, e, scope, &mut wiring, &nodes, true);
+        self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+        Ok(Source::own(held?))
     }
 
     /// An echoed attribute written with references (ADR 0124): one

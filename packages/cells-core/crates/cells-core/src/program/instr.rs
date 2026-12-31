@@ -680,6 +680,11 @@ pub enum SymKind {
         /// How many panels.
         n: u8,
     },
+    /// A tabular's layout setting where one is written with a reference
+    /// (ATTRIBUTES-1.2, #4032): every input is a string id, or the
+    /// missing value where not written; what it reads of them, and by
+    /// which rules, is `TableRead`'s. A text it reads is made.
+    TableSetting(crate::components::containers::table_layout::TableRead),
     /// The place, from 1, of the first of the `n` texts after input 0
     /// that is the text of input 0, letter case and the spaces around
     /// each ignored, else 0: the choice a choice input bound to a text
@@ -2203,6 +2208,7 @@ impl SymKind {
                 | SymKind::StyleText { .. }
                 | SymKind::SheetEvaluated
         ) || matches!(self, SymKind::Chem { f } if f.makes_text())
+            || matches!(self, SymKind::TableSetting(read) if read.makes_text())
     }
 
     /// Whether it is told what each input holds when it is bound
@@ -2258,6 +2264,7 @@ impl SymKind {
                 | SymKind::TextListEquals { .. }
                 | SymKind::TextChoice { .. }
                 | SymKind::SizeText { .. }
+                | SymKind::TableSetting(_)
                 | SymKind::PanelLayout { .. }
                 | SymKind::ParseLength
                 | SymKind::TextPlace { .. }
@@ -2670,6 +2677,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextListJoin { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
+            OpSpec::Sym(SymKind::TableSetting(read)) => read.n_in(),
             OpSpec::Sym(SymKind::PanelLayout { .. }) => 10,
             OpSpec::Sym(SymKind::ParseLength) => 1,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
@@ -3136,6 +3144,9 @@ mod arity {
             OpSpec::Sym(SymKind::TextListJoin { n: 2, lists: 1 }),
             OpSpec::Sym(SymKind::SheetEvaluated),
             OpSpec::Sym(SymKind::SizeText { percent: true }),
+            OpSpec::Sym(SymKind::TableSetting(
+                crate::components::containers::table_layout::TableRead::Size,
+            )),
             OpSpec::Sym(SymKind::PanelLayout { n: 2 }),
             OpSpec::Sym(SymKind::ParseLength),
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
@@ -3539,13 +3550,14 @@ mod arity {
                     SymKind::TextListJoin { .. } => 153,
                     SymKind::ChartData { .. } => 170,
                     SymKind::ChartBound { .. } => 171,
+                    SymKind::TableSetting(_) => 179,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 207;
+    const N_TAGS: usize = 208;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

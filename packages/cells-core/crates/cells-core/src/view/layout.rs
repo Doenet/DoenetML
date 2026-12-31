@@ -67,26 +67,26 @@ pub(crate) struct PanelLayout {
 /// The widths an element writes for `n` panels: `widths`, one each, the
 /// rest not given (`None` outside, unwritten); else `width`, the same for
 /// each; else none.
-fn written_widths(doc: &Document, c: CompIdx, n: usize) -> Vec<Option<Option<f64>>> {
+fn written_widths(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<Option<Option<f64>>> {
     table_layout::widths_written(
-        doc.attr_through(c, "widths").as_deref(),
-        doc.attr_through(c, "width").as_deref(),
+        layout_text(r, c, "widths").as_deref(),
+        layout_text(r, c, "width").as_deref(),
         n,
     )
 }
 
 /// The two margins an element writes: one for both sides, or the first
 /// two; none when it writes no `margins`.
-fn written_margins(doc: &Document, c: CompIdx) -> Option<Vec<Option<f64>>> {
-    table_layout::margins_written(doc.attr_through(c, "margins").as_deref())
+fn written_margins(r: &mut Reader<'_>, c: CompIdx) -> Option<Vec<Option<f64>>> {
+    table_layout::margins_written(layout_text(r, c, "margins").as_deref())
 }
 
 /// The alignments an element writes for `n` panels, as `written_widths`;
 /// a value that is no alignment is `top`.
-fn written_valigns(doc: &Document, c: CompIdx, n: usize) -> Vec<Option<String>> {
+fn written_valigns(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<Option<String>> {
     table_layout::valigns_written(
-        doc.attr_through(c, "valigns").as_deref(),
-        doc.attr_through(c, "valign").as_deref(),
+        layout_text(r, c, "valigns").as_deref(),
+        layout_text(r, c, "valign").as_deref(),
         n,
     )
 }
@@ -108,19 +108,20 @@ fn num_panels(doc: &Document, c: CompIdx) -> usize {
 
 /// An `<sbsGroup>`'s layout: for as many panels as its widest
 /// side-by-side has.
-pub(crate) fn sbs_group_layout(doc: &Document, g: CompIdx) -> PanelLayout {
+pub(crate) fn sbs_group_layout(r: &mut Reader<'_>, g: CompIdx) -> PanelLayout {
+    let doc = r.doc;
     let n = child_components(doc, g)
         .into_iter()
         .filter(|&k| is_tag(doc, k, "sideBySide"))
         .map(|k| num_panels(doc, k))
         .max()
         .unwrap_or(0);
-    let specified_widths: Vec<Option<f64>> = written_widths(doc, g, n)
+    let specified_widths: Vec<Option<f64>> = written_widths(r, g, n)
         .into_iter()
         .map(Option::flatten)
         .collect();
-    let specified_margins = written_margins(doc, g).unwrap_or_else(|| vec![None, None]);
-    let valigns = written_valigns(doc, g, n)
+    let specified_margins = written_margins(r, g).unwrap_or_else(|| vec![None, None]);
+    let valigns = written_valigns(r, g, n)
         .into_iter()
         .map(|v| v.unwrap_or_else(|| "top".into()))
         .collect();
@@ -137,10 +138,11 @@ pub(crate) fn sbs_group_layout(doc: &Document, g: CompIdx) -> PanelLayout {
 
 /// A `<sideBySide>`'s layout: what it writes, else what the `<sbsGroup>`
 /// it sits in gives.
-pub(crate) fn side_by_side_layout(doc: &Document, c: CompIdx) -> PanelLayout {
+pub(crate) fn side_by_side_layout(r: &mut Reader<'_>, c: CompIdx) -> PanelLayout {
+    let doc = r.doc;
     let n = num_panels(doc, c);
-    let group = parent_of_type(doc, c, "sbsGroup").map(|g| sbs_group_layout(doc, g));
-    let specified_widths: Vec<Option<f64>> = written_widths(doc, c, n)
+    let group = parent_of_type(doc, c, "sbsGroup").map(|g| sbs_group_layout(r, g));
+    let specified_widths: Vec<Option<f64>> = written_widths(r, c, n)
         .into_iter()
         .enumerate()
         .map(|(i, w)| match w {
@@ -150,10 +152,10 @@ pub(crate) fn side_by_side_layout(doc: &Document, c: CompIdx) -> PanelLayout {
                 .and_then(|g| g.specified_widths.get(i).copied().flatten()),
         })
         .collect();
-    let specified_margins = written_margins(doc, c)
+    let specified_margins = written_margins(r, c)
         .or_else(|| group.as_ref().map(|g| g.specified_margins.clone()))
         .unwrap_or_else(|| vec![None, None]);
-    let valigns = written_valigns(doc, c, n)
+    let valigns = written_valigns(r, c, n)
         .into_iter()
         .enumerate()
         .map(|(i, v)| {
@@ -193,12 +195,17 @@ fn own_setting(
     name: &str,
     values: &[&str],
 ) -> Option<String> {
-    let c = c?;
+    vocabulary(&layout_text(r, c?, name)?, values, None)
+}
+
+/// The text layout attribute `name` of `c`, a tabular or a part of one, a
+/// side-by-side or a group of them, holds: as written, or as the reference in it reads (#4032).
+fn layout_text(r: &mut Reader<'_>, c: CompIdx, name: &str) -> Option<String> {
     let read = table_layout::read_prop(name)?;
     if r.kept_prop(c, read).is_some_and(|text| !text.is_nan()) {
-        return vocabulary(&r.text(c, read), values, None);
+        return Some(r.text(c, read));
     }
-    vocabulary(&r.doc.attr_through(c, name)?, values, None)
+    r.doc.attr_through(c, name)
 }
 
 /// One `<column>`'s settings: each none when not written (or no value).
@@ -222,10 +229,10 @@ impl ColumnSpec {
 }
 
 fn column_layout(r: &mut Reader<'_>, col: CompIdx) -> ColumnSpec {
-    let doc = r.doc;
+    let width = layout_text(r, col, "width").and_then(|w| parse_size(&w));
     let mut setting = |name: &str, values: &[&str]| own_setting(r, Some(col), name, values);
     ColumnSpec {
-        width: doc.attr_through(col, "width").and_then(|w| parse_size(&w)),
+        width,
         halign: setting("halign", HALIGNS),
         top_border: setting("topBorder", BORDERS),
         end_border: setting("endBorder", BORDERS),
@@ -245,7 +252,7 @@ fn column_attributes(r: &mut Reader<'_>, t: CompIdx) -> Vec<ColumnSpec> {
     let landed = table_layout::place_columns(
         columns
             .iter()
-            .map(|&k| table_layout::col_num(doc.attr_through(k, "colNum").as_deref())),
+            .map(|&k| table_layout::col_num(layout_text(r, k, "colNum").as_deref())),
     );
     let mut out: Vec<ColumnSpec> = Vec::new();
     for (k, at) in columns.into_iter().zip(landed) {
@@ -265,8 +272,8 @@ fn column_attributes(r: &mut Reader<'_>, t: CompIdx) -> Vec<ColumnSpec> {
 
 /// How many columns a cell covers: its `colSpan` rounded, from 1 to 1000
 /// (`tabular.num-columns`).
-fn col_span_of(doc: &Document, cell: CompIdx) -> usize {
-    table_layout::col_span(doc.attr_through(cell, "colSpan").as_deref())
+fn col_span_of(r: &mut Reader<'_>, cell: CompIdx) -> usize {
+    table_layout::col_span(layout_text(r, cell, "colSpan").as_deref())
 }
 
 fn cells_of(doc: &Document, row: CompIdx) -> Vec<CompIdx> {
@@ -278,12 +285,12 @@ fn cells_of(doc: &Document, row: CompIdx) -> Vec<CompIdx> {
 
 /// The column each cell of a row starts in, and how many columns the row
 /// reaches.
-fn row_columns(doc: &Document, row: CompIdx) -> (Vec<usize>, usize) {
+fn row_columns(r: &mut Reader<'_>, row: CompIdx) -> (Vec<usize>, usize) {
     let mut starts = Vec::new();
     let mut next = 0;
-    for cell in cells_of(doc, row) {
+    for cell in cells_of(r.doc, row) {
         starts.push(next);
-        next += col_span_of(doc, cell);
+        next += col_span_of(r, cell);
     }
     (starts, next)
 }
@@ -295,7 +302,7 @@ fn num_columns(r: &mut Reader<'_>, t: CompIdx) -> usize {
     let doc = r.doc;
     for k in child_components(doc, t) {
         if is_tag(doc, k, "row") {
-            n = n.max(row_columns(doc, k).1);
+            n = n.max(row_columns(r, k).1);
         }
     }
     n
@@ -321,14 +328,13 @@ fn column_specs(r: &mut Reader<'_>, t: CompIdx) -> Vec<ColumnSpec> {
 /// it leads a list item.
 pub(crate) fn tabular_props(r: &mut Reader<'_>, t: CompIdx) -> Vec<(&'static str, Value)> {
     let doc = r.doc;
-    let width = doc
-        .attr_through(t, "width")
+    let width = layout_text(r, t, "width")
         .and_then(|w| parse_size(&w))
         .unwrap_or(Size {
             size: 100.0,
             is_absolute: false,
         });
-    let height = doc.attr_through(t, "height").and_then(|h| parse_size(&h));
+    let height = layout_text(r, t, "height").and_then(|h| parse_size(&h));
     vec![
         ("width", size_json(width)),
         ("height", height.map_or(Value::Null, size_json)),
@@ -440,10 +446,10 @@ pub(crate) fn cell_props(r: &mut Reader<'_>, cell: CompIdx) -> Vec<(&'static str
     let header = row.is_some_and(|row| row_header(r, row));
     let t = row.and_then(|r| parent_of_type(doc, r, "tabular"));
     let cols = t.map(|t| column_attributes(r, t)).unwrap_or_default();
-    let col_span = col_span_of(doc, cell);
-    let column_index = row.and_then(|r| {
-        let position = cells_of(doc, r).iter().position(|&k| k == cell)?;
-        row_columns(doc, r).0.get(position).copied()
+    let col_span = col_span_of(r, cell);
+    let column_index = row.and_then(|row| {
+        let position = cells_of(doc, row).iter().position(|&k| k == cell)?;
+        row_columns(r, row).0.get(position).copied()
     });
     let halign = own_setting(r, Some(cell), "halign", HALIGNS)
         .or_else(|| own_setting(r, row, "halign", HALIGNS))
@@ -495,7 +501,7 @@ fn prefilled_text(r: &mut Reader<'_>, cell: CompIdx) -> Option<(&'static str, Va
 /// a list item.
 pub(crate) fn side_by_side_props(r: &mut Reader<'_>, c: CompIdx) -> Vec<(&'static str, Value)> {
     let doc = r.doc;
-    let l = planned_layout(r, c).unwrap_or_else(|| side_by_side_layout(doc, c));
+    let l = planned_layout(r, c).unwrap_or_else(|| side_by_side_layout(r, c));
     let mut props = vec![
         ("widths", l.widths.into()),
         ("margins", l.margins.into()),
@@ -787,8 +793,7 @@ pub(crate) fn spreadsheet_props(r: &mut Reader<'_>, s: CompIdx) -> Vec<(&'static
         if widths.len() <= col {
             widths.resize(col + 1, Value::Null);
         }
-        if let Some(size) = doc
-            .attr_through(*k, "width")
+        if let Some(size) = layout_text(r, *k, "width")
             .and_then(|w| parse_size(&w))
             .filter(|w| w.size > 0.0)
         {

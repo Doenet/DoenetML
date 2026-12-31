@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::components::TablePart;
-use crate::components::containers::table_layout;
+use crate::components::containers::table_layout::{self, TableRead, Words};
 
 /// Where a cell of a tabular starts, as planning sees it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +20,17 @@ enum CellColumn {
     Varies,
     /// It starts in column `start` (from 1) and covers `span` columns.
     At { start: usize, span: usize },
+}
+
+/// The cells written before one in its row, as planning sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum CellsBefore {
+    /// It is in no tabular's row: no column applies.
+    Outside,
+    /// Only a build knows: a repeat, a choice or a reference is among them.
+    Varies,
+    /// These, in order.
+    Cells(Vec<ElemId>),
 }
 
 /// What the `<column>`s of the tabular around a cell set, as planning sees
@@ -77,11 +88,7 @@ impl PlanCtx<'_, '_> {
         let Some(nodes) = self.written_attr_nodes(name) else {
             return Ok(None);
         };
-        self.info_if_reader_decides(
-            name,
-            crate::diagnostics::Meanwhile::Unwritten,
-            &format!("`{name}` is read from what a reader enters. While that is no value it takes, it is read as not written."),
-        );
+        self.info_if_reader_can_unset(name);
         let children = ValueChildren {
             nodes: nodes.into(),
             value: ChildValue::Math,
@@ -89,6 +96,45 @@ impl PlanCtx<'_, '_> {
             references: 1,
         };
         self.content_joined(&children, wiring, crate::components::values::text::text_of)
+    }
+
+    /// An info at layout setting `name` where a reader decides it and can
+    /// leave it no value it takes, read as not written (DIAGNOSTICS-2.9).
+    pub(crate) fn info_if_reader_can_unset(&mut self, name: &str) {
+        if !self.reader_keeps_it_readable(name) {
+            self.info_if_reader_decides(
+                name,
+                crate::diagnostics::Meanwhile::Unwritten,
+                &format!("`{name}` is read from what a reader enters. While that is no value it takes, it is read as not written."),
+            );
+        }
+    }
+
+    /// Whether layout setting `name` is text around one input whose every
+    /// value is known (a slider's, a choice input's,
+    /// [`Self::texts_a_reader_gives`]) and gives one the setting takes.
+    fn reader_keeps_it_readable(&mut self, name: &str) -> bool {
+        let Some(nodes) = self.written_attr_nodes(name) else {
+            return false;
+        };
+        let d = self.p.rd.dast;
+        let (mut before, mut after, mut input) = (String::new(), String::new(), None);
+        for n in nodes {
+            match d.kind(n) {
+                crate::dast::NodeKind::Text if input.is_none() => before.push_str(d.str(n)),
+                crate::dast::NodeKind::Text => after.push_str(d.str(n)),
+                crate::dast::NodeKind::Macro if input.is_none() => input = Some(n),
+                _ => return false,
+            }
+        }
+        let Some(input) = input else { return false };
+        let scope = self.p.rd.own_row(self.t, self.e).name_scope;
+        let Ok(p) = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, input) else {
+            return false;
+        };
+        self.texts_a_reader_gives(p).is_some_and(|texts| {
+            (texts.iter()).all(|text| table_layout::takes(name, &format!("{before}{text}{after}")))
+        })
     }
 
     /// Setting `name` as the element's row gives it: its nearest ancestor
@@ -109,50 +155,93 @@ impl PlanCtx<'_, '_> {
     /// cells written before it in its row, each covering its `colSpan`
     /// (`tabular.num-columns`).
     fn cell_column(&self) -> CellColumn {
+        let before = match self.cells_before() {
+            CellsBefore::Outside => return CellColumn::Outside,
+            CellsBefore::Varies => return CellColumn::Varies,
+            CellsBefore::Cells(before) => before,
+        };
+        let covers =
+            |e: ElemId| table_layout::col_span(self.attr_text_of(self.t, e, "colSpan").as_deref());
+        CellColumn::At {
+            start: 1 + before.into_iter().map(covers).sum::<usize>(),
+            span: covers(self.e),
+        }
+    }
+
+    /// The cells written before the cell in its row.
+    fn cells_before(&self) -> CellsBefore {
         let rd = &self.p.rd;
-        let span = table_layout::col_span(self.written_attr_text("colSpan").as_deref());
         let Some((pt, pe, parent)) = rd.enclosing_row(self.t, self.e) else {
-            return CellColumn::Outside;
+            return CellsBefore::Outside;
         };
         if parent.component_type.table_part() != Some(TablePart::Row) || pt != self.t {
             // In a structure in a row: where it lands is a build's.
             return match self.layout_parent(self.t, self.e, TablePart::Row) {
-                Some(_) => CellColumn::Varies,
-                None => CellColumn::Outside,
+                Some(_) => CellsBefore::Varies,
+                None => CellsBefore::Outside,
             };
         }
         if self.tabular_around().is_none() {
-            return CellColumn::Outside;
+            return CellsBefore::Outside;
         }
-        let mut start = 1;
+        let mut before = Vec::new();
         for child in &parent.children {
             match *child {
-                Child::Elem(k) if k == self.e => return CellColumn::At { start, span },
+                Child::Elem(k) if k == self.e => return CellsBefore::Cells(before),
                 Child::Elem(k) => {
                     let row = rd.owned_row(pt, pe, k);
                     if row.component_type.table_part() == Some(TablePart::Cell) {
-                        let node = row.attr_node(rd.dast, "colSpan");
-                        let text = (node != NodeId::NONE)
-                            .then(|| rd.dast.attr_peek(node, "colSpan"))
-                            .flatten()
-                            .and_then(|a| rd.attr_text(a));
-                        start += table_layout::col_span(text.as_deref());
+                        before.push(k);
                     } else if row.component_type.structure_kind().is_some() {
-                        return CellColumn::Varies;
+                        return CellsBefore::Varies;
                     }
                 }
-                Child::Macro(_) => return CellColumn::Varies,
+                Child::Macro(_) => return CellsBefore::Varies,
                 Child::Text(_) => {}
             }
         }
-        CellColumn::Varies
+        CellsBefore::Varies
+    }
+
+    /// Attribute `name` of element `e` of template `t` as literal text;
+    /// none when not written, or written with a reference.
+    fn attr_text_of(&self, t: TemplateId, e: ElemId, name: &str) -> Option<String> {
+        let rd = &self.p.rd;
+        let node = rd.own_row(t, e).attr_node(rd.dast, name);
+        if node == NodeId::NONE {
+            return None;
+        }
+        rd.attr_text(rd.dast.attr_peek(node, name)?)
+    }
+
+    /// Whether element `e` of template `t` writes attribute `name` with a
+    /// reference.
+    fn attr_is_given(&self, t: TemplateId, e: ElemId, name: &str) -> bool {
+        let rd = &self.p.rd;
+        let node = rd.own_row(t, e).attr_node(rd.dast, name);
+        node != NodeId::NONE
+            && rd
+                .dast
+                .attr_peek(node, name)
+                .is_some_and(|a| rd.attr_text(a).is_none())
     }
 
     /// Setting `name` as the `<column>` the cell takes it from writes it:
     /// the one at the column it starts in, or at the last it covers when
     /// `last`, the later of two at one column winning
     /// (`tabular.column-placement`).
-    pub(crate) fn cell_column_setting(&mut self, name: &str, last: bool) -> ColumnSetting {
+    ///
+    /// Where a `colSpan` or a `colNum` that decides it is written with a
+    /// reference (#4032), it is read as the document runs.
+    pub(crate) fn cell_column_setting(
+        &mut self,
+        wiring: &mut ElemWiring,
+        name: &str,
+        last: bool,
+    ) -> ColumnSetting {
+        if let Some(live) = self.live_column_setting(wiring, name, last) {
+            return ColumnSetting::Set(vec![LayoutSetting::Text(live)]);
+        }
         let column = self.cell_column();
         if column == CellColumn::Outside {
             return ColumnSetting::Set(Vec::new());
@@ -179,6 +268,110 @@ impl PlanCtx<'_, '_> {
                 .map(|(_, setting)| setting)
                 .collect(),
         )
+    }
+
+    /// [`Self::cell_column_setting`] where which `<column>` the cell is in
+    /// is read as the document runs: a `colSpan` of a cell before it in
+    /// its row or its own, or a `<column>`'s `colNum`, holds a reference.
+    /// None where none does, no `<column>` writes the setting, or only a
+    /// build knows what is there.
+    fn live_column_setting(
+        &mut self,
+        wiring: &mut ElemWiring,
+        name: &str,
+        last: bool,
+    ) -> Option<Source> {
+        let CellsBefore::Cells(mut spans) = self.cells_before() else {
+            return None;
+        };
+        let columns = self.tabular_columns()?;
+        let live = (columns.iter()).any(|&(_, t, e)| self.attr_is_given(t, e, "colNum"))
+            || (spans.iter().chain([&self.e])).any(|&k| self.attr_is_given(self.t, k, "colSpan"));
+        let written = |&(_, t, e): &(Option<usize>, TemplateId, ElemId)| {
+            self.attr_text_of(t, e, name).is_some() || self.attr_is_given(t, e, name)
+        };
+        if !live || !columns.iter().any(written) {
+            return None;
+        }
+        // Not read: not made (ADR 0127).
+        if !self.reads_prop(name) {
+            return Some(Source::absent());
+        }
+        let read = TableRead::Column {
+            words: match name {
+                "hAlign" => Words::HAlign,
+                _ => Words::Border,
+            },
+            before: u8::try_from(spans.len()).ok()?,
+            columns: u8::try_from(columns.len()).ok()?,
+            last,
+        };
+        spans.push(self.e);
+        let mut inputs = Vec::with_capacity(read.n_in());
+        for k in spans {
+            inputs.push(self.text_of_attr(self.t, k, "colSpan"));
+        }
+        for (_, t, e) in columns {
+            inputs.push(self.text_of_attr(t, e, "colNum"));
+            inputs.push(self.text_of_attr(t, e, name));
+        }
+        Some(table_read(wiring, read, inputs))
+    }
+
+    /// `read` of the element's own attribute `name`, where that holds a
+    /// reference (#4032).
+    pub(crate) fn live_own(
+        &mut self,
+        wiring: &mut ElemWiring,
+        name: &str,
+        read: TableRead,
+    ) -> Option<Wire> {
+        if !self.attr_is_given(self.t, self.e, name) {
+            return None;
+        }
+        let text = self.text_of_attr(self.t, self.e, name);
+        Some(table_read(wiring, read, vec![text]).into())
+    }
+
+    /// [`Self::columns_reach`] as the document runs, where a `<column>`'s
+    /// `colNum` holds a reference (#4032).
+    pub(crate) fn live_columns_reach(&mut self, wiring: &mut ElemWiring) -> Option<Wire> {
+        let columns = self.columns_of(self.t, self.e)?;
+        if !(columns.iter()).any(|&(_, t, e)| self.attr_is_given(t, e, "colNum")) {
+            return None;
+        }
+        let n = u8::try_from(columns.len()).ok()?;
+        let nums = columns
+            .into_iter()
+            .map(|(_, t, e)| self.text_of_attr(t, e, "colNum"))
+            .collect();
+        Some(table_read(wiring, TableRead::Reach { n }, nums).into())
+    }
+
+    /// The text layout attribute `name` of the element, an `<sbsGroup>`,
+    /// holds ([`Self::text_of_attr`]); none where it is not written.
+    pub(crate) fn live_layout_text(&mut self, name: &str) -> Option<Source> {
+        self.written_attr_nodes(name)?;
+        Some(self.text_of_attr(self.t, self.e, name))
+    }
+
+    /// The text attribute `name` of element `e` of template `t`, the
+    /// element or one of the tabular around it, holds: the literal, or what
+    /// a reference in it reads; the missing value where not written.
+    fn text_of_attr(&mut self, t: TemplateId, e: ElemId, name: &str) -> Source {
+        if let Some(text) = self.attr_text_of(t, e, name) {
+            return Source::Leaf(Leaf::GivenText(Some(self.intern(&text))));
+        }
+        if !self.attr_is_given(t, e, name) {
+            return Source::absent();
+        }
+        if (t, e) == (self.t, self.e) {
+            let ty = self.component_type();
+            return table_layout::read_prop(name)
+                .and_then(|prop| ty.prop_index(prop))
+                .map_or_else(Source::absent, |at| Source::own(Port::saturating(at)));
+        }
+        self.read_prop_of(t, e, name).unwrap_or_else(Source::absent)
     }
 
     /// Whether the document reads the element's prop `name` (ADR 0127): a
@@ -324,7 +517,16 @@ impl PlanCtx<'_, '_> {
         if let Some(text) = rd.attr_text(rd.dast.attr_peek(node, name)?) {
             return table_layout::vocabulary(&text, values).map(LayoutSetting::Word);
         }
-        let ty = row.component_type;
+        self.read_prop_of(t, e, name).map(LayoutSetting::Text)
+    }
+
+    /// The text a reference in attribute `name` of element `e` of template
+    /// `t`, the tabular around the element, its row, one of its
+    /// `<column>`s or a cell beside it, reads: its private prop's
+    /// ([`table_layout::read_prop`]).
+    fn read_prop_of(&mut self, t: TemplateId, e: ElemId, name: &str) -> Option<Source> {
+        let rd = &self.p.rd;
+        let ty = rd.own_row(t, e).component_type;
         let prop = table_layout::read_prop(name)?;
         let at = ty.prop_index(prop)?;
         // How many templates up `t` is: the element is under the tabular.
@@ -348,10 +550,17 @@ impl PlanCtx<'_, '_> {
             ),
             node: NodeId::NONE,
         };
-        Some(LayoutSetting::Text(Source::reference(
-            self.p.ar.push_ref(plan),
-        )))
+        Some(Source::reference(self.p.ar.push_ref(plan)))
     }
+}
+
+/// `read` of the texts `inputs`, each a hidden port of `wiring`.
+fn table_read(wiring: &mut ElemWiring, read: TableRead, inputs: Vec<Source>) -> Source {
+    let ports: Vec<Port> = inputs.into_iter().map(|s| wiring.hidden(s)).collect();
+    Source::computed(
+        OpSpec::Sym(crate::program::SymKind::TableSetting(read)),
+        ports,
+    )
 }
 
 /// Whether the DAST under `node` writes a `<column>`, not counting one in

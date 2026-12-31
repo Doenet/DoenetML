@@ -1,7 +1,7 @@
 //! `<cell>`: a cell of a `<row>`, in a `<tabular>` or a `<spreadsheet>`,
 //! with its content read as text, math and a number.
 
-use super::table_layout;
+use super::table_layout::{self, TableRead};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
@@ -49,6 +49,7 @@ component! {
         hAlignRead: by_planner { text, rendered, private },
         bottomBorderRead: by_planner { text, rendered, private },
         endBorderRead: by_planner { text, rendered, private },
+        colSpanRead: by_planner { text, rendered, private },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
     }
@@ -213,8 +214,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => Wire::constant(if ctx.parent_flag("header") { 1.0 } else { 0.0 }),
     };
     let col_span = ctx.written_attr_text("colSpan");
-    let span = table_layout::col_span_value(col_span.as_deref());
-    let covers = table_layout::col_span(col_span.as_deref());
+    let col_span_read =
+        (ctx.layout_setting_read("colSpan", &mut wiring)?).map_or_else(Wire::absent, Wire::from);
+    let span = (ctx.live_own(&mut wiring, "colSpan", TableRead::ColSpan)).unwrap_or_else(|| {
+        // NaN for a word, as its property shows it.
+        Wire::from(Source::constant(table_layout::col_span_value(
+            col_span.as_deref(),
+        )))
+    });
+    let covers = (ctx.live_own(&mut wiring, "colSpan", TableRead::Covers))
+        .unwrap_or_else(|| Wire::constant(table_layout::col_span(col_span.as_deref()) as f64));
     let at = Props::PORTS;
     let (h_align_read, h_align) = layout_setting(ctx, &mut wiring, "hAlign", at.hAlignRead, false)?;
     let (bottom_border_read, bottom_border) =
@@ -246,8 +255,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         hAlignRead: h_align_read,
         bottomBorderRead: bottom_border_read,
         endBorderRead: end_border_read,
-        colSpan: Wire::from(Source::constant(span)),
-        span: Wire::from(Source::constant(covers as f64)),
+        colSpanRead: col_span_read,
+        colSpan: span,
+        span: covers,
     });
     Ok(wiring)
 }
@@ -280,7 +290,7 @@ fn layout_setting(
     if !given.iter().any(|s| matches!(s, LayoutSetting::Word(_))) {
         let column = match name {
             "bottomBorder" => ColumnSetting::Set(Vec::new()),
-            _ => ctx.cell_column_setting(name, last),
+            _ => ctx.cell_column_setting(wiring, name, last),
         };
         match column {
             ColumnSetting::Set(column) => given.extend(column),

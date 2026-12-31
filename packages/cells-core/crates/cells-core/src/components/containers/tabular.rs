@@ -9,7 +9,7 @@
 //! they change: an aggregate over them (`AggOp::NumColumns`).
 
 use crate::compile::api::*;
-use crate::components::containers::table_layout::{own_setting, setting_words, settled};
+use crate::components::containers::table_layout::{TableRead, own_setting, setting_words, settled};
 use crate::components::define::*;
 use crate::components::{AggOp, Aggregate, Collection};
 use crate::error::Result;
@@ -47,6 +47,8 @@ pub(crate) mod tabular_tag {
             startBorderRead: by_planner { text, rendered, private },
             bottomBorderRead: by_planner { text, rendered, private },
             endBorderRead: by_planner { text, rendered, private },
+            widthRead: by_planner { text, rendered, private },
+            heightRead: by_planner { text, rendered, private },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
             // Attributes read back as the current core shows them (ADR 0124).
@@ -80,11 +82,26 @@ pub(crate) mod tabular_tag {
         // Not read: not made (ADR 0127).
         let height = if !ctx.reads_prop("height") {
             Wire::absent()
+        } else if let Some(live) = ctx.live_own(&mut wiring, "height", TableRead::Size) {
+            live
         } else {
             crate::components::containers::table_layout::written_size(ctx, "height")?
                 .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
         };
+        let mut read = |name: &str| {
+            let text = ctx.layout_setting_read(name, &mut wiring)?;
+            Ok::<_, crate::error::Error>(text.map_or_else(Wire::absent, Wire::from))
+        };
+        let (width_read, height_read) = (read("width")?, read("height")?);
+        // A `<column>` only a build places (in a repeat or a choice) is not
+        // counted here: the walk over the rows counts none.
+        let columns_reach = match ctx.live_columns_reach(&mut wiring) {
+            Some(live) => live,
+            None => (ctx.columns_reach()).map_or_else(Wire::absent, |n| Wire::constant(n as f64)),
+        };
         let planned = Planned {
+            widthRead: width_read,
+            heightRead: height_read,
             height,
             hAlign: h_align,
             hAlignRead: h_align_read,
@@ -104,12 +121,7 @@ pub(crate) mod tabular_tag {
                 },
                 over: Collection::TableRows,
             })),
-            // A `<column>` only a build places (in a repeat or a choice)
-            // is not counted here: the walk over the rows counts none.
-            columnsReach: Wire::from(Source::constant(
-                ctx.columns_reach()
-                    .map_or(crate::compile::api::NO_VALUE, |n| n as f64),
-            )),
+            columnsReach: columns_reach,
         };
         wiring.set_planned(planned);
         Ok(wiring)

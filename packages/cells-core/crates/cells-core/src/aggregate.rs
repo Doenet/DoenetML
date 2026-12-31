@@ -1677,15 +1677,18 @@ pub(crate) trait AggregateTree {
                 continue;
             };
             let s = self.port(c, pi);
-            let mut known = self
-                .const_of(c, usize::from(reach))
-                .filter(|r| !r.is_nan())
-                .unwrap_or(0.0);
+            // Read as the document runs where a `<column>`'s `colNum` is a
+            // reference (#4032).
+            let reached = self.const_of(c, usize::from(reach));
+            let mut known = reached.filter(|r| !r.is_nan()).unwrap_or(0.0);
             let mut rows = Vec::new();
             let mut varies = false;
             self.table_rows(c, None, &mut rows, &mut varies);
             let mut deeper = false;
             let mut widths = Vec::new();
+            if reached.is_none() {
+                widths.push(self.port(c, usize::from(reach)));
+            }
             for (row, gate) in rows {
                 deeper |= self.deeper_comp(c, row);
                 let mut width = (0.0, None);
@@ -1780,15 +1783,21 @@ pub(crate) trait AggregateTree {
             let ty = self.type_of(k);
             if ty.table_part() == Some(TablePart::Cell) {
                 *deeper |= self.deeper_comp(tabular, k);
-                let span = ty
-                    .prop_index("span")
-                    .and_then(|p| self.const_of(k, p))
-                    .unwrap_or(1.0);
-                match gate {
-                    None => width.0 += span,
-                    Some(g) => {
-                        let k_span = self.constant_node(span);
-                        let gated = self.op_at(k, OpSpec::Mul, vec![g, k_span]);
+                // Read as the document runs where its `colSpan` is a
+                // reference (#4032).
+                let at = ty.prop_index("span");
+                let span = at.map_or(Some(1.0), |p| self.const_of(k, p));
+                match (gate, span) {
+                    (None, Some(span)) => width.0 += span,
+                    (gate, span) => {
+                        let covers = match (span, at) {
+                            (None, Some(p)) => self.port(k, p),
+                            _ => self.constant_node(span.unwrap_or(1.0)),
+                        };
+                        let gated = match gate {
+                            Some(g) => self.op_at(k, OpSpec::Mul, vec![g, covers]),
+                            None => covers,
+                        };
                         width.1 = Some(match width.1 {
                             None => gated,
                             Some(b) => self.op_at(k, OpSpec::Add, vec![b, gated]),

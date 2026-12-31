@@ -211,6 +211,13 @@ mod sbs_group {
             gapWidth: by_planner,
             // Sizes are percents here, as a side-by-side's.
             absoluteMeasurements: echo("false"),
+            // The text each reads where it is written with a reference
+            // (#4032), which its side-by-sides fall back on.
+            widthsRead: by_planner { text, rendered, private },
+            widthRead: by_planner { text, rendered, private },
+            marginsRead: by_planner { text, rendered, private },
+            vAlignsRead: by_planner { text, rendered, private },
+            vAlignRead: by_planner { text, rendered, private },
         }
         combined_props {
             margins: [margin1, margin2],
@@ -224,15 +231,48 @@ mod sbs_group {
     /// them.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let ty = ComponentType::SbsGroup;
-        let Some(n) = ctx.most_held_by(ComponentType::SideBySide) else {
-            let mut wiring = ElemWiring::with_list(ty, 0);
+        let count = ctx.most_held_by(ComponentType::SideBySide);
+        let mut wiring = ElemWiring::with_list(ty, count.unwrap_or(0));
+        let mut live = false;
+        let mut read = |name: &str| {
+            let text = ctx.layout_setting_read(name, &mut wiring)?;
+            live |= text.is_some();
+            Ok::<_, crate::error::Error>(text.map_or_else(Wire::absent, Wire::from))
+        };
+        let (widths_read, width_read) = (read("widths")?, read("width")?);
+        let (margins_read, valigns_read) = (read("margins")?, read("vAligns")?);
+        let valign_read = read("vAlign")?;
+        let Some(n) = count else {
             wiring.set_planned(Planned {
+                widthsRead: widths_read,
+                widthRead: width_read,
+                marginsRead: margins_read,
+                vAlignsRead: valigns_read,
+                vAlignRead: valign_read,
                 margin1: Wire::absent(),
                 margin2: Wire::absent(),
                 gapWidth: Wire::absent(),
             });
             return Ok(wiring);
         };
+        if live {
+            let own = super::super::side_by_side::LAYOUT
+                .map(|name| ctx.live_layout_text(name).unwrap_or_else(Source::absent));
+            let none = own.iter().map(|_| Source::absent()).collect::<Vec<_>>();
+            let [margin1, margin2, gap] =
+                super::super::side_by_side::live_layout(ctx, &mut wiring, n, own, none)?;
+            wiring.set_planned(Planned {
+                widthsRead: widths_read,
+                widthRead: width_read,
+                marginsRead: margins_read,
+                vAlignsRead: valigns_read,
+                vAlignRead: valign_read,
+                margin1,
+                margin2,
+                gapWidth: gap,
+            });
+            return Ok(wiring);
+        }
         let written = |name: &str| ctx.written_attr_text(name);
         let widths: Vec<Option<f64>> =
             widths_written(written("widths").as_deref(), written("width").as_deref(), n)
@@ -247,7 +287,6 @@ mod sbs_group {
             n,
         );
         let (widths, margins, gap) = fit_panels(n, &widths, &margins);
-        let mut wiring = ElemWiring::with_list(ty, n);
         wiring.set_sequence("widths", widths.into_iter().map(Wire::constant).collect());
         let valigns = valigns
             .iter()
@@ -261,6 +300,11 @@ mod sbs_group {
             .collect();
         wiring.set_sequence("vAligns", valigns);
         wiring.set_planned(Planned {
+            widthsRead: widths_read,
+            widthRead: width_read,
+            marginsRead: margins_read,
+            vAlignsRead: valigns_read,
+            vAlignRead: valign_read,
             margin1: Wire::constant(margins[0]),
             margin2: Wire::constant(margins[1]),
             gapWidth: Wire::constant(gap),
@@ -282,7 +326,8 @@ mod col {
         /// (ADR 0055); `<col>` is the old name, retired as in the current
         /// core.
         tags: ["column"],
-        flags: [container],
+        // Its table draws by its settings, which may follow a reference.
+        flags: [container, read_by_view],
         renders: Never,
         props {
             // Its `width` as the current core writes a size ("35%",
@@ -300,6 +345,8 @@ mod col {
             hAlignRead: by_planner { text, rendered, private },
             topBorderRead: by_planner { text, rendered, private },
             endBorderRead: by_planner { text, rendered, private },
+            widthRead: by_planner { text, rendered, private },
+            colNumRead: by_planner { text, rendered, private },
         }
         presentation { colNum, width, halign, topBorder, endBorder }
         planner: Plan(plan),
@@ -309,7 +356,7 @@ mod col {
     /// number or letters) is an error at it, and the column lands one past
     /// the one before it (`tabular.column-placement`, DIAGNOSTICS-2.8).
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
-        use crate::components::containers::table_layout::{self, ColNum, col_num};
+        use crate::components::containers::table_layout::{self, ColNum, TableRead, col_num};
         let written = ctx.written_attr_text("colNum");
         if col_num(written.as_deref()) == ColNum::Bad {
             let text = written.unwrap_or_default();
@@ -323,6 +370,8 @@ mod col {
         // Not read: not made (ADR 0127).
         let width = if !ctx.reads_prop("width") {
             Wire::absent()
+        } else if let Some(live) = ctx.live_own(&mut wiring, "width", TableRead::Size) {
+            live
         } else {
             table_layout::written_size(ctx, "width")?
                 .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
@@ -348,6 +397,11 @@ mod col {
             Ok::<_, crate::error::Error>((read, word))
         };
         let at = Props::PORTS;
+        let mut read = |name: &str| {
+            let text = ctx.layout_setting_read(name, &mut wiring)?;
+            Ok::<_, crate::error::Error>(text.map_or_else(Wire::absent, Wire::from))
+        };
+        let (width_read, col_num_read) = (read("width")?, read("colNum")?);
         let (h_align_read, h_align) = own(ctx, &mut wiring, "hAlign", at.hAlignRead)?;
         let (top_border_read, top_border) = own(ctx, &mut wiring, "topBorder", at.topBorderRead)?;
         let (end_border_read, end_border) = own(ctx, &mut wiring, "endBorder", at.endBorderRead)?;
@@ -359,6 +413,8 @@ mod col {
             hAlignRead: h_align_read,
             topBorderRead: top_border_read,
             endBorderRead: end_border_read,
+            widthRead: width_read,
+            colNumRead: col_num_read,
         });
         Ok(wiring)
     }
@@ -572,7 +628,7 @@ pub(crate) const SBS_GROUP: ComponentDef = sbs_group::DEFINITION;
 pub(crate) const COL: ComponentDef = col::DEFINITION;
 
 /// Whether `component_type` lays out what it holds, its presentation read
-/// by [`literal_layout`]'s rules.
+/// by [`read_prop`](super::table_layout::read_prop)'s rules.
 pub(crate) fn lays_out(component_type: ComponentType) -> bool {
     use ComponentType as C;
     matches!(
@@ -581,38 +637,24 @@ pub(crate) fn lays_out(component_type: ComponentType) -> bool {
     )
 }
 
-/// Whether `attr` is a layout attribute of `component_type` (a
-/// side-by-side's, an sbsGroup's, a tabular's, a row's, a column's or a
-/// cell's presentation): read by the renderer as written (ADR 0089), so a
-/// reference in it is refused where it would do nothing.
-pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool {
+/// Whether `component_type` places its cells by their `rowNum`s and
+/// `colNum`s, a spreadsheet.
+pub(crate) fn places_its_cells(component_type: ComponentType) -> bool {
+    component_type == ComponentType::Spreadsheet
+}
+
+/// Whether `attr` says where a `component_type`, a row, a column or a cell,
+/// lands in a spreadsheet: its grid is laid out as written (ADR 0134), so a
+/// reference in one is refused where it would do nothing. Every other
+/// layout attribute follows a reference, held in a private prop
+/// (ATTRIBUTES-1.2, #4032, [`read_prop`](super::table_layout::read_prop)),
+/// and in a tabular a `<column>`'s `colNum` does too.
+pub(crate) fn places_in_a_sheet(component_type: ComponentType, attr: &str) -> bool {
     use ComponentType as C;
-    // A cell's `prefill` is its text when it holds nothing, a text
-    // attribute as the current core's, references and all.
-    if component_type == C::Cell && attr.eq_ignore_ascii_case("prefill") {
-        return false;
-    }
-    // A row's `header` follows a reference: its cells' `inHeader` and the
-    // view read it live (CORE-REQUESTS row 135).
-    if component_type == C::Row && attr.eq_ignore_ascii_case("header") {
-        return false;
-    }
-    // A side-by-side's widths, margins and alignments follow a reference:
-    // its planner reads them as the document runs (ATTRIBUTES-1.3, #3010).
-    if component_type == C::SideBySide {
-        return false;
-    }
-    // The alignment and the borders of a tabular, a row, a column or a cell
-    // follow a reference too (ATTRIBUTES-1.2, #4032).
-    if component_type != C::SbsGroup && super::table_layout::setting_words(attr).is_some() {
-        return false;
-    }
-    lays_out(component_type)
-        && component_type
-            .def()
-            .presentation
+    matches!(component_type, C::Row | C::Col | C::Cell)
+        && ["rowNum", "colNum"]
             .iter()
-            .any(|p| p.eq_ignore_ascii_case(attr))
+            .any(|place| place.eq_ignore_ascii_case(attr))
 }
 /// `<latex>`.
 pub(crate) const LATEX: ComponentDef = latex::DEFINITION;
@@ -738,31 +780,6 @@ mod tests {
         .unwrap();
         let found: Vec<_> = doc.diagnostics().iter().map(|d| &d.message).collect();
         assert!(found.is_empty(), "{found:?}");
-    }
-
-    /// A reference in a layout attribute would do nothing: refused, on its
-    /// element (ADR 0021, ADR 0089).
-    #[test]
-    fn a_reference_in_a_layout_attribute_is_refused() {
-        for src in [
-            r#"<text name="w">40%</text><sbsGroup name="s" widths="$w"><sideBySide><p>a</p></sideBySide></sbsGroup>"#,
-            r#"<number name="a">2</number><tabular><row><cell name="s" colSpan="$a">B</cell></row></tabular>"#,
-            r#"<text name="w">40%</text><tabular><column name="s" width="$w"/><row><cell>B</cell></row></tabular>"#,
-        ] {
-            let doc = load(src).unwrap();
-            let s = doc.resolve_path("s").unwrap();
-            let refused = doc
-                .diagnostics()
-                .iter()
-                .find(|d| d.code == "cells-banned")
-                .unwrap_or_else(|| panic!("{src}: {:?}", doc.diagnostics()));
-            assert!(refused.message.contains("layout attribute"), "{src}");
-            assert_eq!(
-                doc.component_type(s),
-                crate::components::ComponentType::Error,
-                "{src}"
-            );
-        }
     }
 
     /// A size in absolute units is read as relative, with a warning, as

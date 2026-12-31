@@ -2042,7 +2042,7 @@ pub(crate) fn given_settings(dast: &crate::dast::Dast) -> Vec<(crate::dast::Node
 /// Whether the renderer reads setting `name` of `ty` as written, with no
 /// prop holding what a reference in it names: its `presentation` less its
 /// echoes, a style's settings (ADR 0089, `crate::style`), and a layout's,
-/// which `literal_layout` refuses.
+/// which its private props follow (#4032).
 pub(crate) fn drawn_as_written(ty: ComponentType, name: &str) -> bool {
     use crate::dast::same_attr;
     let def = ty.def();

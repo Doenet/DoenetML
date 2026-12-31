@@ -1967,6 +1967,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextItemsNamed { .. }
         | SymKind::SheetEvaluated
         | SymKind::SizeText { .. }
+        | SymKind::TableSetting(_)
         | SymKind::PanelLayout { .. }
         | SymKind::ParseLength
         | SymKind::TextOnBlank
@@ -2767,6 +2768,23 @@ fn run_text(
                     .position(|&v| v == a)
                     .map_or(2.0, |p| p as f64 + 1.0);
             }
+        }
+        SymKind::TableSetting(read) => {
+            out[0] = {
+                let t = texts.as_deref();
+                let text = |k: usize| {
+                    let x = v(k);
+                    (!is_missing(x) && !x.is_nan())
+                        .then(|| t.and_then(|t| t.get(x)))
+                        .flatten()
+                };
+                let made = read.text(text);
+                let number = read.number(text);
+                match (made, texts.as_deref_mut()) {
+                    (Some(made), Some(t)) => t.intern(&made),
+                    _ => number,
+                }
+            };
         }
         SymKind::SizeText { percent } => {
             let missing = is_missing(v(0)) || v(0).is_nan();
