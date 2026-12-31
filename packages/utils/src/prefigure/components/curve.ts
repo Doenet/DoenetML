@@ -10,7 +10,11 @@ import {
 } from "../formulaUtils";
 import { labelMarkup } from "../label";
 import { differsAtWholeNumbers, pythonValues } from "../pythonRaise";
-import { parametricSections, type SampledFunction } from "../sections";
+import {
+    graphSections,
+    parametricSections,
+    type SampledFunction,
+} from "../sections";
 import type {
     ConverterArgs,
     CurveFunctionDefinition,
@@ -808,6 +812,34 @@ function domainFromIntervalPiece(interval: IntervalPiece): string {
 }
 
 /**
+ * The domains to give PreFigure a function's graph on: all of the piece's
+ * interval, or the parts where it has a value, where PreFigure would lose the
+ * rest of the graph from one with none on.
+ */
+function graphDomains(
+    { values, interval }: ParsedFormulaPiece,
+    { graphBounds }: PrefigureStateValues,
+): string[] {
+    // With no end, it goes to the graph's.
+    const sections =
+        values && graphBounds
+            ? graphSections(values, {
+                  min:
+                      interval.min === -Infinity
+                          ? graphBounds[0]
+                          : interval.min,
+                  max:
+                      interval.max === Infinity ? graphBounds[2] : interval.max,
+              })
+            : null;
+    return (
+        sections?.map((section) => domainText(section, false)) ?? [
+            domainFromIntervalPiece(interval),
+        ]
+    );
+}
+
+/**
  * The domains to give PreFigure a curve of two functions on: all of
  * `interval`, or where it would stop at a value they don't have or never
  * finish (#5673, #5678), the parts it can draw. Null where some of the curve
@@ -1264,7 +1296,7 @@ function convertFunctionCurve({
         const { parsed, interval } = piece;
         const domains = isParametric
             ? parametricDomains([piece, { values: (t) => t }], interval, sv)
-            : [domainFromIntervalPiece(interval)];
+            : graphDomains(piece, sv);
         if (!domains) {
             return null;
         }

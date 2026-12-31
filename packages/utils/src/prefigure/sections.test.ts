@@ -149,3 +149,51 @@ describe("a curve of two functions", () => {
         expect(curveXml("10sin(100000x)", "x")).toBeNull();
     });
 });
+
+// PreFigure goes past a value that raises, but one that is NaN, which numpy
+// gives for a power of a negative number and for 0/0, loses the graph from
+// there on.
+describe("a function's graph", () => {
+    const graph = (text: string, parMin = -10, parMax = 10) =>
+        domainsOf(
+            converted(convertCurveToPrefigure, {
+                curveType: "function",
+                fDefinitions: [formula(text)],
+                parMin,
+                parMax,
+            }),
+        );
+
+    it("is as written where PreFigure draws it whole", () => {
+        for (const text of ["x^2", "sqrt(x)", "ln(x)", "1/x"]) {
+            expect(graph(text)).toEqual({
+                isGroup: false,
+                domains: [["-10", "10"]],
+            });
+        }
+        expect(graph("x^2", -Infinity, Infinity).domains).toEqual([
+            ["-inf", "inf"],
+        ]);
+    });
+
+    it("is cut to where a power of a negative number has no value", () => {
+        expect(graph("x^0.5").domains).toEqual([["0", "10"]]);
+        expect(graph("x^(1/2)", -Infinity, Infinity).domains).toEqual([
+            ["0", "10"],
+        ]);
+        expect(graph("(9-x^2)^0.5").domains).toEqual([["-3", "3"]]);
+        expect(graph("(-1-x^2)^0.5").domains).toEqual([]);
+    });
+
+    it("goes on past a point where it is 0/0", () => {
+        const { isGroup, domains } = graph("sin(x)/x");
+        expect(isGroup).toBe(true);
+        const [[left, before], [after, right]] = domains.map((d) =>
+            d.map(Number),
+        );
+        expect([left, right]).toEqual([-10, 10]);
+        expect(before).toBeCloseTo(0, 3);
+        expect(after).toBeCloseTo(0, 3);
+        expect(before).toBeLessThan(after);
+    });
+});
