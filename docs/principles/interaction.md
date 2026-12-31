@@ -11191,12 +11191,6 @@ expectedFailures:
         fails:
             - "after step 1 (drag): p shows"
             - "after step 4 (drag): q shows"
-    cells:
-        ref: "#5695"
-        reason: "it is measured in the graph's units"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 4 (drag): q shows"
 ```
 
 ```yaml case
@@ -11218,11 +11212,6 @@ expectedFailures:
         reason: "beside a shorter segment it is measured in the graph's units"
         fails:
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5695"
-        reason: "beside a shorter segment it is measured in the graph's units"
-        fails:
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -11240,12 +11229,6 @@ steps:
     - { do: drag, name: Q, to: [[-2, 2.25], [2, 2.25], [2, 5.25], [-2, 5.25]], expect: { showsOf: [{ name: q, shows: "(-2,2.25), (2,2.25), (2,5.25), (-2,5.25)" }] } }
 expectedFailures:
     js:
-        ref: "#5695"
-        reason: "it is measured in the graph's units"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 3 (drag): q shows"
-    cells:
         ref: "#5695"
         reason: "it is measured in the graph's units"
         fails:
