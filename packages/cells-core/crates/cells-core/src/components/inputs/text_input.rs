@@ -147,6 +147,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             };
             let written = match attrs.prefill.as_ref().map(|v| &v.value) {
                 Some(ChildValue::Reference(p)) => {
+                    // A line's equation, as a text shows it (REFERENCES-2.2).
+                    ctx.read_as_its_equation(*p);
                     follows_reference = Some(*p);
                     String::new()
                 }
