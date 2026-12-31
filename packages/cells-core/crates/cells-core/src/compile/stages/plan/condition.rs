@@ -1943,6 +1943,34 @@ impl<'a> Planning<'a> {
         self.ar.push_ref(plan)
     }
 
+    /// The variable of the `<subsetOfReals>` that `p` names, itself or by
+    /// its `value`, as a reference to it: a comparison with one reads both
+    /// sides as sets in that variable, whatever its `displayMode`
+    /// (`subsetOfReals.display-mode`, #5542). None where `p` names anything
+    /// else.
+    pub(super) fn subset_variable(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &self.ar.refs[p.index()];
+        let whole = plan.entries.is_empty()
+            && plan.then.is_none()
+            && plan
+                .prop
+                .is_none_or(|prop| matches!(&*prop.name(), "value" | "expr"));
+        let ty = (self.rd.ref_target_type(&self.ar, t, p).ok().flatten())
+            .filter(|ty| whole && ty.is_subset_of_reals())?;
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::named(ty, "variable")?);
+        Some(self.ar.push_ref(plan))
+    }
+
+    /// [`Self::subset_variable`] of math `id`, where it is one reference
+    /// alone (an award's content).
+    pub(super) fn math_subset_variable(&mut self, t: TemplateId, id: ExprId) -> Option<RefId> {
+        match *self.ar.arena.get(id) {
+            Expr::Cell(p) => self.subset_variable(t, p),
+            _ => None,
+        }
+    }
+
     /// A symbolic math source from the engine's spelling of an operand
     /// (each `$ref` written `cellN<plan>`), as a hidden port of `wiring`.
     pub(super) fn sym_operand(&mut self, wiring: &mut ElemWiring, sym: String, post: Post) -> Port {
@@ -1952,6 +1980,19 @@ impl<'a> Planning<'a> {
         self.ar.sym_text.insert(id, SymText::Spelled(sym));
         wiring.hidden(Source::sym_expr(id, post))
     }
+}
+
+/// `side`, a side of a comparison, as the subset of the reals it names in
+/// `variable`, or as it is where it names none (#5542).
+pub(super) fn as_subset(wiring: &mut ElemWiring, side: Arg, variable: RefId) -> Port {
+    let variable = Arg::Ref(variable, Sel::Whole);
+    wiring.hidden(Source::op(
+        OpSpec::Sym(SymKind::Subset {
+            part: crate::sym::SubsetPart::Compared,
+            inequalities: false,
+        }),
+        vec![side, variable],
+    ))
 }
 
 /// Recursive descent over a condition's tokens. Operands are math, planned
@@ -2382,10 +2423,23 @@ impl<'t> CondParser<'t> {
                 false => Post::None,
             };
             let lists = u8::from(self.names_list(&a)) | (u8::from(self.names_list(&b)) << 1);
+            // A subset of the reals is the set it is (#5542): what may be an
+            // element of it stays as it is.
+            use crate::sym::SetRel;
+            let (va, vb) = (self.subset_variable(cp, &a), self.subset_variable(cp, &b));
+            let subsets = match rel {
+                SetRel::ElementOf | SetRel::Contains => (va, vb),
+                SetRel::Subset | SetRel::Superset => (va.or(vb), vb.or(va)),
+            };
             let (a, b) = (
                 self.symbolic(cp, wiring, &a, post),
                 self.symbolic(cp, wiring, &b, post),
             );
+            let mut set = |side, variable: Option<RefId>| match variable {
+                Some(v) => as_subset(wiring, Arg::Own(side), v),
+                None => side,
+            };
+            let (a, b) = (set(a, subsets.0), set(b, subsets.1));
             let (a, b) = (self.compare.side(wiring, a), self.compare.side(wiring, b));
             // An element matches as the comparison's settings say, whole.
             // An allowed error read from a value isn't carried into a set
@@ -2722,10 +2776,17 @@ impl<'t> CondParser<'t> {
         // is (`boolean.compare`, #5576).
         // What counts booleans is always a number.
         let dollars = |o: &Operand| self.toks[o.span.clone()].contains(&Token::Op('$'));
+        // A subset of the reals is compared as the set it is (#5542).
+        let subsets = match equality {
+            true => (self.subset_variable(cp, &a), self.subset_variable(cp, &b)),
+            false => (None, None),
+        };
         let in_engine = equality
             && !self.counts(&a.span)
             && !self.counts(&b.span)
             && (a.numeric.is_none()
+                || subsets.0.is_some()
+                || subsets.1.is_some()
                 || b.numeric.is_none()
                 || self.compare.allowed_error > 0.0
                 || self.compare.error_ref.is_some()
@@ -2734,10 +2795,11 @@ impl<'t> CondParser<'t> {
                 || dollars(&b));
         let (a, b) = if in_engine {
             let post = self.compare.post;
-            let (a, b) = (
+            let sides = (
                 self.symbolic(cp, wiring, &a, post),
                 self.symbolic(cp, wiring, &b, post),
             );
+            let (a, b) = Self::as_subsets(wiring, sides, subsets);
             (self.compare.side(wiring, a), self.compare.side(wiring, b))
         } else {
             (self.number(cp, wiring, &a), self.number(cp, wiring, &b))
@@ -2801,6 +2863,37 @@ impl<'t> CondParser<'t> {
             "=" => eq,
             _ => wiring.hidden(Source::computed(OpSpec::Not, vec![eq])),
         })
+    }
+
+    /// The variable of the subset of the reals operand `a` names alone
+    /// ([`Planning::subset_variable`]).
+    fn subset_variable(&self, cp: &mut Planning, a: &Operand) -> Option<RefId> {
+        let mut toks = &self.toks[a.span.clone()];
+        while let [Token::LParen, inner @ .., Token::RParen] = toks {
+            toks = inner;
+        }
+        match toks {
+            [Token::Cell(p)] => cp.subset_variable(self.t, *p),
+            _ => None,
+        }
+    }
+
+    /// Operands `a` and `b`, planned as `ports`, as the sets they name
+    /// where one of them is a `<subsetOfReals>`: each in its own variable,
+    /// any other side in the subset's (#5542).
+    fn as_subsets(
+        wiring: &mut ElemWiring,
+        (a, b): (Port, Port),
+        variables: (Option<RefId>, Option<RefId>),
+    ) -> (Port, Port) {
+        let (Some(va), Some(vb)) = (variables.0.or(variables.1), variables.1.or(variables.0))
+        else {
+            return (a, b);
+        };
+        (
+            as_subset(wiring, Arg::Own(a), va),
+            as_subset(wiring, Arg::Own(b), vb),
+        )
     }
 
     /// Whether operands `a` and `b`, planned as `ports`, are equal as

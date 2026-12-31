@@ -1452,12 +1452,17 @@ impl Engine {
         inequalities: bool,
     ) -> Handle {
         let var = match var {
-            Some(v) if !matches!(self.exprs[v.index()], Expr::Blank) => {
-                self.exprs[v.index()].clone()
-            }
+            // One that is no symbol is read as not written (#5478).
+            Some(v) if self.variable_name(v).is_some() => self.exprs[v.index()].clone(),
             _ => Expr::sym("x"),
         };
         let e = me::to_intervals(&self.exprs[h.index()]);
+        if part == super::SubsetPart::Compared {
+            return match super::subset::Subset::compared(&e, &var) {
+                Some(set) => self.push(set),
+                None => h,
+            };
+        }
         let s = super::subset::Subset::read(&e, &var);
         let out = s.part(part, &var, inequalities);
         self.push(out)
@@ -1466,10 +1471,15 @@ impl Engine {
     /// Whether `h` names a subset of the reals in variable `var` (an
     /// interval, an inequality, `R`, a union of them): what a
     /// `<subsetOfRealsInput>`'s prefill must be (#5234).
-    pub fn names_subset(&self, h: Handle, var: &str) -> bool {
+    pub fn names_subset(&mut self, h: Handle, var: &str) -> bool {
         let e = me::to_intervals(&self.exprs[h.index()]);
+        // One with a subscript, as its math is read (`x_1`).
+        let var = match self.convert_text(var) {
+            Ok(read) if var.contains('_') => read,
+            _ => Expr::sym(var),
+        };
         !matches!(
-            super::subset::Subset::read(&e, &Expr::sym(var)),
+            super::subset::Subset::read(&e, &var),
             super::subset::Subset::Invalid
         )
     }

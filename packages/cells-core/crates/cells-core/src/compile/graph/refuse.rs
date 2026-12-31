@@ -884,11 +884,14 @@ pub(in crate::compile) fn refuse_warnings(
                 && refuse::may_be_held(&cells, d.cell_of(comp.base.offset(pi)))
         });
         if held {
+            // What it names, and why (DIAGNOSTICS-2.3, #4101).
+            let target = target_written(c, Some(node))
+                .map_or_else(|| "its target".into(), |t| format!("its target, `{t}`,"));
             warnings.push(Diagnostic::info(
                 "doenet-w0223",
                 Some(node),
                 format!(
-                    "this <{}> changes nothing while what its target is made of is fixed, which a value that can change decides",
+                    "this <{}> changes nothing while {target} or what it is made of is `fixed`, which a value that can change decides",
                     ty.tag()
                 ),
             ));

@@ -55,6 +55,11 @@ impl SourceReader<'_> {
         {
             return true;
         }
+        // In a `<curve>`, a function with a name or an `extend` is built,
+        // and read as a reference to it (#5263, #5539).
+        if owner.draws_functions_written_in_it() && self.dast.is_function_apart(n) {
+            return true;
+        }
         // In a `<boolean>`, a `<list>` is the typed list outlining settles
         // it as, whose value is its entries, compared in the engine as a
         // reference to it is (#3536), as in a `<when>` (#3668).
@@ -466,6 +471,15 @@ impl SourceReader<'_> {
         for k in NodeId::below(d.len()) {
             if d.kind(k) != NodeKind::Element {
                 continue;
+            }
+            // One written in a curve that gives its functions a variable is
+            // in that one, which its tag doesn't tell (#5263).
+            if ComponentType::from_tag(d.str(k))
+                .is_some_and(ComponentType::draws_functions_written_in_it)
+                && d.attr_peek(k, "variable").is_some()
+                && d.children(k).iter().any(|&f| d.is_function_apart(f))
+            {
+                return false;
             }
             let Some(a) = d.attr_peek(k, "name") else {
                 continue;

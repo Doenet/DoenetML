@@ -183,7 +183,7 @@ component! {
         parMax: Scalar,
         variable: Math,
         splineTension: Scalar,
-        splineForm: Text,
+        splineForm: TextOrRef,
         flipFunction: LiteralFlag,
         extrapolateBackward: OptFlag,
         extrapolateForward: OptFlag,
@@ -420,10 +420,55 @@ const DIRECTIONS: [&str; 5] = bezier_controls::WORDS;
 fn spline_tension(wiring: &mut ElemWiring, given: Option<Source>) -> Port {
     let given = match given {
         None => return wiring.hidden(Source::constant(0.8)),
-        Some(given) => wiring.hidden(given),
+        Some(given @ Source::Leaf(Leaf::Given(..) | Leaf::Const(_))) => wiring.hidden(given),
+        // One that is no number now is read as not written.
+        Some(given) => {
+            let given = wiring.hidden(given);
+            wiring.hidden(Source::computed_k(OpSpec::FiniteTo, given, 0.8))
+        }
     };
     let [lo, hi] = [0.0, 1.0].map(|v| wiring.hidden(Source::constant(v)));
     wiring.hidden(Source::vector(VecOp::Clamp, vec![given, lo, hi]))
+}
+
+/// The form of a spline that `p` names (`splineForm="$t"`, #3010), as any
+/// setting of words reads a reference (ATTRIBUTES-1.4): its text, and its
+/// place among [`FORMS`] from 1.
+fn followed_form(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> [Port; 2] {
+    use crate::components::values::math::word_of;
+    let form = word_of(ctx, wiring, "splineForm", p, &FORMS);
+    let form = wiring.hidden(form);
+    let id = ctx.intern(FORMS[1]);
+    let last = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))));
+    let equals = OpSpec::Sym(SymKind::TextEquals {
+        case_insensitive: false,
+        matching: crate::program::TextMatch::Whole,
+        blanks: true,
+    });
+    let uniform = wiring.hidden(Source::computed(equals, vec![form, last]));
+    [
+        form,
+        wiring.hidden(Source::computed_k(OpSpec::Add, uniform, 1.0)),
+    ]
+}
+
+/// The forms of a spline (`splineForm`), the default first.
+const FORMS: [&str; 2] = ["centripetal", "uniform"];
+
+/// An info at load at a `splineForm` or a `splineTension` read from what a
+/// reader enters, which can be none it takes (DIAGNOSTICS-2.9, #3010).
+fn told_spline(ctx: &mut PlanCtx<'_, '_>) {
+    use crate::diagnostics::Meanwhile;
+    ctx.info_if_reader_decides(
+        "splineForm",
+        Meanwhile::Default("centripetal"),
+        "`splineForm` is read from what a reader enters. While that is no form of a spline, it is `centripetal`.",
+    );
+    ctx.info_if_reader_decides(
+        "splineTension",
+        Meanwhile::Default("0.8"),
+        "`splineTension` is read from what a reader enters. While that is no number, it is 0.8.",
+    );
 }
 
 /// How a parametric or function curve's pieces were given: their
@@ -561,6 +606,14 @@ fn coordinates(
         }
         for n in pieces {
             let (toks, _) = ctx.math_tokens(&[n])?;
+            // A function with a name or an `extend`, as a reference to it
+            // is read (#5263, #5539).
+            if ctx.lone_element(&[n]).as_deref() == Some("function")
+                && let Some(f) = named_coordinate(ctx, &toks)?
+            {
+                written.push((n, vec![f]));
+                continue;
+            }
             written.push((
                 n,
                 vec![(ctx.sym_tokens(&toks)?, in_variable(&variable), None)],
@@ -628,7 +681,8 @@ fn coordinates(
     Ok(written.into_iter().flat_map(|(_, c)| c).collect())
 }
 
-/// The `<piecewiseFunction>` elements a curve's math children are, blank
+/// The `<piecewiseFunction>` elements a curve's math children are, and the
+/// functions of their own (a name, an `extend`) written among them, blank
 /// text aside: none when anything else is among them.
 fn piecewise_children(ctx: &PlanCtx<'_, '_>, nodes: &[NodeId]) -> Vec<NodeId> {
     let mut out = Vec::new();
@@ -636,7 +690,13 @@ fn piecewise_children(ctx: &PlanCtx<'_, '_>, nodes: &[NodeId]) -> Vec<NodeId> {
         match ctx.literal_text(&[n]) {
             Some(t) if t.trim().is_empty() => {}
             Some(_) => return Vec::new(),
-            None if ctx.lone_element(&[n]).as_deref() == Some("piecewiseFunction") => out.push(n),
+            None if matches!(
+                ctx.lone_element(&[n]).as_deref(),
+                Some("piecewiseFunction" | "function")
+            ) =>
+            {
+                out.push(n);
+            }
             None => return Vec::new(),
         }
     }
@@ -1024,10 +1084,14 @@ pub(crate) fn constrain_target(
 ) -> Result<ConstrainTarget> {
     let attrs = Attrs::of(record);
     if !attrs.through.is_empty() {
-        let uniform = match attrs.splineForm.as_deref().map(str::trim) {
-            None | Some("centripetal") => false,
-            Some("uniform") => true,
-            Some(other) => return Err(Error::Unsupported(format!("splineForm=\"{other}\""))),
+        let uniform = match &attrs.splineForm {
+            // Its control vectors say it (`plan_curve`), whichever it is.
+            None | Some(OrRef::Ref(_)) => false,
+            Some(OrRef::Literal(form)) => match form.trim() {
+                "centripetal" => false,
+                "uniform" => true,
+                other => return Err(Error::Unsupported(format!("splineForm=\"{other}\""))),
+            },
         };
         return Ok(ConstrainTarget::Spline {
             n: attrs.through.len(),
@@ -1046,14 +1110,19 @@ pub(crate) fn constrain_target(
         n += tuple_entries(unwrapped(toks)).map_or(usize::from(!toks.is_empty()), |e| e.len());
         Ok(())
     };
-    match attrs.children.as_deref() {
-        Some(nodes) => count(ctx, nodes)?,
-        None => {
-            for member in &attrs.functions {
-                let f = function::Attrs::of(&member.record);
-                count(ctx, f.children.as_deref().unwrap_or_default())?;
+    if let Some(nodes) = attrs.children.as_deref() {
+        match piecewise_children(ctx, nodes) {
+            pieces if pieces.is_empty() => count(ctx, nodes)?,
+            pieces => {
+                for piece in pieces {
+                    count(ctx, &[piece])?;
+                }
             }
         }
+    }
+    for member in &attrs.functions {
+        let f = function::Attrs::of(&member.record);
+        count(ctx, f.children.as_deref().unwrap_or_default())?;
     }
     match n {
         1 => Ok(ConstrainTarget::Graph {
@@ -1246,17 +1315,26 @@ pub(crate) fn plan_curve(
     };
     let variable = curve_variable(ctx, &attrs)?;
     // A form that is none of a spline's is refused only on a spline.
-    let form = match attrs.splineForm.as_deref().map(str::trim) {
-        None => Some("centripetal"),
-        Some(f) => ["centripetal", "uniform"].into_iter().find(|&k| k == f),
+    told_spline(ctx);
+    let (followed, written) = match attrs.splineForm.take() {
+        Some(OrRef::Ref(p)) => (Some(followed_form(ctx, &mut wiring, p)), None),
+        Some(OrRef::Literal(form)) => (None, Some(form.trim().to_string())),
+        None => (None, None),
     };
-    let form_text = ctx.intern(form.unwrap_or("centripetal"));
+    let form = match written.as_deref() {
+        None => Some(FORMS[0]),
+        Some(f) => FORMS.into_iter().find(|&k| k == f),
+    };
+    let form_text = ctx.intern(form.unwrap_or(FORMS[0]));
     let tension = spline_tension(&mut wiring, attrs.splineTension.clone());
     let extra = |wiring: &mut ElemWiring| {
         [
             constant(f64::from(flip)),
             Wire::own(wiring.hidden(variable.clone())),
-            Wire::given_text(GivenId::Attr(attr::splineForm, 0), form_text),
+            match followed {
+                Some([form, _]) => Wire::own(form),
+                None => Wire::given_text(GivenId::Attr(attr::splineForm, 0), form_text),
+            },
             Wire::own(tension),
         ]
     };
@@ -1274,7 +1352,7 @@ pub(crate) fn plan_curve(
         let uniform = match form {
             Some(f) => f == "uniform",
             None => {
-                let other = attrs.splineForm.as_deref().unwrap_or_default();
+                let other = written.as_deref().unwrap_or_default();
                 return Err(Error::Unsupported(format!("splineForm=\"{other}\"")));
             }
         };
@@ -1295,14 +1373,28 @@ pub(crate) fn plan_curve(
             args.extend(c.prev);
             args.extend(c.next);
             args.extend(c.second);
-            let cv = wiring.hidden_vector(
-                VecOp::BezierControl {
+            let mut vectors = |uniform: bool| {
+                let op = VecOp::BezierControl {
                     first: k == 0,
                     last: k + 1 == n,
                     uniform,
-                },
-                args,
-            );
+                };
+                wiring.hidden_vector(op, args.clone())
+            };
+            let cv: Vec<Port> = match followed {
+                None => vectors(uniform).to_vec(),
+                // As each form gives them, the one the text names now; what
+                // reads them reads no form.
+                Some([_, pick]) => {
+                    let forms = [false, true].map(&mut vectors);
+                    (0..4)
+                        .map(|j| {
+                            let args = vec![pick, forms[0][j], forms[1][j]];
+                            wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, args))
+                        })
+                        .collect()
+                }
+            };
             inputs.extend([x, y, cv[0], cv[1], cv[2], cv[3], both]);
             let at = [x, y, x, y];
             directions.push(c.dir);

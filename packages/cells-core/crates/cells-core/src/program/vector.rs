@@ -4349,11 +4349,18 @@ impl Figure {
 fn intersect(a: Figure, b: Figure, inp: &[f64]) -> Vec<[f64; 2]> {
     let (ca, cb) = inp.split_at(a.n_in());
     let mut points: Vec<[f64; 2]> = Vec::new();
+    // The ends two segments along one line share, after the crossings.
+    let mut ends: Vec<[f64; 2]> = Vec::new();
     for (fa, xa) in a.pieces(ca) {
         for (fb, xb) in b.pieces(cb) {
             points.extend(meet(fa, &xa, fb, &xb));
+            let segment = Figure::Line { segment: true };
+            if (fa, fb) == (segment, segment) {
+                ends.extend(shared_end(&xa, &xb));
+            }
         }
     }
+    points.append(&mut ends);
     // A regular polygon's vertices are turned about its center, so a point
     // two of its edges share is found apart by rounding: one all the same.
     let regular = |f| matches!(f, Figure::Regular { .. });
@@ -4459,6 +4466,30 @@ fn intersect_line_circle(l: &[f64], segment: bool, c: &[f64]) -> Vec<[f64; 2]> {
         });
     }
     points
+}
+
+/// The end that segments `a` and `b` along one line share, where they share
+/// nothing else; None where they overlap, are apart or aren't along one
+/// line (`intersection.points`, #5541).
+fn shared_end(a: &[f64; 4], b: &[f64; 4]) -> Option<[f64; 2]> {
+    let &[x1, y1, x2, y2] = a;
+    let &[x3, y3, x4, y4] = b;
+    let d = (x1 - x2) * (y3 - y4) - (x3 - x4) * (y1 - y2);
+    // As `intersect_lines` tells parallel ones, whose crossing it leaves.
+    if d.is_nan() || d.abs() >= 1e-14 {
+        return None;
+    }
+    let ways = |[p, q]: [[f64; 2]; 2]| [(p, q), (q, p)];
+    for (p, q) in ways([[x1, y1], [x2, y2]]) {
+        for (r, s) in ways([[x3, y3], [x4, y4]]) {
+            // They go opposite ways from the end they share.
+            let along = (q[0] - p[0]) * (s[0] - p[0]) + (q[1] - p[1]) * (s[1] - p[1]);
+            if p == r && along <= 0.0 {
+                return Some(p);
+            }
+        }
+    }
+    None
 }
 
 fn intersect_lines(inp: &[f64], segment1: bool, segment2: bool) -> Option<(f64, f64)> {
@@ -5745,6 +5776,30 @@ mod writes {
         );
         assert_eq!(pp[2 * 12], 3.0);
         assert_eq!(pp[..6], [1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+    }
+
+    /// Two segments along one line that share only an end meet there,
+    /// whichever way each is written; overlapping or apart, nowhere (#5541).
+    #[test]
+    fn segments_along_one_line_meet_at_a_shared_end() {
+        let s = Figure::Line { segment: true };
+        let meet = |p: &[f64]| eval(VecOp::Intersect { a: s, b: s }, p);
+        for p in [
+            [0.0, 0.0, 3.0, 3.0, 3.0, 3.0, 5.0, 5.0],
+            [3.0, 3.0, 0.0, 0.0, 5.0, 5.0, 3.0, 3.0],
+            [3.0, 5.0, 3.0, 3.0, 3.0, 3.0, 3.0, -1.0],
+        ] {
+            assert_eq!(meet(&p), [3.0, 3.0, 1.0], "{p:?}");
+        }
+        for p in [
+            [0.0, 0.0, 3.0, 3.0, 0.0, 0.0, 3.0, 3.0],
+            [0.0, 0.0, 3.0, 3.0, 3.0, 3.0, 0.0, 0.0],
+            [0.0, 0.0, 3.0, 3.0, 2.0, 2.0, 3.0, 3.0],
+            [0.0, 0.0, 3.0, 3.0, 4.0, 4.0, 5.0, 5.0],
+            [0.0, 0.0, 3.0, 3.0, 0.0, 1.0, 3.0, 4.0],
+        ] {
+            assert_eq!(meet(&p)[2], 0.0, "{p:?}");
+        }
     }
 
     /// The coefficients the current core finds, and an inverse that moves

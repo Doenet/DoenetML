@@ -22,6 +22,7 @@
 //! refused, never left blank.
 
 use super::Planning;
+use super::condition::as_subset;
 use crate::compile::ir::MathRead;
 use crate::compile::*;
 use crate::components::prop::{
@@ -946,6 +947,8 @@ impl<'a> Planning<'a> {
             // Set from the first referenced input below.
             (false, None, _) => Source::absent(),
         };
+        // The variable of the subset of the reals it is compared with.
+        let mut subset = None;
         let correct = if text_nodes.is_empty() {
             Source::absent()
         } else if let Some((k, branches)) = self.lone_conditional(t, e, &text_nodes) {
@@ -980,6 +983,7 @@ impl<'a> Planning<'a> {
             // DIAGNOSTICS-2.2).
             self.warn_dangling(el, &text_nodes);
             let id = self.answer_math(t, scope, &[el], &text_nodes)?;
+            subset = self.math_subset_variable(t, id);
             Source::sym_expr(id, Post::None)
         };
         let mut submitted = Source::Leaf(Leaf::given_math(None));
@@ -996,11 +1000,17 @@ impl<'a> Planning<'a> {
             let sets = self.content_is_set(&text_nodes);
             self.warn_exact_unneeded(&compare, sets);
             let eq = compare.content_equals();
-            let compared = compare.content_operands(
-                &mut wiring,
-                [Arg::Own(ports.submitted), Arg::Own(ports.correct)],
-            );
             let one_input = made_input || inputs.len() == 1;
+            // A subset of the reals is compared as the set it is (#5542).
+            let (given, right) = match subset {
+                Some(v) => (
+                    as_subset(&mut wiring, Arg::Own(ports.submitted), v),
+                    as_subset(&mut wiring, Arg::Own(ports.correct), v),
+                ),
+                None => (ports.submitted, ports.correct),
+            };
+            let compared =
+                compare.content_operands(&mut wiring, [Arg::Own(given), Arg::Own(right)]);
             let props = self.answer_props(
                 t,
                 e,
@@ -4138,9 +4148,15 @@ impl<'a> Planning<'a> {
                     !compare.ordered && self.content_unordered(t, form.e, &form.nodes);
                 let sets = self.content_is_set(&form.nodes);
                 self.warn_exact_unneeded(&compare, sets);
-                let submitted = Arg::Elem(answer_e, answer::Props::PORTS.submitted);
-                let compared =
-                    compare.content_operands(&mut wiring, [submitted, Arg::Own(correct)]);
+                let mut sides = [
+                    Arg::Elem(answer_e, answer::Props::PORTS.submitted),
+                    Arg::Own(correct),
+                ];
+                // A subset of the reals is compared as the set it is (#5542).
+                if let Some(v) = self.math_subset_variable(t, id) {
+                    sides = sides.map(|s| Arg::Own(as_subset(&mut wiring, s, v)));
+                }
+                let compared = compare.content_operands(&mut wiring, sides);
                 wiring.hidden(Source::op(OpSpec::Sym(compare.content_equals()), compared))
             }
         };

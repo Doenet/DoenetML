@@ -2978,20 +2978,6 @@ expectedFailures:
             - 'after the load: no info at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>" quoting ["$l","maxNumber"]'
             - 'after step 1 (click): no info at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>" quoting ["$l","maxNumber"]'
             - 'after step 2 (click): no info at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>" quoting ["$l","maxNumber"]'
-    cells:
-        ref: "#4101, #5180"
-        reason: "the info names neither, and comes when the button is clicked"
-        fails:
-            - 'no info at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>" quoting ["$f","fixed"]'
-            - 'no info at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>" quoting ["$P"]'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
-            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
-            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
 ```
 
 ```yaml case

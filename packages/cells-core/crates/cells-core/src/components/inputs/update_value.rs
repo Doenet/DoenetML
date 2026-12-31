@@ -887,10 +887,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => None,
         };
         if let Some(why) = why {
+            // Named as written (DIAGNOSTICS-2.3, #4101).
+            let target = ctx
+                .attr_ref_written("target")
+                .unwrap_or_else(|| ctx.ref_shown(p));
             ctx.info_at_attribute(
                 None,
                 "doenet-w0223",
-                &format!("this <updateValue> may change nothing: {why}"),
+                &format!(
+                    "this <updateValue>, whose target is `{target}`, may change nothing: {why}"
+                ),
                 &[],
             );
         }

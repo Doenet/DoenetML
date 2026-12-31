@@ -69,11 +69,6 @@ expectedFailures:
         reason: "the end they share isn't given"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5541"
-        reason: "the end they share isn't given"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

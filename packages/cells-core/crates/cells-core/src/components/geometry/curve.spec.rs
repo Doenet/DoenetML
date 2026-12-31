@@ -344,4 +344,23 @@ spec! {
         diagnostics["cells-unsupported", "cells-unsupported"]
         expect { "n.value" = 2 }
     }
+
+    // Its form and its tension from other values (#3010): each as if it
+    // weren't written while it is none a spline takes, and a drag of a
+    // control goes to the form shown.
+    case "a spline's form and tension follow the values they are read from" {
+        doenet r#"<textInput name="f" prefill="uniform"/><mathInput name="t" prefill="0.8"/>
+                  <graph><curve name="c" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineForm="$f" splineTension="$t"/>
+                    <curve name="u" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineForm="uniform"/>
+                    <curve name="d" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)"/>
+                    <point name="P" x="0" y="9"><constrainTo>$c</constrainTo></point>
+                    <point name="U" x="0" y="9"><constrainTo>$u</constrainTo></point>
+                    <point name="D" x="0" y="9"><constrainTo>$d</constrainTo></point></graph>
+                  <boolean name="u1">$c.controlVectors = $u.controlVectors and $P.x = $U.x and $P.y = $U.y</boolean>
+                  <boolean name="d1">$c.controlVectors = $d.controlVectors and $P.x = $D.x and $P.y = $D.y</boolean>"#;
+        diagnostics["cells-setting-default", "cells-setting-default"]
+        expect { "u1.value" = 1, "d1.value" = 0, "c.splineForm" = "uniform" }
+        request { "f.value" = "zigzag", "t.expr" = "a" }
+        expect { "u1.value" = 0, "d1.value" = 1, "c.splineForm" = "centripetal", "c.splineTension" = 0.8 }
+    }
 }

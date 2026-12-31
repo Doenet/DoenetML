@@ -4696,6 +4696,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.attr_text(a)
     }
 
+    /// The variable the `<curve>` that a function is written in gives its
+    /// functions: its `variable`, as text (#5263).
+    pub(crate) fn variable_from_curve(&self) -> Option<String> {
+        let (_, _, row) = self.p.rd.enclosing_row(self.t, self.e)?;
+        if !row.component_type.draws_functions_written_in_it() || row.node == NodeId::NONE {
+            return None;
+        }
+        let a = self.p.rd.dast.attr(row.node, "variable")?;
+        Some(self.p.rd.attr_text(a)?.trim().to_string())
+    }
+
     /// Whether the element's parent writes flag `name` on (`<row header>`):
     /// presentation as written (ADR 0089), which a child's prop may read.
     pub(crate) fn parent_flag(&self, name: &str) -> bool {
@@ -9323,6 +9334,78 @@ impl<'a> PlanCtx<'_, 'a> {
             let d = self.p.rd.dast;
             sym.parse_tree::<RefId>(d, engine).is_ok() || sym.parse_constant(d, engine).is_ok()
         })
+    }
+
+    /// Whether the element's content, planned as `id`, holds for good what
+    /// is no subset of the reals in `variable` (`(a, b)`, `y > 1` in `x`),
+    /// written there or by references to what is fixed (#5543). False where
+    /// it is blank, doesn't parse, or is an extend's source's, read in the
+    /// source's variable: the source tells it.
+    pub(crate) fn holds_no_subset(&self, id: ExprId, variable: &str) -> bool {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return false;
+        }
+        let Some(sym) = self.p.ar.sym_text.get(&id) else {
+            return false;
+        };
+        let d = rd.dast;
+        let written = d.children(node);
+        let own = !written.is_empty();
+        if !own && d.attr(node, "variable").is_none() {
+            return false;
+        }
+        let engine = &mut crate::sym::Engine::new();
+        let read = if !own || self.literal_text(written).is_some() {
+            sym.parse_constant(d, engine)
+        } else {
+            let scope = rd.own_row(self.t, self.e).name_scope;
+            match rd.fixed_text(self.t, scope, written) {
+                // What a power is of reads otherwise in a reference.
+                Some(text) if !text.contains('^') => {
+                    engine.parse_constant_as(&text, sym.opts().as_deref())
+                }
+                _ => return false,
+            }
+        };
+        read.is_ok_and(|h| !engine.is_wholly_blank(h) && !engine.names_subset(h, variable))
+    }
+
+    /// Whether what a reader enters can leave the element's content no
+    /// subset of the reals: it reads an input, other than a subset input
+    /// named alone, whose value always is one (DIAGNOSTICS-2.9, #5543).
+    pub(crate) fn subset_may_be_none(&mut self) -> bool {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return false;
+        }
+        let d = self.p.rd.dast;
+        let written = d.children(node).to_vec();
+        if written.iter().any(|&n| d.kind(n) == NodeKind::Element) {
+            return self.content_reads_an_input();
+        }
+        if !self.position_reads_an_input(None) {
+            return false;
+        }
+        let mut solid = written
+            .iter()
+            .filter(|&&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+        let (Some(&only), None) = (solid.next(), solid.next()) else {
+            return true;
+        };
+        let &[name] = d.macro_path(only) else {
+            return true;
+        };
+        let rd = &self.p.rd;
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        match rd.lookup(self.t, scope, name) {
+            Ok(Some((hops, e))) => !(rd
+                .referent_row(rd.template_up(self.t, hops), e)
+                .component_type)
+                .always_holds_a_subset(),
+            _ => true,
+        }
     }
 
     /// [`Self::warn_with`], about the element's attribute `attr`: a

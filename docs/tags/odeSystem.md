@@ -467,19 +467,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "-0.672 5.557" }]
     renders: { c: { passesThrough: [[1, 3], [-0.6716, 5.5572]] } }
-expectedFailures:
-    cells:
-        ref: "#5539, #5263"
-        reason: "a function in a curve takes no extend and no name"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders c: passesThrough"
-            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"f1\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "extend=\"$ode.numericalSolutions[1]\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"f2\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "extend=\"$ode.numericalSolutions[2]\""'
-            - 'after the load: unexpected error doenet-e0104 at "$$f1(2)"'
-            - 'after the load: unexpected error doenet-e0104 at "$$f2(2)"'
 ```
 
 ```yaml case

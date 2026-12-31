@@ -1685,6 +1685,15 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         at.domainMaxClosed,
     ];
     let mut written = written_variables(ctx, &attrs)?;
+    // Written in a curve, one that names none is in the variable the curve
+    // gives its functions, as one with no name is (#5263).
+    if written.is_empty()
+        && !ctx.extends()
+        && let Some(name) = ctx.variable_from_curve()
+        && is_variable_name(&name)
+    {
+        written.push(Some(Variable::symbol(ctx, &name)));
+    }
     // A derivative of a function of several variables that writes none
     // takes that function's, in their order, and is its formula's
     // derivative in them (#2998).

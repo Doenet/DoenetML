@@ -566,14 +566,6 @@ expect:
     showsOf: [{ name: p, shows: "(4,0), (4,2)" }]
 steps:
     - { do: setBoolean, name: L, value: false, expect: { showsOf: [{ name: p, shows: "(4,0), (0,0)" }] } }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "lockToSolution takes no reference, and there is no cobweb"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0090 at "lockToSolution=\"$L\""'
-            - "after step 1 (setBoolean): p shows"
 ```
 
 ```yaml case

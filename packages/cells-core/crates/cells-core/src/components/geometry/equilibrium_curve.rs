@@ -130,7 +130,7 @@ component! {
         parMax: Scalar,
         variable: Math,
         splineTension: Scalar,
-        splineForm: Text,
+        splineForm: TextOrRef,
         flipFunction: LiteralFlag,
         extrapolateBackward: OptFlag,
         extrapolateForward: OptFlag,

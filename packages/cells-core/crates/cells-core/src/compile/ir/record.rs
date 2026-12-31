@@ -1586,6 +1586,15 @@ impl Reader<'_> {
                 }
                 continue;
             }
+            // A curve's function with a name or an `extend` is an element
+            // of its own, read as a reference to it (#5263, #5539).
+            if ComponentType::from_tag(tag)
+                .is_some_and(ComponentType::draws_functions_written_in_it)
+                && d.is_function_apart(n)
+            {
+                content.push(n);
+                continue;
+            }
             let tag = d.str(n);
             // A `<group>` of members puts them among its parent's
             // (PLACEMENT-1.2): `<point><group><constrainToGrid/></group>`.

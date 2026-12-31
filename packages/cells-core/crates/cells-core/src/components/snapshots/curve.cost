@@ -27,3 +27,4 @@ a list with attributes among control vectors is an error: cells 20 · essential 
 a parMin or a parMax that is no number is read as not written: cells 848 · essential 4 · constant 434 · instrs 10 · components 5
 a pointNumber that is no positive whole number names no point: cells 1808 · essential 71 · constant 52 · instrs 69 · components 16
 a pointNumber a reader decides is refused: cells 35 · essential 11 · constant 20 · instrs 4 · components 6
+a spline's form and tension follow the values they are read from: cells 1467 · essential 47 · constant 44 · instrs 125 · components 12

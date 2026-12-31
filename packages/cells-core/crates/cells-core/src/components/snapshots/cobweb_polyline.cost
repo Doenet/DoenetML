@@ -1,5 +1,6 @@
 a logistic cobweb, vertices placed, attracted and graded: cells 613 · essential 41 · constant 117 · instrs 236 · components 24
 a bad initial point, locked to the solution: cells 418 · essential 11 · constant 150 · instrs 57 · components 23
+locked while an input says so: cells 961 · essential 56 · constant 136 · instrs 351 · components 29
 more points than a cobweb holds: cells 1182 · essential 6 · constant 723 · instrs 253 · components 104
 a cobweb of many points: cells 1639 · essential 15 · constant 806 · instrs 419 · components 126
 a count from an input past what a cobweb holds: cells 503 · essential 13 · constant 123 · instrs 167 · components 25

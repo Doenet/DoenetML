@@ -713,6 +713,15 @@ impl Dast {
         Some(CopyKind::of_attr(self.attr_name(a)).expect("an extend spelling"))
     }
 
+    /// Whether `n`, in a `<curve>`'s children, is a `<function>` of its own,
+    /// which the curve reads as a reference to it: one with a name, for
+    /// references to it, or that extends another (#5263, #5539).
+    pub(crate) fn is_function_apart(&self, n: NodeId) -> bool {
+        self.kind(n) == NodeKind::Element
+            && self.str(n) == "function"
+            && (self.attr_peek(n, "name").is_some() || self.copy_kind(n).is_some())
+    }
+
     /// How many of the spellings of `extend` element `n` writes: more than
     /// one is an error.
     pub fn extend_attr_count(&self, n: NodeId) -> usize {

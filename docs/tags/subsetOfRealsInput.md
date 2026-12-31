@@ -54,13 +54,6 @@ steps:
     - { do: typeMath, name: a, value: "(5,6)", expect: { showsOf: [{ name: p, shows: "(5,6)" }] } }
     - { do: typeMath, name: b, value: "(3,4)", expect: { showsOf: [{ name: p, shows: "(5,6)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(5,6)" }] } }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "the attribute can't be written with a reference"
-        fails:
-            - 'p shows'
-            - 'unexpected error doenet-e0090 at "prefill=\"$r\""'
 ```
 
 ```yaml case

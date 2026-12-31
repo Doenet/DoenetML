@@ -2849,6 +2849,24 @@ impl ComponentType {
         )
     }
 
+    /// Whether the type is a subset of the reals read from math, which a
+    /// comparison reads as a set (#5542).
+    pub fn is_subset_of_reals(self) -> bool {
+        self == ComponentType::SubsetOfReals
+    }
+
+    /// Whether what a reader enters in an input of the type is a subset of
+    /// the reals whatever it is (#5543).
+    pub fn always_holds_a_subset(self) -> bool {
+        self == ComponentType::SubsetOfRealsInput
+    }
+
+    /// Whether a `<function>` written in an element of the type is its
+    /// graph's, or one of its coordinates.
+    pub fn draws_functions_written_in_it(self) -> bool {
+        matches!(self, ComponentType::Curve | ComponentType::EquilibriumCurve)
+    }
+
     /// Whether an element of the type is `holder`'s to read: `holder` owns
     /// it, or owns what owns it (a `<curve>`'s `<controlVectors>`, in its
     /// `<bezierControls>`).
@@ -4142,7 +4160,12 @@ mod tests {
         // piece's domain with a letter for an end, which the cases show as
         // written (#5272). `text_of_group`: a reference to a group of text
         // alone is that text (#5646).
-        const PLAN_CTX_METHODS: usize = 417;
+        // `holds_no_subset` and `subset_may_be_none`: a `<subsetOfReals>`
+        // whose content is no subset has a warning, or an info where a
+        // reader could make it so (#5543).
+        // `variable_from_curve`: a function with a name written in a curve is
+        // in the curve's `variable` (#5263).
+        const PLAN_CTX_METHODS: usize = 420;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

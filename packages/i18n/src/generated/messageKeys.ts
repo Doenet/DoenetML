@@ -946,6 +946,8 @@ export type MessageKey =
     | "attribute-unsupported"
     | "slider-range-empty"
     | "slider-reader-can-empty"
+    | "subset-of-reals-not-a-subset"
+    | "subset-of-reals-may-be-none"
     | "clamp-number-range-empty"
     | "wrap-number-range-empty"
     | "random-numbers-range-empty"
@@ -2046,6 +2048,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "attribute-unsupported",
     "slider-range-empty",
     "slider-reader-can-empty",
+    "subset-of-reals-not-a-subset",
+    "subset-of-reals-may-be-none",
     "clamp-number-range-empty",
     "wrap-number-range-empty",
     "random-numbers-range-empty",

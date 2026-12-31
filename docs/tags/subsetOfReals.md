@@ -70,13 +70,6 @@ expectedFailures:
             - 'after the load: no warning at "<subsetOfReals>(a,b)</subsetOfReals>"'
             - 'after the load: no warning at "<subsetOfReals>{a}</subsetOfReals>"'
             - 'after the load: no warning at "<subsetOfReals>x</subsetOfReals>"'
-    cells:
-        ref: "#5543"
-        reason: "no warning at content that isn't a subset"
-        fails:
-            - 'after the load: no warning at "<subsetOfReals>(a,b)</subsetOfReals>"'
-            - 'after the load: no warning at "<subsetOfReals>{a}</subsetOfReals>"'
-            - 'after the load: no warning at "<subsetOfReals>x</subsetOfReals>"'
 ```
 
 ```yaml case
@@ -96,12 +89,6 @@ steps:
     - { do: typeMath, name: i, value: "[3,4]", expect: { showsOf: [{ name: p, shows: "[3,4] | ＿" }] } }
 expectedFailures:
     js:
-        ref: "#5543"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<subsetOfReals>$i</subsetOfReals>"'
-            - 'no info at "<subsetOfReals>($n,5)</subsetOfReals>"'
-    cells:
         ref: "#5543"
         reason: "no info at load where a reader could cause it"
         fails:
@@ -201,12 +188,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<subsetOfReals>x &lt; a</subsetOfReals>"'
             - 'after the load: no warning at "<subsetOfReals>x = a</subsetOfReals>"'
-    cells:
-        ref: "#5543"
-        reason: "no warning at content that isn't a subset"
-        fails:
-            - 'after the load: no warning at "<subsetOfReals>x &lt; a</subsetOfReals>"'
-            - 'after the load: no warning at "<subsetOfReals>x = a</subsetOfReals>"'
 ```
 
 ```yaml case
@@ -226,12 +207,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<subsetOfReals variable=\"q\">x &gt; 4</subsetOfReals>"'
             - 'after the load: no warning at "<subsetOfReals variable=\"q\">x elementof (4,5)</subsetOfReals>"'
-    cells:
-        ref: "#5543"
-        reason: "no warning at content that isn't a subset"
-        fails:
-            - 'after the load: no warning at "<subsetOfReals variable=\"q\">x &gt; 4</subsetOfReals>"'
-            - 'after the load: no warning at "<subsetOfReals variable=\"q\">x elementof (4,5)</subsetOfReals>"'
 ```
 
 ```yaml case
@@ -244,11 +219,6 @@ expect:
     diagnostics: [{ level: warning, marks: '<subsetOfReals>{q | x &gt; 4}</subsetOfReals>' }]
 expectedFailures:
     js:
-        ref: "#5543"
-        reason: "no warning at content that isn't a subset"
-        fails:
-            - 'after the load: no warning at "<subsetOfReals>{q | x &gt; 4}</subsetOfReals>"'
-    cells:
         ref: "#5543"
         reason: "no warning at content that isn't a subset"
         fails:
@@ -333,11 +303,6 @@ expectedFailures:
         reason: "no warning at content that isn't a subset"
         fails:
             - 'after the load: no warning at "<subsetOfReals displayMode=\"inequalities\">(a,b)</subsetOfReals>"'
-    cells:
-        ref: "#5543"
-        reason: "no warning at content that isn't a subset"
-        fails:
-            - 'after the load: no warning at "<subsetOfReals displayMode=\"inequalities\">(a,b)</subsetOfReals>"'
 ```
 
 ```yaml case
@@ -371,11 +336,6 @@ expectedFailures:
         reason: "a comparison reads the inequality"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5542"
-        reason: "a comparison reads the inequality"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -394,11 +354,6 @@ doenetML: |
 expect: { shows: "true true false" }
 expectedFailures:
     js:
-        ref: "#5542"
-        reason: "the inequality is compared as it is written, not as the set"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#5542"
         reason: "the inequality is compared as it is written, not as the set"
         fails:
@@ -440,12 +395,6 @@ steps:
 expectedFailures:
     js:
         ref: "#5543, #3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "variable=\"$v\""'
-            - 'no info at "<subsetOfReals name=\"r\" variable=\"$v\" displayMode=\"$m\">$i</subsetOfReals>"'
-    cells:
-        ref: "#5543, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "variable=\"$v\""'
@@ -523,11 +472,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<subsetOfReals name=\"b\">($m,5)</subsetOfReals>"'
-    cells:
-        ref: "#5543"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<subsetOfReals name=\"b\">($m,5)</subsetOfReals>"'
 ```
 
 ```yaml case
@@ -598,12 +542,6 @@ steps:
       expect: { showsOf: [{ name: p, shows: "＿ | ＿ | ＿ | ＿" }] }
 expectedFailures:
     js:
-        ref: "#5543"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<subsetOfReals name=\"a\">$i0</subsetOfReals>"'
-            - 'no info at "<subsetOfReals name=\"d\">$a</subsetOfReals>"'
-    cells:
         ref: "#5543"
         reason: "no info at load where a reader could cause it"
         fails:

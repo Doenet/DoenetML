@@ -117,7 +117,7 @@ component! {
         initialPoint: Point,
         numPoints: Scalar,
         attractThreshold: Scalar,
-        lockToSolution: Bool(false),
+        lockToSolution: Flag(false),
         defaultPoint: Point,
         numIterationsRequired: Scalar,
         draggable: Flag(true),
@@ -326,7 +326,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let initial = point_attr(ctx, attrs.initialPoint.clone())?;
     let default_point = point_attr(ctx, attrs.defaultPoint.clone())?;
     let mut wiring = ElemWiring::with_list(ComponentType::CobwebPolyline, cap);
-    let lock = attrs.lockToSolution;
+    // Whether it is locked: as written, or a cell where a value that can
+    // change decides (`lockToSolution="$L"`, #3010).
+    let lock = matches!(
+        &attrs.lockToSolution,
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) if *v != 0.0
+    );
+    let given_lock = match ctx.condition_attr_nodes("lockToSolution") {
+        Some(nodes) => Some(ctx.condition(&nodes, &mut wiring)?),
+        None => match &attrs.lockToSolution {
+            Source::Leaf(Leaf::Given(..) | Leaf::Const(_)) => None,
+            live => Some(wiring.hidden(live.clone())),
+        },
+    };
+    // Which of a vertex as placed and as locked it is, from 1.
+    let locked_pick = given_lock.map(|l| wiring.hidden(Source::computed_k(OpSpec::Add, l, 1.0)));
 
     // The live length: `numPoints` (1 by default) held in `[0, cap]`.
     let given_n = wiring.hidden_wire(
@@ -535,12 +549,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ))
             });
             let attraction = vec![original[0], original[1], ax, ay, threshold];
-            points.push(match gate {
-                Some(gate) => {
+            points.push(match (locked_pick, gate) {
+                // Where it belongs while the lock holds, where a drag is
+                // dropped, else as placed.
+                (Some(pick), gate) => {
+                    let placed = wiring.hidden_vector(VecOp::Attract, attraction);
+                    let mut j = 0;
+                    [ax, ay].map(|a| {
+                        let held = wiring.hidden(Source::computed(OpSpec::Shown, vec![a]));
+                        let args = vec![pick, placed[j], held];
+                        j += 1;
+                        match gate {
+                            Some(gate) => {
+                                let at =
+                                    wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, args));
+                                Wire::computed(OpSpec::Mul, vec![at, gate])
+                            }
+                            None => Source::vector(VecOp::Choose { n: 2 }, args).into(),
+                        }
+                    })
+                }
+                (None, Some(gate)) => {
                     let placed = wiring.hidden_vector(VecOp::Attract, attraction);
                     [placed[0], placed[1]].map(|v| Wire::computed(OpSpec::Mul, vec![v, gate]))
                 }
-                None => {
+                (None, None) => {
                     let Ok(point) = <[Wire; 2]>::try_from(ElemWiring::vector_from(
                         x,
                         VecOp::Attract,
@@ -553,8 +586,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 }
             });
             // Correct when attracted, so where it belongs, and shown.
-            let ex = wiring.hidden(Source::computed(OpSpec::Eq, vec![x, ax]));
-            let ey = wiring.hidden(Source::computed(OpSpec::Eq, vec![y, ay]));
+            let mut ex = wiring.hidden(Source::computed(OpSpec::Eq, vec![x, ax]));
+            let mut ey = wiring.hidden(Source::computed(OpSpec::Eq, vec![y, ay]));
+            // A locked one is, though the function has no value there.
+            if let Some(lock) = given_lock {
+                ex = wiring.hidden(Source::computed(OpSpec::Max, vec![ex, lock]));
+                ey = wiring.hidden(Source::computed(OpSpec::Max, vec![ey, lock]));
+            }
             if live_count {
                 // One not shown is not correct, wherever it is: its place
                 // is behind a branch not picked, so moving a vertex before
@@ -666,7 +704,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         numPoints: Wire::own(live),
         attractThreshold: Wire::own(threshold),
-        lockToSolution: Wire::constant(f64::from(lock)),
+        lockToSolution: match given_lock {
+            Some(l) => Wire::own(l),
+            None => Wire::constant(f64::from(lock)),
+        },
         numIterationsRequired: Wire::own(required),
         initialPointX1: Wire::own(v0[0]),
         initialPointX2: Wire::own(v0[1]),

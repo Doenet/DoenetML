@@ -1000,35 +1000,6 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "splineForm=\"$form\""'
             - 'after step 4 (typeMath): no info at "splineTension=\"$t\""'
             - 'after step 4 (typeMath): unexpected info doenet-i0048 at "<curve name=\"c\" through=\"(-3,1) (-2.5,3.5) (2,5) (2.5,1)\" splineForm=\"$form\" splineTension=\"$t\"/>"'
-    cells:
-        ref: "#3010, #3072"
-        reason: "splineForm written as a reference is refused, and the tension has no info"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no info at "splineForm=\"$form\""'
-            - 'after the load: no info at "splineTension=\"$t\""'
-            - 'after the load: unexpected error doenet-e0090 at "splineForm=\"$form\""'
-            - "after step 1 (typeText): p shows"
-            - "after step 1 (typeText): q shows"
-            - 'after step 1 (typeText): no info at "splineForm=\"$form\""'
-            - 'after step 1 (typeText): no info at "splineTension=\"$t\""'
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "splineForm=\"$form\""'
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): q shows"
-            - 'after step 2 (typeMath): no info at "splineForm=\"$form\""'
-            - 'after step 2 (typeMath): no info at "splineTension=\"$t\""'
-            - 'after step 2 (typeMath): unexpected error doenet-e0090 at "splineForm=\"$form\""'
-            - "after step 3 (typeText): p shows"
-            - "after step 3 (typeText): q shows"
-            - 'after step 3 (typeText): no info at "splineForm=\"$form\""'
-            - 'after step 3 (typeText): no info at "splineTension=\"$t\""'
-            - 'after step 3 (typeText): unexpected error doenet-e0090 at "splineForm=\"$form\""'
-            - "after step 4 (typeMath): p shows"
-            - "after step 4 (typeMath): q shows"
-            - 'after step 4 (typeMath): no info at "splineForm=\"$form\""'
-            - 'after step 4 (typeMath): no info at "splineTension=\"$t\""'
-            - 'after step 4 (typeMath): unexpected error doenet-e0090 at "splineForm=\"$form\""'
 ```
 
 ```yaml case

@@ -4244,6 +4244,15 @@ slider-range-empty =
 slider-reader-can-empty =
     A reader can make this `<slider>`'s `from` greater than its `to`: while it is, the slider takes no other value and stays at its `from`.
 
+# Its content is math, but no subset of the real numbers, such as `(a, b)`.
+subset-of-reals-not-a-subset =
+    This `<subsetOfReals>` doesn't hold a subset of the real numbers, so it is a blank, `＿`. Write one, such as `(1, 2]`, `{"{"}3{"}"}` or `x > 1`.
+
+# Its content reads an input, which can hold anything: an info at load
+# (DIAGNOSTICS-2.9).
+subset-of-reals-may-be-none =
+    This `<subsetOfReals>` is read from what a reader enters. While that is not a subset of the real numbers, it is a blank, `＿`.
+
 clamp-number-range-empty =
     No value is in the range of this `<{ $componentType }>`: its `lowerValue`, { $lower }, is above its `upperValue`, { $upper }.
 

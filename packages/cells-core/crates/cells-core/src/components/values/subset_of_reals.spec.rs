@@ -88,6 +88,8 @@ spec! {
         doenet r#"<mathInput name="variable" prefill="x" />
                   <mathInput name="input" prefill="x > 1" />
                   <subsetOfReals name="result" variable="$variable">$input</subsetOfReals>"#;
+        // Neither may be one a subset takes (#5543, DIAGNOSTICS-2.9).
+        diagnostics["cells-setting-default", "cells-subset-may-be-none"]
         expect { "result.expr" = "(1, ∞)" }
         request { "variable.expr" = "y" }
         expect { "result.expr" = "＿" }
@@ -113,6 +115,8 @@ spec! {
                   <mathInput name="input3" bindValueTo="$s3" />
                   <mathInput name="input6" bindValueTo="$s6" />
                   <mathInput name="input8" bindValueTo="$s8" />"#;
+        // Each written from what the reader enters (#5543, DIAGNOSTICS-2.9).
+        diagnostics["cells-subset-may-be-none", "cells-subset-may-be-none"]
         expect { "s1.expr" = "(0, 1)", "s8.expr" = "(0, 1)", "input3.expr" = "(0, 1)" }
         request { "input0.expr" = "x >= 3" }
         expect { "s1.expr" = "[3, ∞)", "s6.expr" = "[3, ∞)", "input0.expr" = "x ≥ 3" }
