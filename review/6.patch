@@ -1,0 +1,231 @@
+diff --git a/docs/tags/functionIterates.md b/docs/tags/functionIterates.md
+--- a/docs/tags/functionIterates.md
++++ b/docs/tags/functionIterates.md
+@@ -109,11 +109,6 @@ expectedFailures:
+         fails:
+             - "after the load: q shows"
+             - 'no info at "function=\"$f\""'
+-    cells:
+-        ref: "#5841, #5180"
+-        reason: "blanks, not NaN; no info at load where a reader could cause it"
+-        fails:
+-            - 'after the load: q shows'
+ ```
+ 
+ ```yaml case
+@@ -145,12 +140,6 @@ doenetML: |
+     <setup><function name="f" symbolic="false">2x^2</function><function name="g" symbolic="false" variables="y">2x^2</function><functionIterates name="a" function="$f" initialValue="1/4" numIterates="3"/><functionIterates name="b" function="$g" initialValue="1/4" numIterates="3"/></setup>
+     <p name="p">$a.iterates|$b.iterates|$$g(1)</p>
+ expect: { showsOf: [{ name: p, shows: "0.125, 0.0313, 0.00195|NaN, NaN, NaN|NaN" }] }
+-expectedFailures:
+-    cells:
+-        ref: "#5841"
+-        reason: "blanks, not NaN"
+-        fails:
+-            - "after the load: p shows"
+ ```
+ 
+ ### functionIterates.collection: it is the list of its iterates
+diff --git a/packages/cells-core/crates/cells-core/src/compile/stages/plan/iterates.rs b/packages/cells-core/crates/cells-core/src/compile/stages/plan/iterates.rs
+--- a/packages/cells-core/crates/cells-core/src/compile/stages/plan/iterates.rs
++++ b/packages/cells-core/crates/cells-core/src/compile/stages/plan/iterates.rs
+@@ -755,13 +755,9 @@ impl<'a> Planning<'a> {
+             for v in [f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0] {
+                 f.push(constant(&mut wiring, v));
+             }
+-            let numeric = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalFunction), f));
+-            // No number there is a blank (VALUES-1.2).
+-            let numeric = wiring.hidden(Source::computed_k(
+-                OpSpec::NanTo,
+-                numeric,
+-                crate::program::MISSING,
+-            ));
++            // A blank where the function isn't defined (VALUES-1.2), NaN where a
++            // symbol is left in it (evaluate.symbolic, #5841).
++            let numeric = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalIterate), f));
+             let as_math = wiring.hidden(Source::computed(
+                 OpSpec::Sym(SymKind::NumberAsMath {
+                     writes: false,
+diff --git a/packages/cells-core/crates/cells-core/src/program/instr.rs b/packages/cells-core/crates/cells-core/src/program/instr.rs
+--- a/packages/cells-core/crates/cells-core/src/program/instr.rs
++++ b/packages/cells-core/crates/cells-core/src/program/instr.rs
+@@ -222,6 +222,11 @@ pub enum SymKind {
+     // `<function>` is one piece on the whole line, its domain `D`.
+     /// Input 1.. a function (`D`, then pieces) at input 0.
+     EvalFunction,
++    /// [`Self::EvalFunction`] as an iterate, whose input is the iterate
++    /// before: the missing value where the function isn't defined at that
++    /// number, no piece holding it or there being none, and NaN only where
++    /// it is and gives no number, as with a symbol left in it (#5841).
++    EvalIterate,
+     /// Inputs 6.. a function (`D`, then pieces): the parameter of its
+     /// graph's point nearest (input 0, input 1), distances measured in the
+     /// scales of inputs 2 and 3, over the range from input 4 to input 5
+@@ -2633,6 +2638,7 @@ impl OpSpec {
+             }
+             OpSpec::Sym(
+                 SymKind::EvalFunction
++                | SymKind::EvalIterate
+                 | SymKind::Applied
+                 | SymKind::NearestAlong { .. }
+                 | SymKind::OnFunction { .. }
+@@ -2813,7 +2819,7 @@ impl OpSpec {
+             // A style number, then whether it is filled and its sides.
+             OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
+             // A domain and at least one piece, after the input or range.
+-            OpSpec::Sym(SymKind::EvalFunction) => {
++            OpSpec::Sym(SymKind::EvalFunction | SymKind::EvalIterate) => {
+                 n > 1 + DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
+             }
+             OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
+@@ -3021,6 +3027,7 @@ mod arity {
+                 cap: 32,
+             }),
+             OpSpec::Sym(SymKind::EvalFunction),
++            OpSpec::Sym(SymKind::EvalIterate),
+             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
+             OpSpec::Sym(SymKind::OnFunction { flipped: false }),
+             OpSpec::Sym(SymKind::NearestOnCurve),
+@@ -3402,6 +3409,7 @@ mod arity {
+                     SymKind::SampleQuadratic => 10,
+                     SymKind::InstantiateBlank { .. } => 11,
+                     SymKind::EvalFunction => 12,
++                    SymKind::EvalIterate => 180,
+                     SymKind::SampleFunction => 13,
+                     SymKind::DerivativeBy => 14,
+                     SymKind::SampleBezier { .. } => 15,
+@@ -3563,7 +3571,7 @@ mod arity {
+         })
+     }
+     /// One more than the highest tag (`tag`).
+-    const N_TAGS: usize = 208;
++    const N_TAGS: usize = 209;
+ 
+     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
+     /// `Sym(Join`.
+@@ -3626,7 +3634,9 @@ mod arity {
+         );
+         for spec in ops {
+             let n = match spec {
+-                OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
++                OpSpec::Sym(SymKind::EvalFunction | SymKind::EvalIterate) => {
++                    1 + DOMAIN_CELLS + PIECE_CELLS
++                }
+                 OpSpec::Sym(SymKind::Applied) => 3 + DOMAIN_CELLS + PIECE_CELLS,
+                 OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
+                     6 + DOMAIN_CELLS + PIECE_CELLS
+diff --git a/packages/cells-core/crates/cells-core/src/program/mod.rs b/packages/cells-core/crates/cells-core/src/program/mod.rs
+--- a/packages/cells-core/crates/cells-core/src/program/mod.rs
++++ b/packages/cells-core/crates/cells-core/src/program/mod.rs
+@@ -2054,6 +2054,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
+                 eval_function(engine, &vals[1..], &[vals[0]], out);
+             }
+         }
++        SymKind::EvalIterate => {
++            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
++            let (x, f) = (vals[0], &vals[1..]);
++            // After a blank, or at a number where it isn't defined, a blank;
++            // after a NaN or a symbol, no number.
++            if is_blank_number(x) || !x.is_nan() && !defined_at(engine, f, x) {
++                out.fill(MISSING);
++            } else {
++                eval_function(engine, f, &[x], out);
++            }
++        }
+         SymKind::NearestAlong { flipped } => {
+             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+             out[0] = nearest_along(engine, &vals, flipped);
+@@ -2170,7 +2181,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
+             for k in 1..=n as usize {
+                 vals.push(entry(engine, before, k).map_or(MISSING, Handle::to_value));
+             }
+-            let next = Some(substitute_function(engine, &vals));
++            let next = substitute_function(engine, &vals);
++            // Read as numbers, one outside the domain is NaN and no tuple:
++            // every entry is a blank (VALUES-1.2).
++            let outside = vals[0] == 0.0
++                && engine.entry(next, 2.0).is_none()
++                && engine.evaluate(next, None).is_nan();
++            let next = (!outside).then_some(next);
+             let blank = engine.blank();
+             let entries: Vec<Handle> = (1..=n as usize)
+                 .map(|k| {
+@@ -3549,6 +3566,34 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
+     }
+ }
+ 
++/// Whether the function `f`, given as [`eval_function`] reads it, is
++/// defined at the number `x`: its domain holds `x`, and so does a piece's
++/// that has a formula there, down to the pieces of one that is pieces.
++fn defined_at(engine: &mut Engine, f: &[f64], x: f64) -> bool {
++    let (domain, pieces) = f.split_at(DOMAIN_CELLS);
++    if !in_domain(x, domain, false) {
++        return false;
++    }
++    let pieces = pieces.as_chunks::<PIECE_CELLS>().0;
++    let Some(piece) = pieces.iter().find(|p| in_domain(x, &p[2..], true)) else {
++        return false;
++    };
++    let (Some(h), Some(_)) = (
++        handle(piece[0]),
++        handle(piece[1]).and_then(|v| engine.variable_name(v)),
++    ) else {
++        return false;
++    };
++    match spline_pieces(engine, h, piece[1]) {
++        Some(spline) => {
++            let mut g = vec![f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
++            g.extend(spline);
++            defined_at(engine, &g, x)
++        }
++        None => true,
++    }
++}
++
+ /// The piece `p` ([`PIECE_CELLS`]) of a piecewise function onto `out`:
+ /// where its expression is pieces (it is a piecewise function, or one made
+ /// from one), those, each cut to its domain, and so on down.
+diff --git a/packages/cells-core/crates/cells-core/tests/numeric_iterates_of_a_symbol_are_nan.rs b/packages/cells-core/crates/cells-core/tests/numeric_iterates_of_a_symbol_are_nan.rs
+new file mode 100644
+--- /dev/null
++++ b/packages/cells-core/crates/cells-core/tests/numeric_iterates_of_a_symbol_are_nan.rs
+@@ -0,0 +1,39 @@
++//! Read as numbers, an iterate with a symbol left in it is NaN, and so is
++//! each after it (evaluate.symbolic, #5841); one of a value the function
++//! isn't defined at is a blank, and so is each after it (VALUES-1.2).
++
++use cells_core::testing::test_utils::load;
++
++fn iterates(function: &str, initial: &str, n: usize) -> String {
++    let doc = load(&format!(
++        r#"<setup>{function}</setup><p name="p"><functionIterates function="$f" initialValue="{initial}" numIterates="{n}"/></p>"#
++    ))
++    .unwrap();
++    doc.rendered_text(doc.resolve_path("p").unwrap())
++}
++
++#[test]
++fn a_symbol_is_nan() {
++    let twice = r#"<function name="f" symbolic="false">2x</function>"#;
++    assert_eq!(iterates(twice, "a", 2), "NaN, NaN");
++    let within = r#"<function name="f" symbolic="false" domain="[0,10]">2x</function>"#;
++    assert_eq!(iterates(within, "a", 2), "NaN, NaN");
++    let left = r#"<function name="f" symbolic="false">x+a</function>"#;
++    assert_eq!(iterates(left, "1", 2), "NaN, NaN");
++}
++
++#[test]
++fn a_value_outside_the_domain_is_a_blank() {
++    let f = r#"<function name="f" symbolic="false" domain="[0,10]">2x</function>"#;
++    assert_eq!(iterates(f, "3", 4), "6, 12, ＿, ＿");
++    let pieces = r#"<piecewiseFunction name="f" symbolic="false"><function domain="[0,1]">x+a</function><function domain="(1,5]">x+1</function></piecewiseFunction>"#;
++    assert_eq!(iterates(pieces, "4", 4), "5, 6, ＿, ＿");
++    assert_eq!(iterates(pieces, "0", 2), "NaN, NaN");
++}
++
++#[test]
++fn several_inputs_outside_the_domain_are_blanks() {
++    let f = r#"<function name="f" variables="x y" symbolic="false" domain="[0,10] [0,10]">(x+y,x)</function>"#;
++    assert_eq!(iterates(f, "(10,7)", 3), "(17, 10), (＿, ＿), (＿, ＿)");
++    assert_eq!(iterates(f, "(a,7)", 2), "(NaN, NaN), (NaN, NaN)");
++}

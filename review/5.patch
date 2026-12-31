@@ -1,0 +1,152 @@
+diff --git a/docs/tags/intersection.md b/docs/tags/intersection.md
+--- a/docs/tags/intersection.md
++++ b/docs/tags/intersection.md
+@@ -359,13 +359,6 @@ steps:
+       name: l
+       to: [[2, 0], [3, 1]]
+       expect: { renders: { "i[1]": { coords: [2, 0] }, P: { coords: [2, 0] } } }
+-expectedFailures:
+-    cells:
+-        ref: "#5459"
+-        reason: "drawn as one a reader can drag"
+-        fails:
+-            - "after the load: renders i[1]: movable"
+-            - "after the load: renders P: movable"
+ ```
+ 
+ ## What is in it
+diff --git a/packages/cells-core/crates/cells-core/src/build/expand/rows.rs b/packages/cells-core/crates/cells-core/src/build/expand/rows.rs
+--- a/packages/cells-core/crates/cells-core/src/build/expand/rows.rs
++++ b/packages/cells-core/crates/cells-core/src/build/expand/rows.rs
+@@ -992,7 +992,7 @@ impl<'c> Builder<'c> {
+                     {
+                         // Its tail the origin; not dragged (row 70).
+                         BuiltSource::Const(0.0)
+-                    } else if let Some(v) = row.point_row_default(pi) {
++                    } else if let Some(v) = row.point_row_default(list_ty, pi) {
+                         BuiltSource::Const(v)
+                     } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {
+                         // Of no component: at the origin (graph.anchor).
+diff --git a/packages/cells-core/crates/cells-core/src/compile/graph/rows.rs b/packages/cells-core/crates/cells-core/src/compile/graph/rows.rs
+--- a/packages/cells-core/crates/cells-core/src/compile/graph/rows.rs
++++ b/packages/cells-core/crates/cells-core/src/compile/graph/rows.rs
+@@ -892,7 +892,7 @@ impl<'c> Stamp<'c> {
+                     } else {
+                         Def::Const(Known::of(2.0))
+                     }
+-                } else if let Some(v) = row.point_row_default(pi) {
++                } else if let Some(v) = row.point_row_default(list_ty, pi) {
+                     Def::Const(Known::of(v))
+                 } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {
+                     // Of no component: at the origin, as the build's.
+diff --git a/packages/cells-core/crates/cells-core/src/components/mod.rs b/packages/cells-core/crates/cells-core/src/components/mod.rs
+--- a/packages/cells-core/crates/cells-core/src/components/mod.rs
++++ b/packages/cells-core/crates/cells-core/src/components/mod.rs
+@@ -2360,10 +2360,15 @@ impl ComponentType {
+         self.entry_ports().len() == 2 && self.prop_index("headX").is_none()
+     }
+ 
+-    /// What a row made for a point written as coordinates has for prop
+-    /// `pi`, a setting; none for any other prop or type.
+-    pub(crate) fn point_row_default(self, pi: usize) -> Option<f64> {
++    /// What a row made for a point of list `list` written as coordinates
++    /// has for prop `pi`, a setting; none for any other prop or type. One of
++    /// a list that computes its points can't be dragged
++    /// (intersection.not-draggable, #5459).
++    pub(crate) fn point_row_default(self, list: ComponentType, pi: usize) -> Option<f64> {
+         let name = self.prop_defs()[pi].name;
++        if name == "draggable" && self.is_point_row() && list.computes_points() {
++            return Some(0.0);
++        }
+         let of = POINT_ROW_SETTINGS.iter().find(|(n, _)| *n == name);
+         of.filter(|_| self.is_point_row())?.1
+     }
+@@ -2400,6 +2405,22 @@ impl ComponentType {
+         }
+     }
+ 
++    /// Whether its list is of points it computes from others, which no
++    /// reader moves (an `<intersection>`'s).
++    fn computes_points(self) -> bool {
++        self.list().is_some_and(|list| {
++            !list.interactive
++                && matches!(
++                    list.points,
++                    ListPoints::Given {
++                        attribute: None,
++                        entry: EntryKind::Point,
++                        ..
++                    }
++                )
++        })
++    }
++
+     /// Whether the entries of a list of this type are an operator's
+     /// results over its operands (a `<cumulativeSum>`'s), each fixed as the
+     /// current core makes them.
+diff --git a/packages/cells-core/crates/cells-core/tests/an_intersections_point_is_not_dragged.rs b/packages/cells-core/crates/cells-core/tests/an_intersections_point_is_not_dragged.rs
+new file mode 100644
+--- /dev/null
++++ b/packages/cells-core/crates/cells-core/tests/an_intersections_point_is_not_dragged.rs
+@@ -0,0 +1,61 @@
++//! A point of an intersection is where its objects meet: it is drawn as
++//! one a reader can't drag, by its index, whole or extended
++//! (intersection.not-draggable, #5459). A list of points an author writes
++//! keeps its own.
++
++use std::collections::HashMap;
++
++use cells_core::api::Element;
++use cells_core::testing::test_utils::load;
++use cells_core::view::{DisplayFlags, View};
++use serde_json::Value;
++
++/// Whether each point drawn at (1,1) can be dragged.
++fn movable(src: &str) -> Vec<bool> {
++    let doc = load(src).unwrap();
++    let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
++    let tree = view.tree(&doc);
++    (tree.elements.values())
++        .filter_map(|e| match e {
++            Element::Component {
++                component_type,
++                properties,
++                ..
++            } if component_type == "point" && properties.contains_key("x") => {
++                Some(properties.get("movable") != Some(&Value::Bool(false)))
++            }
++            _ => None,
++        })
++        .collect()
++}
++
++const MEET: &str = r#"<graph><line name="l" through="(0,0) (1,1)"/><line name="m" through="(0,2) (2,0)"/><intersection name="i">$l $m</intersection></graph>"#;
++
++#[test]
++fn drawn_by_its_index_whole_or_extended() {
++    assert_eq!(movable(MEET), [false]);
++    for more in [
++        "$i",
++        "$i[1]",
++        r#"<point extend="$i[1]"/>"#,
++        r#"<intersection extend="$i"/>"#,
++    ] {
++        assert_eq!(
++            movable(&format!("{MEET}<graph>{more}</graph>")),
++            [false; 2],
++            "{more}"
++        );
++    }
++}
++
++#[test]
++fn a_point_an_author_writes_or_a_list_holds_is_still_dragged() {
++    for written in [
++        "<point>(1,1)</point>",
++        r#"<list type="point" name="k">(1,1)</list>"#,
++        r#"<point name="A">(1,1)</point><graph><point extend="$A"/></graph>"#,
++    ] {
++        let drawn = movable(&format!("<graph>{written}</graph>"));
++        assert!(!drawn.is_empty() && drawn.iter().all(|&m| m), "{written}");
++    }
++}

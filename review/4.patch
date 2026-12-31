@@ -1,0 +1,186 @@
+diff --git a/docs/tags/function.md b/docs/tags/function.md
+--- a/docs/tags/function.md
++++ b/docs/tags/function.md
+@@ -1901,12 +1901,6 @@ expectedFailures:
+         fails:
+             - 'after the load: no warning at "<function name=\"f\" maxima=\"(2,3)\">x^2</function>"'
+             - 'after the load: no warning at "<function name=\"g\" through=\"(0,0) (1,1)\">x^2</function>"'
+-    cells:
+-        ref: "#5870"
+-        reason: "no diagnostic"
+-        fails:
+-            - 'after the load: no warning at "<function name=\"f\" maxima=\"(2,3)\">x^2</function>"'
+-            - 'after the load: no warning at "<function name=\"g\" through=\"(0,0) (1,1)\">x^2</function>"'
+ ```
+ 
+ ### function.interpolated-points: `minima`, `maxima` and `extrema` say where it turns, and may leave a coordinate out
+diff --git a/packages/cells-core/crates/cells-core/src/compile/stages/plan/ctx.rs b/packages/cells-core/crates/cells-core/src/compile/stages/plan/ctx.rs
+--- a/packages/cells-core/crates/cells-core/src/compile/stages/plan/ctx.rs
++++ b/packages/cells-core/crates/cells-core/src/compile/stages/plan/ctx.rs
+@@ -4225,7 +4225,12 @@ impl<'a> PlanCtx<'_, 'a> {
+     /// container's value props read as its content (a `<cell>`'s `text`,
+     /// `math`). None written for a clone.
+     pub(crate) fn content_nodes(&self) -> Vec<NodeId> {
+-        let node = self.node();
++        self.content_nodes_of(self.node())
++    }
++
++    /// [`Self::content_nodes`] of the element written at `node`, a member
++    /// the element plans.
++    pub(crate) fn content_nodes_of(&self, node: NodeId) -> Vec<NodeId> {
+         if node == NodeId::NONE {
+             return Vec::new();
+         }
+diff --git a/packages/cells-core/crates/cells-core/src/components/geometry/curve.rs b/packages/cells-core/crates/cells-core/src/components/geometry/curve.rs
+--- a/packages/cells-core/crates/cells-core/src/components/geometry/curve.rs
++++ b/packages/cells-core/crates/cells-core/src/components/geometry/curve.rs
+@@ -644,6 +644,8 @@ fn coordinates(
+             ]
+             .map(|w| wiring.hidden_wire(w));
+             function::diagnose_one_x(ctx, Some(member.node), &f)?;
++            let content = ctx.content_nodes_of(member.node);
++            function::warn_formula_ignored(ctx, Some(member.node), &f, &content);
+             let spline = function::plan_spline(ctx, wiring, &f, given)?;
+             written.push((
+                 member.node,
+diff --git a/packages/cells-core/crates/cells-core/src/components/values/curve.rs b/packages/cells-core/crates/cells-core/src/components/values/curve.rs
+--- a/packages/cells-core/crates/cells-core/src/components/values/curve.rs
++++ b/packages/cells-core/crates/cells-core/src/components/values/curve.rs
+@@ -1689,6 +1689,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
+     // Given by points it passes through, maxima, minima or extrema: a
+     // spline (ADR 0061).
+     if is_function && is_interpolated(&attrs) {
++        warn_formula_ignored(ctx, None, &attrs, &ctx.content_nodes());
+         let wiring = ElemWiring::with_list(component_type, 1);
+         return plan_interpolated(ctx, wiring, attrs, xscale, yscale);
+     }
+@@ -2678,6 +2679,31 @@ pub(crate) fn is_interpolated(attrs: &Attrs) -> bool {
+         || attrs.extrema.is_some()
+ }
+ 
++/// A warning at a `<function>` given by points that writes a formula too,
++/// which the points take the place of (function.interpolated,
++/// DIAGNOSTICS-2.1, #5870): at `member` where a curve plans it, else at the
++/// element. `content` is what the element itself writes: a formula it
++/// shares with what it extends is that one's to tell of.
++pub(crate) fn warn_formula_ignored(
++    ctx: &mut PlanCtx<'_, '_>,
++    member: Option<crate::dast::NodeId>,
++    attrs: &Attrs,
++    content: &[crate::dast::NodeId],
++) {
++    let formula = attrs.children.as_deref().unwrap_or_default();
++    if !content.iter().any(|n| formula.contains(n)) {
++        return;
++    }
++    let code = "cells-function-formula-ignored";
++    let message = "The formula of this `<function>` is ignored: `through`, `minima`, `maxima` or `extrema` give its values. Remove the formula or those attributes.";
++    match member {
++        Some(node) => ctx.warn_at_attribute_of(node, None, code, message, &[]),
++        None => {
++            ctx.warn(code, message);
++        }
++    };
++}
++
+ /// The ports of an interpolated function's spline: its pieces as one
+ /// value, which an evaluation reads, its knots, its coefficients, and each
+ /// piece's cells.
+diff --git a/packages/cells-core/crates/cells-core/tests/a_formula_beside_points_is_warned_at.rs b/packages/cells-core/crates/cells-core/tests/a_formula_beside_points_is_warned_at.rs
+new file mode 100644
+--- /dev/null
++++ b/packages/cells-core/crates/cells-core/tests/a_formula_beside_points_is_warned_at.rs
+@@ -0,0 +1,50 @@
++//! function.interpolated (#5870): a formula a `<function>` writes beside the
++//! points it is given by is ignored, with a warning, wherever the function
++//! is planned.
++
++use cells_core::testing::test_utils::load;
++
++fn warnings(source: &str) -> usize {
++    (load(source).unwrap().diagnostics().iter())
++        .filter(|d| d.code == "cells-function-formula-ignored")
++        .count()
++}
++
++#[test]
++fn each_way_of_giving_points_warns_and_no_points_or_no_formula_does_not() {
++    for attr in [
++        r#"through="(0,0)""#,
++        r#"minima="(1,2)""#,
++        r#"maxima="(1,2)""#,
++        r#"extrema="(1,2)""#,
++    ] {
++        assert_eq!(warnings(&format!("<function {attr}>x^2</function>")), 1);
++        assert_eq!(warnings(&format!("<function {attr}> </function>")), 0);
++        assert_eq!(
++            warnings(&format!("<function {attr}><label>f</label></function>")),
++            0
++        );
++    }
++    assert_eq!(warnings("<function>x^2</function>"), 0);
++}
++
++#[test]
++fn a_formula_from_a_reference_and_one_on_a_curves_function_are_warned_at() {
++    assert_eq!(
++        warnings(r#"<function name="f">x</function><function maxima="(1,2)">$f</function>"#),
++        1
++    );
++    assert_eq!(
++        warnings(
++            r#"<graph><curve><function maxima="(1,2)">x</function><function>x</function></curve></graph>"#
++        ),
++        1
++    );
++    // What an extend or a copy shares is told of once, where it is written.
++    assert_eq!(
++        warnings(
++            r#"<function name="f" maxima="(1,2)">x</function><function extend="$f"/><graph>$f</graph>"#
++        ),
++        1
++    );
++}
+diff --git a/packages/i18n/locales/en/diagnostics.ftl b/packages/i18n/locales/en/diagnostics.ftl
+--- a/packages/i18n/locales/en/diagnostics.ftl
++++ b/packages/i18n/locales/en/diagnostics.ftl
+@@ -3947,6 +3947,9 @@ select-from-sequence-coprime-ignored-for-one =
+ circle-through-points-in-a-line =
+     No circle goes through three points that lie on one line.
+ 
++function-formula-ignored =
++    The formula of this `<function>` is ignored: `through`, `minima`, `maxima` or `extrema` give its values. Remove the formula or those attributes.
++
+ line-through-one-point-twice =
+     The two points this `<line>` goes through are the same point, so they do not make a line.
+ 
+diff --git a/packages/i18n/src/diagnostics.ts b/packages/i18n/src/diagnostics.ts
+--- a/packages/i18n/src/diagnostics.ts
++++ b/packages/i18n/src/diagnostics.ts
+@@ -551,6 +551,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
+     "cells-legend-label-unpaired": "legend-label-not-drawn",
+     "cells-limit-reached": "cells-limit-reached",
+     "cells-line-one-point": "line-through-one-point-twice",
++    "cells-function-formula-ignored": "function-formula-ignored",
+     "cells-list-may-be-one": "list-compared-may-be-one",
+     "cells-list-never-equal": "list-compared-never-equal",
+     "cells-list-of-lists": "list-of-lists-unsupported",
+diff --git a/packages/i18n/src/generated/messageKeys.ts b/packages/i18n/src/generated/messageKeys.ts
+--- a/packages/i18n/src/generated/messageKeys.ts
++++ b/packages/i18n/src/generated/messageKeys.ts
+@@ -907,6 +907,7 @@ export type MessageKey =
+     | "collect-missing-from-or-component-type"
+     | "select-from-sequence-coprime-ignored-for-one"
+     | "circle-through-points-in-a-line"
++    | "function-formula-ignored"
+     | "line-through-one-point-twice"
+     | "parabola-through-points-above-one-another"
+     | "parabola-through-points-may-stand-above-one-another"
+@@ -2009,6 +2010,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
+     "collect-missing-from-or-component-type",
+     "select-from-sequence-coprime-ignored-for-one",
+     "circle-through-points-in-a-line",
++    "function-formula-ignored",
+     "line-through-one-point-twice",
+     "parabola-through-points-above-one-another",
+     "parabola-through-points-may-stand-above-one-another",

@@ -1,0 +1,160 @@
+diff --git a/docs/tags/bestFitLine.md b/docs/tags/bestFitLine.md
+--- a/docs/tags/bestFitLine.md
++++ b/docs/tags/bestFitLine.md
+@@ -349,14 +349,6 @@ steps:
+     - do: click
+       name: u
+       expect: { showsOf: [{ name: p, shows: "z = 2 s" }] }
+-expectedFailures:
+-    cells:
+-        ref: "#5465"
+-        reason: "a reference is an error at variables"
+-        fails:
+-            - "after the load: p shows"
+-            - 'unexpected error doenet-e0090 at "variables=\"$v z\""'
+-            - "after step 1 (click): p shows"
+ ```
+ 
+ ```yaml case
+@@ -374,11 +366,6 @@ expectedFailures:
+             - "after the load: p shows"
+             - 'after the load: no error at "variables=\"3 4\""'
+             - 'after the load: unexpected warning doenet-w0017 at "variables=\"3 4\""'
+-    cells:
+-        ref: "#5465"
+-        reason: "no diagnostic"
+-        fails:
+-            - 'after the load: no error at "variables=\"3 4\""'
+ ```
+ 
+ ## Drawing
+diff --git a/packages/cells-core/crates/cells-core/src/components/geometry/best_fit_line.rs b/packages/cells-core/crates/cells-core/src/components/geometry/best_fit_line.rs
+--- a/packages/cells-core/crates/cells-core/src/components/geometry/best_fit_line.rs
++++ b/packages/cells-core/crates/cells-core/src/components/geometry/best_fit_line.rs
+@@ -5,6 +5,7 @@
+ use crate::compile::api::*;
+ use crate::components::ComponentType;
+ use crate::components::define::*;
++use crate::components::values::curve;
+ use crate::diagnostics::{LIMIT, limit_args};
+ use crate::error::{Error, Result};
+ use crate::limits::{MAX_VEC_IN, byte};
+@@ -86,8 +87,9 @@ component! {
+     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
+     attributes {
+         data: LivePoints,
+-        // The names of its equation's variables, as a line's.
+-        variables: Text,
++        // Its equation's variables, each a symbol or a reference to a math
++        // holding one, as a function's.
++        variables: Entries,
+         // The current core takes a line's here and follows neither: its
+         // data place it. Taken, and said to do nothing.
+         parallelTo: Written,
+@@ -106,7 +108,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+     let at = Props::PORTS;
+     let mut wiring = ElemWiring::with_list(ComponentType::BestFitLine, 2);
+     let attrs = Attrs::of(ctx.record());
+-    let (x, y) = super::line::variables(attrs.variables.as_deref());
++    let variables = variables(ctx, attrs.variables)?;
+     for (name, written) in [
+         ("parallelTo", attrs.parallelTo),
+         ("perpendicularTo", attrs.perpendicularTo),
+@@ -209,7 +211,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+         VecOp::LinePointsFromCoeffs,
+         vec![at.coeffvar1, at.coeffvar2, at.coeff0],
+     );
+-    let (vx, vy) = (wiring.hidden(ctx.symbol(&x)), wiring.hidden(ctx.symbol(&y)));
++    let [vx, vy] = variables.map(|v| wiring.hidden_wire(v));
+     // `y = m x + k` in its variables, as the current core writes the fit; blank with no
+     // fit.
+     let equation = Wire::computed(
+@@ -236,6 +238,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+     Ok(wiring)
+ }
+ 
++/// Its equation's two variables, the horizontal one first: those of
++/// `variables`, a missing one the usual name. With an entry that is no symbol,
++/// an error at the attribute, all of it is read as not written
++/// (bestFitLine.variables, DIAGNOSTICS-2.8, #5465).
++fn variables(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<[Wire; 2]> {
++    let mut written = curve::variables_of(ctx, "variables", pieces)?;
++    let empty = |text: &str| text.trim().is_empty();
++    if written.is_empty()
++        && ctx
++            .written_attr_text("variables")
++            .is_some_and(|t| empty(&t))
++    {
++        ctx.error_not_boxing(&Error::BadVariable {
++            attr: "variables".to_string(),
++            text: String::new(),
++        });
++    }
++    if written.iter().any(Option::is_none) {
++        written.clear();
++    }
++    let [x, y] = <[_; 2]>::try_from(curve::n_variables(ctx, written, 2))
++        .unwrap_or_else(|_| unreachable!("two variables were asked for"));
++    Ok([x.wire, y.wire])
++}
++
+ /// The points of `data` as one list of math, a collect among it whose
+ /// count a build decides (points an action adds), as `counted` tells,
+ /// giving every point of the list its value is, however many.
+diff --git a/packages/cells-core/crates/cells-core/tests/a_fits_variables_by_reference.rs b/packages/cells-core/crates/cells-core/tests/a_fits_variables_by_reference.rs
+new file mode 100644
+--- /dev/null
++++ b/packages/cells-core/crates/cells-core/tests/a_fits_variables_by_reference.rs
+@@ -0,0 +1,52 @@
++//! A best-fit line's `variables` are symbols, each written or a reference
++//! to a math holding one; any other is an error at `variables`, read as not
++//! written (bestFitLine.variables, #5465).
++
++use cells_core::testing::test_utils::load;
++
++/// What `variables` gives, `v` being `source`: the equation and the
++/// variables, and how many errors name a variable.
++fn fit(source: &str, variables: &str) -> (String, usize) {
++    let doc = load(&format!(
++        r#"{source}<graph><bestFitLine name="l" data="(1,2) (3,6)" variables="{variables}"/></graph><p name="p">$l.equation | $l.variables</p>"#
++    ))
++    .unwrap();
++    let errors = doc.diagnostics();
++    let errors = errors.iter().filter(|d| d.code == "doenet-w0017");
++    (
++        doc.rendered_text(doc.resolve_path("p").unwrap()),
++        errors.count(),
++    )
++}
++
++#[test]
++fn a_reference_to_a_math_a_text_an_input_or_a_list_names_them() {
++    for source in [
++        r#"<math name="v">t</math>"#,
++        r#"<text name="v">t</text>"#,
++        r#"<mathInput name="v" prefill="t"/>"#,
++    ] {
++        assert_eq!(fit(source, "$v z"), ("z = 2 t | t, z".into(), 0));
++    }
++    let list = r#"<list type="math" name="v">t z</list>"#;
++    assert_eq!(fit(list, "$v"), ("z = 2 t | t, z".into(), 0));
++    let other = r#"<graph><bestFitLine name="k" data="(1,2)" variables="a b"/></graph>"#;
++    assert_eq!(fit(other, "$k.variables"), ("b = 2 a | a, b".into(), 0));
++}
++
++#[test]
++fn a_missing_one_has_the_usual_name_and_a_third_is_unused() {
++    assert_eq!(fit("", "t"), ("y = 2 t | t, y".into(), 0));
++    assert_eq!(fit("", "s, t, u"), ("t = 2 s | s, t".into(), 0));
++}
++
++#[test]
++fn what_is_no_symbol_is_one_error_and_none_is_read() {
++    for variables in ["3 4", "3 z", "(t,z)", ""] {
++        assert_eq!(
++            fit("", variables),
++            ("y = 2 x | x, y".into(), 1),
++            "{variables}"
++        );
++    }
++}

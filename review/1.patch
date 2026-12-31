@@ -1,0 +1,265 @@
+diff --git a/docs/tags/cobwebPolyline.md b/docs/tags/cobwebPolyline.md
+--- a/docs/tags/cobwebPolyline.md
++++ b/docs/tags/cobwebPolyline.md
+@@ -195,11 +195,6 @@ expectedFailures:
+         reason: "the document stops loading"
+         fails:
+             - "does not load: Error: Invalid array length"
+-    cells:
+-        ref: "#5534"
+-        reason: "the number of vertices is not rounded"
+-        fails:
+-            - "after the load: renders a: vertices"
+ ```
+ 
+ ```yaml case
+@@ -220,12 +215,6 @@ expectedFailures:
+         fails:
+             - "after the load: renders a: vertices"
+             - 'after the load: no error at "numPoints=\"-1\""'
+-    cells:
+-        ref: "#5534"
+-        reason: "it has no vertices, and no error"
+-        fails:
+-            - "after the load: renders a: vertices"
+-            - 'after the load: no error at "numPoints=\"-1\""'
+ ```
+ 
+ ```yaml case
+@@ -246,13 +235,6 @@ expectedFailures:
+         reason: "no error"
+         fails:
+             - 'after the load: no error at "numPoints=\"x\""'
+-    cells:
+-        ref: "#5534"
+-        reason: "it has no vertices, a number of NaN, and no error"
+-        fails:
+-            - "after the load: renders a: vertices"
+-            - "after the load: $a.numPoints is"
+-            - 'after the load: no error at "numPoints=\"x\""'
+ ```
+ 
+ ```yaml case
+@@ -273,12 +255,6 @@ expectedFailures:
+         reason: "no info at load where a reader could cause it"
+         fails:
+             - 'no info at "numPoints=\"$n\""'
+-    cells:
+-        ref: "#5589"
+-        reason: "a blank count gives 17 blank vertices more"
+-        fails:
+-            - "after the load: p shows"
+-            - "after step 2 (typeMath): p shows"
+ ```
+ 
+ ```yaml case
+diff --git a/packages/cells-core/crates/cells-core/src/components/geometry/cobweb_polyline.rs b/packages/cells-core/crates/cells-core/src/components/geometry/cobweb_polyline.rs
+--- a/packages/cells-core/crates/cells-core/src/components/geometry/cobweb_polyline.rs
++++ b/packages/cells-core/crates/cells-core/src/components/geometry/cobweb_polyline.rs
+@@ -151,6 +151,17 @@ const INVALID_POINT: (&str, &str) = (
+     "The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.",
+ );
+ 
++/// How many vertices a `numPoints` of `v` asks for: it rounded, and one,
++/// as with none written, where it is below 0 or no number
++/// (`cobwebPolyline.vertices`).
++fn vertex_count(v: f64) -> f64 {
++    if v.is_finite() && v >= 0.0 {
++        v.round()
++    } else {
++        1.0
++    }
++}
++
+ /// A point attribute's coordinates, undefined with a warning when it is
+ /// no point; None when not given.
+ fn point_attr(ctx: &mut PlanCtx<'_, '_>, p: Option<PointAttr>) -> Result<Option<GivenPoint>> {
+@@ -271,7 +282,7 @@ fn info_from_input(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
+             "numPoints",
+             attrs.numPoints.as_ref(),
+             Meanwhile::Unwritten,
+-            "`numPoints` is read from what a reader enters: while that is no number, it is read as not written, one vertex",
++            "`numPoints` is read from what a reader enters: while that is no number or is below 0, it is read as not written, one vertex",
+         ),
+         (
+             "attractThreshold",
+@@ -281,9 +292,14 @@ fn info_from_input(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
+         ),
+     ];
+     for (name, source, meanwhile, message) in numbers {
++        // A negative `attractThreshold` has its own info.
++        let least = match name {
++            "numPoints" => 0.0,
++            _ => f64::NEG_INFINITY,
++        };
+         if let Some(source) = source
+             && ctx
+-                .input_may_leave_invalid(source, f64::is_finite)
++                .input_may_leave_invalid(source, |v| v.is_finite() && v >= least)
+                 .is_some()
+         {
+             ctx.info_at_attribute(
+@@ -304,8 +320,17 @@ fn info_from_input(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
+ /// Plans the vertices, each from the one before (see the module's
+ /// documentation), and the grades the current core gives them.
+ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+-    let attrs = Attrs::of(ctx.record());
++    let mut attrs = Attrs::of(ctx.record());
+     info_from_input(ctx, &attrs);
++    // One the DoenetML fixes below 0, or that is no number, is an error at
++    // it (DIAGNOSTICS-2.8, #5534). A written one is replaced by the count
++    // it asks for; one a value gives is held to a count as the run goes.
++    super::refuse_untaken(ctx, "numPoints", super::Takes::NotNegative);
++    if let Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) = attrs.numPoints
++        && vertex_count(v) != v
++    {
++        attrs.numPoints = Some(Source::constant(vertex_count(v)));
++    }
+     // Its cap: a literal `numPoints`'s, else the most it holds.
+     // Whether its count is a cell, not a number written.
+     let live_count = !matches!(
+@@ -313,8 +338,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+         None | Some(Source::Leaf(Leaf::Given(..) | Leaf::Const(_)))
+     );
+     let cap = match &attrs.numPoints {
+-        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {
+-            let n = v.round().max(1.0) as usize;
++        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
++            let n = v.max(1.0) as usize;
+             if n > MAX_VERTICES {
+                 super::past_most(ctx, MAX_VERTICES);
+             }
+@@ -347,12 +372,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+         Wire::attr(attr::numPoints, attrs.numPoints.clone()).unwrap_or_else(|| Wire::constant(1.0)),
+     );
+     let given_n = if live_count {
++        // Rounded (ATTRIBUTES-1.1), and one where it is below 0 or has no
++        // value, as a blank one of an empty input (#5589).
++        let finite = wiring.hidden(Source::computed_k(OpSpec::FiniteTo, given_n, 1.0));
++        let counted = wiring.hidden(Source::computed_k(OpSpec::NonNegTo, finite, 1.0));
++        let given_n = wiring.hidden(Source::computed(OpSpec::Round, vec![counted]));
+         super::count_read(ctx, &mut wiring, given_n, LIVE_VERTICES, MAX_VERTICES)
+     } else {
+         given_n
+     };
+-    let at_least = wiring.hidden(Source::computed_k(OpSpec::Max, given_n, 0.0));
+-    let live = wiring.hidden(Source::computed_k(OpSpec::Min, at_least, cap as f64));
++    let live = wiring.hidden(Source::computed_k(OpSpec::Min, given_n, cap as f64));
+     // A negative threshold is read as not written, and one asked for
+     // refused (INTERACTION-2.5, #5605).
+     super::threshold_checks(
+diff --git a/packages/cells-core/crates/cells-core/src/components/geometry/mod.rs b/packages/cells-core/crates/cells-core/src/components/geometry/mod.rs
+--- a/packages/cells-core/crates/cells-core/src/components/geometry/mod.rs
++++ b/packages/cells-core/crates/cells-core/src/components/geometry/mod.rs
+@@ -335,8 +335,8 @@ fn read_back_threshold(
+     Source::computed_k(OpSpec::NonNegTo, p, default).into()
+ }
+ 
+-/// What a setting of a drawing takes (#5234): a finite number, or one
+-/// other than 0 (a spacing, `dx`).
++/// What a setting of a drawing takes (#5234): a finite number, one other
++/// than 0 (a spacing, `dx`), or one not below 0 (a count, `numPoints`).
+ #[derive(Clone, Copy, PartialEq, Eq)]
+ pub(crate) enum Takes {
+     /// A finite number.
+@@ -345,6 +345,8 @@ pub(crate) enum Takes {
+     Extended,
+     /// A number other than 0.
+     NonZero,
++    /// A finite number, 0 or more.
++    NotNegative,
+ }
+ 
+ impl Takes {
+@@ -354,6 +356,7 @@ impl Takes {
+             Takes::Number => v.is_finite(),
+             Takes::Extended => !v.is_nan(),
+             Takes::NonZero => v.is_finite() && v != 0.0,
++            Takes::NotNegative => v.is_finite() && v >= 0.0,
+         }
+     }
+ }
+@@ -374,6 +377,7 @@ pub(crate) fn refuse_untaken(ctx: &mut PlanCtx<'_, '_>, name: &str, takes: Takes
+         let (wants, wanted) = match takes {
+             Takes::Number | Takes::Extended => ("a number", "number"),
+             Takes::NonZero => ("a number other than 0", "nonZero"),
++            Takes::NotNegative => ("a number 0 or more", "notNegative"),
+         };
+         let message = format!(
+             "`{name}` can't be `{}`, so it is ignored. It takes {wants}.",
+@@ -419,6 +423,10 @@ pub(crate) fn setting(
+     let x = match takes {
+         Takes::Number | Takes::Extended => x,
+         Takes::NonZero => wiring.hidden(Source::computed_k(OpSpec::ZeroTo, x, default)),
++        Takes::NotNegative => {
++            let finite = wiring.hidden(Source::computed_k(OpSpec::FiniteTo, x, default));
++            wiring.hidden(Source::computed_k(OpSpec::NonNegTo, finite, default))
++        }
+     };
+     Source::computed_k(OpSpec::FiniteTo, x, default).into()
+ }
+diff --git a/packages/cells-core/crates/cells-core/src/components/snapshots/cobweb_polyline.cost b/packages/cells-core/crates/cells-core/src/components/snapshots/cobweb_polyline.cost
+--- a/packages/cells-core/crates/cells-core/src/components/snapshots/cobweb_polyline.cost
++++ b/packages/cells-core/crates/cells-core/src/components/snapshots/cobweb_polyline.cost
+@@ -1,13 +1,13 @@
+-a logistic cobweb, vertices placed, attracted and graded: cells 613 · essential 41 · constant 117 · instrs 236 · components 24
+-a bad initial point, locked to the solution: cells 418 · essential 11 · constant 150 · instrs 57 · components 23
+-locked while an input says so: cells 961 · essential 56 · constant 136 · instrs 351 · components 29
+-more points than a cobweb holds: cells 1182 · essential 6 · constant 723 · instrs 253 · components 104
+-a cobweb of many points: cells 1639 · essential 15 · constant 806 · instrs 419 · components 126
+-a count from an input past what a cobweb holds: cells 503 · essential 13 · constant 123 · instrs 167 · components 25
+-a count from an input past what a cobweb holds at the load: cells 1543 · essential 13 · constant 523 · instrs 807 · components 105
+-the center of a cobweb of many points: cells 1185 · essential 6 · constant 722 · instrs 257 · components 105
+-a vertex with no numeric value is never marked correct: cells 273 · essential 10 · constant 47 · instrs 14 · components 7
+-without an initial point, the first vertex is its own: cells 274 · essential 10 · constant 44 · instrs 18 · components 7
+-a repeat over its iterate values counts their live length: cells 281 · essential 10 · constant 49 · instrs 20 · components 14
+-the variable the iterates are named by: cells 451 · essential 8 · constant 39 · instrs 5 · components 7
+-a vertex not graded leaves an answer just submitted: cells 663 · essential 57 · constant 122 · instrs 266 · components 32
++a logistic cobweb, vertices placed, attracted and graded: cells 615 · essential 41 · constant 117 · instrs 238 · components 24
++a bad initial point, locked to the solution: cells 417 · essential 11 · constant 149 · instrs 57 · components 23
++locked while an input says so: cells 962 · essential 56 · constant 135 · instrs 353 · components 29
++more points than a cobweb holds: cells 1181 · essential 6 · constant 722 · instrs 253 · components 104
++a cobweb of many points: cells 1640 · essential 15 · constant 805 · instrs 421 · components 126
++a count from an input past what a cobweb holds: cells 505 · essential 13 · constant 123 · instrs 169 · components 25
++a count from an input past what a cobweb holds at the load: cells 1545 · essential 13 · constant 523 · instrs 809 · components 105
++the center of a cobweb of many points: cells 1184 · essential 6 · constant 721 · instrs 257 · components 105
++a vertex with no numeric value is never marked correct: cells 272 · essential 10 · constant 46 · instrs 14 · components 7
++without an initial point, the first vertex is its own: cells 273 · essential 10 · constant 43 · instrs 18 · components 7
++a repeat over its iterate values counts their live length: cells 280 · essential 10 · constant 48 · instrs 20 · components 14
++the variable the iterates are named by: cells 449 · essential 8 · constant 37 · instrs 5 · components 7
++a vertex not graded leaves an answer just submitted: cells 665 · essential 57 · constant 122 · instrs 268 · components 32
+diff --git a/packages/cells-core/crates/cells-core/tests/cobweb_polyline.rs b/packages/cells-core/crates/cells-core/tests/cobweb_polyline.rs
+--- a/packages/cells-core/crates/cells-core/tests/cobweb_polyline.rs
++++ b/packages/cells-core/crates/cells-core/tests/cobweb_polyline.rs
+@@ -256,3 +256,31 @@ fn a_fixed_location_leaves_the_count_and_the_threshold_to_change() {
+     assert!(!set(&mut doc, "b", "x1", 2.0).dropped.is_empty());
+     assert_eq!(v(&doc, "b", "x1"), 1.0);
+ }
++
++/// A `numPoints` a value gives is rounded, and one vertex while it is below
++/// 0 or no number, as with none written (`cobwebPolyline.vertices`, #5534,
++/// #5589); one a reference fixes below 0 is a warning at it.
++#[test]
++fn a_numpoints_a_value_gives_is_held_to_a_count() {
++    let mut doc = load_unpruned(
++        r#"<function name="f">x/2</function><number name="k">-2</number>
++           <mathInput name="n" prefill="2.6"/>
++           <graph><cobwebPolyline name="c" function="$f" numPoints="$n" initialPoint="(4,0)"/>
++           <cobwebPolyline name="d" function="$f" numPoints="$k"/></graph>"#,
++    )
++    .unwrap();
++    assert_eq!(v(&doc, "c", "numPoints"), 3.0);
++    assert_eq!(v(&doc, "d", "numPoints"), 1.0);
++    for (typed, count) in [("-1", 1.0), ("0", 0.0), ("x", 1.0), ("", 1.0), ("2.4", 2.0)] {
++        type_into(&mut doc, "n", typed);
++        assert_eq!(v(&doc, "c", "numPoints"), count, "{typed:?}");
++    }
++    assert!(
++        doc.diagnostics()
++            .iter()
++            .any(|d| d.code == "cells-bad-attribute-value"
++                && d.attribute.as_deref() == Some("numPoints")),
++        "{:?}",
++        doc.diagnostics()
++    );
++}

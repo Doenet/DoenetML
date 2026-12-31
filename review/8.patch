@@ -1,0 +1,416 @@
+diff --git a/docs/tags/matching.md b/docs/tags/matching.md
+--- a/docs/tags/matching.md
++++ b/docs/tags/matching.md
+@@ -314,12 +314,6 @@ expectedFailures:
+         reason: "no info at load"
+         fails:
+             - 'after the load: no info at "<matching name=\"n\"><label>y</label><premise hide=\"$b\">a</premise><response>1</response></matching>"'
+-    cells:
+-        ref: "#5869"
+-        reason: "no diagnostic"
+-        fails:
+-            - 'after the load: no warning at "<matching name=\"m\"><label>x</label><premise hide>a</premise><response>1</response></matching>"'
+-            - 'after the load: no info at "<matching name=\"n\"><label>y</label><premise hide=\"$b\">a</premise><response>1</response></matching>"'
+ ```
+ 
+ ## References to it
+diff --git a/packages/cells-core/crates/cells-core/src/compile/api.rs b/packages/cells-core/crates/cells-core/src/compile/api.rs
+--- a/packages/cells-core/crates/cells-core/src/compile/api.rs
++++ b/packages/cells-core/crates/cells-core/src/compile/api.rs
+@@ -14,8 +14,8 @@ pub(crate) use super::ir::{RefId, RefProp};
+ pub(crate) use super::read::ValueKind;
+ pub(crate) use super::stages::plan::math_latex;
+ pub(crate) use super::stages::plan::{
+-    ColumnSetting, Follow, Inner, ItemCtx, LayoutSetting, Numbers, PlanCtx, Planner, Reached,
+-    Setting, ShownBy, Written,
++    ColumnSetting, Follow, Hiding, Inner, ItemCtx, LayoutSetting, Numbers, PlanCtx, Planner,
++    Reached, Setting, ShownBy, Written,
+ };
+ pub(crate) use super::stages::plan::{ListEntry, LiveCount, WrittenText};
+ pub(crate) use super::stages::plan::{constant_math, is_setting_word, text_not_a_word};
+diff --git a/packages/cells-core/crates/cells-core/src/compile/read/refs.rs b/packages/cells-core/crates/cells-core/src/compile/read/refs.rs
+--- a/packages/cells-core/crates/cells-core/src/compile/read/refs.rs
++++ b/packages/cells-core/crates/cells-core/src/compile/read/refs.rs
+@@ -3984,6 +3984,58 @@ impl<'a> SourceReader<'a> {
+         })
+     }
+ 
++    /// Whether a reader can change what is written at `nodes`, in the scope
++    /// of element `scope` of template `t`: it reads an input
++    /// ([`Self::reads_an_input`]), or a value an `<updateValue>` writes
++    /// ([`Self::action_writes`]), by any chain of references
++    /// (DIAGNOSTICS-2.9). Follows a bounded number of them, and says no past
++    /// them.
++    pub(in crate::compile) fn a_reader_changes(
++        &self,
++        t: TemplateId,
++        scope: ElemId,
++        nodes: &[NodeId],
++    ) -> bool {
++        if self.reads_an_input(t, scope, nodes) {
++            return true;
++        }
++        let d = self.dast;
++        let mut seen: Vec<(TemplateId, ElemId)> = Vec::new();
++        let mut todo: Vec<(TemplateId, ElemId, NodeId)> =
++            nodes.iter().map(|&n| (t, scope, n)).collect();
++        while let Some((t, scope, n)) = todo.pop() {
++            match d.kind(n) {
++                NodeKind::Element => {
++                    todo.extend(d.children(n).iter().map(|&c| (t, scope, c)));
++                    for a in d.attrs(n) {
++                        todo.extend(d.attr_children(a).iter().map(|&c| (t, scope, c)));
++                    }
++                }
++                NodeKind::Macro => {
++                    let Ok(Some((hops, e))) =
++                        self.lookup_in_doc(t, scope, d.macro_path(n)[0], 0, n)
++                    else {
++                        continue;
++                    };
++                    let at = (self.template_up(t, hops), e);
++                    if seen.contains(&at) || seen.len() >= 64 {
++                        continue;
++                    }
++                    if self.action_writes(at.0, e) {
++                        return true;
++                    }
++                    seen.push(at);
++                    let el = self.elem(at.0, e);
++                    if el.node != NodeId::NONE {
++                        todo.push((at.0, el.name_scope, el.node));
++                    }
++                }
++                _ => {}
++            }
++        }
++        false
++    }
++
+     /// Whether element `x` of template `t` is an input of a list a reader
+     /// enters (`<mathInput list>`).
+     pub(in crate::compile) fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
+diff --git a/packages/cells-core/crates/cells-core/src/compile/stages/plan/ctx.rs b/packages/cells-core/crates/cells-core/src/compile/stages/plan/ctx.rs
+--- a/packages/cells-core/crates/cells-core/src/compile/stages/plan/ctx.rs
++++ b/packages/cells-core/crates/cells-core/src/compile/stages/plan/ctx.rs
+@@ -2397,6 +2397,50 @@ impl<'a> PlanCtx<'_, 'a> {
+         self.hide_known(rt, r).filter(|&on| row.cloned || !on)
+     }
+ 
++    /// Whether the element's child `child` is hidden by its own `hide`, as
++    /// far as the DoenetML shows: one an extend or a copy makes by its
++    /// original's where it writes none.
++    pub(crate) fn child_hiding(&self, child: &Inner) -> Hiding {
++        let rd = &self.p.rd;
++        let d = rd.dast;
++        let (mut t, mut k) = (self.t, child.0);
++        for _ in 0..32 {
++            let row = match k == child.0 && t == self.t {
++                true => rd.owned_row(t, self.e, k),
++                false => rd.referent_row(t, k),
++            };
++            let node = row.attr_node(d, "hide");
++            if node != NodeId::NONE
++                && let Some(a) = d.attr_peek(node, "hide")
++            {
++                let nodes = d.attr_children(a);
++                // Text it holds for good, true or false (`$t` of a
++                // `<boolean>` nothing changes).
++                let word = rd.fixed_text(t, row.name_scope, nodes);
++                return match word.map(|w| w.trim().to_ascii_lowercase()).as_deref() {
++                    Some("" | "true") => Hiding::Hidden,
++                    Some("false") => Hiding::Shown,
++                    _ if rd.a_reader_changes(t, row.name_scope, nodes) => {
++                        let written = |&n: &NodeId| match d.kind(n) {
++                            NodeKind::Macro => format!("${}", d.macro_written(n)),
++                            _ => d.str(n).to_string(),
++                        };
++                        Hiding::Varies(nodes.iter().map(written).collect())
++                    }
++                    _ => Hiding::Unknown,
++                };
++            }
++            let Some(p) = row.extend else {
++                return Hiding::Shown;
++            };
++            let Some(source) = rd.static_target(&self.p.ar, t, p) else {
++                return Hiding::Unknown;
++            };
++            (t, k) = source;
++        }
++        Hiding::Unknown
++    }
++
+     /// The flag `name` element `k` of the template writes, a literal
+     /// (`hide`, `hide="true"`, `hide="false"`): `Some(None)` when it
+     /// writes none; None when it is a reference, which only a build reads.
+@@ -11536,6 +11580,19 @@ impl<'a> PlanCtx<'_, 'a> {
+ #[derive(Debug, Clone, Copy)]
+ pub(crate) struct Inner(ElemId);
+ 
++/// Whether a child is hidden by its `hide` ([`PlanCtx::child_hiding`]).
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub(crate) enum Hiding {
++    /// It writes none, or one that is false for good.
++    Shown,
++    /// Hidden for good.
++    Hidden,
++    /// As a value a reader can change says, written so.
++    Varies(String),
++    /// As a value says that no reader changes.
++    Unknown,
++}
++
+ /// One thing written in an element ([`PlanCtx::content_written`]).
+ pub(crate) enum Written {
+     Elem(Reached),
+diff --git a/packages/cells-core/crates/cells-core/src/compile/stages/plan/mod.rs b/packages/cells-core/crates/cells-core/src/compile/stages/plan/mod.rs
+--- a/packages/cells-core/crates/cells-core/src/compile/stages/plan/mod.rs
++++ b/packages/cells-core/crates/cells-core/src/compile/stages/plan/mod.rs
+@@ -33,11 +33,11 @@ use crate::components::HOLD_PROPS;
+ pub(crate) use crate::compile::read::Numbers;
+ pub(in crate::compile) use answer::with_choices_by_reference;
+ pub(crate) use condition::constant_condition;
+-pub(crate) use ctx::Inner;
+ pub(crate) use ctx::PlanCtx;
+ pub(crate) use ctx::math_latex;
+ pub(crate) use ctx::reads_as_condition;
+ pub(crate) use ctx::{ColumnSetting, LayoutSetting};
++pub(crate) use ctx::{Hiding, Inner};
+ pub(crate) use ctx::{Reached, Written};
+ pub(crate) use display::constant_math;
+ pub(crate) use display::{is_setting_word, text_not_a_word};
+diff --git a/packages/cells-core/crates/cells-core/src/components/inputs/matching.rs b/packages/cells-core/crates/cells-core/src/components/inputs/matching.rs
+--- a/packages/cells-core/crates/cells-core/src/components/inputs/matching.rs
++++ b/packages/cells-core/crates/cells-core/src/components/inputs/matching.rs
+@@ -312,6 +312,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+     if m == 0 {
+         ctx.warn("doenet-w0228", "A `<matching>` has no `<response>`.");
+     }
++    say_premises_hidden(ctx, &premises, &reached);
+ 
+     // A `<match>`'s response: its first; any other is a distractor.
+     // One with more than one is a warning at that `<match>`
+@@ -646,6 +647,71 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+     Ok(wiring)
+ }
+ 
++/// Says where every premise is hidden, so there is nothing to match: a
++/// warning at the matching where that is so for good, and an info at load where a
++/// value a reader can change decides it (matching.diagnostics,
++/// DIAGNOSTICS-2.1, DIAGNOSTICS-2.9, #5869). Nothing where one always
++/// shows, two are never hidden together (`$b` and `not $b`), or how many
++/// premises there are isn't written (a repeat's).
++fn say_premises_hidden(ctx: &mut PlanCtx<'_, '_>, premises: &[Item], reached: &[Reached]) {
++    let holds_no_other = |ty| {
++        matches!(
++            ty,
++            ComponentType::Match | ComponentType::Label | ComponentType::ShortDescription
++        )
++    };
++    if premises.is_empty()
++        || reached
++            .iter()
++            .any(|r| r.ty.structure_kind().is_some() && !holds_no_other(r.ty))
++    {
++        return;
++    }
++    let mut varies: Vec<String> = Vec::new();
++    for premise in premises {
++        match ctx.child_hiding(&premise.inner) {
++            Hiding::Hidden => {}
++            Hiding::Varies(written) => varies.push(written),
++            Hiding::Shown | Hiding::Unknown => return,
++        }
++    }
++    if varies.is_empty() {
++        ctx.warn_with(
++            "doenet-w0241",
++            "Every `<premise>` in the `<matching>` is hidden, so the reader has nothing to match and can earn no credit.",
++            &[("component", "matching".to_string())],
++        );
++    } else if !varies.iter().any(|a| varies.iter().any(|b| denies(a, b))) {
++        ctx.info_at_attribute(
++            None,
++            "cells-matching-premises-may-hide",
++            "Values that can change can hide every `<premise>` in this `<matching>`: while they are all hidden, the reader has nothing to match and can earn no credit.",
++            &[],
++        );
++    }
++}
++
++/// Whether condition `a`, as written, is `b` denied (`not $b`, `!($b)`).
++fn denies(a: &str, b: &str) -> bool {
++    fn bare(text: &str) -> &str {
++        let text = text.trim();
++        match text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
++            Some(inner) if !inner.contains(['(', ')']) => inner.trim(),
++            _ => text,
++        }
++    }
++    let a = a.trim();
++    let denied = a.strip_prefix('!').or_else(|| {
++        let rest = a.strip_prefix("not")?;
++        rest.starts_with([' ', '(']).then_some(rest)
++    });
++    // `not $a or $b` denies `$a` alone.
++    denied.is_some_and(|d| {
++        let one = bare(d);
++        one == bare(b) && (one != d.trim() || !one.contains(char::is_whitespace))
++    })
++}
++
+ /// Whether a matching, a card sort or a pretzel takes no more
+ /// submissions (ADR 0122): none left, `out_of_attempts`, or, with
+ /// `disableAfterCorrect` written true, the credit it recorded at a
+diff --git a/packages/cells-core/crates/cells-core/src/components/mod.rs b/packages/cells-core/crates/cells-core/src/components/mod.rs
+--- a/packages/cells-core/crates/cells-core/src/components/mod.rs
++++ b/packages/cells-core/crates/cells-core/src/components/mod.rs
+@@ -4225,7 +4225,9 @@ mod tests {
+         // written as is read where it is written (NAMES-1.6).
+         // `is_number_entry`: an entry of a list of numbers takes no blank an
+         // action writes (ACTIONS-1.3, #5669).
+-        const PLAN_CTX_METHODS: usize = 428;
++        // `child_hiding`: a matching whose every premise is hidden, for good or
++        // by a value a reader can change, is told of (#5869).
++        const PLAN_CTX_METHODS: usize = 429;
+         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
+         let text = std::fs::read_to_string(path).unwrap();
+         let n = text
+diff --git a/packages/cells-core/crates/cells-core/tests/a_matching_with_every_premise_hidden.rs b/packages/cells-core/crates/cells-core/tests/a_matching_with_every_premise_hidden.rs
+new file mode 100644
+--- /dev/null
++++ b/packages/cells-core/crates/cells-core/tests/a_matching_with_every_premise_hidden.rs
+@@ -0,0 +1,88 @@
++//! A matching whose every premise is hidden for good is a warning at it, and
++//! one whose premises a value a reader can change hides an info at load
++//! (matching.diagnostics, DIAGNOSTICS-2.9, #5869).
++
++use cells_core::testing::test_utils::load;
++
++const HIDDEN: &str = "doenet-w0241";
++const MAY_HIDE: &str = "cells-matching-premises-may-hide";
++
++/// The diagnostics on hidden premises of a matching of `premises`, after
++/// `before`.
++fn said(before: &str, premises: &str) -> Vec<&'static str> {
++    let doc = load(&format!(
++        r#"{before}<matching><label>x</label><shortDescription>s</shortDescription>{premises}<response>1</response></matching>"#
++    ))
++    .unwrap();
++    (doc.diagnostics().iter())
++        .filter_map(|d| [HIDDEN, MAY_HIDE].into_iter().find(|&c| d.code == c))
++        .collect()
++}
++
++#[test]
++fn hidden_for_good_is_a_warning() {
++    for (before, premises) in [
++        ("", "<premise hide>a</premise>"),
++        (
++            "",
++            r#"<premise hide="true">a</premise><premise hide>b</premise>"#,
++        ),
++        (
++            "",
++            "<match><premise hide>a</premise><response>2</response></match>",
++        ),
++        (
++            r#"<boolean name="t">true</boolean>"#,
++            r#"<premise hide="$t">a</premise>"#,
++        ),
++        (
++            r#"<setup><premise name="e" hide>a</premise></setup>"#,
++            r#"<premise extend="$e"/>"#,
++        ),
++    ] {
++        assert_eq!(said(before, premises), [HIDDEN], "{before}{premises}");
++    }
++}
++
++#[test]
++fn hidden_by_what_can_change_is_an_info() {
++    let input = r#"<booleanInput name="b"/>"#;
++    let written = r#"<boolean name="b">false</boolean><updateValue target="$b" newValue="true"/>"#;
++    let through = r#"<booleanInput name="a"/><boolean name="b">not $a</boolean>"#;
++    for before in [input, written, through] {
++        for premises in [
++            r#"<premise hide="$b">a</premise>"#,
++            r#"<premise hide="$b">a</premise><premise hide>b</premise>"#,
++            r#"<premise hide="$b">a</premise><premise hide="$b">b</premise>"#,
++        ] {
++            assert_eq!(said(before, premises), [MAY_HIDE], "{before}{premises}");
++        }
++    }
++}
++
++#[test]
++fn nothing_where_one_always_shows() {
++    let input = r#"<booleanInput name="b"/>"#;
++    for (before, premises) in [
++        ("", "<premise>a</premise><premise hide>b</premise>"),
++        ("", r#"<premise hide="false">a</premise>"#),
++        (
++            r#"<boolean name="t">false</boolean>"#,
++            r#"<premise hide="$t">a</premise>"#,
++        ),
++        (
++            input,
++            r#"<premise hide="$b">a</premise><premise>b</premise>"#,
++        ),
++        (
++            input,
++            r#"<premise hide="$b">a</premise><premise hide="not $b">b</premise>"#,
++        ),
++        (
++            input,
++            r#"<premise hide="!($b)">a</premise><premise hide="$b">b</premise>"#,
++        ),
++    ] {
++        assert!(said(before, premises).is_empty(), "{before}{premises}");
++    }
++}
+diff --git a/packages/i18n/locales/en/diagnostics.ftl b/packages/i18n/locales/en/diagnostics.ftl
+--- a/packages/i18n/locales/en/diagnostics.ftl
++++ b/packages/i18n/locales/en/diagnostics.ftl
+@@ -4318,6 +4318,10 @@ fit-data-from-input = `data` is read from what a reader enters. While a point th
+ # a value a reader sets decides: it has points only while there are two.
+ intersection-objects-vary = How many objects this intersection holds can change: while it is not two, it has no points.
+ 
++# A <matching> each of whose premises has a `hide` that a value a reader can
++# change decides, or is hidden already.
++matching-premises-may-hide = Values that can change can hide every `<premise>` in this `<matching>`: while they are all hidden, the reader has nothing to match and can earn no credit.
++
+ # A circle's radius reads its own center or through points, which a reader
+ # can drag; $through is `true` where it has points to go through.
+ radius-follows-drag =
+diff --git a/packages/i18n/src/diagnostics.ts b/packages/i18n/src/diagnostics.ts
+--- a/packages/i18n/src/diagnostics.ts
++++ b/packages/i18n/src/diagnostics.ts
+@@ -555,6 +555,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
+     "cells-list-never-equal": "list-compared-never-equal",
+     "cells-list-of-lists": "list-of-lists-unsupported",
+     "cells-list-part-of-the-credit": "list-compared-part-of-the-credit",
++    "cells-matching-premises-may-hide": "matching-premises-may-hide",
+     "cells-misplaced-cascade-message": "cascade-message-not-shown",
+     "cells-missing-attribute": "attribute-needed-missing",
+     "cells-missing-operand": "math-operand-missing",
+diff --git a/packages/i18n/src/generated/messageKeys.ts b/packages/i18n/src/generated/messageKeys.ts
+--- a/packages/i18n/src/generated/messageKeys.ts
++++ b/packages/i18n/src/generated/messageKeys.ts
+@@ -958,6 +958,7 @@ export type MessageKey =
+     | "input-may-be-held"
+     | "fit-data-from-input"
+     | "intersection-objects-vary"
++    | "matching-premises-may-hide"
+     | "radius-follows-drag"
+     | "radius-from-dragged-point"
+     | "point-blank-coordinate"
+@@ -2060,6 +2061,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
+     "input-may-be-held",
+     "fit-data-from-input",
+     "intersection-objects-vary",
++    "matching-premises-may-hide",
+     "radius-follows-drag",
+     "radius-from-dragged-point",
+     "point-blank-coordinate",
