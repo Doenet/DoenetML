@@ -61,6 +61,7 @@ export function convertVectorToPrefigure({
     });
     const [ep1, ep2] = orientEndpointsForLineLabel(
         ...(visible ?? ([tail, head] as [Point, Point])),
+        sv.graphBounds,
     );
     const labelInfo = getLabelForLine({
         stateValues: sv,
@@ -98,7 +99,10 @@ export function convertVectorToPrefigure({
     }
 
     // Keep location policy aligned with line-family Doenet labelPosition mapping.
-    const location = lineLabelLocationValue(sv?.labelPosition, ep1, ep2) ?? 0.5;
+    const location =
+        lineLabelLocationValue(sv?.labelPosition, ep1, ep2, {
+            graphBounds: sv.graphBounds,
+        }) ?? 0.5;
 
     const anchor: Point = [
         Number((ep1[0] + (ep2[0] - ep1[0]) * location).toFixed(12)),

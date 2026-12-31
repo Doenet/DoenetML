@@ -2045,4 +2045,55 @@ describe("point label alignment overflow @group4", () => {
             expect(result?.attrs).toContain(`alignment="ne"`);
         },
     );
+
+    // PreFigure turns a line's label along the line from its first endpoint
+    // to its second, so the first is the left one on the screen for the label
+    // to be upright.
+    it.each([
+        { bounds: 'xMin="-10" xMax="10"', endpoints: "((0,1),(3,4))" },
+        { bounds: 'xMin="10" xMax="-10"', endpoints: "((3,4),(0,1))" },
+        { bounds: 'yMin="10" yMax="-10"', endpoints: "((0,1),(3,4))" },
+    ])(
+        "gives a labeled line's left endpoint first, with $bounds",
+        async ({ bounds, endpoints }) => {
+            for (const line of [
+                '<line through="(3,4) (0,1)"><label>L</label></line>',
+                '<lineSegment endpoints="(0,1) (3,4)"><label>L</label></lineSegment>',
+            ]) {
+                const xml = await getPrefigureXML(
+                    prefigureGraph(line, { attrs: bounds }),
+                );
+                expect(xml).toContain(`endpoints="${endpoints}"`);
+            }
+        },
+    );
+
+    it("puts a segment's label at the end and the side its position names on the screen", async () => {
+        const label = async (bounds: string, position: string) => {
+            const xml = await getPrefigureXML(
+                prefigureGraph(
+                    `<lineSegment endpoints="(-6,0) (6,0)" labelPosition="${position}"><label>L</label></lineSegment>`,
+                    { attrs: bounds },
+                ),
+            );
+            const right = labelLocationFromXml(xml) > 0.5;
+            const above = /alignment="n/.test(xml);
+            return `${above ? "upper" : "lower"}${right ? "Right" : "Left"}`;
+        };
+        for (const bounds of [
+            'xMin="-10" xMax="10"',
+            'xMin="10" xMax="-10"',
+            'yMin="10" yMax="-10"',
+            'xMin="10" xMax="-10" yMin="10" yMax="-10"',
+        ]) {
+            for (const position of [
+                "upperRight",
+                "upperLeft",
+                "lowerRight",
+                "lowerLeft",
+            ]) {
+                expect(await label(bounds, position), bounds).toBe(position);
+            }
+        }
+    });
 });
