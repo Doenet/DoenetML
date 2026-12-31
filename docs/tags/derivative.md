@@ -158,12 +158,6 @@ expect:
     shows: "a ＿⟦⟧ b"
     diagnostics:
         - { level: error, marks: $nothing }
-expectedFailures:
-    cells:
-        ref: "#4825"
-        reason: "0 in place of the blank, after the error box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -177,12 +171,6 @@ steps:
     - { do: typeMath, name: mi, value: x^2, expect: { showsOf: [{ name: p, shows: "＿|＿|2 x|＿|0" }] } }
 expectedFailures:
     js:
-        ref: "#4825"
-        reason: "0, not a blank"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-    cells:
         ref: "#4825"
         reason: "0, not a blank"
         fails:
