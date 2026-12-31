@@ -7,7 +7,7 @@
  * Prettier plus a filename-collision check, and the packages that build with
  * `vite build` *log* their `vite-plugin-dts` diagnostics and exit 0 — so a
  * type error can sit in the tree indefinitely. Twenty-two of them did, in
- * `packages/doenetml`, introduced by one commit and found only by a reviewer
+ * `packages/doenetml-legacy`, introduced by one commit and found only by a reviewer
  * running `tsc` by hand two commits later.
  *
  * It runs in the Build job because the root `paths` mapping resolves

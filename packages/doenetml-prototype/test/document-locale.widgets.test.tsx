@@ -2,7 +2,7 @@
 /**
  * The words a document's widgets say in the document's language, and the
  * catalogs that brings, ported from `DoenetViewer`'s component specs
- * (`packages/doenetml/test/cypress/component`): checkWorkLocale,
+ * (`packages/doenetml-legacy/test/cypress/component`): checkWorkLocale,
  * paginatorLocale, captionSeparatorLocale, fetchedCatalog and loadedLocale.
  * The check-work button and its verdicts, the paginator's controls and a
  * caption's name follow the document's language (its `<document lang>`,

@@ -31,7 +31,7 @@ const EXTERNAL_DEPS = ["react", "react-dom", "math-expressions"];
 // `@doenet/math` — the seam that inlines the WASM core, and the module every
 // sibling workspace and the standalone app resolve too. Declaring the registry
 // range there instead would make npm install the published package *inside*
-// `packages/doenetml`, so this package alone would type-check and test against
+// `packages/doenetml-legacy`, so this package alone would type-check and test against
 // a different module than it ships.
 //
 // The dot in `-alpha.1` is load-bearing: without it npm semver reads the tail

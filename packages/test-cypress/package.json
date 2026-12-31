@@ -50,7 +50,7 @@
             ],
             "dependencies": [
                 "../doenetml-prototype:build",
-                "../doenetml:build",
+                "../doenetml-legacy:build",
                 "../prefigure:build",
                 "../ui-components:build",
                 "../standalone:build",

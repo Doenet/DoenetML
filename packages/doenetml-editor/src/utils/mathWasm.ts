@@ -10,7 +10,7 @@
  * there is no `@doenet/math`, and this module is the difference.
  *
  * `math-expressions` is externalized by the viewers' builds (`EXTERNAL_DEPS` in
- * the `vite.config.ts` of `packages/doenetml` and `packages/doenetml-prototype`),
+ * the `vite.config.ts` of `packages/doenetml-legacy` and `packages/doenetml-prototype`),
  * so the built bundle keeps a bare `import ... from "math-expressions"` and the
  * module behind it is whatever satisfied the peer dependency:
  *

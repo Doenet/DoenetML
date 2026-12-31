@@ -4,7 +4,7 @@ The prototype viewer: renderers driven by flat DAST (elements, element updates
 and named actions), from the cells core (`packages/doenetml-core/src/cells/bridge`, through the core API),
 the only core it runs. `DoenetViewer` stays the JavaScript core's viewer.
 Its `DoenetML` component is meant to take the place of `DoenetViewer`
-(`packages/doenetml/src/doenetml.tsx`), so it takes `DoenetViewer`'s props
+(`packages/doenetml-legacy/src/doenetml.tsx`), so it takes `DoenetViewer`'s props
 with the same names and types.
 
 ## The host API: `DoenetViewer`'s props
@@ -63,7 +63,7 @@ succeeded. With `allowLoadState`, it asks the host for the saved state
 
 ## Renderers against DoenetViewer's
 
-This compares `DoenetViewer`'s renderers (`packages/doenetml/src/Viewer/renderers`)
+This compares `DoenetViewer`'s renderers (`packages/doenetml-legacy/src/Viewer/renderers`)
 with the prototype's (`src/renderers/doenet`), reading the props each prototype
 renderer gets from the cells core's contracts
 (`packages/doenetml-worker/src/cells/contracts.ts`). It was checked on

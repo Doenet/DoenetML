@@ -1,6 +1,6 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { addCommasForCompositeRanges } from "../../../../doenetml/src/Viewer/renderers/utils/composites";
+import { addCommasForCompositeRanges } from "../../../../doenetml-legacy/src/Viewer/renderers/utils/composites";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 
 /**
@@ -9,7 +9,7 @@ import { PublicDoenetMLCore } from "../../CoreWorker";
  * compared here:
  *
  * - the renderers, via `addCommasForCompositeRanges`
- *   (`doenetml/src/Viewer/renderers/utils/composites.tsx`), insert `", "`
+ *   (`doenetml-legacy/src/Viewer/renderers/utils/composites.tsx`), insert `", "`
  *   between React children; and
  * - the `text` state variable, via `textFromChildren`
  *   (`doenetml-worker-javascript/src/utils/text.ts`), joins strings.

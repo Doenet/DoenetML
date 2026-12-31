@@ -185,7 +185,7 @@ occur only in slider, graphicControls, cardSort and matching.
     example `s1.z`, `r:1.a`, `cc.pw` or `editor::_id_0`.
   - Every other component gets `_id_<componentIdx>`.
   - In shuffled contexts it gets `_oid_<random>`.
-- The renderers in `doenetml/src/Viewer/renderers` put that id (`componentInstructions.id`,
+- The renderers in `doenetml-legacy/src/Viewer/renderers` put that id (`componentInstructions.id`,
   `useDoenetRenderer.tsx:81`) on their root.
 - Inner parts follow fixed suffixes:
   - `${id}_input` for textInput and booleanInput
@@ -685,12 +685,12 @@ sites (and 24 `it.skip`); the ports have 925 `it` and `knownFailure` sites.
 
 ### 5.2 The component specs
 
-`packages/doenetml/test/cypress/component/*.cy.tsx` mount `DoenetViewer`
+`packages/doenetml-legacy/test/cypress/component/*.cy.tsx` mount `DoenetViewer`
 and `DoenetEditor` themselves. When the prototype takes `DoenetViewer`'s
 name they are the product's, so they count. Each case against a prototype
 test:
 
-This map covers 35 specs and 153 `it` call sites (156 tests at run time, because one loop runs 4 times) in `packages/doenetml/test/cypress/component/`. Each one is checked against the prototype's tests (on 66f689720).
+This map covers 35 specs and 153 `it` call sites (156 tests at run time, because one loop runs 4 times) in `packages/doenetml-legacy/test/cypress/component/`. Each one is checked against the prototype's tests (on 66f689720).
 
 Path prefixes used below:
 - `P/` = `packages/doenetml-prototype/test/` (vitest)

@@ -1,7 +1,7 @@
 /**
  * The arrangement logic of the `<parsons>` renderer, kept free of React and the
  * DOM so it can be unit tested. A copy of the current viewer's
- * (`packages/doenetml/src/Viewer/renderers/utils/parsonsArrangement.ts`),
+ * (`packages/doenetml-legacy/src/Viewer/renderers/utils/parsonsArrangement.ts`),
  * which the prototype does not import.
  *
  * The solution is a list of rows: `order[i]` is a 1-based block index, or 0 for

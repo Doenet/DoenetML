@@ -1,6 +1,6 @@
 /**
  * This package exports every name `@doenet/doenetml` exports
- * (`packages/doenetml/src/index.ts`), so that when it takes that name
+ * (`packages/doenetml-legacy/src/index.ts`), so that when it takes that name
  * (`docs/switch-plan.md`) a host's imports still resolve.
  *
  * Checked by the type checker, not when the test runs (`tsc -p test`, as

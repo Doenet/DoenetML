@@ -584,7 +584,7 @@ for (const m of FIXTURES) {
                 // box is a gap, not a drawing (`error_boxes`): the
                 // prototype's `.dast-error`, and the JS viewer's box, an
                 // unclassed `<div>` that opens with a bold "Error"
-                // (packages/doenetml/src/Viewer/renderers/_error.tsx).
+                // (packages/doenetml-legacy/src/Viewer/renderers/_error.tsx).
                 Object.assign(
                     record,
                     await page.evaluate(() => ({

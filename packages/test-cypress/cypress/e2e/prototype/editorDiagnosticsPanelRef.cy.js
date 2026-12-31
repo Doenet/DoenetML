@@ -1,5 +1,5 @@
 /**
- * `packages/doenetml/test/cypress/component/DoenetEditor.diagnosticsPanelRef.cy.tsx`
+ * `packages/doenetml-legacy/test/cypress/component/DoenetEditor.diagnosticsPanelRef.cy.tsx`
  * ported to the prototype's `DoenetEditor` (#2934): the legacy editor with
  * the prototype's viewer, mounted by the test app (`usePrototype`). The
  * original's harness buttons call the editor's handle; here the spec calls

@@ -1,7 +1,7 @@
 /**
  * The host's button beside an answer for the responses to it, as
  * `DoenetViewer`'s `AnswerResponseButton`
- * (`packages/doenetml/src/Viewer/renderers/utils/AnswerResponseButton.tsx`),
+ * (`packages/doenetml-legacy/src/Viewer/renderers/utils/AnswerResponseButton.tsx`),
  * with its markup and stylesheet: shown with `showAnswerResponseButton`,
  * it reads the count of responses `answerResponseCounts` gives for the
  * answer, and a click asks the host for them (`requestAnswerResponses`).

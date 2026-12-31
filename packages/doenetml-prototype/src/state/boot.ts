@@ -1,6 +1,6 @@
 /**
  * Bringing up the cells core's worker robustly, as `DocViewer.startCore`
- * does (`packages/doenetml/src/Viewer/coreWorkerBoot.ts`,
+ * does (`packages/doenetml-legacy/src/Viewer/coreWorkerBoot.ts`,
  * Doenet/DoenetApps#2957): the handshake (creating the worker and giving it
  * the source, the flags and the attempt) is time-boxed, and a handshake
  * that neither finishes nor fails in its budget is taken for a wedged

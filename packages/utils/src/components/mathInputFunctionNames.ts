@@ -6,7 +6,7 @@
  * a unit expression while `min` is absent from the active list.
  *
  * The list is shared between the React renderer
- * (`packages/doenetml/src/Viewer/renderers/mathInput.tsx`) and the LSP
+ * (`packages/doenetml-legacy/src/Viewer/renderers/mathInput.tsx`) and the LSP
  * context-help layer (`packages/lsp-tools/src/context-help`), so they
  * can't drift apart.
  */

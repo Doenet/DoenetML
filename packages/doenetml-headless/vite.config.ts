@@ -10,14 +10,14 @@ import {
 } from "../../scripts/vite-plugins";
 
 // Left as bare imports and declared as peer dependencies, as in
-// `packages/doenetml/vite.config.ts`: `math-expressions` is the math engine
+// `packages/doenetml-legacy/vite.config.ts`: `math-expressions` is the math engine
 // (inside this repository the `@doenet/math` seam; for a consumer the
 // published package), and a host that also runs `@doenet/doenetml` resolves
 // one copy of it.
 const EXTERNAL_DEPS = ["math-expressions"];
 
 // The published range, named here for the reason given beside
-// `MATH_EXPRESSIONS_PUBLISHED_RANGE` in `packages/doenetml/vite.config.ts`
+// `MATH_EXPRESSIONS_PUBLISHED_RANGE` in `packages/doenetml-legacy/vite.config.ts`
 // (`package.json` says `file:../math`, which is what makes the specifier
 // resolve to the seam in this repository). Keep the two in step.
 const MATH_EXPRESSIONS_PUBLISHED_RANGE = "^3.0.0-alpha.2";

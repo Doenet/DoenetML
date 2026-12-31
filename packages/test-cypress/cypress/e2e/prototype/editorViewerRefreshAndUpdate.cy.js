@@ -1,7 +1,7 @@
 /**
  * `DoenetEditor.refreshKeyboardShortcut.cy.tsx` and
  * `DoenetEditor.updateRenderedViewRef.cy.tsx`
- * (`packages/doenetml/test/cypress/component`) ported to the prototype's
+ * (`packages/doenetml-legacy/test/cypress/component`) ported to the prototype's
  * `DoenetEditor`, the legacy editor around the prototype's viewer (#2934):
  * the contracts that depend on the viewer, which the prototype now draws.
  * Ctrl/Cmd+S pressed in the rendered document refreshes the viewer as

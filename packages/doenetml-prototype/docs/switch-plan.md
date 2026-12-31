@@ -192,9 +192,9 @@ viewer's:
 
 - `packages/doenetml-prototype` takes the name `@doenet/doenetml` and its
   version line (0.8). It stays `private` in the source, as
-  `packages/doenetml` is: the build leaves that out of `dist/package.json`,
+  `packages/doenetml-legacy` is: the build leaves that out of `dist/package.json`,
   which is what is published. It has the `publish` script already.
-- `packages/doenetml` takes a private, unpublished name,
+- `packages/doenetml-legacy` takes a private, unpublished name,
   `@doenet/doenetml-classic`. Nothing in the new package needs it.
 
 ### The shared editor and stylesheets
@@ -221,13 +221,13 @@ types of the private packages it uses. The cutover plan's PR 6 has the details.
 The switch commit, in this order. Each step is a few lines; the opt-ins of
 §1 are what each becomes by default.
 
-1. **Packages.** Rename as in §3: `packages/doenetml/package.json` `name`
+1. **Packages.** Rename as in §3: `packages/doenetml-legacy/package.json` `name`
    → `@doenet/doenetml-classic`; `packages/doenetml-prototype/package.json`
    `name` → `@doenet/doenetml`, `version` → the 0.8 line.
    `@doenet/doenetml-classic` is not published in 0.8 (no opt-in, ADR 0147): it stays private,
    and the 0.7 line keeps publishing from its release branch. Update every workspace `dependencies` entry and every
-   wireit `../doenetml:build` / `../doenetml-prototype:build` reference
-   (`grep -rn '"\.\./doenetml\(-prototype\)\?:build' packages/*/package.json`).
+   wireit `../doenetml-legacy:build` / `../doenetml-prototype:build` reference
+   (`grep -rn '"\.\./doenetml-\(legacy\|prototype\):build' packages/*/package.json`).
 2. **The prototype's build.** (Done, as in §3.)
 3. **`@doenet/standalone`.** `src/index.tsx` already imports
    `DoenetViewer`, `DoenetEditor`, `setExternalCoreWorkerUrl`,
@@ -299,7 +299,7 @@ extension's language server. One fallback to an older core is left:
 
 - **The language server** (`@doenet/lsp`): `src/rust-core.ts` and the `doenetWorkerUrl`
   path in `src/features/validate.ts`, used only by hosts that give no `cellsWasmUrl`
-  (the legacy package, `doenetml/src/editorHostProps.ts`, and the dev
+  (the legacy package, `doenetml-legacy/src/editorHostProps.ts`, and the dev
   sites of `parser`, `v06-to-v07`, `lsp-tools`, `doenetml-to-pretext` and
   `doenetml-print`), and `@doenet/codemirror`'s `setDoenetWorkerUrl`. It goes once
   the JavaScript core and the legacy viewer are retired, not at the switch.

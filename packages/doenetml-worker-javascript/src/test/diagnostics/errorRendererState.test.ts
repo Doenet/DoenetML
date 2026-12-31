@@ -16,7 +16,7 @@ vi.mock("hyperformula");
  * and falls back to the English when there is nothing to render from.
  *
  * The rendering itself is a Cypress test
- * (`packages/doenetml/test/cypress/component/DoenetViewer.errorLocale.cy.tsx`).
+ * (`packages/doenetml-legacy/test/cypress/component/DoenetViewer.errorLocale.cy.tsx`).
  * What is checked here is that the worker hands over everything that test
  * needs, since a value missing here is invisible from the other side.
  */

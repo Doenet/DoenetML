@@ -16,7 +16,7 @@ still say exactly that. Each consuming `package.json` declares
 instead of to the npm library — an alias, not a codemod. That is why swapping
 the implementation is a one-module change rather than a whole-tree refactor, and
 why the bundler configuration that externalizes the seam
-(`packages/doenetml/vite.config.ts` and friends) matches the specifier
+(`packages/doenetml-legacy/vite.config.ts` and friends) matches the specifier
 `math-expressions` rather than `@doenet/math`.
 
 Npm workspace hoisting also makes `import … from "@doenet/math"` resolve, but
