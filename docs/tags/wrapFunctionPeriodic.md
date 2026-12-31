@@ -75,14 +75,6 @@ expectedFailures:
         reason: "domain limits the curve only"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5196"
-        reason: "domain is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders w: extent"
-            - "after the load: renders w: passesThrough"
-            - 'after the load: unexpected error cells-unsupported-attribute at "domain=\"[-2,2]\""'
 ```
 
 ## Bounds that can't work

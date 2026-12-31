@@ -118,13 +118,6 @@ expect: { showsOf: [{ name: p, shows: "36, 36, 0" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "6, 6, 6" }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "36, 36, 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#5205"
-        reason: "the function in a case not shown is used"
-        fails:
-            - "after the load: p shows"
-            - "after step 2 (setBoolean): p shows"
 ```
 
 ```yaml case
@@ -413,13 +406,6 @@ expect:
         - { name: p, shows: "2 3 6|2 3 6|2 3 6|2 3 6|3 6|2 2" }
         - { name: r, shows: "3 6|2 0 2" }
         - { name: q, shows: "x x s s" }
-expectedFailures:
-    cells:
-        ref: "#5204"
-        reason: "a blank in another variable"
-        fails:
-            - "after the load: p shows"
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -491,14 +477,6 @@ expect:
     showsOf:
         - { name: p, shows: "15|＿ -1" }
         - { name: q, shows: "x, y, z, x_{4}" }
-expectedFailures:
-    cells:
-        ref: "#5206"
-        reason: "a warning that the function takes 3 inputs"
-        fails:
-            - 'after the load: unexpected warning doenet-w0249 at "$$f(5,3,7,1)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$g(-5,2,7,-4)"'
-            - 'after the load: unexpected warning doenet-w0249 at "$$g(-5,2,7,-5)"'
 ```
 
 ```yaml case
@@ -639,13 +617,6 @@ doenetML: |
     <p name="p">$$g(3,5), $$g3(1,2,3,4), $$gy(3,5)</p>
     <p name="q">$g.variables|$g3.variables|$gy.variables</p>
 expect: { showsOf: [{ name: p, shows: "9, 6, 9" }, { name: q, shows: "x, y|x, y, z, x_{4}|y, x_{2}" }] }
-expectedFailures:
-    cells:
-        ref: "#5206"
-        reason: "the source's variables are replaced"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -670,12 +641,6 @@ expectedFailures:
         reason: "the domain of a function of one variable is ignored"
         fails:
             - "after the load: q shows"
-    cells:
-        ref: "#5206"
-        reason: "the domain is ignored"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -694,11 +659,6 @@ expectedFailures:
         reason: "the document stops at the evaluation"
         fails:
             - "does not load"
-    cells:
-        ref: "#5206"
-        reason: "the domain is ignored"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -720,12 +680,11 @@ expectedFailures:
             - 'no info at "variables=\"$v\""'
     cells:
         ref: "#5835"
-        reason: "both counts are 1"
+        reason: "numInputs is 1"
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ### function.outputs: a formula that is a tuple or a vector gives the function several outputs
@@ -801,12 +760,6 @@ expectedFailures:
             - 'no info at "numOutputs=\"2\""'
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
-    cells:
-        ref: "#5422"
-        reason: "numOutputs gives the count written"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -844,16 +797,6 @@ expectedFailures:
             - 'after the load: no error at "numOutputs=\"2\""'
             - 'after the load: no error at "numOutputs=\"0\""'
             - 'after the load: unexpected warning doenet-w0249 at "$$f(2)"'
-    cells:
-        ref: "#5422"
-        reason: "only a numInputs or a numOutputs below 1 is an error"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no error at "numInputs=\"1.5\""'
-            - 'after the load: no error at "numOutputs=\"3\""'
-            - 'after the load: no error at "numOutputs=\"1\""'
-            - 'after the load: no error at "numOutputs=\"2\""'
 ```
 
 ```yaml case
@@ -870,12 +813,6 @@ expect:
         - { ref: $m.z, value: -10 }
         - { ref: $n.x, value: "z^2 w^3" }
         - { ref: $n.z, value: "z w" }
-expectedFailures:
-    cells:
-        ref: "#5207"
-        reason: "numOutputs is 1"
-        fails:
-            - "after the load: $f.numOutputs is"
 ```
 
 ```yaml case
@@ -1990,10 +1927,11 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
     cells:
         ref: "#4803"
-        reason: "the point is left out, with no warning"
+        reason: "the point is left out, with an error in place of a warning"
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "through=\"(1,2) (5,6,7) (3,0)\""'
 ```
 
 ```yaml case
@@ -2339,15 +2277,6 @@ expectedFailures:
             - 'after the load: no error at "minima=\"(d,e)\""'
             - 'after the load: no error at "throughSlopes=\"5a\""'
             - 'after the load: unexpected warning doenet-w0040 at "<function name=\"f\" through=\"(1,2) (a,b)\" extrema=\"(5,6) (2,a)\" maxima=\"(c,3)\" minima=\"(d,e)\" throughSlopes=\"5a\"/>"'
-    cells:
-        ref: "#5201"
-        reason: "no error at a point with letters, and the slope refuses the function"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "through=\"(1,2) (a,b)\""'
-            - 'after the load: no error at "extrema=\"(5,6) (2,a)\""'
-            - 'after the load: no error at "maxima=\"(c,3)\""'
-            - 'after the load: no error at "minima=\"(d,e)\""'
 ```
 
 ```yaml case
@@ -2380,12 +2309,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "extrema=\"D\""'
     cells:
         ref: "#5201"
-        reason: "no diagnostic"
+        reason: "no diagnostic at throughSlopes"
         fails:
-            - 'after the load: no error at "through=\"A\""'
-            - 'after the load: no error at "minima=\"B\""'
-            - 'after the load: no error at "maxima=\"C\""'
-            - 'after the load: no error at "extrema=\"D\""'
             - 'after the load: no error at "throughSlopes=\"E\""'
 ```
 
@@ -2415,14 +2340,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0041 at "<function name=\"b\" minima=\"(,) (2,3)\"/>"'
             - 'after the load: unexpected warning doenet-w0041 at "<function name=\"c\" extrema=\"(,)\" through=\"(1,2) (3,4)\"/>"'
             - 'after the load: unexpected warning doenet-w0040 at "<function name=\"d\" through=\"(,) (1,2)\"/>"'
-    cells:
-        ref: "#5201"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "maxima=\"(,)\""'
-            - 'after the load: no error at "minima=\"(,) (2,3)\""'
-            - 'after the load: no error at "extrema=\"(,)\""'
-            - 'after the load: no error at "through=\"(,) (1,2)\""'
 ```
 
 ```yaml case

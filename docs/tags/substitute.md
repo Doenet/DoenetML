@@ -65,16 +65,6 @@ expectedFailures:
             - 'after the load: no error at "match=\"xy\""'
             - 'after the load: no error at "match=\"x+1\""'
             - 'after the load: no error at "match=\"$sq\""'
-    cells:
-        ref: "#5420"
-        reason: "nothing is replaced, with no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "match=\"1\""'
-            - 'after the load: no error at "match=\"x^2\""'
-            - 'after the load: no error at "match=\"xy\""'
-            - 'after the load: no error at "match=\"x+1\""'
-            - 'after the load: no error at "match=\"$sq\""'
 ```
 
 ```yaml case

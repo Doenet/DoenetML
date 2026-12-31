@@ -3357,21 +3357,11 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$so.P.x"'
             - 'after the load: unexpected warning doenet-w0200 at "$sh.T"'
     cells:
-        ref: "#5139, #5140, #3822"
-        reason: "no suggestion after a sort or a shuffle, an index into a sort of a repeat's points is a number, and a list of a repeat's points is refused"
+        ref: "#5140"
+        reason: "an index into a sort of a repeat's points is an error, though it shows its value"
         fails:
-            - 'after the load: no error at "$so.P" quoting ["$so[1]"]'
-            - 'after the load: no error at "$so.P.x" quoting ["$so[1].x"]'
-            - 'after the load: no error at "$sh.T" quoting ["$sh[1]"]'
-            - 'after the load: no error at "$l.P" quoting ["$l[1]"]'
-            - 'after the load: no error at "$l.P.x" quoting ["$l[1].x"]'
-            - 'after the load: unexpected error cells-path-too-deep at "$so.P.x"'
             - 'after the load: unexpected error cells-path-too-deep at "$so[2].x"'
             - 'after the load: unexpected warning cells-request-reaches-its-source-twice at ""'
-            - 'after the load: unexpected error doenet-e0106 at "$so.P"'
-            - 'after the load: unexpected error doenet-e0106 at "$sh.T"'
-            - 'after the load: unexpected error doenet-e0106 at "$l.P"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.P.x"'
 ```
 
 ```yaml case
@@ -3489,14 +3479,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$s.q.Q"'
             - 'after the load: unexpected warning doenet-w0200 at "$o[1].t.T"'
     cells:
-        ref: "#4584, #5139"
-        reason: "an index into a list a conditional shows is a blank, and a property after it, or after the conditional, has no suggestion"
+        ref: "#4584"
+        reason: "an index into a conditional that shows a list is a blank"
         fails:
             - 'after the load: w shows'
-            - 'after the load: no error at "$dd.l.x" quoting ["$dd.l[1].x"]'
-            - 'after the load: no error at "$dd.x" quoting ["$dd[1].x"]'
-            - 'after the load: unexpected error doenet-e0106 at "$dd.l.x"'
-            - 'after the load: unexpected error doenet-w0104 at "$dd.x"'
 ```
 
 ```yaml case
