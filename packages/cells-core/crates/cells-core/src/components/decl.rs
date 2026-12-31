@@ -1279,9 +1279,9 @@ pub enum Numbering {
     /// divisions around it, and the count continues after it. The list
     /// items' sequence does not: it bounds that one.
     PassesDivisions,
-    /// A sectioning component that shows no number (a `<proof>`): it takes
-    /// a place among its parent's list items, none among the divisions,
-    /// and bounds both.
+    /// A sectioning component that shows no number (a `<proof>`) but as an
+    /// item of its parent's `asList` list: it takes a place among its
+    /// parent's list items, none among the divisions, and bounds both.
     Unnumbered,
     /// Both sequences pass through it (a `<page>`; ADR 0058): a division
     /// and a list item inside it are numbered among those around it, and

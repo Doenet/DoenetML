@@ -1253,10 +1253,27 @@ pub(crate) trait AggregateTree {
                     seq.as_list = as_list;
                 }
                 None if ty.numbering() == Some(Numbering::Unnumbered) => {
-                    // A proof: a list item with no number, which bounds both.
-                    if let Some(i) = seq.items.as_mut() {
-                        let gate = i.gate;
-                        self.advance(&mut i.counter, gate, k);
+                    // A proof, which bounds both: numbered as an item of a
+                    // list (section.as-list, #5683), and with no number
+                    // anywhere else, where it takes a place among any list
+                    // items beside it.
+                    let number = ty
+                        .aggregate_prop(AggOp::Count, Collection::SectionsThrough)
+                        .map(|number| self.port(k, number));
+                    match (seq.items.as_mut(), number) {
+                        (Some(i), Some(s)) if seq.as_list => {
+                            let item_gate = i.gate;
+                            self.take_number(&mut i.counter, s, item_gate, k);
+                        }
+                        (items, number) => {
+                            if let Some(i) = items {
+                                let item_gate = i.gate;
+                                self.advance(&mut i.counter, item_gate, k);
+                            }
+                            if let Some(s) = number {
+                                self.fill(s, AggOp::Count, Fill::Const(crate::program::MISSING));
+                            }
+                        }
                     }
                     let mut inner = self.fresh_seq(k);
                     self.number_sections(k, None, &mut inner);
@@ -1321,8 +1338,10 @@ pub(crate) trait AggregateTree {
                 let number = self
                     .type_of(k)
                     .aggregate_prop(AggOp::Count, Collection::SectionsThrough)?;
-                let plain =
-                    !seq.as_list && !self.numbered_flag(k, |n| n.list_item) && !self.is_block(k);
+                let plain = !seq.as_list
+                    && self.type_of(k).numbering() != Some(Numbering::Unnumbered)
+                    && !self.numbered_flag(k, |n| n.list_item)
+                    && !self.is_block(k);
                 plain.then(|| self.port(k, number))
             })
             .collect();

@@ -994,8 +994,15 @@ fn proof_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         r.word("proof", "Proof")
     };
     let boxed = flag(r.doc, c, "boxed");
-    // A proof is unnumbered: its label's idents are empty.
-    division_props(r, c, "", "proof", label, boxed)
+    // A proof is unnumbered, its label's idents empty, but as an item of a
+    // list (section.as-list, #5683).
+    let number = r.num(c, "number");
+    let number = if number.is_nan() {
+        String::new()
+    } else {
+        js_number(number)
+    };
+    division_props(r, c, &number, "proof", label, boxed)
 }
 
 /// A table's title, its number (shared with the figures' counter, ADR

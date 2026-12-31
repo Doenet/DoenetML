@@ -1,3 +1,4 @@
-a proof bounds the sequence and takes no place in it: cells 36 · essential 5 · constant 31 · instrs 0 · components 6
-a theorem after a proof follows the theorem before it: cells 28 · essential 3 · constant 25 · instrs 0 · components 6
-a proof's title: its title child, else Proof, renamed or left out as its flags say: cells 33 · essential 4 · constant 29 · instrs 0 · components 7
+a proof bounds the sequence and takes no place in it: cells 37 · essential 5 · constant 32 · instrs 0 · components 6
+a proof in a list is numbered as its items are, and nowhere else: cells 74 · essential 9 · constant 65 · instrs 0 · components 10
+a theorem after a proof follows the theorem before it: cells 29 · essential 3 · constant 26 · instrs 0 · components 6
+a proof's title: its title child, else Proof, renamed or left out as its flags say: cells 37 · essential 4 · constant 33 · instrs 0 · components 7

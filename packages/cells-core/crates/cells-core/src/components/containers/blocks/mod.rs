@@ -262,9 +262,10 @@ pub(crate) mod proof {
 
     component! {
         /// `<proof>`: a division with a heading, collapsed until opened
-        /// (`startOpen`), that takes no number: the sections inside it are
-        /// numbered among themselves. It takes a place among its parent's
-        /// list items, as every sectioning component does (ADR 0054).
+        /// (`startOpen`), that takes no number but as an item of a list (a
+        /// `<problems>`): the sections inside it are numbered among
+        /// themselves. It takes a place among its parent's list items, as
+        /// every sectioning component does (ADR 0054).
         tags: ["proof"],
         flags: [container, unnumbered_division, style_scope, collapsible],
         scored: Aggregates(weight, aggregateScores),
@@ -274,10 +275,11 @@ pub(crate) mod proof {
             openState: by_planner { interactive, rendered },
             notCollapsible: computed(OpSpec::Not, [collapsible]),
             open: computed(OpSpec::Max, [notCollapsible, openState]),
-            // It takes no number: a section's numbers, always the missing
-            // value (PROPERTIES, "a component that shows no number has
-            // neither number").
-            ownNumber: by_planner,
+            // Its place among the items of the list it is in (section.as-list,
+            // #5683); anywhere else it takes no number, and both of its
+            // numbers are the missing value (PROPERTIES-1.4).
+            number: aggregate(Count, SectionsThrough) { private, rendered },
+            ownNumber: computed(OpSpec::Copy, [number]),
             sectionNumber: by_planner { text },
             // Attributes read back as the current core shows them (ADR 0124).
             displayDigitsForCreditAchieved: echo("3"),
@@ -418,6 +420,12 @@ pub(crate) mod proof {
             at
         );
         let title = title(ctx, &attrs);
+        let section_number = crate::components::containers::section::section_number(
+            ctx,
+            &mut wiring,
+            at.number,
+            false,
+        );
         if let Some(boxed) =
             crate::components::containers::section::unwritten_boxed(ctx, "proof", false)?
         {
@@ -426,8 +434,7 @@ pub(crate) mod proof {
         wiring.set_planned(Planned {
             collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
             openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
-            ownNumber: Source::constant(crate::program::MISSING).into(),
-            sectionNumber: Source::constant(crate::program::MISSING).into(),
+            sectionNumber: section_number.into(),
             title: title.into(),
             weightWritten: weight_written,
             aggregateScores: aggregate,
