@@ -453,6 +453,9 @@ pub(in crate::compile) struct Settled {
     /// each declare, made case by case (`Outlining::find_extends_in_cases`,
     /// #5776): each a choice that stands for the component it shows.
     pub(in crate::compile) case_extends: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// The copies that write children, each holding what each case or option
+    /// it names holds beside them (#5918).
+    pub(in crate::compile) holds_contents: crate::fx::HashSet<(TemplateId, ElemId)>,
     /// The tags made of a container a conditional's cases or a select's
     /// options each hold (`<table extend="$s.t"/>`), each a group around
     /// the choice that stands for it, by that choice (#5918).

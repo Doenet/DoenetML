@@ -3274,24 +3274,6 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [graph: point] [graph: point, point] (3, 4) (3, 4) (7, 8)" } }
     - { do: drag, name: cc.g1.P, to: [6, 1], expect: { showsOf: [{ name: p, shows: "(6, 1) (6, 1) (7, 8)" }] } }
     - { do: drag, name: g2.Q, to: [9, 3], expect: { showsOf: [{ name: p, shows: "(6, 1) (6, 1) (9, 3)" }], renders: { g2.Q: { coords: [9, 3] } } } }
-expectedFailures:
-    cells:
-        ref: "#4898"
-        reason: "a graph made from a graph each case names holds that graph, nested in it"
-        fails:
-            - 'after the load: shows'
-            - 'after step 2 (typeMath): shows'
-            - "after the load: unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
-            - "after the load: unexpected error doenet-e0106 at \"$g2.P\""
-            - "after step 1 (drag): p shows \"( 10, 9 ) ＿⟦e0106⟧ ＿\", expected \"(10, 9) (10, 9) (7, 8)\""
-            - "after step 1 (drag): unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
-            - "after step 1 (drag): unexpected error doenet-e0106 at \"$g2.P\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
-            - "after step 2 (typeMath): unexpected error doenet-e0106 at \"$g2.P\""
-            - "after step 3 (drag): p shows \"( 6, 1 ) ＿⟦e0106⟧ ＿\", expected \"(6, 1) (6, 1) (7, 8)\""
-            - "after step 3 (drag): unexpected error cells-unsupported at \"<graph name=\\\"g2\\\" extend=\\\"$cc.g1\\\"><point name=\\\"Q\\\">(7,8)</point></graph>\""
-            - "after step 3 (drag): unexpected error doenet-e0106 at \"$g2.P\""
-            - "after step 4 (drag): Error: \"g2.Q\" does not resolve: notFound"
 ```
 
 ```yaml case

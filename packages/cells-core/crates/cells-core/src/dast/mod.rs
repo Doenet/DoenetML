@@ -243,6 +243,8 @@ pub struct Dast {
     attr_c_count: Vec<u32>,
     /// Per attribute, whether the core has looked it up by name.
     attr_read: ReadFlags,
+    /// The tags with another's attributes too ([`Dast::has_attrs_of`]).
+    attrs_of: AttrsOf,
     children: Vec<NodeId>,
     path: Vec<StrId>,
     /// Per path part: range into `idx_c_*` of its `[index]` expressions.
@@ -662,7 +664,28 @@ impl Dast {
         } else {
             self.named_among(names, name)
         };
-        Some(AttrId::from_index(start as usize + at?))
+        match at {
+            Some(at) => Some(AttrId::from_index(start as usize + at)),
+            None if name == "name" || is_extend_attr(name) => None,
+            None => self.attr_peek(self.attrs_of.get(n)?, name),
+        }
+    }
+
+    /// Have element `n`, a copy or an extend (so it writes an attribute),
+    /// have the attributes of element `of` that it doesn't write, but its
+    /// name and what it is made from: what a case or an option names, whose
+    /// contents the tag holds (#5918). Settled while outlining, once names
+    /// resolve.
+    pub(crate) fn has_attrs_of(&self, n: NodeId, of: NodeId) {
+        self.attrs_of.set(n, of);
+    }
+
+    /// The attributes element `n` has of another's
+    /// ([`Dast::has_attrs_of`]).
+    pub(crate) fn attrs_had(&self, n: NodeId) -> impl Iterator<Item = AttrId> + '_ {
+        let of = self.attrs_of.get(n);
+        (of.into_iter().flat_map(|of| self.attrs(of)))
+            .filter(move |&a| self.attr_peek(n, self.attr_name(a)) == Some(a))
     }
 
     /// Where among `names` the first is `name`, ignoring case.
@@ -2037,6 +2060,45 @@ impl ReadFlags {
 
     fn heap_bytes(&self) -> usize {
         self.0.capacity()
+    }
+}
+
+/// Per tag that has another's attributes too, that other
+/// ([`Dast::has_attrs_of`]), in the order settled. Asked for each attribute
+/// a tag doesn't write, so whether there are any is apart.
+#[derive(Debug, Default)]
+struct AttrsOf {
+    any: std::sync::atomic::AtomicBool,
+    of: std::sync::Mutex<Vec<(NodeId, NodeId)>>,
+}
+
+impl AttrsOf {
+    fn held(&self) -> std::sync::MutexGuard<'_, Vec<(NodeId, NodeId)>> {
+        (self.of.lock()).unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn get(&self, n: NodeId) -> Option<NodeId> {
+        if !self.any.load(std::sync::atomic::Ordering::Relaxed) {
+            return None;
+        }
+        self.held().iter().find(|x| x.0 == n).map(|x| x.1)
+    }
+
+    fn set(&self, n: NodeId, of: NodeId) {
+        let mut held = self.held();
+        held.retain(|x| x.0 != n);
+        held.push((n, of));
+        self.any.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+impl Clone for AttrsOf {
+    fn clone(&self) -> Self {
+        let any = self.any.load(std::sync::atomic::Ordering::Relaxed);
+        AttrsOf {
+            any: any.into(),
+            of: std::sync::Mutex::new(self.held().clone()),
+        }
     }
 }
 
