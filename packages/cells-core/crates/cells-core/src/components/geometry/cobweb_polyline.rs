@@ -151,6 +151,17 @@ const INVALID_POINT: (&str, &str) = (
     "The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.",
 );
 
+/// How many vertices a `numPoints` of `v` asks for: it rounded, and one,
+/// as with none written, where it is below 0 or no number
+/// (`cobwebPolyline.vertices`).
+fn vertex_count(v: f64) -> f64 {
+    if v.is_finite() && v >= 0.0 {
+        v.round()
+    } else {
+        1.0
+    }
+}
+
 /// A point attribute's coordinates, undefined with a warning when it is
 /// no point; None when not given.
 fn point_attr(ctx: &mut PlanCtx<'_, '_>, p: Option<PointAttr>) -> Result<Option<GivenPoint>> {
@@ -277,7 +288,7 @@ fn info_from_input(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
             "numPoints",
             attrs.numPoints.as_ref(),
             Meanwhile::Unwritten,
-            "`numPoints` is read from what a reader enters: while that is no number, it is read as not written, one vertex",
+            "`numPoints` is read from what a reader enters: while that is no number or is below 0, it is read as not written, one vertex",
         ),
         (
             "attractThreshold",
@@ -287,9 +298,14 @@ fn info_from_input(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
         ),
     ];
     for (name, source, meanwhile, message) in numbers {
+        // A negative `attractThreshold` has its own info.
+        let least = match name {
+            "numPoints" => 0.0,
+            _ => f64::NEG_INFINITY,
+        };
         if let Some(source) = source
             && ctx
-                .input_may_leave_invalid(source, f64::is_finite)
+                .input_may_leave_invalid(source, |v| v.is_finite() && v >= least)
                 .is_some()
         {
             ctx.info_at_attribute(
@@ -310,8 +326,17 @@ fn info_from_input(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
 /// Plans the vertices, each from the one before (see the module's
 /// documentation), and the grades the current core gives them.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
     info_from_input(ctx, &attrs);
+    // One the DoenetML fixes below 0, or that is no number, is an error at
+    // it (DIAGNOSTICS-2.8, #5534). A written one is replaced by the count
+    // it asks for; one a value gives is held to a count as the run goes.
+    super::refuse_untaken(ctx, "numPoints", super::Takes::NotNegative);
+    if let Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) = attrs.numPoints
+        && vertex_count(v) != v
+    {
+        attrs.numPoints = Some(Source::constant(vertex_count(v)));
+    }
     // Its cap: a literal `numPoints`'s, else the most it holds.
     // Whether its count is a cell, not a number written.
     let live_count = !matches!(
@@ -319,8 +344,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None | Some(Source::Leaf(Leaf::Given(..) | Leaf::Const(_)))
     );
     let cap = match &attrs.numPoints {
-        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {
-            let n = v.round().max(1.0) as usize;
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
+            let n = v.max(1.0) as usize;
             if n > MAX_VERTICES {
                 super::past_most(ctx, MAX_VERTICES);
             }
@@ -353,12 +378,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Wire::attr(attr::numPoints, attrs.numPoints.clone()).unwrap_or_else(|| Wire::constant(1.0)),
     );
     let given_n = if live_count {
+        // Rounded (ATTRIBUTES-1.1), and one where it is below 0 or has no
+        // value, as a blank one of an empty input (#5589).
+        let finite = wiring.hidden(Source::computed_k(OpSpec::FiniteTo, given_n, 1.0));
+        let counted = wiring.hidden(Source::computed_k(OpSpec::NonNegTo, finite, 1.0));
+        let given_n = wiring.hidden(Source::computed(OpSpec::Round, vec![counted]));
         super::count_read(ctx, &mut wiring, given_n, LIVE_VERTICES, MAX_VERTICES)
     } else {
         given_n
     };
-    let at_least = wiring.hidden(Source::computed_k(OpSpec::Max, given_n, 0.0));
-    let live = wiring.hidden(Source::computed_k(OpSpec::Min, at_least, cap as f64));
+    let live = wiring.hidden(Source::computed_k(OpSpec::Min, given_n, cap as f64));
     // A negative threshold is read as not written, and one asked for
     // refused (INTERACTION-2.5, #5605).
     super::threshold_checks(
