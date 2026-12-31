@@ -3361,20 +3361,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$r.p"'
             - 'after the load: unexpected warning doenet-w0200 at "$c.X"'
             - 'after the load: unexpected warning doenet-w0200 at "$s.Value"'
-    cells:
-        ref: "#5139"
-        reason: "the suggestion keeps the case written, or there is none"
-        fails:
-            - 'after the load: no error at "$r.X" quoting ["$r[1].x"]'
-            - 'after the load: no error at "$r.p" quoting ["$r[1].P"]'
-            - 'after the load: no error at "$c.X" quoting ["$c[1].x"]'
-            - 'after the load: no error at "$l.X" quoting ["$l[1].x"]'
-            - 'after the load: no error at "$s.Value" quoting ["$s[1].value"]'
-            - 'after the load: unexpected error doenet-w0200 at "$r.X"'
-            - 'after the load: unexpected error doenet-w0200 at "$r.p"'
-            - 'after the load: unexpected error doenet-w0200 at "$c.X"'
-            - 'after the load: unexpected error doenet-e0106 at "$l.X"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.Value"'
 ```
 
 ```yaml case
@@ -3579,14 +3565,6 @@ expectedFailures:
         reason: "no error box"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5139"
-        reason: "the error suggests no index"
-        fails:
-            - 'no error at "$pl.numDimensions"'
-            - 'no error at "$vl.numDimensions"'
-            - 'unexpected error doenet-e0106 at "$pl.numDimensions"'
-            - 'unexpected error doenet-e0106 at "$vl.numDimensions"'
 ```
 
 ```yaml case
@@ -10266,12 +10244,6 @@ expectedFailures:
         reason: "no error box"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5139"
-        reason: "the error suggests no index"
-        fails:
-            - 'no error at "$l.atomicNumber"'
-            - 'unexpected error doenet-e0106 at "$l.atomicNumber"'
 ```
 
 ```yaml case

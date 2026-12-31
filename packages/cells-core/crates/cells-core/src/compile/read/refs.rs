@@ -4146,6 +4146,46 @@ impl<'a> SourceReader<'a> {
         )
     }
 
+    /// `$l.x`, a prop the items of collection `l` have and it lacks: the
+    /// error that suggests an index, in the items' spelling (LISTS-2.3,
+    /// #5139). None for any other reference.
+    fn items_prop_after(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<Error> {
+        let d = self.dast;
+        let &[_, prop] = d.macro_path(m) else {
+            return None;
+        };
+        if d.macro_has_index(m) {
+            return None;
+        }
+        // Reading `$l` alone says nothing of its own: what it reports is
+        // the reference's, already said or not.
+        // Its plan is dropped after: no branch reads it whole.
+        let (said, unnamed) = (ar.warnings.len(), ar.naming_nothing.clone());
+        let planned = ar.refs.len();
+        let head = self.walk_ref_upto(ar, t, scope, m, Some(1));
+        let target = head
+            .ok()
+            .filter(|head| ar.refs[head.index()].prop.is_none())
+            .and_then(|head| self.static_target(ar, t, head));
+        ar.truncate_refs(planned);
+        ar.warnings.truncate(said);
+        ar.naming_nothing = unnamed;
+        let (rt, x) = target?;
+        let ty = self.outlined(rt).elems[x.index()].component_type;
+        // A group has errors of its own.
+        if ty.plays(Role::Group) {
+            return None;
+        }
+        let spelled = self.item_spelled(ar, rt, x, ty, d.strings.get(prop).trim())?;
+        Some(self.collection_lacks(m, 1, rt, x, &spelled))
+    }
+
     fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
         match self.walk_ref_upto(ar, t, scope, m, None) {
             Err(e @ (Error::PathTooDeep(_) | Error::UnknownProp { .. })) => self
@@ -4155,7 +4195,7 @@ impl<'a> SourceReader<'a> {
                 .or_else(|| self.walk_entry_hide(ar, t, scope, m).map(Ok))
                 .or_else(|| self.walk_entry_words(ar, t, scope, m).map(Ok))
                 .or_else(|| self.walk_entry_prop(ar, t, scope, m).map(Ok))
-                .unwrap_or(Err(e)),
+                .unwrap_or_else(|| Err(self.items_prop_after(ar, t, scope, m).unwrap_or(e))),
             Ok(r)
                 if self.entry_reads_itself(ar, t, r, m)
                     || self.reads_its_collect(ar, t, r, m)
@@ -8135,8 +8175,27 @@ impl<'a> SourceReader<'a> {
                                 // component, not a collection of them.
                                 let collection = older
                                     || component_type.lists_items() && !component_type.is_input();
-                                return Err(if collection {
-                                    self.collection_lacks(m, first + i, cur_t, e, &prop)
+                                // A prop of its items, in their spelling,
+                                // after a list of values or of objects too
+                                // (`$l.x` → `$l[1].x`, LISTS-2.3, #5139).
+                                // A group has an error of its own, and one
+                                // read through a branch is the branches'.
+                                let spelled = (!older
+                                    && !after_iface
+                                    && (collection || !component_type.plays(Role::Group)))
+                                .then(|| {
+                                    let written = d.strings.get(names[i]).trim();
+                                    self.item_spelled(ar, cur_t, e, component_type, written)
+                                })
+                                .flatten();
+                                return Err(if collection || spelled.is_some() {
+                                    self.collection_lacks(
+                                        m,
+                                        first + i,
+                                        cur_t,
+                                        e,
+                                        spelled.as_deref().unwrap_or(&prop),
+                                    )
                                 } else {
                                     Error::UnknownProp { name, tag, prop }
                                 });
@@ -10168,6 +10227,89 @@ impl<'a> SourceReader<'a> {
             name,
             prop,
             suggestion,
+        }
+    }
+
+    /// Name or prop `written` of an item of collection `e` of template
+    /// `t`, of type `ty`, in the item's spelling: a name an iteration of a
+    /// repeat holds, or a prop of the items' type, in any case.
+    fn item_spelled(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+        written: &str,
+    ) -> Option<String> {
+        if let Body::Repeat { template } = self.outlined(t).elems[e.index()].body {
+            let held = (self.outlined(template).elems.iter())
+                .filter(|el| el.name_scope == ROOT_SCOPE && el.name != StrId::NONE)
+                .map(|el| self.dast.strings.get(el.name).trim())
+                .find(|name| !name.is_empty() && name.eq_ignore_ascii_case(written));
+            if let Some(name) = held {
+                return Some(name.to_string());
+            }
+        }
+        let item = self.collection_item_type(ar, t, e, ty)?;
+        item_spelling(item, written).map(str::to_string)
+    }
+
+    /// The type of the items of collection `e` of template `t`, of type
+    /// `ty`, where one type is known: a list of objects' (its `type`, or
+    /// what all its items are), a collect's `componentType`, a list of
+    /// values' kind, or a repeat's one item.
+    fn collection_item_type(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+    ) -> Option<ComponentType> {
+        if let Some(item) = ty.def().item {
+            return Some(item.ty);
+        }
+        // A list of points or of vectors: the type it writes for them.
+        if let Some(written) = self.written_items_type(t, e) {
+            return Some(written);
+        }
+        // A sequence: its structural form's item.
+        if let Some(item) = ty.def().structural.and_then(|st| st.is.def().item) {
+            return Some(item.ty);
+        }
+        if ty.plays(Role::ItemList) {
+            return self.items_type(ar, t, e);
+        }
+        if ty.gathers_components() {
+            let node = self.outlined(t).elems[e.index()].node;
+            let a = (node != NodeId::NONE)
+                .then(|| self.dast.attr_peek(node, "componentType"))
+                .flatten()?;
+            return ComponentType::from_tag(self.attr_text(a)?.trim());
+        }
+        let value = [
+            (Role::NumberValues, Role::Value),
+            (Role::CappedNumberValues, Role::Value),
+            (Role::MathValues, Role::MathValue),
+            (Role::CappedMathValues, Role::MathValue),
+            (Role::TextValues, Role::TextValue),
+            (Role::BooleanValues, Role::BooleanValue),
+        ];
+        if let Some((_, item)) = value.iter().find(|(of, _)| ty.plays(*of)) {
+            return Some(item.ty());
+        }
+        match self.outlined(t).elems[e.index()].body {
+            Body::Collect { component_type } => Some(component_type),
+            // A repeat whose iteration is one element: its type.
+            Body::Repeat { template } => {
+                let mut top = (self.outlined(template).elems.iter())
+                    .filter(|el| el.name_scope == ROOT_SCOPE && el.node != NodeId::NONE);
+                match (top.next(), top.next()) {
+                    (Some(one), None) => Some(one.component_type),
+                    _ => None,
+                }
+            }
+            _ if ty.lists_items() => self.item_type(t, e),
+            _ => None,
         }
     }
 
@@ -16219,4 +16361,18 @@ fn written_within(d: &crate::dast::Dast, node: NodeId, m: NodeId) -> bool {
         }
     }
     false
+}
+
+/// Prop `name` of an item of type `ty`, in the item's spelling: its own
+/// name for it, or a prop of the same letters in another case (`X` → `x`).
+fn item_spelling(ty: ComponentType, name: &str) -> Option<&'static str> {
+    let own = ty.canonical_prop(name);
+    let defs = ty.prop_defs();
+    defs.iter()
+        .find(|p| !p.unnamed && p.name == own)
+        .or_else(|| {
+            defs.iter()
+                .find(|p| !p.unnamed && p.name.eq_ignore_ascii_case(name))
+        })
+        .map(|p| p.name)
 }

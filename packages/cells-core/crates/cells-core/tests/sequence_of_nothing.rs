@@ -19,5 +19,7 @@ fn a_sequence_copied_from_what_names_nothing_is_the_blank() {
         .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
         .map(|d| d.code)
         .collect();
-    assert_eq!(codes, ["doenet-e0106", "doenet-e0104", "doenet-e0106"]);
+    // `$s.value`, a prop of the sequence's items, is the error after a
+    // collection that suggests an index (LISTS-2.3, #5139).
+    assert_eq!(codes, ["doenet-w0200", "doenet-e0104", "doenet-w0200"]);
 }
