@@ -1558,7 +1558,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::PiecesIn => {
             let pieces = handle(v(0))
                 .filter(|&h| crate::sym::piecewise::rows_of_pieces(engine.expr(h)).is_some());
-            let mut name = |k| handle(v(k)).and_then(|h| engine.variable_name(h));
+            let name = |k| handle(v(k)).and_then(|h| engine.variable_name(h));
             out[0] = match (pieces, name(1), name(2)) {
                 (Some(h), Some(from), Some(to)) => {
                     let to = engine.store(math_expressions::Expr::sym(&to));
