@@ -596,6 +596,15 @@ impl AggregateTree for Stamp<'_> {
         Stamp::picks_at_load(self, c)
     }
 
+    fn picks_vary(&self, c: Comp) -> bool {
+        let Comp::Elem(t, e) = c else { return false };
+        let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body else {
+            return false;
+        };
+        let def = &self.c.plans.choices[cid.index()];
+        !def.reactive && (def.branches.len() != 1 || def.num_to_select != Some(1))
+    }
+
     fn is_iteration_item(&self, c: Comp) -> bool {
         matches!(c, Comp::Elem(t, e) if self.c.plans.is_iteration_item(t, e))
     }

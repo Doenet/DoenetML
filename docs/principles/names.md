@@ -4016,16 +4016,6 @@ expectedFailures:
         reason: "the info is given once per document: the second select has none"
         fails:
             - 'no info at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
-    cells:
-        ref: "#5805"
-        reason: "a selectWeight by reference is an error at the select, which selects nothing"
-        fails:
-            - "p shows"
-            - "q shows"
-            - 'no info at "<select><option selectWeight=\"$z\"><text>a</text></option><option selectWeight=\"$s.ownNumber\"><text>b</text></option></select>"'
-            - 'no info at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
-            - 'unexpected error cells-banned at "<select><option selectWeight=\"$z\"><text>a</text></option><option selectWeight=\"$s.ownNumber\"><text>b</text></option></select>"'
-            - 'unexpected error cells-banned at "<select><option selectWeight=\"$t.ownNumber\"><section/></option></select>"'
 ```
 
 ```yaml case

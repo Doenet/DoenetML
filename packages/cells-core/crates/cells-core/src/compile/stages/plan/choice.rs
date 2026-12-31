@@ -135,6 +135,18 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// `error` of an option's `selectWeight`, `a`: marked at the reference
+    /// it reads, where it holds one.
+    fn weight_error(&self, a: AttrId, error: Error) -> Error {
+        match self.rd.single_macro(a) {
+            Some(mark) => Error::AtNode {
+                mark,
+                error: Box::new(error),
+            },
+            None => error,
+        }
+    }
+
     /// A choice's props: a select's `hide`; for a reactive choice also a
     /// hidden port per case condition (an else is a constant 1) and
     /// `choice`, the first of them that holds.
@@ -372,6 +384,26 @@ impl<'a> Planning<'a> {
             .into_vec();
             debug_assert_eq!(props.len(), num_to_select_port(own_type));
             props.push(num);
+            // Each option's weight written with a reference, a document
+            // constant too (`num_to_select_port` and on).
+            for (_, _, a) in self.rd.choice(cid).weights_at.clone() {
+                let nodes = d.attr_children(a);
+                let weight = self
+                    .rd
+                    .plan_scalar(&mut self.ar, t, scope, nodes)
+                    .map_err(|e| self.weight_error(a, e))?;
+                if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = weight
+                    && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
+                {
+                    let mark = self.ar.refs[p.index()].node;
+                    let shown = format!("${}", d.macro_written(mark));
+                    return Err(self.weight_error(a, Error::BooleanAsCount { shown }));
+                }
+                props.push(match weight {
+                    Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
+                    weight => weight,
+                });
+            }
             // A pick that says whether it picks with replacement is read,
             // so one that reads itself is a cycle.
             if let Some((a, at)) = self.rd.choice(cid).replacement_at

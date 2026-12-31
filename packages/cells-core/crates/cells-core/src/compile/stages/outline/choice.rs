@@ -191,6 +191,7 @@ impl Outlining<'_> {
         // (condition attribute, body nodes, weight) per branch, and its key.
         let mut branches: Vec<(Option<AttrId>, Vec<NodeId>, f64)> = Vec::new();
         let mut branch_keys: Vec<Box<str>> = Vec::new();
+        let mut weights_at: Vec<(usize, NodeId, AttrId)> = Vec::new();
         // Whether each branch keeps the whitespace-only text it holds: a
         // group's, a case's, an else's and an option's do where what they
         // reach keeps it; a conditionalContent's own body does not (ADR
@@ -308,6 +309,13 @@ impl Outlining<'_> {
                                 && let Some(cycle) = self.rd().cycle_through_holder(t, e, m) =>
                         {
                             return Err(cycle);
+                        }
+                        // One written with a reference: the check's.
+                        Some(a) if self.rd().attr_text(a).is_none() => {
+                            let own = d.attr(n, "selectWeight").is_some();
+                            let by = source.filter(|_| !own).unwrap_or(n);
+                            weights_at.push((branches.len(), by, a));
+                            1.0
                         }
                         Some(a) => self.rd().literal_attr(a, "selectWeight")?,
                         None => 1.0,
@@ -750,6 +758,7 @@ impl Outlining<'_> {
             replacement_at,
             replacement_by: None,
             weights: branches.iter().map(|b| b.2).collect(),
+            weights_at,
             for_variants: if for_variants.iter().any(|v| !v.is_empty()) {
                 for_variants
             } else {
@@ -1647,6 +1656,7 @@ impl Outlining<'_> {
             replacement_at: None,
             replacement_by: None,
             weights: vec![1.0],
+            weights_at: Vec::new(),
             for_variants: Vec::new(),
             iface: HashMap::default(),
             used: Vec::new(),

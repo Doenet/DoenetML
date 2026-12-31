@@ -79,6 +79,9 @@ pub(crate) struct Constants<'a, 'c> {
     engine: std::cell::RefCell<Option<crate::sym::Engine>>,
     /// The warnings that checking the choices finds.
     pub(crate) warnings: Vec<Diagnostic>,
+    /// The options' weights of each select that writes one with a reference,
+    /// as checking it evaluated them (#5805).
+    pub(crate) weights: Vec<(ChoiceId, Vec<f64>)>,
 }
 
 impl<'a, 'c> Constants<'a, 'c> {
@@ -157,6 +160,7 @@ impl<'a, 'c> Constants<'a, 'c> {
             flags,
             engine: std::cell::RefCell::new(None),
             warnings: Vec::new(),
+            weights: Vec::new(),
         };
         k.settle();
         k
@@ -2695,6 +2699,43 @@ fn check_primes(
     Ok(())
 }
 
+/// An option's weight written with a reference, attribute `a` of `option`,
+/// planned at port `n`: one number wherever the select is drawn, and in
+/// every variant. An error is marked at the attribute.
+fn option_weight(
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    n: GraphNode,
+    (option, a): (NodeId, AttrId),
+) -> std::result::Result<f64, Error> {
+    let attr = "selectWeight";
+    let written = || c.dast.content_written(c.dast.attr_children(a));
+    let error = if !k.is_constant(n) {
+        not_constant(k, c, "option", option, attr, n)
+    } else {
+        match k.range(n).as_point() {
+            Some(w) if w.is_finite() => return Ok(w),
+            Some(_) => Error::BadValue {
+                attr: attr.into(),
+                text: written(),
+            }
+            .at_attr(attr),
+            // One that differs by the variant or the iteration isn't read yet.
+            None => Error::ChoiceNotAnalysable {
+                tag: "option".into(),
+                attr: attr.into(),
+                part: written(),
+                within: None,
+            }
+            .at_attr(attr),
+        }
+    };
+    Err(Error::AtNode {
+        mark: option,
+        error: Box::new(error),
+    })
+}
+
 /// A `<select>`, element `e` of template `t`, choice `cid`: its
 /// `numToSelect` a constant, and whatever it can be drawable from its
 /// options (ADR 0014). Returns the most it can be, and whether it varies
@@ -2763,6 +2804,13 @@ fn check_select(
     }
     let num = v as u32;
     let def = &c.plans.choices[cid.index()];
+    let mut weights = def.weights.clone();
+    for (i, &(option, by, a)) in def.weights_at.iter().enumerate() {
+        weights[option] = option_weight(k, c, g.port(t, e, pi + 1 + i), (by, a))?;
+    }
+    if !def.weights_at.is_empty() {
+        k.weights.push((cid, weights.clone()));
+    }
     // Whether the select can draw its picks is a fact about the source,
     // checked here and not when drawing, which a select in a repeat does
     // for every iteration a student adds (ADR 0014).
@@ -2784,7 +2832,7 @@ fn check_select(
                 options: n,
             });
         }
-        let drawable = def.weights.iter().filter(|&&w| w > 0.0).count();
+        let drawable = weights.iter().filter(|&&w| w > 0.0).count();
         if drawable == 0 || !def.with_replacement && num as usize > drawable {
             return Err(Error::Unsupported(
                 "a <select> whose remaining options all have weight 0".into(),

@@ -311,6 +311,9 @@ fn compile_once(
         let found = stages::check::check(CompiledRef { dast, plans }, check_cycles)?;
         plans.structural_depth = found.structural_depth;
         let mut picks: Vec<Vec<(ElemId, PickCount)>> = vec![Vec::new(); plans.templates.len()];
+        for (cid, weights) in found.weights {
+            plans.choices[cid.index()].weights = weights;
+        }
         for &(cid, n) in &found.picks {
             let (t, e) = plans.choices[cid.index()].at;
             picks[t.index()].push((e, n));

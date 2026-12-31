@@ -1036,6 +1036,7 @@ impl Outlining<'_> {
             replacement_at: None,
             replacement_by: None,
             weights: vec![1.0; n],
+            weights_at: Vec::new(),
             for_variants: Vec::new(),
             iface: HashMap::default(),
             used: Vec::new(),

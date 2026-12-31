@@ -673,12 +673,10 @@ expectedFailures:
             - 'no info at "from=\"$n\""'
     cells:
         ref: "#3798, #3896, #5345"
-        reason: "no info at load where a reader could cause it, the error for a selectWeight is at the whole select, and the one for an index quotes the list alone"
+        reason: "no info at load where a reader could cause it, and the error for an index quotes the list alone"
         fails:
             - 'no error at "to=\"$l[$n]\""'
-            - 'no error at "selectWeight=\"$n\""'
             - 'unexpected error doenet-e0070 at "to=\"$l[$n]\""'
-            - 'unexpected error cells-banned at "<select><option selectWeight=\"$n\">u</option><option>v</option></select>"'
 ```
 
 ```yaml case

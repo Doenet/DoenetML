@@ -64,7 +64,14 @@ pub(crate) struct ChoiceDef {
     /// place, and what each of its options says (CHOICES-2.6);
     /// `with_replacement` is then false, the stricter.
     pub(crate) replacement_by: Option<((TemplateId, ElemId), Vec<bool>)>,
+    /// How likely each option is to be picked, against the others: 1 where
+    /// not written, and for one written with a reference, until the check
+    /// evaluates it.
     pub(crate) weights: Vec<f64>,
+    /// Each option's `selectWeight` that is no literal, by the option's
+    /// position, and the element that writes it: a document constant the check evaluates into `weights`
+    /// (#5805), at the hidden ports after `numToSelect`'s.
+    pub(crate) weights_at: Vec<(usize, NodeId, AttrId)>,
     /// Load-time: each option's `selectForVariants`, lower case, the
     /// variant names it is picked for (ADR 0085); empty when no option
     /// writes one.

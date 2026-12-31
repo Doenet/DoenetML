@@ -245,6 +245,11 @@ pub(crate) trait AggregateTree {
     /// Whether `c` is a load-time choice (a `<select>`) whose picks the
     /// walk does not see one by one: the template graph's.
     fn picks_at_load(&self, c: Self::C) -> bool;
+    /// Whether what `c`, a load-time choice, picks can differ: not one of
+    /// a single option that picks it.
+    fn picks_vary(&self, c: Self::C) -> bool {
+        self.picks_at_load(c)
+    }
     /// Whether `c` is the item of a repeat over content, which is no
     /// component of the current core's: it takes no number.
     /// The ports of sort or shuffle `o`'s `componentOrder`, one a place
@@ -1220,7 +1225,7 @@ pub(crate) trait AggregateTree {
                 Some(StructureKind::Transparent { .. }) => {
                     // A build numbers what a load-time choice's picks
                     // hold, and what follows them by how many they hold.
-                    let picks = self.picks_at_load(k);
+                    let picks = self.picks_vary(k);
                     if picks {
                         seq.div.varies = true;
                         seq.blocks.varies = true;
@@ -1526,8 +1531,7 @@ pub(crate) trait AggregateTree {
                 kind => {
                     // A build numbers what a load-time choice's picks hold,
                     // and what follows them by how many they hold.
-                    if matches!(kind, Some(StructureKind::Transparent { .. }))
-                        && self.picks_at_load(k)
+                    if matches!(kind, Some(StructureKind::Transparent { .. })) && self.picks_vary(k)
                     {
                         for counter in counters.iter_mut() {
                             counter.varies = true;
