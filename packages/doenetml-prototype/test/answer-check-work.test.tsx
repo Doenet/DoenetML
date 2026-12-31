@@ -332,6 +332,38 @@ describe("an answer's check-work button", () => {
         );
     });
 
+    test.each([
+        ["a p", (i: string) => `<p>In ${i}</p>`],
+        ["a div", (i: string) => `<div>In ${i}</div>`],
+        ["a span", (i: string) => `<span>In ${i}</span>`],
+        ["a p in a div", (i: string) => `<div><p>In ${i}</p></div>`],
+    ])("is submitted by Enter in its only input, in %s", async (_, inside) => {
+        const enter = () =>
+            act(async () => {
+                container.querySelector("#t1_input")!.dispatchEvent(
+                    new KeyboardEvent("keydown", {
+                        key: "Enter",
+                        bubbles: true,
+                    }),
+                );
+            });
+        await open(
+            `<answer name="ans">${inside(`<textInput name="t1"/>`)}<award><when>$t1 = a</when></award></answer>`,
+        );
+        await enter();
+        expect(button("ans_button").className).toBe(
+            "check-work check-work-incorrect",
+        );
+        // With two there, the other may still be empty.
+        await open(
+            `<answer name="ans">${inside(`<textInput name="t1"/><textInput name="t2"/>`)}<award><when>$t1 = a and $t2 = b</when></award></answer>`,
+        );
+        await enter();
+        expect(button("ans_button").className).toBe(
+            "check-work check-work-unvalidated",
+        );
+    });
+
     test("counts down the attempts left, and is disabled once none are", async () => {
         const doc = await open(
             `<answer name="ans" maxNumAttempts="2"><mathInput name="mi"/><award><math>x</math></award></answer>`,

@@ -69,8 +69,6 @@ type InputChild = {
     htmlId: string;
     fullButton: boolean;
     drawsButton: boolean;
-    /** Whether Enter in it submits the answer, when it is its only one. */
-    enterSubmits: boolean;
     /** Whether the answer made it (from what the answer holds): it has no
      * node of the source. */
     made: boolean;
@@ -98,6 +96,7 @@ const ENTER_ONLY_ENTERS = new Set([
 type StoredElement = {
     type?: string;
     name?: string;
+    children?: readonly unknown[];
     data?: {
         htmlId?: string;
         props?: Record<string, unknown>;
@@ -140,7 +139,6 @@ function useInputChild(
                         (element.name === "choiceInput" && !props.inline) ||
                         (element.name === "textInput" &&
                             Boolean(props.expanded)),
-                    enterSubmits: !ENTER_ONLY_ENTERS.has(element.name),
                     made: element.data?.node === undefined,
                 };
             }
@@ -150,7 +148,6 @@ function useInputChild(
             a?.htmlId === b?.htmlId &&
             a?.fullButton === b?.fullButton &&
             a?.drawsButton === b?.drawsButton &&
-            a?.enterSubmits === b?.enterSubmits &&
             a?.made === b?.made,
     );
     return React.useMemo(
@@ -160,6 +157,41 @@ function useInputChild(
                 : found,
         [found, prefix],
     );
+}
+
+/** The name of the first input at any depth among `children` (in a `<p>`,
+ * say), by the flat DAST. */
+function firstInputName(
+    elements: unknown[],
+    children: readonly unknown[],
+): string | undefined {
+    for (const child of children) {
+        if (typeof child !== "object" || child === null) continue;
+        const id = (child as { id?: unknown }).id;
+        if (typeof id !== "number") continue;
+        const element = elements[id] as StoredElement | undefined;
+        if (element?.type !== "element") continue;
+        if (element.name?.endsWith("Input")) return element.name;
+        const inside = firstInputName(elements, element.children ?? []);
+        if (inside) return inside;
+    }
+    return undefined;
+}
+
+/** Whether Enter in the answer's one input, wherever in it that is written,
+ * submits it; `wanted` says that it has just one. */
+function useEnterSubmits(
+    children: readonly unknown[],
+    wanted: boolean,
+): boolean {
+    return useAppSelector((state) => {
+        if (!wanted) return false;
+        const name = firstInputName(
+            elementsArraySelector(state) as unknown[],
+            children,
+        );
+        return name !== undefined && !ENTER_ONLY_ENTERS.has(name);
+    });
 }
 
 /** Whether an answer stacks its inputs and button, as `DoenetViewer`'s
@@ -227,6 +259,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 
     const toInput = Boolean(delegateCheckWorkToInput);
     const input = useInputChild(node.children, toInput);
+    const enterSubmits = useEnterSubmits(node.children, toInput);
     // Its description, as `DoenetViewer` draws it: in the input the
     // answer made, which takes the answer's description; else here, behind
     // an info button after its button, which names it, and no second time
@@ -325,7 +358,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     return (
         <span id={htmlId} style={answerStyle(stacked)}>
             <AnswerSubmitContext.Provider
-                value={input?.enterSubmits && !disabled ? submitEntry : null}
+                value={enterSubmits && !disabled ? submitEntry : null}
             >
                 <DelegatedCheckWorkContext.Provider value={delegated}>
                     {inputs}
