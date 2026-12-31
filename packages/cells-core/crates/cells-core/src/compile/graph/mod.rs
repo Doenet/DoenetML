@@ -689,6 +689,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         chosen_exprs: FxMap::default(),
         cases: FxMap::default(),
         ref_children: FxMap::default(),
+        entry_in: FxMap::default(),
         extends: FxMap::default(),
         instances: Vec::new(),
         order: Vec::new(),
@@ -829,6 +830,9 @@ pub(super) struct Stamp<'c> {
     pub(super) row_of: FxMap<Comp, (Comp, usize)>,
     /// What each copy a collect made is a copy of.
     pub(super) copy_origin: FxMap<Comp, Comp>,
+    /// The list each element that is an entry of one, a row as it stands,
+    /// is in.
+    pub(super) entry_in: FxMap<Comp, Comp>,
     /// Each flag a collect holds an entry it gathered by, with the
     /// entry's ports it spares ([`Plans::collect_flags`]).
     pub(super) entry_flags: Vec<(Comp, GraphNode, Vec<u16>)>,

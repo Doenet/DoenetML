@@ -3335,12 +3335,6 @@ doenetML: |
     <div styleNumber="2"><p><group styleNumber="0"><point name="P"/> <text name="t">a</text></group></p><graph styleNumber="0"><point name="Q"/></graph><p styleNumber="0"><point name="R"/></p><p><group><point name="S"/></group></p></div>
     <p name="p">$P.styleNumber $t.styleNumber $Q.styleNumber $R.styleNumber $S.styleNumber</p>
 expect: { showsOf: [{ name: p, shows: "1 0 1 1 2" }] }
-expectedFailures:
-    cells:
-        ref: "#5780"
-        reason: "it takes the style around the 0"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -6494,12 +6488,6 @@ expect:
         C: { label: A, style: { markerColor: "#D4042D", labelColor: "#BE5A0E" } }
         F: { label: B, style: { markerColor: "#644CD6", labelColor: "#644CD6" } }
         G: { label: D, style: { markerColor: "#D4042D", labelColor: "#D4042D" } }
-expectedFailures:
-    cells:
-        ref: "#5781"
-        reason: "an extend's label is in its object's style"
-        fails:
-            - "after the load: renders E: style.labelColor"
 ```
 
 ```yaml case

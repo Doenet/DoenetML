@@ -841,74 +841,85 @@ impl<'c> Builder<'c> {
         }
     }
 
-    /// The collect's style number on its copy `copy` of `of`, where `of`
-    /// writes none ([`Plans::collect_style_port`], as the template graph
-    /// asks): its slot, or its constant where a pruned build gives the
-    /// constant no slot.
+    /// The style number of `copy`, what collect `collect` gathers of `of`,
+    /// where `of` is given none: its list's, for an entry of one that
+    /// writes one, else the collect's (LISTS-1.5, #5782). The template graph
+    /// does the same.
     fn collect_style(&mut self, copy: CompIdx, of: CompIdx, collect: CompIdx, inst: Instance) {
-        let i = self.comp_instance[of.index()];
-        if i.is_none() {
-            self.row_collect_style(copy, of, collect);
+        let ty = self.components.component_type[copy.index()];
+        let Some(pi) = ty.style_prop() else {
             return;
+        };
+        let source = match self.style_giver(of) {
+            Some(giver) if giver == of => return,
+            Some(list) => self.components.component_type[list.index()]
+                .style_prop()
+                .and_then(|at| self.slot_or_const(list, at))
+                .map(BuiltSource::Alias),
+            None => {
+                match (self.compiled.plans).collect_style_port(ty, (inst.template, inst.elem)) {
+                    Some(at) => self.slot_or_const(collect, at).map(BuiltSource::Alias),
+                    None => Some(BuiltSource::Const(1.0)),
+                }
+            }
+        };
+        if let Some(source) = source {
+            let s = self.slot(copy, pi);
+            self.set_source(s, source);
         }
-        let source = self.instances[i.index()];
-        let Some((pi, at)) = self.compiled.plans.collect_style_port(
-            self.compiled.dast,
-            (source.template, source.elem),
-            (inst.template, inst.elem),
-        ) else {
-            return;
-        };
-        let Some(around) = self.slot_or_const(collect, at) else {
-            return;
-        };
-        let s = self.slot(copy, pi);
-        self.set_source(s, BuiltSource::Alias(around));
     }
 
-    /// The collect's style number on `copy`, what it gathers for `row`, an
-    /// entry of a list, which writes none of its own
-    /// (`collect.list-entries`), but where the entry takes one from what it
-    /// names. The template graph does the same.
-    fn row_collect_style(&mut self, copy: CompIdx, row: CompIdx, collect: CompIdx) {
-        let style = |b: &Self, c: CompIdx| b.components.component_type[c.index()].style_prop();
-        let (Some(pi), Some(at)) = (style(self, copy), style(self, collect)) else {
-            return;
-        };
-        if let Some(own) = style(self, row) {
-            let own = self.slot(row, own);
-            let missing = self.missing_slot();
-            // None of its own: the missing value, or a style it takes
-            // that is unset (a numeric operator's, #4176).
-            let mut at = own;
-            while let BuiltSource::Alias(s) = self.sources[at.index()]
-                && s != missing
-                && s != at
-            {
-                at = s;
-            }
-            let none = match self.sources[at.index()] {
-                BuiltSource::Alias(s) => s == missing,
-                BuiltSource::Const(v) => at != own && v.is_nan(),
-                // Not stamped yet: the operator's, stamped after its
-                // results are gathered.
-                BuiltSource::Unset => {
-                    at != own && at.index() < self.slot_comp.len() && {
-                        let of = self.slot_comp[at.index()];
-                        (self.components.component_type.get(of.index()))
-                            .is_some_and(|ty| ty.computes_entries())
-                    }
-                }
-                _ => false,
+    /// What gives `c` a style before what it sits in does, as
+    /// `Document::style_givers` finds it: `c` where it, or what it shows,
+    /// writes a `styleNumber`; else, for an entry of a list, the list where
+    /// that does; else none.
+    pub(super) fn style_giver(&mut self, c: CompIdx) -> Option<CompIdx> {
+        if self.gives_style(c) {
+            return Some(c);
+        }
+        let list = self.components.parent[c.index()];
+        (list != CompIdx::NONE
+            && self.components.shape(list).entry_row().is_some()
+            && self.gives_style(list))
+        .then_some(list)
+    }
+
+    /// Whether `c`, or what it refers to or a row is made for, writes a
+    /// `styleNumber`.
+    fn gives_style(&mut self, c: CompIdx) -> bool {
+        let mut at = c;
+        for _ in 0..64 {
+            let mut next = match self.components.referent[at.index()] {
+                CompIdx::NONE => self.source_of_row(at),
+                of => Some(of),
             };
-            if !none {
-                return;
+            let i = self.comp_instance[at.index()];
+            if !i.is_none() {
+                let inst = self.instances[i.index()];
+                let plans = &self.compiled.plans;
+                if plans.writes_style(self.compiled.dast, inst.template, inst.elem) {
+                    return true;
+                }
+                // One whose ports are not made yet.
+                let extend = plans.templates[inst.template.index()]
+                    .plan(inst.elem)
+                    .extend;
+                // What a collect gathers may not be known yet: the style
+                // planned for the extend itself, as the graph.
+                if extend.is_some_and(|p| plans.names_gathered(p)) {
+                    return true;
+                }
+                if let (None, Some(p)) = (next, extend) {
+                    let ty = self.components.component_type[at.index()];
+                    next = self.extend_referent(p, inst.scope, ty).ok().flatten();
+                }
+            }
+            match next {
+                Some(of) if of != at => at = of,
+                _ => return false,
             }
         }
-        if let Some(from) = self.slot_or_const(collect, at) {
-            let s = self.slot(copy, pi);
-            self.set_source(s, BuiltSource::Alias(from));
-        }
+        false
     }
 
     /// The collect's flags on its copy `copy` of `of`, where `of` writes

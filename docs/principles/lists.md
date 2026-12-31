@@ -15841,13 +15841,6 @@ expectedFailures:
         fails:
             - 'after the load: renders g: values'
             - 'after the load: renders h: values'
-    cells:
-        ref: "#5811"
-        reason: "a sort's or a shuffle's entries aren't in their own colors, and a collect's don't take its"
-        fails:
-            - 'after the load: renders e: values'
-            - 'after the load: renders f: values'
-            - 'after the load: renders g: values'
 ```
 
 ```yaml case
@@ -15869,15 +15862,6 @@ steps:
       name: h
       value: false
       expect: { renders: { b: { values: [{ textColor: black }, { textColor: green }, { textColor: black }] }, f: { values: [{ textColor: black }, { textColor: green }, { textColor: black }] } } }
-expectedFailures:
-    cells:
-        ref: "#5811"
-        reason: "a sort's or a shuffle's entries aren't in their own colors"
-        fails:
-            - 'after the load: renders a: values'
-            - 'after the load: renders b: values'
-            - 'after the load: renders e: values'
-            - 'after step 1 (setBoolean): renders b: values'
 ```
 
 ```yaml case
@@ -15914,11 +15898,9 @@ steps:
     - { do: typeMath, name: n, value: "0", expect: { renders: { c: { values: [{ textColor: green }, { textColor: black }] } } } }
 expectedFailures:
     cells:
-        ref: "#5811, #5172"
-        reason: "the list's color isn't its entries', and a reference to one has none"
+        ref: "#5811"
+        reason: "an info at the styleNumber an input gives, as other cases of it expect"
         fails:
-            - 'after the load: renders a: values'
-            - 'after the load: renders d: values'
             - 'after the load: unexpected info cells-setting-default at "styleNumber=\"$n\""'
             - 'after step 1 (typeMath): unexpected info cells-setting-default at "styleNumber=\"$n\""'
 ```
@@ -15940,15 +15922,6 @@ steps:
       name: h
       value: true
       expect: { renders: { b: { values: [{ textColor: green }, { as: display, textColor: black }] }, d: { values: [{ textColor: green }] }, e: { values: [{ textColor: green }] } } }
-expectedFailures:
-    cells:
-        ref: "#5811"
-        reason: "a copy of a sort has no colors"
-        fails:
-            - 'after the load: renders d: values'
-            - 'after the load: renders e: values'
-            - 'after step 1 (setBoolean): renders d: values'
-            - 'after step 1 (setBoolean): renders e: values'
 ```
 
 ```yaml case
@@ -15969,12 +15942,6 @@ steps:
       value: "8"
       expect: { showsOf: [{ name: "u.q", shows: "4, 8" }, { name: "t[1].q", shows: "4, 8" }, { name: "w.q", shows: "4, 8" }], renders: { w.q: { values: [{ textColor: green }, { textColor: black }] } } }
     - { do: reload, expect: { showsOf: [{ name: "w.q", shows: "4, 8" }], renders: { w.q: { values: [{ textColor: green }, { textColor: black }] } } } }
-expectedFailures:
-    cells:
-        ref: "#5811"
-        reason: "a copy of a shuffle has no colors"
-        fails:
-            - 'after the load: renders a: values'
 ```
 
 ```yaml case
@@ -15987,15 +15954,6 @@ expect:
     renders: { a: { values: [{ textColor: red }, { textColor: black }] }, b: { values: [{ textColor: black }, { textColor: green }] } }
 steps:
     - { do: setBoolean, name: h, value: false, expect: { renders: { a: { values: [{ textColor: red }, { textColor: black }, { textColor: black }] }, b: { values: [{ textColor: black }, { textColor: green }, { textColor: black }] } } } }
-expectedFailures:
-    cells:
-        ref: "#5811"
-        reason: "a sort's entries have no colors"
-        fails:
-            - 'after the load: renders a: values'
-            - 'after the load: renders b: values'
-            - 'after step 1 (setBoolean): renders a: values'
-            - 'after step 1 (setBoolean): renders b: values'
 ```
 
 ```yaml case
@@ -16023,12 +15981,6 @@ doenetML: |
     <graph styleNumber="4"><point name="m3" extend="$m[2]"/></graph>
     <p name="p">$c1.styleNumber $c2.styleNumber | $d1.styleNumber $d2.styleNumber | $l1.styleNumber $l2.styleNumber | $m1.styleNumber $m2.styleNumber | $m3.styleNumber</p>
 expect: { showsOf: [{ name: p, shows: "3 2 | 3 1 | 3 2 | 3 1 | 4" }] }
-expectedFailures:
-    cells:
-        ref: "#5782"
-        reason: "with no style from its source or its list, it is in style 1, not its graph's"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -16048,11 +16000,6 @@ expectedFailures:
         reason: "an entry of a list has the style of its graph"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5782"
-        reason: "a bare reference is in style 1, and an extend's and a list's style are lost"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -16064,11 +16011,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "5 3 1" }] }
 expectedFailures:
     js:
-        ref: "#5783"
-        reason: "it is in the style of the list's graph"
-        fails:
-            - "after the load: p shows"
-    cells:
         ref: "#5783"
         reason: "it is in the style of the list's graph"
         fails:

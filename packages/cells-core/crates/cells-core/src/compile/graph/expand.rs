@@ -915,39 +915,27 @@ impl<'c> Stamp<'c> {
         Comp::Made(m)
     }
 
-    /// The style number of collect `e` of template `t` on `copy`, what it
-    /// gathers for `row`, an entry of a list, which writes none of its own
-    /// (`collect.list-entries`), but where the entry takes one from what it
-    /// names. The build does the same.
-    fn row_collect_style(&mut self, copy: Comp, row: Comp, (t, e): (TemplateId, ElemId)) {
-        let style = |b: &Self, c: Comp| b.component_type(c).style_prop();
-        let (Some(pi), Some(at)) = (style(self, copy), style(self, Comp::Elem(t, e))) else {
+    /// The style number of `copy`, what collect `e` of template `t` gathers
+    /// of `of`, where `of` is given none, as the build gives it
+    /// (`Builder::collect_style`).
+    fn collect_style(&mut self, copy: Comp, of: Comp, (t, e): (TemplateId, ElemId)) {
+        let ty = self.component_type(copy);
+        let Some(pi) = ty.style_prop() else {
             return;
         };
-        if let Some(own) = style(self, row) {
-            let own = self.slot(row, own);
-            let missing = self.missing();
-            // None of its own: the missing value, or a style it takes
-            // that is unset (a numeric operator's, #4176), as the build
-            // reads it.
-            let mut at = own;
-            while let Def::Alias(n) = self.g.defs[at.index()]
-                && n != missing
-                && n != at
-            {
-                at = n;
-            }
-            let none = match self.g.defs[at.index()] {
-                Def::Alias(n) => n == missing,
-                Def::Const(k) => at != own && k.get().is_some_and(f64::is_nan),
-                _ => false,
-            };
-            if !none {
-                return;
-            }
-        }
-        let (s, from) = (self.slot(copy, pi), self.g.port(t, e, at));
-        self.set(s, Def::Alias(from));
+        let def = match self.style_giver(of) {
+            Some(giver) if giver == of => return,
+            Some(list) => match self.component_type(list).style_prop() {
+                Some(at) => Def::Alias(self.slot(list, at)),
+                None => return,
+            },
+            None => match self.c.plans.collect_style_port(ty, (t, e)) {
+                Some(at) => Def::Alias(self.g.port(t, e, at)),
+                None => Def::Const(Known::of(1.0)),
+            },
+        };
+        let s = self.slot(copy, pi);
+        self.set(s, def);
     }
 
     /// The node of how many entries list `list` has, where a value gives
@@ -1199,14 +1187,8 @@ impl<'c> Stamp<'c> {
         for (&copy, &f) in copies.iter().zip(&found) {
             self.copy_origin.insert(copy, f);
             // The collect's style, where its source writes none (#2983).
-            if let Comp::Elem(ft, fe) = f
-                && let Some((pi, at)) = c.plans.collect_style_port(c.dast, (ft, fe), (t, e))
-            {
-                let (s, around) = (self.slot(copy, pi), self.g.port(t, e, at));
-                self.set(s, Def::Alias(around));
-            }
+            self.collect_style(copy, f, (t, e));
             let Comp::Elem(ft, fe) = f else {
-                self.row_collect_style(copy, f, (t, e));
                 continue;
             };
             for flag in c.plans.collect_flags(c.dast, (ft, fe), (t, e)) {

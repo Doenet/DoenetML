@@ -197,15 +197,47 @@ pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props)
     out.insert("selectedStyle".into(), Value::Object(colors));
 }
 
-/// The text colors of `c`'s label (its last `<label>` child's style, else
-/// its own), as a renderer colors the label's text.
+/// The text colors of `c`'s label, as a renderer colors the label's text:
+/// its `<label>`'s style; where it shows the label of what it extends or
+/// copies, the one that label writes, else its own (INHERITANCE-1.9).
 fn label_text_style(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
     // The label it uses (REFERENCES-1.7): of several, the one not superseded.
-    let style = style_of(r, kept_child(r.doc, c, "label").unwrap_or(c));
+    let styled = kept_child(r.doc, c, "label")
+        .or_else(|| {
+            let (label, reads) = shown_label(r.doc, c)?;
+            for cell in reads {
+                r.follow(cell);
+            }
+            Some(label)
+        })
+        .unwrap_or(c);
+    let style = style_of(r, styled);
     ["textColor", "textColorDarkMode"]
         .into_iter()
         .filter_map(|key| Some((key.to_string(), style.get(key)?.clone())))
         .gathered()
+}
+
+/// The `<label>` that `c`, which holds none, shows of what it extends or
+/// copies, where that label is given a style of its own; and the cells read.
+fn shown_label(doc: &Document, c: CompIdx) -> Option<(CompIdx, Vec<CellIdx>)> {
+    let mut reads = Vec::new();
+    let mut at = c;
+    for _ in 0..64 {
+        if doc
+            .setting_written(at, "labelIsName")
+            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
+        {
+            return None;
+        }
+        at = doc.style_source(at, &mut reads)?;
+        if let Some(label) = kept_child(doc, at, "label") {
+            return doc
+                .is_given_style(label, &mut reads)
+                .then_some((label, reads));
+        }
+    }
+    None
 }
 
 /// Whether the hold flag `name` (`fixed`, `fixLocation`) holds `c`,

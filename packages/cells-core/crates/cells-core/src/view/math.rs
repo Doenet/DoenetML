@@ -573,13 +573,17 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         } else {
                             r.text(c, "value")
                         };
-                        return props([("value", value.into())]);
+                        let mut out = props([("value", value.into())]);
+                        insert_text_style(r, c, &mut out);
+                        return out;
                     }
                     // As the math it shows is typeset (LISTS-1.5, #5813).
-                    props([
+                    let mut out = props([
                         ("latex", displayed_held_latex(r, c, cell).into()),
                         ("renderMode", render_mode(r, c).into()),
-                    ])
+                    ]);
+                    insert_text_style(r, c, &mut out);
+                    out
                 }),
                 ..Contract::default()
             },

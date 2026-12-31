@@ -1,7 +1,7 @@
 //! Styles settled at load (ADR 0084), as a reader reads them.
 
-use crate::document::CompIdx;
-use crate::testing::test_utils::load;
+use crate::document::{Child, CompIdx};
+use crate::testing::test_utils::{load, load_unpruned};
 
 fn find(doc: &crate::Document, name: &str) -> CompIdx {
     doc.resolve_path(name)
@@ -477,4 +477,82 @@ fn a_copied_module_brings_its_definitions_to_the_division_it_is_in() {
     .unwrap();
     assert_eq!(style_value(&doc, "k", "lineColor"), "green");
     assert_eq!(style_value(&doc, "out", "lineColor"), "red");
+}
+
+/// A reference takes the style its source writes, and with none written
+/// that of what it is in, not what its source is drawn in (INHERITANCE-1.5):
+/// the same whether or not the load keeps the source's own style number,
+/// which a read of it (`$n.styleNumber`) does in a pruned load too (#5166).
+#[test]
+fn a_reference_in_a_styled_container_is_in_its_style_whatever_is_read() {
+    let src = r#"<p name="p" styleNumber="3">$n<number name="e" extend="$n"/></p>
+<p name="q" styleNumber="3">$t</p>
+<p name="s" styleNumber="2"><select extend="$c"/></p>
+<setup><number name="n">3</number><text name="t" styleNumber="4">a</text>
+<select name="c"><option><text name="o">b</text></option></select></setup>"#;
+    let read = r#"<p>$n.styleNumber $t.styleNumber $o.styleNumber</p>"#;
+    let numbers = |doc: &crate::Document| -> Vec<(String, f64)> {
+        let mut out = Vec::new();
+        for name in ["p", "q", "s"] {
+            let mut stack = vec![find(doc, name)];
+            while let Some(c) = stack.pop() {
+                let tag = doc.component_type(c).tag();
+                if matches!(tag, "number" | "text") {
+                    out.push((format!("{name} {tag}"), doc.style_number(c).0));
+                }
+                stack.extend(doc.children(c).filter_map(|k| match k {
+                    Child::Component(k) => Some(k),
+                    Child::Text(_) => None,
+                }));
+            }
+        }
+        out
+    };
+    let expected = [
+        ("p number", 3.0),
+        ("p number", 3.0),
+        ("q text", 4.0),
+        ("s text", 2.0),
+    ]
+    .map(|(k, v)| (k.to_string(), v));
+    let both = format!("{src}{read}");
+    assert_eq!(numbers(&load(src).unwrap()), expected);
+    assert_eq!(numbers(&load(&both).unwrap()), expected);
+    assert_eq!(numbers(&load_unpruned(src).unwrap()), expected);
+}
+
+/// What a source without a node of its own writes counts: a clone's in a
+/// copy, with what was copied beside it (INHERITANCE-1.7), and a list
+/// row's, what it names; an attribute that is read as not written doesn't.
+#[test]
+fn a_reference_to_a_clone_or_a_row_takes_the_style_its_source_writes() {
+    let page = |src: &str, at: &str| {
+        for doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+            let c = doc
+                .children(find(&doc, "at"))
+                .find_map(|k| match k {
+                    Child::Component(k) => Some(k),
+                    Child::Text(_) => None,
+                })
+                .unwrap();
+            assert_eq!(doc.style_number(c).0.to_string(), at, "{src}");
+        }
+    };
+    let module = r#"<module name="b"><moduleAttributes><number name="color">2</number></moduleAttributes>
+<p><text name="c" styleNumber="$color">hi</text></p></module><module name="m" copy="$b" color="4"/>
+<p name="at" styleNumber="3">$m.c</p>"#;
+    page(module, "4");
+    let copy = r#"<section name="s"><mathInput name="q" prefill="4"/><text name="c" styleNumber="$q">z</text></section>
+<section copy="$s" name="s2"/><p name="at">$s2.c</p>"#;
+    page(copy, "4");
+    let list = r#"<graph><point name="Q" styleNumber="4">(1,3)</point></graph>
+<graph><list name="l" type="point">$Q (3,4)</list></graph><graph name="at">$l[1]</graph>"#;
+    page(list, "4");
+    page(&format!("{list}<p>$l[1].styleNumber</p>"), "4");
+    let no_number = r#"<p name="at" styleNumber="3">$t</p>
+<section styleNumber="2"><text name="t" styleNumber="abc">a</text></section>"#;
+    page(no_number, "3");
+    let zero = r#"<graph name="at" styleNumber="3">$P</graph>
+<graph styleNumber="5"><point name="P" styleNumber="0">(1,2)</point></graph>"#;
+    page(zero, "3");
 }

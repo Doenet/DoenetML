@@ -287,23 +287,11 @@ impl Document {
             }
         }
         // One entry of a list (`$l[2]`, `$l[$i]`): what the entry shows by.
-        let entry = chain.iter().find_map(|at| {
-            let shown = &self.components;
-            shown
-                .entry_of
-                .get(at)
-                .or_else(|| shown.row_of_entry.get(at))
-                .map(|&(of, j)| (of, j as usize))
-                .or_else(|| {
-                    let &(of, base, cell) = shown.entry_by_cell.get(at)?;
-                    reads.push(cell);
-                    let k = self.cells[cell.index()] + base as f64;
-                    (k >= 1.0 && k.fract() == 0.0).then(|| (of, k as usize - 1))
-                })
-        });
-        if let Some((of, j)) = entry
-            && let Some(source) = self.component_children(of).nth(j)
-            && (self.entry_list(source) == Some(of) || is_over_value(self.component_type(of)))
+        let entry = chain
+            .iter()
+            .position(|&at| self.names_an_entry(at))
+            .and_then(|k| self.entry_shown(chain[k], reads));
+        if let Some(source) = entry
             && !chain.contains(&source)
         {
             chain.extend(self.settings_chain_within(source, reads, within));
@@ -327,6 +315,50 @@ impl Document {
         }
         within.pop();
         chain
+    }
+
+    /// Whether `c` shows one entry of a list, by a place written or one a
+    /// cell gives.
+    fn names_an_entry(&self, c: CompIdx) -> bool {
+        let shown = &self.components;
+        shown.entry_of.contains_key(&c)
+            || shown.row_of_entry.contains_key(&c)
+            || shown.entry_by_cell.contains_key(&c)
+    }
+
+    /// The entry of a list that `c` shows now, where it shows one (`$l[2]`,
+    /// `$l[$i]`): the list's own component there. `reads` takes the cell of
+    /// an index a value gives.
+    pub(super) fn entry_shown(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Option<CompIdx> {
+        let shown = &self.components;
+        let (of, j) = match shown
+            .entry_of
+            .get(&c)
+            .or_else(|| shown.row_of_entry.get(&c))
+        {
+            Some(&(of, j)) => (of, j as usize),
+            None => {
+                let &(of, base, cell) = shown.entry_by_cell.get(&c)?;
+                reads.push(cell);
+                let k = self.cells[cell.index()] + base as f64;
+                if k < 1.0 || k.fract() != 0.0 {
+                    return None;
+                }
+                (of, k as usize - 1)
+            }
+        };
+        self.component_children(of).nth(j).filter(|&source| {
+            self.entry_list(source) == Some(of) || is_over_value(self.component_type(of))
+        })
+    }
+
+    /// What row `c` of a list shows now: the operand a sort's or a
+    /// shuffle's order puts there, or the component that gives the entry.
+    /// `reads` as [`Self::settings_chain`]'s.
+    pub(super) fn shown_by_row(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Option<CompIdx> {
+        self.operand_of(c, reads)
+            .or_else(|| self.row_stands_for(c))
+            .or_else(|| self.entry_source(c))
     }
 
     /// What the index cells of `chosen` name now.

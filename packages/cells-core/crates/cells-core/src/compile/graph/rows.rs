@@ -149,9 +149,20 @@ impl<'c> Stamp<'c> {
             };
             let ty = self.component_type(row);
             let of_ty = self.component_type(of);
+            // The style its source writes, else the list's (LISTS-1.5).
+            let list = Comp::Elem(t, e);
+            let giver = match self.style_giver(of) {
+                Some(giver) if giver == of => of,
+                _ => list,
+            };
+            let style = (self.component_type(giver).style_prop()).map(|at| self.slot(giver, at));
             for pi in ty.row_settings() {
-                if let Some(q) = ty.row_setting_of(of_ty, pi) {
-                    let (s, from) = (self.slot(row, pi), self.slot(of, q));
+                let from = match style {
+                    Some(_) if Some(pi) == ty.style_prop() => style,
+                    _ => (ty.row_setting_of(of_ty, pi)).map(|q| self.slot(of, q)),
+                };
+                if let Some(from) = from {
+                    let s = self.slot(row, pi);
                     self.set(s, Def::Alias(from));
                 }
             }
@@ -266,21 +277,15 @@ impl<'c> Stamp<'c> {
             let Some(flags) = ops
                 .iter()
                 .map(|&of| {
-                    let of = self.flag_holder(of, name);
-                    // A style number it writes fills in that of an entry
-                    // that writes none, as the build's.
-                    let node = match of {
-                        Comp::Elem(ot, oe) => c.plans.templates[ot.index()].row(oe).node,
-                        Comp::Made(_) => NodeId::NONE,
-                    };
-                    let own = c.plans.templates[t.index()].row(e).node;
-                    let of = match name == "styleNumber"
-                        && own != NodeId::NONE
-                        && c.dast.attr_peek(own, name).is_some()
-                        && (node == NodeId::NONE || c.dast.attr_peek(node, name).is_none())
-                    {
-                        true => list,
-                        false => of,
+                    // A style number is the operand's where it, or its list,
+                    // writes one, else the sort's, as the build's.
+                    let of = match name == "styleNumber" {
+                        true => match self.style_giver(of) {
+                            Some(giver) if giver == of => self.flag_holder(of, name),
+                            Some(around) => around,
+                            None => list,
+                        },
+                        false => self.flag_holder(of, name),
                     };
                     let pi = self.component_type(of).prop_index(name)?;
                     self.has_port(of, pi).then(|| self.slot(of, pi))
@@ -323,35 +328,8 @@ impl<'c> Stamp<'c> {
             if matches!(of, Comp::Elem(..)) || self.component_type(of).prop_index(name).is_none() {
                 return of;
             }
-            let Some((Comp::Elem(t, e), k)) = self.row_of.get(&of).copied() else {
+            let Some(next) = self.source_of_row(of) else {
                 return of;
-            };
-            let Some(p) = (self.c.plans.templates[t.index()].plan(e).entry_elems)
-                .iter()
-                .find_map(|&(j, x)| match x {
-                    EntryOf::StyleOf(p) if j as usize + 1 == k => Some(p),
-                    _ => None,
-                })
-            else {
-                return of;
-            };
-            let next = match self.resolve(p, t) {
-                (At::Comp(c), None, _) => c,
-                (At::Comp(list), Some(rp), _) => {
-                    let plan = &self.c.plans.refs[p.index()];
-                    let j = match (&plan.entries[..], plan.then, rp.sel) {
-                        ([entry], None, PropSel::At(PropAt::List)) => entry.index.constant_value(),
-                        _ => None,
-                    };
-                    match j
-                        .and_then(|j| usize::try_from(j - 1).ok())
-                        .and_then(|j| self.children(list).get(j).copied())
-                    {
-                        Some(row) => row,
-                        None => return of,
-                    }
-                }
-                _ => return of,
             };
             if next == of || self.component_type(next).prop_index(name).is_none() {
                 return of;
@@ -359,6 +337,87 @@ impl<'c> Stamp<'c> {
             of = next;
         }
         of
+    }
+
+    /// What row `c`, one a list made for a reference, is made for, as the
+    /// build finds it (`Builder::source_of_row`).
+    fn source_of_row(&mut self, c: Comp) -> Option<Comp> {
+        let (Comp::Elem(t, e), k) = self.row_of.get(&c).copied()? else {
+            return None;
+        };
+        let p = (self.c.plans.templates[t.index()].plan(e).entry_elems)
+            .iter()
+            .find_map(|&(j, x)| match x {
+                EntryOf::StyleOf(p) if j as usize + 1 == k => Some(p),
+                _ => None,
+            })?;
+        match self.resolve(p, t) {
+            (At::Comp(c), None, _) => Some(c),
+            (At::Comp(list), Some(rp), _) => {
+                let plan = &self.c.plans.refs[p.index()];
+                let j = match (&plan.entries[..], plan.then, rp.sel) {
+                    ([entry], None, PropSel::At(PropAt::List)) => entry.index.constant_value()?,
+                    _ => return None,
+                };
+                let j = usize::try_from(j - 1).ok()?;
+                self.children(list).get(j).copied()
+            }
+            _ => None,
+        }
+    }
+
+    /// What gives `c` a style before what it sits in does, as the build
+    /// finds it (`Builder::style_giver`): `c` itself, or the list it is an
+    /// entry of.
+    pub(super) fn style_giver(&mut self, c: Comp) -> Option<Comp> {
+        if self.gives_style(c) {
+            return Some(c);
+        }
+        let list = match self.row_of.get(&c) {
+            Some(&(list, _)) => list,
+            None => *self.entry_in.get(&c)?,
+        };
+        self.gives_style(list).then_some(list)
+    }
+
+    /// Whether `c`, or what it refers to or a row is made for, writes a
+    /// `styleNumber`.
+    fn gives_style(&mut self, c: Comp) -> bool {
+        let mut at = c;
+        for _ in 0..64 {
+            let next = match at {
+                Comp::Elem(t, e) => {
+                    let plans = &self.c.plans;
+                    if plans.writes_style(self.c.dast, t, e) {
+                        return true;
+                    }
+                    let extend = plans.templates[t.index()].plan(e).extend;
+                    // As the build: a collect may not have gathered it yet.
+                    if extend.is_some_and(|p| plans.names_gathered(p)) {
+                        return true;
+                    }
+                    match self.extends.get(&(t, e)).copied() {
+                        Some(of) => Some(of),
+                        None => extend
+                            .and_then(|p| self.extend_referent(p, t, e))
+                            .map(|(of, _)| of),
+                    }
+                }
+                Comp::Made(_) if self.row_of.contains_key(&at) => self.source_of_row(at),
+                // A `$ref`'s, whose every port is what it names'.
+                Comp::Made(_) => (self.component_type(at).style_prop())
+                    .filter(|&pi| self.has_port(at, pi))
+                    .and_then(|pi| match self.g.defs[self.slot(at, pi).index()] {
+                        Def::Alias(n) => self.comp_of(n).map(|(of, _)| of),
+                        _ => None,
+                    }),
+            };
+            match next {
+                Some(of) if of != at => at = of,
+                _ => return false,
+            }
+        }
+        false
     }
 
     /// The view reads the hides of list `c`'s entries where they show
@@ -491,6 +550,7 @@ impl<'c> Stamp<'c> {
         let mut kids = Vec::with_capacity(shape.list_len(n));
         for k in 1..=shape.list_len(n) {
             if let Some(&(_, x)) = elems.iter().find(|(j, _)| *j as usize + 1 == k) {
+                self.entry_in.insert(x, c);
                 kids.push(x);
                 continue;
             }

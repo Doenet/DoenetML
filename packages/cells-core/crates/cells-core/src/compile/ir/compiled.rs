@@ -346,37 +346,35 @@ impl Plans {
         op.is_some_and(|(op, _)| crate::components::derived::echo_of(op).is_some())
     }
 
-    /// Where a collect's copy of element `source` takes the collect's
-    /// style number in place of its source's, the copy's port and the
-    /// collect's (a style number is last before the flags, so each type's
-    /// is at its own place): a copy takes the
-    /// style its source writes, not the one it inherits (INHERITANCE-1.7),
-    /// and with none written, the style where the copy sits (#2983). A
-    /// graphical source keeps its own beside a collect planned as style 0,
-    /// which draws no graphics. The template graph and the build ask the
-    /// same.
+    /// Whether element `e` of template `t` writes a `styleNumber` that
+    /// counts ([`Dast::writes_style_number`]): a 0 is none on what draws in
+    /// a style's colors.
+    pub(crate) fn writes_style(&self, dast: &Dast, t: TemplateId, e: ElemId) -> bool {
+        let Some(tpl) = self.templates.get(t.index()) else {
+            return false;
+        };
+        let row = tpl.row(e);
+        let zero = !row.component_type.draws_in_style_colors();
+        dast.writes_style_number(row.attr_node(dast, "styleNumber"), zero)
+    }
+
+    /// The collect's style number `e` of template `t` gives what it gathers
+    /// of type `ty`, where nothing nearer writes one (INHERITANCE-1.7,
+    /// #2983, #5782), by its port; none where it is planned as style 0,
+    /// which draws no graphics, and `ty` draws in a style's colors: style 1
+    /// then. The template graph and the build ask the same.
     pub(crate) fn collect_style_port(
         &self,
-        dast: &Dast,
-        (st, se): (TemplateId, ElemId),
-        (ct, ce): (TemplateId, ElemId),
-    ) -> Option<(usize, usize)> {
-        let row = self.templates.get(st.index())?.row(se);
-        let pi = row.component_type.style_prop()?;
-        let node = row.attr_node(dast, "styleNumber");
-        if node != crate::dast::NodeId::NONE && dast.attr_peek(node, "styleNumber").is_some() {
-            return None;
-        }
-        let collect = self.templates.get(ct.index())?;
-        let at = collect.row(ce).component_type.style_prop()?;
+        ty: ComponentType,
+        (t, e): (TemplateId, ElemId),
+    ) -> Option<usize> {
+        let collect = self.templates.get(t.index())?;
+        let at = collect.row(e).component_type.style_prop()?;
         let zero = matches!(
-            collect.plan(ce).props.get(at),
+            collect.plan(e).props.get(at),
             Some(Source::Leaf(Leaf::Const(v))) if *v == 0.0
         );
-        if row.component_type.draws_in_style_colors() && zero {
-            return None;
-        }
-        Some((pi, at))
+        (!(ty.draws_in_style_colors() && zero)).then_some(at)
     }
 
     /// The flags (`fixed`, `fixLocation`) a collect's copy of element

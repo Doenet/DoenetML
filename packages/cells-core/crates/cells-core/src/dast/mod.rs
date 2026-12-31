@@ -552,6 +552,19 @@ impl Dast {
         self.attr_name.iter().any(|&s| self.is_named(s, name))
     }
 
+    /// Whether node `n` writes a `styleNumber` that counts: a reference, or
+    /// a number, which a 0 is only where `zero` says so (INHERITANCE-1.5).
+    pub(crate) fn writes_style_number(&self, n: NodeId, zero: bool) -> bool {
+        self.attr_peek(n, "styleNumber").is_some_and(|a| {
+            let nodes = self.attr_children(a);
+            if nodes.iter().any(|&k| self.kind(k) != NodeKind::Text) {
+                return true;
+            }
+            let text: String = nodes.iter().map(|&k| self.str(k)).collect();
+            (text.trim().parse::<f64>()).is_ok_and(|v| v.is_finite() && (zero || v != 0.0))
+        })
+    }
+
     /// The name of attribute `a`, as written.
     #[inline]
     pub fn attr_name(&self, a: AttrId) -> &str {

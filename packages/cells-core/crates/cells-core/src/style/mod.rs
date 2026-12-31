@@ -140,6 +140,11 @@ pub(crate) const PALETTE: u8 = (OVERRIDES.len() + Key::ALL.len()) as u8;
 /// case puts in its scope is there now (#4195).
 pub(crate) const PLACED: u8 = PALETTE + 1;
 
+/// The setting number of a `styleNumber` written as a reference on what
+/// draws in a style's colors: what the reference holds, before a 0 gives
+/// way to the style around it (INHERITANCE-1.5, #5172).
+pub(crate) const STYLE_NUMBER: u8 = PLACED + 1;
+
 /// The setting number of `key` of a `<styleDefinition>`.
 pub(crate) fn definition_setting(key: Key) -> u8 {
     let at = Key::ALL.iter().position(|&k| k == key).unwrap_or(0);
@@ -159,7 +164,7 @@ pub(crate) fn setting_key(k: u8) -> Option<Key> {
 /// Whether setting number `k` is a scope's, read into its table: a
 /// definition's or a palette's, not a component's override.
 pub(crate) fn is_scope_setting(k: u8) -> bool {
-    usize::from(k) >= OVERRIDES.len()
+    usize::from(k) >= OVERRIDES.len() && k != STYLE_NUMBER
 }
 
 /// Whether attribute `name` of definition or palette `n` is a reference

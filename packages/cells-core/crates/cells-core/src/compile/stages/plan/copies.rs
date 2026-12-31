@@ -3733,7 +3733,7 @@ impl Planning<'_> {
     /// names, where the source alone says which: what a copy of an extend
     /// of the entry takes what is written on (COPIES-1.9, #3844). None for
     /// any other reference, or one written elsewhere.
-    fn entry_written_at(&mut self, t: TemplateId, p: RefId) -> Option<ElemId> {
+    pub(super) fn entry_written_at(&mut self, t: TemplateId, p: RefId) -> Option<ElemId> {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() || plan.hops != 0 {
             return None;
