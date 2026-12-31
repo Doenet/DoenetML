@@ -47,11 +47,6 @@ expectedFailures:
         reason: "exact values are left unevaluated"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4236"
-        reason: "exact values are left unevaluated"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -66,11 +61,6 @@ doenetML: <p><cumulativeMin>3 1 x</cumulativeMin></p>
 expect: { shows: "3, 1, \\operatorname{min}( 3, 1, x )" }
 expectedFailures:
     js:
-        ref: "#4236"
-        reason: "they are left unevaluated too"
-        fails:
-            - 'after the load: shows'
-    cells:
         ref: "#4236"
         reason: "they are left unevaluated too"
         fails:
