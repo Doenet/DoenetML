@@ -9,8 +9,9 @@
  * The reports are held back from the host until it answers, and until the
  * document an answer restores has loaded, so that the clean document's first
  * report isn't stored over saved work the host was slow to give. An answer
- * with no state says that nothing is saved, and ends the hold at once; with
- * no answer it ends after `ANSWER_WAIT_MS`. What was held is then reported.
+ * with no state, or an empty one, says that nothing is saved, and ends the
+ * hold at once; with no answer it ends after `ANSWER_WAIT_MS`. What was
+ * held is then reported.
  *
  * An answer counts if it quotes the request's `message_id` and carries a
  * state saved for this source: its `cid`, which the prototype writes into
@@ -90,6 +91,17 @@ function fromHostPage(e: MessageEvent): boolean {
     } catch {
         return false;
     }
+}
+
+/** Whether an answered state says that nothing is saved: none, or an empty
+ * object, as the worker reads an `initialState` (its `isNoSavedState`). */
+function isNoSavedState(state: unknown): boolean {
+    return (
+        state == null ||
+        (typeof state === "object" &&
+            !Array.isArray(state) &&
+            Object.keys(state).length === 0)
+    );
 }
 
 function newMessageId() {
@@ -173,7 +185,7 @@ export function useSpliceSavedState(
             }
             if (!e.data.error) {
                 // Nothing is saved.
-                if (state == null) endStateSaveHold(instance, "asked");
+                if (isNoSavedState(state)) endStateSaveHold(instance, "asked");
                 return;
             }
             const error = e.data.error;

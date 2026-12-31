@@ -542,6 +542,8 @@ If there is no saved state, say so with `state: null`:
 { subject: "SPLICE.getState.response", message_id, state: null }
 ```
 
+An empty object (`state: {}`) says the same.
+
 To surface a load
 failure to the student instead, respond with
 `{ subject: "SPLICE.getState.response", error: { code, message } }`,

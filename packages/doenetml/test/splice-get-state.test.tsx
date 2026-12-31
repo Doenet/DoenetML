@@ -930,6 +930,18 @@ describe("while the host has not answered", () => {
         expect(reports(posted)).toEqual(["typed", "more"]);
     });
 
+    it("takes an empty state for nothing saved, and an unusable one for no answer", async () => {
+        const { worker, posted, id } = await asked();
+        report(worker, "typed");
+        for (const state of [[], "", { cid: "another source" }]) {
+            await answer({ message_id: id, state });
+            expect(reports(posted), JSON.stringify(state)).toEqual([]);
+        }
+        await answer({ message_id: id, state: {} });
+        expect(reports(posted)).toEqual(["typed"]);
+        expect(worker.initialize).toHaveBeenCalledTimes(1);
+    });
+
     it("never reports the document that a restored one replaces", async () => {
         const { worker, posted, id } = await asked();
         report(worker, "blank");
