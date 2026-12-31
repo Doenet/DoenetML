@@ -116,11 +116,11 @@ impl Dast {
             && bodies.iter().all(|&b| elements(b).all(value))
     }
 
-    fn is_conditional(&self, n: NodeId) -> bool {
+    pub(super) fn is_conditional(&self, n: NodeId) -> bool {
         self.kind(n) == NodeKind::Element && self.str(n) == "conditionalContent"
     }
 
-    fn shows_nothing(&self, n: NodeId) -> bool {
+    pub(super) fn shows_nothing(&self, n: NodeId) -> bool {
         self.kind(n) == NodeKind::Text && self.str(n).trim().is_empty()
     }
 

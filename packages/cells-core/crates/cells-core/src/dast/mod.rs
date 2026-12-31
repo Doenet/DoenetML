@@ -23,6 +23,7 @@ mod copied_awards;
 pub(crate) mod held_awards;
 mod json;
 mod math_cases;
+mod no_case;
 mod parse_errors;
 
 pub use crate::limits::MAX_DAST_DEPTH;
