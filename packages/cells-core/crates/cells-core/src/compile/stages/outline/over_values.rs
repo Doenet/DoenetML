@@ -1893,7 +1893,7 @@ impl Outlining<'_> {
         let mut one = None;
         for child in &self.outlined(t).children {
             match child {
-                c if rd.never_shown(t, c) => {}
+                c if rd.uncounted(t, c) => {}
                 Child::Text(s) if self.dast.strings.get(*s).trim().is_empty() => {}
                 Child::Elem(k) if one.is_none() => one = Some(*k),
                 _ => return None,

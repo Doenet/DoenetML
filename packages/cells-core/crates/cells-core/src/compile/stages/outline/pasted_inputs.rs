@@ -198,8 +198,7 @@ impl Outlining<'_> {
             .filter_map(|(b, kids)| {
                 let mut kept = kids.iter().filter(|c| match c {
                     Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                    Child::Elem(x) => !self.outlined(b).elems[x.index()].component_type.is_aside(),
-                    Child::Macro(_) => true,
+                    c => !self.rd().uncounted(b, c),
                 });
                 match (kept.next(), kept.next()) {
                     (Some(&Child::Elem(x)), None) => Some((b, x)),

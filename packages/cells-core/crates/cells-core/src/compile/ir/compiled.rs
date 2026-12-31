@@ -76,6 +76,9 @@ pub(crate) struct CollectFlag {
 #[derive(Debug)]
 pub(crate) struct Plans {
     pub(crate) templates: Vec<Template>,
+    /// The nodes that aren't counted among a wrapper's components
+    /// (LISTS-2.4, `Settled::uncounted`).
+    pub(crate) uncounted: HashSet<crate::dast::NodeId>,
     /// How many items elements were compiled to read of a collection.
     pub(crate) live_needs: crate::compile::LiveNeeds,
     /// The style table of each scope (ADR 0084), which a style's text
@@ -316,17 +319,32 @@ impl<'a> CompiledRef<'a> {
 }
 
 impl Plans {
+    /// Whether child `c` in template `t` isn't counted among a wrapper's
+    /// components (LISTS-2.4): a setup, what holds nothing, and what is in
+    /// error beside another.
+    pub(crate) fn uncounted(&self, t: TemplateId, c: &Child) -> bool {
+        let tpl = &self.templates[t.index()];
+        let node = match c {
+            Child::Text(_) => return false,
+            Child::Elem(x) if tpl.row(*x).component_type.is_aside() => return true,
+            // One made where a reference stood has that as what it extends.
+            Child::Elem(x) => match (tpl.row(*x).node, tpl.row(*x).extend) {
+                (crate::dast::NodeId::NONE, Some(p)) => self.refs[p.index()].node,
+                (node, _) => node,
+            },
+            Child::Macro(id) => tpl.ref_children[id.index()].node,
+        };
+        self.uncounted.contains(&node)
+    }
+
     /// The one component branch `b` of a choice shows, a group of one
     /// standing for its component and a setup no component (LISTS-2.4).
     /// The template graph and the build ask the same.
     pub(crate) fn shown_in_branch(&self, b: TemplateId) -> Option<ElemId> {
         let tpl = &self.templates[b.index()];
         let one = |children: &[Child]| {
-            let mut comps = children.iter().filter(|c| match c {
-                Child::Text(_) => false,
-                Child::Elem(x) => !tpl.row(*x).component_type.is_aside(),
-                Child::Macro(_) => true,
-            });
+            let mut comps =
+                (children.iter()).filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(b, c));
             match (comps.next(), comps.next()) {
                 (Some(&Child::Elem(x)), None) => Some(x),
                 _ => None,

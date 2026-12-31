@@ -580,8 +580,9 @@ impl<'c> Builder<'c> {
             Resolved::Comp(c) => Ok(c),
             Resolved::Iter(repeat, s) => {
                 let mut comps = self.iteration_components(repeat, s);
-                // A setup is no component of a wrapper (LISTS-2.4).
-                comps.retain(|&c| !self.components.component_type[c.index()].is_aside());
+                // A setup is no component of a wrapper, nor is what
+                // holds nothing (LISTS-2.4).
+                comps.retain(|&c| !self.uncounted(c));
                 if let [one] = comps[..] {
                     // A pick that is a group of one, beside options of its
                     // component's type, stands for that component (#3668),

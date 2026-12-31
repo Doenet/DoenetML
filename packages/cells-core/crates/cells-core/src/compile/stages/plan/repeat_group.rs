@@ -69,7 +69,7 @@ impl Planning<'_> {
         for c in &self.rd.referent_row(t, g).children {
             match *c {
                 Child::Text(s) if self.rd.dast.strings.get(s).trim().is_empty() => {}
-                Child::Elem(x) if self.rd.referent_row(t, x).component_type.tag() == "setup" => {}
+                ref c if self.rd.uncounted(t, c) => {}
                 Child::Elem(x) if one.is_none() => one = Some(x),
                 _ => return None,
             }
@@ -117,8 +117,7 @@ impl Planning<'_> {
         let held = (self.rd.referent_row(rt, g).children.iter())
             .filter(|c| match **c {
                 Child::Text(_) => false,
-                Child::Elem(x) => self.rd.referent_row(rt, x).component_type.tag() != "setup",
-                Child::Macro(_) => true,
+                ref c => !self.rd.uncounted(rt, c),
             })
             .count();
         if held > 1 {

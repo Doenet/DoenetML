@@ -1518,9 +1518,8 @@ impl<'a> SourceReader<'a> {
         let mut found = None;
         for ch in &body.children {
             match *ch {
-                Child::Elem(x)
-                    if body.elems[x.index()].node == NodeId::NONE
-                        || body.elems[x.index()].component_type.tag() == "setup" => {}
+                Child::Elem(x) if body.elems[x.index()].node == NodeId::NONE => {}
+                ref c if self.uncounted(template, c) => {}
                 Child::Elem(x) if found.is_none() => found = Some(x),
                 Child::Macro(id) if found.is_none() => {
                     let m = body.ref_children[id.index()].node;

@@ -3105,7 +3105,7 @@ impl<'a> Planning<'a> {
         // component beside it, the group holds several.
         let mut comps = el.children.iter().filter(|c| match c {
             Child::Text(id) => !self.rd.dast.strings.get(*id).trim().is_empty(),
-            c => !self.rd.never_shown(t, c),
+            c => !self.rd.uncounted(t, c),
         });
         match (comps.next(), comps.next()) {
             (None, _) => None,

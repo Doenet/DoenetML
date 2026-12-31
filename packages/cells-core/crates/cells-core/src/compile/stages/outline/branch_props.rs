@@ -264,6 +264,76 @@ impl Outlining<'_> {
         }
     }
 
+    /// Make, for the conditionals from `from` on that a tag is made from
+    /// and that hold nothing in a case, or only what is in error, while the
+    /// others each hold one component, of types that join: in each of those
+    /// an element extending it, and in that one a blank, which the tag
+    /// extends through the case shown (LISTS-2.4, #5009).
+    pub(super) fn make_case_ones(&mut self, from: usize) {
+        let d = self.dast;
+        for c in from..self.settled.choices.len() {
+            let cid = ChoiceId::from_index(c);
+            let def = &self.settled.choices[c];
+            let (at, branches) = (def.at, def.branches.clone());
+            if !def.reactive || self.tables[at.0.index()].is_box(at.1) {
+                continue;
+            }
+            let rd = self.rd();
+            let decides = |&b: &TemplateId| !rd.shows_nothing(b) && !rd.holds_only_an_error(b);
+            let deciding: Vec<TemplateId> = branches.iter().copied().filter(decides).collect();
+            if deciding.is_empty() || deciding.len() == branches.len() {
+                continue;
+            }
+            let Some(ty) = rd.branches_type(&deciding).filter(|ty| !ty.container()) else {
+                continue;
+            };
+            let xs: Vec<Option<(ElemId, ComponentType)>> = (branches.iter())
+                .map(|b| {
+                    let x = rd.one_elem(*b).filter(|_| deciding.contains(b))?;
+                    let x = rd.stands_in_element(*b, x).unwrap_or(x);
+                    Some((x, rd.elem_author_type(*b, x)?))
+                })
+                .collect();
+            // Where a tag is made from it, the first such reference.
+            let name = self.settled.templates[at.0.index()].elems[at.1.index()].name;
+            let made_from = |m: &NodeId| {
+                name != StrId::NONE
+                    && d.kind(*m) == NodeKind::Macro
+                    && !d.macro_has_index(*m)
+                    && (d.macro_path(*m).last())
+                        .is_some_and(|&n| d.strings.get(n).trim() == d.strings.get(name).trim())
+            };
+            let made = (NodeId::below(d.len()))
+                .filter(|&n| d.kind(n) == NodeKind::Element && d.copy_kind(n).is_some())
+                .find_map(|n| {
+                    (d.attrs(n)
+                        .filter(|&a| crate::dast::is_extend_attr(d.attr_name(a))))
+                    .find_map(|a| d.attr_children(a).iter().copied().find(made_from))
+                });
+            let Some(m) = made else { continue };
+            let given: Vec<Given> = (xs.into_iter())
+                .map(|x| {
+                    let Some((x, ty)) = x else {
+                        return Given::Nothing;
+                    };
+                    let p = self.ar.push_ref(RefPlan {
+                        then: None,
+                        hops: 0,
+                        steps: vec![Step::Elem(x)],
+                        prop: None,
+                        entries: Vec::new(),
+                        display: RefDisplay::Written,
+                        node: m,
+                    });
+                    Given::Is(p, ty)
+                })
+                .collect();
+            let id = self.made_name(".=one".into());
+            self.make_in_branches(&branches, &given, ty, id, m);
+            self.settled.case_ones.insert(cid, id);
+        }
+    }
+
     /// Name, in each case or option of the choices from `from` on, the title,
     /// caption or short description it gives what holds the choice, where
     /// some give one: `$s.title` reads that of the one shown through it

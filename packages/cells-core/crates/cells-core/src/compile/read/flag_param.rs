@@ -318,7 +318,7 @@ impl Reader<'_> {
                 return Some(x);
             }
             let mut held = (row.children.iter())
-                .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(b, c));
+                .filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(b, c));
             let (Some(Child::Elem(y)), None) = (held.next(), held.next()) else {
                 return Some(x);
             };
