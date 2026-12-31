@@ -17,10 +17,7 @@ consumers do not need to coordinate timing.
 
 ```tsx
 import { useRef } from "react";
-import {
-    DoenetEditor,
-    type DoenetEditorHandle,
-} from "@doenet/doenetml-iframe";
+import { DoenetEditor, type DoenetEditorHandle } from "@doenet/doenetml-iframe";
 
 function App() {
     const editorRef = useRef<DoenetEditorHandle>(null);
@@ -78,12 +75,12 @@ the wrapper pushes changes into the already-loaded iframe as messages, and
 the inner viewer applies them with the same semantics as the in-process
 `<DoenetViewer>` from `@doenet/doenetml`. In particular:
 
-| Prop change                                                                | Effect                                                                                                      |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `render`, `darkMode`, `styleOverrides`, `uiLocale`, `flags`, `answerResponseCounts`, callbacks, … | applied live, no reload (flipping `render` false→true starts the document in the already-loaded realm)       |
-| `doenetML`, `activityId`, `docId`, `attemptNumber`, `requestedVariantIndex`, `documentLocale`, `localeResources` | the document's core re-initializes **inside the same iframe realm** — the multi-MB bundle is not re-parsed   |
-| `initialState`, `forceDisable` and the other `force*` props, `userId`       | read at (re-)initialization only, exactly like the in-process viewer — change `docId`/`attemptNumber` or remount via `key=` to apply |
-| `standaloneUrl`, `cssUrl`, `doenetmlVersion` (or a version change detected in `doenetML`), `useSharedCoreWorker` | a different bundle/realm is required, so the iframe reloads                                                   |
+| Prop change                                                                                                      | Effect                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `render`, `darkMode`, `styleOverrides`, `uiLocale`, `flags`, `answerResponseCounts`, callbacks, …                | applied live, no reload (flipping `render` false→true starts the document in the already-loaded realm)                               |
+| `doenetML`, `activityId`, `docId`, `attemptNumber`, `requestedVariantIndex`, `documentLocale`, `localeResources` | the document's core re-initializes **inside the same iframe realm** — the multi-MB bundle is not re-parsed                           |
+| `initialState`, `forceDisable` and the other `force*` props, `userId`                                            | read at (re-)initialization only, exactly like the in-process viewer — change `docId`/`attemptNumber` or remount via `key=` to apply |
+| `standaloneUrl`, `cssUrl`, `doenetmlVersion` (or a version change detected in `doenetML`), `useSharedCoreWorker` | a different bundle/realm is required, so the iframe reloads                                                                          |
 
 To force a full remount (fresh realm and worker), change the component's
 React `key`.
@@ -116,10 +113,7 @@ styles by lightness alone, or `okabeIto` for common color vision
 deficiencies:
 
 ```tsx
-<DoenetViewer
-    doenetML={source}
-    styleOverrides={{ palette: "grayscale" }}
-/>
+<DoenetViewer doenetML={source} styleOverrides={{ palette: "grayscale" }} />
 ```
 
 A reader-selected palette replaces the document's base styles everywhere:
@@ -261,7 +255,7 @@ Parking also requires a standalone bundle new enough to acknowledge the
 flush (v0.7.21+). A viewer pinned to an older `doenetmlVersion` mounts
 lazily and obeys the boot cap, but is never parked. A host-specified
 `standaloneUrl` is assumed modern (hosts shipping a custom URL control both
-sides — note a `-dev.N` prerelease *version string* compares as its base
+sides — note a `-dev.N` prerelease _version string_ compares as its base
 release, so dev-channel hosts should pin `standaloneUrl` rather than
 `doenetmlVersion`).
 
@@ -288,7 +282,7 @@ again (parked when off-screen and over budget).
 Notes:
 
 - Eviction is least-recently-visible first.
-- A boot slot is released when the viewer's document initializes *or* when
+- A boot slot is released when the viewer's document initializes _or_ when
   its core cannot be started at all, so a failed activity does not hold a
   slot until the wrapper's 90 s boot watchdog expires.
 - While parked, a viewer emits no reports (its state was flushed at park
@@ -368,14 +362,14 @@ viewers, every viewer receives a forwarded request; correlate responses by
 
 The messages are documented in the subsections below:
 
-| Subject                                                    | Direction     | Purpose                                        |
-| ---------------------------------------------------------- | ------------- | ---------------------------------------------- |
-| `SPLICE.reportScoreAndState`                                | viewer → host | periodic score/state saves                     |
-| `SPLICE.getState` / `.response`                             | viewer ⇄ host | load saved state at boot                       |
-| `SPLICE.flushState` / `.response`                           | host ⇄ viewer | on-demand state flush (lossless unmount)       |
-| `SPLICE.submitAllAnswers` / `.response`                     | host ⇄ viewer | submit every answer in the document            |
-| `SPLICE.requestSolutionView` / `.response`                  | viewer ⇄ host | permission gate for viewing solutions          |
-| `SPLICE.sendEvent`                                          | viewer → host | analytics/event stream                         |
+| Subject                                    | Direction     | Purpose                                  |
+| ------------------------------------------ | ------------- | ---------------------------------------- |
+| `SPLICE.reportScoreAndState`               | viewer → host | periodic score/state saves               |
+| `SPLICE.getState` / `.response`            | viewer ⇄ host | load saved state at boot                 |
+| `SPLICE.flushState` / `.response`          | host ⇄ viewer | on-demand state flush (lossless unmount) |
+| `SPLICE.submitAllAnswers` / `.response`    | host ⇄ viewer | submit every answer in the document      |
+| `SPLICE.requestSolutionView` / `.response` | viewer ⇄ host | permission gate for viewing solutions    |
+| `SPLICE.sendEvent`                         | viewer → host | analytics/event stream                   |
 
 ### Saving and restoring state (lossless unmount)
 
@@ -461,7 +455,10 @@ booted yet) — equally safe to unmount. The one exception is a viewer holding
 its saves after a failed restore (see
 [A failed restore holds saving](#a-failed-restore-holds-saving)): it still
 acknowledges, but sends no report, so what the student did since the failure
-is lost on unmount, as the notice beside the document warns them.
+is lost on unmount, as the notice beside the document warns them. And a cells
+viewer still waiting for your answer to `SPLICE.getState` acknowledges only
+once that wait is over (see
+[Reports wait for the answer](#reports-wait-for-the-answer)).
 
 > **Note:** Wrap the round-trip in a retry/timeout — the viewer's listener
 > registers on mount, so a request posted moments after mounting can land
@@ -479,7 +476,9 @@ phone no longer strands up to a minute of work. The flushed work arrives on
 your window as an ordinary `SPLICE.reportScoreAndState` message, so a host
 that already persists those saves it with no extra code. Nothing is torn
 down on the way, so a page that comes back — a re-foregrounded tab, a
-back/forward-cache restore — carries on with its state already saved.
+back/forward-cache restore — carries on with its state already saved. (Not
+while the cells viewer
+[waits for your answer to `SPLICE.getState`](#reports-wait-for-the-answer).)
 
 > **Important:** for this to survive a real unload, your listener has to
 > persist **synchronously**. The report is handed over by dispatching the
@@ -518,7 +517,9 @@ state for this document (an object previously received from
 respond:
 
 ```js
-{ subject: "SPLICE.getState.response", message_id, state }
+{
+    subject: ("SPLICE.getState.response", message_id, state);
+}
 ```
 
 Quote the `message_id`: a response carrying state is only read by the viewer
@@ -528,20 +529,15 @@ second attempt at the same document, or that document opened twice on a
 page, carries the identical `cid`. An unaddressed answer would be restored
 by all of them.
 
-**Always answer.** If there is no saved state, respond with `state: null`:
+**Always answer.** If there is no saved state, say so with `state: null` (an
+empty object, `state: {}`, says the same):
 
 ```js
 { subject: "SPLICE.getState.response", message_id, state: null }
 ```
 
-Until you answer, the cells viewer holds back its reports of score and
-state, so that the fresh document isn't stored over saved work you have yet
-to read. The hold ends when the restored document has loaded, or at once
-with `state: null`; what was held is then reported. With no answer it ends
-after about 10 seconds, so an answer later than that can still lose work.
-While it is up, `SPLICE.flushState` is acknowledged but sends nothing, and
-nothing is sent when the page is hidden or closed: a student who leaves
-before an answer comes loses what they did in that time.
+Until you do, the cells viewer holds back its reports (see
+[Reports wait for the answer](#reports-wait-for-the-answer)).
 
 To surface a load failure to the student instead, respond with
 `{ subject: "SPLICE.getState.response", error: { code, message } }`,
@@ -554,7 +550,7 @@ of those viewers shows the notice and stops reporting (see
 [A failed restore holds saving](#a-failed-restore-holds-saving)) until a
 usable answer reaches it or the student replaces the saved work — so a
 viewer whose host has nothing saved for it stays held. A reply quoting a
-*different* id is ignored, since that id belongs to some other request.
+_different_ id is ignored, since that id belongs to some other request.
 
 The `message` is shown to the student **beside** the document, not in place
 of it: the request stays open until an answer carries usable state, so an
@@ -572,7 +568,7 @@ logged to the console instead:
 - An error whose `code` is `unsupported_subject`, `unauthorized`,
   `wrong_origin` or `bad_request`. Those are an LTI platform's postMessage
   vocabulary for a message it will not act on, not a host's load failure:
-  Canvas answers *any* message on *any* of its pages, so a Doenet activity
+  Canvas answers _any_ message on _any_ of its pages, so a Doenet activity
   embedded in one gets `unsupported_subject` back for every `SPLICE` message
   it sends. The other three refuse a subject the platform does recognize,
   and are reserved alongside it. They all mean the page is not a host, which
@@ -591,6 +587,35 @@ afterwards keeps the cache's answer.
 
 Passing `initialState` yourself (or `initialState: null` for "start
 fresh") skips this request entirely.
+
+#### Reports wait for the answer
+
+The document that boots fresh is blank, and reporting it would store it over
+saved work that you are still fetching. So from the request on, the cells
+viewer sends no `SPLICE.reportScoreAndState` and does not call
+`reportScoreAndStateCallback`, until
+
+- you answer with `state: null`: what was held is reported at once;
+- you answer with state: the viewer reports again once the restored document
+  has loaded, and the blank one is never reported;
+- you answer with an error: see
+  [A failed restore holds saving](#a-failed-restore-holds-saving);
+- about 10 seconds pass with no answer: what was held is then reported. An
+  answer later than that is still restored, in place of what the student has
+  done by then, but the blank document may have been stored over your copy
+  before you read it.
+
+While the viewer waits:
+
+- `SPLICE.flushState` is acknowledged only once the wait is over, after the
+  held report, so allow for up to 10 seconds if you don't answer `getState`.
+- A page that goes away sends nothing, because the viewer can't tell whether
+  that would replace saved work. What a student did in that time is lost. A
+  page that is only hidden and comes back reports it as usual.
+- Unmounting the viewer without a flush loses the same.
+
+Only answering quickly, with `state: null` when nothing is saved, keeps this
+window short.
 
 #### A failed restore holds saving
 

@@ -16,7 +16,7 @@
  * host slow to answer would else have stored the clean document over the
  * saved work by the time it reads it. A usable answer keeps the hold up
  * until the restored document has loaded, and drops what the clean one
- * reported; an answer with no state, or none for `GET_STATE_HOLD_MS`, ends
+ * reported; an answer with no state or an empty one, or none for `GET_STATE_HOLD_MS`, ends
  * it, and what it kept back is reported.
  *
  * An error answer leaves it open too, and its message is a notice beside
@@ -88,6 +88,17 @@ function fromHostPage(e: MessageEvent): boolean {
     } catch {
         return false;
     }
+}
+
+/** Whether an answered state says that nothing is saved: none, or an empty
+ * object, which is no saved work. */
+function isNoSavedState(state: unknown): boolean {
+    return (
+        state == null ||
+        (typeof state === "object" &&
+            !Array.isArray(state) &&
+            Object.keys(state).length === 0)
+    );
 }
 
 function newMessageId() {
@@ -175,7 +186,7 @@ export function useSpliceSavedState(
             }
             if (!e.data.error) {
                 // Nothing is saved, so nothing can be lost.
-                if (state == null) endAskingHold(instance);
+                if (isNoSavedState(state)) endAskingHold(instance);
                 return;
             }
             const error = e.data.error;

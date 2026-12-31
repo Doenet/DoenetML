@@ -83,6 +83,15 @@ let cleanups: (() => Promise<void>)[] = [];
 
 beforeEach(() => {
     vi.useFakeTimers();
+    const { subtle } = globalThis.crypto;
+    const digest = subtle.digest.bind(subtle);
+    vi.spyOn(subtle, "digest").mockImplementation((...args) => {
+        const hash = digest(...args);
+        hashing.add(hash);
+        const done = () => void hashing.delete(hash);
+        hash.then(done, done);
+        return hash;
+    });
     stored = {};
     reports = [];
     delay = 0;
@@ -116,16 +125,21 @@ afterEach(async () => {
     vi.restoreAllMocks();
 });
 
-/** The clock's own, for what no timer drives: a load hashes its source. */
+/** The hashes under way: a load hashes its source, which no timer drives,
+ * so the clock waits for it. */
+const hashing = new Set<Promise<unknown>>();
 const realImmediate = globalThis.setImmediate;
 const STEP = 250;
+/** Let `ms` go by. */
 async function pass(ms: number) {
     for (let left = ms; left > 0; left -= STEP) {
         await act(async () => {
             await vi.advanceTimersByTimeAsync(Math.min(left, STEP));
-            for (let i = 0; i < 5; i++) {
+            do {
+                await Promise.all(hashing);
+                // What the hash was waited for, which may hash again.
                 await new Promise<void>((r) => realImmediate(r));
-            }
+            } while (hashing.size > 0);
         });
     }
 }
@@ -280,6 +294,55 @@ describe("saved work and a host slow to answer", () => {
         expect(reports).toEqual([{ activity: "A", work: "saved" }]);
         worker.type("x");
         expect(stored.A?.coreState).toBe("saved+x");
+    });
+
+    it("restores an answer that comes after the hold, for a host that read its store in time", async () => {
+        await save("A");
+        delay = null;
+        const { worker } = await open();
+        const asked = (window.postMessage as any).mock.calls.find(
+            ([m]: any[]) => m.subject === "SPLICE.getState",
+        )[0];
+        const read = stored.A;
+        await pass(12_000);
+        expect(reports).toEqual([{ activity: "A", work: "blank" }]);
+        worker.type("x");
+        window.dispatchEvent(
+            new MessageEvent("message", {
+                data: {
+                    subject: "SPLICE.getState.response",
+                    message_id: asked.message_id,
+                    state: read,
+                },
+                origin: window.location.origin,
+            }),
+        );
+        await pass(2000);
+        expect(worker.initialize).toHaveBeenCalledTimes(2);
+        expect(stored.A?.coreState).toBe("saved");
+    });
+
+    it("answers a flush asked for before another attempt once that one's answer is in", async () => {
+        await save("A");
+        delay = 2000;
+        const { render } = await open();
+        await pass(500);
+        window.dispatchEvent(
+            new MessageEvent("message", {
+                data: { subject: "SPLICE.flushState", message_id: "f" },
+                origin: window.location.origin,
+            }),
+        );
+        const acknowledged = () =>
+            (window.postMessage as any).mock.calls.some(
+                ([m]: any[]) => m.subject === "SPLICE.flushState.response",
+            );
+        await render({ attemptNumber: 2 });
+        // The first attempt's answer would have come by now.
+        await pass(1750);
+        expect(acknowledged()).toBe(false);
+        await pass(1000);
+        expect(acknowledged()).toBe(true);
     });
 
     it("holds nothing when the host isn't asked", async () => {

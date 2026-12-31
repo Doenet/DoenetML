@@ -53,6 +53,9 @@ export type DoenetInstance = {
          * (`"loading"`, `endLoadingHold`), or the host was asked for the
          * saved work and has not answered (`"asking"`, #5943). */
         reason: StateSaveHoldReason;
+        /** Called once this hold has ended or changed its reason: what
+         * waits for the host's answer (`whenHostAnswered`). */
+        ended?: () => void;
     };
     /**
      * Counts the loads started (`setSourceAndStartWorker`). A load holds
