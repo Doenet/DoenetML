@@ -3421,10 +3421,14 @@ impl<'a> SourceReader<'a> {
                         }
                         return true;
                     }
-                    // A list over a value (`<list>$i</list>`) holds that
-                    // value's entries, not a count of its own (#5779).
+                    // A list of values over a value (`<list>$i</list>`)
+                    // holds that value's entries, not a count of its own
+                    // (#5779); a list of points over one is read as before.
+                    let of_values = crate::components::values::over_value::is_over_value_of_values(
+                        el.component_type,
+                    );
                     if values_only
-                        && !crate::components::values::over_value::is_over_value(el.component_type)
+                        && !of_values
                         && self
                             .count_attrs(el.component_type)
                             .is_some_and(|c| !c.is_empty())

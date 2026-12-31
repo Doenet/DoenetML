@@ -1659,8 +1659,7 @@ impl<'a> SourceReader<'a> {
     ) -> bool {
         let d = self.dast;
         let el = self.elem(t, x);
-        if !crate::components::values::over_value::is_over_value(el.component_type)
-            || el.component_type.lists_points()
+        if !crate::components::values::over_value::is_over_value_of_values(el.component_type)
             || el.node == NodeId::NONE
         {
             return false;
