@@ -11,12 +11,10 @@
         <script>
             // Its worker, which would otherwise be looked for where the cells
             // core's is, under the same name.
-            window.doenetGlobalConfig = {
-                doenetWorkerUrl: new URL(
-                    "/legacy-doenetml-worker/index.js",
-                    location.href,
-                ).href,
-            };
+            (window.doenetGlobalConfig ??= {}).doenetWorkerUrl = new URL(
+                "/legacy-doenetml-worker/index.js",
+                location.href,
+            ).href;
         </script>
     </head>
     <body>

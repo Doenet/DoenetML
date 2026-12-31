@@ -1,11 +1,10 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+// First: whichever entry evaluates first chooses the page's worker.
+import "@doenet/doenetml/doenetml-inline-worker.js";
 import TestViewer from "./test/testViewer";
-import { DoenetViewer } from "@doenet/doenetml/doenetml-inline-worker.js";
 
-ReactDOM.createRoot(document.getElementById("root")).render(
-    <TestViewer DoenetML={DoenetViewer} />,
-);
+ReactDOM.createRoot(document.getElementById("root")).render(<TestViewer />);
 
 // Hot Module Replacement (HMR) - Remove this snippet to remove HMR.
 // Learn more: https://www.snowpack.dev/concepts/hot-module-replacement

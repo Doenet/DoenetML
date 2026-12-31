@@ -4,13 +4,13 @@
 // Usage: node browser/tti/serve.mjs   (TTI_PORT, default 4180)
 // PAGE_DIR replaces the viewer page's build (default browser/rust-viewer/dist);
 // WORKER_DIR the cells worker's (default packages/doenetml-worker/dist-cells),
-// to measure another build of the wasm; STANDALONE_DIR the prototype's
-// standalone build's (default packages/doenetml/dist-standalone). /tti/ serves this directory (the
+// to measure another build of the wasm; STANDALONE_DIR the
+// standalone bundle's (default packages/standalone/dist). /tti/ serves this directory (the
 // embed pages), /doc/ the documents (common.mjs).
 import { createServer } from "node:http";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { extname, join, resolve } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
 
 import {
@@ -21,14 +21,12 @@ import {
     writeDocs,
 } from "./common.mjs";
 writeDocs();
+const WORKER_DIR = resolve(
+    process.env.WORKER_DIR ??
+        resolve(repo, "packages/doenetml-worker/dist-cells"),
+);
 const ROOTS = [
-    [
-        "/doenetml-worker/",
-        resolve(
-            process.env.WORKER_DIR ??
-                resolve(repo, "packages/doenetml-worker/dist-cells"),
-        ),
-    ],
+    ["/doenetml-worker/", WORKER_DIR],
     [
         "/rust/",
         resolve(
@@ -40,7 +38,7 @@ const ROOTS = [
         "/standalone/",
         resolve(
             process.env.STANDALONE_DIR ??
-                resolve(repo, "packages/doenetml/dist-standalone"),
+                resolve(repo, "packages/standalone/dist"),
         ),
     ],
     ["/tti/", resolve(packageRoot, "browser/tti")],
@@ -117,6 +115,9 @@ createServer((req, res) => {
         if (!file.startsWith(dir)) break;
         if (existsSync(file) && statSync(file).isDirectory())
             file = join(file, "index.html");
+        // The worker by the name it is shipped under.
+        if (dir === WORKER_DIR && basename(file) === "index.js")
+            file = join(dir, "cells-worker.js");
         if (!existsSync(file)) continue;
         const e = entry(file);
         const immutable =

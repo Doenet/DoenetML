@@ -95,7 +95,7 @@ describe("Standalone bundle Tests", { tags: ["@group1"] }, function () {
                 const container = win.document.createElement("div");
                 container.id = id;
                 win.document.body.append(container);
-                win.renderDoenetViewerToContainer(container, source, id);
+                win.renderDoenetViewerToContainer(container, source);
             });
         const mathSizes = (id) =>
             cy
@@ -174,10 +174,8 @@ describe("Standalone bundle Tests", { tags: ["@group1"] }, function () {
             );
             // Before the editor's chunk has loaded.
             handle.openDiagnosticsTab("accessibility");
-            // A repeat call draws in place, with the same handle.
-            expect(
-                win.renderDoenetEditorToContainer(container, examples[1]),
-            ).to.eq(handle);
+            // A repeat call draws in place, and the first handle still works.
+            win.renderDoenetEditorToContainer(container, examples[1]);
             cy.wrap(handle).as("handle");
         });
         cy.get("#editor .diagnostics-response-tabs-container").should(

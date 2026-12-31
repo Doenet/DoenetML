@@ -1,12 +1,11 @@
 /**
- * The docs site's live examples on the cells core (#2862, exit criterion 3).
+ * The docs site's live examples, on this checkout's bundle.
  *
- * Run it against the site built with the prototype viewer,
- * `npm run build:prototype` in `packages/docs-nextra`, served on :3000 (see
- * this package's README). Each example is `@doenet/doenetml-iframe`'s viewer
- * or editor, which then loads the prototype's standalone bundle
- * (`/bundle-prototype/doenet-standalone.js`) and runs the cells core in the
- * example's iframe. The site mounts an example once it is scrolled to
+ * Run it against the site built with that bundle, `npm run
+ * build:local-bundle` in `packages/docs-nextra`, served on :3000 (see this
+ * package's README). Each example is `@doenet/doenetml-iframe`'s viewer or
+ * editor, which then loads `@doenet/standalone`
+ * (`/bundle/doenet-standalone.js`) and runs the core in the example's iframe. The site mounts an example once it is scrolled to
  * (`mountPolicy: "windowed"`).
  *
  * What it checks is what a reader sees: a computed value as the page's
@@ -49,13 +48,13 @@ function exampleBody(anchor) {
 /** `$el`'s text, its spaces run together. */
 const textOf = ($el) => $el.text().replace(/\s+/g, " ").trim();
 
-describe("Live examples on the cells core", function () {
-    it("an example loads the prototype's standalone bundle", () => {
+describe("Live examples", function () {
+    it("an example loads this checkout's standalone bundle", () => {
         cy.visit("/reference/number");
         exampleBody("example-display-numerical-approximation");
         cy.get("@frame")
             .should("have.attr", "srcdoc")
-            .and("contain", "/bundle-prototype/doenet-standalone.js");
+            .and("contain", "/bundle/doenet-standalone.js");
     });
 
     it("shows the values the core computed, as the page says", () => {

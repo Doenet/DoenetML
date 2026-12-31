@@ -27,6 +27,7 @@
     "scripts": {
         "dev": "wireit",
         "build": "wireit",
+        "build:dev": "wireit",
         "preview": "vite preview",
         "test": "vitest",
         "test:prop-audit": "PROP_AUDIT=1 vitest run --project prop-audit",
@@ -88,6 +89,19 @@
                 "../doenetml-editor:build",
                 "../virtual-keyboard:build",
                 "../i18n:build"
+            ]
+        },
+        "build:dev": {
+            "command": "vite build --mode development --outDir dist-dev",
+            "files": [
+                "index.html",
+                "dev/**/*"
+            ],
+            "output": [
+                "dist-dev/**/*"
+            ],
+            "dependencies": [
+                "build"
             ]
         }
     },

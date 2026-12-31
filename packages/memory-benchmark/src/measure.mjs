@@ -41,20 +41,14 @@ import { chromium } from "playwright";
 
 const HERE = import.meta.dirname;
 const require = createRequire(import.meta.url);
-// The prototype viewer's page (packages/benchmark's, at ?core=cells); it
-// loads the core workers from /doenetml-worker/.
+// The prototype viewer's page (packages/benchmark's); it
+// loads the core's worker from /doenetml-worker/.
 const VIEWER_DIST = path.resolve(
     HERE,
     "../../benchmark/browser/rust-viewer/dist",
 );
 const PAGES = path.resolve(HERE, "../pages");
-// The core worker bundle, served at /doenetml-worker/ for what the cells
-// worker's folder lacks.
-const WORKER_DIST = path.dirname(
-    require.resolve("@doenet/doenetml-worker/index.js"),
-);
-// The cells core's worker, built apart from the others and served beside
-// them at /doenetml-worker/.
+// The cells core's worker, served at /doenetml-worker/.
 const CELLS_WORKER_DIST = path.dirname(
     require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
 );
@@ -152,11 +146,11 @@ function startServer(docs) {
         }
         let root, rel;
         if (url.pathname.startsWith("/doenetml-worker/")) {
-            // Where the prototype's page loads the core workers from.
+            // Where the prototype's page loads the core's worker from.
             rel = url.pathname.slice("/doenetml-worker/".length);
-            root = fs.existsSync(path.join(CELLS_WORKER_DIST, rel))
-                ? CELLS_WORKER_DIST
-                : WORKER_DIST;
+            // The worker by the name it is shipped under.
+            if (rel === "index.js") rel = "cells-worker.js";
+            root = CELLS_WORKER_DIST;
         } else if (url.pathname.startsWith("/rust/")) {
             // The page's path in packages/benchmark's build.
             root = VIEWER_DIST;

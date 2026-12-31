@@ -1,11 +1,9 @@
-// Installed into the prototype viewer's page (rust-viewer/) after it loads,
-// on the Rust core or, as the bench's `cells-prototype` core, the cells core
-// behind its bridge (`?core=cells`): the same `window.__bench` protocol as
+// Installed into the viewer's page (rust-viewer/) after it loads, on the
+// cells core behind its bridge: the same `window.__bench` protocol as
 // js.html, over the page's `window.__rust` hook. Actions go through the
-// viewer's store, as its renderers send them, under the prototype's action
+// viewer's store, as its renderers send them, under the core API's action
 // names (a point's `move`, a text input's `updateImmediateValue`, a math
-// input's `updateValue`); the Rust core has no math input and no answer, so
-// typing into one or submitting one is a gap there.
+// input's `updateValue`).
 (() => {
     function nextPaint() {
         return new Promise((ok) =>

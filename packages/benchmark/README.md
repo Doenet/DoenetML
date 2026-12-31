@@ -16,7 +16,7 @@ measured and why; this file says how to run it. The results are in
 - `browser/`: the layers that run in a browser, as Playwright specs
   (`perf`), the pages and adapters each
   core is driven through, and the server that serves them (`serve.mjs`).
-  `browser/tti/`: the prototype viewer's time to interactive over
+  `browser/tti/`: the viewer's time to interactive over
   emulated networks, run by hand (METHOD.md, "The TTI layer").
 - `scripts/`: what a person runs besides a layer: the pages
   (`render.mjs`, with a module per page that has one of its own), the
@@ -99,20 +99,19 @@ shapes' manifests are made by `src/generate.mjs`.
 ## The browser layer
 
 ```bash
-npm run build -w packages/standalone -w packages/doenetml
-npm run build:rust-viewer
-BENCH_MACHINE=<id> BENCH_CORES=javascript,rust,cells-prototype BENCH_FIXTURES=depth,homework npm run browser
+npm run build -w packages/doenetml -w packages/doenetml-legacy
+npm run build:rust-viewer && npm run build:legacy-viewer
+BENCH_MACHINE=<id> BENCH_CORES=javascript,cells-prototype BENCH_FIXTURES=depth,homework npm run browser
 BENCH_MACHINE=<id> npm run bundle
 npm run render
 ```
 
 `browser/perf.spec.ts` runs each fixture in each core's viewer under
 headless Chromium, into the same day's run for the machine and commit
-(`browser.json`): the JS core through the standalone bundle on
-`browser/js.html`; the Rust core through the prototype viewer on
-`browser/rust-viewer/`, with `browser/rust-adapter.js`; and the cells
-core, as the core `cells-prototype`, through the same prototype viewer
-(`rust-viewer/?core=cells`, ADR 0020 in `packages/cells-core`). All of them
+(`browser.json`): the JS core through the 0.7 viewer
+(`browser/legacy-viewer/`) on `browser/js.html`, and the cells core, as the
+core `cells-prototype`, through the new viewer on `browser/rust-viewer/`, with
+`browser/rust-adapter.js`. Both
 implement one `window.__bench` protocol (`load`, `locate`, `position`,
 `act`), served by `browser/serve.mjs`.
 
@@ -141,10 +140,8 @@ render took 1.2–2.6 s over the CDN and 1.2–1.4 s from a mirror.
 
 `src/bundle.mjs` measures everything a page fetches to render a document,
 raw and brotli (quality 11), into the run's `bundle.json`: the JS core's
-eager set, the whole standalone dist for context, the Rust wasm alone, the
-Rust core's page, the cells core's on the same page, and the prototype's
-single-file embed (`npm run build:standalone -w @doenet/doenetml`)
-with the cells worker it starts. A set whose dist is not built is skipped.
+eager set, its viewer's whole dist for context, the Rust wasm alone, the
+cells core's page, and `@doenet/standalone` with the worker it starts. A set whose dist is not built is skipped.
 
 Memory per viewer on a page is `packages/memory-benchmark`
 (`--core cells` or `--core rust` for the scenarios with an equivalent).

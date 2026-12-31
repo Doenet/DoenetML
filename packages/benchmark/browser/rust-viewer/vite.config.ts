@@ -1,5 +1,5 @@
-// Builds the Rust core's bench page into dist/, served at /rust/. The core
-// runs in the doenetml-worker build, which the page loads from
+// Builds the new viewer's bench page into dist/, served at /rust/. The core
+// runs in the cells worker, which the page loads from
 // /doenetml-worker/ (served there by browser/serve.mjs and by
 // packages/memory-benchmark).
 import { defineConfig } from "vite";

@@ -1,6 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { DoenetEditor } from "../src/index";
+import { DoenetEditor, setCellsWorkerUrl } from "../src/index";
 // The prototype's own editor, which the package does not export.
 import { EditorViewer } from "../src/editor/editor-viewer";
 import { createDoenetStore } from "../src/state/store";
@@ -8,6 +8,9 @@ import "./main.css";
 
 // @ts-ignore
 import doenetMLstring from "./testCode.doenet?raw";
+
+// Beside the page, which the demos site serves from a directory of its own.
+setCellsWorkerUrl(new URL("doenetml-worker/index.js", document.baseURI).href);
 
 // Which editor the page shows: by default `DoenetEditor`, the legacy
 // editor around the prototype's viewer (#3967); with `?editor=prototype`,

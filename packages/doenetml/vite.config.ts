@@ -114,113 +114,123 @@ function fontsBesideStylesheetPlugin(): Plugin {
 const SYMBOLA_FILE = "fonts/Symbola.woff2";
 
 // https://vitejs.dev/config/
-export default defineConfig({
-    base: "./",
-    plugins: [
-        ignoreWireitCachesPlugin(),
-        react(),
-        viteStaticCopy({
-            targets: [
-                // The cells core's worker and WASM, which
-                // `doenetml-external-worker` loads from beside itself.
-                ...cellsWorkerTargets(),
-                {
-                    src: "package.json",
-                    dest: "./",
-                    transform: createPackageJsonTransformer({
-                        externalDeps: EXTERNAL_DEPS,
-                        publishRanges: {
-                            "math-expressions":
-                                MATH_EXPRESSIONS_PUBLISHED_RANGE,
-                        },
-                    }),
-                },
-                // The fonts `style.css` loads.
-                {
-                    src: path.join(editorDist, "fonts/files/*.woff2"),
-                    dest: "fonts/files/",
-                },
-                // The page npm shows (`dist/` is what is published). This
-                // package's own README is about its development.
-                {
-                    src: "README.npm.md",
-                    dest: "./",
-                    rename: "README.md",
-                },
-            ],
-        }),
-        dts({
-            rollupTypes: true,
-            // The `@doenet/*` packages stay package names in the
-            // declarations, as in `packages/doenetml-legacy/vite.config.ts`: as
-            // relative paths into this repository the rollup could not
-            // resolve them (`dist/codemirror.d.ts`).
-            pathsToAliases: false,
-            // Those packages are private, so their types are written into this
-            // package's declarations.
-            bundledPackages: BUNDLED_TYPES,
-            // Declarations are first written to `dist/src/`, so that the
-            // entries `i18n` and `source-navigation` (`src/i18n-entry.ts`,
-            // `src/source-navigation-entry.ts`) don't take the declarations of
-            // `src/i18n.tsx` and `src/source-navigation.ts` for their own.
-            entryRoot: ".",
-            afterBuild: async () => {
-                // `vscode-jsonrpc`'s types use a global of its own, which
-                // rolling them up leaves out.
-                await fs.appendFile(
-                    "dist/codemirror.d.ts",
-                    "\ndeclare type Thenable<T> = PromiseLike<T>;\n",
-                );
-                await checkDeclarations("dist", isExternal);
-            },
-        }),
-        visualizer() as PluginOption,
-        fontsBesideStylesheetPlugin(),
-        suppressLogPlugin(),
-        noJsCorePlugin(),
-        // A page draws nothing before these entries have loaded.
-        lazyModulesStayLazyPlugin({
-            entries: ["index", "doenetml-external-worker"],
-            within: "src",
-            // The viewer itself, which a code editor's results draw: imported
-            // lazily to break the import cycle with it.
-            allowed: ["src/DoenetML.tsx"],
-        }),
-    ],
-    css: {
-        postcss: { plugins: [...postcssConfig.plugins, modernFonts()] },
-    },
-    server: {
-        host: "0.0.0.0",
-        port: 8012,
-    },
-    define: {
-        DOENETML_VERSION: JSON.stringify(version),
-    },
-    build: {
-        minify: false,
-        cssMinify: "esbuild",
-        lib: {
-            entry: {
-                index: "./src/index.ts",
-                "doenetml-inline-worker": "./src/index-inline-worker.ts",
-                // The other entries `@doenet/doenetml` has, by its names, so
-                // that this package can take its place (docs/switch-plan.md).
-                "doenetml-external-worker": "./src/index-external-worker.ts",
-                codemirror: "./src/codemirror.ts",
-                i18n: "./src/i18n-entry.ts",
-                "source-navigation": "./src/source-navigation-entry.ts",
-            },
-            formats: ["es"],
-            cssFileName: "style",
+export default defineConfig(({ command, mode }) => {
+    // `build:dev`: the page of `index.html`, which `packages/demos` copies, not
+    // the library.
+    const demo = command === "build" && mode === "development";
+    return {
+        base: "./",
+        plugins: [
+            ignoreWireitCachesPlugin(),
+            react(),
+            viteStaticCopy({
+                targets: [
+                    // The cells core's worker and WASM, which
+                    // `doenetml-external-worker` loads from beside itself.
+                    ...cellsWorkerTargets(),
+                    {
+                        src: "package.json",
+                        dest: "./",
+                        transform: createPackageJsonTransformer({
+                            externalDeps: EXTERNAL_DEPS,
+                            publishRanges: {
+                                "math-expressions":
+                                    MATH_EXPRESSIONS_PUBLISHED_RANGE,
+                            },
+                        }),
+                    },
+                    // The fonts `style.css` loads.
+                    {
+                        src: path.join(editorDist, "fonts/files/*.woff2"),
+                        dest: "fonts/files/",
+                    },
+                    // The page npm shows (`dist/` is what is published). This
+                    // package's own README is about its development.
+                    {
+                        src: "README.npm.md",
+                        dest: "./",
+                        rename: "README.md",
+                    },
+                ],
+            }),
+            !demo &&
+                dts({
+                    rollupTypes: true,
+                    // The `@doenet/*` packages stay package names in the
+                    // declarations, as in `packages/doenetml-legacy/vite.config.ts`: as
+                    // relative paths into this repository the rollup could not
+                    // resolve them (`dist/codemirror.d.ts`).
+                    pathsToAliases: false,
+                    // Those packages are private, so their types are written into this
+                    // package's declarations.
+                    bundledPackages: BUNDLED_TYPES,
+                    // Declarations are first written to `dist/src/`, so that the
+                    // entries `i18n` and `source-navigation` (`src/i18n-entry.ts`,
+                    // `src/source-navigation-entry.ts`) don't take the declarations of
+                    // `src/i18n.tsx` and `src/source-navigation.ts` for their own.
+                    entryRoot: ".",
+                    afterBuild: async () => {
+                        // `vscode-jsonrpc`'s types use a global of its own, which
+                        // rolling them up leaves out.
+                        await fs.appendFile(
+                            "dist/codemirror.d.ts",
+                            "\ndeclare type Thenable<T> = PromiseLike<T>;\n",
+                        );
+                        await checkDeclarations("dist", isExternal);
+                    },
+                }),
+            visualizer() as PluginOption,
+            !demo && fontsBesideStylesheetPlugin(),
+            suppressLogPlugin(),
+            noJsCorePlugin(),
+            // A page draws nothing before these entries have loaded.
+            !demo &&
+                lazyModulesStayLazyPlugin({
+                    entries: ["index", "doenetml-external-worker"],
+                    within: "src",
+                    // The viewer itself, which a code editor's results draw: imported
+                    // lazily to break the import cycle with it.
+                    allowed: ["src/DoenetML.tsx"],
+                }),
+        ],
+        css: {
+            postcss: { plugins: [...postcssConfig.plugins, modernFonts()] },
         },
-        rollupOptions: {
-            external: isExternal,
-            output: {
-                globals: Object.fromEntries(
-                    EXTERNAL_DEPS.map((dep) => [dep, dep]),
-                ),
-            },
+        server: {
+            host: "0.0.0.0",
+            port: 8012,
         },
-    },
+        define: {
+            DOENETML_VERSION: JSON.stringify(version),
+        },
+        build: {
+            minify: false,
+            cssMinify: "esbuild",
+            lib: !demo && {
+                entry: {
+                    index: "./src/index.ts",
+                    "doenetml-inline-worker": "./src/index-inline-worker.ts",
+                    // The other entries `@doenet/doenetml` has, by its names, so
+                    // that this package can take its place (docs/switch-plan.md).
+                    "doenetml-external-worker":
+                        "./src/index-external-worker.ts",
+                    codemirror: "./src/codemirror.ts",
+                    i18n: "./src/i18n-entry.ts",
+                    "source-navigation": "./src/source-navigation-entry.ts",
+                },
+                formats: ["es"],
+                cssFileName: "style",
+            },
+            rollupOptions: demo
+                ? undefined
+                : {
+                      external: isExternal,
+                      output: {
+                          globals: Object.fromEntries(
+                              EXTERNAL_DEPS.map((dep) => [dep, dep]),
+                          ),
+                      },
+                  },
+        },
+    };
 });

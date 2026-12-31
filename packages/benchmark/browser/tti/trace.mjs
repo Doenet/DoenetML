@@ -152,7 +152,7 @@ for (const doc of DOCS) {
         { doc, arm: DOCMETA[doc].arm ?? null },
     );
     await browser.startTracing(page, { categories: CATS });
-    await page.goto(`${BASE}/rust/?core=cells`, { waitUntil: "commit" });
+    await page.goto(`${BASE}/rust/`, { waitUntil: "commit" });
     await page.waitForFunction(() => window.__tti.marks.armedFrame, null, {
         polling: 50,
         timeout: 120000,

@@ -251,8 +251,7 @@ values, unsupported with the adapter's reason, or the stage that timed
 out.
 
 **Budgets**: the browser layer (`browser/perf.spec.ts`): each core in a
-real page (the standalone viewer for JS, the prototype viewer for Rust and
-for the cells core), on the same shapes, sizes and
+real page (the 0.7 viewer for JS, the new viewer for the cells core), on the same shapes, sizes and
 timeouts. A drag is 60 real pointer moves; its latency is the time from a
 move to the first frame that shows the point moved, and its frame rate how
 many frames the page drew from the first move to the last. A shape whose
@@ -451,8 +450,8 @@ minutes), an ETag and a 304 on revalidation, the content-hashed files of
 the bench page and the standalone build `immutable`, everything else
 `no-cache`. It serves the bench page (`browser/rust-viewer/dist`, or
 `PAGE_DIR`), the cells worker (`packages/doenetml-worker/dist-cells`, or
-`WORKER_DIR`, to try another build of the wasm), the prototype's
-standalone build (`packages/doenetml/dist-standalone`, or
+`WORKER_DIR`, to try another build of the wasm), the standalone
+bundle (`packages/standalone/dist`, or
 `STANDALONE_DIR`, so that two builds can be served side by side on two
 ports and measured in turn), the pages in `browser/tti/`, and the documents of
 `common.mjs` under `/doc/`. MathJax comes from jsDelivr, as in production,
@@ -547,12 +546,12 @@ build of 2026-12-24, so that nobody retries them:
 
 ### Against the JS viewer
 
-For the exit criterion "not slower than the JS viewer": the prototype's
-standalone build (cells) against `@doenet/standalone` (JS), on the same
-embed page, the same documents and server, visits interleaved round by
+For the exit criterion "not slower than the JS viewer": `@doenet/standalone`
+(cells) against the 0.7 viewer bundled the same way
+(`browser/legacy-viewer`, JS), on the same embed page, the same documents and server, visits interleaved round by
 round so drift lands on both alike. Rerun, after a fresh release build of
-both in the order of [Builds](#builds) (`npm run build:standalone -w
-@doenet/doenetml`, `npm run build -w @doenet/standalone`):
+both in the order of [Builds](#builds) (`npm run build -w
+@doenet/standalone`, `npm run build:legacy-viewer -w @doenet/benchmark`):
 
 ```bash
 cd packages/benchmark
@@ -568,7 +567,8 @@ is slower. `render` is the document's `arm` in the page for both, which
 is why `sample-headed-text` arms on its innermost sections: the JS
 viewer's `initializedCallback` can come before its first draw.
 
-At 8516ff62d (2026-12-24), seconds, median (min–max); ΔTTI is cells − JS:
+At 8516ff62d (2026-12-24), when `@doenet/standalone` was the JS build and the
+cells one was the new viewer's own, seconds, median (min–max); ΔTTI is cells − JS:
 
 | document | network | FCP cells | FCP JS | math1 cells | math1 JS | TTI cells | TTI JS | ΔTTI | |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

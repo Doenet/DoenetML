@@ -18,6 +18,7 @@ import type {
     DiagnosticRecord,
     ErrorRecord,
     ReaderStyleOverrides,
+    ThemeSetting,
     WarningRecord,
 } from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
@@ -119,7 +120,7 @@ export type DoenetMLProps = {
     initializedCallback?: (data: { activityId: string; docId: string }) => void;
     /** "dark" or "light" pins the theme; "system" (the default) follows
      * the OS's preference, as in `DoenetViewer`. */
-    darkMode?: "dark" | "light" | "system" | (string & {});
+    darkMode?: ThemeSetting;
     apiURLs?: {};
     /** The language of the document's words ("Problema 2"), unless its
      * `<document lang>` names another (#2945). */

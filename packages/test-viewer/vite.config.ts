@@ -1,13 +1,14 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
-import path from "node:path";
-import { createRequire } from "module";
 import {
     ignoreWireitCachesPlugin,
     suppressLogPlugin,
 } from "../../scripts/vite-plugins";
-const require = createRequire(import.meta.url);
+import {
+    cellsWorkerTargets,
+    legacyWorkerTargets,
+} from "../../scripts/worker-files";
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -16,24 +17,7 @@ export default defineConfig({
         ignoreWireitCachesPlugin(),
         react(),
         viteStaticCopy({
-            targets: [
-                {
-                    src: path.join(
-                        require.resolve("@doenet/doenetml-worker/index.js"),
-                        "../*",
-                    ),
-                    dest: "doenetml-worker/",
-                },
-                // The cells core's worker and WASM, which the prototype's
-                // viewer and editor look for there, as in `test-cypress`.
-                {
-                    src: path.join(
-                        require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
-                        "../*",
-                    ),
-                    dest: "doenetml-worker/",
-                },
-            ],
+            targets: [...cellsWorkerTargets(), ...legacyWorkerTargets()],
         }),
         suppressLogPlugin(),
     ],

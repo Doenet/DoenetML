@@ -1,24 +1,16 @@
 /// <reference types="vite/client" />
 import React, { useState } from "react";
-import {
-    DoenetML,
-    DoenetEditor as PrototypeDoenetEditor,
-} from "@doenet/doenetml";
 // @ts-ignore
 import doenetMLstring from "./testCode.doenet?raw";
 import { Button } from "@doenet/ui-components";
 import { DoenetEditor, DoenetViewer } from "@doenet/doenetml";
+import {
+    DoenetEditor as LegacyDoenetEditor,
+    DoenetViewer as LegacyDoenetViewer,
+} from "@doenet/doenetml-legacy";
 import "@doenet/virtual-keyboard/style.css";
+import "@doenet/doenetml-legacy/style.css";
 import "@doenet/doenetml/style.css";
-
-/** Whether the page opens on the prototype; see `usePrototype` below. */
-function defaultUsePrototype(): boolean {
-    const fromQuery = new URLSearchParams(window.location.search).get("viewer");
-    if (fromQuery !== null) {
-        return fromQuery === "prototype";
-    }
-    return import.meta.env.VITE_DOENET_VIEWER === "prototype";
-}
 
 export default function TestViewer() {
     const defaultTestSettings: {
@@ -42,9 +34,9 @@ export default function TestViewer() {
     const [controlsVisible, setControlsVisible] = useState(false);
     const [testSettings, setTestSettings] = useState(defaultTestSettings);
     const [updateNumber, setUpdateNumber] = useState(0);
-    // The old viewer unless the page is opened with `?viewer=prototype` or
-    // was built with `VITE_DOENET_VIEWER=prototype`; the checkbox switches.
-    const [usePrototype, setUsePrototype] = useState(defaultUsePrototype);
+    // The 0.7 viewer on the JavaScript core, whose worker's URL `index.html`
+    // sets.
+    const [useLegacy, setUseLegacy] = useState(false);
 
     let {
         requestedVariantIndex,
@@ -191,7 +183,7 @@ export default function TestViewer() {
         );
     }
 
-    const EditorComponent = usePrototype ? PrototypeDoenetEditor : DoenetEditor;
+    const EditorComponent = useLegacy ? LegacyDoenetEditor : DoenetEditor;
     const editor = (
         <EditorComponent
             key={"doenetml" + updateNumber}
@@ -217,8 +209,8 @@ export default function TestViewer() {
         activityId: "",
         addVirtualKeyboard: true,
     };
-    const viewer = usePrototype ? (
-        <DoenetML key={"doenetml" + updateNumber} {...viewerProps} />
+    const viewer = useLegacy ? (
+        <LegacyDoenetViewer key={"doenetml" + updateNumber} {...viewerProps} />
     ) : (
         <DoenetViewer key={"doenetml" + updateNumber} {...viewerProps} />
     );
@@ -246,13 +238,13 @@ export default function TestViewer() {
                         <label style={{ marginLeft: "4px", fontSize: "18px" }}>
                             <input
                                 type="checkbox"
-                                checked={usePrototype}
+                                checked={useLegacy}
                                 onChange={() => {
-                                    setUsePrototype((was) => !was);
+                                    setUseLegacy((was) => !was);
                                     setUpdateNumber((was) => was + 1);
                                 }}
                             />
-                            Use DoenetML Prototype
+                            Use the 0.7 viewer (JavaScript core)
                         </label>
                     </div>
                 </h3>
