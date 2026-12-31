@@ -160,7 +160,7 @@ impl<'a> Planning<'a> {
                                 ),
                                 neg,
                             ),
-                            IndexTerm::Iter(_) => {
+                            IndexTerm::Iter(_) | IndexTerm::Holding(_) => {
                                 return Err(Error::Unsupported(
                                     "an iteration picked by a value and its own position".into(),
                                 ));

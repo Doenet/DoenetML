@@ -1053,6 +1053,7 @@ impl SourceReader<'_> {
                 match term {
                     IndexTerm::Const(k) => write!(s, "{k};").ok()?,
                     IndexTerm::Iter(h) => write!(s, "i{h};").ok()?,
+                    IndexTerm::Holding(h) => write!(s, "{h:?};").ok()?,
                     IndexTerm::Cell(q, neg) => {
                         if *neg {
                             write!(s, "-").ok()?;

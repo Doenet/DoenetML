@@ -1064,6 +1064,9 @@ impl<'a> Planning<'a> {
         {
             use crate::components::containers::spreadsheet::placement::is_grid;
             let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
+            let over = (self.rd.own_row(t, e).component_type.def().machinery
+                == Some(Machinery::OverIterations))
+            .then(|| maps.clone());
             self.plan_unlinked_clone(t, e, w, maps);
             // And one of a spreadsheet, its grid's places.
             for x in self.rd.elem_children(t, e) {
@@ -1072,6 +1075,16 @@ impl<'a> Planning<'a> {
                 {
                     self.plan_iteration_names(t, x);
                 }
+            }
+            // A shape over a repeat's points makes its item itself: the
+            // copy's, of the copy's points.
+            if let Some(maps) = over {
+                if !self.tables[t.index()].is_box(e)
+                    && let Err(error) = self.plan_copied_over_iterations(t, e, w, maps)
+                {
+                    self.box_in_place(t, e, error);
+                }
+                return;
             }
             // A clone of a repeat whose items follow its table (ADR 0091:
             // a `<lorem>`, a structural `<sequence>`) wires its own item

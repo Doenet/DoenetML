@@ -1248,6 +1248,10 @@ impl<'a> PlanCtx<'_, 'a> {
                 IndexTerm::Const(_) => {}
                 IndexTerm::Iter(0) => *term = IndexTerm::Const(nth as i64),
                 IndexTerm::Iter(hops) => *hops -= 1,
+                IndexTerm::Holding(h) if h.hops == 0 => {
+                    *term = IndexTerm::Const(h.of(nth as i64));
+                }
+                IndexTerm::Holding(h) => h.hops -= 1,
                 IndexTerm::Cell(q, _) => *q = self.in_iteration(*q, k, nth),
             }
         }
@@ -1600,6 +1604,7 @@ impl<'a> PlanCtx<'_, 'a> {
             match term {
                 IndexTerm::Const(_) => {}
                 IndexTerm::Iter(hops) => *hops = hops.checked_sub(1)? + up,
+                IndexTerm::Holding(h) => h.hops = h.hops.checked_sub(1)? + up,
                 IndexTerm::Cell(q, _) => *q = self.lifted(*q, up)?,
             }
         }

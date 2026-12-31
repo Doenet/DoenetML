@@ -321,13 +321,14 @@ impl<'a, 'c> Constants<'a, 'c> {
         for term in &cond.terms {
             let r = match *term {
                 IndexTerm::Const(k) => Range::point(k as f64),
-                IndexTerm::Iter(hops) => {
-                    let mut s = cond.from;
-                    for _ in 0..hops {
-                        s = self.g.parent[s.index()].expect("an index's hops stay in the document");
+                IndexTerm::Iter(hops) => self.iteration_above(cond.from, hops),
+                IndexTerm::Holding(h) => match self.iteration_above(cond.from, h.hops) {
+                    Range::Span(lo, hi) => {
+                        let group = |x: f64| ((x - h.skip as f64) / h.each as f64).ceil();
+                        Range::Span(group(lo), group(hi))
                     }
-                    self.iteration(s)
-                }
+                    other => other,
+                },
                 IndexTerm::Cell(..) => return Verdict::Unstable,
             };
             index = index.corners(r, |a, b| a + b);
@@ -414,6 +415,14 @@ impl<'a, 'c> Constants<'a, 'c> {
     fn iteration(&mut self, t: TemplateId) -> Range {
         let count = self.repeat_count(t).map(|n| self.range(n));
         self.iteration_of(count)
+    }
+
+    /// [`Self::iteration`], of the template `hops` levels up from `s`.
+    fn iteration_above(&mut self, mut s: TemplateId, hops: u32) -> Range {
+        for _ in 0..hops {
+            s = self.g.parent[s.index()].expect("an index's hops stay in the document");
+        }
+        self.iteration(s)
     }
 
     fn iteration_of(&self, count: Option<Range>) -> Range {

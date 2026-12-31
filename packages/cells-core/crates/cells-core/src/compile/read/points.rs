@@ -213,7 +213,8 @@ impl<'a> SourceReader<'a> {
                         // read as one point (#4852).
                         None if !live
                             && toks.len() > 1
-                            && self.names_repeat_of_points(ar, t, p) =>
+                            && (self.names_repeat_of_points(ar, t, p)
+                                || self.names_repeat_of_several_points(ar, t, p)) =>
                         {
                             return Err(repeat_beside_points(d.attr_name(a)));
                         }
@@ -1341,6 +1342,61 @@ impl<'a> SourceReader<'a> {
         (body.elems[x.index()].component_type == item).then_some(x)
     }
 
+    /// The elements of type `item` each iteration of repeat-like element
+    /// `e` of template `t` holds, in order, where it holds nothing else
+    /// (#4852: two points of a step curve), as [`Self::point_per_iteration`]
+    /// gives the one. None where it holds none.
+    pub(in crate::compile) fn points_per_iteration(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        item: ComponentType,
+    ) -> Option<Vec<ElemId>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let Body::Repeat { template } = el.body else {
+            return None;
+        };
+        if !matches!(
+            el.component_type.structure_kind(),
+            Some(StructureKind::Repeat { .. })
+        ) {
+            return None;
+        }
+        let body = self.outlined(template);
+        let mut points = Vec::new();
+        for ch in &body.children {
+            match *ch {
+                Child::Elem(x) if body.elems[x.index()].component_type == item => points.push(x),
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        (!points.is_empty()).then_some(points)
+    }
+
+    /// Whether a shape whose vertices are what reference `p` of template
+    /// `t` names is over that repeat's points, several an iteration
+    /// (#4852): one whose count a value gives. One the DoenetML counts is
+    /// that many vertices, read as they are.
+    pub(in crate::compile) fn names_repeat_of_several_points(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            && self.static_target(ar, t, p).is_some_and(|(rt, x)| {
+                let point = crate::components::Role::ListPoint.ty();
+                self.points_per_iteration(rt, x, point)
+                    .is_some_and(|points| points.len() > 1)
+            })
+            && self.repeat_iteration_points(ar, t, p).is_none()
+    }
+
     /// The one component each iteration of repeat-like element `e` of
     /// template `t` holds, its element in the repeat's body: None when
     /// an iteration holds text or more than one. A bare reference to the
@@ -1877,7 +1933,7 @@ impl<'a> SourceReader<'a> {
 
     /// The one reference attribute `a` writes beside other points (not
     /// within a tuple) that names whole a repeat each iteration of which
-    /// is one point and whose count a value gives (#4852): a shape whose
+    /// is one point, or several, and whose count a value gives (#4852): a shape whose
     /// vertices these are is over that repeat's points, the others before
     /// and after them (ADR 0075, amended). None where it is the
     /// attribute's only reference, or there are two.
@@ -1910,6 +1966,7 @@ impl<'a> SourceReader<'a> {
                     };
                     if self.names_repeat_of_points(ar, t, p)
                         && self.repeat_iteration_points(ar, t, p).is_none()
+                        || self.names_repeat_of_several_points(ar, t, p)
                     {
                         if found.is_some() {
                             return None;

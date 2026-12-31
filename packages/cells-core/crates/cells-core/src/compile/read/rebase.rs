@@ -225,6 +225,22 @@ impl<'a> SourceReader<'a> {
                             IndexTerm::Iter(k) => {
                                 terms.push(IndexTerm::Iter(path_plan.hops + *k - down))
                             }
+                            IndexTerm::Holding(h) if h.hops < down => {
+                                let at = index_at_level(down - h.hops)
+                                    .unwrap_or_else(|| IndexPlan::constant(0));
+                                terms.push(h.at(&at).unwrap_or_else(|| {
+                                    ar.warn(
+                                        path_plan.node,
+                                        "cells-unsupported",
+                                        "unsupported: a shape's vertex, of a repeat with several points an iteration, read again at a place a value gives",
+                                    );
+                                    IndexTerm::Const(0)
+                                }));
+                            }
+                            IndexTerm::Holding(h) => terms.push(IndexTerm::Holding(Holding {
+                                hops: path_plan.hops + h.hops - down,
+                                ..*h
+                            })),
                             // The cell is read from where the referent sits.
                             IndexTerm::Cell(p, neg) => terms
                                 .push(IndexTerm::Cell(self.rebase_ref(ar, path, down, *p), *neg)),

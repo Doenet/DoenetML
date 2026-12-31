@@ -10360,7 +10360,9 @@ impl<'a> SourceReader<'a> {
         // A cell beside an iteration's position is unsupported: which
         // position a build reads is the template graph's to check.
         if terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
-            && terms.iter().any(|t| matches!(t, IndexTerm::Iter(_)))
+            && terms
+                .iter()
+                .any(|t| matches!(t, IndexTerm::Iter(_) | IndexTerm::Holding(_)))
         {
             return Err(Error::DynamicIndex(display.to_string()));
         }
@@ -14896,6 +14898,10 @@ impl<'a> SourceReader<'a> {
                     let (pt, re) = self.outlined(self.template_up(t, hops)).parent?;
                     self.written_iterations(pt, re)?
                 }
+                IndexTerm::Holding(h) => {
+                    let (pt, re) = self.outlined(self.template_up(t, h.hops)).parent?;
+                    h.of(self.written_iterations(pt, re)?)
+                }
                 IndexTerm::Cell(..) => return None,
             };
             sum.checked_add(k)
@@ -16938,6 +16944,11 @@ pub(in crate::compile) fn same_index(
             (IndexTerm::Const(x), IndexTerm::Const(y)) => x == y,
             (IndexTerm::Iter(x), IndexTerm::Iter(y)) => {
                 level(*x, up).is_some() && level(*x, up) == level(*y, down)
+            }
+            (IndexTerm::Holding(p), IndexTerm::Holding(q)) => {
+                (p.skip, p.each) == (q.skip, q.each)
+                    && level(p.hops, up).is_some()
+                    && level(p.hops, up) == level(q.hops, down)
             }
             (IndexTerm::Cell(p, n), IndexTerm::Cell(q, o)) => n == o && cell(*p, *q),
             _ => false,

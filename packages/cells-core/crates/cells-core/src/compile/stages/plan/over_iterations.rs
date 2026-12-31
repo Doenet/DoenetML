@@ -6,6 +6,7 @@
 
 use super::Planning;
 use crate::compile::*;
+use crate::components::prop::polygon::attr;
 
 /// Planning, a shape over a repeat's points. Reads its own row and its
 /// source's (the referent of its one reference), never another element's
@@ -47,6 +48,49 @@ impl Planning<'_> {
 
     /// Shape `e` of template `t`: its count and drag flags, and its item.
     pub(super) fn plan_over_iterations(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let source = self.over_iterations_source(t, e)?;
+        let beside = self.points_beside(t, e, source)?;
+        self.plan_over(t, e, source, beside, false)
+    }
+
+    /// Clone `e` of template `t`, in a copy, of shape `original`: its props
+    /// are the original's, planned as any copy's; its item, which is no
+    /// clone, is the point of the clone's own source, what the copies
+    /// `maps` make of the original's (#4852).
+    pub(super) fn plan_copied_over_iterations(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        original: (TemplateId, ElemId),
+        maps: Vec<CopyMap>,
+    ) -> Result<()> {
+        let (wt, w) = original;
+        // The original warns where it is written, once.
+        let warnings = self.ar.warnings.len();
+        let source = self.over_iterations_source(wt, w)?;
+        let (mut before, mut after) = self.points_beside(wt, w, source)?;
+        self.ar.warnings.truncate(warnings);
+        let mut remap = super::remap::Remap::new(*self.rd, maps, true);
+        let source = remap.reference(&mut self.ar, source);
+        for p in before.iter_mut().chain(&mut after) {
+            if let GivenPoint::Ref(q) = p {
+                *q = remap.reference(&mut self.ar, *q);
+            }
+        }
+        self.plan_over(t, e, source, (before, after), true)
+    }
+
+    /// [`Self::plan_over_iterations`], over what `source` names with the
+    /// points before and after it; of the item alone where the shape's
+    /// props are `planned`.
+    fn plan_over(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        source: RefId,
+        (before, after): (Vec<GivenPoint>, Vec<GivenPoint>),
+        planned: bool,
+    ) -> Result<()> {
         let internal = || Error::Internal("a shape over a repeat's points names one".into());
         let own_ty = self.rd.own_row(t, e).component_type;
         let (Some(StructureKind::Repeat { count: own_count }), Some(item)) =
@@ -55,7 +99,6 @@ impl Planning<'_> {
             return Err(internal());
         };
         let item_ty = item.ty;
-        let source = self.over_iterations_source(t, e)?;
         // Only a list input's entries can be no coordinates: a repeat's or
         // a collect's points reach an input by their count alone, which
         // the shape follows.
@@ -78,17 +121,32 @@ impl Planning<'_> {
         let source_ty = self.rd.referent_row(st, se).component_type;
         // Points written before and after a repeat's (#4852): each a vertex
         // of its own, which the item picks by its iteration.
-        let (before, after) = self.points_beside(t, e, source)?;
         let extra = before.len() + after.len();
+        // The points each iteration of a repeat holds (#4852).
+        let each = self.rd.points_per_iteration(st, se, item_ty);
+        let several = each.as_ref().map_or(1, Vec::len);
+        if extra + several > usize::from(u8::MAX) {
+            return Err(Error::Unsupported(format!(
+                "a polygon with more than {} vertices beside a repeat's, and in each of its iterations",
+                u8::MAX
+            )));
+        }
         // Its point of iteration `i`: a repeat's iteration's, or the `i`-th
         // a collect gathers (#3847); the repeat's `i - before` past the
-        // points before it.
-        let mut this = IndexPlan {
-            terms: vec![IndexTerm::Iter(0)],
+        // points before it, or the iteration that one is in, of several
+        // points each.
+        let skip = before.len() as i64;
+        let this = IndexPlan {
+            terms: match (several, skip) {
+                (1, 0) => vec![IndexTerm::Iter(0)],
+                (1, _) => vec![IndexTerm::Iter(0), IndexTerm::Const(-skip)],
+                _ => vec![IndexTerm::Holding(Holding {
+                    hops: 0,
+                    skip,
+                    each: several as i64,
+                })],
+            },
         };
-        if !before.is_empty() {
-            this.terms.push(IndexTerm::Const(-(before.len() as i64)));
-        }
         // Or entry `i` of a list of points whose length a value gives, two
         // coordinates each (a cobweb's `vertices`, #2989).
         let live_list = self.rd.names_live_points(&self.ar, t, source);
@@ -117,10 +175,14 @@ impl Planning<'_> {
             let Some(StructureKind::Repeat { count }) = source_ty.structure_kind() else {
                 return Err(internal());
             };
-            let point = self
-                .rd
-                .point_per_iteration(st, se, item_ty)
-                .ok_or_else(internal)?;
+            // Past the others, or of several, each a path of its own.
+            let point = match &each {
+                Some(points) => points[0],
+                None => self
+                    .rd
+                    .point_per_iteration(st, se, item_ty)
+                    .ok_or_else(internal)?,
+            };
             (count, vec![Step::Iter(this), Step::Elem(point)])
         };
         // Its own table: the count, and the drag flags the source has
@@ -149,20 +211,40 @@ impl Planning<'_> {
         };
         // With points beside the repeat's: as many more, and each of
         // theirs held after its props, as written (a literal a reader may
-        // move) or as the point it names.
+        // move) or as the point it names. Of several an iteration, that
+        // many times the repeat's count.
         let mut n_at = 0;
         let mut beside_at = Vec::with_capacity(extra);
-        if extra > 0 {
-            let source_count = std::mem::replace(&mut props[own_count], Source::absent());
+        let mut moved: HashMap<GivenId, Port> = HashMap::default();
+        if extra > 0 || several > 1 {
+            let mut source_count = std::mem::replace(&mut props[own_count], Source::absent());
+            if several > 1 {
+                let at = props.len();
+                props.push(source_count);
+                props.push(Source::constant(several as f64));
+                source_count =
+                    Source::computed(OpSpec::Mul, vec![Port::table(at), Port::table(at + 1)]);
+            }
             n_at = props.len();
             props.push(source_count);
             props.push(Source::constant(extra as f64));
             props[own_count] =
                 Source::computed(OpSpec::Add, vec![Port::table(n_at), Port::table(n_at + 1)]);
-            for p in before.iter().chain(&after) {
+            for (k, p) in before.iter().chain(&after).enumerate() {
                 beside_at.push(props.len());
-                props.push(p.coord(0));
-                props.push(p.coord(1));
+                for j in 0..2 {
+                    // One a request writes is saved, by its place among
+                    // them (`_vertices3`).
+                    let c = p.coord(j);
+                    if matches!(
+                        c,
+                        Source::Leaf(Leaf::Given(..)) | Source::Flow(Flow::Symbol(_))
+                    ) {
+                        let id = GivenId::Attr(attr::vertices, (2 * k + j) as u32);
+                        moved.insert(id, Port::table(props.len()));
+                    }
+                    props.push(c);
+                }
             }
         }
         let node = self.rd.own_row(t, e).node;
@@ -184,10 +266,15 @@ impl Planning<'_> {
             };
         }
         let plan = &mut self.tables[t.index()].plans[e.index()];
-        plan.props = props;
+        if !planned {
+            plan.props = props;
+            if !moved.is_empty() {
+                self.planned.given.insert((t, e), moved);
+            }
+        }
         // A list shows its points by their own settings after its own
         // (LISTS-1.5).
-        if own_ty.lists_iterations_points() {
+        if !planned && own_ty.lists_iterations_points() {
             plan.entry_elems = vec![(0, EntryOf::Piece(source))];
         }
         // The item: the point of this iteration of the source, `$r[i]`'s
@@ -215,7 +302,7 @@ impl Planning<'_> {
                 vec![list, k],
             ))
         });
-        let mut coord = |name: &'static str| {
+        let mut coord = |name: &'static str, nth: usize| {
             if let Some(entry) = entry {
                 let j = match name {
                     "x" => 1.0,
@@ -258,22 +345,28 @@ impl Planning<'_> {
                 ];
                 return Source::reference(self.ar.push_ref(plan));
             }
+            let mut steps = steps.clone();
+            if let Some(points) = &each
+                && let Some(last) = steps.last_mut()
+            {
+                *last = Step::Elem(points[nth]);
+            }
             Source::reference(self.ar.push_ref(RefPlan::made(
                 base.hops + 1,
-                steps.clone(),
+                steps,
                 RefProp::named(item_ty, name),
                 RefDisplay::Spelled(format!("({shown}[i]).{name}").into()),
             )))
         };
-        let (x, y) = (coord("x"), coord("y"));
-        // As many coordinates as the source's point has (#2989).
-        let (z, dims) = (coord("z"), coord("numDimensions"));
-        let x4 = coord("x4");
+        // Of each point an iteration holds: its coordinates, as many as it
+        // has (#2989).
+        let mut of_repeat = ["x", "y", "z", "numDimensions", "x4"]
+            .map(|name| (0..several).map(|nth| coord(name, nth)).collect::<Vec<_>>());
         // Past the points before the repeat's and before those after it,
         // the repeat's; else the one written there, which a request on the
         // vertex writes (`Choose`, #4852).
-        let [x, y, z, dims, x4] = if extra == 0 {
-            [x, y, z, dims, x4]
+        let [x, y, z, dims, x4] = if extra == 0 && several == 1 {
+            of_repeat.map(|mut one| one.remove(0))
         } else {
             let own_port = |ar: &mut Arenas, at: usize| {
                 Source::reference(ar.push_ref(RefPlan::made(
@@ -305,21 +398,34 @@ impl Planning<'_> {
             let b0 = wiring.hidden(Source::constant(b));
             let b1 = wiring.hidden(Source::constant(b + 1.0));
             let bn = wiring.hidden(Source::computed(OpSpec::Add, vec![b0, n]));
-            // choice = i - [b < i](i - b - 1) + [b + n < i](i - b - n)
+            // With `n` points of the repeat's, `m` an iteration, and
+            // r = (i - b - 1) mod m:
+            // choice = i - [b < i](i - b - 1 - r) + [b + n < i](i - b - n + m - 1 - r)
             let past_before = wiring.hidden(Source::computed(OpSpec::Lt, vec![b0, i]));
             let past_repeat = wiring.hidden(Source::computed(OpSpec::Lt, vec![bn, i]));
-            let d1 = wiring.hidden(Source::computed(OpSpec::Sub, vec![i, b1]));
-            let d2 = wiring.hidden(Source::computed(OpSpec::Sub, vec![i, bn]));
+            let mut d1 = wiring.hidden(Source::computed(OpSpec::Sub, vec![i, b1]));
+            let mut d2 = wiring.hidden(Source::computed(OpSpec::Sub, vec![i, bn]));
+            if several > 1 {
+                let m = wiring.hidden(Source::constant(several as f64));
+                let r = wiring.hidden(Source::computed(OpSpec::Mod, vec![d1, m]));
+                d1 = wiring.hidden(Source::computed(OpSpec::Sub, vec![d1, r]));
+                let last = wiring.hidden(Source::constant(several as f64 - 1.0));
+                let rest = wiring.hidden(Source::computed(OpSpec::Sub, vec![last, r]));
+                d2 = wiring.hidden(Source::computed(OpSpec::Add, vec![d2, rest]));
+            }
             let t1 = wiring.hidden(Source::computed(OpSpec::Mul, vec![past_before, d1]));
             let t2 = wiring.hidden(Source::computed(OpSpec::Mul, vec![past_repeat, d2]));
             let c0 = wiring.hidden(Source::computed(OpSpec::Sub, vec![i, t1]));
             let choice = wiring.hidden(Source::computed(OpSpec::Add, vec![c0, t2]));
-            let mut pick = |src: Source, j: Option<usize>, other: f64| {
-                let mid = wiring.hidden(src);
+            let mut pick = |of: usize, j: Option<usize>, other: f64| {
+                let mids: Vec<Port> = std::mem::take(&mut of_repeat[of])
+                    .into_iter()
+                    .map(|src| wiring.hidden(src))
+                    .collect();
                 let mut args = vec![choice];
                 for (k, &at) in beside_at.iter().enumerate() {
                     if k == before.len() {
-                        args.push(mid);
+                        args.extend(&mids);
                     }
                     let branch = match (j, named[k]) {
                         // A point named whole: that point's coordinate,
@@ -335,21 +441,21 @@ impl Planning<'_> {
                     args.push(wiring.hidden(branch));
                 }
                 if before.len() == extra {
-                    args.push(mid);
+                    args.extend(&mids);
                 }
                 Source::computed(
                     OpSpec::Vec(crate::program::VecOp::Choose {
-                        n: (extra + 1) as u8,
+                        n: (extra + several) as u8,
                     }),
                     args,
                 )
             };
             [
-                pick(x, Some(0), 0.0),
-                pick(y, Some(1), 0.0),
-                pick(z, None, NO_VALUE),
-                pick(dims, None, 2.0),
-                pick(x4, None, NO_VALUE),
+                pick(0, Some(0), 0.0),
+                pick(1, Some(1), 0.0),
+                pick(2, None, NO_VALUE),
+                pick(3, None, 2.0),
+                pick(4, None, NO_VALUE),
             ]
         };
         let x4 = Wire::from(x4);

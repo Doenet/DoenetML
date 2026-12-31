@@ -140,6 +140,7 @@ impl Step {
                 .iter()
                 .map(|t| match *t {
                     IndexTerm::Iter(k) => IndexTerm::Iter(k + by),
+                    IndexTerm::Holding(h) => IndexTerm::Holding(h.up(by)),
                     ref other => other.clone(),
                 })
                 .collect(),
@@ -160,10 +161,68 @@ pub(crate) enum IndexTerm {
     /// The position of the iteration `hops` template levels up from the
     /// referencing element.
     Iter(u32),
+    /// Which iteration of a repeat holds the item at a position, where
+    /// each holds as many (#4852: a shape's vertex `i`, over a repeat of
+    /// two points an iteration, is in its iteration `⌈i/2⌉`).
+    Holding(Holding),
     /// The value of the cell the plan names (`$r[$n]`): a dynamic index;
     /// with `true`, subtracted (`$s[$i-$j]`, row 8 of the viewer's core
     /// requests).
     Cell(RefId, bool),
+}
+
+/// [`IndexTerm::Holding`]: of the position of the iteration `hops`
+/// template levels up, less `skip`, the group of `each` it is in,
+/// counting from 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct Holding {
+    pub(crate) hops: u32,
+    pub(crate) skip: i64,
+    pub(crate) each: i64,
+}
+
+impl Holding {
+    /// The group position `at` is in, at most 0 before the first.
+    pub(crate) fn of(self, at: i64) -> i64 {
+        (at - self.skip - 1).div_euclid(self.each) + 1
+    }
+
+    /// The same, `by` template levels further up.
+    pub(crate) fn up(self, by: u32) -> Holding {
+        Holding {
+            hops: self.hops + by,
+            ..self
+        }
+    }
+
+    /// Its terms where the position is `at`'s value: None where a cell, or
+    /// more than one position, gives that.
+    pub(crate) fn at(self, at: &IndexPlan) -> Option<IndexTerm> {
+        let (mut shift, mut position) = (0, None);
+        for term in &at.terms {
+            match *term {
+                IndexTerm::Const(k) => shift += k,
+                IndexTerm::Iter(hops) if position.is_none() => {
+                    position = Some(Holding {
+                        hops,
+                        skip: 0,
+                        each: 1,
+                    });
+                }
+                IndexTerm::Holding(h) if position.is_none() => position = Some(h),
+                _ => return None,
+            }
+        }
+        let Some(inner) = position else {
+            return Some(IndexTerm::Const(self.of(shift)));
+        };
+        // ⌈(⌈(p - s)/m⌉ + shift - skip)/each⌉ is one group of m·each.
+        Some(IndexTerm::Holding(Holding {
+            hops: inner.hops,
+            skip: inner.skip + inner.each * (self.skip - shift),
+            each: inner.each * self.each,
+        }))
+    }
 }
 
 /// An index into a list (`$r[k]`): the sum of its terms.

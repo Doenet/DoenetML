@@ -882,11 +882,12 @@ impl Outlining<'_> {
         let Step::Iter(ip) = &plan.steps[n - 1] else {
             return None;
         };
-        if !ip
-            .terms
-            .iter()
-            .all(|term| matches!(term, IndexTerm::Const(_) | IndexTerm::Iter(_)))
-        {
+        if !ip.terms.iter().all(|term| {
+            matches!(
+                term,
+                IndexTerm::Const(_) | IndexTerm::Iter(_) | IndexTerm::Holding(_)
+            )
+        }) {
             return None;
         }
         let (st, x) = self.repeat_iterated(t, p)?;
@@ -1054,7 +1055,7 @@ impl Outlining<'_> {
             || ip
                 .terms
                 .iter()
-                .any(|term| matches!(term, IndexTerm::Iter(_)))
+                .any(|term| matches!(term, IndexTerm::Iter(_) | IndexTerm::Holding(_)))
         {
             return None;
         }
@@ -1165,7 +1166,7 @@ impl Outlining<'_> {
                     }
                     (v, neg)
                 }
-                IndexTerm::Iter(_) => return None,
+                IndexTerm::Iter(_) | IndexTerm::Holding(_) => return None,
             };
             sum += if neg { -v } else { v };
         }
@@ -1322,7 +1323,7 @@ impl Outlining<'_> {
             || ip
                 .terms
                 .iter()
-                .any(|term| matches!(term, IndexTerm::Iter(_)))
+                .any(|term| matches!(term, IndexTerm::Iter(_) | IndexTerm::Holding(_)))
         {
             return None;
         }

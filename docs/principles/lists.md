@@ -1893,16 +1893,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#4852"
-        reason: "only a repeat with one point in each iteration is read as points when its count follows a value"
+        reason: "an info at `to`, which a reader's input gives, as repeats.md's cases of one have; this case names none"
         fails:
-            - 'after the load: renders a'
-            - 'after the load: renders b'
-            - 'after the load: renders c'
-            - 'after the load: unexpected error cells-arity-mismatch'
-            - 'after step 1 (typeMath): renders a'
-            - 'after step 1 (typeMath): renders b'
-            - 'after step 1 (typeMath): renders c'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch'
             - 'after the load: unexpected info cells-parameter-may-empty at "to=\"$mi\""'
             - 'after step 1 (typeMath): unexpected info cells-parameter-may-empty at "to=\"$mi\""'
 ```

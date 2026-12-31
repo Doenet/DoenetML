@@ -435,7 +435,7 @@ impl<'c> Builder<'c> {
                     });
                 }
                 IndexTerm::Const(c) => k += c,
-                IndexTerm::Iter(_) => {
+                IndexTerm::Iter(_) | IndexTerm::Holding(_) => {
                     unreachable!("planning refuses an iteration's position beside a cell")
                 }
             }
@@ -459,21 +459,23 @@ impl<'c> Builder<'c> {
     }
 
     pub(in crate::build) fn index_value(&self, ip: &IndexPlan, scope: ScopeId) -> i64 {
+        let position = |hops: u32| {
+            let mut s = scope;
+            for _ in 0..hops {
+                s = self.scopes[s].0;
+            }
+            // In a pick of a select, which pick it is.
+            match self.pick_ordinal.get(&s) {
+                Some(&j) => j as i64,
+                None => self.scopes[s].2 as i64,
+            }
+        };
         let mut total = 0i64;
         for t in &ip.terms {
             total += match t {
                 IndexTerm::Const(c) => *c,
-                IndexTerm::Iter(hops) => {
-                    let mut s = scope;
-                    for _ in 0..*hops {
-                        s = self.scopes[s].0;
-                    }
-                    // In a pick of a select, which pick it is.
-                    match self.pick_ordinal.get(&s) {
-                        Some(&j) => j as i64,
-                        None => self.scopes[s].2 as i64,
-                    }
-                }
+                IndexTerm::Iter(hops) => position(*hops),
+                IndexTerm::Holding(h) => h.of(position(h.hops)),
                 IndexTerm::Cell(..) => unreachable!("a cell index is resolved as `Chosen`"),
             };
         }

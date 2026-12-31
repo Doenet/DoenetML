@@ -2333,7 +2333,7 @@ impl<'c> Builder<'c> {
             match term {
                 IndexTerm::Const(k) => base += k,
                 IndexTerm::Cell(q, neg) => cells.push((self.resolve_one(*q, scope).ok()?, *neg)),
-                IndexTerm::Iter(_) => return None,
+                IndexTerm::Iter(_) | IndexTerm::Holding(_) => return None,
             }
         }
         Some((base, cells))

@@ -312,7 +312,10 @@ impl<'c> Stamp<'c> {
                 // own item (`over_items`).
                 let by_position = !varies
                     && matches!(step, Step::Item(..))
-                    && ip.terms.iter().any(|x| matches!(x, IndexTerm::Iter(_)));
+                    && ip
+                        .terms
+                        .iter()
+                        .any(|x| matches!(x, IndexTerm::Iter(_) | IndexTerm::Holding(_)));
                 if by_position {
                     if let Some(j) = self.items.at {
                         return entries.get(j).cloned().unwrap_or(At::Missing);
@@ -385,7 +388,7 @@ impl<'c> Stamp<'c> {
                     });
                 }
                 IndexTerm::Const(c) => k += c,
-                IndexTerm::Iter(_) => {
+                IndexTerm::Iter(_) | IndexTerm::Holding(_) => {
                     unreachable!("planning refuses an iteration's position beside a cell")
                 }
             }
@@ -403,17 +406,19 @@ impl<'c> Stamp<'c> {
     /// The value of a literal index read from template `t`: its literals
     /// and the positions of the iterations it names.
     fn index_value(&self, ip: &IndexPlan, t: TemplateId) -> i64 {
+        let position = |hops: u32| {
+            let mut s = t;
+            for _ in 0..hops {
+                s = self.g.parent[s.index()].expect("an index's hops stay in the document");
+            }
+            self.position(s)
+        };
         let mut total = 0;
         for term in &ip.terms {
             total += match term {
                 IndexTerm::Const(c) => *c,
-                IndexTerm::Iter(hops) => {
-                    let mut s = t;
-                    for _ in 0..*hops {
-                        s = self.g.parent[s.index()].expect("an index's hops stay in the document");
-                    }
-                    self.position(s)
-                }
+                IndexTerm::Iter(hops) => position(*hops),
+                IndexTerm::Holding(h) => h.of(position(h.hops)),
                 IndexTerm::Cell(..) => unreachable!("a cell index is a choose"),
             };
         }

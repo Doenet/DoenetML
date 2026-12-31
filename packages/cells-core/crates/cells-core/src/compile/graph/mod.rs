@@ -90,7 +90,8 @@ pub(crate) fn index_coord(ip: &IndexPlan, src_depth: u32, entered: u32) -> Coord
                     same_level = false;
                 }
             }
-            IndexTerm::Cell(..) => same_level = false,
+            // Another iteration than the reader's own: nearly any.
+            IndexTerm::Holding(_) | IndexTerm::Cell(..) => same_level = false,
         }
     }
     if iters == 1 && same_level {

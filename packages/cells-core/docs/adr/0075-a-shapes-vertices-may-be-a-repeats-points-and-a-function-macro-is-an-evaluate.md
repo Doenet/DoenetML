@@ -192,3 +192,16 @@ for that coordinate of every vertex: when a vertex reads the count
 
 Tested by the `polyline.spec.rs` cases on points beside a repeat's and
 `tests/polygon_with_a_repeat.rs`.
+
+2026-12-31 (#4852): each iteration of the repeat may hold several points
+(`<point/><point/>`, a step curve's two), alone or beside other points,
+where a value gives the repeat's count. The shape has `m` vertices for each
+iteration. Vertex `i` is in iteration `⌈(i - before)/m⌉`, an index term of
+its own (`IndexTerm::Holding`), and its `Choose` picks which of that
+iteration's points it is by `(i - before - 1) mod m`. A repeat whose count
+the DoenetML fixes stays a static shape over each point. A clone of a shape
+in a copied container plans its item over the copy's own points, and a copy
+may hold several such shapes: a clone's iterations are keyed by its element
+key (`repeat_node`), no longer by the copy.
+A coordinate of a point written beside the repeat's is saved by its place
+among them (`_vertices3`), where before a moved one was lost on reload.

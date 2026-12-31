@@ -539,12 +539,14 @@ impl Record {
         let only_iterations = steps
             .iter()
             .all(|s| matches!(s, Step::Elem(_) | Step::Iter(_)));
-        let outer = |s: &Step| match s {
+        let outer = |s: &Step| {
+            match s {
             Step::Iter(ix) | Step::Item(_, ix) => ix
                 .terms
                 .iter()
-                .any(|t| matches!(t, IndexTerm::Iter(k) if *k > 0)),
+                .any(|t| matches!(t, IndexTerm::Iter(k) | IndexTerm::Holding(Holding { hops: k, .. }) if *k > 0)),
             _ => false,
+        }
         };
         if !only_iterations && (self.hops > 1 || self.steps.iter().any(outer)) {
             return None;
@@ -562,24 +564,33 @@ impl Record {
             }
         }
         let depth = indices.len() as u32;
-        let seen = |ix: &IndexPlan| IndexPlan {
-            terms: ix
-                .terms
-                .iter()
-                .flat_map(|t| match *t {
+        let seen = |ix: &IndexPlan| -> Option<IndexPlan> {
+            let mut terms = Vec::new();
+            for t in &ix.terms {
+                match *t {
                     IndexTerm::Iter(k) => match indices.get(k as usize) {
-                        Some(ix) => ix.terms.clone(),
-                        None => vec![IndexTerm::Iter(k - depth + hops_at_reader)],
+                        Some(ix) => terms.extend(ix.terms.iter().cloned()),
+                        None => terms.push(IndexTerm::Iter(k - depth + hops_at_reader)),
                     },
-                    ref other => vec![other.clone()],
-                })
-                .collect(),
+                    IndexTerm::Holding(h) => terms.push(match indices.get(h.hops as usize) {
+                        Some(ix) => h.at(ix)?,
+                        None => IndexTerm::Holding(Holding {
+                            hops: h.hops - depth + hops_at_reader,
+                            ..h
+                        }),
+                    }),
+                    ref other => terms.push(other.clone()),
+                }
+            }
+            Some(IndexPlan { terms })
         };
-        steps.extend(self.steps.iter().map(|s| match s {
-            Step::Iter(ix) => Step::Iter(seen(ix)),
-            Step::Item(c, ix) => Step::Item(*c, seen(ix)),
-            other => other.clone(),
-        }));
+        for s in &self.steps {
+            steps.push(match s {
+                Step::Iter(ix) => Step::Iter(seen(ix)?),
+                Step::Item(c, ix) => Step::Item(*c, seen(ix)?),
+                other => other.clone(),
+            });
+        }
         Some(hops)
     }
 }

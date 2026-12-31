@@ -294,8 +294,10 @@ impl Arenas {
         }
         for entry in &mut plan.entries {
             for term in &mut entry.index.terms {
-                if let IndexTerm::Iter(k) = term {
-                    *k += 1;
+                match term {
+                    IndexTerm::Iter(k) => *k += 1,
+                    IndexTerm::Holding(h) => h.hops += 1,
+                    IndexTerm::Const(_) | IndexTerm::Cell(..) => {}
                 }
             }
             self.index_one_down(&mut entry.index);
@@ -676,6 +678,7 @@ impl Arenas {
             .map(|term| match *term {
                 IndexTerm::Const(k) => IndexTerm::Const(k),
                 IndexTerm::Iter(k) => IndexTerm::Iter(k + by),
+                IndexTerm::Holding(h) => IndexTerm::Holding(h.up(by)),
                 IndexTerm::Cell(q, neg) => {
                     let cell = self.refs[q.index()].clone();
                     let cell = self.plan_down(&cell, by);
