@@ -66,8 +66,9 @@ impl<'c> Builder<'c> {
                 if targets.is_empty() || targets == [missing] {
                     return Ok(missing);
                 }
-                // The fourth of a point of three is the blank (#4315).
-                if j >= 3 && targets.len() <= j as usize {
+                // The fourth of a point of three is the blank (#4315), and
+                // the third of one of two (an iterate of two, #4287).
+                if j >= 2 && targets.len() >= 2 && targets.len() <= j as usize {
                     return Ok(missing);
                 }
                 if targets.len() < 2 || targets.len() <= j as usize {

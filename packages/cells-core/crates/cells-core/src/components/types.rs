@@ -1015,6 +1015,14 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     if super::one_tag(from, to) {
         return ExtendAs::Copy;
     }
+    // A tuple of a function's iterates is the math it holds
+    // (functionIterates.values, #4287).
+    if from == ComponentType::Tuple && AuthorType::of(to).is_some() && !to.container() {
+        return match extend_as(ComponentType::Math, to, referent) {
+            ExtendAs::Copy | ExtendAs::Prop(_) => ExtendAs::Prop("value"),
+            not => not,
+        };
+    }
     let (Some(have), Some(want)) = (AuthorType::of(from), AuthorType::of(to)) else {
         return ExtendAs::Copy;
     };

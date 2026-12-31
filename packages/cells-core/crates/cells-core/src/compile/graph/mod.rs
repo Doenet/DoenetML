@@ -2446,9 +2446,9 @@ impl<'c> Stamp<'c> {
                 if nodes.is_empty() || nodes[..] == [None] || nodes[..] == [Some(missing)] {
                     return (missing, None);
                 }
-                // The fourth of a point of three is the blank, as the build
-                // reads it (#4315).
-                if j >= 3 && nodes.len() <= j as usize {
+                // The fourth of a point of three is the blank, and the third
+                // of one of two, as the build reads them (#4315, #4287).
+                if j >= 2 && nodes.len() >= 2 && nodes.len() <= j as usize {
                     return (missing, None);
                 }
                 if !lone && (nodes.len() < 2 || nodes.len() <= j as usize) {

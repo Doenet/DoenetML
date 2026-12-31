@@ -346,7 +346,12 @@ impl<'a> Planning<'a> {
             && (plan.entries.is_empty()
                 && (plan
                     .prop
-                    .is_some_and(|rp| Some(rp.sel) == rp.of.resolve_prop("expr"))
+                    .is_some_and(|rp| {
+                        Some(rp.sel) == rp.of.resolve_prop("expr")
+                            // An iterate's entries, a tuple (#4287).
+                            || rp.of.plays(Role::Item)
+                                && Some(rp.sel) == rp.of.resolve_prop("value")
+                    })
                     // Or a value that is a math (a math input's).
                     || self.rd.names_live_math(&self.ar, t, p))
                 // Or any math, for a type with no way of its own to take

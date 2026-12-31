@@ -349,3 +349,32 @@ fn an_index_past_a_heads_or_a_centers_coordinates_is_an_error() {
     type_into(&mut doc, "mi", "(1,2,8)");
     assert_eq!(text(&doc, "q"), "3 6 8");
 }
+
+/// A point or a vector of a math, or of coords, that is one number has one
+/// dimension (#2989).
+#[test]
+fn a_point_of_coords_of_one_value_has_one_dimension() {
+    let doc = load(
+        r#"<setup><coords name="c">5</coords><math name="m">2*3</math><point name="P">$c</point><point name="Q" coords="$m"/></setup>
+        <p name="p">$P $P.numDimensions $P.x $P.xs | $Q $Q.numDimensions | <vector>$c</vector></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "5 1 5 5 | 6 1 | 5");
+}
+
+/// An iterate of a function of two variables is the tuple it holds, wherever
+/// a math is: a point or a vector at its entries (#4287).
+#[test]
+fn a_point_or_a_vector_is_made_from_an_iterate() {
+    let doc = load(
+        r#"<setup><function name="f" variables="u v">(v, u+v)</function><functionIterates name="fi" function="$f" initialValue="(1,1)" numIterates="2"/><function name="g">x+1</function><functionIterates name="gi" function="$g" initialValue="1" numIterates="2"/></setup>
+        <graph><point name="P">$fi[2]</point><point name="Q" extend="$fi[1]"/><point name="C" copy="$fi[1]"/><vector name="V" extend="$fi[2]"/></graph>
+        <p name="p">$P $Q $Q.numDimensions $C $V | <math extend="$fi[1]"/> <text extend="$fi[1]"/> <number extend="$gi[1]"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p"),
+        "(2, 3) (1, 2) 2 (1, 2) (2, 3) | (1, 2) (1, 2) 2"
+    );
+    assert!(doc.diagnostics().iter().all(|d| d.code == "doenet-a0001"));
+}
