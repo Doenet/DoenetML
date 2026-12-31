@@ -6752,17 +6752,19 @@ fn a_graph_sends_its_last_annotations_and_what_each_ref_names() {
     assert_eq!(sent[0]["text"], "a");
     assert_eq!(sent[0]["hasRefAttribute"], false);
     assert_eq!(sent[0]["refResolutions"], serde_json::json!([]));
-    assert_eq!(sent[1]["hasRefAttribute"], true);
-    assert_eq!(
-        sent[1]["refResolutions"],
-        serde_json::json!([
-            { "componentIdx": id("P"), "unresolvedPath": null },
-            { "componentIdx": id("Q"), "unresolvedPath": null },
-        ])
-    );
+    // One that names two is read as one with no `ref` (annotations.ref).
+    assert_eq!(sent[1]["hasRefAttribute"], false);
+    assert_eq!(sent[1]["refResolutions"], serde_json::json!([]));
     let mut codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     codes.sort_unstable();
-    assert_eq!(codes, ["doenet-i0020", "doenet-w0077", "doenet-w0096"]);
+    assert_eq!(
+        codes,
+        [
+            "cells-annotation-ref",
+            "cells-bad-attribute-value",
+            "doenet-i0020"
+        ]
+    );
     let info = doc
         .diagnostics()
         .iter()

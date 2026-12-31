@@ -4673,6 +4673,25 @@ larger-than-can-be-built =
 attribute-needed-missing =
     `<{ $componentType }>` can't work without `{ $attribute }`, so it is an error. Write the attribute.
 
+# `ref`, `<annotation>`, `<graph>` and PreFigure stay in English. $reason is
+# `several` for a `ref` that names more than one thing, `outside` for one that
+# names what isn't in the graph, and `undrawn` for one of what isn't drawn.
+annotation-ref-not-usable =
+    { $reason ->
+        [several] A `ref` names one thing, and this names more, so it is ignored. Write an `<annotation>` for each.
+        [outside] What this `ref` names isn't in this `<graph>`, so it is ignored. It takes the graph or something drawn in it.
+       *[undrawn] PreFigure draws no object for what this `ref` names, so it is ignored. It takes the graph or something drawn in it.
+    }
+
+# The tags stay in English. $reason is `renderer` for `<annotations>` in a graph
+# not drawn by PreFigure, and `hidden` for an `<annotation>` whose `ref` names
+# what is always hidden.
+annotation-never-read =
+    { $reason ->
+        [renderer] These `<annotations>` are never read: only a graph with `renderer="prefigure"` reads its annotations.
+       *[hidden] This `<annotation>` is never read, because what its `ref` names is hidden.
+    }
+
 ode-system-no-equation =
     This `<odeSystem>` has no `<rightHandSide>`, so it has no equation to show or solve. Write each equation's right-hand side in a `<rightHandSide>` inside it.
 

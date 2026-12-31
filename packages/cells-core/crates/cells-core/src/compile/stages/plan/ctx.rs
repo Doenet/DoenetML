@@ -10603,6 +10603,7 @@ impl<'a> PlanCtx<'_, 'a> {
         attr: &str,
         code: &'static str,
         message: &str,
+        args: &[(&'static str, String)],
     ) {
         let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
         if node == NodeId::NONE {
@@ -10610,6 +10611,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let mut d = Diagnostic::warning(code, Some(node), message.into());
         d.kind = crate::diagnostics::Kind::Error;
+        d.args = crate::diagnostics::texts(args.to_vec());
         d.attribute = Some(attr.to_string());
         self.p.ar.report(d);
     }

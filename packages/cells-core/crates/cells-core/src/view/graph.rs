@@ -406,19 +406,31 @@ fn under(doc: &Document, c: CompIdx, tag: &str, out: &mut Vec<CompIdx>) {
 /// A graph's annotations for screen readers, which the renderer walks
 /// (ADR 0119, CORE-REQUESTS rows 188 and 238): the annotations of its last
 /// `<annotations>`, in order, each with its texts, its two settings,
-/// whether it writes a reference as its `ref`, the elements its `ref`
-/// names (none when it, or the first of several, names nothing or nothing
+/// whether it writes a `ref` it can use, the element its `ref`
+/// names (none when it names nothing, or nothing
 /// shown), and its own annotations. None for a
 /// graph with no `<annotations>`; an empty list for one with an empty one.
 fn annotations(r: &mut Reader<'_>, graph: CompIdx) -> Option<Value> {
     let mut holders = Vec::new();
     under(r.doc, graph, "annotations", &mut holders);
     let last = *holders.last()?;
-    Some(Value::Array(annotation_nodes(r, last)))
+    Some(Value::Array(annotation_nodes(r, graph, last)))
 }
 
-/// The annotations under `c`, each as [`annotations`] sends it.
-fn annotation_nodes(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
+/// Whether PreFigure draws an object for component `c` in graph `graph`,
+/// while it is shown, or it is that graph.
+fn an_annotation_may_name(doc: &Document, graph: CompIdx, c: CompIdx) -> bool {
+    use crate::components::containers::graph::{prefigure_draws, stands_as_its_children};
+    c == graph
+        || prefigure_draws(doc.component_type(c))
+            && std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+                .find(|&p| p == graph || !stands_as_its_children(doc.component_type(p)))
+                == Some(graph)
+}
+
+/// The annotations under `c`, in graph `graph`, each as [`annotations`] sends
+/// it.
+fn annotation_nodes(r: &mut Reader<'_>, graph: CompIdx, c: CompIdx) -> Vec<Value> {
     let mut found = Vec::new();
     under(r.doc, c, "annotation", &mut found);
     found
@@ -429,11 +441,17 @@ fn annotation_nodes(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                 .components
                 .linked(k, crate::components::containers::annotation::REF)
                 .collect();
-            // The renderer attaches it to the first, so one after a first
-            // not shown is not sent in its place.
+            // One that names what it can't is read as one with no `ref`
+            // (annotations.ref).
+            let usable = match targets[..] {
+                [] => r.doc.writes_ref(k),
+                [t] => an_annotation_may_name(r.doc, graph, t),
+                _ => false,
+            };
             let resolutions: Vec<Value> = targets
                 .iter()
-                .map_while(|&t| r.id_of(t))
+                .filter(|_| usable)
+                .filter_map(|&t| r.id_of(t))
                 .map(|id| json!({ "componentIdx": id, "unresolvedPath": null }))
                 .collect();
             json!({
@@ -441,9 +459,9 @@ fn annotation_nodes(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                 "speech": r.text(k, "speech"),
                 "sonify": r.bool(k, "sonify"),
                 "circular": r.bool(k, "circular"),
-                "hasRefAttribute": !targets.is_empty() || r.doc.writes_ref(k),
+                "hasRefAttribute": usable,
                 "refResolutions": resolutions,
-                "children": annotation_nodes(r, k),
+                "children": annotation_nodes(r, graph, k),
             })
         })
         .collect()

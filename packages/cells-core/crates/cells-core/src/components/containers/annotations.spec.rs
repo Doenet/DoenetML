@@ -7,7 +7,7 @@ spec! {
     annotations;
 
     case "a graph's annotations load beside what they annotate" {
-        doenet r#"<graph>
+        doenet r#"<graph renderer="prefigure">
                     <shortDescription>A point</shortDescription>
                     <annotations>
                       <annotation name="a" ref="$P" text="The point" speech="the point">

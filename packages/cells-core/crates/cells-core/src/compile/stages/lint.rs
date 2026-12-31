@@ -1218,8 +1218,8 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
     out
 }
 
-/// A warning at the `ref` of each `<annotation>` that holds text, which
-/// names no component (`doenet-w0077`, CORE-REQUESTS row 238).
+/// An error at the `ref` of each `<annotation>` that holds text, which
+/// names no component (DIAGNOSTICS-2.8, #5643).
 fn annotation_refs_of_text(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     NodeId::below(d.len())
         .filter(|n| d.kind(*n) == NodeKind::Element && d.str(*n) == "annotation")
@@ -1231,15 +1231,15 @@ fn annotation_refs_of_text(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<
                 return None;
             }
             let mut w = Diagnostic::warning(
-                "doenet-w0077",
+                "cells-bad-attribute-value",
                 Some(n),
-                format!(
-                    "Invalid value `{text}` for attribute `ref`. Attribute must be composed of references that begin with a `$`."
-                ),
+                format!("`ref` can't be `{text}`: it takes a reference, such as `$P`"),
             );
+            w.kind = crate::diagnostics::Kind::Error;
             w.args = crate::diagnostics::texts(vec![
                 ("value", text.to_string()),
                 ("attribute", "ref".to_string()),
+                ("wanted", "reference".to_string()),
             ]);
             w.attribute = Some("ref".to_string());
             Some(w)

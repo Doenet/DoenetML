@@ -7,11 +7,12 @@ spec! {
     annotation;
 
     case "its text, its speech and its flags" {
-        doenet r#"<graph>
+        doenet r#"<graph renderer="prefigure">
                     <shortDescription>A point</shortDescription>
                     <annotations>
-                      <annotation name="a" ref="$P" text="The point" speech="the point" sonify circular/>
-                      <annotation name="b" text="Nothing else"/>
+                      <annotation name="a" ref="$P" text="The point" speech="the point" sonify circular>
+                        <annotation name="b" text="Nothing else"/>
+                      </annotation>
                     </annotations>
                     <point name="P"/>
                   </graph>"#;

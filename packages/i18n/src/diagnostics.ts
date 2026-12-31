@@ -510,6 +510,8 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-action-unsupported": "action-changes-components",
     "cells-ambiguous-iteration": "reference-iteration-of-several",
     "cells-anchor-may-be-no-point": "anchor-may-be-no-point",
+    "cells-annotation-ref": "annotation-ref-not-usable",
+    "cells-annotation-unread": "annotation-never-read",
     "cells-answer-in-math": "answer-inside-math",
     "cells-arity-mismatch": "reference-value-count",
     "cells-attribute-ignored": "attribute-does-nothing",
