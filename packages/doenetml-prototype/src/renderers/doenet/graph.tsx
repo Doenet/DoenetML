@@ -4,7 +4,11 @@ import { useDescription } from "./_description";
 import { GraphErrorsContext } from "./_graph-errors";
 import { useMathJaxOutOfTabOrder } from "@doenet/doenetml-editor/mathjax-tab-order.js";
 import { createPortal } from "react-dom";
-import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
+import {
+    type DrawnLabel,
+    standTextsOnTheirBottom,
+    syncAxisLabel,
+} from "./jsxgraph/label";
 import {
     type GraphDisplay,
     displayOf,
@@ -236,6 +240,7 @@ const GraphWithBoard: BasicComponent<GraphData> = ({ node, htmlId }) => {
             renderer: "svg",
         });
         board.options.text.display = "internal";
+        standTextsOnTheirBottom(board);
         // An object's label is drawn in the board's SVG, on JSXGraph's
         // layer for texts: painted last, it is over an image or a filled
         // shape of any `layer` (graph.painting-order).

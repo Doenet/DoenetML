@@ -404,12 +404,19 @@ export function useMathSlots({
         [template, ids, sizes, slotElementId, slotBaselineElementId, slotLabel],
     );
 
+    /** What tells that the typeset expression changed size. */
+    const moves = React.useRef<ResizeObserver | null>(null);
+
     /** Each reserved box's position, read off the typeset output. */
     const readPositions = React.useCallback(() => {
         const root = rootRef.current;
         const layer = layerRef.current;
         if (!root || !layer) {
             return;
+        }
+        // Each typesetting draws the expression anew.
+        for (const math of root.querySelectorAll("mjx-math")) {
+            moves.current?.observe(math);
         }
         const origin = layer.getBoundingClientRect();
         const next = new Map<number, SlotPosition>();
@@ -452,8 +459,9 @@ export function useMathSlots({
         });
     }, [ids, slotElementId, slotBaselineElementId]);
 
-    // The reserved boxes move when the line re-wraps, and once MathJax's
-    // fonts arrive: read them again then.
+    // The reserved boxes move when the line re-wraps, once MathJax's fonts
+    // arrive, and when its spacing around an operator does, just after the
+    // expression is drawn: read them again then.
     React.useEffect(() => {
         const root = rootRef.current;
         if (!root) {
@@ -477,8 +485,11 @@ export function useMathSlots({
             block = block.parentElement;
         }
         observer.observe(block);
+        moves.current = observer;
+        readPositions();
         return () => {
             live = false;
+            moves.current = null;
             observer.disconnect();
         };
     }, [readPositions]);

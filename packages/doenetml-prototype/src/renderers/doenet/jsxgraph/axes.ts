@@ -205,9 +205,8 @@ export function syncAxes(
         if (spacings) {
             drawn.grid = board.create("grid", [], {
                 majorStep: [...spacings],
+                // In JSXGraph's gray, as DoenetViewer's.
                 minorElements: 0,
-                strokeColor: "var(--canvasText)",
-                strokeOpacity: 0.2,
             }) as JSG.GeometryElement;
         }
     }

@@ -336,7 +336,7 @@ function Curve({
             dashed: dashed === true,
             parts: [...handles, ...controls.flat().map(({ handle }) => handle)],
         }),
-        label: { of: (made) => made.curve, kind: "curve", color: LINE_COLOR },
+        label: { of: (made) => made.curve, kind: "outline", color: LINE_COLOR },
     });
     return null;
 }
