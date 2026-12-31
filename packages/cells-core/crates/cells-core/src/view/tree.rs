@@ -1073,9 +1073,7 @@ fn trim_ends(out: &mut Vec<ApiChild>, start: usize) {
 /// contract does not send it: a paragraph, a `<div>`, a graph, an image, a
 /// choice input. Its renderer drops its top margin beside the item's
 /// number. Sent whether or not it leads, so an update that ends its lead
-/// says so. Which child leads turns on which of them hide, so the `hide`
-/// of the components beside it, and beside each wrapper it is in, is read
-/// as it is drawn: a change to one draws it again.
+/// says so.
 fn lead_props(r: &mut Reader<'_>, c: CompIdx, props: &mut Props) {
     use crate::components::ListItemRole as R;
     let doc = r.doc;
@@ -1085,21 +1083,7 @@ fn lead_props(r: &mut Reader<'_>, c: CompIdx, props: &mut Props) {
     ) {
         return;
     }
-    let mut at = c;
-    for _ in 0..3 {
-        let Some(parent) = doc.parent(at) else {
-            break;
-        };
-        for child in doc.children(parent).collect::<Vec<_>>() {
-            if let Child::Component(k) = child
-                && let Some(cell) = r.prop_cell(k, "hide")
-            {
-                r.follow(cell);
-            }
-        }
-        at = parent;
-    }
-    for (key, value) in super::layout::list_item_lead(doc, c) {
+    for (key, value) in super::layout::list_item_lead(r, c) {
         props.entry(key.to_string()).or_insert(value);
     }
 }

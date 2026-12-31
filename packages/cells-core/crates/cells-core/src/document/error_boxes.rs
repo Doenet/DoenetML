@@ -308,6 +308,22 @@ impl Document {
             .collect()
     }
 
+    /// The cells [`Document::shown_components`] reads that can change:
+    /// where the error boxes go is the same until one of them does.
+    pub(crate) fn shown_by(&self) -> crate::fx::HashSet<CellIdx> {
+        let first = |c: CompIdx, prop: &str| self.prop_cells(c, prop)?.first().copied();
+        CompIdx::below(self.n_components())
+            .flat_map(|c| {
+                let active = (self.component_type(c).plays(Role::Case))
+                    .then(|| first(c, "active"))
+                    .flatten();
+                [first(c, "hide"), active]
+            })
+            .flatten()
+            .filter(|&cell| !self.is_const(cell))
+            .collect()
+    }
+
     /// An error box at `c`, `place`, moved out to where the document shows
     /// one: after a list of values around an item it doesn't draw; before
     /// the outermost component not shown around a component not shown;

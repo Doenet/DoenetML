@@ -432,10 +432,9 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
         return hidden_by_hide(r, of);
     }
     slot.and_then(|slot| cells.get(slot).copied())
-        .is_some_and(|cell| {
-            let v = r.cell(cell);
-            !v.is_nan() && v != 0.0
-        })
+        // One the load doesn't keep hides nothing.
+        .and_then(|cell| r.kept(cell))
+        .is_some_and(|v| !v.is_nan() && v != 0.0)
 }
 
 /// The component children of `c`, in order.

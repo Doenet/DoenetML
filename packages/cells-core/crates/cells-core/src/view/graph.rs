@@ -1243,7 +1243,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                     // Leading a list item, beside its number, it has no top
                     // margin, as DoenetViewer's (`renderInlineForListItem`).
                     out.extend(
-                        super::layout::list_item_lead(r.doc, c).map(|(k, v)| (k.to_string(), v)),
+                        super::layout::list_item_lead(r, c).map(|(k, v)| (k.to_string(), v)),
                     );
                     description_element(r, c, &mut out);
                     if let Some(annotations) = annotations(r, c) {

@@ -327,7 +327,6 @@ fn column_specs(r: &mut Reader<'_>, t: CompIdx) -> Vec<ColumnSpec> {
 /// What a tabular draws itself: its size, top border and columns, and how
 /// it leads a list item.
 pub(crate) fn tabular_props(r: &mut Reader<'_>, t: CompIdx) -> Vec<(&'static str, Value)> {
-    let doc = r.doc;
     let width = layout_text(r, t, "width")
         .and_then(|w| parse_size(&w))
         .unwrap_or(Size {
@@ -384,7 +383,7 @@ pub(crate) fn tabular_props(r: &mut Reader<'_>, t: CompIdx) -> Vec<(&'static str
         ),
     ]
     .into_iter()
-    .chain(list_item_lead(doc, t))
+    .chain(list_item_lead(r, t))
     .collect()
 }
 
@@ -500,7 +499,6 @@ fn prefilled_text(r: &mut Reader<'_>, cell: CompIdx) -> Option<(&'static str, Va
 /// A side-by-side's widths, margins, gap and alignments, and how it leads
 /// a list item.
 pub(crate) fn side_by_side_props(r: &mut Reader<'_>, c: CompIdx) -> Vec<(&'static str, Value)> {
-    let doc = r.doc;
     let l = planned_layout(r, c).unwrap_or_else(|| side_by_side_layout(r, c));
     let mut props = vec![
         ("widths", l.widths.into()),
@@ -508,7 +506,7 @@ pub(crate) fn side_by_side_props(r: &mut Reader<'_>, c: CompIdx) -> Vec<(&'stati
         ("gapWidth", l.gap_width.into()),
         ("valigns", l.valigns.into()),
     ];
-    props.extend(list_item_lead(doc, c));
+    props.extend(list_item_lead(r, c));
     props
 }
 
@@ -556,7 +554,19 @@ fn planned_layout(r: &mut Reader<'_>, c: CompIdx) -> Option<PanelLayout> {
 /// (`renderInlineForListItem`), and where it asks the number to sit
 /// (`listItemInlineAlignment`: `flex-start`, `baseline` or `none`), as
 /// `document/list_items.rs` works them out.
-pub(crate) fn list_item_lead(doc: &Document, c: CompIdx) -> [(&'static str, Value); 2] {
+pub(crate) fn list_item_lead(r: &mut Reader<'_>, c: CompIdx) -> [(&'static str, Value); 2] {
+    use crate::components::ListItemRole as Role;
+    let doc = r.doc;
+    // What is hidden before it in the item decides whether it leads it.
+    let mut up = doc.parent(c);
+    while let Some(p) = up {
+        let role = doc.component_type(p).def().list_item;
+        if role == Some(Role::Item) || role == Some(Role::Section) && doc.is_list_item(p) {
+            super::elements::follow_lead(r, p);
+            break;
+        }
+        up = doc.parent(p);
+    }
     [
         (
             "renderInlineForListItem",

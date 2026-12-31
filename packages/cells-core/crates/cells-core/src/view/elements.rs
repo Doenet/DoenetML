@@ -296,7 +296,7 @@ fn own_contracts() -> &'static [(&'static str, Contract)] {
                         ("label", li_label(r, c).into()),
                         (
                             "firstChildListItemAlignment",
-                            first_child_list_item_alignment(r.doc, c).into(),
+                            first_child_list_item_alignment(r, c).into(),
                         ),
                     ])
                 }),
@@ -353,7 +353,7 @@ fn own_contracts() -> &'static [(&'static str, Contract)] {
         (
             "blockQuote",
             Contract {
-                props: Some(|r, c| props_of(layout::list_item_lead(r.doc, c).into())),
+                props: Some(|r, c| props_of(layout::list_item_lead(r, c).into())),
                 ..Contract::PLAIN
             },
         ),
@@ -905,6 +905,9 @@ fn list_item_division(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // is led by that message, or by nothing when it has none, as the
     // current core's `firstVisibleChild` is then.
     let held = r.revealed(c) == crate::document::Revealed::Heading;
+    if doc.is_list_item(c) {
+        follow_lead(r, c);
+    }
     let lead = doc.first_visible_child(c).filter(|&l| {
         !held || matches!(l, crate::LeadChild::Component(k) if is_tag(doc, k, "cascadeMessage"))
     });
@@ -1100,7 +1103,7 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ),
     ])
     .into_iter()
-    .chain(props_of(layout::list_item_lead(r.doc, c).into()))
+    .chain(props_of(layout::list_item_lead(r, c).into()))
     .gathered()
 }
 
@@ -1125,12 +1128,59 @@ fn list_marker(doc: &Document, list: CompIdx) -> String {
 /// (`firstChildListItemAlignment`): `flex-start` when its lead asks for its
 /// top, `baseline` for any other component lead, `none` when text or
 /// nothing leads it.
-fn first_child_list_item_alignment(doc: &Document, li: CompIdx) -> &'static str {
+fn first_child_list_item_alignment(r: &mut Reader<'_>, li: CompIdx) -> &'static str {
+    follow_lead(r, li);
+    let doc = r.doc;
     match doc.list_item_targets(li).first() {
         Some(&k) if doc.list_item_inline_alignment(k) == "flex-start" => "flex-start",
         Some(_) => "baseline",
         None => "none",
     }
+}
+
+/// Record the cells that say which child of `c` leads the item it is or
+/// starts, down to the first that shows something: what `hide`s each before
+/// it, and which case is shown. Whether one does.
+pub(crate) fn follow_lead(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    use crate::components::{ListItemRole as Role, Renders, StructureKind};
+    let doc = r.doc;
+    for child in doc.children(c) {
+        let k = match child {
+            crate::Child::Component(k) => k,
+            crate::Child::Text(t) if t.trim().is_empty() => continue,
+            crate::Child::Text(_) => return true,
+        };
+        let ty = doc.component_type(k);
+        let role = ty.def().list_item;
+        if role == Some(Role::Naming) || hidden_by_hide(r, k) {
+            continue;
+        }
+        match ty.structure_kind() {
+            Some(StructureKind::Gate { active }) => {
+                let active = doc.comp_cells(k)[active];
+                if r.cell(active) == 1.0 && follow_lead(r, k) {
+                    return true;
+                }
+            }
+            Some(_) => {
+                if follow_lead(r, k) {
+                    return true;
+                }
+            }
+            None => {
+                if ty.def().renders == Renders::Never
+                    || r.revealed(k) == crate::document::Revealed::Hidden
+                {
+                    continue;
+                }
+                if matches!(role, Some(Role::Wrapper | Role::Answer | Role::Panels)) {
+                    follow_lead(r, k);
+                }
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// An item's marker, as the current core's `list.tsx` draws it: in an

@@ -7951,3 +7951,79 @@ fn a_ray_whose_parts_disagree_on_their_coordinates_is_not_drawn() {
         );
     }
 }
+
+/// A case that turns moves the box of an error in it, and the page is sent
+/// what draws it: after each change it holds what a new page would (the
+/// error boxes of `cellsUpdatesKnown.ts`).
+#[test]
+fn an_error_box_moves_as_a_case_turns() {
+    let boxed =
+        r#"<conditionalContent><case condition="$b"><p>$nothing</p></case></conditionalContent>"#;
+    for (held, off, on) in [
+        (
+            boxed.to_string(),
+            vec!["document", "booleanInput", "error"],
+            vec!["document", "booleanInput", "p", "error"],
+        ),
+        // Only the section draws it.
+        (
+            format!("<section>before {boxed} after</section><p>q</p>"),
+            vec!["document", "booleanInput", "division", "error", "p"],
+            vec!["document", "booleanInput", "division", "p", "error", "p"],
+        ),
+        (
+            r#"<p hide="$b">a $nothing b</p>"#.to_string(),
+            vec!["document", "booleanInput", "p", "error"],
+            vec!["document", "booleanInput", "error"],
+        ),
+    ] {
+        let mut doc = load(&format!(r#"<booleanInput name="b"/>{held}"#)).unwrap();
+        let (mut v, mut page) = view(&doc, DisplayFlags::default());
+        assert_eq!(shown(&page), off, "{held}");
+        let b = doc.resolve_path("b").unwrap();
+        let cell = doc.prop_cells(b, "value").unwrap()[0];
+        for (value, want) in [(1.0, &on), (0.0, &off)] {
+            let tick = doc.request(&[Request { cell, value }]);
+            assert!(!tick.rebuilt);
+            for (id, change) in v.after_tick(&doc, &tick).elements {
+                if let Some(e) = change.element() {
+                    page.elements.insert(id, e.clone());
+                } else if let Some(now) = change.children()
+                    && let Some(
+                        Element::Component { children, .. } | Element::Error { children, .. },
+                    ) = page.elements.get_mut(&id)
+                {
+                    *children = now.to_vec();
+                }
+            }
+            assert_eq!(shown(&page), *want, "{held}: {value}");
+            assert_eq!(shown(&v.tree(&doc)), *want, "{held}: {value}, a new page");
+        }
+    }
+}
+
+/// What starts an item, inside a `<div>`, is hidden and shown: where the
+/// item's number sits is sent again (li.md, "what is hidden at the start of
+/// an item is passed over, and the number moves as it is hidden and shown").
+#[test]
+fn an_items_number_moves_as_what_starts_it_in_a_div_is_hidden() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><ul><li name="i"><div><graph hide="$b"/><p>x</p></div></li></ul>"#,
+    )
+    .unwrap();
+    let (mut v, page) = view(&doc, DisplayFlags::default());
+    let at = |e: &Element| props(e)["firstChildListItemAlignment"].clone();
+    assert_eq!(at(element(&page, &v, &doc, "i")), "flex-start");
+    let id = element_id(&page, &v, &doc, "i");
+    let b = doc.resolve_path("b").unwrap();
+    let cell = doc.prop_cells(b, "value").unwrap()[0];
+    for (value, want) in [(1.0, "baseline"), (0.0, "flex-start")] {
+        let tick = doc.request(&[Request { cell, value }]);
+        let sent = v.after_tick(&doc, &tick);
+        let change = sent.elements.get(&id).expect("the item is sent");
+        assert_eq!(
+            change.properties().unwrap()["firstChildListItemAlignment"],
+            want
+        );
+    }
+}
