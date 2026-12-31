@@ -76,9 +76,8 @@ pub const OVERRIDES: &[(ComponentType, Place, Want)] = &[
     // instead (TYPES-2.5).
     (C::Answer, Place::Children, Want::SameAs(Place::Inputs)),
     (C::Award, Place::Children, Want::SameAs(Place::Owner)),
-    // `simplify="full"`, `expand`: a keyword, or on.
+    // `simplify="full"`: a keyword, or on.
     (C::Math, Place::Attr("simplify"), Want::Literal(C::Text)),
-    (C::Math, Place::Attr("expand"), Want::Literal(C::Text)),
 ];
 
 impl ComponentType {

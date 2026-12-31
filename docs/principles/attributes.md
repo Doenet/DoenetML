@@ -809,14 +809,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "simplify=\"$t\""'
-    cells:
-        ref: "#5710"
-        reason: "a function's simplify takes no reference"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "simplify=\"$t\""'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$b\""'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$t\""'
 ```
 
 ```yaml case
@@ -828,20 +820,6 @@ doenetML: |
 variants: [1, 2, 3]
 expect:
     showsOf: [{ name: p, shows: "[1, 2, 3, 4|2, 3, 5, 7|4, 3, 2, 1]" }]
-expectedFailures:
-    cells:
-        ref: "#5710"
-        reason: "a selection's sort takes no reference"
-        fails:
-            - "after the load (variant 1): p shows"
-            - 'after the load (variant 1): unexpected error doenet-e0090 at "sort=\"$b\""'
-            - 'after the load (variant 1): unexpected error doenet-e0090 at "sort=\"$d\""'
-            - "after the load (variant 2): p shows"
-            - 'after the load (variant 2): unexpected error doenet-e0090 at "sort=\"$b\""'
-            - 'after the load (variant 2): unexpected error doenet-e0090 at "sort=\"$d\""'
-            - "after the load (variant 3): p shows"
-            - 'after the load (variant 3): unexpected error doenet-e0090 at "sort=\"$b\""'
-            - 'after the load (variant 3): unexpected error doenet-e0090 at "sort=\"$d\""'
 ```
 
 ```yaml case
@@ -860,13 +838,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'after the load: no warning at "sort=\"$t\""'
-    cells:
-        ref: "#5710"
-        reason: "a selection's sort takes no reference"
-        fails:
-            - 'after the load: no warning at "sort=\"$t\""'
-            - 'after the load: unexpected error doenet-e0090 at "sort=\"$b\""'
-            - 'after the load: unexpected error doenet-e0090 at "sort=\"$t\""'
 ```
 
 ```yaml case
@@ -1100,12 +1071,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g\" grid=\"$t\" size=\"$t\" addControls=\"$t\" fixed><point name=\"P\" labelPosition=\"$t\" addControls=\"$t\">(1,2)<label>A</label></point><line name=\"l\" lineStyle=\"$t\"/></graph>"'
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$t\">x+x</math>"'
             - 'after the load: unexpected info doenet-i0048 at "<boolean symbolicEquality simplifyOnCompare=\"$t\"><math>x+x</math> = <math>2x</math></boolean>"'
-    cells:
-        ref: "#5713"
-        reason: "no diagnostic at a size or a line style"
-        fails:
-            - 'after the load: no warning at "size=\"$t\""'
-            - 'after the load: no warning at "lineStyle=\"$t\""'
 ```
 
 ```yaml case

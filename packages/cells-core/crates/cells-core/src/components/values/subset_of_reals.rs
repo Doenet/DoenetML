@@ -3,6 +3,7 @@
 
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::components::operators::over_math;
 use crate::error::{Error, Result};
@@ -73,7 +74,7 @@ component! {
         unordered: Flag(false),
         // A `<math>`'s, read back: a subset is written merged into
         // intervals and points whatever they say.
-        simplify: Text,
+        simplify: TextOrRef,
         expand: On,
         createVectors: On,
         createIntervals: On,
@@ -223,7 +224,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .as_deref()
         .is_none_or(|nodes| ctx.literal_text(nodes).is_some());
     let mut wiring = wiring_of(ctx, id, variable, mode, held);
-    crate::components::values::math::told_simplify(ctx, attrs.simplify.as_deref());
+    match &attrs.simplify {
+        Some(OrRef::Ref(p)) => super::math::told_word(ctx, "simplify", *p, super::math::SIMPLIFY),
+        Some(OrRef::Literal(text)) => super::math::told_simplify(ctx, Some(text)),
+        None => {}
+    }
     let assumptions = attrs.assumptions.as_deref();
     let (_, prop) =
         over_math::assuming(ctx, &mut wiring, assumptions, None, false, Wire::absent())?;

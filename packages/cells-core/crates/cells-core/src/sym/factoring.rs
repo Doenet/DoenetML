@@ -34,6 +34,9 @@ pub struct FactoringOpts {
     /// `numSignErrorsMatched`: how many sign errors the first comparison
     /// forgives, as the current core's.
     pub sign_errors: u8,
+    /// Whether the three strictness flags are read from the operator's
+    /// inputs, as one is written as a reference (#5710).
+    pub flags_from_args: bool,
 }
 
 /// Whether `a` and `b` have the same factoring in the variable `var`.

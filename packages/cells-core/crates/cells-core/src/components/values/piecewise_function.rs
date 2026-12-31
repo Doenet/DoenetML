@@ -3,6 +3,7 @@
 
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::components::values::curve::{self, graph_range, plan_domain};
 use crate::error::{Error, Result};
@@ -111,7 +112,7 @@ component! {
         symbolic: Bool(false),
         // Read back; a piecewise function is evaluated numerically and
         // shows its pieces as written, so they change no value of it.
-        simplify: Text,
+        simplify: TextOrRef,
         expand: Bool(false),
         // The slopes at its through points, which it has none of: the
         // current core's takes it and changes nothing (#2866).
@@ -133,6 +134,10 @@ component! {
 /// its pieces' expressions, variables and domains.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    if let Some(OrRef::Ref(p)) = attrs.simplify {
+        let words = crate::components::derived::FUNCTION_SIMPLIFY;
+        super::math::told_word(ctx, "simplify", p, words);
+    }
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ctx.component_type());
     let mut pieces = Vec::new();

@@ -3,6 +3,7 @@
 
 use crate::compile::api::*;
 use crate::components::ConstrainTarget;
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::components::prop::graph;
 use crate::error::{Error, Result, Wanted};
@@ -171,7 +172,7 @@ component! {
         variables: Entries,
         variable: Entries,
         symbolic: Bool(true),
-        simplify: Text,
+        simplify: TextOrRef,
         expand: On,
         numInputs: Literal(NO_VALUE),
         numOutputs: Literal(NO_VALUE),
@@ -659,7 +660,29 @@ pub(crate) fn variable_names(written: Vec<Option<String>>, n: usize) -> Vec<Stri
 /// `simplify` (on unless `none` or `false`, or a level short of full,
 /// ADR 0095) and `expand`.
 fn substitute_post(attrs: &Attrs) -> f64 {
-    post_code(attrs.simplify.as_deref(), attrs.expand, true)
+    let written = match &attrs.simplify {
+        Some(OrRef::Literal(text)) => Some(text.as_str()),
+        _ => None,
+    };
+    post_code(written, attrs.expand, true)
+}
+
+/// [`substitute_post`], as the reference `simplify` is written as says as
+/// the document runs (#5710).
+fn live_substitute_post(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    attrs: &Attrs,
+) -> Option<Wire> {
+    let Some(OrRef::Ref(p)) = attrs.simplify else {
+        return None;
+    };
+    let words = crate::components::derived::FUNCTION_SIMPLIFY;
+    let level = super::math::word_of(ctx, wiring, "simplify", p, words);
+    let level = wiring.hidden(level);
+    let expand = attrs.expand;
+    let code = OpSpec::Sym(SymKind::SubstitutePostOf { expand });
+    Some(Wire::computed(code, vec![level]))
 }
 
 /// The code of what is done to an expression after substituting
@@ -1738,6 +1761,9 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         ];
         all.extend(ports);
         let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, n, m);
+        if let Some(post) = live_substitute_post(ctx, &mut wiring, &attrs) {
+            ev.substitute_post = post;
+        }
         ev.symbolic_expr = Wire::own(at.expr);
         if outputs_live {
             ev.num_outputs = Wire::computed(OpSpec::Sym(SymKind::CoordCount), vec![eval_port]);
@@ -1974,6 +2000,9 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             is_ode_solution(ctx, &toks)
         });
     let mut ev = Evaluates::of(&attrs, symbolic, at.expr, 1, 1);
+    if let Some(post) = live_substitute_post(ctx, &mut wiring, &attrs) {
+        ev.substitute_post = post;
+    }
     if outputs_live {
         ev.num_outputs = Wire::computed(OpSpec::Sym(SymKind::CoordCount), vec![eval_port]);
     }
@@ -2279,7 +2308,7 @@ fn given_points(
         Ok(Some(wiring.hidden(Source::value_of(held, held))))
     };
     let mut points = Vec::new();
-    let mut others = false;
+    let (mut others, mut spatial) = (false, false);
     let mut i = 0;
     while i < toks.len() {
         match &toks[i] {
@@ -2310,12 +2339,15 @@ fn given_points(
                 let entries = tuple_entries(group).unwrap_or_else(|| vec![inner.to_vec()]);
                 let given = entries.iter().any(|e| !e.is_empty());
                 let numbers = given && !entries.iter().any(|e| holds_a_symbol(e));
-                others |= !numbers || entries.len() > 2;
+                others |= !numbers || entries.len() > 3;
+                spatial |= numbers && entries.len() == 3;
                 let at = match &entries[..] {
                     // As if it weren't given, its place kept for its slope.
                     _ if !numbers => [None, None],
                     [y] => [None, coord(ctx, wiring, y)?],
                     [x, y] => [coord(ctx, wiring, x)?, coord(ctx, wiring, y)?],
+                    // Its third coordinate is dropped (DIAGNOSTICS-2.1).
+                    [x, y, _] => [coord(ctx, wiring, x)?, coord(ctx, wiring, y)?],
                     // No point of a function's graph: none of its
                     // coordinates given, which the spline leaves out.
                     _ => [None, None],
@@ -2328,7 +2360,11 @@ fn given_points(
             }
         }
     }
-    Ok(GivenPoints { points, others })
+    Ok(GivenPoints {
+        points,
+        others,
+        spatial,
+    })
 }
 
 /// The points an attribute gives.
@@ -2337,16 +2373,19 @@ struct GivenPoints {
     /// Whether it has an entry that is no point whose coordinates are
     /// numbers (function.points-not-numbers).
     others: bool,
+    /// Whether it writes a point of three coordinates.
+    spatial: bool,
 }
 
 /// Whether math text `toks` that names nothing has a letter that is no
 /// constant (`a`, `5a`), and so is no number.
 fn holds_a_symbol(toks: &[Token]) -> bool {
-    use crate::compile::ir::expr::{named_constant, spelled};
-    let symbol = |t: &Token| matches!(t, Token::Ident(w) if named_constant(w).is_none());
+    use crate::compile::ir::expr::{is_a_letter, spelled};
+    let symbol = |t: &Token| matches!(t, Token::Ident(w) if is_a_letter(w));
+    let capital = |t: &Token| matches!(t, Token::Ident(w) if is_a_letter(w) && w.len() == 1);
     toks.iter().any(symbol)
         && !toks.iter().any(|t| matches!(t, Token::Cell(_)))
-        && constant_math(&spelled(toks)).is_none()
+        && (toks.iter().any(capital) || constant_math(&spelled(toks)).is_none())
 }
 
 /// The most points of a list of a live length read where the load finds no
@@ -2542,7 +2581,21 @@ pub(crate) fn plan_spline(
         given.push((toks, kind, name));
     }
     for (toks, kind, name) in given {
-        let GivenPoints { points, others } = given_points(ctx, wiring, &toks, &mut room)?;
+        let GivenPoints {
+            points,
+            others,
+            spatial,
+        } = given_points(ctx, wiring, &toks, &mut room)?;
+        if spatial {
+            let message = format!(
+                "the third coordinate of `{name}` is dropped: a function's graph is in the plane"
+            );
+            let args = [
+                ("reason", "attribute".to_string()),
+                ("attribute", name.to_string()),
+            ];
+            let _ = ctx.warn_at_attribute(name, "cells-dropped-coordinate", &message, &args);
+        }
         if others {
             let text = ctx
                 .written_attr_source(name)
@@ -2676,6 +2729,9 @@ fn plan_interpolated(
     // No formula, a blank (VALUES-1.2): evaluated numerically only, through
     // its pieces, whatever its `symbolic` says.
     let mut ev = Evaluates::of(&attrs, false, at.pieces, 1, 1);
+    if let Some(post) = live_substitute_post(ctx, &mut wiring, &attrs) {
+        ev.substitute_post = post;
+    }
     ev.symbolic = Wire::constant(if attrs.symbolic { 1.0 } else { 0.0 });
     wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
     wiring.set_planned(Planned {

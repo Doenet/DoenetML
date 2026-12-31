@@ -1076,6 +1076,13 @@ impl<'a> SourceReader<'a> {
                         read: None,
                     };
                     let id = self.parse_math_text(ar, t, scope, &mt)?;
+                    let slopes = d.attr_name(a).eq_ignore_ascii_case("throughSlopes");
+                    let letter =
+                        |t: &Token| matches!(t, Token::Ident(w) if expr::is_a_letter(w) && w.len() == 1);
+                    if slopes && mt.toks.iter().any(letter) {
+                        out.push(Source::constant(f64::NAN));
+                        continue;
+                    }
                     if exact && ar.arena.no_cells(id) {
                         // The item's text, not the whole attribute's.
                         ar.sym_text
@@ -1086,7 +1093,7 @@ impl<'a> SourceReader<'a> {
                     if !ar.arena.is_numeric(id) {
                         // The other slopes stay those of their points
                         // (function.points-not-numbers, #5201).
-                        if d.attr_name(a).eq_ignore_ascii_case("throughSlopes") {
+                        if slopes {
                             out.push(Source::constant(f64::NAN));
                             continue;
                         }

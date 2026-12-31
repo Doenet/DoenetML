@@ -2,8 +2,10 @@
 
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::components::values::list::Joined;
+use crate::components::values::math::SIMPLIFY;
 use crate::document::ActionView;
 use crate::error::Result;
 use crate::program::{Post, SymKind};
@@ -46,7 +48,7 @@ component! {
         target: Value,
         newValue: Content,
         r#type: Text,
-        simplify: On,
+        simplify: TextOrRef,
         triggerWhen: Content,
         triggerWith: After(Act),
         triggerWhenObjectsClicked: After(Click),
@@ -987,10 +989,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(_) if kind == Some(ValueKind::Point) => Wire::absent(),
         target => Wire::attr(attr::target, target).unwrap_or(Wire::absent()),
     };
-    let post = if attrs.simplify {
-        Post::Simplify
-    } else {
-        Post::None
+    let (post, level) = match &attrs.simplify {
+        Some(OrRef::Literal(text))
+            if !matches!(&*text.trim().to_ascii_lowercase(), "false" | "none") =>
+        {
+            (Post::Simplify, None)
+        }
+        Some(OrRef::Ref(p)) => (Post::None, Some(*p)),
+        _ => (Post::None, None),
     };
     // With no `type` written, `newValue` is read as the target's type
     // (ACTIONS-1.3): a text target's as a text, a choice input's the text
@@ -1006,6 +1012,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
+    if let Some(p) = level {
+        crate::components::values::math::told_word(ctx, "simplify", p, SIMPLIFY);
+    }
     let new_value = new_value(
         ctx,
         attrs.newValue,
@@ -1014,7 +1023,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .as_deref()
             .filter(|_| !overridden)
             .or((kind == Some(ValueKind::Text)).then_some("text")),
-        target_expr.is_some().then_some(post),
+        // A target of another kind takes a number, simplified or not.
+        target_expr
+            .is_some()
+            .then_some((post, level.filter(|_| kind == Some(ValueKind::Math)))),
         kind,
         &mut wiring,
     )?;
@@ -1248,6 +1260,21 @@ fn is_blank_tuple(text: &str) -> bool {
     text.chars().filter(|c| !c.is_whitespace()).eq("()".chars())
 }
 
+/// Math `id` with `post` done to it, or simplified as the reference its
+/// `simplify` is written as says when it is read (#5710).
+fn simplified(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    id: ExprId,
+    (post, level): (Post, Option<RefId>),
+) -> Wire {
+    let expr = Source::Flow(Flow::MathHandle(id, post)).into();
+    match level {
+        Some(p) => crate::components::values::math::simplified_by(ctx, wiring, expr, p, false),
+        None => expr,
+    }
+}
+
 /// Its `newValue`: a literal (`true` and `false` are 1 and 0), one
 /// reference, a condition as a `<boolean>`'s content is (`not $b`), or
 /// else math text: with `post` (`simplify`), for a target that may hold
@@ -1261,7 +1288,7 @@ fn new_value(
     ctx: &mut PlanCtx<'_, '_>,
     v: Option<ValueChildren>,
     ty: Option<&str>,
-    mut post: Option<Post>,
+    mut post: Option<(Post, Option<RefId>)>,
     to: Option<ValueKind>,
     wiring: &mut ElemWiring,
 ) -> Result<Wire> {
@@ -1308,10 +1335,10 @@ fn new_value(
             let value = Source::reference(*p);
             match ctx.operand_expr(&value) {
                 Some(id) => {
-                    let post = post.unwrap_or(Post::None);
-                    let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, post)));
-                    let number = wiring.hidden(value);
-                    Source::held_of(expr, number).into()
+                    let expr = simplified(ctx, wiring, id, post.unwrap_or((Post::None, None)));
+                    let by = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+                    let (expr, number) = (wiring.hidden_wire(expr), wiring.hidden(value));
+                    Source::held_by(by, expr, number).into()
                 }
                 None => value.into(),
             }
@@ -1342,17 +1369,21 @@ fn new_value(
             Source::Flow(Flow::Math(id)) if reads_coordinates(ctx, &v.nodes)? => {
                 // For coordinates, evaluated as them (updateValue.coordinates).
                 let post = match to_point {
-                    true => Post::Simplify,
-                    false => post.unwrap_or(Post::None),
+                    true => (Post::Simplify, None),
+                    false => post.unwrap_or((Post::None, None)),
                 };
-                Source::Flow(Flow::MathHandle(id, post)).into()
+                simplified(ctx, wiring, id, post)
             }
             // Math text: the expression when the type pass reads it as one
             // (ADR 0043), `post` applied, else its number.
             Source::Flow(Flow::Math(id)) if let Some(post) = post => {
-                let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, post)));
+                // Held as the type pass types what is written, simplified
+                // or not.
+                let by = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+                let expr = simplified(ctx, wiring, id, post);
+                let expr = wiring.hidden_wire(expr);
                 let number = wiring.hidden(Source::math(id));
-                Source::held_of(expr, number).into()
+                Source::held_by(by, expr, number).into()
             }
             source => Wire::scalar(source, GivenId::Attr(attr::newValue, 0)),
         },

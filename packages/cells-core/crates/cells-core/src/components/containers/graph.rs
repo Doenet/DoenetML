@@ -172,6 +172,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // none it reads: an info at it, at load, the graph drawn as if it
     // weren't written meanwhile (graph.size, DIAGNOSTICS-2.9, #5180).
     use crate::diagnostics::Meanwhile;
+    // One that can't change and is no size is a warning (#5713).
+    if let Some(crate::components::OrRef::Ref(p)) = a.size
+        && ctx.ref_kind(p) == Some(ValueKind::Text)
+        && let Some(text) = ctx.attr_fixed_text("size")
+        && !MEDIUM.contains(&text.trim().to_ascii_lowercase().as_str())
+    {
+        let (message, args) = text_not_a_word("size", &text, MEDIUM);
+        ctx.warn_at_attribute("size", "doenet-w0279", &message, &args);
+    }
     ctx.info_if_reader_decides(
         "size",
         Meanwhile::Default("medium"),

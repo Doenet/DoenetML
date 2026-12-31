@@ -409,7 +409,7 @@ const EXTREMA_FUNCTIONS: &[ComponentType] = &[
 
 /// A function's `simplify` levels, `full` first: its default, and what a
 /// value it does not know is (`curve::post_code`).
-const FUNCTION_SIMPLIFY: &[&str] = &[
+pub(crate) const FUNCTION_SIMPLIFY: &[&str] = &[
     "full",
     "none",
     "numbers",

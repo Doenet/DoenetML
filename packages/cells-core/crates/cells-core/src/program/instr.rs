@@ -1275,9 +1275,17 @@ pub enum SymKind {
     /// matched: two outputs, the list first (the empty list for no
     /// match), then 1 or 0. A `<matchesPattern>`.
     MatchPattern,
+    /// Input 0 a text, how far a function's `simplify` says to simplify its
+    /// formula once evaluated: the code [`substitute_post`] reads (#5710).
+    SubstitutePostOf {
+        /// Its `expand`.
+        expand: bool,
+    },
     /// Inputs (math, math, variable), math cells: 1 when the two are
     /// factored the same way in the variable
-    /// ([`crate::sym::factoring`]), else 0: a `<hasSameFactoring>`.
+    /// ([`crate::sym::factoring`]), else 0: a `<hasSameFactoring>`. With
+    /// `flags_from_args`, inputs 3 to 5 are its `restrictDivision`,
+    /// `monomialFactorMustMatch` and `allowOnlySignDifferences`.
     SameFactoring {
         /// How strictly it compares.
         opts: crate::sym::FactoringOpts,
@@ -2080,7 +2088,7 @@ impl SymKind {
             // The word asked, true or false, to the boolean (#3552).
             SymKind::BooleanWord { .. } => 1,
             // A control direction's word and code, each to the other.
-            SymKind::DirectionWord | SymKind::DirectionCode => 1,
+            SymKind::DirectionWord | SymKind::DirectionCode | SymKind::SubstitutePostOf { .. } => 1,
             // The text or the math at the place asked, to what it reads.
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1
@@ -2199,6 +2207,7 @@ impl SymKind {
                 | SymKind::BooleanWord { .. }
                 | SymKind::DirectionWord
                 | SymKind::DirectionCode
+                | SymKind::SubstitutePostOf { .. }
                 | SymKind::NormalizeBy { .. }
                 | SymKind::Order { .. }
                 | SymKind::Tally { .. }
@@ -2688,7 +2697,14 @@ impl OpSpec {
                 | SymKind::Eigen,
             ) => 1,
             OpSpec::Sym(SymKind::MatchPattern) => 9,
-            OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
+            OpSpec::Sym(SymKind::SameFactoring { opts }) => {
+                if opts.flags_from_args {
+                    6
+                } else {
+                    3
+                }
+            }
+            OpSpec::Sym(SymKind::SubstitutePostOf { .. }) => 1,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
             OpSpec::Sym(SymKind::SplitPiece) => 3,
             OpSpec::Sym(SymKind::GroupedText) => 2,
@@ -3083,6 +3099,7 @@ mod arity {
             OpSpec::Sym(SymKind::BooleanWord { local: false }),
             OpSpec::Sym(SymKind::DirectionWord),
             OpSpec::Sym(SymKind::DirectionCode),
+            OpSpec::Sym(SymKind::SubstitutePostOf { expand: false }),
             OpSpec::Sym(SymKind::TextListAsMath),
             OpSpec::Sym(SymKind::ShownTextAsMath),
             OpSpec::Sym(SymKind::EntryAsMath {
@@ -3445,6 +3462,7 @@ mod arity {
                     SymKind::BooleanWord { .. } => 142,
                     SymKind::DirectionWord => 146,
                     SymKind::DirectionCode => 147,
+                    SymKind::SubstitutePostOf { .. } => 176,
                     SymKind::EntryAsMath { .. } => 145,
                     SymKind::EntryInside { .. } => 144,
                     SymKind::CoordEntry => 161,
@@ -3462,7 +3480,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 204;
+    const N_TAGS: usize = 205;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

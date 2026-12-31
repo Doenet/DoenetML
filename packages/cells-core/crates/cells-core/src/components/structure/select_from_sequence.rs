@@ -69,7 +69,7 @@ component! {
         exclude: Entries,
         excludeCombinations: Entries,
         coprime: Bool(false),
-        sort: Text,
+        sort: TextOrRef,
         withReplacement: Flag(false),
         hide: Flag(false),
     }
@@ -273,7 +273,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     let exclude = exclude_sources(ctx, std::mem::take(&mut attrs.exclude))?;
     let bounds = bounds(&attrs)?;
-    let order = order(attrs.sort)?;
+    let order = order(ctx, attrs.sort)?;
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
     let (from, step, to) = match bounds {
@@ -616,7 +616,7 @@ fn plan_typed(
                     MAX_WIDE_VEC_IN - 5
                 )));
             }
-            let order = order(attrs.sort)?;
+            let order = order(ctx, attrs.sort)?;
             let letters = |t: &str| letters_to_number(t);
             let numbers = run.numbers()?;
             avoid_typed(&combos, letters, &numbers, replace, n)?;

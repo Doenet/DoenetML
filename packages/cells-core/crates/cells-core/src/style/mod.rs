@@ -776,7 +776,7 @@ pub(crate) fn checked_value(key: Key, text: &str, lower: bool) -> Result<Val, &'
 }
 
 /// The keywords a keyword key takes, lowercased; none for another key.
-fn keywords(key: Key) -> Option<&'static [&'static str]> {
+pub(crate) fn keywords(key: Key) -> Option<&'static [&'static str]> {
     Some(match key {
         Key::MarkerStyle => &[
             "circle",

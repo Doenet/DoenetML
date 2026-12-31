@@ -833,6 +833,14 @@ impl<'a> Planning<'a> {
                     self.setting_type_mix(m, name);
                     continue;
                 }
+                // A text that can't change and is none of them, too.
+                if let Some(words) = Key::of(name).and_then(crate::style::keywords)
+                    && let Some(text) = self.rd.fixed_text(t, scope, d.attr_children(a))
+                    && !words.contains(&text.trim().to_ascii_lowercase().as_str())
+                {
+                    self.say_text_not_a_word(node, a, &text, words);
+                    continue;
+                }
             }
             let source = match self.echo_reference(t, e, a, name, Some(kind)) {
                 // The definition's other values are the style's still.

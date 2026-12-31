@@ -268,15 +268,6 @@ doenetML: <booleanInput name="b"/><p name="p"><hasSameFactoring restrictDivision
 expect: { showsOf: [{ name: p, shows: "true" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "false" }] } }
-expectedFailures:
-    cells:
-        ref: "#5710"
-        reason: "the attribute can't be written with a reference"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0090 at "restrictDivision=\"$b\""'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "restrictDivision=\"$b\""'
 ```
 
 ```yaml case

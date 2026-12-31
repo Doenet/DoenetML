@@ -895,6 +895,16 @@ pub(crate) fn named_constant(name: &str) -> Option<f64> {
     }
 }
 
+/// Whether `name`, written where a number is taken (a point or a slope of a
+/// function, function.points-not-numbers), is a letter that stands for none:
+/// a capital such as `E`, which the engine evaluates as a constant, is one.
+pub(crate) fn is_a_letter(name: &str) -> bool {
+    let mut letters = name.chars();
+    let capital =
+        matches!((letters.next(), letters.next()), (Some(c), None) if c.is_ascii_uppercase());
+    capital || named_constant(name).is_none()
+}
+
 /// Whether math text names one of the engine's functions (`sin(`, not
 /// [`Func::numeric_only`]) or a named constant (`e`): numeric only since
 /// ADR 0083. A condition reads such text as the engine does, as it did

@@ -1899,7 +1899,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = engine.store(list).to_value();
             out[1] = if matched { 1.0 } else { 0.0 };
         }
-        SymKind::SameFactoring { opts } => {
+        SymKind::SameFactoring { mut opts } => {
+            if opts.flags_from_args {
+                let on = |i: usize| v(i) != 0.0 && !v(i).is_nan();
+                opts.restrict_division = on(3);
+                opts.monomial_must_match = on(4);
+                opts.only_sign_differences = on(5);
+            }
             let var = handle(v(2))
                 .and_then(|h| engine.symbols(h))
                 .and_then(|names| names.into_iter().next())
@@ -1955,6 +1961,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::BooleanWord { .. }
         | SymKind::DirectionWord
         | SymKind::DirectionCode
+        | SymKind::SubstitutePostOf { .. }
         | SymKind::NormalizeBy { .. }
         | SymKind::TextListAsMath
         | SymKind::ShownTextAsMath
@@ -2896,6 +2903,10 @@ fn run_text(
                 Some(h) => post.apply(engine, h).to_value(),
                 None => v(0),
             };
+        }
+        SymKind::SubstitutePostOf { expand } => {
+            let text = texts.as_deref().and_then(|t| t.get(v(0)));
+            out[0] = crate::components::values::curve::post_code(text, expand, true);
         }
         SymKind::DirectionCode => {
             let text = if is_missing(v(0)) {

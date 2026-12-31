@@ -10,8 +10,10 @@ use super::math_operand::held;
 use super::over_math;
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::components::values::curve::post_code;
+use crate::components::values::math::simplified_by;
 use crate::components::values::text::text_of_children;
 use crate::error::{Error, Result, Wanted};
 use crate::program::{SymKind, substitute_post};
@@ -53,7 +55,7 @@ component! {
         r#type: Choice(TYPES),
         r#match: Content,
         replacement: Content,
-        simplify: Text,
+        simplify: TextOrRef,
         // How a text substitute matches: a math one replaces a symbol as
         // it is, so they change nothing here, as in the current core.
         matchCase: Flag(false),
@@ -116,7 +118,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
     }
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let post = substitute_post(post_code(attrs.simplify.as_deref(), false, false));
+    let (written, level) = match &attrs.simplify {
+        Some(OrRef::Literal(text)) => (Some(text.as_str()), None),
+        Some(OrRef::Ref(p)) => (None, Some(*p)),
+        None => (None, None),
+    };
+    let post = substitute_post(post_code(written, false, false));
     let mut operand = |ctx: &mut PlanCtx<'_, '_>, children: Option<&ValueChildren>| {
         let held = match children {
             Some(children) => held(ctx, &mut wiring, children)?,
@@ -140,6 +147,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         OpSpec::Sym(SymKind::Substitute { post }),
         vec![original, matched, replacement],
     );
+    let expr = match level {
+        Some(p) => simplified_by(ctx, &mut wiring, expr, p, false),
+        None => expr,
+    };
     let value = over_math::value(&mut wiring, at.expr, Wire::absent());
     wiring.set_planned(Planned { expr, value });
     Ok(wiring)

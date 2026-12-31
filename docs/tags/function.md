@@ -1907,13 +1907,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
-    cells:
-        ref: "#4803"
-        reason: "the point is left out, with an error in place of a warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "through=\"(1,2) (5,6,7) (3,0)\""'
 ```
 
 ```yaml case
@@ -2289,11 +2282,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "minima=\"B\""'
             - 'after the load: unexpected warning doenet-w0106 at "maxima=\"C\""'
             - 'after the load: unexpected warning doenet-w0106 at "extrema=\"D\""'
-    cells:
-        ref: "#5201"
-        reason: "no diagnostic at throughSlopes"
-        fails:
-            - 'after the load: no error at "throughSlopes=\"E\""'
 ```
 
 ```yaml case

@@ -2,6 +2,7 @@
 
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::OrRef;
 use crate::components::define::*;
 use crate::error::{Error, Result};
 
@@ -53,7 +54,7 @@ component! {
     presentation { renderMode }
     attributes {
         expand: On,
-        simplify: On,
+        simplify: TextOrRef,
         createVectors: On,
         // What a full simplify assumes (ADR 0102).
         assumptions: Math,
@@ -78,11 +79,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         return Err(Error::Internal("an interval is one expression".into()));
     };
     let attrs = Attrs::of(ctx.record());
-    let post =
-        super::math::post_of(attrs.expand, attrs.simplify).with_shapes(attrs.createVectors, true);
+    // Any level simplifies fully.
+    let (simplify, level) = match &attrs.simplify {
+        Some(OrRef::Literal(text)) => (
+            !matches!(&*text.trim().to_ascii_lowercase(), "false" | "none"),
+            None,
+        ),
+        Some(OrRef::Ref(p)) => (false, Some(*p)),
+        None => (false, None),
+    };
+    // Where a reference says how far, expanded only as that says.
+    let expand = attrs.expand && level.is_none();
+    let post = super::math::post_of(expand, simplify).with_shapes(attrs.createVectors, true);
     let mut wiring = super::math::wiring_of_type(ComponentType::Interval, id, post);
     // A full simplify assumes its assumptions, as a `<math>`'s (ADR 0104).
-    let full = attrs.simplify
+    let full = simplify
         && ctx
             .written_attr_text("simplify")
             .and_then(|t| crate::program::simplify_level(&t))
@@ -98,6 +109,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     )?;
     if full && attrs.assumptions.is_some() {
         wiring.replace(Props::PORTS.expr, expr.source);
+    }
+    if let Some(p) = level {
+        let at = Props::PORTS.expr;
+        let expr = wiring.take(at).into();
+        let expr = super::math::simplified_by(ctx, &mut wiring, expr, p, attrs.expand);
+        wiring.replace(at, expr.source);
     }
     wiring.set_planned([(Props::PORTS.assumptions, assumptions)]);
     Ok(wiring)

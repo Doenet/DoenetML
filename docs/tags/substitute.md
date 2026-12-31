@@ -208,15 +208,6 @@ expectedFailures:
             - 'no info at "match=\"$m\""'
             - 'no info at "replacement=\"$r\""'
             - 'no info at "simplify=\"$t\""'
-    cells:
-        ref: "#5362, #5180"
-        reason: "simplify can't be written with a reference; no info at load where a reader could cause it"
-        fails:
-            - "after the load: q shows"
-            - 'no info at "simplify=\"$t\""'
-            - 'unexpected error doenet-e0090 at "simplify=\"$t\""'
-            - "after step 5 (typeText): q shows"
-            - "after step 6 (typeText): q shows"
 ```
 
 ```yaml case
