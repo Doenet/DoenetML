@@ -121,12 +121,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><text>0.5</text> <number>1.5</number></binCounts>"'
-    cells:
-        ref: "#5704"
-        reason: "every count is 0, with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><text>0.5</text> <number>1.5</number></binCounts>"'
 ```
 
 ```yaml case
@@ -158,17 +152,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><math>y</math> <number>1.5</number></binCounts>"'
             - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><text>apple</text> <number>1.5</number></binCounts>"'
             - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><math/> <number>1.5</number></binCounts>"'
-    cells:
-        ref: "#5704"
-        reason: "every count is 0 beside a text, with a warning at the tag, and there is none for the others"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<number>x</number>"'
-            - 'after the load: no warning at "<math>y</math>"'
-            - 'after the load: no warning at "<text>apple</text>"'
-            - 'after the load: no warning at "<math/>"'
-            - 'after the load: no warning at "<binCounts bins=\"0 1 2\">z 1.5</binCounts>"'
-            - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><text>apple</text> <number>1.5</number></binCounts>"'
 ```
 
 ### binCounts.bins: it needs `bins`, two cut points or more, none smaller than the one before it

@@ -3009,10 +3009,11 @@ bin-counts-missing-bins =
 bin-counts-too-few-cut-points =
     `bins` needs at least 2 cut points to define an interval, but received { $count }.
 
-# Raised by `<binCounts>` when its values are not all numeric, so they cannot be
-# placed between numeric cut points. $component names the tag the author wrote.
+# Raised by `<binCounts>` at a value that is not a number, which cannot be
+# placed between numeric cut points, so it is in no bin; the others are
+# counted. $component names the tag the author wrote.
 bin-counts-values-not-numeric =
-    `{ $component }` can only count numeric values into bins, but not every value it was given is numeric. All counts are 0.
+    `{ $component }` counts numbers into bins, so a value that is not a number is in no bin.
 
 # Raised by `<binCounts>` when the `bins` cut points do not climb: one is
 # smaller than the one before it, so a bin would run backwards and its count

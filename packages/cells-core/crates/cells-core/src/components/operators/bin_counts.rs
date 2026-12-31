@@ -11,9 +11,9 @@
 //! two, or written literals that do not ascend (or are no number) give
 //! no entries and the current core's warning. Cut points that follow a
 //! value and come not to ascend make every count the missing value
-//! ([`VecOp::BinCounts`]), the count unchanged (ADR 0078). Operands that
-//! are texts are no numbers to count: every count is 0, with the
-//! current core's warning.
+//! ([`VecOp::BinCounts`]), the count unchanged (ADR 0078). A text is the
+//! number it writes; an operand that is no number is in no bin, with a
+//! warning at it (#5704).
 
 use super::sort::real_number;
 use super::tally::counted_in_parts;
@@ -175,23 +175,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
     }
     let n = edges.len() - 1;
+    // An item that isn't a number is in no bin, with a warning at it, or at
+    // the tag for plain text; a text is the number it writes (#5704).
+    warn_not_numbers(ctx, &attrs.children);
     let values = ctx.list_entries(attrs.children, f64::INFINITY)?;
     let mut wiring = ElemWiring::with_list(ty, n);
-    if values
-        .iter()
-        .any(|e| ctx.entry_kind(e) == Some(ValueKind::Text))
-    {
-        ctx.warn(
-            NOT_NUMERIC,
-            "`binCounts` can only count numeric values into bins, but not every value it was given is numeric. All counts are 0.",
-        );
-        wiring.set_entries((0..n).map(|_| Wire::constant(0.0)).collect());
-        let bin_edges = edges_listed(ctx, &mut wiring, written_bins)?;
-        wiring.set_planned(Planned {
-            binEdges: bin_edges,
-        });
-        return Ok(wiring);
-    }
     if edges.len() >= crate::limits::MAX_VEC_IN {
         return Err(Error::Unsupported(format!(
             "<{}> of more than {} cut points",
@@ -233,6 +221,56 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         binEdges: bin_edges,
     });
     Ok(wiring)
+}
+
+/// A warning at each item `pieces` write that is no number, as written: a
+/// `<number>`, a `<math>` or a `<text>` of text that is none (`x`,
+/// `apple`, nothing), at it; a word of plain text, once at the tag
+/// (binCounts.not-a-number, DIAGNOSTICS-2.1, #5704). A reference says
+/// nothing here.
+fn warn_not_numbers(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
+    const MESSAGE: &str =
+        "`binCounts` counts numbers into bins, so a value that is not a number is in no bin.";
+    let mut engine = crate::sym::Engine::new();
+    let mut number = |t: &str| {
+        let t = t.trim();
+        t.parse::<f64>()
+            .ok()
+            .or_else(|| engine.parse(t).ok().map(|h| engine.evaluate(h, None)))
+            .is_some_and(f64::is_finite)
+    };
+    let mut in_text = false;
+    for piece in pieces {
+        match piece {
+            ListPiece::Text(text) => {
+                in_text |= (text.split(|c: char| c.is_whitespace() || c == ','))
+                    .filter(|w| !w.is_empty())
+                    .any(|w| !number(w));
+            }
+            ListPiece::Element(p) => {
+                let ty = ctx.reference_type(*p).ok().flatten();
+                if !matches!(
+                    ty,
+                    Some(
+                        crate::components::ComponentType::Math
+                            | crate::components::ComponentType::Number
+                            | crate::components::ComponentType::Text
+                    )
+                ) {
+                    continue;
+                }
+                if let Some((node, Some(text))) = ctx.piece_written(*p)
+                    && !number(&text)
+                {
+                    ctx.warn_at_attribute_of(node, None, NOT_NUMERIC, MESSAGE, &[]);
+                }
+            }
+            _ => {}
+        }
+    }
+    if in_text {
+        ctx.warn(NOT_NUMERIC, MESSAGE);
+    }
 }
 
 /// The numbers `bins` lists, as one math, a list; an empty list for none.
