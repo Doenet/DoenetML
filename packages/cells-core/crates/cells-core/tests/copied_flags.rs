@@ -216,3 +216,26 @@ fn an_entry_through_another_list_takes_the_flag_written_on_its_source() {
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p"), "true true true false true true true");
 }
+
+/// A change to the `disabled` of an input whose section writes `false`, or
+/// one made through its extend, is the input's own, which its extends take
+/// and a reload keeps; a copy has its own (INHERITANCE-1.5, #5548).
+#[test]
+fn a_changed_disabled_is_the_sources_own_under_a_section_writing_false() {
+    let src = r#"<section disabled="false"><textInput name="t"/></section><textInput name="e" extend="$t"/>
+<textInput name="f" extend="$e"/><textInput name="c" copy="$t"/>
+<booleanInput name="b" bindValueTo="$t.disabled"/><booleanInput name="d" bindValueTo="$f.disabled"/>
+<p name="q">$t.disabled $e.disabled $f.disabled $c.disabled</p>"#;
+    for by in ["b", "d"] {
+        for mut doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+            assert_eq!(text(&doc, "q"), "false false false false");
+            set(&mut doc, by, "value", 1.0);
+            assert_eq!(text(&doc, "q"), "true true true false", "{by}");
+            let mut fresh = load(src).unwrap();
+            fresh.restore_state(&doc.save_state()).unwrap();
+            assert_eq!(text(&fresh, "q"), "true true true false", "{by}");
+            set(&mut doc, "b", "value", 0.0);
+            assert_eq!(text(&doc, "q"), "false false false false", "{by}");
+        }
+    }
+}

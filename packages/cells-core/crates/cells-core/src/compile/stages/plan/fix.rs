@@ -1772,12 +1772,15 @@ impl<'a> Planning<'a> {
         };
         let row = self.rd.referent_row(t, e);
         // One a reference names, a write may change (ATTRIBUTES-2.4). A
-        // `disabled` its container gives is not its own to give a copy.
+        // `disabled` its container gives is not its own to give a copy, until
+        // a change makes it so: where the container writes `false`, its
+        // value is its own throughout, since both start at false (#5548).
         let its_own = || {
             k != DISABLED
                 || (row.node != NodeId::NONE && self.rd.dast.attr(row.node, name).is_some())
-                || (self.rd.nearest_attr(t, e, name, true).is_none()
-                    && self.named_giver(t, e, k).is_none())
+                || (self.named_giver(t, e, k).is_none()
+                    && (self.rd.nearest_attr(t, e, name, true))
+                        .is_none_or(|giver| literal(giver) == Some(0.0)))
         };
         if !as_written && self.is_among(t, e, &self.flag_holders[k]) && its_own() {
             return None;

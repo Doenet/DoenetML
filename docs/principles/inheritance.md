@@ -1896,13 +1896,6 @@ expect: { showsOf: [{ name: p, shows: false false }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: true true }] } }
     - { do: typeText, name: e, value: z, expect: { references: [{ ref: $e, value: a }] } }
-expectedFailures:
-    cells:
-        ref: "#5548"
-        reason: "the extend keeps its own disabled"
-        fails:
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 2 (typeText): $e'
 ```
 
 ### INHERITANCE-1.12: `hide`: the component isn't drawn, and nothing else about it changes
