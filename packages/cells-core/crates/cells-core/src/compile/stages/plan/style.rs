@@ -514,6 +514,15 @@ impl<'a> Planning<'a> {
                 continue;
             }
             chain.push((rt, re));
+            // A copy's component extends or copies what its original does;
+            // what the original writes itself comes first (COPIES-1.9).
+            if self.rd.own_row(rt, re).copy.unlinked()
+                && let Some((of, _)) = self.clones.origin(rt, re)
+                && self.rd.own_row(of.0, of.1).extend.is_some()
+                && !chain.contains(&of)
+            {
+                chain.push(of);
+            }
             if chain.len() >= MAX_REFERENTS as usize {
                 break;
             }

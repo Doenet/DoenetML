@@ -64,6 +64,23 @@ struct Placing {
     refs: Vec<RefId>,
 }
 
+/// What a module's attribute gives, in a copy of the module, of a component
+/// that an element in the module extends or copies, while the element's
+/// clone in that copy is planned from the element (`plan_unlinked_clone`).
+#[derive(Clone, Copy)]
+struct GivenHere {
+    /// The component as the module declares it, which the element names.
+    declared: (TemplateId, ElemId),
+    /// Its clone in the copy, whose content the attribute is.
+    clone: (TemplateId, ElemId),
+    /// The attribute.
+    attr: AttrId,
+    /// Whether the element takes that content as its own, as a copy does
+    /// (COPIES-1.5); else it reads the clone, and a change to either
+    /// changes both, as an extend's does (REFERENCES-1.5).
+    pasted: bool,
+}
+
 /// Planning's view (ADR 0031, "The planner context"): what outlining
 /// settled and what parsing made, read-only; planning's table and the boxes
 /// in the tables, the arenas, and what it makes for linking and sealing,
@@ -156,6 +173,8 @@ struct Planning<'a> {
     list_responses: std::collections::HashSet<(TemplateId, ElemId)>,
     /// The clone being planned from its original, when one is.
     placing: Option<Placing>,
+    /// What a module's attribute gives of what that original names.
+    given_here: Option<GivenHere>,
     /// What the host set at load that planning reads.
     host: crate::compile::HostSettings,
     /// The `<cell>`s that extend a place of a spreadsheet's grid
@@ -334,6 +353,7 @@ impl<'a> Planning<'a> {
             response_kinds: Vec::new(),
             list_responses: Default::default(),
             placing: None,
+            given_here: None,
             host: Default::default(),
             place_texts: Default::default(),
             holding_of: None,
@@ -1067,8 +1087,10 @@ impl<'a> Planning<'a> {
         if row.cloned
             && row.copy.unlinked()
             && self.rd.module_attr(&self.ar, t, e).is_none()
-            && !(row.copy == CopyKind::Copy && self.given_content_copied(t, e).is_some())
             && !self.counts_its_own(t, e)
+            && let given = self.given_upstream(t, e)
+            && (given.is_some()
+                || !(row.copy == CopyKind::Copy && self.given_content_copied(t, e).is_some()))
             && let Some((w, maps)) = self.clones.origin(t, e)
         {
             use crate::components::containers::spreadsheet::placement::is_grid;
@@ -1076,7 +1098,9 @@ impl<'a> Planning<'a> {
             let over = (self.rd.own_row(t, e).component_type.def().machinery
                 == Some(Machinery::OverIterations))
             .then(|| maps.clone());
+            let outer = std::mem::replace(&mut self.given_here, given);
             self.plan_unlinked_clone(t, e, w, maps);
+            self.given_here = outer;
             // And one of a spreadsheet, its grid's places.
             for x in self.rd.elem_children(t, e) {
                 if is_grid(self.rd.own_row(t, x).component_type)
@@ -1343,6 +1367,65 @@ impl<'a> Planning<'a> {
         }
         let same_type = self.rd.own_row(t, r).planned_as == self.rd.own_row(t, e).planned_as;
         (r != e && same_type && self.rd.module_attr(&self.ar, t, r).is_some()).then_some(r)
+    }
+
+    /// What a module's attribute gives of the component that clone `e`'s
+    /// original extends or copies, itself or through others of its type,
+    /// in the module's copy that `e` is in. None where nothing does.
+    pub(super) fn given_upstream(&mut self, t: TemplateId, e: ElemId) -> Option<GivenHere> {
+        let ty = self.rd.own_row(t, e).planned_as;
+        let ((wt, w), maps) = self.clones.origin(t, e)?;
+        let mut at = w;
+        let mut pasted = self.rd.own_row(wt, w).copy.unlinked();
+        // Most clones are of what extends nothing.
+        self.rd.own_row(wt, w).extend?;
+        let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
+        let mut remap = remap::Remap::new(*self.rd, maps, true);
+        for _ in 0..16 {
+            let p = self.rd.own_row(wt, at).extend?;
+            if self.ar.refs[p.index()].prop.is_some() {
+                return None;
+            }
+            let (kt, declared) = self.rd.static_target(&self.ar, wt, p)?;
+            if self.rd.own_row(kt, declared).planned_as != ty {
+                return None;
+            }
+            let q = remap.reference(&mut self.ar, p);
+            let clone = self.rd.static_target(&self.ar, t, q)?;
+            if clone != (kt, declared)
+                && let Some((_, attr)) = self.rd.module_attr(&self.ar, clone.0, clone.1)
+            {
+                let reads = ty.def().extend_value.is_some();
+                // A type whose value no one reference is (a line) takes the
+                // content too, and shares what is given in it.
+                pasted |= !reads;
+                // Its references name, from where the original is, what they
+                // name from the clone: none, or in a copy of the module
+                // where the module is.
+                let d = self.rd.dast;
+                let nodes = d.attr_children(attr);
+                let names_alike =
+                    clone.0 == kt || nodes.iter().all(|&n| d.kind(n) == NodeKind::Text);
+                if pasted && !names_alike {
+                    if !reads {
+                        return None;
+                    }
+                    pasted = false;
+                }
+                return Some(GivenHere {
+                    declared: (kt, declared),
+                    clone,
+                    attr,
+                    pasted,
+                });
+            }
+            if kt != wt {
+                return None;
+            }
+            at = declared;
+            pasted |= self.rd.own_row(wt, at).copy.unlinked();
+        }
+        None
     }
 
     /// Whether clone `e` of a `copy` counts what its original does not: a

@@ -633,6 +633,13 @@ impl Record {
         self
     }
 
+    /// This record without content that is its value, as though neither the
+    /// element nor what it extends wrote any.
+    pub(in crate::compile) fn without_content(mut self) -> Record {
+        self.children.content = Content::Absent;
+        self
+    }
+
     /// The record with reference `p` as its one child where the element
     /// wrote no content, read as a type that reads its children as a list
     /// (`List`) or as a value (`Value`) reads one: an extend of a prop
