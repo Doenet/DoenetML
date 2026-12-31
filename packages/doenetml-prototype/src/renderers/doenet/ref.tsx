@@ -33,6 +33,9 @@ const LINK_STYLE: React.CSSProperties = {
     borderRadius: "5px",
 };
 
+/** Whether what is drawn is in a ref's link or button. */
+const InRefContext = React.createContext(false);
+
 /** The HTML id of the element `id`, as `generateHtmlId` writes it: its
  * `htmlId` from the flat DAST (the author's name, #3352), else
  * `doenet-id-<id>`, after the document's id prefix. */
@@ -71,13 +74,15 @@ function scrollTo(
  * Ref renders its children as a link: to a web address, or to the element
  * it names, which a click scrolls into view. With `createButton` it is a
  * button that goes there, as `DoenetViewer`'s: a web address opens in a
- * new tab.
+ * new tab. In another ref it is only its text, in a span: HTML allows no
+ * link or button in one, and a click goes where the outer ref does.
  */
 export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
     node,
     children,
     htmlId,
 }) => {
+    const inRef = React.useContext(InRefContext);
     const {
         url: webUrl,
         targetId,
@@ -101,6 +106,12 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
             (typeof linkText === "string" && linkText) ||
             (typeof webUrl === "string" ? webUrl : "");
     }
+    if (inRef) {
+        return <span id={htmlId}>{children}</span>;
+    }
+    children = (
+        <InRefContext.Provider value={true}>{children}</InRefContext.Provider>
+    );
     if (createButton) {
         return (
             <span id={htmlId}>

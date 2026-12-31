@@ -143,11 +143,6 @@ const KNOWN_PANICS: &[&str] = &[
 /// its line, which moves), until the core is fixed. One that no longer does, or
 /// is no longer there, is to be taken out.
 const KNOWN_CASE_PANICS: &[(&str, &str)] = &[
-    // A `<point>` made from an input's math in a case an input decides (#5387).
-    (
-        "docs/principles/diagnostics.md",
-        "a point made from an input's math, in a case that may be hidden and in one not shown yet, has its info at load, which stays as the cases change, through a reload",
-    ),
     // A bare `$a` of a choice answer, in a `<text>` (#5182).
     (
         "docs/principles/answers.md",
