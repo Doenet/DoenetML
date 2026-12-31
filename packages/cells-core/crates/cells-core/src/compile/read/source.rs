@@ -391,6 +391,23 @@ impl SourceReader<'_> {
                 {
                     1
                 }
+                // One case is always shown, and each holds as many (#5554).
+                (Body::Choice(cid), "conditionalContent")
+                    if let choice = self.choice(*cid)
+                        && choice.reactive
+                        && !choice.may_show_none()
+                        && !choice.by_iteration
+                        && choice.by_index.is_none()
+                        && choice.follows.is_none() =>
+                {
+                    let mut held = (choice.branches.iter())
+                        .map(|&b| self.panels_among(b, &self.outlined(b).children));
+                    let first = held.next()??;
+                    if held.any(|n| n != Some(first)) {
+                        return None;
+                    }
+                    first
+                }
                 _ if ty.structure_kind().is_some() || ty.def().machinery.is_some() => return None,
                 _ => 1,
             };

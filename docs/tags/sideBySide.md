@@ -128,14 +128,6 @@ doenetML: |
 expect: { renders: { s: { widths: [50, 50] }, t: { widths: [50, 50] }, u: { widths: [50, 50] } } }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { renders: { t: { widths: [33.333333333333336, 33.333333333333336, 33.333333333333336] }, u: { widths: [50, 50] } } } }
-expectedFailures:
-    cells:
-        ref: "#5554"
-        reason: "the cases that aren't shown count as panels"
-        fails:
-            - "after the load: renders t: widths"
-            - "after the load: renders u: widths"
-            - "after step 1 (setBoolean): renders u: widths"
 ```
 
 ```yaml case
