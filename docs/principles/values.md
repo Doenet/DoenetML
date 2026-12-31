@@ -3610,13 +3610,6 @@ expectedFailures:
             - 'no info at "coords=\"$mi\""'
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#3311, #3949"
-        reason: "the point is refused for its count of coordinates, with no error at the reference; there is no info at the other"
-        fails:
-            - 'after the load: renders Q: it'
-            - 'no error at "$b"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\" coords=\"$b\"/>"'
 ```
 
 ```yaml case
@@ -4426,12 +4419,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): shows'
             - 'after step 2 (setBoolean): shows'
             - 'after step 3 (setBoolean): shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -4595,11 +4582,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<boolean><number name=\"z\">2</number> = true</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean name=\"h\">true</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>false</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: g shows"
 ```
 
 ```yaml case

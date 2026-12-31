@@ -124,19 +124,6 @@ const DRAW_ON: DrawOn = DrawOn {
 /// given (1 to 10 by default); from any other, those written, which the
 /// draw works its sequence out from ([`Bounds::Written`]).
 fn bounds(attrs: &Attrs) -> Result<Bounds> {
-    // One that reads what is no number (a label, a boolean) is told at the
-    // reference: nothing is drawn, and nothing more said (CHOICES-2.6,
-    // DIAGNOSTICS-2.7).
-    let told = [&attrs.from, &attrs.to, &attrs.step, &attrs.length]
-        .into_iter()
-        .flatten()
-        .any(|s| {
-            matches!(s, Source::Leaf(Leaf::Const(v))
-                if v.to_bits() == crate::program::MISSING.to_bits())
-        });
-    if told {
-        return Err(Error::BoxedReferent("selectFromSequence".into()));
-    }
     let literal = |source: &Option<Source>| match source {
         None => Some(None),
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Some(Some(*v)),
@@ -247,6 +234,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // In an iteration in a `copyWithState`, what a module attribute
     // written on it passes is not taken (`PlanCtx::known_list_texts`).
     ctx.warn_held_module_attrs();
+    // One that reads what is no number (a label, a boolean) is told at the
+    // reference: nothing is drawn, and nothing more said (CHOICES-2.6,
+    // DIAGNOSTICS-2.7).
+    if ctx.has_a_mix(&["from", "to", "step", "length", "exclude"]) {
+        return Err(Error::BoxedReferent("selectFromSequence".into()));
+    }
     let mut attrs = Attrs::of(ctx.record());
     let kind = SeqKind::of(attrs.r#type.as_deref());
     let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));

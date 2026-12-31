@@ -1163,11 +1163,11 @@ fn a_select_from_sequence_of_several_picks_is_a_collection_in_a_branch_interface
     assert_eq!(codes_of(&doc), ["doenet-e0093"]);
 }
 
-/// A boolean in a selection's parameter is a type mix, warned at it, and
-/// the parameter it leaves unanalysable is the error at the attribute:
-/// both, as the current core gives (VALUES-1.4, #3075).
+/// A boolean in a selection's parameter is a type mix, one error, at it:
+/// none besides at the attribute it leaves unanalysable (VALUES-1.4,
+/// #3311), but the info on what the document's variants can count.
 #[test]
-fn a_boolean_in_a_parameter_is_warned_beside_its_error() {
+fn a_boolean_in_a_parameter_is_one_error_at_it() {
     let doc = load(
         r#"<setup><boolean name="b">true</boolean></setup><p name="p"><selectFromSequence from="0" to="$b + 2"/></p>"#,
     )
@@ -1178,10 +1178,7 @@ fn a_boolean_in_a_parameter_is_warned_beside_its_error() {
         .collect();
     assert_eq!(
         marked,
-        [
-            ("doenet-w0203", None),
-            ("doenet-e0074", Some("to".to_string()))
-        ],
+        [("doenet-w0203", None), ("doenet-i0027", None)],
         "{:?}",
         doc.diagnostics()
     );

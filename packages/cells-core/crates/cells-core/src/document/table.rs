@@ -1051,6 +1051,16 @@ impl Document {
         let shown =
             |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value_of(c, cell));
         match ty.text_kind() {
+            // A line is its equation in text (REFERENCES-2.2, #5187).
+            None if ty.shows_equation() => {
+                let cell = (ty.prop_index("equation")).and_then(|pi| cells.get(pi));
+                match cell.filter(|cell| !self.cells[cell.index()].is_nan()) {
+                    Some(&cell) => {
+                        out.push_str(&self.held_display_text(cell, &self.display_settings(c).0))
+                    }
+                    None => out.push_str(BLANK),
+                }
+            }
             // One whose text the load doesn't keep (an atom's, drawn from its
             // LaTeX) shows that: its text is none there, not empty.
             Some(TextKind::Text(pi)) if !self.is_live(cells[pi]) => {

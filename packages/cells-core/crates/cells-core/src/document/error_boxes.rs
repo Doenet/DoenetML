@@ -9,7 +9,7 @@ use crate::fx::HashMap;
 use serde::Serialize;
 
 use super::*;
-use crate::components::{Role, TablePart};
+use crate::components::{Role, TablePart, TextKind};
 use crate::dast::{Dast, NodeKind};
 use crate::diagnostics::Kind;
 
@@ -366,6 +366,21 @@ impl Document {
                 c = p;
                 place = BoxPlace::After;
             }
+        }
+        // What a math or a number holds in a composite (a group, a case) is
+        // in its value, which draws no children: after it, as what it holds
+        // itself.
+        let mut up = self.parent(c);
+        while let Some(p) = up {
+            let value = matches!(
+                self.component_type(p).text_kind(),
+                Some(TextKind::Math(..) | TextKind::Number(_))
+            );
+            if value && rendered[p.index()] {
+                c = p;
+                place = BoxPlace::After;
+            }
+            up = self.parent(p);
         }
         // A row, a cell or a column of a tabular, or what is in one, draws
         // no box among the table's rows and cells: after the tabular

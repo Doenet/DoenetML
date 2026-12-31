@@ -3478,12 +3478,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$P"'
             - 'after the load: unexpected warning doenet-w0106 at "grid=\"$P\""'
-    cells:
-        ref: "#3072"
-        reason: "the reference in error boxes the graph (CHOICES-1.5) before its settings are read, so the grid isn't reported"
-        fails:
-            - 'after the load: no error at "$P"'
-            - 'after the load: unexpected error doenet-w0106 at "grid=\"$P\""'
 ```
 
 ```yaml case

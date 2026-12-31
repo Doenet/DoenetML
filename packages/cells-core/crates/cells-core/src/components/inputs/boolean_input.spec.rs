@@ -103,8 +103,9 @@ spec! {
         expect { "b.value" = 1 }
     }
 
-    // Bound to what is not true or false, it is unchecked, with a warning,
-    // and a check changes nothing (VALUES-1.4, INTERACTION-1.1, #3614).
+    // Holding what is not true or false, it is unchecked, with an error,
+    // and a check changes nothing (VALUES-1.4, #3614); its `bindValueTo` one,
+    // it is bound to nothing and keeps a check (INTERACTION-1.1, #3311).
     case "bound to a number, a text or a math is a type mix" {
         doenet r#"<number name="n">1</number><text name="t">true</text><math name="m">x</math>
                   <booleanInput name="a">$n</booleanInput><booleanInput name="b" bindValueTo="$t"/>
@@ -114,6 +115,8 @@ spec! {
         request { "a.value" = 1 }
         dropped(1)
         expect { "a.value" = 0, "n.value" = 1 }
+        request { "b.value" = 1 }
+        expect { "b.value" = 1, "t.value" = "true" }
     }
 
     // A toggle button an extend or a copy takes from its source ignores

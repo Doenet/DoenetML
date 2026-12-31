@@ -3617,11 +3617,6 @@ expectedFailures:
             - 'no error at "$viaBoolean"'
             - 'no error at "$viaNumber"'
             - 'unexpected warning doenet-w0203 at "$viaBoolean"'
-    cells:
-        ref: "#3311"
-        reason: "a warning for the boolean, with no error box, and nothing for the number"
-        fails:
-            - 'no error at "$viaNumber"'
 ```
 
 ```yaml case
@@ -5801,18 +5796,6 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "$m"'
             - 'unexpected error doenet-e0005 at "$n2"'
             - 'unexpected error doenet-e0005 at "$l"'
-    cells:
-        ref: "#3311, #5187"
-        reason: "a warning, with no error box; a line in a label is a blank with a warning, not its equation"
-        fails:
-            - "after the load: renders l: label"
-            - "after the load: renders m: label"
-            - "after the load: renders n: label"
-            - "after the load: renders c: label"
-            - "after the load: renders d: label"
-            - 'after the load: unexpected error doenet-w0203 at "$n2"'
-            - 'after the load: unexpected error doenet-e0005 at "$l"'
-            - 'after the load: unexpected error doenet-e0005 at "$m"'
 ```
 
 ```yaml case

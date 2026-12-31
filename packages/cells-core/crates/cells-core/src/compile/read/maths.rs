@@ -3279,6 +3279,7 @@ pub(in crate::compile) fn not_a_boolean(display: &str, kind: ValueKind) -> Strin
     let w = written(display);
     let (what, test) = match kind {
         ValueKind::Text => ("a text", format!("{w} = true")),
+        ValueKind::List => return format!("`{w}` is a list, not true or false"),
         _ => ("a number", format!("{w} != 0")),
     };
     format!("`{w}` is {what}, not true or false. To test it, write a comparison such as `{test}`")

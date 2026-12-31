@@ -2760,11 +2760,6 @@ expectedFailures:
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0203 at "$b"'
             - 'unexpected error doenet-e0074 at "to=\"$b + 2\""'
-    cells:
-        ref: "#3311"
-        reason: "a warning at the reference, and a second diagnostic, an error, at the attribute"
-        fails:
-            - 'unexpected error doenet-e0074 at "to=\"$b + 2\""'
 ```
 
 ```yaml case

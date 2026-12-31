@@ -4509,6 +4509,31 @@ impl<'a> SourceReader<'a> {
         )
     }
 
+    /// The `<select>` reference `m`, one name with no index (`$s`), names
+    /// whole, with its template: of several picks too.
+    pub(in crate::compile) fn select_named(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let d = self.dast;
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        if d.macro_has_index(m) {
+            return None;
+        }
+        let doc = if d.has_source_docs() {
+            d.source_doc(m)
+        } else {
+            0
+        };
+        let (hops, e) = self.lookup_in_doc(t, scope, name, doc, m).ok()??;
+        let rt = self.template_up(t, hops);
+        (self.outlined(rt).elems[e.index()].component_type.tag() == "select").then_some((rt, e))
+    }
+
     /// The element that the first `parts` parts of reference `m` name, or
     /// what they name in the first branch of a choice that holds it, with
     /// its template. What reading them alone reports is dropped: it is the

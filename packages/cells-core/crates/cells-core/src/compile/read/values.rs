@@ -1637,6 +1637,15 @@ impl<'a> SourceReader<'a> {
                 let p = self.plan_ref(ar, t, scope, m)?;
                 Ok(match self.several_as_coords(ar, t, p, m) {
                     Some(blank) => GivenPoint::Tuple(blank),
+                    // A boolean is no coordinates (VALUES-1.4, #3311).
+                    None if self.ref_value_kind(ar, t, p) == Some(ValueKind::Boolean) => {
+                        let w = super::maths::written(&self.dast.macro_display(m));
+                        let message = format!(
+                            "`{w}` is true or false, not coordinates, so it is a blank here"
+                        );
+                        let blank = ar.type_mix(m, &message);
+                        GivenPoint::Tuple([blank.clone(), blank])
+                    }
                     None => GivenPoint::Ref(p),
                 })
             }

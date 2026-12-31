@@ -2127,11 +2127,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
             - 'unexpected warning doenet-w0203 at "$Qs"'
-    cells:
-        ref: "#3311"
-        reason: "a second diagnostic, a warning at the reference"
-        fails:
-            - 'after the load: unexpected error doenet-w0203 at "$Qs"'
 ```
 
 ```yaml case

@@ -4387,6 +4387,17 @@ impl<'a> PlanCtx<'_, 'a> {
         d.attr_peek(node, name).map(|a| d.attr_children(a).to_vec())
     }
 
+    /// Whether a reference in an attribute written `names` is a type mix
+    /// already in error at it (VALUES-1.4).
+    pub(crate) fn has_a_mix(&self, names: &[&str]) -> bool {
+        (names.iter())
+            .filter_map(|name| self.written_attr_nodes(name))
+            .flatten()
+            .any(|n| {
+                (self.p.ar.warnings.iter()).any(|d| d.node == Some(n) && d.code == "doenet-w0203")
+            })
+    }
+
     /// The function reference `p`, an evaluation's, reads by its props
     /// alone, and its type: where `p` names a group of one or a conditional
     /// whose cases each hold one, that one; of any choice (`$s`, `$s.f`), the

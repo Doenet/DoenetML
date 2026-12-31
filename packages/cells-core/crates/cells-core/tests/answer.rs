@@ -1940,9 +1940,9 @@ fn a_copy_of_a_math_in_an_award_is_its_content() {
 }
 
 /// A collection of texts or booleans in an award of a math answer can
-/// never earn credit, and as a collection is no warning: compared with
-/// nothing (#3668). A `<list>` of texts written in a group or a select
-/// there is the warning a list of texts written alone is, at the list. A
+/// never earn credit: compared with nothing (#3668), an error at it, as a
+/// list of texts written alone is (#3311). One in a group in a group, or
+/// in a group named, is not told. A
 /// `<collect>` with no `componentType` is its own error, nothing more.
 #[test]
 fn a_collection_of_texts_in_an_award_of_a_math_answer_earns_nothing() {
@@ -1955,12 +1955,18 @@ fn a_collection_of_texts_in_an_award_of_a_math_answer_earns_nothing() {
         <select name="s1"><option><list type="text">a b</list></option></select>
     </setup>"#;
     for (award, codes) in [
-        (r#"<collect from="$g" componentType="text"/>"#, &[][..]),
-        ("$c", &[]),
-        ("$r", &[]),
+        (
+            r#"<collect from="$g" componentType="text"/>"#,
+            &["doenet-w0205"][..],
+        ),
+        ("$c", &["doenet-w0205"]),
+        ("$r", &["doenet-w0205"]),
         ("$gr", &[]),
-        ("$s1", &[]),
-        (r#"<sequence type="letters" length="2"/>"#, &[]),
+        ("$s1", &["doenet-w0205"]),
+        (
+            r#"<sequence type="letters" length="2"/>"#,
+            &["doenet-w0205"],
+        ),
         (
             r#"<group><group><collect from="$g" componentType="text"/></group></group>"#,
             &[],

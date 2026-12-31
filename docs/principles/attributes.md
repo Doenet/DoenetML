@@ -1179,12 +1179,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" addControls=\"$n\">(1,2)</point>"'
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$n\">x+x</math>"'
             - 'after the load: unexpected warning doenet-w0106 at "addControls=\"$Q\""'
-    cells:
-        ref: "#3311, #5677, #5630"
-        reason: "the error for a point in addControls is at the attribute, not at the reference"
-        fails:
-            - 'after the load: no error at "$Q"'
-            - 'after the load: unexpected error doenet-w0106 at "addControls=\"$Q\""'
 ```
 
 ```yaml case

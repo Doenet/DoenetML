@@ -485,12 +485,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'no error at "$fi.iterates"'
             - 'unexpected warning doenet-w0203 at "$fi.iterates"'
-    cells:
-        ref: "#3311, #3983"
-        reason: "no error, and no error box; the iterates are shown, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "$fi.iterates"'
 ```
 
 ## Points

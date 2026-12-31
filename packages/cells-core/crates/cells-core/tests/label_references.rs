@@ -391,6 +391,15 @@ fn a_point_in_an_m_is_its_coordinates() {
             r#"<graph><point name="P">(-2,4)<label><m>$P</m></label></point></graph>"#,
             r#""labelForGraph":"\\(\\left( -2, 4 \\right)\\)""#,
         ),
+        // A line, in its own label or another's, is its equation (#5187).
+        (
+            r#"<graph><line name="l" through="(0,0) (1,1)"><label>$l</label></line></graph>"#,
+            r#""labelForGraph":"\\(0 = -x + y\\)""#,
+        ),
+        (
+            r#"<setup><line name="l" through="(0,0) (1,1)"/></setup><graph><point name="P"><label>a $l</label></point></graph>"#,
+            r#""labelForGraph":"a \\(0 = -x + y\\)""#,
+        ),
         // An endpoint in its own label, as a point is.
         (
             r#"<graph><endpoint name="E" x="-2" y="4"><label><m>E = $E.coords</m></label></endpoint></graph>"#,

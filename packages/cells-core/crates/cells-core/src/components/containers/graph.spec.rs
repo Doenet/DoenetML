@@ -209,7 +209,7 @@ spec! {
     case "a grid from a reference to a point is an error at it, and none" {
         doenet r#"<point name="P"/><graph name="g" grid="$P"/>"#;
         expect { "g.grid" = "none" }
-        diagnostics["doenet-w0106"]
+        diagnostics["doenet-w0203"]
     }
 
     case "a grid of references follows them, none while one is not positive" {

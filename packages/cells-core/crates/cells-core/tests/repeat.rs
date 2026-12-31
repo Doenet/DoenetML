@@ -854,19 +854,15 @@ fn a_written_type_types_every_item_of_a_repeat_converting_as_a_list_does() {
             .iter()
             .any(|d| d.code == "cells-unsupported" && d.message.contains("type=\"boolean\""))
     );
-    let refused = load(
+    // Each entry of a math as the text it shows (#3826).
+    let doc = load(
         r#"<setup><math name="m">(1/2, x)</math></setup><p name="p"><repeat for="$m" type="text" valueName="v">[$v]</repeat></p>"#,
     )
     .unwrap();
-    assert!(
-        refused
-            .diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unsupported" && d.message.contains("entries of a math"))
-    );
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(
-        refused.rendered_text(refused.resolve_path("p").unwrap()),
-        "[], []"
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "[1/2], [x]"
     );
 }
 

@@ -2110,11 +2110,13 @@ impl<'a> Planning<'a> {
                 ),
                 Vec::new(),
             ),
-            // A math's entry read as a text: its entry inside the handle
-            // is not reached this way (it prints the whole math), so
-            // refused below rather than shown wrong.
-            (EntryKind::Text, EntryKind::Math) if !in_handle => {
-                let math = math_cell(self);
+            // An entry of a math is read as the item of type math is,
+            // which a cell for the math would print whole (#3826).
+            (EntryKind::Text, EntryKind::Math) => {
+                let math = match in_handle {
+                    true => entry,
+                    false => math_cell(self),
+                };
                 (
                     Source::op(
                         OpSpec::Sym(SymKind::Join {
@@ -2129,7 +2131,7 @@ impl<'a> Planning<'a> {
                 )
             }
             // A boolean beside another type: the type mix of VALUES-1.4
-            // is not planned here; nor a math's entry as a text. An error
+            // is not planned here. An error
             // at the repeat, and a blank of the item's type, never a value
             // read as another.
             _ => {

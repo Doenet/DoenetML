@@ -366,23 +366,26 @@ pub mod boolean_input {
     }
 
     /// The value bound by reference `p`: an alias of it. A number, a math,
-    /// a text or a point is not true or false: a type mix, with a warning,
-    /// and false, which a check changes nothing of (VALUES-1.4,
-    /// INTERACTION-1.1, #3614).
+    /// a text or a point is not true or false: a type mix, an error, and
+    /// None, bound to nothing (VALUES-1.4, INTERACTION-1.1, #3311).
     fn bound(
         ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
         p: crate::compile::api::RefId,
-    ) -> crate::compile::api::Wire {
+    ) -> Option<crate::compile::api::Wire> {
         use crate::compile::api::{Source, ValueKind};
         match ctx.ref_kind(p) {
             Some(
-                kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point),
+                kind @ (ValueKind::Number
+                | ValueKind::Math
+                | ValueKind::Text
+                | ValueKind::Point
+                | ValueKind::List),
             ) if !ctx.reads_response(p) => {
                 let message = ctx.not_a_boolean(p, kind);
                 ctx.type_mix(Some(p), &message);
-                Source::constant(0.0).into()
+                None
             }
-            _ => Source::reference(p).into(),
+            _ => Some(Source::reference(p).into()),
         }
     }
 
@@ -404,10 +407,18 @@ pub mod boolean_input {
             (ChildValue::Blank, None, None) => ctx.condition_attr_nodes("prefill"),
             _ => None,
         };
-        let value: Wire = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
+        let binding = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
             (ChildValue::Reference(p), _) if !element => bound(ctx, *p),
             (_, Some(p)) if element => bound(ctx, *p),
             (ChildValue::Blank, Some(p)) => bound(ctx, *p),
+            _ => None,
+        };
+        let own = !element && matches!(attrs.children.value, ChildValue::Reference(_));
+        let value: Wire = match (&attrs.children.value, binding) {
+            (_, Some(bound)) => bound,
+            // A value written in it that is no boolean is false, which a
+            // check changes nothing of (#3614).
+            _ if own => Source::constant(0.0).into(),
             // A prefill naming a value is followed until a value is
             // written to the input (ADR 0012, amended; #3649), not bound:
             // the prefill until then, else what was written, held as its

@@ -756,6 +756,8 @@ impl<'a> Planning<'a> {
                 "an <award> with both a <when> and content".into(),
             ));
         }
+        let plain = self.one_plain_input(t, e, &inputs);
+        let full = self.awards_giving_all(t, el, &forms, plain);
         let mut never = Vec::new();
         if several {
             for form in forms.iter().filter(|f| f.when.is_none()) {
@@ -802,7 +804,7 @@ impl<'a> Planning<'a> {
             }
         } else {
             never = self.warn_award_type_mix(t, e, el, scope, &inputs, &forms);
-            self.warn_list_with_one_value(t, e, el, scope, &inputs, &forms, &text_nodes);
+            self.warn_list_with_one_value((t, e, el), scope, &inputs, &forms, &text_nodes, &full);
         }
         // Content beside an input written elsewhere with `forAnswer` is
         // compared with an input of the answer's own, not that one,
@@ -1035,6 +1037,7 @@ impl<'a> Planning<'a> {
                 (never.contains(&form.e), several),
                 &mut responses,
                 (&awards, j, credited),
+                &full,
             )?);
         }
         // The inputs written in it its awards read none of, a response
@@ -2308,32 +2311,24 @@ impl<'a> Planning<'a> {
     /// A list of maths, the answer's content or an award's, compared with
     /// the answer's one `<mathInput>`, which takes one value and refuses a
     /// list entered (LISTS-1.7, ANSWERS-1.8): `doenet-w0221` at the content.
-    #[allow(clippy::too_many_arguments)]
+    /// With `matchPartial` it can earn a part: a warning, or an info where
+    /// another award, one of `full`, can give all; and of one item it works.
     fn warn_list_with_one_value(
         &mut self,
-        t: TemplateId,
-        e: ElemId,
-        el: NodeId,
+        (t, e, el): (TemplateId, ElemId, NodeId),
         scope: ElemId,
         inputs: &[ElemId],
         forms: &[crate::compile::read::AwardForm],
         text_nodes: &[NodeId],
+        full: &[ElemId],
     ) {
         let d = self.rd.dast;
-        let [input] = inputs else {
-            return;
-        };
-        let node = self.rd.owned_row(t, e, *input).written();
-        if node == NodeId::NONE
-            || d.str(node) != "mathInput"
-            || d.attr(node, "list")
-                .is_some_and(|_| self.rd.attr_on(node, "list"))
-        {
+        if !self.one_plain_input(t, e, inputs) {
             return;
         }
-        let mut at: Vec<(NodeId, Vec<NodeId>, bool)> = Vec::new();
+        let mut at: Vec<(Vec<NodeId>, Vec<NodeId>, bool)> = Vec::new();
         if !text_nodes.is_empty() {
-            at.push((el, text_nodes.to_vec(), true));
+            at.push((vec![el], text_nodes.to_vec(), false));
         }
         // A `<math>` child is one math, a list written in it an error at
         // it (`doenet-e0098`), no list (#3668).
@@ -2341,10 +2336,20 @@ impl<'a> Planning<'a> {
             .iter()
             .filter(|f| f.when.is_none() && f.content_el == f.el)
         {
-            at.push((form.el, form.nodes.clone(), false));
+            let mut els = form.attr_els();
+            els.push(el);
+            let beside = full.iter().any(|&other| other != form.e);
+            at.push((els, form.nodes.clone(), beside));
         }
-        for (n, nodes, own) in at {
+        for (els, nodes, beside) in at {
             if !self.content_is_list(t, scope, &nodes) || !self.list_of_maths(&nodes) {
+                continue;
+            }
+            let (n, own) = (els[0], els[0] == el);
+            let partial = (els.iter())
+                .find(|&&n| d.attr(n, "matchPartial").is_some())
+                .is_some_and(|&n| self.rd.attr_on(n, "matchPartial"));
+            if self.say_plain_input_against(t, scope, n, &nodes, partial, beside) {
                 continue;
             }
             let message = if own {
@@ -2355,6 +2360,19 @@ impl<'a> Planning<'a> {
             let args = Vec::from([("ownContent", own.to_string())]);
             self.ar.warn_with(n, "doenet-w0221", message, args);
         }
+    }
+
+    /// Whether the inputs of answer `e` are one `<mathInput>` that takes
+    /// one value.
+    fn one_plain_input(&self, t: TemplateId, e: ElemId, inputs: &[ElemId]) -> bool {
+        let d = self.rd.dast;
+        let &[input] = inputs else {
+            return false;
+        };
+        let node = self.rd.owned_row(t, e, input).written();
+        node != NodeId::NONE
+            && d.str(node) == "mathInput"
+            && !(d.attr(node, "list")).is_some_and(|_| self.rd.attr_on(node, "list"))
     }
 
     /// Whether list content `nodes` holds maths (or numbers): not a
@@ -2372,18 +2390,36 @@ impl<'a> Planning<'a> {
             })
     }
 
-    /// A `<list>` of texts in an award of a math answer (written in a group
-    /// or a select there) can never earn credit: `doenet-w0205` at the
-    /// list, as at one written alone (#3668).
-    fn warn_text_list(&mut self, list: NodeId) {
-        let message = "This `<list>` is compared with the answer's `<mathInput>`, which gives a `math`, so it can never earn credit. Write it as a `math`, or use an input of its type.";
-        let args = Vec::from([
-            ("isReference", "false".to_string()),
-            ("contentType", "list".to_string()),
-            ("input", "mathInput".to_string()),
-            ("inputType", "math".to_string()),
-        ]);
-        self.ar.warn_with(list, "doenet-w0205", message, args);
+    /// A collection `n` of texts or booleans (`kind`) in an award of a math
+    /// answer can never earn credit: `doenet-w0205` at it, as at one text
+    /// written alone or named (#3668, #3311).
+    fn warn_no_math(&mut self, n: NodeId, kind: &str) {
+        let d = self.rd.dast;
+        let ends = "compared with the answer's `<mathInput>`, which gives a `math`, so it can never earn credit.";
+        let (message, mut args) = if d.is_macro(n) {
+            let reference = format!("${}", d.macro_display(n));
+            (
+                format!(
+                    "`{reference}` gives a `{kind}`, which is {ends} Compare a `math`, or use an input that gives a `{kind}`."
+                ),
+                Vec::from([
+                    ("isReference", "true".to_string()),
+                    ("reference", reference),
+                    ("type", kind.to_string()),
+                ]),
+            )
+        } else {
+            let tag = d.str(n).to_string();
+            (
+                format!(
+                    "This `<{tag}>` is {ends} Write it as a `math`, or use an input of its type."
+                ),
+                Vec::from([("isReference", "false".to_string()), ("contentType", tag)]),
+            )
+        };
+        args.push(("input", "mathInput".to_string()));
+        args.push(("inputType", "math".to_string()));
+        self.ar.warn_with(n, "doenet-w0205", &message, args);
     }
 
     fn warn_award_type_mix(
@@ -2500,8 +2536,14 @@ impl<'a> Planning<'a> {
             let Some(kind) = self.rd.ref_value_kind(&self.ar, t, p) else {
                 continue;
             };
-            let Some(kind_word) = word(kind) else {
-                continue;
+            // A boolean is no text a text input gives; beside a math it is
+            // a type mix where the math is read.
+            let kind_word = match kind {
+                ValueKind::Boolean if input_word == "text" => "boolean",
+                kind => match word(kind) {
+                    Some(word) => word,
+                    None => continue,
+                },
             };
             if kind_word == input_word {
                 continue;
@@ -3522,7 +3564,52 @@ impl<'a> Planning<'a> {
                 return Ok(wiring.hidden(Source::reference(p)));
             }
         }
+        // A number that is itself a type mix (`<number>$b</number>`) is one
+        // error, at what is mixed (VALUES-1.4, #3311).
+        let mut written = nodes.iter().copied().filter(|&n| !self.rd.is_blank(n));
+        if let (Some(n), None) = (written.next(), written.next())
+            && let Some(m) = self.boolean_in_a_number(t, scope, n)
+        {
+            let message = crate::compile::read::boolean_as_number(&self.rd.dast.macro_display(m));
+            self.ar.type_mix(m, &message);
+            return Ok(wiring.hidden(Source::constant(0.0)));
+        }
         self.plan_condition_content(t, scope, nodes, compare, wiring)
+    }
+
+    /// Whether `nodes` are one reference to a boolean.
+    fn lone_boolean_ref(&mut self, t: TemplateId, scope: ElemId, nodes: &[NodeId]) -> bool {
+        let mut written = nodes.iter().copied().filter(|&n| !self.rd.is_blank(n));
+        let (Some(m), None) = (written.next(), written.next()) else {
+            return false;
+        };
+        self.rd.dast.is_macro(m)
+            && (self.rd.plan_ref(&mut self.ar, t, scope, m)).is_ok_and(|p| {
+                self.rd.ref_value_kind(&self.ar, t, p)
+                    == Some(crate::compile::read::ValueKind::Boolean)
+            })
+    }
+
+    /// The reference to a boolean that `<number>` or `<integer>` `n`
+    /// holds alone and doesn't count (`convertBoolean`).
+    fn boolean_in_a_number(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> Option<NodeId> {
+        let d = self.rd.dast;
+        if d.kind(n) != crate::dast::NodeKind::Element
+            || !matches!(d.str(n), "number" | "integer")
+            || self.rd.attr_on(n, "convertBoolean")
+        {
+            return None;
+        }
+        let mut held = (d.children(n).iter().copied()).filter(|&k| !self.rd.is_blank(k));
+        let (Some(m), None) = (held.next(), held.next()) else {
+            return None;
+        };
+        if !d.is_macro(m) {
+            return None;
+        }
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m).ok()?;
+        (self.rd.ref_value_kind(&self.ar, t, p) == Some(crate::compile::read::ValueKind::Boolean))
+            .then_some(m)
     }
 
     /// A boolean answer (ADR 0077): a `<booleanInput>` child's value is
@@ -3909,6 +3996,7 @@ impl<'a> Planning<'a> {
         (never, several): (bool, bool),
         responses: &mut Vec<((u32, ElemId), ElemId)>,
         (awards, j, credited): (&[ElemId], usize, u8),
+        full: &[ElemId],
     ) -> Result<Vec<ReadInput>> {
         let mut wiring = ElemWiring::of(Role::Award.ty());
         let mut reads: Vec<ReadInput> = Vec::new();
@@ -3921,7 +4009,8 @@ impl<'a> Planning<'a> {
         els.push(answer_el);
         let compare = self.compare_attrs(&els)?;
         let scope = self.rd.own_row(t, form.e).name_scope;
-        let compare = self.with_operands(t, scope, compare, &mut wiring)?;
+        let mut compare = self.with_operands(t, scope, compare, &mut wiring)?;
+        compare.beside_full = full.iter().any(|&other| other != form.e);
         let holds = match form.when {
             Some((w, w_el)) => {
                 self.rd.refuse_when_elements(t, w_el)?;
@@ -4066,6 +4155,11 @@ impl<'a> Planning<'a> {
             {
                 wiring.hidden(Source::constant(0.0))
             }
+            // So too a reference to a boolean, which is one error, at the
+            // award, and no type mix besides (#3311).
+            None if several && never && self.lone_boolean_ref(t, form.e, &form.nodes) => {
+                wiring.hidden(Source::constant(0.0))
+            }
             // Beside several inputs, content that can earn credit is one
             // reference to what holds a `<when>` (an iteration of a repeat
             // of whens): the condition it holds (answer.when-condition,
@@ -4080,11 +4174,11 @@ impl<'a> Planning<'a> {
                 Some(
                     crate::compile::read::ValueKind::Math | crate::compile::read::ValueKind::Number
                 )
-            ) && let Some(lists) =
+            ) && let Some((kind, at)) =
                 self.written_non_math_collection(t, form.e, &form.nodes) =>
             {
-                for list in lists {
-                    self.warn_text_list(list);
+                for n in at {
+                    self.warn_no_math(n, kind);
                 }
                 wiring.hidden(Source::constant(0.0))
             }
@@ -4553,6 +4647,51 @@ impl<'a> Planning<'a> {
             }
         }
         Ok(())
+    }
+
+    /// The awards `forms` of the answer at `el` that can give full credit:
+    /// one whose `credit` isn't written, is 1 or more or can change, and
+    /// which no comparison of one value with a list limits to a part or to
+    /// none (LISTS-1.7), its content's with a `plain` input among them.
+    /// Asked, and so worked out, only of several with `matchPartial`.
+    fn awards_giving_all(
+        &mut self,
+        t: TemplateId,
+        el: NodeId,
+        forms: &[AwardForm],
+        plain: bool,
+    ) -> Vec<ElemId> {
+        let d = self.rd.dast;
+        let partial = |f: &AwardForm| {
+            (f.when.iter().map(|&(_, w)| w))
+                .chain(f.attr_els())
+                .chain([el])
+                .any(|n| d.attr(n, "matchPartial").is_some())
+        };
+        if forms.len() < 2 || !forms.iter().any(partial) {
+            return Vec::new();
+        }
+        let mut all = Vec::new();
+        for form in forms {
+            let credit = (form.attr_els().iter()).find_map(|&n| d.attr(n, "credit"));
+            let part = credit
+                .and_then(|c| self.rd.attr_text(c))
+                .and_then(|s| (s.trim().parse().ok()).or_else(|| constant_number(s.trim())))
+                .is_some_and(|v: f64| v < 1.0);
+            let scope = self.rd.own_row(t, form.e).name_scope;
+            let holds = match form.when {
+                Some((_, when)) => self.condition_can_hold(t, scope, d.children(when)),
+                None => {
+                    !plain
+                        || !self.content_is_list(t, scope, &form.nodes)
+                        || self.content_can_hold(t, scope, &form.nodes)
+                }
+            };
+            if !part && holds {
+                all.push(form.e);
+            }
+        }
+        all
     }
 
     /// An award's `credit`: what the attribute says (1 without one), which
@@ -5354,16 +5493,15 @@ impl<'a> Planning<'a> {
     /// texts or booleans, by what is written: a collect of `<text>`s, a
     /// sequence of letters, a select, repeat or group of texts or
     /// booleans, or a reference to one (#3668). Compared with a math input
-    /// it can never earn credit. As a collection it is no warning (a
-    /// `<text>` alone is, ANSWERS-1.3), but a `<list>` of texts written in
-    /// it, in a group or a select written there, is, at the list: returned
-    /// with it, to warn.
+    /// it can never earn credit (ANSWERS-1.3): the type of its items, and
+    /// what is in error, each `<list>` written in it, in a group or a
+    /// select written there, else the collection written, else it itself.
     fn written_non_math_collection(
         &mut self,
         t: TemplateId,
         scope: ElemId,
         nodes: &[NodeId],
-    ) -> Option<Vec<NodeId>> {
+    ) -> Option<(&'static str, Vec<NodeId>)> {
         let d = self.rd.dast;
         let content: Vec<NodeId> = nodes
             .iter()
@@ -5377,11 +5515,19 @@ impl<'a> Planning<'a> {
         if d.kind(n) == crate::dast::NodeKind::Element && matches!(d.str(n), "text" | "boolean") {
             return None;
         }
-        if !matches!(
-            self.written_item_kind(t, scope, n, 0),
-            Some(crate::compile::read::ValueKind::Text | crate::compile::read::ValueKind::Boolean)
-        ) {
-            return None;
+        let kind = match self.written_item_kind(t, scope, n, 0)? {
+            crate::compile::read::ValueKind::Text => "text",
+            crate::compile::read::ValueKind::Boolean => "boolean",
+            _ => return None,
+        };
+        // What a group holding one collection alone is.
+        let mut alone = n;
+        while d.kind(alone) == crate::dast::NodeKind::Element
+            && d.str(alone) == "group"
+            && let mut held = (d.children(alone).iter().copied()).filter(|&k| !self.rd.is_blank(k))
+            && let (Some(one), None) = (held.next(), held.next())
+        {
+            alone = one;
         }
         let mut lists = Vec::new();
         let mut stack = vec![n];
@@ -5396,7 +5542,27 @@ impl<'a> Planning<'a> {
             }
         }
         lists.order();
-        Some(lists)
+        // Said at the collection, not of a group of groups, nor of a group
+        // that holds a reference to one, named (ANSWERS-1.8): the award
+        // earns nothing there, silently.
+        let depth = std::iter::successors(Some(n), |&k| {
+            let is_group = d.kind(k) == crate::dast::NodeKind::Element && d.str(k) == "group";
+            is_group.then(|| (d.children(k).iter().copied()).find(|&k| !self.rd.is_blank(k)))?
+        })
+        .count();
+        let named_group_of_a_reference = d.is_macro(n)
+            && self.named_whole(t, scope, n).is_some_and(|(rt, re)| {
+                let node = self.rd.own_row(rt, re).written();
+                node != NodeId::NONE
+                    && d.str(node) == "group"
+                    && (d.children(node).iter())
+                        .filter(|&&k| !self.rd.is_blank(k))
+                        .all(|&k| d.is_macro(k))
+            });
+        if lists.is_empty() && depth <= 2 && !named_group_of_a_reference {
+            lists.push(alone);
+        }
+        Some((kind, lists))
     }
 
     /// Whether `nodes` are one `<collect>` with no `componentType`, which is
@@ -5421,7 +5587,10 @@ impl<'a> Planning<'a> {
         scope: ElemId,
         m: NodeId,
     ) -> Option<(TemplateId, ElemId)> {
-        let p = self.rd.plan_ref(&mut self.ar, t, scope, m).ok()?;
+        let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, m) else {
+            // A select of several picks, which no one reference reads.
+            return self.rd.select_named(t, scope, m);
+        };
         let r = &self.ar.refs[p.index()];
         if r.prop.is_some() || !r.entries.is_empty() {
             return None;
@@ -5483,25 +5652,39 @@ impl<'a> Planning<'a> {
             "text" => Some(K::Text),
             "boolean" => Some(K::Boolean),
             "math" | "number" | "integer" => Some(K::Math),
-            "list" => named("type").map_or(Some(K::Math), |s| kind_named(&s)),
+            "list" => match named("type") {
+                Some(s) => kind_named(&s),
+                // Untyped, it is of what its items are.
+                None => (self.items_kind(t, scope, n, depth)).or(Some(K::Math)),
+            },
             "collect" => named("componentType").and_then(|s| kind_named(&s)),
             "sequence" => named("type").map_or(Some(K::Math), |s| kind_named(&s)),
-            "select" | "group" | "repeat" | "option" => {
-                let mut kind = None;
-                for k in d.children(n).to_vec() {
-                    if self.rd.is_blank(k) {
-                        continue;
-                    }
-                    let kk = self.written_item_kind(t, scope, k, depth + 1)?;
-                    if kind.is_some_and(|x| x != kk) {
-                        return None;
-                    }
-                    kind = Some(kk);
-                }
-                kind
-            }
+            "select" | "group" | "repeat" | "option" => self.items_kind(t, scope, n, depth),
             _ => None,
         }
+    }
+
+    /// The one [kind](Self::written_item_kind) every item written in
+    /// element `n` is of.
+    fn items_kind(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+        depth: u32,
+    ) -> Option<crate::compile::read::ValueKind> {
+        let mut kind = None;
+        for k in self.rd.dast.children(n).to_vec() {
+            if self.rd.is_blank(k) {
+                continue;
+            }
+            let kk = self.written_item_kind(t, scope, k, depth + 1)?;
+            if kind.is_some_and(|x| x != kk) {
+                return None;
+            }
+            kind = Some(kk);
+        }
+        kind
     }
 
     /// Whether element `n`, written as an answer's or an award's content,
@@ -5602,6 +5785,16 @@ impl<'a> Planning<'a> {
                         "math" | "number" | "integer"
                     )
                 }),
+            // One of texts or booleans written in it is of those.
+            "list"
+                if d.attr_peek(n, "type").is_none()
+                    && (d.children(n).iter()).any(|&k| {
+                        d.kind(k) == crate::dast::NodeKind::Element
+                            && matches!(d.str(k), "text" | "boolean")
+                    }) =>
+            {
+                false
+            }
             // A `<list>` with no type is one of maths (LISTS-1.8).
             "list" => d.attr_peek(n, "type").is_none_or(|a| {
                 self.rd.attr_text(a).is_some_and(|ty| {

@@ -409,7 +409,8 @@ fn compile_once(
 /// What can never work, whatever the values, is an error at load
 /// (VALUES-1.4, DIAGNOSTICS-2.1, #3311): a type mismatch (`w0203`,
 /// `w0204`), award content of another type than its input or compared
-/// with several or none (`w0205`, `w0206`, `w0221`, ANSWERS-1.3). The
+/// with several or none (`w0205`, `w0206`, `w0221`, and `w0207` where the
+/// answer adds no input, ANSWERS-1.3). The
 /// value it leaves is as before: a blank, a `false`, an attribute read as
 /// not written.
 fn never_working_is_an_error(list: &mut [Diagnostic]) {
@@ -421,7 +422,12 @@ fn never_working_is_an_error(list: &mut [Diagnostic]) {
         "doenet-w0221",
     ];
     for d in list.iter_mut() {
-        if d.kind == Kind::Warning && NEVER.contains(&d.code) {
+        let with_none = || {
+            d.code == "doenet-w0207"
+                && (d.args.iter())
+                    .any(|(k, v)| *k == "inputAdded" && v.to_string().contains("false"))
+        };
+        if d.kind == Kind::Warning && (NEVER.contains(&d.code) || with_none()) {
             d.kind = Kind::Error;
         }
     }

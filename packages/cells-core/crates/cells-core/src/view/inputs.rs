@@ -1229,6 +1229,21 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
                         latex if latex == BLANK => latex,
                         latex => format!("\\({latex}\\)"),
                     }
+                } else if is_tag(doc, k, "line") {
+                    // Its equation, as a math is (REFERENCES-2.2, #5187).
+                    match r.value_latex(k) {
+                        latex if latex == BLANK => latex,
+                        latex => crate::program::text_ops::delimited_latex(&latex),
+                    }
+                } else if crate::components::values::boolean::valueless_in_math(
+                    doc.component_type(k),
+                ) && doc
+                    .component_type(k)
+                    .typing()
+                    .is_some_and(|t| t.kind == crate::components::types::TypeKind::Object)
+                {
+                    // An object with no value to show is the blank.
+                    BLANK.into()
                 } else if is_tag(doc, k, "mathValue")
                     && let Some(cell) = prop_cell(doc, k, "value")
                     && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)

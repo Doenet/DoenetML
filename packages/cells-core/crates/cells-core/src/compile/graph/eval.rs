@@ -1711,6 +1711,25 @@ fn of_letters_or_maths(c: CompiledRef<'_>, node: NodeId) -> bool {
             .any(|ty| attr_text(c, node, "type").trim().eq_ignore_ascii_case(ty))
 }
 
+/// Whether a reference in parameter `attr` of `node` names a selection by
+/// its name.
+fn reads_a_pick(c: CompiledRef<'_>, node: NodeId, attr: &str) -> bool {
+    use crate::dast::NodeKind;
+    let d = c.dast;
+    let Some(a) = d.attr_peek(node, attr) else {
+        return false;
+    };
+    let named: Vec<&str> = (d.attr_children(a).iter())
+        .filter(|&&m| d.kind(m) == NodeKind::Macro)
+        .filter_map(|&m| d.macro_path(m).first())
+        .map(|&name| d.strings.get(name).trim())
+        .collect();
+    NodeId::below(d.len())
+        .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n).starts_with("select"))
+        .filter_map(|n| d.attr_peek(n, "name"))
+        .any(|a| named.contains(&d.content_written(d.attr_children(a)).trim()))
+}
+
 /// Whether parameter text `text` holds no reference and is no number,
 /// nor constant math.
 fn not_a_number(text: &str) -> bool {
@@ -2308,18 +2327,19 @@ fn check_sequence(
             // no number for one written that isn't: the error is there
             // (DIAGNOSTICS-2.8, #5401).
             let writes = |n: &str| !node.is_none() && c.dast.attr_peek(node, n).is_some();
-            // Or it is in a form the load can't analyse, which is quoted.
             let blamed = |to_blame: &dyn Fn(&str) -> bool| {
                 (["from", "step", "to", "length"].into_iter())
                     .find(|&n| writes(n) && !writes(name) && to_blame(n))
             };
-            let name = match blamed(&|n| not_a_number(&attr_text(c, node, n)))
+            // Or for one written in a form the load can't analyse, which is
+            // named; one that reads another selection's pick is no fault of
+            // its form (CHOICES-2.5).
+            let name = blamed(&|n| not_a_number(&attr_text(c, node, n)))
                 .filter(|_| !of_letters_or_maths(c, node))
-                .or_else(|| blamed(&|n| attr_text(c, node, n).contains('$')))
-            {
-                Some(written) => written,
-                None => name,
-            };
+                .or_else(|| {
+                    blamed(&|n| attr_text(c, node, n).contains('$') && !reads_a_pick(c, node, n))
+                })
+                .unwrap_or(name);
             return Err(unbounded(k, c, tag, node, name, ports[1 + i]));
         }
     }

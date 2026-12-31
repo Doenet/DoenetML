@@ -11686,20 +11686,6 @@ expectedFailures:
             - 'unexpected warning doenet-i0053 at "<list type=\"point\">$l <interval>(7,8)</interval></list>"'
             - 'unexpected warning doenet-i0053 at "<list type=\"point\" copy=\"$l\">$rInterval</list>"'
             - 'unexpected warning doenet-i0053 at "<list type=\"point\">$l $rInterval</list>"'
-    cells:
-        ref: "#3311, #4971"
-        reason: "an interval has no diagnostic there"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'no error at "<interval>(7,8)</interval>"'
-            - 'no error at "$rInterval"'
-            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\" copy=\"$l\"><interval>(7,8)</interval></list>"'
-            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\">$l <interval>(7,8)</interval></list>"'
-            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\" copy=\"$l\">$rInterval</list>"'
-            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\">$l $rInterval</list>"'
 ```
 
 ```yaml case
@@ -11840,20 +11826,6 @@ expectedFailures:
             - 'unexpected warning doenet-i0053 at "<list type=\"vector\">$l <interval>(7,8)</interval></list>"'
             - 'unexpected warning doenet-i0053 at "<list type=\"vector\" copy=\"$l\">$rInterval</list>"'
             - 'unexpected warning doenet-i0053 at "<list type=\"vector\">$l $rInterval</list>"'
-    cells:
-        ref: "#3311, #4971"
-        reason: "an interval has no diagnostic there"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: cr shows'
-            - 'after the load: wr shows'
-            - 'no error at "<interval>(7,8)</interval>"'
-            - 'no error at "$rInterval"'
-            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\" copy=\"$l\"><interval>(7,8)</interval></list>"'
-            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\">$l <interval>(7,8)</interval></list>"'
-            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\" copy=\"$l\">$rInterval</list>"'
-            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\">$l $rInterval</list>"'
 ```
 
 ```yaml case
