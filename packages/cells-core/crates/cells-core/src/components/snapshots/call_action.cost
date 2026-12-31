@@ -6,3 +6,5 @@ addChildren adds its children to the target, and deleteChildren takes them back:
 resample on a sampler draws again: cells 16 · essential 1 · constant 12 · instrs 2 · components 6
 with no target it does nothing: cells 8 · essential 0 · constant 8 · instrs 0 · components 4
 its label is its name with labelIsName: cells 14 · essential 1 · constant 12 · instrs 1 · components 7
+deleteChildren on an extend removes only the extend's additions: cells 23 · essential 4 · constant 12 · instrs 7 · components 25
+cells added to an extend of a spreadsheet are its own: cells 95 · essential 14 · constant 68 · instrs 13 · components 34

@@ -267,9 +267,28 @@ fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         } else {
             number.floor().max(0.0)
         };
+        // What an extend shows of its source's additions shares the
+        // source's cells: those are the source's to delete, never the
+        // extend's (#5335).
+        let mut sources = Vec::new();
+        let mut at = view.referent_of(target);
+        while let Some(src) = at {
+            if sources.contains(&src) {
+                break;
+            }
+            sources.push(src);
+            at = view.referent_of(src);
+        }
+        let inherited: Vec<crate::CellIdx> = sources
+            .iter()
+            .flat_map(|&src| view.children_of(src).collect::<Vec<_>>())
+            .filter(|&k| view.type_of(k) == ComponentType::AddedChildren)
+            .map(|k| view.cell_of(k, 0))
+            .collect();
         let added: Vec<crate::CompIdx> = view
             .children_of(target)
             .filter(|&k| view.type_of(k) == ComponentType::AddedChildren)
+            .filter(|&k| !inherited.contains(&view.cell_of(k, 0)))
             .collect();
         let mut out = Vec::new();
         for k in added.into_iter().rev() {

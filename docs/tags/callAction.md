@@ -488,14 +488,6 @@ expectedFailures:
             - "after step 3 (click): renders s2: rows[1][3]"
             - "after step 3 (click): renders s3: rows[1][2]"
             - "after step 3 (click): renders s3: rows[1][3]"
-    cells:
-        ref: "#5319"
-        reason: "nothing is added"
-        fails:
-            - "after step 1 (click): renders s2: rows[1][2]"
-            - "after step 1 (click): renders s3: rows[1][2]"
-            - "after step 2 (click): renders s2: rows[1][2]"
-            - "after step 2 (click): renders s3: rows[1][2]"
 ```
 
 ```yaml case
@@ -585,17 +577,6 @@ steps:
     - { do: click, name: del2, expect: { showsOf: [{ name: t, shows: "a b" }, { name: t2, shows: "a b" }] } }
     - { do: click, name: add2, expect: { showsOf: [{ name: t, shows: "a b" }, { name: t2, shows: "a b c" }] } }
     - { do: click, name: del2, expect: { showsOf: [{ name: t, shows: "a b" }, { name: t2, shows: "a b" }] } }
-expectedFailures:
-    cells:
-        ref: "#5335"
-        reason: "what was added to the source is removed"
-        fails:
-            - "after step 2 (click): t shows"
-            - "after step 2 (click): t2 shows"
-            - "after step 3 (click): t shows"
-            - "after step 3 (click): t2 shows"
-            - "after step 4 (click): t shows"
-            - "after step 4 (click): t2 shows"
 ```
 
 ```yaml case

@@ -732,6 +732,18 @@ impl<'a> Planning<'a> {
             {
                 literal_value(text.trim()).expect("a literal")
             }
+            // A number written as arithmetic on constants (`-4pi`, `2+3`)
+            // depends on nothing: it is its own value, which a change sets
+            // as it sets one written as a number (#4157).
+            ChildValue::Text { text, .. }
+                if shows_number
+                    && !read.latex
+                    && !read.scientific
+                    && let Some(x) = super::display::constant_math(text)
+                    && x.is_finite() =>
+            {
+                Source::given(x)
+            }
             // Not a single literal or reference: math text.
             _ => {
                 let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);

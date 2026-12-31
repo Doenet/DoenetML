@@ -596,6 +596,36 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx.entry_kind(&ListEntry::Ref(*p)),
         _ => None,
     };
+    // The coordinates as a list (`$P.xs`) take a list (ACTIONS-1.4,
+    // #5419): its numbers apart by spaces (`3 4`) or commas (`3, 4`). One
+    // tuple is one entry, no list of them: an error at load.
+    let mut xs_list = None;
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_list_parts(*p)
+        && let Some(text) = attrs
+            .newValue
+            .as_ref()
+            .and_then(|v| ctx.literal_text(&v.nodes))
+    {
+        if crate::compile::tuple_dims(&text).is_some() {
+            return Err(cannot_act(
+                "newValueTuple",
+                &format!(
+                    "its newValue `{}` is one tuple, and its target `{}` is a list of coordinates. Write the coordinates apart, as `5 6` or `5, 6`.",
+                    text.trim(),
+                    ctx.ref_written(*p)
+                ),
+                vec![("value", text.trim().to_string())],
+            ));
+        }
+        let pieces = crate::sym::chemistry::sugar_pieces(&text);
+        if pieces.len() > 1 && !text.contains(',') {
+            let mut engine = crate::sym::Engine::new();
+            if let Ok(tree) = engine.parse_given(&format!("({})", pieces.join(", "))) {
+                xs_list = Some(Wire::from(Source::Leaf(Leaf::given_math(Some(tree)))));
+            }
+        }
+    }
     let target_expr = match &attrs.target {
         Some(source) if kind == Some(ValueKind::Point) => ctx
             .operand_expr(source)
@@ -973,7 +1003,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let text = wiring.hidden(Source::reference(p));
             Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text])
         }
-        None => new_value,
+        None => xs_list.unwrap_or(new_value),
     };
     let target_expr = target_expr.unwrap_or_else(Wire::absent);
     wiring.set_planned(Planned {

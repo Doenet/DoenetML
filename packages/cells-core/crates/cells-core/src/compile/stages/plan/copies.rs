@@ -2461,8 +2461,15 @@ impl<'a> Planning<'a> {
                     && d.str(n).starts_with('_')
                     && d.children(n).iter().all(|&k| self.rd.is_not_content(k))
         };
+        // One that owns inner elements (a spreadsheet's grid) and that an
+        // adder targets has a grid of its own for what is added to it
+        // (`add_inner_inputs_of`, #5319).
+        let added = crate::components::ComponentType::added_children();
         let has_children = (written && !d.children(el).iter().all(|&n| no_content(n)))
-            || self.rd.module_attr(&self.ar, t, e).is_some();
+            || self.rd.module_attr(&self.ar, t, e).is_some()
+            || (!self.rd.own_row(t, e).component_type.inner().is_empty()
+                && (self.rd.elem_children(t, e).into_iter())
+                    .any(|x| self.rd.own_row(t, x).component_type == added));
         // A copy is planned from its record always, and shares nothing
         // (ADR 0056).
         let copy = self.rd.own_row(t, e).copy;
