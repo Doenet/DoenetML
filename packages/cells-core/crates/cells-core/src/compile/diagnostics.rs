@@ -1029,6 +1029,19 @@ impl Error {
                 ("copied", "no".to_string()),
                 ("reason", "other".to_string()),
             ]),
+            Error::PastedInputNotShown {
+                input,
+                tag,
+                copy_tag,
+                attribute,
+            } => Vec::from([
+                ("input", input.clone()),
+                ("tag", tag.clone()),
+                ("copied", "yes".to_string()),
+                ("copyTag", copy_tag.clone()),
+                ("copyAttribute", (*attribute).to_string()),
+                ("reason", pasted_reason(tag).to_string()),
+            ]),
             Error::UnsupportedTag(tag) => Vec::from([
                 ("componentType", tag.clone()),
                 ("hasSuggestion", "false".to_string()),
@@ -1381,7 +1394,7 @@ impl Error {
             MathCommas(_) => "doenet-e0098",
             ListOfLists | CaseOfSeveral | IterationOfSeveral | RepeatOfLists(_)
             | CollectOfLists(..) | SelectOfLists(_) => "cells-list-of-lists",
-            InputNotShown { .. } => "doenet-e0100",
+            InputNotShown { .. } | PastedInputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
             ActionNeverActs { .. } | ActionCannotAct { .. } => "cells-action-never-acts",
@@ -1521,6 +1534,15 @@ pub(crate) fn list_mix_args(
         ("suggestType", "other".to_string()),
         ("wrap", "other".to_string()),
     ]
+}
+
+/// Why a tag shows no input (`$reason` of `input-written-where-not-shown`).
+fn pasted_reason(tag: &str) -> &'static str {
+    match tag {
+        "label" | "title" | "shortDescription" => "names",
+        "ref" => "link",
+        _ => "notShown",
+    }
 }
 
 #[cfg(test)]

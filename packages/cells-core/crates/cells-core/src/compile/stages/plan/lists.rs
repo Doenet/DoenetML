@@ -2393,7 +2393,14 @@ impl<'a> Planning<'a> {
                 // error, at the input as written, and a blank for each
                 // iteration, or one where only the run knows how many.
                 ListPiece::Element(p) if let Some(input) = self.repeated_input(t, p) => {
-                    self.input_as_item(t, e, input);
+                    // A copy of one has its error at the copy (#5340).
+                    let plan = &self.ar.refs[p.index()];
+                    let at = self.rd.template_up(t, plan.hops);
+                    let copy = matches!(plan.steps.last(), Some(&Step::Elem(x))
+                        if self.tables[at.index()].is_box(x));
+                    if !copy {
+                        self.input_as_item(t, e, input);
+                    }
                     let n = self
                         .written_items(t, p, &mut Vec::new(), false)
                         .unwrap_or(1);

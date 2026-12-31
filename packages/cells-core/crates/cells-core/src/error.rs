@@ -841,6 +841,21 @@ pub enum Error {
         /// The tag it is written in.
         tag: String,
     },
+    /// A `copy` read as a value whose source holds an input (`doenet-e0100`,
+    /// REFERENCES-1.11, COPIES-1.1): the input is a new one written there.
+    #[error(
+        "This `<{copy_tag} {attribute}>` pastes its source's `<{input}>` here as a new input, which is shown where it is written, but the `<{tag}>` it is in doesn't show its children. To use the input's value there, put a reference to the input, such as `$x` for a `<{input} name=\"x\"/>`, in place of the copy."
+    )]
+    PastedInputNotShown {
+        /// The input's tag.
+        input: String,
+        /// The tag that reads the copy.
+        tag: String,
+        /// The copy's tag.
+        copy_tag: String,
+        /// `copy` or `copyWithState`, as written.
+        attribute: &'static str,
+    },
     /// A comma outside brackets in a type's one math value, its content or
     /// an attribute (`doenet-e0098`, LISTS-1.7): the message says what to write
     /// instead (`one_value::comma_message`).

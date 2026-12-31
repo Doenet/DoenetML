@@ -1838,24 +1838,6 @@ expect:
         - { level: error, marks: '<group copy="$sel"/>', quotes: ["`<mathInput>`", "`<text>`"] }
         - { level: error, marks: '<group copy="$gs"/>', quotes: ["`<slider>`", "`<number>`"] }
         - { level: error, marks: '<group copy="$adds"/>', quotes: ["`<mathInput>`", "`<text>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "no error, or another one"
-        fails:
-            - 'after the load: no error at "<group copy=\"$g\"/>"'
-            - 'after the load: no error at "<group name=\"q\" copy=\"$g\"/>"'
-            - 'after the load: no error at "<group name=\"u\" copy=\"$g\"/>"'
-            - 'after the load: no error at "<group copyWithState=\"$g\"/>"'
-            - 'after the load: no error at "<p copy=\"$pp\"/>"'
-            - 'after the load: no error at "<group copy=\"$h\"/>"'
-            - 'after the load: no error at "<repeat copy=\"$r\"/>"'
-            - 'after the load: no error at "<group copy=\"$cc\"/>"'
-            - 'after the load: no error at "<group copy=\"$sel\"/>"'
-            - 'after the load: no error at "<group copy=\"$gs\"/>"'
-            - 'after the load: no error at "<group copy=\"$adds\"/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"$v\"/>"'
-            - 'after the load: unexpected error doenet-w0203 at "<p copy=\"$pp\"/>"'
 ```
 
 ```yaml case

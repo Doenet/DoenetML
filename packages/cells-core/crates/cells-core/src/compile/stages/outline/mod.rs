@@ -14,6 +14,7 @@ mod inner;
 mod lists;
 mod over_iterations;
 mod over_values;
+mod pasted_inputs;
 pub(in crate::compile) use over_values::is_whole;
 mod repeat_copies;
 mod repeat_items;
@@ -416,6 +417,7 @@ impl<'a> Outlining<'a> {
         self.mark_superseded();
         // Before a bare `$s` is made what the sequence it names is.
         self.type_copies_of_sequences();
+        self.refuse_pasted_inputs();
         // A list copying a repeat holds a copy of it (#3015).
         self.list_copies_of_repeats();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
