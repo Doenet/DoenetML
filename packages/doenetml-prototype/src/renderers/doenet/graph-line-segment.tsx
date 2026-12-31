@@ -10,9 +10,10 @@ import {
     setFixed,
     setVisible,
     useGraphObjects,
-    xy,
     sendClicked,
+    sendFocused,
 } from "./jsxgraph/use-graph-objects";
+import { onDrag } from "./jsxgraph/drag-object";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
@@ -69,17 +70,23 @@ export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
             }) => {
                 send("moveLineSegment", args);
             };
-            segment.on("drag", () =>
-                move({ point1coords: xy(point1), point2coords: xy(point2) }),
+            onDrag(segment, [point1, point2], resync, ([p1, p2]) =>
+                move({ point1coords: p1, point2coords: p2 }),
             );
-            point1.on("drag", () => move({ point1coords: xy(point1) }));
-            point2.on("drag", () => move({ point2coords: xy(point2) }));
-            sendClicked(segment, send, "lineSegmentClicked");
-            const objects = [segment, point1, point2];
-            for (const o of objects) {
-                o.on("up", resync);
-            }
-            return { objects, segment, point1, point2 };
+            onDrag(point1, [point1], resync, ([p]) =>
+                move({ point1coords: p }),
+            );
+            onDrag(point2, [point2], resync, ([p]) =>
+                move({ point2coords: p }),
+            );
+            sendClicked([segment, point1, point2], send, "lineSegmentClicked");
+            sendFocused([segment, point1, point2], send, "lineSegmentFocused");
+            return {
+                objects: [segment, point1, point2],
+                segment,
+                point1,
+                point2,
+            };
         },
         update: (
             { segment, point1, point2 },

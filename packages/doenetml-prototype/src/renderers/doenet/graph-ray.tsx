@@ -9,9 +9,10 @@ import {
     setCoords,
     setVisible,
     useGraphObjects,
-    xy,
     sendClicked,
+    sendFocused,
 } from "./jsxgraph/use-graph-objects";
+import { onDrag } from "./jsxgraph/drag-object";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
@@ -45,14 +46,11 @@ export const RayInGraph: BasicComponent<RayData> = ({ node, htmlId }) => {
                 ],
                 { ...look.line(), straightFirst: false, straightLast: true },
             );
-            ray.on("drag", () => {
-                send("moveRay", {
-                    endpointcoords: xy(ray.point1),
-                    throughcoords: xy(ray.point2),
-                });
+            onDrag(ray, [ray.point1, ray.point2], resync, ([p1, p2]) => {
+                send("moveRay", { endpointcoords: p1, throughcoords: p2 });
             });
-            ray.on("up", resync);
-            sendClicked(ray, send, "rayClicked");
+            sendClicked([ray], send, "rayClicked");
+            sendFocused([ray], send, "rayFocused");
             return { objects: [ray], ray };
         },
         update: (

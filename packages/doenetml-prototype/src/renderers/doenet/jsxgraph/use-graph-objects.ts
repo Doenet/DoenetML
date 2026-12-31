@@ -14,6 +14,8 @@ import {
     type StyleProps,
     type StyleTargets,
 } from "./style";
+import { isBoardPressed, pressMoved } from "./drag";
+import { showCoordsOfDragged } from "./drag-object";
 import { recordBoardObjectsSource } from "../../../source-navigation";
 import { useAppSelector } from "../../../state/hooks";
 import { darkModeSelector } from "../../../state/redux-slices/global";
@@ -81,7 +83,8 @@ export type GraphObjects = {
  *
  * `create` is handed `resync`, which draws the latest props again: after a
  * drag the core may have refused or snapped the move while JSXGraph already
- * moved the object, so on `up` it is put back where the props say.
+ * moved the object, so on `up` it is put back where the props say. During
+ * the drag `onDrag` does the same at every move (#5902).
  *
  * `label` names the object that carries the element's label, how it is
  * placed and the element's color when it sends no style: after each update
@@ -187,6 +190,7 @@ export function useGraphObjects<T extends GraphObjects, P>(
     if (board && made.current && isReady) {
         holdRedraws(board);
         updateWithLabel(made.current, props);
+        showCoordsOfDragged(board, made.current.objects);
     }
 }
 
@@ -269,37 +273,66 @@ export function setVisible(o: JSG.GeometryElement, visible: boolean) {
     }
 }
 
-/** Call `handler` when `o` is clicked: pressed and let go without being
- * dragged in between, or, focused, given Enter, as `DoenetViewer` takes
- * Enter on a graph object for its click (#2927). The board hands an
- * object its keys (`forwardKeys`). */
-export function onClick(o: JSG.GeometryElement, handler: () => void) {
+/** Call `handler` when `o` is clicked: pressed and let go with the pointer
+ * hardly moved, whatever it was moving (an endpoint dragged is no click of
+ * its segment), or, focused, given Enter, as `DoenetViewer` takes Enter on
+ * a graph object for its click (#2927). The board hands an object its keys
+ * (`forwardKeys`). */
+export function onClick(o: JSG.GeometryElement, handler: (e: unknown) => void) {
     o.on("keydown", (e: Event) => {
         if ((e as KeyboardEvent).key === "Enter") {
-            handler();
+            handler(e);
         }
     });
-    let dragged = false;
-    o.on("down", () => {
-        dragged = false;
-    });
-    o.on("drag", () => {
-        dragged = true;
-    });
-    o.on("up", () => {
-        if (!dragged) {
-            handler();
+    o.on("up", (e: unknown) => {
+        if (!pressMoved()) {
+            handler(e);
         }
     });
 }
 
-/** Send the core `actionName` (`pointClicked`, `lineClicked`, …) when `o`
- * is clicked (#3346): what waits on a click of the object
- * (`triggerWhenObjectsClicked`) acts. */
+/** `send` once for one event, which JSXGraph hands to every object under
+ * the pointer: a segment and its endpoint are one element. */
+function oncePerEvent(send: () => unknown) {
+    let last: unknown;
+    return (e: unknown) => {
+        if (e !== undefined && e === last) return;
+        last = e;
+        send();
+    };
+}
+
+/** Send the core `actionName` (`pointClicked`, `lineClicked`, …) when one
+ * of `objects`, an element's own, is clicked (#3346): what waits on a click
+ * of the element (`triggerWhenObjectsClicked`) acts. */
 export function sendClicked(
-    o: JSG.GeometryElement,
+    objects: JSG.GeometryElement[],
     send: (actionName: string) => unknown,
     actionName: string,
 ) {
-    onClick(o, () => send(actionName));
+    const once = oncePerEvent(() => send(actionName));
+    for (const o of objects) {
+        onClick(o, once);
+    }
+}
+
+/** Send the core `actionName` (`pointFocused`, …) when one of `objects`,
+ * an element's own, is pressed, or focused by a key (JSXGraph's `hit`), as
+ * `DoenetViewer` does (#5903): what waits on its focus
+ * (`triggerWhenObjectsFocused`) acts. The focus a press itself gives the
+ * drawing is that press's. */
+export function sendFocused(
+    objects: JSG.GeometryElement[],
+    send: (actionName: string) => unknown,
+    actionName: string,
+) {
+    const once = oncePerEvent(() => send(actionName));
+    for (const o of objects) {
+        o.on("down", once);
+        o.on("hit", (e: unknown) => {
+            if (!isBoardPressed()) {
+                once(e);
+            }
+        });
+    }
 }

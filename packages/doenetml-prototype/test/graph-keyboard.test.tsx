@@ -38,7 +38,9 @@ const SOURCE = `<graph name="g">
 <number name="nA">0</number>
 <number name="ns">0</number>
 <updateValue target="$nA" newValue="$nA+1" type="number" triggerWhenObjectsClicked="$A" hide />
-<updateValue target="$ns" newValue="$ns+1" type="number" triggerWhenObjectsClicked="$s" hide />`;
+<updateValue target="$ns" newValue="$ns+1" type="number" triggerWhenObjectsClicked="$s" hide />
+<number name="fs">0</number>
+<updateValue target="$fs" newValue="$fs+1" type="number" triggerWhenObjectsFocused="$s" hide />`;
 
 let board: any;
 
@@ -114,5 +116,22 @@ describe("a graph object given Enter", () => {
         await press("point", "a");
         await new Promise((r) => setTimeout(r, 200));
         expect(value("nA")).toBe("1");
+    });
+});
+
+describe("a graph object pressed", () => {
+    it("is focused, once for the segment and its endpoint: what waits on its focus acts (#5903)", async () => {
+        expect(value("fs")).toBe("0");
+        const segment = board.objectsList.find(
+            (o: any) => o.elType === "segment",
+        );
+        const down = { type: "pointerdown", clientX: 0, clientY: 0 };
+        await act(async () => {
+            segment.triggerEventHandlers(["down"], [down]);
+            segment.point1.triggerEventHandlers(["down"], [down]);
+        });
+        await vi.waitFor(() => expect(value("fs")).toBe("1"));
+        await new Promise((r) => setTimeout(r, 200));
+        expect(value("fs")).toBe("1");
     });
 });

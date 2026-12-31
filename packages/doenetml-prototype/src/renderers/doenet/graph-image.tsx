@@ -7,10 +7,12 @@ import {
     isPoints,
     refresh,
     sendClicked,
+    sendFocused,
     setFixed,
     setVisible,
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
+import { onDrag } from "./jsxgraph/drag-object";
 import { useCoreAction } from "./_core-action";
 import { useAppStore } from "../../state/hooks";
 import { doenetImageUrl } from "../../host";
@@ -184,14 +186,14 @@ export const ImageInGraph: BasicComponent<ImageInGraphData> = ({
                 offset,
                 rotate,
             };
-            image.on("drag", () => {
+            onDrag(image, [image], resync, ([[x, y]]) => {
                 send("moveImage", {
-                    x: image.X() - made.offset[0],
-                    y: image.Y() - made.offset[1],
+                    x: x - made.offset[0],
+                    y: y - made.offset[1],
                 });
             });
-            image.on("up", resync);
-            sendClicked(image, send, "imageClicked");
+            sendClicked([image], send, "imageClicked");
+            sendFocused([image], send, "imageFocused");
             image.fullUpdate();
             return made;
         },

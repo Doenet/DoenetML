@@ -9,11 +9,13 @@ import {
     isPoints,
     onClick,
     refresh,
+    sendFocused,
     setCoords,
     setVisible,
     useGraphObjects,
     xy,
 } from "./jsxgraph/use-graph-objects";
+import { onDrag } from "./jsxgraph/drag-object";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import {
@@ -165,6 +167,13 @@ function Curve({
             });
             redraw.current = resync;
             if (nThrough > 0) curve.on("down", () => press());
+            sendFocused(
+                [curve],
+                (action) => {
+                    if (!latest.current.fixed) send(action);
+                },
+                "curveFocused",
+            );
             // A click of a curve not fixed switches it, where it is
             // switchable, then sends `curveClicked` (#3346), as
             // DoenetViewer's.
@@ -184,13 +193,12 @@ function Curve({
                     look.vertex(),
                 );
                 handle.on("down", () => press(i));
-                handle.on("drag", () => {
+                onDrag(handle, [handle], resync, ([p]) => {
                     send("moveThroughPoint", {
                         throughPointInd: i,
-                        throughPoint: xy(handle),
+                        throughPoint: p,
                     });
                 });
-                handle.on("up", resync);
                 return handle;
             });
             // Each through point's two Bézier controls, a handle and the
@@ -220,15 +228,13 @@ function Curve({
                     );
                     handle.on("down", () => press());
                     arm.on("down", () => press());
-                    handle.on("drag", () => {
+                    onDrag(handle, [handle], resync, ([[cx, cy]]) => {
                         const [px, py] = xy(handles[i]);
-                        const [cx, cy] = xy(handle);
                         send("moveControlVector", {
                             controlVectorInds: [i, side],
                             controlVector: [cx - px, cy - py],
                         });
                     });
-                    handle.on("up", resync);
                     return { handle, arm };
                 }),
             );

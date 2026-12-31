@@ -10,9 +10,10 @@ import {
     setFixed,
     setVisible,
     useGraphObjects,
-    xy,
     sendClicked,
+    sendFocused,
 } from "./jsxgraph/use-graph-objects";
+import { onDrag, type Position } from "./jsxgraph/drag-object";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import { isHeld, type StyleProps } from "./jsxgraph/style";
@@ -80,9 +81,6 @@ function Shape({
     const send = useCoreAction(node.name, node.data.id);
     const id = node.data.id;
     const { numericalVertices } = node.data.props;
-    // Read when a side is dragged, after the props the shape was made with.
-    const latest = React.useRef(node.data.props);
-    latest.current = node.data.props;
 
     // Sides only where they are drawn: a polygon of no line width has none,
     // as DoenetViewer's (`withLines`), and is made anew when that changes.
@@ -108,51 +106,36 @@ function Shape({
             if (!closed) {
                 const borders = (polygon as any).borders as JSG.Segment[];
                 borders[borders.length - 1]?.setAttribute({ visible: false });
+                // Nor is it pressed there: JSXGraph takes a press on any side,
+                // drawn or not, as one on the polygon.
+                polygon.hasPoint = (x, y) =>
+                    borders.slice(0, -1).some((side) => side.hasPoint(x, y));
             }
             const move = (pointCoords: Record<number, [number, number]>) => {
                 send(actionName, { pointCoords });
             };
-            polygon.on("drag", () =>
-                move(Object.fromEntries(vertices.map((v, i) => [i, xy(v)]))),
-            );
+            const moveAll = (at: Position[]) =>
+                move(Object.fromEntries(at.map((p, i) => [i, p])));
+            onDrag(polygon, vertices, resync, moveAll);
             // JSXGraph drags a side by its two vertices alone: a side's drag
             // is the whole shape's, every vertex moved as far as the side.
             const borders = (polygon as any).borders as JSG.Segment[];
             borders.forEach((border, i) =>
-                border.on("drag", () => {
-                    const from = latest.current.numericalVertices;
-                    const [x, y] = xy(vertices[i]);
-                    const [dx, dy] = [x - from[i][0], y - from[i][1]];
-                    move(
-                        Object.fromEntries(
-                            from.map(([vx, vy], j) => [j, [vx + dx, vy + dy]]),
-                        ),
-                    );
-                }),
+                onDrag(border, vertices, resync, moveAll, i),
             );
-            // A vertex's handlers once it may be dragged, as DoenetViewer
-            // attaches them (a vertex not dragged has no hit target): a
-            // press focuses the shape, a drag moves the vertex.
+            // A vertex's drag once it may be dragged, as DoenetViewer
+            // attaches it (a vertex not dragged has no hit target).
             let vertexHandlers = false;
             const attachVertexHandlers = () => {
                 if (vertexHandlers) return;
                 vertexHandlers = true;
                 vertices.forEach((v, i) => {
-                    v.on("down", () => send(`${vertexType}Focused`));
-                    v.on("drag", () => move({ [i]: xy(v) }));
-                    v.on("up", resync);
+                    onDrag(v, [v], resync, ([p]) => move({ [i]: p }));
                 });
             };
-            sendClicked(
-                polygon,
-                send,
-                closed ? "polygonClicked" : "polylineClicked",
-            );
             const objects = [polygon, ...vertices];
-            for (const border of borders) {
-                border.on("up", resync);
-            }
-            polygon.on("up", resync);
+            sendClicked(objects, send, `${vertexType}Clicked`);
+            sendFocused(objects, send, `${vertexType}Focused`);
             return { objects, polygon, vertices, attachVertexHandlers };
         },
         update: ({ polygon, vertices, attachVertexHandlers }, props) => {
@@ -215,6 +198,7 @@ function Shape({
                 fill: closed ? [polygon] : [],
                 filled: filled === true,
                 handles: vertices,
+                lit: [polygon],
             };
         },
         label: { of: (made) => made.polygon, kind: "shape", color: LINE_COLOR },
