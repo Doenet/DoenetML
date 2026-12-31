@@ -3901,7 +3901,7 @@ impl<'a> Planning<'a> {
 
     /// A reference to each component the collect reference `p` names whole
     /// gathers, each where it is written, where its source alone says
-    /// which ([`crate::compile::read::Reader::gathered_members`]) and each
+    /// which ([`crate::compile::read::SourceReader::gathered_members`]) and each
     /// is in a template around `t`'s; none for any other reference.
     pub(super) fn gathered_item_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
         let plan = &self.ar.refs[p.index()];
