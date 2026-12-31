@@ -335,8 +335,7 @@ fn label_as_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -
         Some((of, name)) => name == "label" || (of == C::Label && name == "value"),
         None => ctx.ref_elem_type(p) == Some(C::Label),
     };
-    // A copy holds the label's value as it is, its seed (COPIES-1.1).
-    if !labelled || ctx.is_copy() {
+    if !labelled {
         return None;
     }
     let text = wiring.hidden(Source::reference(p));

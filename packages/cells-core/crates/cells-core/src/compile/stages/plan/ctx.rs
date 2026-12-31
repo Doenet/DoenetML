@@ -323,8 +323,8 @@ impl<'a> PlanCtx<'_, 'a> {
         )))
     }
 
-    /// Element `k` as it shows in a label's text: an `<m>` written as text
-    /// alone its LaTeX in `\(` and `\)`, else as
+    /// Element `k` as it shows in a label's text: an `<m>` its LaTeX in
+    /// `\(` and `\)`, else as
     /// [`elem_shown`](Self::elem_shown) shows it, a value as a `<text>` of
     /// it.
     fn label_shown(&mut self, k: ElemId, wiring: &mut ElemWiring) -> Result<Option<Source>> {
@@ -335,7 +335,18 @@ impl<'a> PlanCtx<'_, 'a> {
             for ch in &row.children {
                 match *ch {
                     Child::Text(s) => latex.push_str(d.strings.get(s)),
-                    _ => return Ok(None),
+                    // One holding a value (`<m>$n/2</m>`): its LaTeX, as it
+                    // is now.
+                    _ => {
+                        let Some(p) = self.child_prop(k, "latex") else {
+                            return Ok(None);
+                        };
+                        let latex = wiring.hidden(Source::reference(p));
+                        return Ok(Some(Source::computed(
+                            OpSpec::Sym(SymKind::DelimitedLatex),
+                            vec![latex],
+                        )));
+                    }
                 }
             }
             let id = self

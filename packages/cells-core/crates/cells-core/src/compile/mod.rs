@@ -2414,7 +2414,33 @@ fn read_names(
                     [&c] if element(c) && matches!(dast.str(c), "math" | "m")
                 )
         });
-    if label_of_math && let Some(&name) = all.iter().find(|&&a| a == "latex") {
+    // So is an `<m>` holding a value in one (`<label>Area <m>$n/2</m></label>`),
+    // at any depth (INHERITANCE-1.9).
+    let label_of_live_notation = || {
+        let holds_live = |n: crate::dast::NodeId| {
+            let mut inside: Vec<crate::dast::NodeId> = dast.children(n).to_vec();
+            while let Some(c) = inside.pop() {
+                if element(c) {
+                    let within = dast.children(c);
+                    if dast.str(c) == "m"
+                        && (within.iter()).any(|&k| dast.kind(k) != crate::dast::NodeKind::Text)
+                    {
+                        return true;
+                    }
+                    inside.extend_from_slice(within);
+                }
+            }
+            false
+        };
+        (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .any(|n| {
+                element(n) && matches!(dast.str(n), "label" | "shortDescription") && holds_live(n)
+            })
+    };
+    if (label_of_math || label_of_live_notation())
+        && let Some(&name) = all.iter().find(|&&a| a == "latex")
+    {
         read.push(name);
     }
     // A choice's text writes math notation in it as its text (#3723).

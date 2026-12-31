@@ -428,7 +428,11 @@ impl<'a> Planning<'a> {
             }
             && component_type.def().children.kind == ChildrenKind::Value
         {
-            return self.plan_extend_prop_as_children(t, e, p);
+            self.plan_extend_prop_as_children(t, e, p)?;
+            if self.rd.own_row(t, e).copy.unlinked() && !self.stays_live_in_a_copy(t, p) {
+                self.hold_text(t, e, given_value(component_type, value));
+            }
+            return Ok(());
         }
         // A copy of a prop holds the value the prop has when the copy is
         // made (COPIES-1.5, ADR 0056): a seed of its value.
@@ -722,16 +726,10 @@ impl<'a> Planning<'a> {
             // planned as one holding the reference, its value a seed.
             if text && component_type.def().children.kind == ChildrenKind::Value {
                 self.plan_extend_prop_as_children(t, e, p)?;
-                let held = &mut self.tables[t.index()].plans[e.index()].props[value];
-                if let Source::Flow(Flow::Alias(read @ Arg::Ref(_, Sel::Whole))) = *held {
-                    *held = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(read)));
-                    return Ok(());
+                if !(self.names_a_component(p) && self.reads_a_reference(t, p) == Some(true)) {
+                    self.hold_text(t, e, value);
                 }
-                return Err(Error::Unsupported(format!(
-                    "a copy of '${}', whose text is made from it, as a <{}>",
-                    self.ar.ref_display(self.rd.dast, p),
-                    component_type.tag()
-                )));
+                return Ok(());
             }
             // A number's seed from a math is the number the math is, its
             // handle being none: read through hidden ports, as a linked
@@ -1021,6 +1019,76 @@ impl<'a> Planning<'a> {
             props.extend(may_be_nan);
         }
         Ok(())
+    }
+
+    /// Makes text `e` of template `t`, planned to read what it copies, hold
+    /// what that reads as when the copy is made: a seed of its value, the
+    /// text made from it where one is (a number's, a label's, its math
+    /// written as text, #5790).
+    fn hold_text(&mut self, t: TemplateId, e: ElemId, value: usize) {
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        let read = match &props[value] {
+            Source::Flow(Flow::Alias(read @ Arg::Ref(_, Sel::Whole))) => *read,
+            made => {
+                let made = made.clone();
+                props.push(made);
+                Arg::Own(Port::table(props.len() - 1))
+            }
+        };
+        props[value] = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(read)));
+    }
+
+    /// Whether a text's copy of `p`, no text itself, reads it still: `p` is
+    /// a component whose DoenetML holds a reference, which stays live in
+    /// the copy (COPIES-1.6). One of a property, an entry (COPIES-1.5), an
+    /// input or a component of literal content (COPIES-1.1) holds the value
+    /// it has when the copy is made.
+    fn stays_live_in_a_copy(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.entries.is_empty()
+            && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
+            && self.names_a_component(p)
+            && self.reads_a_reference(t, p).unwrap_or(true)
+    }
+
+    /// Whether the DoenetML of the component `p` names holds a reference, in
+    /// its content or an attribute, and it is no input, which holds what a
+    /// reader enters. None where the names alone don't say which it is.
+    fn reads_a_reference(&self, t: TemplateId, p: RefId) -> Option<bool> {
+        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let row = self.rd.own_row(rt, x);
+        if row.node == NodeId::NONE {
+            return None;
+        }
+        if row.component_type.is_input() {
+            return Some(false);
+        }
+        let d = self.rd.dast;
+        // A label read as what it labels has it (`$ti.label`) is a property.
+        let written = self.ar.refs[p.index()].node;
+        if written != NodeId::NONE && d.is_macro(written) {
+            let name = d.attr_peek(row.node, "name").map(|a| d.attr_children(a));
+            let named = matches!((name, d.macro_path(written).last()), (Some(&[n]), Some(&last))
+                if d.kind(n) == NodeKind::Text
+                    && d.str(n).trim() == d.strings.get(last).trim());
+            if !named {
+                return Some(false);
+            }
+        }
+        let mut inside = vec![row.node];
+        while let Some(n) = inside.pop() {
+            match d.kind(n) {
+                NodeKind::Macro => return Some(true),
+                NodeKind::Element => {
+                    inside.extend_from_slice(d.children(n));
+                    for a in d.attrs(n) {
+                        inside.extend_from_slice(d.attr_children(a));
+                    }
+                }
+                _ => {}
+            }
+        }
+        Some(false)
     }
 
     /// Whether reference `p`, which reads a prop, is written as the name of
