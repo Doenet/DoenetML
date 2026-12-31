@@ -4867,6 +4867,13 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.item_refs(self.t, p)
     }
 
+    /// A reference to each component the collect `p` names whole gathers,
+    /// where its source alone says how many: a sort's operands
+    /// (LISTS-2.5, #5528). None for any other reference.
+    pub(crate) fn gathered_item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        self.p.gathered_item_refs(self.t, p)
+    }
+
     /// A reference to each iteration of the repeat reference `p` names,
     /// each holding only components kept whole, where its count is written
     /// literally: a shuffle's operands (LISTS-2.5, #3163).

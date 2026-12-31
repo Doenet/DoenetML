@@ -1126,10 +1126,13 @@ pub(super) fn ordered_items<'d>(
     fn flat<'d>(doc: &'d Document, kids: &[Child<'d>], out: &mut Vec<Vec<Child<'d>>>) {
         for &ch in kids {
             match ch {
+                // As is a collect's, what it gathers (#5528).
                 Child::Component(g)
                     if doc
                         .component_type(g)
-                        .plays(crate::components::Role::ItemList) =>
+                        .plays(crate::components::Role::ItemList)
+                        || doc.component_type(g).def().machinery
+                            == Some(crate::components::Machinery::Collect) =>
                 {
                     out.extend(
                         doc.children(g)

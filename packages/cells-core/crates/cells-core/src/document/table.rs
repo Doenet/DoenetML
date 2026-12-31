@@ -880,9 +880,12 @@ impl Document {
                 .collect();
             todo.reverse();
             while let Some(k) = todo.pop() {
+                // A collect's, what it gathers (#5528).
                 if self
                     .component_type(k)
                     .plays(crate::components::Role::ItemList)
+                    || self.component_type(k).def().machinery
+                        == Some(crate::components::Machinery::Collect)
                 {
                     let mut more: Vec<CompIdx> = self
                         .children(k)

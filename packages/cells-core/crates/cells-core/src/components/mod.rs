@@ -3873,7 +3873,9 @@ mod tests {
         // a label doesn't (#5790).
         // `entry_component_type`: a callAction's target that is an entry of
         // a list of maths is the math there (#4695).
-        const PLAN_CTX_METHODS: usize = 383;
+        // `gathered_item_refs`: a sort's operands, what a collect written
+        // in it gathers (#5528).
+        const PLAN_CTX_METHODS: usize = 384;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

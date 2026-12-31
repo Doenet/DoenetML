@@ -3859,6 +3859,45 @@ impl<'a> Planning<'a> {
         Some(out)
     }
 
+    /// A reference to each component the collect reference `p` names whole
+    /// gathers, each where it is written, where its source alone says
+    /// which ([`crate::compile::read::Reader::gathered_members`]) and each
+    /// is in a template around `t`'s; none for any other reference.
+    pub(super) fn gathered_item_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        if !matches!(self.rd.referent_row(rt, x).body, Body::Collect { .. }) {
+            return None;
+        }
+        let members = self.rd.gathered_members(&mut self.ar, rt, x)?;
+        let mut out = Vec::with_capacity(members.len());
+        for (mt, me) in members {
+            // How many templates up from `t` the member's is.
+            let mut hops = 0;
+            let mut at = t;
+            while at != mt {
+                at = self.rd.outlined_parent(at)?.0;
+                hops += 1;
+            }
+            out.push(self.ar.push_ref(RefPlan::made(
+                hops,
+                vec![Step::Elem(me)],
+                None,
+                RefDisplay::Spelled("(a component the collect gathers)".into()),
+            )));
+        }
+        Some(out)
+    }
+
     /// How many points reference `p` in list `e` of template `t` gives,
     /// where it names whole several that are no list's entries, as
     /// [`Self::point_entries`] reads them.

@@ -307,6 +307,11 @@ fn component_operands(
                 iterations.extend(its.iter().copied());
                 written.extend(its);
             }
+            // A collect written in it: the components it gathers, each an
+            // operand (LISTS-2.5, #5528).
+            ListPiece::Element(p) if let Some(items) = ctx.gathered_item_refs(*p) => {
+                written.extend(items)
+            }
             ListPiece::Element(p) => written.push(*p),
             // A list of components given by reference: its items (LISTS-2.5).
             ListPiece::Reference(p) => match ctx.item_refs(*p) {
