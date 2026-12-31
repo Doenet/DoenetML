@@ -378,6 +378,13 @@ impl Record {
         }
     }
 
+    /// This record, of the tag `of` is written with: a clone's, which no
+    /// tag writes, is its original's.
+    pub(in crate::compile) fn tagged_as(mut self, of: &Record) -> Record {
+        self.tag.clone_from(&of.tag);
+        self
+    }
+
     /// The tag the element is written with.
     pub(crate) fn tag(&self) -> &str {
         &self.tag

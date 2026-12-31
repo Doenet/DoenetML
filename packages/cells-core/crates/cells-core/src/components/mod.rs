@@ -2539,6 +2539,22 @@ impl ComponentType {
         self.def().numbering
     }
 
+    /// Whether a component of the type is numbered where it is shown and
+    /// says that number (a section's `sectionNumber` and title, a figure's
+    /// name), so an extend of one, or a clone of one in a copied container,
+    /// has its own (PROPERTIES-2.2).
+    pub(crate) fn says_its_own_number(self) -> bool {
+        let section = self.def().numbered.is_some()
+            && self
+                .aggregate_prop(AggOp::Count, Collection::SectionsThrough)
+                .is_some();
+        section
+            || self
+                .def()
+                .counted
+                .is_some_and(|c| matches!(c.counter, Counter::Figures))
+    }
+
     /// Whether the list items' sequence passes through it (ADR 0054, ADR
     /// 0058): a structure, or a type both sequences pass through (a
     /// `<page>`). A section's parent, whose `asList` makes it a list item,

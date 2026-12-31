@@ -2600,14 +2600,9 @@ impl<'a> Planning<'a> {
         }
         // A figure or a table takes a number of its own where it is
         // drawn, and its name and enumeration say that number, so even a
-        // bare extend of one is planned (#3001).
-        let own_number = self
-            .rd
-            .own_row(t, e)
-            .component_type
-            .def()
-            .counted
-            .is_some_and(|c| matches!(c.counter, crate::components::Counter::Figures))
+        // bare extend of one is planned (#3001). So does a section
+        // (PROPERTIES-2.2, #4377).
+        let own_number = self.rd.own_row(t, e).component_type.says_its_own_number()
             // So are the rows of a copied display, which its LaTeX tags with
             // their numbers.
             || self.rd.own_row(t, e).component_type.def().flags.tags_rows && extend.is_some_and(|p| self.extend_referent(t, p).is_some());
@@ -2713,9 +2708,11 @@ impl<'a> Planning<'a> {
         // and style settings alone (`hide`, `styleNumber`): a bare copy,
         // those settings its own, which display and style planning read
         // from its attributes (INHERITANCE-2.4, #3894, #3163).
+        // One that says its own number is planned, as above, of a clone too.
         if let Some(p) = extend
             && !has_children
             && bare
+            && !(own_number && own_attrs.is_empty() && self.clone_referent(t, p).is_some())
             && match self.extend_referent(t, p) {
                 None => !self.ar.refs[p.index()].names_nothing(),
                 Some(r) => {
@@ -3349,6 +3346,8 @@ impl<'a> Planning<'a> {
         let mut seen = HashSet::from_iter([(t, e)]);
         // Whether a link so far is a copy.
         let mut copied = false;
+        // Whether a clone has its original's tag.
+        let mut tagged = false;
         let (mut link_t, mut link) = (t, first);
         loop {
             links.push(CopyLink::of(from, link));
@@ -3366,6 +3365,15 @@ impl<'a> Planning<'a> {
             // A referent whose record did not parse is boxed by its
             // own error; the copy is boxed as its reader (ADR 0027).
             let mut theirs = self.parsed.record(rt, re).map_err(|_| boxed(self))?;
+            let own = self.rd.own_row(t, e);
+            if own.cloned
+                && own.node == NodeId::NONE
+                && !tagged
+                && self.rd.own_row(rt, re).node != NodeId::NONE
+            {
+                record = record.tagged_as(&theirs);
+                tagged = true;
+            }
             // A list made from a property holds its entries, then its own.
             let row = self.rd.own_row(rt, re);
             copied |= row.copy.unlinked();

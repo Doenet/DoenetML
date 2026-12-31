@@ -2127,6 +2127,14 @@ impl<'a> Planning<'a> {
                     _ => self.plan_attrs(t, e, original),
                 }
             }
+            // One numbered where it is shown says its own number
+            // (PROPERTIES-2.2, #4377).
+            ElemShape::Cloned
+                if component_type.says_its_own_number()
+                    && let Some(p) = self.tables[t.index()].plans[e.index()].extend =>
+            {
+                self.plan_container_copy(t, e, p)
+            }
             // Every public prop aliases the original's; nothing else to
             // plan.
             ElemShape::Cloned => {
