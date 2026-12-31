@@ -3975,7 +3975,9 @@ mod tests {
         // copy of it, and shows as its source's settings say (#5602).
         // `names_a_conditional_without_else`: a function whose content is one
         // is the function 0 while it shows nothing (#5205).
-        const PLAN_CTX_METHODS: usize = 391;
+        // `nodes_math`: an attribute's own nodes read as math, where the
+        // element's children are something else (#5927).
+        const PLAN_CTX_METHODS: usize = 392;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

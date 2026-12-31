@@ -4472,6 +4472,18 @@ impl<'a> PlanCtx<'_, 'a> {
                 return None;
             }
         }
+        self.nodes_math(nodes)
+    }
+
+    /// The nodes of an attribute read as math text with references in it
+    /// (`bindValueTo="100-$a"`). None when they hold nothing or no math.
+    /// The element's own children are no part of it: a label, a short
+    /// description.
+    pub(crate) fn nodes_math(&mut self, nodes: &[NodeId]) -> Option<ExprId> {
+        if nodes.is_empty() {
+            return None;
+        }
+        let scope = self.scope_for(nodes);
         self.p
             .rd
             .plan_math(&mut self.p.ar, self.t, scope, nodes)
