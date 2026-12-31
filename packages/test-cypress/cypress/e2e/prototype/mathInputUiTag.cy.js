@@ -1062,14 +1062,10 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         );
     });
 
-    knownFailure(
-        "#3359",
-        "an input's rawRendererValue reads blank on the cells core",
-        "typed \\vert is a parseable bar; a forgotten | pairs with only the nearest given bar",
-        () => {
-            // `\vert` must keep producing the LaTeX `|`: the math parser rejects
-            // `\vert`, which would leave the input with no value.
-            loadPrototype(`
+    it("typed \\vert is a parseable bar; a forgotten | pairs with only the nearest given bar", () => {
+        // `\vert` must keep producing the LaTeX `|`: the math parser rejects
+        // `\vert`, which would leave the input with no value.
+        loadPrototype(`
     <mathInput name="vert" />
     <mathInput name="two" />
     <p><math name="vertValue" extend="$vert.value" /></p>
@@ -1077,30 +1073,34 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     <p><text name="twoLatex">$two.rawRendererValue</text></p>
     `);
 
-            cy.get("#vert textarea").type("a\\vert b{enter}", { force: true });
-            cy.get("#vert .mq-editable-field").should("contain.text", "a|b");
+        cy.get("#vert textarea").type("a\\vert b{enter}", { force: true });
+        cy.get("#vert .mq-editable-field").should("contain.text", "a|b");
 
-            // Two given bars in one block: unwrap the parentheses of
-            // (a|b)+(c|d), leaving a∣b+c∣d. A | typed at the end pairs with only
-            // the nearest bar, giving a∣b+c|d|.
-            cy.get("#two textarea").type(
-                "(a|b)+(c|d){home}{rightArrow}{backspace}" +
-                    "{rightArrow}{rightArrow}{rightArrow}{rightArrow}{rightArrow}{backspace}",
-                { force: true },
-            );
-            cy.get("#two .mq-root-block")
-                .should("contain.text", "c∣d")
-                .and("not.contain.text", "(");
-            cy.get("#two textarea").type("{end}|{enter}", { force: true });
+        // Two given bars in one block: unwrap the parentheses of
+        // (a|b)+(c|d), leaving a∣b+c∣d. A | typed at the end pairs with only
+        // the nearest bar, giving a∣b+c|d|.
+        cy.get("#two textarea").type(
+            "(a|b)+(c|d){home}{rightArrow}{backspace}" +
+                "{rightArrow}{rightArrow}{rightArrow}{rightArrow}{rightArrow}{backspace}",
+            { force: true },
+        );
+        cy.get("#two .mq-root-block")
+            .should("contain.text", "c∣d")
+            .and("not.contain.text", "(");
+        cy.get("#two textarea").type("{end}|{enter}", { force: true });
 
-            cy.get("#vertLatex").should("have.text", "a|b");
-            cy.get("#twoLatex").should(
-                "have.text",
-                "a\\mid b+c\\left|d\\right|",
+        cy.get("#vertLatex").should("have.text", "a|b");
+        cy.get("#twoLatex").should("have.text", "a\\mid b+c\\left|d\\right|");
+        // The bar of math, which MathJax draws with its spacing.
+        cy.get("#vertValue")
+            .invoke("text")
+            .should(
+                "match",
+                new RegExp(
+                    `^${toMathJaxString("a")}\\s*\u2223\\s*${toMathJaxString("b")}$`,
+                ),
             );
-            cy.get("#vertValue").should("contain.text", "a|b");
-        },
-    );
+    });
 
     it("deleting one bar of an absolute value leaves a single bar; typing | pairs it again", () => {
         // Students see bars, not which bars MathQuill has paired. Leaving

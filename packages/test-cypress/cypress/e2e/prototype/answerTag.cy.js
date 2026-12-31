@@ -29,6 +29,7 @@
  * duplicate submits while pending").
  */
 
+import { toMathJaxString } from "../../../src/util/mathDisplay";
 import {
     dragInGraph,
     knownFailure,
@@ -768,7 +769,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2934",
-        "an unsubmitted choice answer's response ($correct) draws nothing where the original draws ＿, since row 100's fix (sent to L)",
+        "a response read from a point's coordinate is drawn as a number, `-5`, where `$P.y` and DoenetViewer draw math, `−5`",
         "auto submit",
         () => {
             const doenetML = `<document name="doc">
@@ -844,7 +845,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
             );
 
             cy.get("#x textarea").blur();
-            cy.get("#pSubX").should("contain.text", "y");
+            cy.get("#pSubX").should("contain.text", toMathJaxString("y"));
             cy.get("#pCreditX").should(
                 "have.text",
                 "Credit for this answer: 0",
@@ -857,7 +858,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
             cy.get("#x textarea").type("{end}{backspace}x{enter}", {
                 force: true,
             });
-            cy.get("#pSubX").should("contain.text", "x");
+            cy.get("#pSubX").should("contain.text", toMathJaxString("x"));
             cy.get("#pCreditX").should(
                 "have.text",
                 "Credit for this answer: 1",
