@@ -1538,10 +1538,10 @@ fn a_button_sends_its_style() {
 #[test]
 fn derived_lines_and_curves_send_their_label_and_style() {
     let doc = load(
-        r#"<graph>
+        r#"<setup><styleDefinition styleNumber="9" lineStyle="dashed"/></setup><graph>
 <bestFitLine name="b" data="(0,0) (1,1) (2,1)" styleNumber="2"><label>b</label></bestFitLine>
 <equilibriumLine name="el" fixed><label>e</label>y=1</equilibriumLine>
-<equilibriumCurve name="ec" through="(0,0) (1,1)" lineStyle="dashed"><label>c</label></equilibriumCurve>
+<equilibriumCurve name="ec" through="(0,0) (1,1)" styleNumber="9"><label>c</label></equilibriumCurve>
 <function name="f">x^2</function>
 <derivative name="d" styleNumber="3"><label>f'</label>$f</derivative>
 <clampFunction name="cl" lineWidth="5">$f</clampFunction>
