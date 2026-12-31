@@ -1930,6 +1930,43 @@ fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
     assert_eq!(data_props["latex"], Value::from("30^\\circ"));
 }
 
+/// An angle's arc goes counterclockwise by its measure from the first point
+/// sent: the side written second, where the angle measured goes that way
+/// (#5427). A radius that is no number is sent as none (#5429).
+#[test]
+fn an_angles_arc_is_the_one_measured() {
+    let sent = |angle: &str| {
+        let doc = load(&format!(r#"<graph><angle name="a" {angle}/></graph>"#)).unwrap();
+        let (v, root) = view(&doc, DisplayFlags::default());
+        match element(&root, &v, &doc, "a") {
+            Element::Component { properties, .. } => properties.clone(),
+            _ => panic!("an angle"),
+        }
+    };
+    let at = |x: i32, y: i32| serde_json::json!([f64::from(x), f64::from(y)]);
+    for (angle, first, third) in [
+        (r#"through="(1,0) (0,0) (0,1)""#, at(1, 0), at(0, 1)),
+        (r#"through="(1,0) (0,0) (0,-1)""#, at(0, -1), at(1, 0)),
+        (
+            r#"through="(1,0) (0,0) (0,1)" chooseReflexAngle="always""#,
+            at(0, 1),
+            at(1, 0),
+        ),
+    ] {
+        let props = sent(angle);
+        assert_eq!(props["numericalFirstPoint"], first, "{angle}");
+        assert_eq!(props["numericalThirdPoint"], third, "{angle}");
+    }
+    assert_eq!(
+        sent(r#"radians="1" radius="r""#)["radius"],
+        serde_json::Value::Null
+    );
+    assert_eq!(
+        sent(r#"radians="1" radius="-3""#)["radius"],
+        serde_json::json!(-3.0)
+    );
+}
+
 /// An angle in a graph sends its three points: the PreFigure conversion
 /// draws it through the third (#2925).
 #[test]

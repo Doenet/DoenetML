@@ -912,13 +912,6 @@ expect:
     references:
         - { ref: $n.degrees, value: 90 }
         - { ref: $a.degrees, value: 270 }
-expectedFailures:
-    cells:
-        ref: "#5427"
-        reason: "drawn counterclockwise from the first side by the measure, which is the wrong side"
-        fails:
-            - "after the load: renders n: arc"
-            - "after the load: renders a: arc"
 ```
 
 ```yaml case
@@ -931,12 +924,6 @@ doenetML: |
 expect:
     renders: { a: { vertex: [0, 0], arc: [90, 0] } }
     references: [{ ref: $a.degrees, value: 270 }]
-expectedFailures:
-    cells:
-        ref: "#5427"
-        reason: "drawn counterclockwise from the first side by the measure, which is the wrong side"
-        fails:
-            - "after the load: renders a: arc"
 ```
 
 ```yaml case
@@ -2052,13 +2039,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "radius=\"$r\""'
-    cells:
-        ref: "#5429"
-        reason: "the angle is drawn with radius 1 when its radius is no positive number"
-        fails:
-            - "after the load: renders a: radius"
-            - "after step 2 (typeMath): renders a: radius"
-            - "after step 3 (typeMath): renders a: radius"
 ```
 
 ### angle.right-angle: a right angle is drawn with a square, unless `emphasizeRightAngle` is false

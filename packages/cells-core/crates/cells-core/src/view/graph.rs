@@ -1075,33 +1075,53 @@ fn flagged_point(r: &mut Reader<'_>, c: CompIdx, open: bool) -> Props {
     out
 }
 
+/// Whether the angle at `vertex` that measures `radians` is the turn
+/// counterclockwise from the side of `third` to that of `first`, and not
+/// the other way around.
+fn measured_from_the_third(
+    first: [f64; 2],
+    vertex: [f64; 2],
+    third: [f64; 2],
+    radians: f64,
+) -> bool {
+    use std::f64::consts::TAU;
+    let toward = |p: [f64; 2]| crate::fmath::atan2(p[1] - vertex[1], p[0] - vertex[0]);
+    let turn = (toward(third) - toward(first)).rem_euclid(TAU);
+    let measured = radians.rem_euclid(TAU);
+    // How far apart two turns are, a full one no turn at all. NaN, of a
+    // side or a measure there isn't, is neither.
+    let apart = |a: f64, b: f64| {
+        let d = (a - b).rem_euclid(TAU);
+        d.min(TAU - d)
+    };
+    apart(turn, measured) > 1e-6 && apart(TAU - turn, measured) < 1e-6
+}
+
 fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if r.in_graph {
         // Its arc's radius and whether a right angle shows as a square, as
         // the core holds them (ADR 0107).
-        let radius = r.num(c, "radius");
+        // Its radius as it is, null for a blank or a math that is no
+        // number (#5429).
+        let radius = Some(r.num(c, "radius")).filter(|v| v.is_finite());
+        let mut first = [r.num(c, "x1"), r.num(c, "y1")];
+        let vertex = [r.num(c, "x2"), r.num(c, "y2")];
+        let mut third = [r.num(c, "x3"), r.num(c, "y3")];
+        let radians = r.num(c, "radians");
+        // The arc goes counterclockwise from the first point sent by the
+        // measure: from the side written second, where the angle measured
+        // goes that way (#5427).
+        if measured_from_the_third(first, vertex, third, radians) {
+            std::mem::swap(&mut first, &mut third);
+        }
         return props([
-            (
-                "numericalFirstPoint",
-                json!([r.num(c, "x1"), r.num(c, "y1")]),
-            ),
-            ("numericalVertex", json!([r.num(c, "x2"), r.num(c, "y2")])),
+            ("numericalFirstPoint", json!(first)),
+            ("numericalVertex", json!(vertex)),
             // Its second ray's point, which the PreFigure conversion draws
             // the angle through (#2925): view only.
-            (
-                "numericalThirdPoint",
-                json!([r.num(c, "x3"), r.num(c, "y3")]),
-            ),
-            ("radians", r.num(c, "radians").into()),
-            (
-                "radius",
-                (if radius.is_finite() && radius > 0.0 {
-                    radius
-                } else {
-                    1.0
-                })
-                .into(),
-            ),
+            ("numericalThirdPoint", json!(third)),
+            ("radians", radians.into()),
+            ("radius", json!(radius)),
             (
                 "emphasizeRightAngle",
                 r.bool(c, "emphasizeRightAngle").into(),
