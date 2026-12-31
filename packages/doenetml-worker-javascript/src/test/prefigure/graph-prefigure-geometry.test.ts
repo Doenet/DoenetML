@@ -1112,7 +1112,7 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
 
         expect(prefigureXML).toContain(`<vector `);
         expect(prefigureXML).toContain(`<label p="(2.85,2.85)"`);
-        expect(prefigureXML).toContain(`alignment="north"`);
+        expect(prefigureXML).toContain(`alignment="south"`);
         expect(prefigureXML).toContain(`>V</label>`);
     });
 
@@ -1124,7 +1124,7 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         );
 
         expect(prefigureXML).toMatchInlineSnapshot(
-            `"<diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all" /><vector at="vector_0" tail="(0,0)" v="(3,3)" stroke="#1f5dff" thickness="4" fill="#1f5dff" fill-opacity="0.3" stroke-opacity="0.7" /><label p="(2.85,2.85)" alignment="north" color="currentColor">V</label></coordinates><annotations></annotations></diagram>"`,
+            `"<diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all" /><vector at="vector_0" tail="(0,0)" v="(3,3)" stroke="#1f5dff" thickness="4" fill="#1f5dff" fill-opacity="0.3" stroke-opacity="0.7" /><label p="(2.85,2.85)" alignment="south" color="currentColor">V</label></coordinates><annotations></annotations></diagram>"`,
         );
     });
 

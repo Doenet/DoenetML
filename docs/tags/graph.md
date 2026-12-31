@@ -5922,19 +5922,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ label: "1", labelNear: middle, side: bottom }, { label: "2", labelNear: left, side: bottom }] }
-expectedFailures:
-    js:
-        ref: "#995"
-        reason: "every label is above its vector"
-        fails:
-            - 'after the load: renders g: draws[1].side is "top", expected "bottom"'
-            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
-    cells:
-        ref: "#995"
-        reason: "every label is above its vector"
-        fails:
-            - 'after the load: renders g: draws[1].side is "top", expected "bottom"'
-            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
 ```
 
 ```yaml case
@@ -5947,19 +5934,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ label: "1", labelNear: middle }, { label: "2", side: bottom }] }
-expectedFailures:
-    js:
-        ref: "#995"
-        reason: "one is out of the graph, and one runs past the edge"
-        fails:
-            - 'after the load: renders g: draws[1].labelNear is "outside", expected "middle"'
-            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
-    cells:
-        ref: "#995"
-        reason: "one is out of the graph, and one runs past the edge"
-        fails:
-            - 'after the load: renders g: draws[1].labelNear is "outside", expected "middle"'
-            - 'after the load: renders g: draws[2].side is "top", expected "bottom"'
 ```
 
 ### graph.prefigure-curves: PreFigure draws a curve, and the region between two, along its functions
