@@ -282,11 +282,14 @@ impl Document {
                 .is_ok()
     }
 
-    /// Whether each component is shown now: rendered, not hidden, and not
-    /// in a case not chosen.
+    /// Whether each component is shown now: rendered or drawn as its value,
+    /// not hidden, and not in a case not chosen.
     fn shown_components(&self) -> Vec<bool> {
         let n = self.n_components();
-        let placed = self.rendered_components();
+        // Rendered, or drawn in text as its value: a function, a derivative
+        // or a line outside a graph, whose box then follows it as another
+        // component's does (#4825).
+        let (placed, _, as_value) = self.components.placement(self.root);
         let value_of = |c: CompIdx, prop: &str| {
             self.prop_cells(c, prop)
                 .and_then(|v| v.first().map(|&cell| self.cells[cell.index()]))
@@ -298,7 +301,7 @@ impl Document {
                     let hidden = value_of(k, "hide").is_some_and(|h| h != 0.0 && !h.is_nan());
                     let inactive = self.component_type(k).plays(Role::Case)
                         && value_of(k, "active").is_some_and(|a| a != 1.0);
-                    if !placed[k.index()] || hidden || inactive {
+                    if !(placed[k.index()] || as_value[k.index()]) || hidden || inactive {
                         return false;
                     }
                     at = self.parent(k);
