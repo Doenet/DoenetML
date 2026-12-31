@@ -11102,17 +11102,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<sequence from=\"4\" length=\"2\"/>"'
             - 'after the load: unexpected warning doenet-w0203 at "<sequence from=\"3\" length=\"1\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<list name=\"m\" type=\"point\">(1,2) $s</list>"'
-    cells:
-        ref: "#5126"
-        reason: "the sequence's items are one point, (4, 5); in a copy of a list of points it is an error at the copy"
-        fails:
-            - "after the load: a shows"
-            - "after the load: b shows"
-            - "after the load: c shows"
-            - "after the load: d shows"
-            - "after the load: unexpected error cells-unsupported at \"<list name=\\\"l\\\" type=\\\"point\\\">(1,2) <sequence from=\\\"4\\\" length=\\\"2\\\"/></list>\""
-            - "after the load: unexpected error cells-unsupported at \"<list name=\\\"m\\\" type=\\\"point\\\">(1,2) $s</list>\""
-            - "after the load: unexpected error cells-unsupported at \"<list type=\\\"point\\\" copy=\\\"$pl\\\"><sequence from=\\\"3\\\" length=\\\"1\\\"/></list>\""
 ```
 
 ```yaml case
