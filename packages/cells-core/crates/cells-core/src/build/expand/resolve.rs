@@ -1772,8 +1772,10 @@ impl Builder<'_> {
             for _ in 0..64 {
                 let r = k?;
                 let node = self.components.dast_node[r.index()];
+                let ty = self.components.component_type[r.index()];
                 if node != NodeId::NONE
                     && let Some(a) = dast.attr_peek(node, name)
+                    && crate::components::accepts_attribute(ty, name)
                 {
                     let mut text = String::new();
                     for &ch in dast.attr_children(a) {

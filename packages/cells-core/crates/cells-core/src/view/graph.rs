@@ -1051,10 +1051,7 @@ fn flagged_point(r: &mut Reader<'_>, c: CompIdx, open: bool) -> Props {
         // conversion names what it draws by it (#2925). View only.
         out.insert("componentType".into(), r.doc.component_type(c).tag().into());
         out.insert("open".into(), open.into());
-        out.insert(
-            "switchable".into(),
-            flag_or(r.doc, c, "switchable", false).into(),
-        );
+        out.insert("switchable".into(), r.bool(c, "switchable").into());
     }
     out
 }
@@ -1285,10 +1282,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                     let mut out = line_props(r, c);
                     if r.in_graph {
                         out.insert("dashed".into(), (!r.bool(c, "stable")).into());
-                        out.insert(
-                            "switchable".into(),
-                            flag_or(r.doc, c, "switchable", false).into(),
-                        );
+                        out.insert("switchable".into(), r.bool(c, "switchable").into());
                     }
                     out
                 })
@@ -1408,10 +1402,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                     }
                     let mut out = plane_curve_props(r, c);
                     out.insert("dashed".into(), (!r.bool(c, "stable")).into());
-                    out.insert(
-                        "switchable".into(),
-                        flag_or(r.doc, c, "switchable", false).into(),
-                    );
+                    out.insert("switchable".into(), r.bool(c, "switchable").into());
                     out
                 }),
                 no_children: true,

@@ -207,10 +207,15 @@ fn summary_statistics(r: &mut Reader<'_>, c: CompIdx) -> Props {
             continue;
         }
         let text = if r.missing(c, name) {
-            BLANK.to_string()
+            // One of no numbers: an empty cell (#5706).
+            String::new()
         } else {
             let v = r.num(c, name);
-            display.number_text(v)
+            match *name {
+                // Whole, whatever the digits.
+                "count" => v.to_string(),
+                _ => display.number_text(v),
+            }
         };
         out.insert((*name).to_string(), text.into());
     }

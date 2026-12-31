@@ -149,7 +149,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if args.is_empty() {
             return match s {
                 Statistic::Count => Wire::constant(0.0),
-                _ => Wire::absent(),
+                _ => Wire::missing(),
             };
         }
         let op = VecOp::Reduce {

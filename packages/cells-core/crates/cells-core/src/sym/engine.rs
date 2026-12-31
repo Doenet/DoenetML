@@ -1585,6 +1585,20 @@ impl Engine {
         to_tree(&e).ok_or_else(|| format!("'{latex}' is not supported in a math cell"))
     }
 
+    /// The subset of the reals `latex` names in variable `var` where no
+    /// builder tree says it as written (an inequality, `x \ge 1`), as its
+    /// intervals and points (`[1, \infty)`).
+    pub fn latex_subset<L: Leaf>(&mut self, latex: &str, var: &str) -> Result<Tree<L>, String> {
+        let mut p = me::LatexToAst::new(latex_options());
+        let e = me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?);
+        let none = || format!("'{latex}' names no subset of the reals");
+        let var = self.convert_text(var).unwrap_or_else(|_| Expr::sym(var));
+        match super::subset::Subset::read(&me::to_intervals(&e), &var) {
+            super::subset::Subset::Invalid => Err(none()),
+            subset => to_tree(&subset.expr(&var, false)).ok_or_else(none),
+        }
+    }
+
     /// The size `h` has read as a matrix input reads a value (ADR 0041,
     /// decision 8): a matrix's own, a tuple's or vector's `n` by 1, the
     /// transpose of one (`(a, b)^T`, `(a, b)'`) 1 by `n`, anything else 1

@@ -1498,7 +1498,8 @@ impl Statistic {
         }
     }
 
-    /// Its value over `inp`, of the finite inputs only.
+    /// Its value over `inp`, of the finite inputs only: the blank for
+    /// none of them (#5706), but a count.
     pub fn eval(self, inp: &[f64]) -> f64 {
         let mut xs: Vec<f64> = inp.iter().copied().filter(|v| v.is_finite()).collect();
         let n = xs.len();
@@ -1506,7 +1507,7 @@ impl Statistic {
             return n as f64;
         }
         if n == 0 {
-            return f64::NAN;
+            return crate::program::MISSING;
         }
         let sum = || xs.iter().fold(0.0, |a, &c| a + c);
         let variance = |xs: &[f64]| {
@@ -3423,9 +3424,12 @@ impl VecOp {
             }
             VecOp::BestFitLine { n } => {
                 let [m, k] = best_fit_line(&inp[..2 * n as usize]);
-                out[0] = m;
-                out[1] = if m.is_nan() { f64::NAN } else { -1.0 };
-                out[2] = k;
+                // Through no points there is no line: blanks (#5462).
+                out[..3].copy_from_slice(&if m.is_nan() {
+                    [crate::program::MISSING; 3]
+                } else {
+                    [m, -1.0, k]
+                });
             }
             VecOp::Intersect { a, b } => {
                 let points = intersect(a, b, inp);
