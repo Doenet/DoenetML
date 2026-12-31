@@ -28,10 +28,10 @@ const FIELDS = [
 ];
 
 /**
- * Wait for the fonts of what is drawn. A math field is set in Symbola,
- * MathQuill's web font, which the browser fetches only when it lays out a
- * field. Until it arrives, the field is laid out in a fallback font, shorter,
- * and its center is elsewhere.
+ * Wait for the fonts of what is drawn. The browser fetches Open Sans, the
+ * text's web font, only when it lays out text. Until it arrives, a line is
+ * laid out in a fallback font, and a math field sits higher in it, by 2.3px
+ * at 26px, while the check-work button beside it stays where it is.
  */
 function waitForFonts() {
     cy.document().should((doc) => {
