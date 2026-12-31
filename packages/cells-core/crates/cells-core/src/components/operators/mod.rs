@@ -242,6 +242,12 @@ pub(crate) const MAX_REDUCED: usize = (MAX_VEC_IN - 1) * (MAX_VEC_IN - 1);
 /// DIAGNOSTICS-2.2): a `<sum/>` is 0, a `<mean/>` the blank.
 pub(crate) fn no_items_written(ctx: &mut PlanCtx<'_, '_>) {
     let tag = ctx.component_type().tag().to_string();
+    no_items_written_as(ctx, tag);
+}
+
+/// [`no_items_written`] of an element written `tag` (a `<searchSorted>`,
+/// whose type is a list's).
+pub(crate) fn no_items_written_as(ctx: &mut PlanCtx<'_, '_>, tag: String) {
     ctx.warn_with(
         "doenet-w0268",
         &format!("`<{tag}>` has no items to compute from."),

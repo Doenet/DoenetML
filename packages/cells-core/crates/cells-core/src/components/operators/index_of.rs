@@ -724,6 +724,11 @@ pub(crate) mod list {
         // reads them (row 175).
         let written = pieces.clone();
         let (pieces, piece_counts, piece_trailing) = super::super::sort::live_operands(ctx, pieces);
+        // Nothing written to look through: no place for any target, a
+        // warning, as with one (searchSorted.nothing-to-search, #5773).
+        if pieces.is_empty() {
+            super::super::no_items_written_as(ctx, tag.clone());
+        }
         let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, true);
         let mut ops = operands_of(ctx, pieces.clone(), read)?;
         let compared = compared_as(ty, attrs.r#type.as_deref(), read, &mut ops, &empty)?;
