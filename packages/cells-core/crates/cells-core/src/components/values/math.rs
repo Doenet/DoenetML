@@ -154,6 +154,11 @@ component! {
         renderMode: Text,
     }
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
+    // A click or a focus: what waits on it acts (ADR 0092, LISTS-2.6).
+    actions {
+        mathClicked: crate::components::geometry::point::nothing [Click],
+        mathFocused: crate::components::geometry::point::nothing [Focus],
+    }
     children: Math,
     planner: Plan(plan),
 }

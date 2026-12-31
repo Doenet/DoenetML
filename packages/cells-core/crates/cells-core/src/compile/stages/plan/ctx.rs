@@ -2946,6 +2946,22 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
     }
 
+    /// The type of the component reference `p` names as one entry of a list
+    /// whose entries are components (`$ml[2]` of a list of maths: a math
+    /// value), its index written, and the list's type (LISTS-2.6, #4695).
+    /// None for any other.
+    pub(crate) fn entry_component_type(&self, p: RefId) -> Option<(ComponentType, ComponentType)> {
+        let plan = &self.p.ar.refs[p.index()];
+        let [entry] = &plan.entries[..] else {
+            return None;
+        };
+        let rp = plan.prop.filter(|rp| {
+            !entry.index.is_dynamic()
+                && rp.sel == crate::components::PropSel::At(crate::components::PropAt::List)
+        })?;
+        Some((rp.of.entry_row()?, rp.of))
+    }
+
     /// Whether the element is a `copy` (COPIES-1.1), which holds its
     /// referent's value as a seed.
     pub(crate) fn is_copy(&self) -> bool {

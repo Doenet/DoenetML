@@ -2866,7 +2866,15 @@ impl Reader<'_> {
                     text: self.attr_text(a).unwrap_or_default(),
                 })?;
                 let p = self.plan_ref(ar, t, scope, m)?;
-                if ar.refs[p.index()].prop.is_some() {
+                // An entry of a list whose entries are components (`$ml[2]`
+                // of a list of maths) is the component there, as the build
+                // links it (LISTS-2.6, #4695).
+                let plan = &ar.refs[p.index()];
+                let row = matches!(&plan.entries[..], [e] if !e.index.is_dynamic())
+                    && plan.prop.is_some_and(|p| {
+                        p.of.entry_row().is_some() && p.sel == PropSel::At(PropAt::List)
+                    });
+                if plan.prop.is_some() && !row {
                     return Err(Error::UnsupportedFor {
                         reason: "property",
                         message: format!(

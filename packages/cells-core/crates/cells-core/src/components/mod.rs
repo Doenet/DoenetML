@@ -3871,7 +3871,9 @@ mod tests {
         // `ref_prop_of`: a `<text>` reads a label's value, or what an
         // object's `label` holds, as text, and `is_copy`, which a copy of
         // a label doesn't (#5790).
-        const PLAN_CTX_METHODS: usize = 382;
+        // `entry_component_type`: a callAction's target that is an entry of
+        // a list of maths is the math there (#4695).
+        const PLAN_CTX_METHODS: usize = 383;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

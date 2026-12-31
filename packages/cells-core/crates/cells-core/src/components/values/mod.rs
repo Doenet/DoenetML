@@ -1266,6 +1266,12 @@ pub(crate) mod math_value {
             displayBlanks: display,
             ..anchor
         }
+        // A click or a focus, as a `<math>`'s: what waits on it acts (ADR
+        // 0092); an entry of a list of maths is one (LISTS-2.6, #4695).
+        actions {
+            mathClicked: crate::components::geometry::point::nothing [Click],
+            mathFocused: crate::components::geometry::point::nothing [Focus],
+        }
         planner: Props,
     }
 }
