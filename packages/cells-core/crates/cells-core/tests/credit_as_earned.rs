@@ -90,3 +90,30 @@ fn a_group_of_a_when_is_the_condition() {
         assert_eq!(submitted(&source, &[("mi", "y")], &["a"]), "0", "{source}");
     }
 }
+
+/// An `<award copy>` of an award in an iteration or a case, or copied into
+/// one, writes it again there (ANSWERS-2.2, #5078), what its repeat names
+/// read by the iteration.
+#[test]
+fn an_award_in_another_scope_is_copied() {
+    let shown = r#"<p name="p">$a.creditAchieved</p>"#;
+    let nested = r#"<answer name="a"><mathInput name="mi"/><award copy="$r[2].q[1].aw" credit="0.5"/></answer>
+        <repeat name="r" for="4 5" valueName="v"><repeat name="q" for="7 8" valueName="w"><math name="m">$v+$w</math><award name="aw"><when>$mi = $m and $v = 5</when></award></repeat></repeat>"#;
+    let from_case = r#"<answer name="a"><mathInput name="mi"/><award copy="$aw"/></answer>
+        <conditionalContent><case condition="true"><math name="k">12</math><award name="aw">$k</award></case></conditionalContent>"#;
+    let into_case = r#"<award name="aw"><when>$mi = 12</when></award>
+        <conditionalContent><case condition="true"><answer name="a"><mathInput name="mi"/><award copy="$aw"/></answer><p name="p">$a.creditAchieved</p></case></conditionalContent>"#;
+    for (source, shown, credit) in [
+        (nested, shown, "0.5"),
+        (from_case, shown, "1"),
+        (into_case, "", "1"),
+    ] {
+        let source = format!("{source}{shown}");
+        assert_eq!(
+            submitted(&source, &[("mi", "12")], &["a"]),
+            credit,
+            "{source}"
+        );
+        assert_eq!(submitted(&source, &[("mi", "11")], &["a"]), "0", "{source}");
+    }
+}

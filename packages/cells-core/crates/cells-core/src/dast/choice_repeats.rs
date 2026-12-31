@@ -41,6 +41,19 @@ pub(super) struct Iteration {
     value: Option<(StrId, Value)>,
     /// Its `indexName`, and the iteration's place, from 1.
     index: Option<(StrId, f64)>,
+    /// The iterations an award copied out of them is read in.
+    pub(super) within: Vec<Within>,
+}
+
+/// An iteration of a repeat, whose names what is copied out of it reads by
+/// the iteration ([`super::copied_awards`]).
+#[derive(Clone)]
+pub(super) struct Within {
+    /// The names the repeat holds, its `valueName` and `indexName` too.
+    pub(super) names: Vec<String>,
+    /// The reference that names the iteration, by its first `parts` parts.
+    pub(super) path: NodeId,
+    pub(super) parts: usize,
 }
 
 impl Iteration {
@@ -48,6 +61,7 @@ impl Iteration {
     pub(super) const NONE: Iteration = Iteration {
         value: None,
         index: None,
+        within: Vec::new(),
     };
 }
 
@@ -525,7 +539,12 @@ impl Dast {
     /// answer with content beside its awards ([`Dast::answer_runs`]). The
     /// version hash stays the document's.
     pub(crate) fn write_choice_repeats(&mut self) {
-        // First, so that an answer's content is told from its awards.
+        // First, so that an award copied is one of its answer's.
+        let copies = self.copied_awards();
+        if !copies.is_empty() {
+            self.write_again(&mut |w| w.copied_awards(&copies));
+        }
+        // Then, so that an answer's content is told from its awards.
         let held = self.held_awards();
         if !held.is_empty() {
             let mut picks = 0;
@@ -614,6 +633,7 @@ impl Copier<'_> {
             let it = Iteration {
                 value: r.value_name.map(|name| (name, value)),
                 index: r.index_name.map(|name| (name, (k + 1) as f64)),
+                within: Vec::new(),
             };
             for &c in &r.choices {
                 written.push(self.node(c, &it, false));
@@ -665,25 +685,39 @@ impl Copier<'_> {
             NodeKind::Macro => match self.standing(n, it) {
                 Some(value) => return self.value(n, value, text),
                 None => {
-                    let path = d
-                        .macro_path(n)
-                        .iter()
-                        .copied()
-                        .zip(d.macro_parts(n))
-                        .map(|(name, part)| {
-                            let indices = d
-                                .part_indices(part)
-                                .map(|kids| kids.iter().map(|&k| self.node(k, it, true)).collect())
-                                .collect();
-                            (name, indices)
-                        })
-                        .collect();
+                    // A name of an iteration this is copied out of, by it.
+                    let head = d.strings.get(d.macro_path(n)[0]).trim();
+                    let within = (it.within.iter().rev())
+                        .find(|w| w.names.iter().any(|x| x == head))
+                        .cloned();
+                    let mut path = Vec::new();
+                    if let Some(w) = within {
+                        self.path_of(w.path, w.parts, &Iteration::NONE, &mut path);
+                    }
+                    self.path_of(n, usize::MAX, it, &mut path);
                     self.b.macro_(path)
                 }
             },
             kind => self.b.leaf(kind, d.str_id(n)),
         };
         self.wrote(written, n)
+    }
+
+    /// Adds the first `parts` parts of reference `n` to `path`.
+    fn path_of(
+        &mut self,
+        n: NodeId,
+        parts: usize,
+        it: &Iteration,
+        path: &mut Vec<(StrId, Vec<Vec<NodeId>>)>,
+    ) {
+        let d = self.d;
+        for (&name, part) in d.macro_path(n).iter().zip(d.macro_parts(n)).take(parts) {
+            let indices = (d.part_indices(part))
+                .map(|kids| kids.iter().map(|&k| self.node(k, it, true)).collect())
+                .collect();
+            path.push((name, indices));
+        }
     }
 
     /// Records that `written`, the last node, is of `n`.

@@ -5579,14 +5579,6 @@ steps:
       expect: { showsOf: [{ name: p, shows: "0" }] }
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5078"
-        reason: "an award copied from an iteration is refused, and the whole answer with it"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$r[1].aw\"/></answer>"'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -5606,19 +5598,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$mi"'
-    cells:
-        ref: "#5078, #5180"
-        reason: "an award reading an input written in a case is refused, and the answer copying it; no info at load where a reader could cause it"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "$mi"'
-            - 'after step 1 (setBoolean): no info at "$mi"'
-            - 'after the load: unexpected error cells-unsupported at "<when>$mi = x</when>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<when>$mi = x</when>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$aw\"/></answer>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$aw\"/></answer>"'
-            - "after step 1 (setBoolean): p shows"
-            - 'after step 2 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ```yaml case

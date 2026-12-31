@@ -9129,15 +9129,6 @@ doenetML: |
     <answer name="e"><label>E</label><mathInput name="mi"/><award>1</award></answer><answer name="c3" copy="$e"><label>E2</label></answer>
     <setup><module name="mm"><answer name="ans"><label>Estimate <em>p</em></label><award>1</award></answer></module></setup><module name="m" copy="$mm"/>
 expect: { renders: { src: { label: Source }, ext: { label: Extends }, cp: { label: Copies }, same: { label: Source }, s2: { label: "" }, c2: { label: Shown }, e.mi: { label: E }, c3.mi: { label: E2 }, m.ans: { label: Estimate p } } }
-expectedFailures:
-    cells:
-        ref: "#5792"
-        reason: "the input is labeled by the source's label"
-        fails:
-            - "after the load: renders ext: label"
-            - "after the load: renders cp: label"
-            - "after the load: renders c2: label"
-            - "after the load: renders c3.mi: label"
 ```
 
 ### answer.focused: an answer is focused while one of its inputs is

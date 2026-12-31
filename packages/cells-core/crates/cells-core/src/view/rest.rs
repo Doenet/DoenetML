@@ -1382,7 +1382,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     props([
                         ("open", r.bool(c, "open").into()),
                         ("canBeClosed", true.into()),
-                        ("sectionName", "Answer".into()),
+                        ("sectionName", r.word("givenAnswer", "Answer").into()),
                         ("hide", false.into()),
                     ])
                 }),

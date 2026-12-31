@@ -19,6 +19,7 @@ pub(crate) use case_lists::WholeCases;
 pub(crate) mod choice_cases;
 pub(crate) mod choice_repeats;
 mod considered_lists;
+mod copied_awards;
 pub(crate) mod held_awards;
 mod json;
 mod math_cases;

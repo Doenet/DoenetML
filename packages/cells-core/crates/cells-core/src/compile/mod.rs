@@ -935,6 +935,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     let dast = shown.as_ref().unwrap_or(dast);
     let made = (dast.has_choice_repeats()
         || dast.has_held_awards()
+        || dast.has_copied_awards()
         || dast.has_math_cases()
         || dast.has_answer_values()
         || !dast.answer_runs().is_empty()

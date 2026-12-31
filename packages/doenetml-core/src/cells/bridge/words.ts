@@ -62,6 +62,7 @@ const BRIDGE_NAMES: Record<string, (t: Translator) => string> = {
     feedback: (t) => t("feedback-heading", undefined, "Feedback"),
     proof: (t) => t("section-name.proof", undefined, "Proof"),
     solution: (t) => t("section-name.solution", undefined, "Solution"),
+    givenAnswer: (t) => t("section-name.given-answer", undefined, "Answer"),
 };
 
 /** The core's own words that are not a division's name, by message id: an

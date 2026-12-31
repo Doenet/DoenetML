@@ -977,6 +977,10 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
             .filter(|l| !l.is_empty())
             .unwrap_or_else(|| name_as_label(doc, c));
     }
+    // An extended or copied answer's input, the label its answer writes.
+    if let Some(answer) = answer_relabeling(doc, c) {
+        return label_of(r, answer);
+    }
     // A list's entry, the label of what it came from (INHERITANCE-1.9,
     // #5800).
     if let Some(referent) = doc.referent(c).or_else(|| doc.entry_stands_for(c)) {
@@ -1035,8 +1039,13 @@ fn label_source(doc: &Document, c: CompIdx) -> Option<CompIdx> {
         || doc
             .setting_written(c, "labelIsName")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
-        || doc.referent(c).is_some()
     {
+        return None;
+    }
+    if let Some(answer) = answer_relabeling(doc, c) {
+        return label_source(doc, answer);
+    }
+    if doc.referent(c).is_some() {
         return None;
     }
     if doc.components.dast_node[c.index()] == NodeId::NONE
@@ -1046,6 +1055,33 @@ fn label_source(doc: &Document, c: CompIdx) -> Option<CompIdx> {
         return label_source(doc, parent);
     }
     sole_input_of(doc, c).and_then(|answer| label_source(doc, answer))
+}
+
+/// The answer that extends or copies another and writes a label of its
+/// own, which its one input `c`, itself of the other's, shows over the
+/// other answer's (answer.label, #5792). None where the input it is of has
+/// a label written on it.
+fn answer_relabeling(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    let labels =
+        |k: CompIdx| kept_child(doc, k, "label").is_some() || doc.attr_text(k, "label").is_some();
+    let mut at = doc.referent(c)?;
+    let made = (doc.components.dast_node[c.index()] == NodeId::NONE)
+        .then(|| doc.parent(c))
+        .flatten()
+        .filter(|&p| is_tag(doc, p, "answer"));
+    let answer = made.or_else(|| sole_input_of(doc, c))?;
+    if !labels(answer) {
+        return None;
+    }
+    loop {
+        if labels(at) {
+            return None;
+        }
+        match doc.referent(at) {
+            Some(next) => at = next,
+            None => return Some(answer),
+        }
+    }
 }
 
 /// The answer `c` is the only input of, if it is one: the nearest answer
