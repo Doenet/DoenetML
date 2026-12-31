@@ -56,9 +56,4 @@ expectedFailures:
         reason: "shown with its brackets"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5273"
-        reason: "shown with its brackets"
-        fails:
-            - "after the load: shows"
 ```

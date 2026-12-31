@@ -257,6 +257,10 @@ impl Built {
     /// How many entries list `l`, which a collect gathers from, now has.
     pub fn live_length(&self, l: &crate::build::Length) -> u32 {
         let v = self.cells[self.comp_cells(l.list)[l.prop].index()];
+        // A collect's `maxNumber` that is blank is no maximum (#3832).
+        if v.is_nan() && self.component_type(l.list).gathers_components() {
+            return u32::MAX;
+        }
         if v >= 0.0 {
             v.ceil().min(f64::from(u32::MAX)) as u32
         } else {
@@ -665,6 +669,24 @@ impl Document {
         };
         let alive = scopes(built);
         let comps = &self.built.components;
+        // The iterations of the repeats of a type that forgets them, whose
+        // scope names no element of the source (`_addedChildren`, #5798).
+        let forgetting: crate::fx::HashSet<ScopeId> = (self.built.structure.repeats.iter())
+            .filter(|r| comps.component_type[r.comp.index()].forgets_dropped_iterations())
+            .flat_map(|r| r.iter_scopes.iter().copied())
+            .collect();
+        let in_forgetting = |session: &Session, mut s: ScopeId| {
+            for _ in 0..64 {
+                if forgetting.contains(&s) {
+                    return true;
+                }
+                if s == ScopeId::NONE || s == ScopeId::DOCUMENT {
+                    return false;
+                }
+                s = session.scopes[s].0;
+            }
+            false
+        };
         #[allow(clippy::iter_over_hash_type, reason = "each forgets its own scope")]
         for scope in scopes(&self.built) {
             if alive.contains(&scope) || scope == ScopeId::NONE {
@@ -675,7 +697,8 @@ impl Document {
                 .dast_node
                 .iter()
                 .zip(&comps.component_type)
-                .any(|(&n, ty)| n == node && ty.forgets_dropped_iterations());
+                .any(|(&n, ty)| n == node && ty.forgets_dropped_iterations())
+                || in_forgetting(session, scope);
             if forgets {
                 session.forget(scope);
                 Arc::make_mut(&mut session.withheld).retain(|&(s, ..), _| s != scope);

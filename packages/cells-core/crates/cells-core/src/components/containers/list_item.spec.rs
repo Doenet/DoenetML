@@ -22,7 +22,7 @@ spec! {
     case "an attribute nothing reads is an error, and the tag is made without it" {
         doenet r#"<ul><li value="3">a</li></ul><number name="n">1</number>"#;
         expect { "n.value" = 1 }
-        diagnostics["cells-unsupported-attribute"]
+        diagnostics["doenet-e0004"]
     }
 
     case "its text is its content's, as it shows" {

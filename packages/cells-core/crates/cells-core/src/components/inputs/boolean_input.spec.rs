@@ -115,4 +115,12 @@ spec! {
         dropped(1)
         expect { "a.value" = 0, "n.value" = 1 }
     }
+
+    // A toggle button an extend or a copy takes from its source ignores
+    // the `labelPosition` written on it: a warning there (#5048).
+    case "labelPosition on an extend or a copy of a toggle button is a warning" {
+        doenet r#"<booleanInput name="b" asToggleButton><label>On</label></booleanInput>
+                  <booleanInput name="e" extend="$b" labelPosition="start"/><booleanInput name="c" copy="$b" labelPosition="start"/>"#;
+        diagnostics["doenet-w0217", "doenet-w0217"]
+    }
 }

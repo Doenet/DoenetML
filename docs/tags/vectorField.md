@@ -84,14 +84,6 @@ expectedFailures:
             - 'no info at "dy=\"$n\""'
             - "after step 1 (typeMath): renders a: dx"
             - "after step 1 (typeMath): renders a: dy"
-    cells:
-        ref: "#5180, #5234"
-        reason: "no info, and nothing is used as entered"
-        fails:
-            - 'no info at "dx=\"$n\""'
-            - 'no info at "dy=\"$n\""'
-            - "after step 1 (typeMath): renders a: dx"
-            - "after step 1 (typeMath): renders a: dy"
 ```
 
 ```yaml case
@@ -103,13 +95,6 @@ expect:
     diagnostics: [{ level: error, marks: 'markLength="q"' }]
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "no diagnostic, and no arrows"
-        fails:
-            - 'after the load: renders a: markLength is null, expected 24'
-            - 'after the load: renders a: marks: at (1, 1) it draws none, expected [1,0]'
-            - 'after the load: no error at "markLength=\"q\""'
-    cells:
         ref: "#5234"
         reason: "no diagnostic, and no arrows"
         fails:

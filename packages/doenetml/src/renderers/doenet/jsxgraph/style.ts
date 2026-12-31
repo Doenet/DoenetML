@@ -50,6 +50,9 @@ export type StyleProps = {
     fixLocation?: boolean;
     /** Whether a drag may move it at all, as the core decides it. */
     movable?: boolean;
+    /** False when a drag may not move the whole of it (ADR 0070), as some
+     * kinds send it in place of `movable`. */
+    draggable?: boolean;
     /** The layer it is drawn on (`layer`, default 0): each of its objects
      * is drawn at `10 * layer` above the offset its kind is drawn at, as
      * `DoenetViewer`'s. */
@@ -336,6 +339,10 @@ export type StyleTargets = {
     /** What a drag of the whole object moves: fixed when it is held in
      * place or the core says it is not movable. */
     drag?: JSG.GeometryElement[];
+    /** What is lit under the pointer to show that a drag moves the whole
+     * object, when that is not `drag` (a polygon, whose own `update` says
+     * what of it is fixed). */
+    lit?: JSG.GeometryElement[];
     /** What drags one part alone (an end's handle): fixed when it is held
      * in place. */
     parts?: JSG.GeometryElement[];
@@ -425,9 +432,10 @@ export function applyStyle(
         );
     }
     // What a drag cannot move is not lit under the pointer, as
-    // DoenetViewer's `highlight: !fixLocation`; lit again once it can be.
-    const still = held || props.movable === false;
-    for (const o of targets.drag ?? []) {
+    // DoenetViewer's `highlight: !fixLocation`, which `draggable="false"`
+    // sets too; lit again once it can be (#5925).
+    const still = held || props.movable === false || props.draggable === false;
+    for (const o of targets.lit ?? targets.drag ?? []) {
         if (still && o.getAttribute("highlight") === true) {
             unlit.add(o);
             o.setAttribute({ highlight: false });

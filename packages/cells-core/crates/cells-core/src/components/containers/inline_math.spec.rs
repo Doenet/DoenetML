@@ -37,7 +37,7 @@ spec! {
     case "an attribute nothing reads is an error, and the tag is made without it" {
         doenet r#"<p><m simplify>x+x</m></p><number name="n">1</number>"#;
         expect { "n.value" = 1 }
-        diagnostics["cells-unsupported-attribute"]
+        diagnostics["doenet-e0004"]
     }
 
     case "its latex is the LaTeX it draws, and its text that LaTeX's text (#4266)" {
@@ -64,8 +64,11 @@ spec! {
         expect { "a.latex" = "x = 5", "a.text" = "x = 5", "b.latex" = "y = abc" }
     }
 
-    case "with a block in it, its LaTeX is not made, with a warning" {
-        doenet r#"<m name="a">x <p>y</p></m><p>$a.latex</p>"#;
-        diagnostics["cells-unsupported"]
+    // Only what LaTeX writes is drawn in it: a block isn't, with a
+    // warning at it (DIAGNOSTICS-2.1, #4304).
+    case "with a block in it, the block is no part of it, with a warning" {
+        doenet r#"<m name="a">x <p>y</p></m><text name="t">$a.latex</text>"#;
+        expect { "t.value" = "x" }
+        diagnostics["doenet-w0107"]
     }
 }

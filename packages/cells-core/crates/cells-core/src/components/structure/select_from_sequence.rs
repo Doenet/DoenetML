@@ -10,7 +10,7 @@ use crate::components::values::typed_sequence::{
     SeqKind, TypedParams, choose, letter_run, letters_to_number, math_port, math_values_probed,
 };
 use crate::error::{Error, Result};
-use crate::limits::{MAX_VEC_IN, byte};
+use crate::limits::{MAX_WIDE_VEC_IN, byte};
 use crate::program::{
     Avoid, Dist, Order, VecOp, sequence_count, sequence_index, sequence_parameters,
 };
@@ -459,7 +459,12 @@ fn avoid_numbers(
 /// 0041, decision 9), or math of references (`2$n`). Math without one
 /// (`2+1`, `2,`) is refused.
 fn exclude_sources(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<Vec<Source>> {
-    ctx.list_entries(pieces, f64::INFINITY)?
+    ctx.list_entries(pieces, f64::INFINITY)
+        // Marked at the attribute (#5401).
+        .map_err(|e| match e {
+            Error::BadMath { .. } => e.at_attr("exclude"),
+            e => e,
+        })?
         .into_iter()
         .map(|entry| match entry {
             ListEntry::Ref(p) => Ok(Source::reference(p)),
@@ -499,10 +504,23 @@ fn plan_typed(
         Some(s) => (ctx.source_text(s))
             .or_else(|| ctx.known_text(reference_of(s)?))
             .map(Some)
-            .ok_or_else(|| {
-                Error::Unsupported(format!(
+            .ok_or_else(|| match reference_of(s) {
+                // A reference that names nothing is the mistake: its error,
+                // at it (DIAGNOSTICS-2.7, #5398).
+                Some(p)
+                    if ctx.is_nothing(p)
+                        && let (Some(mark), shown) = ctx.ref_mark(p) =>
+                {
+                    Error::AtNode {
+                        mark,
+                        error: Box::new(Error::UnknownName(
+                            shown.trim_start_matches('$').to_string(),
+                        )),
+                    }
+                }
+                _ => Error::Unsupported(format!(
                     "<{tag} type=\"{written}\"> whose `{name}` is no literal"
-                ))
+                )),
             }),
     };
     let length = match &attrs.length {
@@ -591,10 +609,11 @@ fn plan_typed(
                 ctx.error_not_boxing(e);
             }
             run.interned(ctx)?;
-            if 5 + run.exclude.len() > MAX_VEC_IN {
+            // A vector operator reads as many as the wide width (#5447).
+            if 5 + run.exclude.len() > MAX_WIDE_VEC_IN {
                 return Err(Error::Unsupported(format!(
                     "<{tag}> excluding more than {} values",
-                    MAX_VEC_IN - 5
+                    MAX_WIDE_VEC_IN - 5
                 )));
             }
             let order = order(attrs.sort)?;
@@ -804,10 +823,11 @@ fn one_pick(
     to: Source,
     exclude: Vec<Source>,
 ) -> Result<ElemWiring> {
-    if 4 + exclude.len() > MAX_VEC_IN {
+    // A vector operator reads as many as the wide width (#5447).
+    if 4 + exclude.len() > MAX_WIDE_VEC_IN {
         return Err(Error::Unsupported(format!(
             "<selectFromSequence> excluding more than {} values",
-            MAX_VEC_IN - 4
+            MAX_WIDE_VEC_IN - 4
         )));
     }
     // A literal parameter is a constant: never state, as no request

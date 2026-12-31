@@ -220,12 +220,6 @@ expect:
                 - { as: text, textColor: black }
                 - { as: display, textColor: "#D4042D" }
                 - { as: inline, textColor: black }
-expectedFailures:
-    cells:
-        ref: "#5812"
-        reason: "a number with renderAsMath is drawn as text"
-        fails:
-            - 'after the load: renders p: values'
 ```
 
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
@@ -1275,13 +1269,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$t.sectionNumber"'
             - 'unexpected warning doenet-w0204 at "<boolean>$t.sectionNumber > 1</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$t.sectionNumber"'
-            - 'unexpected warning doenet-w0204 at "$t.sectionNumber"'
 ```
 
 ```yaml case
@@ -1293,12 +1280,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "2 2|2 3" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "2 2|3 4" }] } }
-expectedFailures:
-    cells:
-        ref: "#4092"
-        reason: "asList on a section is warned about as the deprecated attribute"
-        fails:
-            - 'unexpected warning doenet-w0108 at "asList"'
 ```
 
 ### PROPERTIES-2.2: sections are numbered among themselves, and titled blocks share a counter within their section
@@ -1745,10 +1726,6 @@ expectedFailures:
         ref: "#5914"
         reason: "the table in the setup is counted"
         fails: ["after the load: q"]
-    cells:
-        ref: "#5914"
-        reason: "the table in the setup is counted"
-        fails: ["after the load: q"]
 ```
 
 ```yaml case
@@ -1760,10 +1737,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "1" }] }
 expectedFailures:
     js:
-        ref: "#5914"
-        reason: "the figure in the setup is counted"
-        fails: ["after the load: q"]
-    cells:
         ref: "#5914"
         reason: "the figure in the setup is counted"
         fails: ["after the load: q"]
@@ -1780,10 +1753,6 @@ expectedFailures:
         ref: "#5914"
         reason: "the equation in the setup is counted"
         fails: ["after the load: q"]
-    cells:
-        ref: "#5914"
-        reason: "the equation in the setup is counted"
-        fails: ["after the load: q"]
 ```
 
 ```yaml case
@@ -1797,10 +1766,6 @@ expectedFailures:
         ref: "#5914"
         reason: "the three rows in the setup are counted"
         fails: ["after the load: q"]
-    cells:
-        ref: "#5914"
-        reason: "the three rows in the setup are counted"
-        fails: ["after the load: q"]
 ```
 
 ```yaml case
@@ -1811,10 +1776,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "1" }] }
 expectedFailures:
     js:
-        ref: "#5914"
-        reason: "the footnote in the setup is counted"
-        fails: ["after the load: q"]
-    cells:
         ref: "#5914"
         reason: "the footnote in the setup is counted"
         fails: ["after the load: q"]
@@ -1840,10 +1801,6 @@ expectedFailures:
         ref: "#5914"
         reason: "the four tables in the setup are counted"
         fails: ["after the load: q"]
-    cells:
-        ref: "#5914"
-        reason: "the four tables in the setup are counted"
-        fails: ["after the load: q"]
 ```
 
 ```yaml case
@@ -1854,10 +1811,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "1" }] }
 expectedFailures:
     js:
-        ref: "#5914"
-        reason: "the table in the setup is counted"
-        fails: ["after the load: q"]
-    cells:
         ref: "#5914"
         reason: "the table in the setup is counted"
         fails: ["after the load: q"]

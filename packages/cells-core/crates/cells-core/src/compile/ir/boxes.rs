@@ -288,6 +288,20 @@ impl Boxes<'_> {
         x: ElemId,
     ) {
         let x_el = &templates[t.index()].elems[x.index()];
+        // One whose error is marked where it is written (an inline choice
+        // input copying an input in a choice, REFERENCES-1.11) keeps it
+        // there: the reader is boxed with nothing more to say.
+        if x_el.node != NodeId::NONE && self.marked.contains(&x_el.node) {
+            let node = templates[t.index()].elems[e.index()].node;
+            if node != NodeId::NONE {
+                self.silent.insert(node);
+                self.here.insert(node);
+            }
+            for (dt, de) in subtree(templates, t, e) {
+                self.make_box(templates, tables, dt, de, (dt, de) != (t, e));
+            }
+            return;
+        }
         let found = (x_el.node != NodeId::NONE)
             .then(|| self.errors.iter().find(|d| d.node == Some(x_el.node)))
             .flatten()

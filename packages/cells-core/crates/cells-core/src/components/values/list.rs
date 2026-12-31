@@ -446,6 +446,29 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
         })
         .collect();
     let items = &items[..];
+    // A matrix is an object, not a value, though its value is a math
+    // (LISTS-2.5): beside a number or a math it is a mix (#5151).
+    let matrix = |t: ComponentType| listed_as_object(t);
+    if let (Some(&m), Some(&other)) = (
+        items.iter().find(|&&t| matrix(t)),
+        items.iter().find(|&&t| !matrix(t)),
+    ) {
+        let (first, second) =
+            match items.iter().position(|&t| t == m) < items.iter().position(|&t| t == other) {
+                true => (m, other),
+                false => (other, m),
+            };
+        return Err(Error::ListKindsMix {
+            tag: "list".into(),
+            kinds: format!("{}, {}", first.tag(), second.tag()),
+            args: Box::new(crate::diagnostics::list_mix_args(
+                "list",
+                false,
+                first.tag(),
+                second.tag(),
+            )),
+        });
+    }
     let entry = crate::components::types::join(items).ok_or_else(|| {
         let mut tags: Vec<&str> = items.iter().map(|t| t.tag()).collect();
         tags.dedup();
@@ -466,6 +489,13 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
     out.ty = of_entry(entry).unwrap_or(ComponentType::ItemList);
     out.item = (out.ty == ComponentType::ItemList).then_some(entry);
     Ok(out)
+}
+
+/// Whether an item of type `ty`, though its value is a math, is an object
+/// among a list's items (LISTS-2.5): a `<matrix>`, beside a number or a
+/// math a mix (#5151).
+pub(crate) fn listed_as_object(ty: ComponentType) -> bool {
+    ty == ComponentType::Matrix
 }
 
 /// Whether an item of type `ty` is one a list with a written value,
@@ -664,7 +694,23 @@ fn is_content(ty: ComponentType) -> bool {
 /// `type` (#3163).
 fn holds_components_of(ty: ComponentType) -> bool {
     use crate::components::types::TypeKind;
-    ty.response().is_none() && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
+    // Objects a list holds whole though another kind here, as the current
+    // core takes them (#5595).
+    const OBJECTS: [ComponentType; 5] = [
+        ComponentType::Matrix,
+        ComponentType::PeriodicSet,
+        ComponentType::SubsetOfReals,
+        ComponentType::Spreadsheet,
+        ComponentType::OrbitalDiagram,
+    ];
+    if OBJECTS.contains(&ty) {
+        return true;
+    }
+    // Nothing a reader enters something in (an input, which is its
+    // value), nor a list of vectors (#5595).
+    !crate::components::containers::label::takes_a_label_for(ty)
+        && ty != ComponentType::ControlVectors
+        && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
 }
 
 /// The capped list of typed list `ty` (ADR 0129, amended): a typed list
@@ -731,9 +777,17 @@ pub(crate) fn hint(text: &str) -> Option<Hint> {
         return None;
     }
     if pieces.iter().all(|p| p.chars().all(char::is_alphabetic)) {
+        // A word math reads as one symbol (`alpha`, `pi`) or a function's
+        // name (`sin`) is no product (LISTS-1.8, #5317).
+        let product = |p: &str| {
+            let mut engine = crate::sym::Engine::new();
+            engine
+                .parse(p)
+                .is_ok_and(|h| engine.symbol(h).is_none() && engine.text(h).contains(' '))
+        };
         return pieces
             .iter()
-            .find(|p| p.chars().count() > 1 && *p != "pi")
+            .find(|p| p.chars().count() > 1 && product(p))
             .map(|p| Hint::Words(p.clone()));
     }
     let tuple = |p: &str| {

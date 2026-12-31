@@ -113,6 +113,7 @@ fn written(
     wiring: &mut ElemWiring,
     extend: Option<RefId>,
 ) -> Result<Wire> {
+    let extend = ctx.linked_list().or(extend);
     if let Some(p) = ctx.held_copy() {
         let list = whole(ctx, p)?;
         return Ok(super::over_value::held(wiring, list));

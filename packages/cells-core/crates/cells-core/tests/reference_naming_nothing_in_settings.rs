@@ -14,7 +14,9 @@ fn codes(src: &str) -> Vec<&'static str> {
 fn a_setting_naming_nothing_is_one_error_at_the_reference() {
     for src in [
         r#"<math simplify="$nothing">x</math>"#,
-        r#"<paginatorControls previousLabel="$nothing"/>"#,
+        // With a paginator to name: controls naming none are an error of
+        // their own (#5557).
+        r#"<paginator name="p"><p>a</p></paginator><paginatorControls paginator="$p" previousLabel="$nothing"/>"#,
         r#"<p><selectFromSequence to="$nothing"/></p>"#,
         r#"<selectFromSequence name="a" to="3"/><selectFromSequence to="$a+$nothing"/>"#,
         r#"<selectFromSequence length="$nothing"/>"#,

@@ -12,7 +12,9 @@ import {
     useGraphObjects,
     xy,
     sendClicked,
+    sendFocused,
 } from "./jsxgraph/use-graph-objects";
+import { onDrag } from "./jsxgraph/drag-object";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
@@ -74,11 +76,11 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node, htmlId }) => {
                 [center, () => radius.current],
                 look.line(),
             );
-            circle.on("drag", () => {
-                send("moveCircle", { center: xy(center) });
+            onDrag(circle, [center], resync, ([at]) => {
+                send("moveCircle", { center: at });
             });
-            circle.on("up", resync);
-            sendClicked(circle, send, "circleClicked");
+            sendClicked([circle], send, "circleClicked");
+            sendFocused([circle], send, "circleFocused");
             // The marker off the board: a drag moves the circle with it.
             const indicator: JSG.Point = board.create("point", [0, 0], {
                 ...look.point(),
@@ -91,13 +93,11 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node, htmlId }) => {
                 const [cx, cy] = xy(center);
                 offset.current = [cx - ix, cy - iy];
             });
-            indicator.on("drag", () => {
-                const [ix, iy] = xy(indicator);
+            onDrag(indicator, [indicator], resync, ([[ix, iy]]) => {
                 send("moveCircle", {
                     center: [ix + offset.current[0], iy + offset.current[1]],
                 });
             });
-            indicator.on("up", resync);
             return {
                 objects: [indicator, circle, center],
                 circle,
@@ -121,6 +121,12 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node, htmlId }) => {
                 0,
                 typeof selectedStyle?.fillOpacity === "number",
             );
+            // Filled, its inside is dragged and pressed too, as DoenetViewer's.
+            if (circle.getAttribute("hasInnerPoints") !== (filled === true)) {
+                circle.setAttribute({
+                    hasInnerPoints: filled === true,
+                } as JSG.GeometryElementAttributes);
+            }
             setVisible(circle, finite(cx, cy, r));
             setCoords(center, cx, cy);
             radius.current = r;

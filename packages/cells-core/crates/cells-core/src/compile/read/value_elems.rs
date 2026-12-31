@@ -45,6 +45,16 @@ impl SourceReader<'_> {
         {
             return true;
         }
+        // In a `<math>`, an atom or an ion is its `math`, its symbol, as
+        // one named whole is (`Flags::math_in_math`, #5526).
+        if def.children.kind == ChildrenKind::Math
+            && !owner.plays(crate::components::Role::BooleanValue)
+            && self.dast.kind(n) == NodeKind::Element
+            && ComponentType::from_tag(self.dast.str(n))
+                .is_some_and(|ty| ty.def().flags.math_in_math)
+        {
+            return true;
+        }
         // In a `<boolean>`, a `<list>` is the typed list outlining settles
         // it as, whose value is its entries, compared in the engine as a
         // reference to it is (#3536), as in a `<when>` (#3668).
@@ -346,13 +356,17 @@ impl SourceReader<'_> {
         {
             return true;
         }
+        // A module is what it holds, as a group is (PLACEMENT-1.1, #5318).
+        if tag == "module" {
+            return true;
+        }
         // A collection read as the list of its items' values (a repeat,
         // ADR 0041 decision 5, #3822): `(<repeat>…</repeat>)` is a tuple
         // of its items.
         if ty.default_prop().is_none() && ty.value_sel().is_some() {
             return true;
         }
-        !matches!(tag, "setup" | "module")
+        tag != "setup"
             && !ty.is_input()
             && ty.structure_kind().is_none()
             && ty.def().machinery.is_none()
@@ -486,6 +500,20 @@ impl SourceReader<'_> {
             .map(ElemId::from_index)
     }
 
+    /// The element of template `t` written at `n`, where it is one value a
+    /// response keeps (answer.consider-as-responses): no list, structure or
+    /// input.
+    pub(in crate::compile) fn one_value_elem(&self, t: TemplateId, n: NodeId) -> Option<ElemId> {
+        let elems = &self.outlined(t).elems;
+        let x = elems.iter().position(|el| el.node == n && !el.cloned)?;
+        let ty = elems[x].component_type;
+        (ty.structure_kind().is_none()
+            && ty.response().is_none()
+            && ty.default_prop().is_some()
+            && !matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_)))
+        .then(|| ElemId::from_index(x))
+    }
+
     /// Whether element `n` is notation whose LaTeX a `<math>` reads as math
     /// (an `<m>`, #3163): of a type with a `math` prop and no default one.
     pub(in crate::compile) fn reads_as_its_math(&self, n: NodeId) -> bool {
@@ -597,8 +625,18 @@ impl SourceReader<'_> {
     pub(in crate::compile) fn input_in_value(&self, n: NodeId) -> Option<Error> {
         let d = self.dast;
         let input = ComponentType::from_tag(d.str(n)).filter(|c| c.is_input())?;
-        // The tag that reads values: a `<group>` around the input is read
-        // as what it holds.
+        let parent = self.read_in(n).map_or("", |p| d.str(p));
+        Some(Error::InputNotShown {
+            input: input.tag().into(),
+            tag: parent.into(),
+        })
+    }
+
+    /// The element that reads the value of `n`, which is written in it: a
+    /// `<group>` around `n` is read as what it holds. None for what is
+    /// written in an attribute. A scan, for a message.
+    pub(in crate::compile) fn read_in(&self, n: NodeId) -> Option<NodeId> {
+        let d = self.dast;
         let holding = |n: NodeId| {
             NodeId::below(d.len())
                 .find(|&p| d.kind(p) == NodeKind::Element && d.children(p).contains(&n))
@@ -607,11 +645,7 @@ impl SourceReader<'_> {
         while let Some(p) = parent.filter(|&p| d.str(p) == "group") {
             parent = holding(p);
         }
-        let parent = parent.map_or("", |p| d.str(p));
-        Some(Error::InputNotShown {
-            input: input.tag().into(),
-            tag: parent.into(),
-        })
+        parent
     }
 
     /// Whether node `n` (a `$ref`, or an element in a value position)
@@ -765,6 +799,8 @@ impl SourceReader<'_> {
             && (self.dast.str(el.node) != "conditionalContent" || !self.holds_award(el.node))
             && (self.is_when_value_element(el.node)
                 || shows_notation(ty)
+                // An atom or an ion is its `math` (#5526).
+                || ty.def().flags.math_in_math
                 // Built, of a plain function too: the value it is.
                 || self.dast.str(el.node) == "evaluate")
             // A group with no input in it is a value as what it holds is;

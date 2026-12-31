@@ -209,12 +209,10 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "length=\"$n\""'
             - 'after step 1 (typeMath): no info at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean\"><sequence length=\"$n\"/></summaryStatistics>"'
     cells:
-        ref: "#4235, #3798, #5706"
-        reason: "no info at load where a reader could cause it, and the cell is ＿"
+        ref: "#4235, #5706"
+        reason: "the cell is ＿"
         fails:
-            - 'after the load: no info at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean\"><sequence length=\"$n\"/></summaryStatistics>"'
             - 'after step 1 (typeMath): renders s: statistics: "mean ＿, count 0", expected "mean (empty), count 0"'
-            - 'after step 1 (typeMath): no info at "<summaryStatistics name=\"s\" statisticsToDisplay=\"count mean\"><sequence length=\"$n\"/></summaryStatistics>"'
 ```
 
 ## The table
@@ -288,14 +286,6 @@ expectedFailures:
             - 'after the load: no error at "statisticsToDisplay=\"\""'
             - 'after the load: unexpected info doenet-i0021 at "<summaryStatistics name=\"a\" statisticsToDisplay=\"mean mode\">1 2</summaryStatistics>"'
             - 'after the load: unexpected info doenet-i0021 at "<summaryStatistics name=\"b\" statisticsToDisplay=\"mode\">1 2</summaryStatistics>"'
-    cells:
-        ref: "#5234"
-        reason: "no diagnostic, and the table is empty with none left"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "statisticsToDisplay=\"mean mode\""'
-            - 'after the load: no error at "statisticsToDisplay=\"mode\""'
-            - 'after the load: no error at "statisticsToDisplay=\"\""'
 ```
 
 ### summaryStatistics.digits: the settings of a number's digits are its statistics', but for the count

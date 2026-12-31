@@ -123,6 +123,11 @@ pub struct ComponentTable {
     /// names (`<point extend="$r[$i].A"/>`): a reference to the one there
     /// now ([`Document::referent`]).
     pub chosen: crate::fx::HashMap<CompIdx, ChosenSettings>,
+    /// Each link a component waits on through a list entry an index from
+    /// cells names (`triggerWhenObjectsClicked="$l[$i]"`, #5801): the
+    /// component, its attribute, and the entries the index chooses among
+    /// (ADR 0092).
+    pub chosen_links: Vec<(CompIdx, u16, ChosenSettings)>,
     /// Each `$ref` child that names its referent's own value by a prop
     /// (`$P.coords`), shown as the referent is: a value, drawn though the
     /// referent is hidden (#3944).
@@ -875,9 +880,12 @@ impl Document {
                 .collect();
             todo.reverse();
             while let Some(k) = todo.pop() {
+                // A collect's, what it gathers (#5528).
                 if self
                     .component_type(k)
                     .plays(crate::components::Role::ItemList)
+                    || self.component_type(k).def().machinery
+                        == Some(crate::components::Machinery::Collect)
                 {
                     let mut more: Vec<CompIdx> = self
                         .children(k)
@@ -1326,7 +1334,13 @@ impl Document {
                 last_scope = scope;
             }
         }
-        let separator = match self.attr_through(c, "asList") {
+        // A copy in an extend of what holds it reads its original's
+        // (REFERENCES-2.1, #4643).
+        let as_list = self.attr_through(c, "asList").or_else(|| {
+            let source = self.copied_row(c)?;
+            self.attr_through(source, "asList")
+        });
+        let separator = match as_list {
             Some(t) if t.trim().eq_ignore_ascii_case("false") => "",
             _ if block => "",
             _ => ", ",

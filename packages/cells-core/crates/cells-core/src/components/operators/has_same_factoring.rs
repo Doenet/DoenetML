@@ -47,9 +47,11 @@ component! {
         allowedErrorInNumbers: Text,
         allowedErrorIsAbsolute: Bool(false),
         includeErrorInNumberExponents: Bool(false),
+        // How many sign errors the two may differ by where they are
+        // compared, as the current core's: a literal count.
+        numSignErrorsMatched: Text,
         // Compare attributes the current core's takes (a `<boolean>`'s)
         // and compares nothing by: taken, changing nothing.
-        // `numSignErrorsMatched`, which it does compare by, is refused.
         symbolicEquality: Text,
         expandOnCompare: Text,
         simplifyOnCompare: Text,
@@ -79,6 +81,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
         },
     };
+    let sign_errors = match attrs.numSignErrorsMatched.as_deref() {
+        None => 0,
+        Some(text) => text.trim().parse::<u8>().map_err(|_| {
+            Error::Unsupported(format!(
+                "numSignErrorsMatched=\"{}\": only a literal count is modelled",
+                text.trim()
+            ))
+        })?,
+    };
     let opts = FactoringOpts {
         restrict_division: attrs.restrictDivision,
         monomial_must_match: attrs.monomialFactorMustMatch,
@@ -86,6 +97,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         allowed_error_bits: allowed_error.to_bits(),
         error_is_absolute: attrs.allowedErrorIsAbsolute,
         error_in_exponents: attrs.includeErrorInNumberExponents,
+        sign_errors,
     };
     let variable = variables_of(ctx, "variable", attrs.variable)?
         .into_iter()

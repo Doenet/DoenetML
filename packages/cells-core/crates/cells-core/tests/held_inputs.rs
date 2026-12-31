@@ -51,7 +51,7 @@ const INPUTS: &[(&str, &str, &str, &[Does])] = &[
     ("parsons", "", "<block>a</block><block>b</block>", &[Act("updateArrangement", &[1.0, 2.0, 0.0, 0.0])]),
     ("codeEditor", "", "", &[Edit]),
     ("orbitalDiagramInput", "", "", &[Act("addRow", &[]), Act("addBox", &[])]),
-    ("orbitalDiagramInput", r#"prefill="1s U""#, "", &[Act("removeBox", &[]), Act("addDownArrow", &[]), Act("removeArrow", &[])]),
+    ("orbitalDiagramInput", r#"prefill="U" prefillLabel="1s""#, "", &[Act("removeBox", &[]), Act("addDownArrow", &[]), Act("removeArrow", &[])]),
     ("pretzel", "", PROBLEMS, &[Text(".q1[1]", "value")]),
 ];
 

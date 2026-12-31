@@ -72,7 +72,7 @@ spec! {
     case "an attribute nothing reads is an error, and the tag is made without it" {
         doenet r#"<sideBySide gap="5%"><p>a</p></sideBySide><number name="n">1</number>"#;
         expect { "n.value" = 1 }
-        diagnostics["cells-unsupported-attribute"]
+        diagnostics["doenet-e0004"]
     }
 
     case "no reference names a layout attribute" {
@@ -95,6 +95,14 @@ spec! {
             "w2.value" = 30, "m2.value" = 10, "v1.value" = "middle", "gg.value" = 10,
         }
         diagnostics []
+    }
+
+    // A `<setup>` directly in it is drawn as nothing, so it is no panel
+    // of the layout it plans (#5540). In a group, a module or a repeat,
+    // the view counts them: see tests/view.rs.
+    case "a setup in it is no panel" {
+        doenet r#"<sideBySide name="a"><setup><number>1</number></setup><graph/><graph/></sideBySide>"#;
+        expect { "a.widths" = [50, 50] }
     }
 
     // A reader's change to the layout is refused (ATTRIBUTES-2.1).

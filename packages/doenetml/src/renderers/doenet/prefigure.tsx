@@ -14,6 +14,12 @@
  * none of it.
  */
 import React from "react";
+import { useElementId } from "../utils";
+import {
+    type GraphControlsProps,
+    GraphWithControls,
+    useAvailableWidth,
+} from "./graph-controls/layout";
 import {
     buildPrefigureDiagram,
     currentPrefigureDebounceMs,
@@ -136,11 +142,15 @@ function PrefigureFrame({
     htmlId,
     props,
     withDescription,
+    containerRef,
     children,
 }: {
     htmlId: string | undefined;
     props: FrameProps;
     withDescription: boolean;
+    /** The frame's outer element, whose width a controls panel is laid out
+     * by. */
+    containerRef?: React.Ref<HTMLDivElement>;
     children: React.ReactNode;
 }) {
     const inline = props.displayMode === "inline";
@@ -172,7 +182,11 @@ function PrefigureFrame({
     }
     const decorative = props.decorative === true;
     return (
-        <div style={outerStyle} id={htmlId ? `${htmlId}-container` : undefined}>
+        <div
+            style={outerStyle}
+            id={htmlId ? `${htmlId}-container` : undefined}
+            ref={containerRef}
+        >
             <div style={innerStyle}>
                 <div
                     id={htmlId ? `${htmlId}-description` : undefined}
@@ -482,15 +496,31 @@ export const PrefigureGraph: BasicComponent<PrefigureData> = ({
 }) => {
     const { xml, hasAuthorAnnotations } = usePrefigureXml(node);
     const props = node.data.props;
+    // Its controls panel beside the diagram, as a JSXGraph graph's (#3345),
+    // and as `DoenetViewer` lays out a PreFigure graph's.
+    const containerRef = React.useRef<HTMLDivElement>(null);
+    const availableWidth = useAvailableWidth(containerRef);
+    const controlsId = useElementId(htmlId);
     return (
-        <PrefigureFrame htmlId={htmlId} props={props} withDescription={true}>
-            <PrefigureDiagram
-                htmlId={htmlId}
-                xml={xml}
-                hasAuthorAnnotations={hasAuthorAnnotations}
-                props={props}
-                surfaceStyle={surfaceStyleOf(props)}
-            />
+        <PrefigureFrame
+            htmlId={htmlId}
+            props={props}
+            withDescription={true}
+            containerRef={containerRef}
+        >
+            <GraphWithControls
+                htmlId={controlsId}
+                props={props as GraphControlsProps}
+                availableWidth={availableWidth}
+            >
+                <PrefigureDiagram
+                    htmlId={htmlId}
+                    xml={xml}
+                    hasAuthorAnnotations={hasAuthorAnnotations}
+                    props={props}
+                    surfaceStyle={surfaceStyleOf(props)}
+                />
+            </GraphWithControls>
         </PrefigureFrame>
     );
 };

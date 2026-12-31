@@ -11,6 +11,7 @@ import {
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
+import { clockwise } from "./jsxgraph/angle-direction";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
 
@@ -21,7 +22,10 @@ type AngleData = {
             numericalFirstPoint: [number, number];
             /** Its vertex. */
             numericalVertex: [number, number];
-            /** Its measure, counterclockwise from the first ray. */
+            /** A point on the ray it turns to, which says which way it
+             * turns: the core sends its measure, not a direction. */
+            numericalThirdPoint?: [number, number];
+            /** Its measure. */
             radians: number;
             /** The arc's radius. */
             radius: number;
@@ -33,7 +37,8 @@ type AngleData = {
 
 /**
  * An angle: an arc at its vertex, from the ray through its first point,
- * turning counterclockwise by its measure. It follows what it is measured
+ * turning by its measure toward its third point (`angle.reflex`): the
+ * arc drawn is the one measured, whichever way round that is. It follows what it is measured
  * from, and is not dragged itself.
  */
 export const AngleInGraph: BasicComponent<AngleData> = ({ node, htmlId }) => {
@@ -76,15 +81,27 @@ export const AngleInGraph: BasicComponent<AngleData> = ({ node, htmlId }) => {
             {
                 numericalFirstPoint: [x1, y1],
                 numericalVertex: [vx, vy],
+                numericalThirdPoint,
                 radians,
                 radius: r,
                 emphasizeRightAngle,
             },
         ) => {
-            // The ray it turns to: the first ray turned by the measure.
-            const [dx, dy] = [x1 - vx, y1 - vy];
+            // JSXGraph draws an angle counterclockwise from its first ray.
+            // One measured clockwise is drawn from its third ray instead.
+            const [sx, sy] = clockwise(
+                [x1, y1],
+                [vx, vy],
+                numericalThirdPoint,
+                radians,
+            )
+                ? numericalThirdPoint!
+                : [x1, y1];
+            // The ray it turns to: the ray it starts from turned by the
+            // measure.
+            const [dx, dy] = [sx - vx, sy - vy];
             const [c, s] = [Math.cos(radians), Math.sin(radians)];
-            setCoords(first, x1, y1);
+            setCoords(first, sx, sy);
             setCoords(vertex, vx, vy);
             setCoords(last, vx + c * dx - s * dy, vy + s * dx + c * dy);
             radius.current = r;

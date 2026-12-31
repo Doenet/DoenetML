@@ -85,6 +85,8 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(comma_text_entries(dast, &shown));
     list.extend(graph_settings(dast, &shown));
     list.extend(shapes_a_reader_unmakes(dast, &shown, &names));
+    list.extend(blank_coordinates(dast, &shown));
+    list.extend(radii_from_dragged_points(dast, &shown, &names));
     list.extend(positions_from_anchor(dast, &shown));
     list.extend(annotation_refs_of_text(dast, &shown));
     list.extend(unpaired_legend_labels(dast, &shown, &names));
@@ -226,10 +228,192 @@ fn shapes_a_reader_unmakes(
             }
             _ => continue,
         };
+        let why = if radius.is_some() { "apart" } else { "other" };
         let mut info = Diagnostic::info("cells-reader-unmakes-shape", Some(n), message.to_string());
-        info.args = texts(vec![("componentType", tag.to_string())]);
+        info.args = texts(vec![
+            ("componentType", tag.to_string()),
+            ("why", why.to_string()),
+        ]);
         info.attribute = Some("through".to_string());
         out.push(info);
+    }
+    out
+}
+
+/// An info at a circle's `radius` that reads a coordinate of a point a
+/// reader drags (`radius="$P.x"`, or `$pX` naming a `<math>` or a
+/// `<number>` that holds only such a reference): a drag can make it
+/// negative, read as not written meanwhile (DIAGNOSTICS-2.9,
+/// circle.definition, #5486). A point held by an attribute, an extend or
+/// anything written in it besides its coordinates is left out.
+fn radii_from_dragged_points(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+    names: &Names,
+) -> Vec<Diagnostic> {
+    // The one reference nodes `kids` hold beside blank text.
+    let only_macro = |kids: &[NodeId]| -> Option<NodeId> {
+        let mut found = None;
+        for &c in kids {
+            match d.kind(c) {
+                NodeKind::Text if d.str(c).trim().is_empty() => {}
+                NodeKind::Macro if found.is_none() && !d.macro_has_index(c) => found = Some(c),
+                _ => return None,
+            }
+        }
+        found
+    };
+    // Whether reference `m` is `$P.x` or `$P.y` of a point a reader drags.
+    let dragged_coordinate = |m: NodeId| -> bool {
+        let &[name, coord] = d.macro_path(m) else {
+            return false;
+        };
+        if !matches!(d.strings.get(coord), "x" | "y") {
+            return false;
+        }
+        let Some(p) = names.only(d, d.strings.get(name)) else {
+            return false;
+        };
+        let held = [
+            "fixed",
+            "fixLocation",
+            "draggable",
+            "extend",
+            "copy",
+            "constrainTo",
+        ];
+        d.str(p) == "point"
+            && d.copy_kind(p).is_none()
+            && !held.iter().any(|a| d.attr_peek(p, a).is_some())
+            && d.children(p).iter().all(|&c| match d.kind(c) {
+                NodeKind::Text => true,
+                NodeKind::Element => {
+                    matches!(d.str(c), "label" | "shortDescription" | "description")
+                }
+                _ => false,
+            })
+    };
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element
+            || d.str(n) != "circle"
+            || shown.contains(&n)
+            || d.copy_kind(n).is_some()
+        {
+            continue;
+        }
+        let Some(a) = d.attr_peek(n, "radius") else {
+            continue;
+        };
+        let Some(m) = only_macro(d.attr_children(a)) else {
+            continue;
+        };
+        let reads = dragged_coordinate(m)
+            || matches!(d.macro_path(m), &[name] if names
+                .only(d, d.strings.get(name))
+                .filter(|&v| {
+                    matches!(d.str(v), "math" | "number")
+                        && d.copy_kind(v).is_none()
+                        && d.attrs(v).all(|a| matches!(d.attr_name(a), "name" | "hide"))
+                })
+                .and_then(|v| only_macro(d.children(v)))
+                .is_some_and(dragged_coordinate));
+        if reads {
+            let mut info = Diagnostic::info(
+                "cells-radius-from-dragged-point",
+                Some(n),
+                "`radius` is read from a point a reader can drag. While that makes it negative, it is read as not written.".to_string(),
+            );
+            info.attribute = Some("radius".to_string());
+            out.push(info);
+        }
+    }
+    out
+}
+
+/// A warning at each attribute of a shape that writes a point with a
+/// blank coordinate, `(,1)` or `( , )` (#5482, VALUES-1.2): that point is
+/// blank, as are the measures it gives. One per attribute, naming the
+/// first such point. A tuple holding a reference or a tag in an entry is
+/// not blank there.
+fn blank_coordinates(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    const POINTS: &[(&str, &[&str])] = &[
+        ("angle", &["through"]),
+        ("circle", &["center", "through"]),
+        ("line", &["through"]),
+        ("lineSegment", &["endpoints"]),
+        ("ray", &["endpoint", "through"]),
+        ("polygon", &["vertices"]),
+        ("polyline", &["vertices"]),
+        ("triangle", &["vertices"]),
+        ("rectangle", &["vertices", "center"]),
+        ("regularPolygon", &["vertices", "center"]),
+    ];
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) || d.copy_kind(n).is_some() {
+            continue;
+        }
+        let Some(&(_, attrs)) = POINTS.iter().find(|(tag, _)| *tag == d.str(n)) else {
+            continue;
+        };
+        for &name in attrs {
+            let Some(a) = d.attr_peek(n, name) else {
+                continue;
+            };
+            // The attribute as characters, a reference or a tag one that
+            // is no blank.
+            let mut chars: Vec<char> = Vec::new();
+            for &c in d.attr_children(a) {
+                match d.kind(c) {
+                    NodeKind::Text => chars.extend(d.str(c).chars()),
+                    _ => chars.push('$'),
+                }
+            }
+            let (mut depth, mut start, mut blank) = (0i32, 0usize, None);
+            let mut entry_empty = true;
+            let mut tuple_blank = false;
+            for (i, &ch) in chars.iter().enumerate() {
+                match ch {
+                    '(' | '[' | '{' => {
+                        depth += 1;
+                        if depth == 1 && ch == '(' {
+                            (start, entry_empty, tuple_blank) = (i, true, false);
+                        } else {
+                            entry_empty = false;
+                        }
+                    }
+                    ')' | ']' | '}' => {
+                        if depth == 1 && ch == ')' {
+                            let commas = chars[start..i].contains(&',');
+                            if commas && (tuple_blank || entry_empty) && blank.is_none() {
+                                blank = Some(chars[start..=i].iter().collect::<String>());
+                            }
+                        } else {
+                            entry_empty = false;
+                        }
+                        depth -= 1;
+                    }
+                    ',' if depth == 1 => {
+                        tuple_blank |= entry_empty;
+                        entry_empty = true;
+                    }
+                    c if c.is_whitespace() => {}
+                    _ => entry_empty = false,
+                }
+            }
+            let Some(point) = blank else { continue };
+            let mut w = Diagnostic::warning(
+                "cells-blank-coordinate",
+                Some(n),
+                format!(
+                    "`{name}` writes the point `{point}`, which has a blank coordinate, so that point is blank"
+                ),
+            );
+            w.args = texts(vec![("attribute", name.to_string()), ("point", point)]);
+            w.attribute = Some(name.to_string());
+            out.push(w);
+        }
     }
     out
 }
@@ -454,8 +638,18 @@ fn empty_value(d: &Dast, n: NodeId, a: crate::dast::AttrId) -> Diagnostic {
         if d.attr_is_blank(a) {
             format!("the `{name}` attribute is empty, so it is read as not written")
         } else {
+            // A `<number>`, or a `<group>` in any attribute of one value.
+            let of = match *d.attr_children(a) {
+                [m] => match *d.macro_path(m) {
+                    [to] => Names::default()
+                        .only(d, d.strings.get(to))
+                        .map_or("number", |g| d.str(g)),
+                    _ => "number",
+                },
+                _ => "number",
+            };
             format!(
-                "the `{name}` attribute reads a `<number>` with nothing in it, so it is read as not written"
+                "the `{name}` attribute reads a `<{of}>` with nothing in it, so it is read as not written"
             )
         },
     );
@@ -716,6 +910,44 @@ fn ignored_aggregate_scores(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
             .all(|&k| d.kind(k) == NodeKind::Text)
             .then(|| attr_text(d, a).trim().to_ascii_lowercase())
     };
+    // Only an aggregateScores="false" can be ignored: a document with none
+    // (most) pays nothing here, not even the map of names below.
+    if !NodeId::below(d.len()).any(|n| {
+        d.kind(n) == NodeKind::Element
+            && !shown.contains(&n)
+            && literal(n, "aggregateScores").as_deref() == Some("false")
+    }) {
+        return Vec::new();
+    }
+    // Each name written as a literal, and the elements of it.
+    let mut named: crate::fx::HashMap<String, Vec<NodeId>> = Default::default();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Element
+            && let Some(a) = d.attr_peek(n, "name")
+        {
+            named
+                .entry(attr_text(d, a).trim().to_string())
+                .or_default()
+                .push(n);
+        }
+    }
+    // The one element an `extend` or a `copy` of `n` names by a name alone.
+    let source = |n: NodeId| -> Option<NodeId> {
+        let a = ["extend", "copy"].iter().find_map(|w| d.attr_peek(n, w))?;
+        let &[m] = d.attr_children(a) else {
+            return None;
+        };
+        if d.kind(m) != NodeKind::Macro {
+            return None;
+        }
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        match named.get(d.strings.get(name).trim())?[..] {
+            [x] => Some(x),
+            _ => None,
+        }
+    };
     let mut out = Vec::new();
     for n in NodeId::below(d.len()) {
         if d.kind(n) != NodeKind::Element || shown.contains(&n) {
@@ -724,10 +956,19 @@ fn ignored_aggregate_scores(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
         if literal(n, "aggregateScores").as_deref() != Some("false") {
             continue;
         }
-        if !matches!(
-            literal(n, "sectionWideCheckWork").as_deref(),
-            Some("" | "true")
-        ) {
+        // Written here, or on what it extends or copies, which it is
+        // again (REFERENCES-1.9, COPIES-1.9, #5048).
+        let mut at = Some(n);
+        let mut wide = None;
+        for _ in 0..8 {
+            let Some(x) = at else { break };
+            if d.attr_peek(x, "sectionWideCheckWork").is_some() {
+                wide = literal(x, "sectionWideCheckWork");
+                break;
+            }
+            at = source(x);
+        }
+        if !matches!(wide.as_deref(), Some("" | "true")) {
             continue;
         }
         let mut w = Diagnostic::warning(
@@ -2166,7 +2407,7 @@ const LOOKED_THROUGH: &[&str] = &[
 
 /// Whether `<{tag}>` holds blocks or a line of text: a table's part or a
 /// description does nothing directly in one.
-fn holds_content(tag: &str) -> bool {
+pub(crate) fn holds_content(tag: &str) -> bool {
     matches!(tag, "p" | "div" | "document")
         || ComponentType::from_tag(tag)
             .is_some_and(|ty| ty.def().list_item == Some(crate::components::ListItemRole::Section))
@@ -2247,8 +2488,28 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
                 .map(|p| (p, "`<shortDescription>`")),
             _ => None,
         };
+        // One written inside the description it names reads itself: that
+        // cycle's error is all there is (DIAGNOSTICS-2.4, #5134).
+        let in_its_own = || {
+            let name = d.macro_path(n).first().map(|&s| d.strings.get(s));
+            let mut p = up(n);
+            while let Some(at) = p {
+                if d.kind(at) == NodeKind::Element
+                    && matches!(d.str(at), "description" | "shortDescription")
+                    && d.attr_peek(at, "name").is_some_and(|a| {
+                        matches!(d.attr_children(a), &[c]
+                            if d.kind(c) == NodeKind::Text && Some(d.str(c).trim()) == name)
+                    })
+                {
+                    return true;
+                }
+                p = up(at);
+            }
+            false
+        };
         if let Some((parent_tag, child)) = stray
             && !within(n, "setup")
+            && !in_its_own()
         {
             found.push(Diagnostic {
                 args: crate::diagnostics::texts(vec![
@@ -2357,7 +2618,9 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
 ///   or a tag (#4024, #4137), and the `<cell>`s of a tabular's `<column>`,
 ///   at the column (`doenet-w0266`);
 /// - a `<cell>` or a `<row>` outside a table, and a `<table>`, a
-///   `<tabular>` or a `<spreadsheet>` in a paragraph (#4036);
+///   `<tabular>` or a `<spreadsheet>` in a paragraph (#4036), and so a
+///   `<chart>`, an `<orbitalDiagram>`, an `<orbitalDiagramInput>` or a
+///   `<subsetOfRealsInput>` (#5587);
 /// - a `<shortDescription>` in a paragraph, a `<div>`, a division or the
 ///   document (#4093);
 /// - a `<label>` in a paragraph or a `<div>`, which labels nothing there
@@ -2378,11 +2641,24 @@ fn misplaced_tables_and_descriptions(
         "tabular",
         "spreadsheet",
         "chart",
+        "orbitalDiagram",
+        "orbitalDiagramInput",
+        "subsetOfRealsInput",
         "shortDescription",
         "label",
     ];
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
-    if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| WATCHED.contains(&t))) {
+    // An atom's diagram a reference puts in a paragraph (`$n.orbitalDiagram`),
+    // a block of its own as one written there is (orbitalDiagram.in-paragraph,
+    // #5587): the warning at the reference.
+    let diagram_ref = |n: NodeId| {
+        d.kind(n) == NodeKind::Macro
+            && !d.macro_has_index(n)
+            && matches!(d.macro_path(n), &[_, prop] if d.strings.get(prop) == "orbitalDiagram")
+    };
+    if !NodeId::below(d.len())
+        .any(|n| el(n).is_some_and(|t| WATCHED.contains(&t)) || diagram_ref(n))
+    {
         return Vec::new();
     }
     let parent = parents(d);
@@ -2432,6 +2708,22 @@ fn misplaced_tables_and_descriptions(
             )
         });
     };
+    let names = Names::default();
+    for n in NodeId::below(d.len()).filter(|&n| diagram_ref(n)) {
+        let &[name, _] = d.macro_path(n) else {
+            continue;
+        };
+        let atom = names
+            .only(d, d.strings.get(name))
+            .is_some_and(|x| d.str(x) == "atom");
+        if atom
+            && !in_setup(n)
+            && let Some(o) = owner(n)
+            && el(o) == Some("p")
+        {
+            invalid(n, o, &["`<orbitalDiagram>`".to_string()]);
+        }
+    }
     let mut others = Vec::new();
     for n in NodeId::below(d.len()) {
         let Some(t) = el(n) else { continue };
@@ -2486,8 +2778,17 @@ fn misplaced_tables_and_descriptions(
         let at_top = o.is_none() || o_tag == Some("document");
         match t {
             // A block of its own, drawn in a `<p>` with a warning at it
-            // (chart.diagnostics, #5250).
-            "table" | "tabular" | "spreadsheet" | "chart" if o_tag == Some("p") => {
+            // (chart.diagnostics, #5250; orbitalDiagram.in-paragraph,
+            // subsetOfRealsInput's, #5587).
+            "table"
+            | "tabular"
+            | "spreadsheet"
+            | "chart"
+            | "orbitalDiagram"
+            | "orbitalDiagramInput"
+            | "subsetOfRealsInput"
+                if o_tag == Some("p") =>
+            {
                 invalid(n, o.unwrap_or(n), &[format!("`<{t}>`")]);
             }
             // At the tag itself at the top level (#4036). One made from
@@ -2545,6 +2846,9 @@ fn misplaced_tables_and_descriptions(
             }
             "label"
                 if matches!(o_tag, Some("p" | "div"))
+                    // One among the items of a sort or a shuffle is one of
+                    // them, content (LISTS-2.5, #5765).
+                    && !up(n).and_then(el).is_some_and(|t| matches!(t, "sort" | "shuffle"))
                     && d.attr_peek(n, "for").is_none()
                     && d.attr_peek(n, "forObject").is_none()
                     // One made from another shows that one's words.

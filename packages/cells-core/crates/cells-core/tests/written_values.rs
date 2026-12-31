@@ -41,9 +41,12 @@ fn a_value_that_cannot_be_taken_is_not_written() {
     assert_eq!((text.as_str(), said.len()), ("1000 1000 70", 1), "{said:?}");
 }
 
-/// An operator over math of nothing keeps the blank in it (#4721).
+/// An operator over math with no content is a blank (`abs.value`,
+/// `floor.value`, #5197, #5273); of a blank, it keeps the blank in it
+/// (#4721).
 #[test]
 fn an_operator_of_nothing_holds_the_blank() {
-    let (text, _) = shown(r#"<p name="p"><abs/>|<abs><math/></abs>|<floor/></p>"#);
-    assert_eq!(text, "|＿|||＿||floor(＿)");
+    let (text, _) =
+        shown(r#"<p name="p"><abs/>|<abs><math/></abs>|<floor/>|<floor><math/></floor></p>"#);
+    assert_eq!(text, "＿||＿||＿|floor(＿)");
 }

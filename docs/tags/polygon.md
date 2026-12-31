@@ -185,11 +185,6 @@ expectedFailures:
         reason: "no warning at a point written with a blank coordinate"
         fails:
             - 'after the load: no warning at "vertices=\"(1,2) (3,4) ( , ) (5,0)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "vertices=\"(1,2) (3,4) ( , ) (5,0)\""'
 ```
 
 ```yaml case
@@ -216,12 +211,6 @@ expectedFailures:
             - "after the load: renders r: vertices"
             - 'after the load: no warning at "vertices=\"(,1)\""'
             - 'after the load: no warning at "vertices=\"(,1) (2,3)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "vertices=\"(,1)\""'
-            - 'after the load: no warning at "vertices=\"(,1) (2,3)\""'
 ```
 
 ```yaml case
@@ -238,13 +227,6 @@ doenetML: |
     <p name="p">$pg.numVertices</p>
 expect:
     showsOf: [{ name: p, shows: "101" }]
-expectedFailures:
-    cells:
-        ref: "#3016"
-        reason: "past a limit on the number of vertices"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<polygon name=\"pg\"'
 ```
 
 ### polygon.vertex-not-a-point: a vertex written as a number is an error; one written as a symbol keeps its math
@@ -489,11 +471,6 @@ expectedFailures:
         reason: "the area and the perimeter are NaN, and no warning at a point written with a blank coordinate"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "vertices=\"(0,0) ( , ) (4,3)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
             - 'after the load: no warning at "vertices=\"(0,0) ( , ) (4,3)\""'
 ```
 

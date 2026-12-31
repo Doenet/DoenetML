@@ -387,4 +387,49 @@ describe("Prototype Text Tag Tests", { tags: ["@group3"] }, function () {
             ]);
         });
     });
+
+    it("a text, math or number in a graph is drawn on its layer (#5751)", () => {
+        cy.window().then((win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <mathInput name="lay" prefill="1" />
+    <graph>
+        <text layer="$lay">AAAA</text>
+        <text>BBBB</text>
+        <number layer="2">7</number>
+    </graph>
+    `,
+                },
+                "*",
+            );
+        });
+
+        // An HTML text's z-index is its board layer: 10 * layer + 6, the
+        // text offset, as the current core's viewer draws it.
+        cy.contains(".jxgbox .JXGtext", "AAAA").should(
+            "have.css",
+            "z-index",
+            "16",
+        );
+        cy.contains(".jxgbox .JXGtext", "BBBB").should(
+            "have.css",
+            "z-index",
+            "6",
+        );
+        cy.contains(".jxgbox .JXGtext", "7").should(
+            "have.css",
+            "z-index",
+            "26",
+        );
+
+        cy.get("#lay textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
+        cy.contains(".jxgbox .JXGtext", "AAAA").should(
+            "have.css",
+            "z-index",
+            "36",
+        );
+    });
 });

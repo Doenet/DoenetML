@@ -835,4 +835,81 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         );
         cy.get("#graph-description").should("not.have.attr", "aria-details");
     });
+
+    it("an axis label with math is typeset where it is seen, beside the label's text", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <text name="a">a</text>
+    <graph name="g" shortDescription="axes with labels">
+      <xLabel>time <m>t</m></xLabel>
+      <yLabel><m>\\alpha</m></yLabel>
+    </graph>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#a").should("have.text", "a"); //wait for page to load
+
+        // Each label's math takes room: drawn in HTML, it has the size
+        // MathJax gives it.
+        for (const label of ["time", "\u{1D6FC}"]) {
+            cy.get("#g .JXGtext")
+                .filter((_, e) => e.textContent.includes(label))
+                .should("have.length", 1)
+                .and(($text) => {
+                    const math = $text[0].querySelector("mjx-container");
+                    expect(math, "typeset math").to.exist;
+                    expect(
+                        math.getBoundingClientRect().width,
+                    ).to.be.greaterThan(2);
+                });
+        }
+        // The x-axis label, its text and its math, is inside the board.
+        cy.get("#g .JXGtext")
+            .filter((_, e) => e.textContent.includes("time"))
+            .should(($text) => {
+                const board = $text[0]
+                    .closest(".jxgbox")
+                    .getBoundingClientRect();
+                const math = $text[0]
+                    .querySelector("mjx-container")
+                    .getBoundingClientRect();
+                expect(math.right).to.be.at.most(board.right + 1);
+                expect(math.left).to.be.at.least(
+                    $text[0].getBoundingClientRect().left,
+                );
+            });
+    });
+
+    it("a PreFigure graph draws its controls panel beside it, and its controls move a point", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <text name="a">a</text>
+    <graph name="g" renderer="prefigure" addControls="all" shortDescription="a point">
+      <point name="P" addControls="xy">(1,2)</point>
+    </graph>
+    <p name="o">$P</p>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#a").should("have.text", "a"); //wait for page to load
+
+        // The panel is drawn whether or not the diagram's build is reached.
+        cy.get("#g-controls").should("exist");
+        cy.get("#g-controls input[type=text]").should("have.length", 2);
+        cy.get("#g-controls input[type=text]")
+            .first()
+            .clear({ force: true })
+            .type("4{enter}", { force: true });
+        cy.get("#o").should("contain.text", "(4,2)");
+    });
 });

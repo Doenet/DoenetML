@@ -127,7 +127,24 @@ fn prefilled(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<Vec<(String, Ve
     let diagram = match attrs.prefill.as_ref().map(|v| &v.value) {
         None | Some(ChildValue::Blank) => diagram_of_sugar(&[], attrs.prefillLabel.as_deref()),
         Some(ChildValue::Text { text, .. }) => {
-            diagram_of_sugar(&sugar_pieces(text), attrs.prefillLabel.as_deref())
+            let pieces = sugar_pieces(text);
+            // An entry that is no box: an error at the prefill, read as
+            // not written (DIAGNOSTICS-2.8, #5234).
+            match crate::sym::chemistry::sugar_entry_no_box(&pieces) {
+                Some(entry) => {
+                    let message = format!(
+                        "`prefill` can't hold `{entry}`, so it is ignored. Each box is `u`, `d`, `e` or arrows such as `ud`."
+                    );
+                    let args = [
+                        ("attribute", "prefill".to_string()),
+                        ("value", entry),
+                        ("wanted", "orbitalBox".to_string()),
+                    ];
+                    ctx.error_at_attribute("prefill", "cells-bad-attribute-value", &message, &args);
+                    diagram_of_sugar(&[], attrs.prefillLabel.as_deref())
+                }
+                None => diagram_of_sugar(&pieces, attrs.prefillLabel.as_deref()),
+            }
         }
         Some(ChildValue::Reference(p)) => known_diagram(ctx, *p).ok_or_else(unsupported_prefill)?,
         Some(ChildValue::Math) => return Err(unsupported_prefill()),
@@ -184,6 +201,12 @@ fn unsupported_prefill() -> crate::error::Error {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let rows = prefilled(ctx, &attrs)?;
+    super::warn_labels_past_rows(
+        ctx,
+        "prefillLabel",
+        attrs.prefillLabel.as_deref(),
+        rows.len(),
+    );
     let mut cells = Vec::with_capacity(GRID);
     for r in 0..MAX_ROWS {
         let at = |j: usize| GivenId::Attr(attr::prefill, (r * ROW_CELLS + j) as u32);

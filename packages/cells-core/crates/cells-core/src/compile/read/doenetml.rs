@@ -73,11 +73,12 @@ impl SourceReader<'_> {
     }
 }
 
-/// `text` as `requestComponentDoenetML` trims children's DoenetML: a
-/// leading line break dropped, a last line break and the spaces or tabs
-/// after it at the end dropped, then the fewest leading spaces of the
-/// lines after the first with more than one character that is not space
-/// (else of the first line) taken off every line, as far as each has them.
+/// `text` trimmed as a `<displayDoenetML>`'s content is: a leading line
+/// break dropped, a last line break and the spaces or tabs after it at
+/// the end dropped, then the indentation its lines share taken off every
+/// line: the fewest leading spaces of the lines that aren't blank, the
+/// first and lines of one character included (#5572), so each keeps its
+/// place under the others.
 fn dedent(text: &str) -> String {
     let mut text = text.strip_prefix('\n').unwrap_or(text);
     if let Some(k) = text.rfind('\n')
@@ -88,14 +89,11 @@ fn dedent(text: &str) -> String {
     let lines: Vec<&str> = text.split('\n').collect();
     // In characters, as JavaScript counts them.
     let indent = |s: &str| s.chars().take_while(|c| c.is_whitespace()).count();
-    let mut min = lines[1..]
+    let min = lines
         .iter()
-        .filter(|l| l.trim().chars().count() > 1)
+        .filter(|l| !l.trim().is_empty())
         .map(|l| indent(l))
         .min();
-    if min.is_none() && lines[0].trim().chars().count() > 1 {
-        min = Some(indent(lines[0]));
-    }
     match min {
         Some(m) if m > 0 => lines
             .iter()
@@ -123,5 +121,14 @@ mod tests {
         );
         assert_eq!(dedent("String with no space."), "String with no space.");
         assert_eq!(dedent("$f"), "$f");
+    }
+
+    /// Lines of one character, and the first line, count toward the
+    /// indentation they share (#5572).
+    #[test]
+    fn short_lines_and_the_first_count() {
+        assert_eq!(dedent("\n      x\n        y\n    "), "x\n  y");
+        assert_eq!(dedent("\n      xx\n        yy\n    "), "xx\n  yy");
+        assert_eq!(dedent("\n    a\n\n      b\n"), "a\n\n  b");
     }
 }

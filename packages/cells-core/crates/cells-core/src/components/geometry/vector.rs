@@ -188,17 +188,31 @@ fn drag_one_end(
 /// its `(a, b)` children); given all three, `head` is ignored, as in the
 /// current core.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    super::point::warn_xs_unused(ctx, "displacement");
     // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
     super::info_if_position_from_input(ctx, Some("head"));
     super::info_if_position_from_input(ctx, Some("tail"));
     // Where `x` and `y` are written they give its components: neither
     // `displacement` nor the content does (values.md).
+    let xy_written = ctx.written_attr_nodes("x").is_some() && ctx.written_attr_nodes("y").is_some();
     for attr in [Some("displacement"), None] {
-        if ctx.position_reads_an_input(attr)
-            && !(ctx.written_attr_nodes("x").is_some() && ctx.written_attr_nodes("y").is_some())
-        {
+        if ctx.position_reads_an_input(attr) && !xy_written {
             super::info_position_from_input(ctx, attr);
         }
+    }
+    // A `displacement` they override entirely now is an info at it, since
+    // a value that can change decides it (values.md, DIAGNOSTICS-2.2,
+    // #4071), as a point's `coords` is.
+    if xy_written && ctx.position_reads_an_input(Some("displacement")) {
+        ctx.info_at_attribute(
+            Some("displacement"),
+            "cells-coords-overridden-now",
+            "`x` and `y` give every coordinate of this `<vector>` now, so `displacement`, which is read from what a reader enters, isn't used unless it gives more coordinates.",
+            &[
+                ("attribute", "displacement".to_string()),
+                ("componentType", "vector".to_string()),
+            ],
+        );
     }
 
     let at = Props::PORTS;

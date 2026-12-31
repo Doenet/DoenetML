@@ -662,4 +662,16 @@ spec! {
         expect { "s.number" = 1, "pr.number" = 1, "x.value" = "Section 1|Problem 1" }
         diagnostics ["cells-unsupported", "cells-unsupported"]
     }
+
+    // An `aggregateScores="false"` on an extend or a copy of a section with
+    // section-wide check work does nothing: a warning at it (#5048). One
+    // the source writes, beside a `sectionWideCheckWork` on the extend,
+    // is no warning: the spec doesn't settle it.
+    case "aggregateScores false on an extend or a copy of a section with section-wide check work is a warning" {
+        doenet r#"<section name="s" sectionWideCheckWork><answer>2</answer></section>
+                  <section name="t" extend="$s" aggregateScores="false"/><section name="u" copy="$s" aggregateScores="false"/>
+                  <section name="s2" aggregateScores="false"><answer>2</answer></section><section name="t2" extend="$s2" sectionWideCheckWork/>"#;
+        diagnostics["doenet-w0272", "doenet-w0272"]
+        expect { "t.aggregateScores" = 1 }
+    }
 }

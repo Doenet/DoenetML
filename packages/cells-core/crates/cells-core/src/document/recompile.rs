@@ -517,11 +517,14 @@ enum Settled {
     More(u32, Vec<(NodeId, u32)>),
 }
 
-/// How many errors a compile of the document has.
-fn errors(c: &Compiled) -> usize {
+/// The errors a compile of the document has, each by its code and its
+/// node: another compile with as many errors of other kinds (one refused
+/// where the document's is a type mix) is not the same document.
+fn errors(c: &Compiled) -> Vec<(&'static str, Option<NodeId>)> {
     (c.diagnostics.iter())
         .filter(|d| d.kind == crate::DiagnosticKind::Error)
-        .count()
+        .map(|d| (d.code, d.node))
+        .collect()
 }
 
 /// `n` items and room for more.

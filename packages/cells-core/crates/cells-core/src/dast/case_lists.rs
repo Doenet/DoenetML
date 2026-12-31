@@ -146,7 +146,7 @@ impl Dast {
 
     /// The elements that write a name, each with it.
     #[inline(never)]
-    fn named_elements(&self) -> Vec<(&str, NodeId)> {
+    pub(super) fn named_elements(&self) -> Vec<(&str, NodeId)> {
         let mut out = Vec::new();
         for n in self.elements() {
             if let Some(name) = self.written_name(n) {
@@ -154,6 +154,13 @@ impl Dast {
             }
         }
         out
+    }
+
+    /// Whether an element `tag` writes `name`.
+    #[inline(never)]
+    pub(crate) fn writes_as(&self, tag: &str, name: &str) -> bool {
+        self.elements()
+            .any(|n| self.str(n) == tag && self.written_name(n) == Some(name))
     }
 
     /// Whether the tree has a `<conditionalContent>`.
@@ -192,7 +199,7 @@ impl Dast {
 
     /// Whether `n` is text that shows nothing.
     #[inline(never)]
-    fn is_space(&self, n: NodeId) -> bool {
+    pub(super) fn is_space(&self, n: NodeId) -> bool {
         self.kind(n) == NodeKind::Text && self.str(n).trim().is_empty()
     }
 
@@ -203,7 +210,7 @@ impl Dast {
 
     /// Attribute `name` of element `n`, where it is text alone.
     #[inline(never)]
-    fn word(&self, n: NodeId, name: &str) -> Option<&str> {
+    pub(super) fn word(&self, n: NodeId, name: &str) -> Option<&str> {
         match self.attr_children(self.attr_peek(n, name)?) {
             &[k] if self.kind(k) == NodeKind::Text => Some(self.str(k).trim()),
             _ => None,
@@ -232,7 +239,7 @@ impl Dast {
     }
 
     /// The one element macro `m` names, of a name alone.
-    fn one_named(&self, m: NodeId, named: &[(&str, NodeId)]) -> Option<NodeId> {
+    pub(super) fn one_named(&self, m: NodeId, named: &[(&str, NodeId)]) -> Option<NodeId> {
         match self.those_named(m, named)?[..] {
             [x] if !self.macro_has_index(m) => Some(x),
             _ => None,
@@ -679,14 +686,17 @@ impl Dast {
                 // where no name reads the conditional, or each is a list to
                 // it already. Else it is refused where it is read.
                 if self.differ(&held) {
+                    // One by name whose every case is a list by name is
+                    // read through them too (#4273).
                     if alone
                         && choice != k
                         && !matches!(held[..], [(_, x)] if self.is_a_list(x, &named))
+                        && !held.iter().all(|&(_, x)| self.is_values_by_name(x, &named))
                     {
                         continue;
                     }
                     if self.named_somewhere(choice)
-                        && !held.iter().all(|&(_, x)| self.is_a_list(x, &named))
+                        && !held.iter().all(|&(_, x)| self.is_values_by_name(x, &named))
                     {
                         continue;
                     }
@@ -765,6 +775,17 @@ impl Dast {
             })
     }
 
+    /// Whether `x` is a list ([`Self::is_a_list`]), or a reference to a
+    /// `<sequence>`, a list of values too.
+    fn is_values_by_name(&self, x: NodeId, named: &[(&str, NodeId)]) -> bool {
+        self.is_a_list(x, named)
+            || self.kind(x) == NodeKind::Macro
+                && !self.macro_has_index(x)
+                && self.those_named(x, named).is_some_and(|of| {
+                    !of.is_empty() && of.iter().all(|&y| self.is_in(y, &["sequence"]))
+                })
+    }
+
     /// Whether macro `m` may stand for a value or a list of values, by what
     /// its first name is.
     fn may_be_values(&self, m: NodeId, named: &[(&str, NodeId)]) -> bool {
@@ -774,6 +795,8 @@ impl Dast {
                 self.is_in(x, VALUES)
                     || self.is_in(x, READS_ITEMS)
                     || self.is_in(x, &["mathInput", "textInput", "booleanInput"])
+                    // A list of values too (#4273).
+                    || self.is_in(x, &["sequence"])
             })
         })
     }
@@ -858,9 +881,12 @@ impl Dast {
     }
 
     /// The tree with each of [`Dast::shown_items`] in a `<list>` of its own,
-    /// which its parent joins as one written there. None where there is none.
+    /// which its parent joins as one written there, and each of
+    /// [`Dast::considered_lists`] in one, which is a response. None where there is none.
     pub(crate) fn with_shown_items(&self) -> Option<Dast> {
-        let (items, empty) = (self.shown_items(), self.empty_items());
+        let (mut items, empty) = (self.shown_items(), self.empty_items());
+        let considered = self.considered_lists();
+        items.extend((considered.into_iter()).map(|(n, k, ty)| (n, k, k, Made::List(ty))));
         if items.is_empty() && empty.is_empty() || self.shown_lists().is_some() {
             return None;
         }

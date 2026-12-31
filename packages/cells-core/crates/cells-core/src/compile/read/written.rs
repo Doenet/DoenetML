@@ -388,6 +388,43 @@ impl SourceReader<'_> {
         (n > 0).then_some(n)
     }
 
+    /// The number attribute `a`, read from `scope` of template `t`, says
+    /// when it is one reference to a `<number>` or an `<integer>` whose
+    /// content is a number written alone, which nothing changes (a
+    /// `numToSelect="$n"`, #3893). None for any other.
+    pub(in crate::compile) fn known_number(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        a: crate::dast::AttrId,
+    ) -> Option<f64> {
+        let d = self.dast;
+        let &[m] = d.attr_children(a) else {
+            return None;
+        };
+        if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+            return None;
+        }
+        let (at, x) = self.literal_target(t, scope, m)?;
+        let row = &self.outlined(at).elems[x.index()];
+        let node = row.node;
+        if row.extend.is_some()
+            || row.cloned
+            || node == NodeId::NONE
+            || d.kind(node) != NodeKind::Element
+            || !matches!(d.str(node), "number" | "integer")
+            || !d
+                .attrs(node)
+                .all(|a| matches!(d.attr_name(a), "name" | "hide"))
+        {
+            return None;
+        }
+        let text: String = (d.children(node).iter())
+            .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
+            .collect::<Option<String>>()?;
+        text.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+    }
+
     /// The component the reference `m` names, read from `scope`, and the
     /// template it is in (one around `t`, for a name outside a branch or
     /// an iteration): each part of its path a name, looked up in turn.

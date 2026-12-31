@@ -66,6 +66,25 @@ impl Built {
 }
 
 impl Document {
+    /// Whether copy `c` is shown, for making it: no case around it is
+    /// closed. A case whose gate nothing reads, of a conditional a copy
+    /// holds and shows nowhere (`hold_case`), has no value, and closes
+    /// nothing: that conditional shows the case it holds through the
+    /// copy, which makes it (COPIES-1.1, #3840).
+    fn shown_to_copy(&self, c: CompIdx) -> bool {
+        let mut at = self.parent(c);
+        while let Some(p) = at {
+            if let Some(active) = self.component_type(p).gate_prop() {
+                let v = self.cells[self.comp_cells(p)[active].index()];
+                if v != 1.0 && !v.is_nan() {
+                    return false;
+                }
+            }
+            at = self.parent(p);
+        }
+        true
+    }
+
     /// Make every copy with state that is shown and not made: each seeded
     /// cell takes its source's value as it is now, written directly as a
     /// restore writes, and the copy is made (ADR 0056, decision 5). One
@@ -103,7 +122,7 @@ impl Document {
         let copies = self.copies_made();
         let unmade: Vec<bool> = copies
             .iter()
-            .map(|c| !made.contains(&c.key) && self.shown(c.comp))
+            .map(|c| !made.contains(&c.key) && self.shown_to_copy(c.comp))
             .collect();
         let pending: HashSet<CellIdx> = copies
             .iter()

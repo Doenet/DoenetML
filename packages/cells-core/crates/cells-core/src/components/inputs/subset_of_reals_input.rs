@@ -87,10 +87,23 @@ component! {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
-    let variable = match attrs.variable.as_ref().map(|v| &v.value) {
-        Some(ChildValue::Text { text, .. }) if !text.trim().is_empty() => ctx.symbol(text.trim()),
-        _ => ctx.symbol("x"),
+    let variable_name = match attrs.variable.as_ref().map(|v| &v.value) {
+        Some(ChildValue::Text { text, .. }) => {
+            crate::components::values::curve::variable_named(ctx, text)
+        }
+        _ => "x".to_string(),
     };
+    let variable = ctx.symbol(&variable_name);
+    let variable_name = variable_name.as_str();
+    // An end that is no number is an error at it, and is read as not
+    // written (DIAGNOSTICS-2.8, #5234).
+    use crate::components::geometry::{Takes, refuse_untaken};
+    let mut attrs = attrs;
+    for (name, given) in [("xMin", &mut attrs.xMin), ("xMax", &mut attrs.xMax)] {
+        if refuse_untaken(ctx, name, Takes::Number) {
+            *given = None;
+        }
+    }
     let entered: Wire = match attrs.bindValueTo {
         // The expression the reference stands for (a subset's, a math
         // input's), one math leaf, so an action writes it there.
@@ -115,6 +128,31 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             } else {
                 engine.parse_given(text.trim()).ok()
             };
+            // One that is no set is an error at it, and is read as not
+            // written (DIAGNOSTICS-2.8, #5234).
+            // Only one written on it, not one an extend reads from its
+            // source, which is read in the source's variable (#5760), and
+            // not one in LaTeX, read apart (#5742).
+            let own = ctx.written_attr_nodes("prefill").is_some();
+            let refused = own
+                && !latex
+                && parsed.as_ref().is_some_and(|tree| {
+                    let h = engine.import(tree);
+                    !engine.names_subset(h, variable_name)
+                });
+            let parsed = parsed.filter(|_| !refused);
+            if own && !latex && parsed.is_none() && !text.trim().is_empty() {
+                let message = format!(
+                    "`prefill` can't be `{}`, so it is ignored. It takes a subset of the real numbers.",
+                    text.trim()
+                );
+                let args = [
+                    ("attribute", "prefill".to_string()),
+                    ("value", text.trim().to_string()),
+                    ("wanted", "subsetOfReals".to_string()),
+                ];
+                ctx.error_at_attribute("prefill", "cells-bad-attribute-value", &message, &args);
+            }
             let tree = match parsed {
                 Some(tree) => tree,
                 None => engine

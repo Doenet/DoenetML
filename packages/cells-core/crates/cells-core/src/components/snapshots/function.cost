@@ -37,3 +37,4 @@ its variables separated by commas: cells 31 · essential 0 · constant 31 · ins
 its variables and its domain read as lists: cells 35 · essential 0 · constant 35 · instrs 0 · components 8
 a function of four variables: x_1 to x_4 by default: cells 19 · essential 0 · constant 19 · instrs 0 · components 4
 a point constrained to an interpolated function rides it: cells 98 · essential 6 · constant 90 · instrs 1 · components 5
+a function holding an unknown tag is a blank where it is evaluated: cells 20 · essential 0 · constant 13 · instrs 7 · components 7

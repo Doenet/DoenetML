@@ -240,7 +240,7 @@ around it (`tests/capacity_limits.rs`, #3016):
 
 | Limit | Past it |
 |---|---|
-| a polygon: 100 vertices; a rigid one: 30 | `cells-unsupported` at the polygon |
+| a polygon or a polyline: 1000 vertices; a rigid one: 126 | `cells-unsupported` at the polygon |
 | a `<choiceInput>` an answer chooses among: 63 choices | `cells-unsupported` at the input |
 | a `<conditionalContent>`: 63 cases | `cells-unsupported` at it |
 | one element's values, its props and what its planner adds (a conditional's comparisons): 256 | `cells-too-large` at the element |

@@ -89,6 +89,40 @@ fn wrong_dimension(found: usize, expected: usize) -> crate::error::Error {
     )
 }
 
+/// The size of literal math `text` read as a matrix input reads a value
+/// (a tuple a column), where it reads.
+fn literal_matrix_size(text: &str) -> Option<(u32, u32)> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let tree = super::literal_math(text, &crate::sym::ParseOpts::default()).ok()?;
+    let mut engine = crate::sym::Engine::new();
+    let h = engine.import(&tree);
+    Some(engine.matrix_size(h))
+}
+
+/// The size of the matrix input `p` names, as written: its `numRows` and
+/// `numColumns` where written as whole numbers, else its prefill's, else 1
+/// by 1. None where any of them is not literal.
+fn written_matrix_size(ctx: &PlanCtx<'_, '_>, p: RefId) -> Option<(u32, u32)> {
+    let prefill = match ctx.ref_attr_written(p, "prefill")? {
+        Some(text) => literal_matrix_size(&text)?,
+        None => (1, 1),
+    };
+    let count = |name: &str, of_prefill: u32| match ctx.ref_attr_written(p, name)? {
+        Some(text) => {
+            let n: f64 = text.trim().parse().ok()?;
+            (n.is_finite() && n >= 0.0).then(|| n.round() as u32)
+        }
+        None => Some(of_prefill),
+    };
+    Some((
+        count("numRows", prefill.0)?,
+        count("numColumns", prefill.1)?,
+    ))
+}
+
 /// Its target and new value, read as a table's attributes are, and what
 /// presses it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -205,6 +239,54 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 "its target `{target}` holds several components, and an action changes one. Write the one to change, as {shown}."
             ),
             args,
+        ));
+    }
+    // A matrix input bound to a vector or a matrix keeps their size: a
+    // target that sets it can never act (matrixInput.bound-fixed-size,
+    // #5249, ACTIONS-1.4).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx
+            .ref_prop_name(*p)
+            .is_some_and(|n| matches!(&*n, "numRows" | "numColumns" | "matrixSize"))
+        && let Some(tag) = ctx.ref_matrix_input_fixed_bound(*p)
+    {
+        let target = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        return Err(cannot_act(
+            "boundSize",
+            &format!(
+                "`{target}` is the size of the <{tag}> its matrix input is bound to, which can't change."
+            ),
+            vec![("target", target), ("targetType", tag.to_string())],
+        ));
+    }
+    // A matrix input that keeps its size (`showSizeControls="false"`) takes
+    // no matrix of another written as the newValue (#4939, ACTIONS-1.4).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_prop_name(*p).is_none()
+        && ctx.ref_is_fixed_size_matrix(*p)
+        && let Some(ChildValue::Text { text, .. }) = attrs.newValue.as_ref().map(|v| &v.value)
+        && let Some(found) = literal_matrix_size(text)
+        && let Some(expected) = written_matrix_size(ctx, *p)
+        && found != expected
+    {
+        let target = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        let by = |(r, c): (u32, u32)| format!("{r} by {c}");
+        return Err(cannot_act(
+            "matrixSize",
+            &format!(
+                "its newValue is a {} matrix, and `{target}` keeps its size, {}, as its showSizeControls is false.",
+                by(found),
+                by(expected)
+            ),
+            vec![
+                ("target", target),
+                ("found", by(found)),
+                ("expected", by(expected)),
+            ],
         ));
     }
     let mut wiring = ElemWiring::of(ComponentType::UpdateValue);
@@ -514,6 +596,58 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx.entry_kind(&ListEntry::Ref(*p)),
         _ => None,
     };
+    // The coordinates as a list (`$P.xs`) take a list (ACTIONS-1.4,
+    // #5419): its numbers apart by spaces (`3 4`) or commas (`3, 4`). One
+    // tuple is one entry, no list of them: an error at load.
+    let mut xs_list = None;
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_list_parts(*p)
+        && let Some(text) = attrs
+            .newValue
+            .as_ref()
+            .and_then(|v| ctx.literal_text(&v.nodes))
+    {
+        if crate::compile::tuple_dims(&text).is_some() {
+            return Err(cannot_act(
+                "newValueTuple",
+                &format!(
+                    "its newValue `{}` is one tuple, and its target `{}` is a list of coordinates. Write the coordinates apart, as `5 6` or `5, 6`.",
+                    text.trim(),
+                    ctx.ref_written(*p)
+                ),
+                vec![
+                    ("value", text.trim().to_string()),
+                    ("target", ctx.ref_written(*p)),
+                ],
+            ));
+        }
+        let pieces = crate::sym::chemistry::sugar_pieces(&text);
+        // One coordinate would change the dimension, which an action
+        // never does (INTERACTION-1.6, #4120).
+        if pieces.len() == 1
+            && !text.contains(',')
+            && ctx.ref_decided_dims(*p).is_some_and(|dims| dims > 1)
+        {
+            return Err(cannot_act(
+                "newValueOneCoordinate",
+                &format!(
+                    "its newValue `{}` is one coordinate, and its target `{}` is a list of all of them: an action never changes the dimension.",
+                    text.trim(),
+                    ctx.ref_written(*p)
+                ),
+                vec![
+                    ("value", text.trim().to_string()),
+                    ("target", ctx.ref_written(*p)),
+                ],
+            ));
+        }
+        if pieces.len() > 1 && !text.contains(',') {
+            let mut engine = crate::sym::Engine::new();
+            if let Ok(tree) = engine.parse_given(&format!("({})", pieces.join(", "))) {
+                xs_list = Some(Wire::from(Source::Leaf(Leaf::given_math(Some(tree)))));
+            }
+        }
+    }
     let target_expr = match &attrs.target {
         Some(source) if kind == Some(ValueKind::Point) => ctx
             .operand_expr(source)
@@ -891,7 +1025,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let text = wiring.hidden(Source::reference(p));
             Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text])
         }
-        None => new_value,
+        None => xs_list.unwrap_or(new_value),
     };
     let target_expr = target_expr.unwrap_or_else(Wire::absent);
     wiring.set_planned(Planned {

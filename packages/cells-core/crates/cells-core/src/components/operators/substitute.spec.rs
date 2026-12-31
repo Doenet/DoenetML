@@ -10,9 +10,14 @@ spec! {
         doenet r#"<substitute name="one" match="x" replacement="b">alpha+x^2</substitute>
                   <substitute name="two" type="math" match="x" replacement="b">
                     <substitute type="math" match="alpha" replacement="d"><math>x^2+alpha + x/alpha</math></substitute>
-                  </substitute>
-                  <substitute name="num" match="1" replacement="2">x+1</substitute>"#;
-        expect { "one.expr" = "α + b^2", "two.expr" = "b^2 + d + b/d", "num.expr" = "x + 1" }
+                  </substitute>"#;
+        expect { "one.expr" = "α + b^2", "two.expr" = "b^2 + d + b/d" }
+    }
+
+    // What isn't one symbol is an error at it (substitute.math, #5420).
+    case "a match that is a number is an error" {
+        doenet r#"<substitute match="1" replacement="2">x+1</substitute>"#;
+        diagnostics["cells-bad-attribute-value"]
     }
 
     case "simplify, and parameters that follow values" {

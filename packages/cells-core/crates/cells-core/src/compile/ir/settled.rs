@@ -77,6 +77,11 @@ pub(in crate::compile) struct CopyMap {
     /// The element each clone was cloned from, to the clone. The copy's
     /// referent maps to the copy.
     pub(in crate::compile) elems: HashMap<ElemId, ElemId>,
+    /// For a component made in each case of a copied container's extend of
+    /// a conditional's name, that container's own map: what the original
+    /// reads of the copied part, outside its case, the clone reads of the
+    /// copy's.
+    pub(in crate::compile) around: Option<Box<CopyMap>>,
 }
 
 impl Clones {
@@ -202,6 +207,10 @@ pub(in crate::compile) struct Settled {
     /// type, read bare in a math: the name of the math made in each case,
     /// which the math reads through it (CHOICES-1.8, #5017).
     pub(in crate::compile) case_maths: HashMap<ChoiceId, NameId>,
+    /// The conditionals whose cases each hold words alone, a text made of
+    /// each (CHOICES-1.8, #5628): a condition compares them with a number
+    /// or a math as a math, by [`Self::case_maths`].
+    pub(in crate::compile) word_cases: std::collections::HashSet<ChoiceId>,
     /// By conditional, what an index into a collection every case declares
     /// reads (`$cc.x[2]`, #4584).
     pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,
@@ -251,6 +260,11 @@ pub(in crate::compile) struct Settled {
     /// input: outlining settled it as a list of its own, holding what that
     /// loads with (COPIES-1.1), its `extend` dropped.
     pub(in crate::compile) held_copies: HashMap<(TemplateId, ElemId), RefId>,
+    /// By (template, list), the reference of an extend of a list over a
+    /// value, or of the list an extended container holds of one, to that
+    /// list: outlining settled it as a list over that one's value
+    /// (COPIES-1.1, #5602), its `extend` dropped.
+    pub(in crate::compile) linked_lists: HashMap<(TemplateId, ElemId), RefId>,
     /// How many each collect of points gathers, by (template, collect),
     /// where its source alone says ([`SourceReader::gathered_count`],
     /// #3847): counted once every element is outlined.
@@ -355,6 +369,10 @@ pub(in crate::compile) struct Settled {
     /// element's node: an attribute resolves as if it were written in a
     /// child of its tag (NAMES-2.1).
     pub(in crate::compile) attr_owner: HashMap<NodeId, NodeId>,
+    /// Each reference written deeper in an element's attribute, in an
+    /// index, an evaluation or a condition, and each element there, with
+    /// the node of the element the attribute is on (NAMES-2.1).
+    pub(in crate::compile) attr_within: HashMap<NodeId, NodeId>,
     /// The `<label>` children that are content, not presentation: written
     /// in an element whose type joins its children's text and has no
     /// label of its own (a `<text>`'s, CORE-REQUESTS row 122).
@@ -390,6 +408,10 @@ pub(in crate::compile) struct Settled {
     /// `<list>$r</list>` reads it (names.md, #3015), not a copy of the
     /// repeat.
     pub(in crate::compile) extend_as_content: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// Each `<list>` written as nothing but a `copy` or a `copyWithState`
+    /// of a repeat, or of a list made from one: the copy of the repeat it
+    /// holds, its one piece, so it shares nothing with the repeat (#5896).
+    pub(in crate::compile) pasted_lists: HashMap<(TemplateId, ElemId), ElemId>,
     /// The reference each list of [`Self::extend_as_content`] that a plain
     /// extend or copy makes reads, whose own `hide` it takes where it
     /// writes none (INHERITANCE-2.4).
@@ -427,6 +449,14 @@ pub(in crate::compile) struct Settled {
     /// node); None where two copies there go through different iterations.
     pub(in crate::compile) attrs_from_iterations:
         crate::fx::HashMap<(TemplateId, ElemId, NodeId), Option<RefId>>,
+    /// The extends of a value a conditional's cases or a select's options
+    /// each declare, made case by case (`Outlining::find_extends_in_cases`,
+    /// #5776): each a choice that stands for the component it shows.
+    pub(in crate::compile) case_extends: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// The tags made of a container a conditional's cases or a select's
+    /// options each hold (`<table extend="$s.t"/>`), each a group around
+    /// the choice that stands for it, by that choice (#5918).
+    pub(in crate::compile) stand_ins: crate::fx::HashMap<(TemplateId, ElemId), ElemId>,
     /// Container copies of a pick of a select (`<p extend="$s"/>`), made of
     /// clones of what the option holds, by the reference to the pick: hidden
     /// with the select when it names the select whole (INHERITANCE-2.4).

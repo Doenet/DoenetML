@@ -127,7 +127,14 @@ fn a_hint_title_is_read() {
         r#"<hint name="h"><title>A</title><title>B</title><p>x</p></hint><p name="p">$h.title</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // The one replaced is an info at it, and nothing else (#5444).
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(
+        codes,
+        ["cells-replaced-by-a-later-one"],
+        "{:?}",
+        doc.diagnostics()
+    );
     assert_eq!(text(&doc, "p"), "B");
 }
 

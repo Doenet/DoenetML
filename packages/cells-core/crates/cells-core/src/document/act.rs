@@ -7,7 +7,9 @@
 //! `triggerWhen` went from false to true, and each whose `triggerWith`
 //! (or `triggerWhenObjectsClicked`, `...Focused`) names a component that
 //! acted in the tick, is pressed as a tick of its own, in document order,
-//! and so on from those, at most [`MAX_FOLLOW_UPS`] in all.
+//! and so on from those, at most [`MAX_FOLLOW_UPS`] in all. A click or a
+//! focus of one gesture on several objects presses each once
+//! ([`Gesture`]).
 
 use crate::fx::{HashMap, HashSet};
 use crate::order::InOrder as _;
@@ -31,6 +33,21 @@ use math_expressions::Expr;
 /// the compile made (a list's row, ADR 0041; a `$ref` child), its place
 /// under the nearest component that has an element (0 for one that has).
 pub(crate) type Key = (NodeId, ScopeId, u64);
+
+/// The reader's latest gesture (#3346). A viewer hands one pointer event to
+/// every object under the pointer, so a click on a label lying over a
+/// polygon arrives as a click on each; both carry the gesture's id, and
+/// what waits on both is pressed for the first alone. Gestures come one
+/// after another, so only the latest is remembered.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Gesture {
+    id: Option<f64>,
+    /// What it pressed, and by which event of it.
+    pressed: RefCell<HashSet<(Key, Event)>>,
+    /// Whether the event being carried out is of it: what a button it
+    /// pressed sets off is not.
+    now: bool,
+}
 
 /// How deep one action may call another's (`<callAction>` naming a
 /// `<triggerSet>` naming a `<callAction>`...): a chain that deep is a
@@ -568,7 +585,9 @@ impl Document {
         // components anew.
         let warns = self.component_type(comp).def().flags.warns_when_dropped;
         let node = self.components.dast_node[comp.index()];
+        self.in_gesture(comp, name, args);
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
+        self.gesture.now = false;
         out.refusals.extend(refusals);
         // An `<updateValue>` whose write its target can't take changes
         // nothing, which the call's update says (ACTIONS-1.4,
@@ -595,6 +614,32 @@ impl Document {
             });
         }
         out
+    }
+
+    /// Note the gesture `comp`'s action `name` is of: a click or a focus
+    /// takes its id as its argument, and one with none (a key's) is of no
+    /// gesture.
+    fn in_gesture(&mut self, comp: CompIdx, name: &str, args: &[f64]) {
+        let event = self.action(comp, name).map(|a| a.event);
+        let id = match (event, args) {
+            (Some(Event::Click | Event::Focus), [id, ..]) if !id.is_nan() => *id,
+            _ => return,
+        };
+        if self.gesture.id != Some(id) {
+            self.gesture = Gesture {
+                id: Some(id),
+                ..Gesture::default()
+            };
+        }
+        self.gesture.now = true;
+    }
+
+    /// Whether the gesture an `event` is of, if any, pressed `c` by such an
+    /// event already; if not, it has now.
+    fn pressed_by_gesture(&self, c: CompIdx, event: Event) -> bool {
+        self.gesture.now
+            && matches!(event, Event::Click | Event::Focus)
+            && !(self.gesture.pressed.borrow_mut()).insert((self.key(c), event))
     }
 
     /// The first entry, its count of coordinates and the new value's, of a
@@ -857,6 +902,7 @@ impl Document {
         // (ADR 0056), so a button reads the copies it revealed.
         self.make_shown_copies(&mut out);
         let mut queue: VecDeque<Key> = self.follow_ups(&before, &fired).into();
+        self.gesture.now = false;
         while let Some(key) = queue.pop_front() {
             if out.follow_ups == MAX_FOLLOW_UPS {
                 break;
@@ -1134,7 +1180,8 @@ impl Document {
     /// condition was false `before` it and holds now (one not there before
     /// it, a new iteration's, was not false), and those waiting on an
     /// event in `fired`. One in a case not shown doesn't act (ACTIONS-1.1),
-    /// and a click on a fixed component presses nothing (INHERITANCE-1.1).
+    /// and a click on or a focus of a fixed component presses nothing
+    /// (INHERITANCE-1.1).
     fn follow_ups(&self, before: &HashMap<Key, bool>, fired: &HashSet<(Key, Event)>) -> Vec<Key> {
         let now = self.conditions();
         let mut out: Vec<CompIdx> = self
@@ -1148,14 +1195,15 @@ impl Document {
             .collect();
         if !fired.is_empty() {
             let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
-            for &(c, attr, named) in &self.components.links {
+            for (c, attr, named) in self.links_now() {
                 if !pressed.contains(&c) {
                     continue;
                 }
                 let kind = self.component_type(c).def().attributes[attr as usize].kind;
                 if let AttrKind::After(event) = kind
                     && fired.contains(&(self.key(named), event))
-                    && !(event == Event::Click && self.is_fixed(named))
+                    && !(matches!(event, Event::Click | Event::Focus) && self.is_fixed(named))
+                    && !self.pressed_by_gesture(c, event)
                 {
                     out.push(c);
                 }
@@ -1199,6 +1247,17 @@ impl Document {
             && !navigation
             && self.comp_disabled(comp)
             && (depth == 0 || ty.is_button() || ty.takes_submissions())
+        {
+            return None;
+        }
+        // A read-only code editor takes nothing the reader enters; a button
+        // or what it is bound to still changes it (codeEditor.read-only,
+        // #5237).
+        if depth == 0
+            && ty.def().flags.read_only_attr
+            && self
+                .attr_through(comp, "readOnly")
+                .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
         {
             return None;
         }
@@ -1543,8 +1602,8 @@ fn fold(out: &mut TickOutcome, tick: TickOutcome) {
 
 /// Click targets (ADR 0092): what a renderer shows as clickable.
 impl Document {
-    /// Whether `comp`'s `fixed` is set now (ADR 0087): a click on it
-    /// presses nothing (INHERITANCE-1.1).
+    /// Whether `comp`'s `fixed` is set now (ADR 0087): a click on it or a
+    /// focus of it presses nothing (INHERITANCE-1.1).
     fn is_fixed(&self, comp: CompIdx) -> bool {
         self.component_type(comp)
             .hold_prop(0)
@@ -1557,21 +1616,32 @@ impl Document {
     /// attribute it does not ignore (`triggerWhenObjectsClicked`, unless it
     /// has a `triggerWhen` or sits in a `<triggerSet>`), as the current
     /// core's `clickTarget` says; a fixed component is no click target
-    /// (INHERITANCE-1.1).
+    /// (INHERITANCE-1.1), nor one only an action in content not shown
+    /// names (ACTIONS-1.1, #5809).
     pub fn click_target(&self, comp: CompIdx) -> bool {
         if self.is_fixed(comp) {
             return false;
         }
         let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
         let refers: Vec<CompIdx> = self.referents(comp).collect();
-        self.components.links.iter().any(|&(c, attr, named)| {
+        self.links_now().any(|(c, attr, named)| {
             (named == comp || refers.contains(&named))
                 && pressed.contains(&c)
+                && self.shown(c)
                 && matches!(
                     self.component_type(c).def().attributes[attr as usize].kind,
                     AttrKind::After(Event::Click)
                 )
         })
+    }
+
+    /// Each link: those written to one component, and those through a list
+    /// entry an index from cells names, to the one it names now (#5801).
+    fn links_now(&self) -> impl Iterator<Item = (CompIdx, u16, CompIdx)> + '_ {
+        (self.components.links.iter().copied()).chain(
+            (self.components.chosen_links.iter())
+                .filter_map(|(c, attr, chosen)| Some((*c, *attr, self.chosen_now(chosen)?))),
+        )
     }
 }
 

@@ -266,6 +266,7 @@ pub(crate) fn compile(
     dast.write_choice_repeats();
     dast.write_answer_values();
     dast.write_matrix_input_children();
+    dast.write_fraction_input_extends();
     dast.write_short_description_refs(
         &stages::outline::description_refs(&dast, "shortDescription"),
         stages::lint::short_description_acts,
@@ -321,6 +322,7 @@ pub(crate) fn compile(
     quote_references(&dast, &mut list);
     say_what_is_refused(&dast, &mut list);
     one_position_info_at_a_place(&dast, &mut list);
+    never_working_is_an_error(&mut list);
     crate::diagnostics::sort(&mut list);
     // What a reference site causes is the site's, not the document's.
     let mut sites: Vec<Vec<Diagnostic>> = vec![Vec::new(); dast.sites().len()];
@@ -348,6 +350,27 @@ pub(crate) fn compile(
             styles,
         }),
     })
+}
+
+/// What can never work, whatever the values, is an error at load
+/// (VALUES-1.4, DIAGNOSTICS-2.1, #3311): a type mismatch (`w0203`,
+/// `w0204`), award content of another type than its input or compared
+/// with several or none (`w0205`, `w0206`, `w0221`, ANSWERS-1.3). The
+/// value it leaves is as before: a blank, a `false`, an attribute read as
+/// not written.
+fn never_working_is_an_error(list: &mut [Diagnostic]) {
+    const NEVER: [&str; 5] = [
+        "doenet-w0203",
+        "doenet-w0204",
+        "doenet-w0205",
+        "doenet-w0206",
+        "doenet-w0221",
+    ];
+    for d in list.iter_mut() {
+        if d.kind == Kind::Warning && NEVER.contains(&d.code) {
+            d.kind = Kind::Error;
+        }
+    }
 }
 
 /// A type mix in text (`not 1`) is told at what holds the text (VALUES-1.4,
@@ -449,21 +472,12 @@ fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
 /// a `<vector>` or an `<angle>` of a math input. One a diagnostic is at
 /// already is told there.
 fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
-    let mut named: HashMap<&str, Vec<NodeId>> = HashMap::default();
     let mut extends: Vec<(NodeId, NodeId)> = Vec::new();
     for n in NodeId::below(dast.len()) {
-        if dast.kind(n) != NodeKind::Element {
-            continue;
-        }
-        if let Some(a) = dast.attr_peek(n, "name")
-            && let [k] = dast.attr_children(a)
-            && dast.kind(*k) == NodeKind::Text
-        {
-            named.entry(dast.str(*k).trim()).or_default().push(n);
-        }
         // A copy holds the value it was made with: no reader makes it
         // missing (COPIES-2.2).
-        if matches!(dast.str(n), "number" | "point" | "vector" | "angle")
+        if dast.kind(n) == NodeKind::Element
+            && matches!(dast.str(n), "number" | "point" | "vector" | "angle")
             && dast.copy_kind(n) == Some(CopyKind::Extend)
             && let Some(a) = dast.attr_peek(n, "extend")
             && let [m] = dast.attr_children(a)
@@ -474,8 +488,20 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
             extends.push((n, *m));
         }
     }
+    // Most documents have no such extend: they pay nothing more here, not
+    // even the map of names below.
     if extends.is_empty() {
         return;
+    }
+    let mut named: HashMap<&str, Vec<NodeId>> = HashMap::default();
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) == NodeKind::Element
+            && let Some(a) = dast.attr_peek(n, "name")
+            && let [k] = dast.attr_children(a)
+            && dast.kind(*k) == NodeKind::Text
+        {
+            named.entry(dast.str(*k).trim()).or_default().push(n);
+        }
     }
     // Whether what `nodes` write reaches a text input, `depth` read
     // through: by its content, or a reference's.
@@ -569,6 +595,11 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
 /// CHOICES-1.5, DIAGNOSTICS-2.9, `doenet-i0055`). One a tag is made from
 /// has its own already, at the tag.
 fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) {
+    // Only a reactive conditional can leave a reference blank: a document
+    // with none (most) pays nothing here, not even the map of names below.
+    if !plans.choices.iter().any(|d| d.reactive) {
+        return;
+    }
     let written_true = |a: AttrId| {
         let kids = dast.attr_children(a);
         !kids.is_empty()
@@ -904,16 +935,19 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     let dast = shown.as_ref().unwrap_or(dast);
     let made = (dast.has_choice_repeats()
         || dast.has_held_awards()
+        || dast.has_copied_awards()
         || dast.has_math_cases()
         || dast.has_answer_values()
         || !dast.answer_runs().is_empty()
         || dast.has_case_lists_to_write()
-        || !dast.matrix_input_children().is_empty())
+        || !dast.matrix_input_children().is_empty()
+        || !dast.fraction_input_extends().is_empty())
     .then(|| {
         let mut made = dast.clone();
         made.write_choice_repeats();
         made.write_answer_values();
         made.write_matrix_input_children();
+        made.write_fraction_input_extends();
         made.append_case_lists();
         made
     });
@@ -1246,6 +1280,15 @@ fn plan_and_check<T>(
                 errors.push(Diagnostic::warning(code, Some(*mark), f.error.to_string()));
                 continue;
             }
+            // A reference that reads a component in error, boxing only
+            // itself: it names nothing from now on, reports nothing, and
+            // shows the blank (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, #4671).
+            if let (Error::BoxedReferent(_), Some(n)) = (&f.error, f.node)
+                && dast.kind(n) == NodeKind::Macro
+                && naming_nothing.insert(n)
+            {
+                continue;
+            }
             let node = f.node.filter(|n| boxed.insert(*n));
             // A cycle is marked at each reference written on it and
             // boxes each component on it (NAMES-1.7, DIAGNOSTICS-2.5).
@@ -1451,6 +1494,21 @@ fn plan_and_check<T>(
                 {
                     continue;
                 }
+                // An extend of an option, no option, says why its select
+                // has too few: kept, as the select boxed next outlines its
+                // options no more (REFERENCES-1.9, #5087).
+                if let Some(n) = f.node {
+                    let kids = dast.children(n);
+                    errors.extend(
+                        warnings
+                            .iter()
+                            .filter(|d| {
+                                d.code == "doenet-e0061"
+                                    && d.node.is_some_and(|w| kids.contains(&w))
+                            })
+                            .cloned(),
+                    );
+                }
                 // A warning at a reference written in the attribute the
                 // error marks says why it fails (a boolean in a selection's
                 // `to`, VALUES-1.4): kept, as the element boxed next plans
@@ -1619,6 +1677,7 @@ impl Compiler {
                 .then_some(plan.node)
             })
             .collect();
+        name_each_case(dast, &mut settled);
         let Settled {
             templates, choices, ..
         } = settled;
@@ -1688,6 +1747,30 @@ impl Compiler {
             warnings,
             draws_nothing,
         })
+    }
+}
+
+/// Give the name of each extend made case by case
+/// ([`Settled::case_extends`]) to its component in each case, now that every
+/// reference is read: the name reaches the one shown, as one written in the
+/// case does, so an action on it acts on that one (#5776).
+fn name_each_case(dast: &Dast, settled: &mut Settled) {
+    let mut named = Vec::new();
+    let mut made: Vec<(TemplateId, ElemId)> = settled.case_extends.iter().copied().collect();
+    made.order_by_key(|(t, e)| (t.index(), e.index()));
+    for (t, e) in made {
+        let el = &settled.templates[t.index()].elems[e.index()];
+        let Body::Choice(cid) = el.body else {
+            continue;
+        };
+        named.push((t, e, StrId::NONE));
+        let rd = Reader::new(dast, settled);
+        for &b in &settled.choices[cid.index()].branches {
+            named.extend(rd.one_elem(b).map(|r| (b, r, el.name)));
+        }
+    }
+    for (t, e, name) in named {
+        settled.templates[t.index()].elems[e.index()].name = name;
     }
 }
 
@@ -1969,17 +2052,38 @@ fn read_names(
     {
         read.push(name);
     }
-    // A `<latex>` with a name may be read as its math (#4516).
-    let named_latex = (0..dast.len())
+    // A `<latex>` with a name may be read as its math (#4516), and one
+    // written in what reads values, a `<math>`, is (VALUES-2.7, #5505).
+    let is_latex = |n: crate::dast::NodeId| {
+        dast.kind(n) == crate::dast::NodeKind::Element
+            && ComponentType::from_tag(dast.str(n))
+                .is_some_and(|ty| ty.def().default_prop == Some("math"))
+    };
+    let holds_latex = |n: crate::dast::NodeId| {
+        let mut inside: Vec<crate::dast::NodeId> = dast.children(n).to_vec();
+        while let Some(c) = inside.pop() {
+            if is_latex(c) {
+                return true;
+            }
+            if dast.kind(c) == crate::dast::NodeKind::Element {
+                inside.extend_from_slice(dast.children(c));
+            }
+        }
+        false
+    };
+    let read_latex = (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
+            if is_latex(n) {
+                return dast.attr_peek(n, "name").is_some();
+            }
             dast.kind(n) == crate::dast::NodeKind::Element
-                && dast.attr_peek(n, "name").is_some()
                 && ComponentType::from_tag(dast.str(n))
-                    .is_some_and(|ty| ty.def().default_prop == Some("math"))
+                    .is_some_and(|ty| !ty.container() && !ty.plays(crate::components::Role::Root))
+                && holds_latex(n)
         });
     // Its LaTeX is that of the values in it.
-    if named_latex && let Some(&name) = all.iter().find(|&&a| a == "latex") {
+    if read_latex && let Some(&name) = all.iter().find(|&&a| a == "latex") {
         read.push(name);
     }
     // A choice input whose choices each hold a math reads each choice's
@@ -1993,7 +2097,7 @@ fn read_names(
                         if f(dast, n).is_some())
                 })
         });
-    if (math_choices || named_latex)
+    if (math_choices || read_latex)
         && let Some(&name) = all.iter().find(|&&a| a == "math")
     {
         read.push(name);
@@ -2105,7 +2209,57 @@ fn read_names(
                     || (title_read && dast.str(n) == "title"))
                 && holds_notation(n)
         });
-    if text_of_notation && let Some(&name) = all.iter().find(|&&a| a == "text") {
+    // And a `<text>` (or another tag that reads its children as one text)
+    // holding a reference to a container that is its text where a text
+    // reads it (a table's `<cell>`, #4034) and holds notation: its text
+    // joins the notation's. Only where a reference names such a one.
+    let mut shows_notation = false;
+    if text_of_value {
+        let mut named: Vec<&str> = Vec::new();
+        for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+            if element(n)
+                && ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| ty.container() && ty.def().default_prop == Some("text"))
+                && holds_notation(n)
+                && let Some(a) = dast.attr_peek(n, "name")
+            {
+                for &k in dast.attr_children(a) {
+                    if dast.kind(k) == crate::dast::NodeKind::Text {
+                        named.push(dast.str(k).trim());
+                    }
+                }
+            }
+        }
+        let reads_text = |n: crate::dast::NodeId| {
+            element(n)
+                && matches!(
+                    dast.str(n),
+                    "text"
+                        | "textList"
+                        | "split"
+                        | "intComma"
+                        | "substitute"
+                        | "label"
+                        | "title"
+                        | "shortDescription"
+                        | "choice"
+                )
+        };
+        shows_notation = !named.is_empty()
+            && (0..dast.len())
+                .map(crate::dast::NodeId::from_index)
+                .any(|n| {
+                    reads_text(n)
+                        && dast.children(n).iter().any(|&c| {
+                            dast.kind(c) == crate::dast::NodeKind::Macro
+                                && dast.macro_path(c).len() == 1
+                                && named.contains(&dast.strings.get(dast.macro_path(c)[0]))
+                        })
+                });
+    }
+    if (text_of_notation || shows_notation)
+        && let Some(&name) = all.iter().find(|&&a| a == "text")
+    {
         read.push(name);
     }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
@@ -2219,11 +2373,10 @@ fn read_names(
                 .iter()
                 .find(|&&d| d.eq_ignore_ascii_case(spelled.trim()))
             {
+                // Read, but named by no reference's path: an item whose
+                // prop isn't known is the sort's to refuse (#5566).
                 if !read.contains(&name) {
                     read.push(name);
-                }
-                if !by_path.contains(&name) {
-                    by_path.push(name);
                 }
             }
         }

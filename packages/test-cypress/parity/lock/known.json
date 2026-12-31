@@ -109,7 +109,23 @@
         },
         "lock-469731a48b": {
             "origin": "tags/mathInput.md:1588",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3311,
+                    "note": "spec-correct: a mathInput bound to a list ($l) is a type mismatch, an error at load with an error box (VALUES-1.4, DIAGNOSTICS-2.1; the maintainer's #3311 decision, cells e5d693855); the JS core still warns (its expectedFailure in mathInput.md). Spec wins over DoenetViewer, maintainer's rule"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3311,
+                    "note": "spec-correct: a mathInput bound to a list ($l) is a type mismatch, an error at load with an error box (VALUES-1.4, DIAGNOSTICS-2.1; the maintainer's #3311 decision, cells e5d693855); the JS core still warns (its expectedFailure in mathInput.md). Spec wins over DoenetViewer, maintainer's rule"
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3311,
+                    "note": "spec-correct: a mathInput bound to a list ($l) is a type mismatch, an error at load with an error box (VALUES-1.4, DIAGNOSTICS-2.1; the maintainer's #3311 decision, cells e5d693855); the JS core still warns (its expectedFailure in mathInput.md). Spec wins over DoenetViewer, maintainer's rule"
+                }
+            ]
         },
         "lock-477ba17dc5": {
             "origin": "docs/reference/answer.mdx:303",

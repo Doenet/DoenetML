@@ -316,20 +316,6 @@ expect: { showsOf: [{ name: p, shows: "\\frac{2}{3}|\\frac{2}{3}|\\frac{2}{3}|\\
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "\\frac{4}{3}|\\frac{4}{3}|\\frac{2}{3}|\\frac{2}{3}" }] } }
     - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "\\frac{1}{3}|\\frac{1}{3}|\\frac{2}{3}|\\frac{2}{3}" }] } }
-expectedFailures:
-    cells:
-        ref: "#4905"
-        reason: "an extend of a fraction input is refused, as its boxes aren't shared, and an updateValue of it changes nothing"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - "after step 2 (click): p shows"
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
 ```
 
 ```yaml case
@@ -364,16 +350,6 @@ steps:
     - { do: typeMath, name: c, box: numerator, value: "5", expect: { showsOf: [{ name: p, shows: "2/3 2/3 5/＿" }] } }
     - { do: setBoolean, name: s, value: true, expect: { references: [{ ref: $w.text, value: 2/3 }] } }
     - { do: typeMath, name: w, box: numerator, value: "7", expect: { showsOf: [{ name: p, shows: "2/3 2/3 5/＿" }], references: [{ ref: $w.text, value: 7/3 }] } }
-expectedFailures:
-    cells:
-        ref: "#4905"
-        reason: "an extend or a copy of a fraction input is an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): Error: can''t type into "e": it isn''t drawn'
-            - 'after the load: unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
 ```
 
 ### fractionInput.min-component-width: `minComponentWidth` is the least width of each box, a size

@@ -722,17 +722,23 @@ impl Built {
     /// the clone of that copy's referent and of its own children are
     /// reached bare, the clones of its clones through its name.
     fn inside_copy(&self, scope: Option<CompIdx>, c: CompIdx) -> bool {
-        let made = |x: CompIdx| {
-            self.components.dast_node[x.index()] == NodeId::NONE
-                && !self.component_type(x).plays(Role::Root)
-        };
+        let node = |x: CompIdx| self.components.dast_node[x.index()];
+        let made =
+            |x: CompIdx| node(x) == NodeId::NONE && !self.component_type(x).plays(Role::Root);
         let mut below: Option<CompIdx> = None;
         let mut cur = Some(c);
         while let Some(x) = cur {
             if Some(x) == scope {
                 return false;
             }
-            if made(x) && self.components.referent(x).is_none() {
+            // An extend made case by case is written once: the component in
+            // each case is the element the conditional around it is.
+            let one = below.is_some_and(|b| {
+                self.component_type(x).gate_prop().is_some()
+                    && !made(b)
+                    && self.parent(x).is_some_and(|p| node(p) == node(b))
+            });
+            if made(x) && !one && self.components.referent(x).is_none() {
                 return true;
             }
             if below.is_some_and(made) && self.is_copy(x) {

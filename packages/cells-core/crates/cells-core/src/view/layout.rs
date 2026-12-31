@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::document::{Child, CompIdx, Document};
 
-use super::kinds::{TRANSPARENT, is};
+use super::kinds::{OMITTED, TRANSPARENT, is};
 use super::read::{children_of_type, flag, is_tag, kept_child, prop_cell};
 
 /// A size as the renderer reads it.
@@ -97,6 +97,9 @@ fn num_panels(doc: &Document, c: CompIdx) -> usize {
     (doc.children(c))
         .map(|child| match child {
             Child::Component(k) if is(doc.component_type(k), TRANSPARENT) => num_panels(doc, k),
+            // A `<setup>` or a `<moduleAttributes>` has no view: no panel
+            // (#5540).
+            Child::Component(k) if is(doc.component_type(k), OMITTED) => 0,
             Child::Component(_) => 1,
             Child::Text(text) => usize::from(!text.trim().is_empty()),
         })

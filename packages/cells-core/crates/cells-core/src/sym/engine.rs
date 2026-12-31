@@ -39,6 +39,13 @@ pub struct Engine {
     /// The words for true and false in the document's language, where that
     /// isn't English (#3537).
     boolean_words: Option<std::sync::Arc<[String; 2]>>,
+    /// The words a piecewise expression's cases are written with, `if`,
+    /// `or` and `otherwise`, in the document's language, where that isn't
+    /// English (#5573).
+    piecewise_words: Option<std::sync::Arc<[String; 3]>>,
+    /// The document's words, where its language isn't English: the
+    /// chemistry tags' names read them (#5573).
+    words: Option<std::sync::Arc<crate::Words>>,
 }
 
 /// The state of reclaiming handles (ADR 0142): every handle below
@@ -91,6 +98,8 @@ impl Clone for Engine {
             wide_kinds: self.wide_kinds.clone(),
             reclaim: self.reclaim.clone(),
             boolean_words: self.boolean_words.clone(),
+            piecewise_words: self.piecewise_words.clone(),
+            words: self.words.clone(),
         }
     }
 }
@@ -492,6 +501,22 @@ impl Engine {
                 yes.unwrap_or_else(|| "true".to_string()),
             ])
         });
+        self.words = (!words.is_empty()).then(|| std::sync::Arc::new(words.clone()));
+        // A piecewise function's cases (`piecewise-condition-*`, #5573).
+        let cases = [
+            "piecewise-condition-if",
+            "piecewise-condition-or",
+            "piecewise-condition-otherwise",
+        ]
+        .map(word);
+        self.piecewise_words = cases.iter().any(Option::is_some).then(|| {
+            let [a, b, c] = cases;
+            std::sync::Arc::new([
+                a.unwrap_or_else(|| "if".to_string()),
+                b.unwrap_or_else(|| "or".to_string()),
+                c.unwrap_or_else(|| "otherwise".to_string()),
+            ])
+        });
     }
 
     /// The word for `value`: DoenetML's, `true` or `false`, or with `local`
@@ -538,6 +563,8 @@ impl Engine {
             odes: super::ode::Cache::default(),
             wide_kinds: Vec::new(),
             boolean_words: None,
+            piecewise_words: None,
+            words: None,
             reclaim: Reclaim {
                 stress: option_env!("CELLS_RECLAIM_STRESS").is_some(),
                 ..Reclaim::default()
@@ -817,6 +844,24 @@ impl Engine {
             self.convert_text(text).unwrap_or(Expr::Blank)
         };
         self.push(e)
+    }
+
+    /// `text` with each run of LaTeX between `\(` and `\)` written as
+    /// [`Self::notation_text`] writes it: a label's text, as a `<text>`
+    /// reads it (INHERITANCE-1.9, #5790). An unclosed `\(` is kept.
+    pub fn delimited_text(&self, text: &str) -> String {
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text;
+        while let Some(start) = rest.find("\\(") {
+            let Some(len) = rest[start + 2..].find("\\)") else {
+                break;
+            };
+            out.push_str(&rest[..start]);
+            out.push_str(&self.notation_text(&rest[start + 2..start + 2 + len], false));
+            rest = &rest[start + 2 + len + 2..];
+        }
+        out.push_str(rest);
+        out
     }
 
     /// The text of math notation's LaTeX (an `<m>`'s, or with `rows` an
@@ -1288,6 +1333,17 @@ impl Engine {
         let s = super::subset::Subset::read(&e, &var);
         let out = s.part(part, &var, inequalities);
         self.push(out)
+    }
+
+    /// Whether `h` names a subset of the reals in variable `var` (an
+    /// interval, an inequality, `R`, a union of them): what a
+    /// `<subsetOfRealsInput>`'s prefill must be (#5234).
+    pub fn names_subset(&self, h: Handle, var: &str) -> bool {
+        let e = me::to_intervals(&self.exprs[h.index()]);
+        !matches!(
+            super::subset::Subset::read(&e, &Expr::sym(var)),
+            super::subset::Subset::Invalid
+        )
     }
 
     /// A subset `h` as a `<subsetOfReals>` writes it: an open interval a
@@ -2011,6 +2067,16 @@ impl Engine {
         Some(self.push(e))
     }
 
+    /// `h`, or the tuple it gives where it is arithmetic on tuples
+    /// (`(1,2)+(3,4)` is `(4,6)`), of any count: what a coordinate of it
+    /// reads (#5745).
+    pub fn as_tuple(&mut self, h: Handle) -> Handle {
+        match tuple_arithmetic_of_any(&self.exprs[h.index()]) {
+            Some(e) => self.push(e),
+            None => h,
+        }
+    }
+
     /// Whether `h` is a tuple, or arithmetic on tuples that gives one: no
     /// one coordinate (INTERACTION-1.6, #4857).
     pub fn gives_entries(&self, h: Handle) -> bool {
@@ -2563,6 +2629,30 @@ impl Engine {
         a: (Option<Handle>, f64),
         b: (Option<Handle>, f64),
     ) -> Option<Handle> {
+        let h = self.arith(op, a, b)?;
+        self.is_exact_number(h).then_some(h)
+    }
+
+    /// `a op b` as [`Self::exact_arith`] takes them, when it is an exact
+    /// number of any form ([`Self::exact_of`]): `0 + π` is `π`. A vector's
+    /// head is its tail plus its displacement as math (#5322).
+    pub fn exact_math_arith(
+        &mut self,
+        op: char,
+        a: (Option<Handle>, f64),
+        b: (Option<Handle>, f64),
+    ) -> Option<Handle> {
+        let h = self.arith(op, a, b)?;
+        self.exact_of(h)
+    }
+
+    /// `a op b` simplified, each a math or a number.
+    fn arith(
+        &mut self,
+        op: char,
+        a: (Option<Handle>, f64),
+        b: (Option<Handle>, f64),
+    ) -> Option<Handle> {
         let operand = |this: &Self, (h, v): (Option<Handle>, f64)| -> Option<Expr> {
             match h {
                 Some(h) => this.exprs.get(h.index()).cloned(),
@@ -2590,8 +2680,7 @@ impl Engine {
                 }
             }
         };
-        let h = self.push(me::simplify(&e));
-        self.is_exact_number(h).then_some(h)
+        Some(self.push(me::simplify(&e)))
     }
 
     /// `h` simplified.
@@ -2681,6 +2770,10 @@ impl Engine {
                 return self.blank();
             }
             let y = self.ode_value(h, x);
+            // Blank while what it is computed from is (#5590).
+            if crate::program::is_missing(y) {
+                return self.blank();
+            }
             return self.num(y);
         }
         let subs: HashMap<String, Expr> = names
@@ -2746,6 +2839,9 @@ impl Engine {
                 [x] => self.ode_value(h, *x),
                 _ => f64::NAN,
             };
+            if crate::program::is_missing(y) {
+                return self.blank();
+            }
             return self.num(y);
         }
         let b: HashMap<String, f64> = names.iter().cloned().zip(values.iter().copied()).collect();
@@ -3147,6 +3243,15 @@ impl Engine {
     pub fn fraction_part(&mut self, h: Handle, den: bool) -> Handle {
         let (n, d) = self.fraction_parts(h);
         self.push(if den { d } else { n })
+    }
+
+    /// The fraction `num` over `den`, a fraction input's value from its
+    /// boxes: a missing one is the blank, and the blank while both are.
+    pub fn fraction_of_parts(&mut self, num: Option<Handle>, den: Option<Handle>) -> Handle {
+        let part = |h: Option<Handle>| h.map_or(Expr::Blank, |h| self.exprs[h.index()].clone());
+        let (n, d) = (part(num), part(den));
+        let h = self.fraction_of(n, d);
+        self.as_fraction(h)
     }
 
     /// `h` with its numerator (or, with `den`, its denominator) replaced
@@ -3602,7 +3707,7 @@ impl Engine {
     /// included (`max_digits: Infinity`), as the current core's
     /// `checkEquality` normalizes, so a response written `6.28318` can be
     /// matched within an allowed error to a `2π` (#3712).
-    fn before_compare(&mut self, h: Handle, opts: CompareOpts) -> Handle {
+    pub(crate) fn before_compare(&mut self, h: Handle, opts: CompareOpts) -> Handle {
         use crate::program::{Post, Simplify, SimplifyLevel as L};
         let post = Post::of_level(opts.simplify, opts.expand);
         if post == Post::None {
@@ -3773,12 +3878,33 @@ impl Engine {
 
     /// `h` as LaTeX.
     pub fn latex(&self, h: Handle) -> String {
-        super::piecewise::to_latex(&self.exprs[h.index()], &LatexOpts::default())
+        let e = &self.exprs[h.index()];
+        if let Some(latex) = self.local_cases(e, &|x| me::to_latex(x, &LatexOpts::default())) {
+            return latex;
+        }
+        super::piecewise::to_latex(e, &LatexOpts::default())
+    }
+
+    /// The document's words, where its language isn't English.
+    pub(crate) fn words(&self) -> Option<std::sync::Arc<crate::Words>> {
+        self.words.clone()
+    }
+
+    /// A piecewise expression `e` as LaTeX, each part written by `latex`,
+    /// its cases in the document's words where it isn't English (#5573).
+    fn local_cases(&self, e: &Expr, latex: &dyn Fn(&Expr) -> String) -> Option<String> {
+        let words = self.piecewise_words.as_deref()?;
+        let rows = super::piecewise::rows(e)?;
+        Some(super::piecewise::cases_latex_in(rows, latex, words))
     }
 
     /// `h` as LaTeX, rounded and written as `display` asks.
     pub fn display_latex(&self, h: Handle, display: &super::Display) -> String {
-        display.latex(&self.exprs[h.index()])
+        let e = &self.exprs[h.index()];
+        if let Some(latex) = self.local_cases(e, &|x| display.latex(x)) {
+            return latex;
+        }
+        display.latex(e)
     }
 
     /// `h` as text, rounded and written as `display` asks, numbers as

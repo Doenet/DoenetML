@@ -223,8 +223,8 @@ fn thirds(
 }
 
 /// The two of the ray's `thirds` the DoenetML gives different numbers of
-/// coordinates, so it has no value, with a warning (`doenet-w0006`), as a
-/// vector (ADR 0137).
+/// coordinates, so it has no value, with an error at it (`doenet-w0006`,
+/// DIAGNOSTICS-2.8, #5234), as a vector (ADR 0137).
 fn mismatch(ctx: &mut PlanCtx<'_, '_>, thirds: &[Option<Third>; 3]) -> Option<(usize, usize)> {
     let (first, second) = if thirds[2].is_some() {
         (2, if thirds[0].is_some() { 0 } else { 1 })
@@ -251,7 +251,7 @@ fn mismatch(ctx: &mut PlanCtx<'_, '_>, thirds: &[Option<Third>; 3]) -> Option<(u
         ("second", names[second].to_string()),
         ("secondCount", b.to_string()),
     ];
-    let _ = ctx.warn_with("doenet-w0006", &message, &args);
+    ctx.error_listing("doenet-w0006", &message, &args, Vec::new());
     Some((first, second))
 }
 

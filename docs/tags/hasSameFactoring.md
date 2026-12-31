@@ -56,12 +56,6 @@ expect: { shows: "true|true|false" }
 name: a power of a product has the factors of the product
 doenetML: <p><hasSameFactoring><math>((x-1)(x+1))^2</math> <math>(x-1)^2(x+1)^2</math></hasSameFactoring>|<hasSameFactoring><math>((x-1)(x+1))^2</math> <math>(x^2-1)^2</math></hasSameFactoring></p>
 expect: { shows: "true|false" }
-expectedFailures:
-    cells:
-        ref: "#5733"
-        reason: "the product is counted as one factor"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -217,12 +211,6 @@ expect: { shows: "false|true|true false|true|false" }
 name: a power of a product has the product's number each time, apart
 doenetML: <p><hasSameFactoring monomialFactorMustMatch><math>(2(x+2))^2</math> <math>(2x+4)^2</math></hasSameFactoring>|<hasSameFactoring monomialFactorMustMatch><math>(2(x+2))^2</math> <math>4(x+2)^2</math></hasSameFactoring></p>
 expect: { shows: "false|false" }
-expectedFailures:
-    cells:
-        ref: "#5733"
-        reason: "the product is counted as one factor"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -231,11 +219,6 @@ doenetML: <p><hasSameFactoring><math>(x^2-1)/2</math> <math>(x-1)(x+1)/2</math><
 expect: { shows: "false|false|false|false" }
 expectedFailures:
     js:
-        ref: "#5732"
-        reason: "it is with one"
-        fails:
-            - 'after the load: shows'
-    cells:
         ref: "#5732"
         reason: "it is with one"
         fails:
@@ -252,11 +235,6 @@ expectedFailures:
         reason: "it is false for some"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#5732"
-        reason: "it is false for some"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -269,11 +247,6 @@ expectedFailures:
         reason: "a variable with a minus sign isn't counted as one on its own"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#5732"
-        reason: "a variable with a minus sign isn't counted as one on its own"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -282,11 +255,6 @@ doenetML: <p><hasSameFactoring allowOnlySignDifferences><math>(1-x)(x+1)/2</math
 expect: { shows: "false|true|false" }
 expectedFailures:
     js:
-        ref: "#5732"
-        reason: "a math over a number isn't looked into, so any two that are equal are factored alike"
-        fails:
-            - 'after the load: shows'
-    cells:
         ref: "#5732"
         reason: "a math over a number isn't looked into, so any two that are equal are factored alike"
         fails:

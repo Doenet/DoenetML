@@ -228,13 +228,16 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "hint",
                 Contract {
                     // Whether it is open, and its title (the last `<title>`
-                    // child, drawn in its heading), as a section's.
+                    // child, drawn in its heading), as a section's; with
+                    // none, the word it is headed with, in the document's
+                    // language, as the current core sends it (#5573).
                     props: Some(|r, c| {
-                        let title = shown_title(r, c);
-                        props([
-                            ("open", (r.num(c, "open") == 1.0).into()),
-                            ("title", title.map_or(Value::Null, Value::from)),
-                        ])
+                        let title = match shown_title(r, c) {
+                            Some(id) => Value::from(id),
+                            None if title_child(r, c).is_none() => Value::from(r.text(c, "title")),
+                            None => Value::Null,
+                        };
+                        props([("open", (r.num(c, "open") == 1.0).into()), ("title", title)])
                     }),
                     // Of several titles, the one it uses is drawn
                     // (REFERENCES-1.7), as the current core draws a hint.

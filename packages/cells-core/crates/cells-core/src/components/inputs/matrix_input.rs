@@ -134,6 +134,9 @@ pub(crate) mod bound {
             numRows: by_planner { interactive, rendered },
             numColumns: by_planner { interactive, rendered },
             bound: by_planner { expr_of: bound },
+            // Whether it is bound to a `<vector>` or a `<matrix>`, whose
+            // size can't change: its size controls aren't drawn (#5249).
+            sizeFixed: by_planner { private, rendered, boolean },
             // Whether a student changed it: the bridge writes 1 with a
             // student's write (ADR 0094).
             valueChanged: by_planner { interactive, boolean },
@@ -231,6 +234,9 @@ pub(crate) mod bound {
                 vec![at.bound, memory, default_entry],
             )
         };
+        // Bound to a vector or a matrix, it keeps their size, so its size
+        // controls aren't drawn (matrixInput.bound-fixed-size).
+        let fixed = ctx.matrix_input_fixed_bound();
         let min_width =
             super::super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
         super::super::Defaults::of(ctx).plan(&mut wiring, at.displayDigits, at.displaySmallAsZero);
@@ -243,6 +249,7 @@ pub(crate) mod bound {
             numRows: size(false),
             numColumns: size(true),
             bound: Source::Flow(Flow::MathHandle(id, Post::None)).into(),
+            sizeFixed: Source::constant(if fixed.is_some() { 1.0 } else { 0.0 }).into(),
         });
         Ok(wiring)
     }
@@ -323,9 +330,9 @@ fn grid(rows: Port, cols: Port) -> Aggregate {
 /// Its size, what its boxes start as, and its matrix, the grid of the
 /// boxes' expressions.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    // One reference as its child is its `bindValueTo` (#4937); any other
-    // child, a `<math>` among them, would bind it in the current core, and
-    // is refused rather than left out.
+    // One reference, or one `<math>`, as its child is its `bindValueTo`
+    // (`Dast::write_matrix_input_children`, #4937); anything else written
+    // in it is refused rather than left out.
     if ctx.writes_other_than(&["label", "shortDescription", "description"]) {
         return Err(Error::Unsupported(
             "a <matrixInput> holding other than one reference: write the reference, or bindValueTo"

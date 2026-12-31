@@ -408,13 +408,6 @@ expect:
     showsOf: [{ name: n.p, shows: "d" }, { name: c.p, shows: "d" }]
     diagnostics:
         - { level: warning, marks: '<text name="asList">d</text>', code: doenet-w0075 }
-expectedFailures:
-    cells:
-        ref: "#5076"
-        reason: "asList itself is taken for an attribute a module doesn't have, an error at each"
-        fails:
-            - 'after the load: unexpected error doenet-e0004 at "asList=\"false\""'
-            - 'after the load: unexpected error doenet-e0004 at "asList=\"true\""'
 ```
 
 ```yaml case
@@ -434,11 +427,6 @@ expectedFailures:
         reason: "no warning when only an extend writes the name"
         fails:
             - 'after the load: no warning at "<text name=\"asList\">d</text>"'
-    cells:
-        ref: "#5076"
-        reason: "asList itself is taken for an attribute a module doesn't have, an error at it"
-        fails:
-            - 'after the load: unexpected error doenet-e0004 at "asList=\"false\""'
 ```
 
 ```yaml case

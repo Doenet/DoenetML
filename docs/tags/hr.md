@@ -76,13 +76,6 @@ name: an unknown tag written in it is an error at that tag, with its box
 principle: [DIAGNOSTICS-1.2, DIAGNOSTICS-2.1]
 doenetML: <hr><foo/></hr><p>c</p>
 expect: { shows: ⟦⟧ c, diagnostics: [{ level: error, marks: <foo/> }] }
-expectedFailures:
-    cells:
-        ref: "#5758"
-        reason: "no error, and no box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<foo/>"'
 ```
 
 ```yaml case
@@ -106,11 +99,4 @@ name: a reference to a rule, an extend and a copy have no diagnostic, and show n
 principle: REFERENCES-1.2
 doenetML: <hr name="h"/><p>a</p>$h<p>b</p><hr extend="$h"/><hr copy="$h"/><p>c</p>
 expect: { shows: a b c }
-expectedFailures:
-    cells:
-        ref: "#5759"
-        reason: "a bare reference to a rule is an error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "$h"'
 ```

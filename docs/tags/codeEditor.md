@@ -206,14 +206,6 @@ expectedFailures:
             - "after step 2 (typeText): p shows"
             - "after step 3 (typeText): p shows"
             - "after step 4 (click): p shows"
-    cells:
-        ref: "#5237"
-        reason: "what the reader enters is taken"
-        fails:
-            - "after step 1 (typeText): p shows"
-            - "after step 2 (typeText): p shows"
-            - "after step 3 (typeText): p shows"
-            - "after step 4 (click): p shows"
 ```
 
 ## Properties

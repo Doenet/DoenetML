@@ -63,10 +63,12 @@ impl Outlining<'_> {
                     && ((!el.cloned && el.node != NodeId::NONE) || copied_sheet(el))
                     // A linked extend that writes no element of its own is
                     // its referent again (a spreadsheet's extend shares its
-                    // grid, ADR 0134): it makes none.
+                    // grid, ADR 0134): it makes none. One an adder targets
+                    // has elements of its own, what it adds (#5319).
                     && !(el.extend.is_some()
                         && el.copy == crate::dast::CopyKind::Extend
-                        && !self.writes_elements(el.node))
+                        && !self.writes_elements(el.node)
+                        && !self.has_added_children(t, e))
                     && !self.tables[t.index()].is_box(e)
             })
             .collect();
@@ -118,6 +120,16 @@ impl Outlining<'_> {
                 }
             }
         }
+    }
+
+    /// Whether element `e` of template `t` holds what adders add to it
+    /// (an `_addedChildren`, ADR 0138).
+    fn has_added_children(&self, t: TemplateId, e: ElemId) -> bool {
+        let added = crate::components::ComponentType::added_children();
+        self.rd()
+            .elem_children(t, e)
+            .into_iter()
+            .any(|x| self.outlined(t).elems[x.index()].component_type == added)
     }
 
     /// The grid outlining made in spreadsheet `e` of template `t`.

@@ -10,9 +10,10 @@ import {
     setCoords,
     setVisible,
     useGraphObjects,
-    xy,
     sendClicked,
+    sendFocused,
 } from "./jsxgraph/use-graph-objects";
+import { onDrag } from "./jsxgraph/drag-object";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
@@ -52,20 +53,17 @@ export const LineInGraph: BasicComponent<LineData> = ({ node, htmlId }) => {
                 ],
                 look.line(),
             );
-            line.on("drag", () => {
-                send("moveLine", {
-                    point1coords: xy(line.point1),
-                    point2coords: xy(line.point2),
-                });
+            onDrag(line, [line.point1, line.point2], resync, ([p1, p2]) => {
+                send("moveLine", { point1coords: p1, point2coords: p2 });
             });
-            line.on("up", resync);
             onClick(line, () => {
                 if (!latest.current.switchable) {
                     return;
                 }
                 send("switchLine");
             });
-            sendClicked(line, send, "lineClicked");
+            sendClicked([line], send, "lineClicked");
+            sendFocused([line], send, "lineFocused");
             return { objects: [line], line };
         },
         update: (

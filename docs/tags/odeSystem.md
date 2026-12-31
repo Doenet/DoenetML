@@ -99,12 +99,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<odeSystem/>"'
             - 'after the load: no warning at "<odeSystem variables=\"x\" initialConditions=\"1\"/>"'
-    cells:
-        ref: "#5592"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<odeSystem/>"'
-            - 'after the load: no warning at "<odeSystem variables=\"x\" initialConditions=\"1\"/>"'
 ```
 
 ### odeSystem.variables: `variables` and `independentVariable` name its variables
@@ -215,11 +209,6 @@ expectedFailures:
             - 'after the load: no error at "variables=\"sin(y)\""'
             - 'after the load: unexpected warning doenet-w0017 at "independentVariable=\"sin(x)\""'
             - 'after the load: unexpected warning doenet-w0017 at "variables=\"sin(y)\""'
-    cells:
-        ref: "#5537"
-        reason: "the independent variable is left empty"
-        fails:
-            - "after the load: a shows"
 ```
 
 ```yaml case
@@ -342,12 +331,6 @@ expect:
     showsOf: [{ name: ode, shows: "\\frac{dx}{dt} &= x\\notag\\\\x(0) &= ＿\\notag" }]
 steps:
     - { do: typeMath, name: ic, value: "2", expect: { showsOf: [{ name: ode, shows: "\\frac{dx}{dt} &= x\\notag\\\\x(0) &= 2\\notag" }] } }
-expectedFailures:
-    cells:
-        ref: "#5560"
-        reason: "nothing is shown after the equals sign"
-        fails:
-            - "after the load: ode shows"
 ```
 
 ```yaml case
@@ -411,12 +394,6 @@ expect:
     showsOf:
         - { name: a, shows: "\\frac{dx}{dt} &= 2 10^{21}x\\notag\\\\x(0) &= 7 10^{-12}\\notag" }
         - { name: b, shows: "\\frac{dx}{dt} &= 2000000000000000000000x\\notag\\\\x(0) &= 0.000000000007\\notag" }
-expectedFailures:
-    cells:
-        ref: "#5537"
-        reason: "avoidScientificNotation is ignored"
-        fails:
-            - "after the load: b shows"
 ```
 
 ```yaml case
@@ -428,12 +405,6 @@ doenetML: |
     <function name="f" extend="$ode.numericalSolution" hide/><p name="q">$$f(1)</p>
 expect:
     showsOf: [{ name: p, shows: "2.7183 2.7183" }, { name: q, shows: "2.7183" }]
-expectedFailures:
-    cells:
-        ref: "#5537"
-        reason: "the value has a number's own digits"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### odeSystem.number: with `number` its first row is numbered as an equation
@@ -571,12 +542,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: no error at "$ode.numericalSolution[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$ode.numericalSolution[2]"'
-    cells:
-        ref: "#5537"
-        reason: "the index is a blank with no diagnostic"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "$ode.numericalSolution[2]"'
 ```
 
 ### odeSystem.limits: `chunkSize`, `tolerance` and `maxIterations` say how far it is solved
@@ -677,12 +642,6 @@ expectedFailures:
         reason: "the document does not load"
         fails:
             - "does not load: Error: workspace.calculatedNumericSolutions[chunk] is not a function"
-    cells:
-        ref: "#5571"
-        reason: "the value is NaN, with no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "chunkSize=\"x\""'
 ```
 
 ```yaml case
@@ -701,12 +660,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "maxIterations=\"x\""'
-    cells:
-        ref: "#5571"
-        reason: "the value is NaN, with no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "maxIterations=\"x\""'
 ```
 
 ```yaml case
@@ -720,11 +673,6 @@ expect:
     diagnostics: [{ level: error, marks: 'tolerance="x"' }]
 expectedFailures:
     js:
-        ref: "#5571"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "tolerance=\"x\""'
-    cells:
         ref: "#5571"
         reason: "no error"
         fails:
@@ -748,12 +696,6 @@ steps:
     - { do: typeMath, name: ic, value: "1", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
 expectedFailures:
     js:
-        ref: "#5590"
-        reason: "it is NaN while what it is computed from is blank"
-        fails:
-            - "after the load: p shows"
-            - "after step 4 (typeMath): p shows"
-    cells:
         ref: "#5590"
         reason: "it is NaN while what it is computed from is blank"
         fails:
@@ -793,13 +735,11 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "variables=\"$v\""'
             - 'after step 5 (typeMath): no info at "variables=\"$v\""'
     cells:
-        ref: "#5180, #5590"
-        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "variables=\"$v\""'
             - 'no info at "independentVariable=\"$iv\""'
-            - "after step 1 (typeMath): p shows"
-            - "after step 4 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -829,14 +769,12 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
     cells:
-        ref: "#5180, #5590, #5571"
-        reason: "no info at load where a reader could cause it; it is NaN while the start is blank, and while maxIterations is"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "initialIndependentVariableValue=\"$t0\""'
             - 'no info at "maxIterations=\"$mi\""'
             - 'no info at "tolerance=\"$tol\""'
-            - "after step 1 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -860,11 +798,10 @@ expectedFailures:
             - 'after the load: no info at "chunkSize=\"$cs\""'
             - 'after step 1 (typeMath): Error: The core refused the action "updateValue": workspace.calculatedNumericSolutions[chunk] is not a function'
     cells:
-        ref: "#5180, #5571"
-        reason: "no info at load where a reader could cause it; it is NaN while chunkSize is blank"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "chunkSize=\"$cs\""'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ## Properties

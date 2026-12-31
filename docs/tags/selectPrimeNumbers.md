@@ -301,16 +301,6 @@ doenetML: |
     <selectPrimeNumbers name="s" from="3" to="4"/><samplePrimeNumbers name="w" from="3" to="4"/>
     <p name="p">$s.value $s.text|$w.value $w.text</p>
 expect: { showsOf: [{ name: p, shows: "3 3|3 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5687"
-        reason: "neither property names anything"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0106 at "$s.value"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.text"'
-            - 'after the load: unexpected error doenet-e0106 at "$w.value"'
-            - 'after the load: unexpected error doenet-e0106 at "$w.text"'
 ```
 
 ### selectPrimeNumbers.sample-redraws: a sampler draws again when what it reads changes, or when resampled

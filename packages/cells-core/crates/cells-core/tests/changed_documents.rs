@@ -478,13 +478,15 @@ fn an_extend_of_a_pick_with_a_choice_input() {
     );
 }
 
-/// A section holding an extend of a pick has no DoenetML of the pick to be
-/// made from again: refused, not a stop.
+/// A section holding an extend of a pick is extended with what was picked.
 #[test]
 fn an_extend_of_a_section_with_an_extended_pick() {
-    let src = r#"<select name="o" numToSelect="2"><option><p>c</p></option><option><p>d</p></option></select>
-        <section name="g"><group extend="$o[2]"/></section><section extend="$g"/>"#;
-    assert!(has(&load(src).unwrap(), "cells-unsupported"));
+    let doc = shows(
+        r#"<select name="o" numToSelect="2"><option><p>c</p></option><option><p>d</p></option></select>
+        <section name="g"><group extend="$o[2]"/></section><section name="q" extend="$g"/>"#,
+        "d",
+    );
+    assert_eq!(doc.diagnostics().len(), 0);
 }
 
 /// An index with nothing in it, after a name a case declares, and a name in

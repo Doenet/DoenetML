@@ -65,6 +65,6 @@ spec! {
     // LISTS-1.7: `mergeMathLists` is gone.
     case "mergeMathLists is an error, and the list is made without it" {
         doenet r#"<list mergeMathLists="true">a</list>"#;
-        diagnostics["cells-unsupported-attribute"]
+        diagnostics["doenet-e0004"]
     }
 }

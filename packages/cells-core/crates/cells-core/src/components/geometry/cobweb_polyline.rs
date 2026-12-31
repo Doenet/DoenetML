@@ -14,6 +14,7 @@ use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::Result;
+use crate::limits::two_bytes;
 use crate::program::{Reduction, SymKind, VecOp};
 
 component! {
@@ -134,11 +135,11 @@ component! {
     planner: Plan(plan),
 }
 
-/// The most vertices a cobweb holds, a polygon's: each takes about a dozen
+/// The most vertices a cobweb holds: each takes about a dozen
 /// ports of an element's (`MAX_PORTS`). A `numPoints` that is no literal
 /// makes a cobweb of [`LIVE_VERTICES`], or as many as the load finds it asks
 /// for.
-pub(crate) const MAX_VERTICES: usize = crate::limits::MAX_VERTICES;
+pub(crate) const MAX_VERTICES: usize = crate::limits::MAX_PLACED_VERTICES;
 
 /// How many vertices one whose count only the run knows holds unless more
 /// are asked for: its places are planned whether they show or not.
@@ -239,7 +240,13 @@ fn measures(
     } else if n < 2 {
         Wire::constant(0.0)
     } else {
-        let perimeter = wiring.hidden_vector(VecOp::PolygonMeasures { n: n as u8 }, vertices)[0];
+        let perimeter = wiring.hidden_vector(
+            VecOp::PolygonMeasures {
+                n: two_bytes(n),
+                closed: true,
+            },
+            vertices,
+        )[0];
         let ([x1, y1], [x2, y2]) = (items[0], items[n - 1]);
         let dx = wiring.hidden(Source::computed(OpSpec::Sub, vec![x2, x1]));
         let dy = wiring.hidden(Source::computed(OpSpec::Sub, vec![y2, y1]));
@@ -332,10 +339,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let at_least = wiring.hidden(Source::computed_k(OpSpec::Max, given_n, 0.0));
     let live = wiring.hidden(Source::computed_k(OpSpec::Min, at_least, cap as f64));
-    let threshold = wiring.hidden_wire(
-        Wire::attr(attr::attractThreshold, attrs.attractThreshold.clone())
-            .unwrap_or_else(|| Wire::constant(0.5)),
+    // A negative threshold is read as not written, and one asked for
+    // refused (INTERACTION-2.5, #5605).
+    super::threshold_checks(
+        ctx,
+        None,
+        "attractThreshold",
+        attrs.attractThreshold.as_ref(),
+        // Its blank info is its own already.
+        false,
     );
+    let threshold = match Wire::attr(attr::attractThreshold, attrs.attractThreshold.clone()) {
+        Some(w) => {
+            let given = wiring.hidden_wire(w);
+            wiring.hidden(Source::computed_k(OpSpec::NonNegTo, given, 0.5))
+        }
+        None => wiring.hidden_wire(Wire::constant(0.5)),
+    };
 
     // The function as an evaluation reads it: its domain and one piece;
     // and its curve, sampled over the graph's x-range cut to its domain.

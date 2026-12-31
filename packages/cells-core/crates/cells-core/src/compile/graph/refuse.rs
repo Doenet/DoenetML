@@ -884,6 +884,87 @@ pub(in crate::compile) fn refuse_warnings(
             ));
         }
     }
+    // An input the author binds (`bindValueTo`, or a reference alone as
+    // its content) to a bound or a scale of a graph whose `fixAxes` is read
+    // from a value that can change (`fixAxes="$b"`): what a reader enters
+    // snaps back while it holds, which a reader decides. An info at the
+    // input, at load, there for good (graph.fix-axes, DIAGNOSTICS-2.9,
+    // #5180). Not on one `disabled` or held itself.
+    const BOUNDS: [&str; 6] = ["xMin", "xMax", "yMin", "yMax", "xScale", "yScale"];
+    let dast = c.dast;
+    for comp in &g.comps {
+        let ty = comp.component_type;
+        if ty.response().is_none() || comp.base.is_none() {
+            continue;
+        }
+        let Some(node) = comp.elem.and_then(|(t, e)| {
+            Some(c.plans.templates[t.index()].row(e).node).filter(|n| !n.is_none())
+        }) else {
+            continue;
+        };
+        if warnings.iter().any(|w| w.node == Some(node)) {
+            continue;
+        }
+        let bound: Vec<NodeId> = match dast.attr_peek(node, "bindValueTo") {
+            Some(a) => dast.attr_children(a).to_vec(),
+            None => dast.children(node).to_vec(),
+        };
+        let bound: Vec<NodeId> = bound
+            .into_iter()
+            .filter(|&k| {
+                !(dast.kind(k) == crate::dast::NodeKind::Text && dast.str(k).trim().is_empty())
+            })
+            .collect();
+        let &[m] = &bound[..] else { continue };
+        if dast.kind(m) != crate::dast::NodeKind::Macro || dast.macro_has_index(m) {
+            continue;
+        }
+        let &[name, prop] = dast.macro_path(m) else {
+            continue;
+        };
+        let (name, prop) = (dast.strings.get(name).trim(), dast.strings.get(prop).trim());
+        if !BOUNDS.iter().any(|b| b.eq_ignore_ascii_case(prop)) {
+            continue;
+        }
+        let named = |x: NodeId| {
+            dast.kind(x) == crate::dast::NodeKind::Element
+                && dast.attr_peek(x, "name").is_some_and(|a| {
+                    matches!(dast.attr_children(a), &[k]
+                        if dast.kind(k) == crate::dast::NodeKind::Text && dast.str(k).trim() == name)
+                })
+        };
+        let mut found = NodeId::below(dast.len()).filter(|&x| named(x));
+        let (Some(graph), None) = (found.next(), found.next()) else {
+            continue;
+        };
+        let reads = |n: NodeId, attr: &str| {
+            dast.attr_peek(n, attr).is_some_and(|a| {
+                dast.attr_children(a)
+                    .iter()
+                    .any(|&k| dast.kind(k) == crate::dast::NodeKind::Macro)
+            })
+        };
+        let set = |n: NodeId, attr: &str| {
+            dast.attr_peek(n, attr).is_some_and(|a| {
+                dast.attr_children(a)
+                    .iter()
+                    .all(|&k| !dast.str(k).trim().eq_ignore_ascii_case("false"))
+            })
+        };
+        if dast.str(graph) != "graph"
+            || !reads(graph, "fixAxes")
+            || ["disabled", "fixed", "fixLocation"]
+                .iter()
+                .any(|a| set(node, a))
+        {
+            continue;
+        }
+        warnings.push(Diagnostic::info(
+            "cells-input-may-be-held",
+            Some(node),
+            "This input changes nothing while the graph's `fixAxes` holds what it is bound to, which a value that can change decides: what a reader enters then snaps back.".to_string(),
+        ));
+    }
     Ok(warnings)
 }
 

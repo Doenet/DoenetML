@@ -304,6 +304,58 @@ pub fn replace(text: &str, pattern: &str, replacement: &str, opts: ReplaceOpts) 
     out
 }
 
+/// Whether `text` holds a match of `pattern`, as JavaScript's `search`
+/// finds one with the regular expression [`replace`] uses: regardless of
+/// case unless `match_case`, at a word boundary on each side for
+/// `whole_word`.
+pub fn finds(text: &str, pattern: &str, match_case: bool, whole_word: bool) -> bool {
+    let chars: Vec<char> = text.chars().collect();
+    let pat: Vec<char> = pattern.chars().collect();
+    let boundary = |i: usize| {
+        let before = i.checked_sub(1).map(|k| chars[k]);
+        word_char(before) != word_char(chars.get(i).copied())
+    };
+    (0..=chars.len()).any(|i| {
+        i + pat.len() <= chars.len()
+            && (!whole_word || boundary(i))
+            && pat
+                .iter()
+                .zip(&chars[i..])
+                .all(|(&p, &c)| same(p, c, match_case))
+            && (!whole_word || boundary(i + pat.len()))
+    })
+}
+
+/// The text a `<substitute type="text">` of `original` is given back when
+/// a reader asks for `desired` (substitute.change, #5360), as
+/// `Substitute.js`'s inverse: `desired` with every replacement made
+/// `pattern` again. None where a replacement in `original` could not be
+/// told from one it made, or `desired` holds a match it would replace.
+/// With `match_case` and `preserve_case`, the replacement looked for is
+/// the one made of `pattern` as written.
+pub fn unreplace(
+    original: &str,
+    desired: &str,
+    pattern: &str,
+    replacement: &str,
+    opts: ReplaceOpts,
+) -> Option<String> {
+    let made = if opts.match_case && opts.preserve_case {
+        preserved(pattern, replacement)
+    } else {
+        replacement.to_string()
+    };
+    let (case, word) = (opts.match_case, opts.whole_word);
+    if finds(original, &made, case, word) || finds(desired, pattern, case, word) {
+        return None;
+    }
+    let back = ReplaceOpts {
+        preserve_case: false,
+        ..opts
+    };
+    Some(replace(desired, &made, pattern, back))
+}
+
 /// The replacement string's patterns for one match, as JavaScript's
 /// `replace` reads them; `$` before anything else stays.
 fn expanded(replacement: &str, found: &str, before: &str, after: &str) -> String {

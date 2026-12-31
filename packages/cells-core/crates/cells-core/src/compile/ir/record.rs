@@ -416,6 +416,17 @@ impl Record {
         }
     }
 
+    /// A `FlagOrWords`: the word written, the text referenced, or the flag.
+    pub(crate) fn word_flag(&self, attr: Attr) -> Option<crate::components::WordFlag> {
+        use crate::components::WordFlag;
+        match self.get(attr) {
+            AttrValue::Choice(c) => Some(WordFlag::Word(c)),
+            AttrValue::Ref(p) => Some(WordFlag::Text(*p)),
+            AttrValue::Scalar(s) => Some(WordFlag::Flag(s.clone())),
+            _ => None,
+        }
+    }
+
     /// A `ChoiceOrRef`: the choice written, or the reference.
     pub(crate) fn choice_or_ref(
         &self,
@@ -897,13 +908,34 @@ impl Reader<'_> {
             && planned_as.def().children.kind == ChildrenKind::Value
             && source != NodeId::NONE
             && self.dast.kind(source) == NodeKind::Element
-            && self.dast.str(source) == "option"
+            && (self.dast.str(source) == "option"
+                // A case of a conditional in a boolean, a boolean of its
+                // own reading the case (#5217); one of words alone, a text
+                // of its own (#5628).
+                // The group is what the parser wraps a case's content in.
+                || matches!(planned_as.tag(), "boolean" | "text")
+                    && matches!(
+                        self.dast.str(source),
+                        "case" | "else" | "conditionalContent" | "group"
+                    ))
         {
+            // The parser puts what a case holds in a `<group>`: it stands for
+            // its content (PLACEMENT-1.1), so a `$ref` or a literal alone
+            // there is read as one, and a write reaches it.
+            let mut kids = self.dast.children(source);
+            while planned_as.tag() == "boolean"
+                && let &[group] = kids
+                && self.dast.kind(group) == NodeKind::Element
+                && self.dast.str(group) == "group"
+                && self.dast.attrs(group).next().is_none()
+            {
+                kids = self.dast.children(group);
+            }
             let children = self.parse_children(
                 ar,
                 t,
                 scope,
-                self.dast.children(source),
+                kids,
                 &planned_as.def().children,
                 planned_as.tag(),
             )?;
@@ -990,6 +1022,20 @@ impl Reader<'_> {
                     let kids = [self.dast.attr_children(a), self.dast.children(node)].concat();
                     self.parse_children(ar, t, scope, &kids, decl, tag)?
                 }
+            };
+        }
+        // A list holding the copy of a repeat its `copy` names: that copy,
+        // its one piece (#5896).
+        if let Some(&x) = self.settled().pasted_lists.get(&(t, e)) {
+            let p = ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(x)],
+                None,
+                RefDisplay::Spelled("<repeat>".into()),
+            ));
+            record.children = Children {
+                content: Content::List(vec![ListPiece::Element(p)]),
+                groups: vec![Vec::new(); planned_as.def().children.groups.len()],
             };
         }
         if let Some(a) = given {
@@ -1203,13 +1249,18 @@ impl Reader<'_> {
             ))
         };
         let m = self.single_macro(a).ok_or_else(refused)?;
+        let refused = || {
+            self.cycle_through_holder(t, scope, m)
+                .unwrap_or_else(refused)
+        };
         let (tt, target) = self.literal_target(t, scope, m).ok_or_else(refused)?;
         let text = self.count_text(ar, tt, target).ok_or_else(refused)?;
         text.trim().parse::<f64>().map_err(|_| refused())
     }
 
     /// Whether attribute `a`, a list's `maxNumber`, follows a value: it is
-    /// no number written, nor a reference to one.
+    /// no number written, nor a reference to one no reader changes, by an
+    /// input bound to it or an action (ATTRIBUTES-1.2, #5412).
     pub(in crate::compile) fn limit_follows(
         &self,
         ar: &Arenas,
@@ -1217,7 +1268,13 @@ impl Reader<'_> {
         scope: ElemId,
         a: AttrId,
     ) -> bool {
-        self.attr_text(a).is_none() && self.literal_count(ar, t, scope, a, "maxNumber").is_err()
+        self.attr_text(a).is_none()
+            && (self.literal_count(ar, t, scope, a, "maxNumber").is_err()
+                || self.reads_an_input(t, scope, self.dast.attr_children(a))
+                || self
+                    .single_macro(a)
+                    .and_then(|m| self.literal_target(t, scope, m))
+                    .is_some_and(|(tt, x)| self.action_writes(tt, x)))
     }
 
     /// The text of component `at`, which a literal attribute reads as a
@@ -1445,10 +1502,14 @@ impl Reader<'_> {
             let value = self.parse_attr(ar, t, scope, node, decl)?;
             record.values.push(value);
         }
-        let joins = matches!(
-            component_type.list_entry(),
-            Some(crate::components::EntryKind::Number | crate::components::EntryKind::Math)
-        );
+        // A sort's or shuffle's operands split as a list's (LISTS-1.6,
+        // #5686); its plan splits those not numbers or maths again.
+        let sorts = component_type.joins_references();
+        let joins = sorts
+            || matches!(
+                component_type.list_entry(),
+                Some(crate::components::EntryKind::Number | crate::components::EntryKind::Math)
+            );
         let was = std::mem::replace(&mut ar.refs_join, joins);
         let children = self.parse_children(
             ar,
@@ -1489,6 +1550,11 @@ impl Reader<'_> {
         let mut content = Vec::new();
         for &n in kids {
             if self.is_not_content(n) {
+                continue;
+            }
+            // A `<setup>` adds nothing to what it is written in: no
+            // content, no member (PLACEMENT-1.4, #3278).
+            if d.kind(n) == NodeKind::Element && d.str(n) == "setup" {
                 continue;
             }
             if d.kind(n) != NodeKind::Element || decl.groups.is_empty() {
@@ -2021,46 +2087,37 @@ impl Reader<'_> {
     ) -> Result<Vec<ListPiece>> {
         self.split_list_pieces(ar, t, scope, owner, nodes, &mut |ar, n| {
             // A math is one value (LISTS-1.7): one written with a comma
-            // outside brackets is several, which the list itself is
-            // written as.
-            if let Some(items) = self.literal_math_items(n) {
-                return Err(Error::MathListInList(items.join(", ")));
+            // outside brackets is its own error (`doenet-e0098`, at it),
+            // and a blank entry; the list shows the rest (#4280).
+            // A group of one piece of text stands for it (LISTS-2.4,
+            // #4443): `<group>[3,4]</group>` is the piece `[3,4]`.
+            if let Some(text) = self.group_of_one_piece(n) {
+                return Ok(ListPiece::Text(text));
             }
             Ok(ListPiece::Element(self.plan_child_elem(ar, t, n)?))
         })
     }
 
-    /// The items of `<math>` element `n` when its content is literal text
-    /// that is a list, split at the commas outside any bracket pair
-    /// (`1,2,3` is three); none for anything else, one item included.
-    fn literal_math_items(&self, n: NodeId) -> Option<Vec<String>> {
+    /// The text of `<group>` element `n` written with no attribute and
+    /// with text alone that is one piece of a list; none for anything
+    /// else.
+    fn group_of_one_piece(&self, n: NodeId) -> Option<String> {
         let d = self.dast;
-        if d.str(n) != "math" || d.attrs(n).next().is_some() {
+        if d.str(n) != "group" || d.attrs(n).next().is_some() {
             return None;
         }
         let mut text = String::new();
         for &c in d.children(n) {
             match d.kind(c) {
                 NodeKind::Text => text.push_str(d.str(c)),
-                _ if self.is_blank(c) => {}
                 _ => return None,
             }
         }
-        let (mut items, mut item, mut depth) = (Vec::new(), String::new(), 0i32);
-        for c in text.chars() {
-            match c {
-                '(' | '[' | '{' => depth += 1,
-                ')' | ']' | '}' => depth -= 1,
-                _ => {}
-            }
-            if c == ',' && depth <= 0 {
-                items.push(std::mem::take(&mut item).trim().to_string());
-            } else {
-                item.push(c);
-            }
+        let pieces = crate::components::values::list::split_pieces(&text);
+        match &pieces[..] {
+            [one] if !one.trim().is_empty() => Some(one.trim().to_string()),
+            _ => None,
         }
-        items.push(item.trim().to_string());
-        (items.len() > 1 && items.iter().all(|i| !i.is_empty())).then_some(items)
     }
 
     /// A plan naming element child `n` of a list, which outlining made a
@@ -2130,6 +2187,9 @@ impl Reader<'_> {
                     macro_node = n;
                 }
                 NodeKind::Text => texts.push(n),
+                // A `<setup>` adds nothing to the value it is written in
+                // (PLACEMENT-1.4, #3278).
+                NodeKind::Element if d.str(n) == "setup" => {}
                 NodeKind::Element if element.is_none() && !self.is_presentation_child(n) => {
                     element = Some(d.str(n).to_string())
                 }
@@ -2146,6 +2206,9 @@ impl Reader<'_> {
             (1, _) if texts.iter().all(|&n| d.str(n).trim().is_empty()) => {
                 let p = self.plan_value_ref(ar, t, scope, macro_node, "a value")?;
                 match self.shown_by_choice(ar, t, p) {
+                    // Of words alone with no else: those, the empty text
+                    // while no case is shown (CHOICES-1.3).
+                    Some(_) if self.words_at_times(ar, t, p) => ChildValue::Math,
                     Some(q) => ChildValue::Reference(q),
                     // A conditional no stand-in reads, a case holding a
                     // `$ref`: its content as written, which shows nothing
@@ -2312,7 +2375,7 @@ impl Reader<'_> {
         }
         // An expression is the `<boolean>` the load wrote of it
         // (`Dast::write_conditions`, ATTRIBUTES-1.3).
-        if matches!(decl.kind, AttrKind::Flag { .. })
+        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
             && let &[made] = d.attr_children(a)
             && let Some(x) = self.value_elem(t, made)
         {
@@ -2322,7 +2385,7 @@ impl Reader<'_> {
         }
         // A flag is else a literal or exactly one reference; an expression
         // was read as a bare attribute, so always true.
-        if matches!(decl.kind, AttrKind::Flag { .. })
+        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
             && self.attr_text(a).is_none()
             && self.single_macro(a).is_none()
         {
@@ -2623,7 +2686,15 @@ impl Reader<'_> {
                         self.invalid_value(ar, node, a, InvalidKind::Number);
                         AttrValue::Absent
                     }
-                    list => AttrValue::Scalars(list?),
+                    list => {
+                        let list = list?;
+                        // A slope written that is no number is as if it
+                        // weren't given (function.points-not-numbers).
+                        if decl.name == "throughSlopes" && list.iter().any(is_no_number) {
+                            self.invalid_value(ar, node, a, InvalidKind::Number);
+                        }
+                        AttrValue::Scalars(list)
+                    }
                 }
             }
             AttrKind::Entries => {
@@ -2652,6 +2723,50 @@ impl Reader<'_> {
                     0.0
                 }),
             }),
+            // A word, or one reference to a text, read as words; else a
+            // flag, as a `Flag` is one.
+            AttrKind::FlagOrWords(words) => match self.single_macro(a) {
+                Some(_) => {
+                    let source = self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))?;
+                    match source {
+                        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                            if self.ref_value_kind(ar, t, p) == Some(ValueKind::Text)
+                                || matches!(self.ref_type(ar, t, p), Typed::Is(have)
+                                    if have.allows(ValueKind::Text)
+                                        && !have.allows(ValueKind::Boolean)) =>
+                        {
+                            AttrValue::Ref(p)
+                        }
+                        source => AttrValue::Scalar(self.fitted(ar, t, decl, source)),
+                    }
+                }
+                None => {
+                    let text = self.attr_text(a).unwrap_or_default();
+                    let text = text.trim();
+                    let word = (words.iter().skip(2)).find(|w| w.eq_ignore_ascii_case(text));
+                    match word {
+                        Some(&w) => AttrValue::Choice(w),
+                        None if text.is_empty()
+                            || text.eq_ignore_ascii_case("true")
+                            || text.eq_ignore_ascii_case("false") =>
+                        {
+                            // Written empty: a warning at it, as a flag's.
+                            if !self.literal_boolean(ar, node, a) {
+                                return Ok(AttrValue::Absent);
+                            }
+                            AttrValue::Scalar(Source::given(if self.attr_flag(node, decl.name) {
+                                1.0
+                            } else {
+                                0.0
+                            }))
+                        }
+                        None => {
+                            self.invalid_value(ar, node, a, InvalidKind::Keyword(words));
+                            AttrValue::Absent
+                        }
+                    }
+                }
+            },
             AttrKind::Bool { .. } if !self.literal_boolean(ar, node, a) => AttrValue::Absent,
             AttrKind::Bool { .. } => AttrValue::Bool(self.attr_flag(node, decl.name)),
             AttrKind::On => AttrValue::Bool(self.attr_on(node, decl.name)),
@@ -2785,7 +2900,18 @@ impl Reader<'_> {
                     text: self.attr_text(a).unwrap_or_default(),
                 })?;
                 let p = self.plan_ref(ar, t, scope, m)?;
-                if ar.refs[p.index()].prop.is_some() {
+                // An entry of a list whose entries are components (`$ml[2]`
+                // of a list of maths) is the component there, as the build
+                // links it (LISTS-2.6, #4695).
+                let plan = &ar.refs[p.index()];
+                let row = matches!(&plan.entries[..], [e] if !e.index.is_dynamic())
+                    && plan.prop.is_some_and(|p| {
+                        p.of.entry_row().is_some() && p.sel == PropSel::At(PropAt::List)
+                    });
+                if plan.prop.is_some() && !row {
+                    if let Some(cycle) = self.cycle_through_holder(t, scope, m) {
+                        return Err(cycle);
+                    }
                     return Err(Error::UnsupportedFor {
                         reason: "property",
                         message: format!(
@@ -2821,6 +2947,9 @@ impl Reader<'_> {
                         )));
                     }
                     if plan.prop.is_some() && !row {
+                        if let Some(cycle) = self.cycle_through_holder(t, scope, m) {
+                            return Err(cycle);
+                        }
                         return Err(Error::UnsupportedFor {
                             reason: "property",
                             message: format!(
@@ -2911,7 +3040,9 @@ impl SourceReader<'_> {
         // A list's references side by side are one entry; an operator's
         // are operands of their own.
         let joins = ar.refs_join
-            && ComponentType::from_tag(owner).is_some_and(crate::components::values::list::is_list);
+            && ComponentType::from_tag(owner).is_some_and(|ty| {
+                crate::components::values::list::is_list(ty) || ty.joins_references()
+            });
         fn end(
             frags: &mut Vec<PieceFrag>,
             piece: &mut String,
@@ -3160,6 +3291,11 @@ pub(in crate::compile) fn is_list_whole(ty: ComponentType) -> bool {
     crate::components::values::over_value::is_over_value(ty)
         || ty.plays(Role::WrittenTexts)
         || ty.plays(Role::WrittenBooleans)
+}
+
+/// Whether `source` is a constant that is no number.
+fn is_no_number(source: &Source) -> bool {
+    matches!(source, Source::Leaf(super::Leaf::Const(v)) if v.is_nan())
 }
 
 #[cfg(test)]

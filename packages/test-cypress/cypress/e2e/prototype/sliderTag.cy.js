@@ -6,8 +6,8 @@
  * `DoenetViewer`'s, `#s`, holds the index of its value. A drag is the range
  * input's `input` event, as in the original.
  *
- * The prototype's slider has no items other than numbers from `from` to
- * `to` by `step` (#3348): those cases are recorded known failures.
+ * A slider of texts (#3348) moves over the places of its items, so its range
+ * input holds an index.
  *
  * The original's "enter x, ignored" step is its own case here, "a math
  * input bound to a slider goes back to the slider's value after an entry it
@@ -15,7 +15,7 @@
  *
  * Every case of the original is ported.
  */
-import { knownFailure, loadPrototype } from "./prototype";
+import { loadPrototype } from "./prototype";
 
 /** Drag the range input `selector` to `value`: set it as a reader's drag
  * does, through the native setter, so React sees the change, then send the
@@ -350,25 +350,20 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#sStep_input").should("have.value", "5");
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no text slider",
-        "a text slider takes its current items",
-        () => {
-            loadPrototype(`
+    it("a text slider takes its current items", () => {
+        loadPrototype(`
   <p>x = <text name="x">b</text></p>
   <updateValue name="uvx" target="$x" newValue="q" type="text"><label>change x</label></updateValue>
   <slider name="sText" type="text"><text>a</text><text>$x</text><text>c</text></slider>
   <p>Value: <text name="vText">$sText</text></p>
     `);
 
-            cy.get("#vText").should("have.text", "a");
-            cy.get("#uvx_button").click();
-            cy.get("#x").should("have.text", "q");
-            drag("#sText_input", 1);
-            cy.get("#vText").should("have.text", "q");
-        },
-    );
+        cy.get("#vText").should("have.text", "a");
+        cy.get("#uvx_button").click();
+        cy.get("#x").should("have.text", "q");
+        drag("#sText_input", 1);
+        cy.get("#vText").should("have.text", "q");
+    });
 
     it("sizes an authored percentage width against the column", () => {
         // A slider's authored percentage width is a share of the column

@@ -134,21 +134,12 @@ fn corpus() -> Vec<(String, String)> {
 
 /// Documents whose load is known to panic, by how their names start, until
 /// what makes them panic is fixed. One that no longer does is to be taken out.
-const KNOWN_PANICS: &[&str] = &[
-    // A `pointNumber` given by a reference on a named `<controlVectors>` (#5336).
-    "<controlVectors pointNumber=",
-];
+const KNOWN_PANICS: &[&str] = &[];
 
 /// Spec cases whose load is known to panic, by file and the case's `name:` (not
 /// its line, which moves), until the core is fixed. One that no longer does, or
 /// is no longer there, is to be taken out.
-const KNOWN_CASE_PANICS: &[(&str, &str)] = &[
-    // An empty group in a `<math>`'s `simplify` (#5716).
-    (
-        "docs/principles/attributes.md",
-        "an empty group in an attribute of any kind is as if it were written empty, read as not written, with a warning at it",
-    ),
-];
+const KNOWN_CASE_PANICS: &[(&str, &str)] = &[];
 
 /// Spec cases whose two views are known to differ, by file and the case's
 /// `name:` (not its line, which moves), until the core is fixed. One that no
@@ -164,20 +155,6 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     (
         "docs/principles/references.md",
         "an input in a math input, a text input or a matrix input, a copy of one or one in a setup too, is an error at the inner input, and one in its description works",
-    ),
-    // What a `<setup>` holds is counted unless nothing uses it, when the pruned
-    // load leaves it out (#5914).
-    (
-        "docs/principles/properties.md",
-        "a figure in a setup takes no number",
-    ),
-    (
-        "docs/principles/properties.md",
-        "a table in a select, a repeat or a section in a setup takes no number",
-    ),
-    (
-        "docs/principles/properties.md",
-        "a table in a setup within a section takes no number",
     ),
 ];
 

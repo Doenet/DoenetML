@@ -848,17 +848,6 @@ steps:
     - { do: reload, expect: { shows: "[2] other: [] other: [] [true] one: [5] one: [6]" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] one: [] one: [] [true] one: [5] one: [6]" } }
     - { do: reload, expect: { shows: "[1] one: [] one: [] [true] one: [5] one: [6]" } }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a copy of a name in a case of a conditional's extend shares its inputs with the conditional it extends, so what is typed in one shows in all"
-        fails:
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (reload): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (reload): shows"
 ```
 
 ```yaml case
@@ -890,25 +879,6 @@ steps:
     - { do: typeMath, name: m, value: "1", expect: { shows: "[1] [1] one one one one [true] one other" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [1] other one one [true] one other" } }
     - { do: reload, expect: { shows: "[2] [1] other one one [true] one other" } }
-expectedFailures:
-    cells:
-        ref: "#4598, #3840"
-        reason: "a name a nested conditional holds isn't counted for the case holding it, and a copy of it written in a case of another conditional is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 5 (typeMath): shows'
-            - 'after step 5 (typeMath): unexpected error doenet-e0093 at "$o.t"'
-            - 'after step 6 (reload): shows'
-            - 'after step 6 (reload): unexpected error doenet-e0093 at "$o.t"'
 ```
 
 ```yaml case
@@ -2275,25 +2245,6 @@ expect: &rep
         - { level: warning, marks: '<module name="dw" copyWithState="$d1" k="2"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *rep }
-expectedFailures:
-    cells:
-        ref: "#4950, #4941"
-        reason: "a copy of a select in a repeat is refused in a copy of what holds the repeat, so it is an error box and its count a blank; and a module attribute reaching a select is no warning on a copyWithState"
-        fails:
-            - 'after the load: cc.p shows'
-            - 'after the load: dc.p shows'
-            - 'after the load: t shows'
-            - 'after the load: u shows'
-            - 'after the load: no warning at "<module name=\"cw\" copyWithState=\"$c1\" k=\"2\"/>"'
-            - 'after the load: no warning at "<module name=\"dw\" copyWithState=\"$d1\" k=\"2\"/>"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"c\" copy=\"$s\" numToSelect=\"$k\"/>"'
-            - 'after step 1 (reload): cc.p shows'
-            - 'after step 1 (reload): dc.p shows'
-            - 'after step 1 (reload): t shows'
-            - 'after step 1 (reload): u shows'
-            - 'after step 1 (reload): no warning at "<module name=\"cw\" copyWithState=\"$c1\" k=\"2\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"dw\" copyWithState=\"$d1\" k=\"2\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<select name=\"c\" copy=\"$s\" numToSelect=\"$k\"/>"'
 ```
 
 ```yaml case
@@ -3095,13 +3046,6 @@ expect:
     showsOf: [{ name: m.g, shows: "a" }, { name: m2.g, shows: "a" }]
 steps:
     - { do: click, name: m2.add, expect: { showsOf: [{ name: m.g, shows: "a" }, { name: m2.g, shows: "a 1, 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5602"
-        reason: "the list in the copy is refused"
-        fails:
-            - 'unexpected error cells-unsupported at "<list type=\"number\" copyWithState=\"$l\"/>'
-            - "after step 1 (click): m2.g shows"
 ```
 
 ### COPIES-1.6: references to outside the copied part keep their referents
@@ -3929,12 +3873,6 @@ doenetML: |
     <p name="p">[<text name="t1" copy="$c[1]"/>] [<text name="t2" copy="$c[2]"/>] [<math name="m1" copy="$m[1]"/>]</p>
     <p name="q">$t1.styleNumber $m1.styleNumber $m1.simplify</p>
 expect: { showsOf: [{ name: p, shows: "[a] [] [2x]" }, { name: q, shows: "3 2 full" }] }
-expectedFailures:
-    cells:
-        ref: "#5241"
-        reason: "the copy has no styleNumber or simplify of its source"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -4389,15 +4327,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2|first|second" }]
     diagnostics: [{ level: info, marks: '<annotations name="an"><annotation ref="$P" text="first"/></annotations>', code: doenet-i0020 }]
-expectedFailures:
-    cells:
-        ref: "#3846"
-        reason: "a collect of annotations is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-not-indexable at "$c[1].text"'
-            - 'after the load: unexpected error cells-not-indexable at "$c[2].text"'
-            - "after the load: unexpected error doenet-w0073 at \"componentType=\\\"annotation\\\"\""
 ```
 
 ```yaml case
@@ -4581,13 +4510,6 @@ expectedFailures:
     js:
         ref: "#3311, #3210"
         reason: "a warning, with no error box; the blank is NaN"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "<line through=\"(0,0) (1,2)\"/>"'
-            - 'unexpected warning doenet-w0203 at "<line through=\"(0,0) (1,2)\"/>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
         fails:
             - 'after the load: shows'
             - 'no error at "<line through=\"(0,0) (1,2)\"/>"'
@@ -4948,19 +4870,6 @@ steps:
     - { do: typeMath, name: ic, value: "50", expect: { shows: "2 1, 2 2 2 25, 2 2 [2 25][2 2]" } }
     - { do: typeMath, name: ie, value: "60", expect: { shows: "2 1, 2 30 2 25, 2 2 [2 25][2 30]" } }
     - { do: reload, expect: { shows: "2 1, 2 30 2 25, 2 2 [2 25][2 30]" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "refused loudly (cells-unsupported): the copy would alias the repeat's entries, linked to them; the real fix is the copy pasting its own repeat (COPIES-1.9)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
-            - 'after step 3 (reload): shows'
-            - 'after step 3 (reload): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
 ```
 
 ```yaml case
@@ -5013,16 +4922,11 @@ expectedFailures:
         fails:
             - 'after the load: v shows'
             - 'after the load: unexpected error cells-list-of-lists at "$g"'
-            - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 1 (setBoolean): v shows'
             - 'after step 1 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 3 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 4 (setBoolean): unexpected error cells-list-of-lists at "$g"'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
 ```
 
 ```yaml case
@@ -5503,12 +5407,6 @@ expectedFailures:
         reason: "no error box in the case that isn't shown"
         fails:
             - "after the load: q shows"
-    cells:
-        ref: "#5176"
-        reason: "a `<selectRandomNumbers>` made from one has no numItems (e0106)"
-        fails:
-            - "after step 3 (load): q shows"
-            - 'after step 3 (load): unexpected error doenet-e0106 at "$c.numItems"'
 ```
 
 ```yaml case

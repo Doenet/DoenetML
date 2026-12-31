@@ -20,7 +20,9 @@ component! {
     /// of the text that changes the count rebuilds the document (ADR
     /// 0004). Shown as a list unless `asList="false"`.
     tags: ["split"],
-    flags: [copyable, derived_items],
+    // A tag written in it is split by its text, as a `<text>` joins its
+    // children's (#4931).
+    flags: [copyable, derived_items, joins_elements],
     structure: Repeat { count: numComponents },
     item: Text(item),
     props {

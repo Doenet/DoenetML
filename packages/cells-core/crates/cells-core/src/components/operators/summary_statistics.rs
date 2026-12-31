@@ -75,9 +75,10 @@ const FIVE_NUMBER_SUMMARY: [Statistic; 5] = [
 
 /// The mask of the statistics `text` asks for, as the current core reads
 /// `statisticsToDisplay`: lower-cased words, each a statistic or one of
-/// the selections `default`, `all` and `fiveNumberSummary`, unioned; a
-/// word that is none of them is passed over. Absent, the default.
-fn shown(text: Option<&str>) -> u32 {
+/// the selections `default`, `all` and `fiveNumberSummary`, unioned, with
+/// the words that are none of them. Absent, or with none it takes, the
+/// default (DIAGNOSTICS-2.8, #5234).
+fn shown(text: Option<&str>) -> (u32, Vec<String>) {
     let bit = |s: Statistic| {
         1u32 << Statistic::ALL
             .iter()
@@ -86,21 +87,25 @@ fn shown(text: Option<&str>) -> u32 {
     };
     let of = |ss: &[Statistic]| ss.iter().fold(0, |m, &s| m | bit(s));
     let Some(text) = text else {
-        return of(&DEFAULT);
+        return (of(&DEFAULT), Vec::new());
     };
-    text.split_whitespace()
-        .map(str::to_ascii_lowercase)
-        .fold(0, |mask, word| {
-            mask | match word.as_str() {
-                "default" => of(&DEFAULT),
-                "all" => of(&Statistic::ALL),
-                "fivenumbersummary" => of(&FIVE_NUMBER_SUMMARY),
-                w => Statistic::ALL
-                    .iter()
-                    .find(|s| s.name() == w)
-                    .map_or(0, |&s| bit(s)),
-            }
-        })
+    let mut bad = Vec::new();
+    let mask = text.split_whitespace().fold(0, |mask, written| {
+        let word = written.to_ascii_lowercase();
+        mask | match word.as_str() {
+            "default" => of(&DEFAULT),
+            "all" => of(&Statistic::ALL),
+            "fivenumbersummary" => of(&FIVE_NUMBER_SUMMARY),
+            w => match Statistic::ALL.iter().find(|s| s.name() == w) {
+                Some(&s) => bit(s),
+                None => {
+                    bad.push(written.to_string());
+                    0
+                }
+            },
+        }
+    });
+    (if mask == 0 { of(&DEFAULT) } else { mask }, bad)
 }
 
 /// Each statistic a `VecOp::Reduce` of its [`Statistic`] over one hidden
@@ -111,6 +116,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ty);
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    // Items a reader can leave none: an info at load (DIAGNOSTICS-2.9,
+    // #3798).
+    super::info_if_items_may_be_none_then(
+        ctx,
+        &pieces,
+        "its count is 0 and its other statistics are blank",
+    );
     // The items of a repeat or a collect among them are data each.
     let joined = over_math::joined_items(ctx, &mut wiring, &pieces)?;
     let args = match joined {
@@ -139,7 +151,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         Source::vector(op, args.clone()).into()
     };
-    let mask = shown(attrs.statisticsToDisplay.as_deref());
+    let (mask, bad) = shown(attrs.statisticsToDisplay.as_deref());
+    // A word that names no statistic, or none written: an error at the
+    // attribute, the others shown, else the default ones (#5234).
+    if let Some(text) = attrs.statisticsToDisplay.as_deref()
+        && (!bad.is_empty() || text.trim().is_empty())
+    {
+        let names: Vec<&str> = Statistic::ALL.iter().map(|s| s.name()).collect();
+        let message = if bad.is_empty() {
+            "`statisticsToDisplay` is empty, so the default statistics are shown. It takes the names of statistics.".to_string()
+        } else {
+            format!(
+                "`statisticsToDisplay` can't name `{}`, so it is ignored. It takes the names of statistics ({}), `default`, `all` and `fiveNumberSummary`.",
+                bad.join("`, `"),
+                names.join(", ")
+            )
+        };
+        let args = [
+            ("attribute", "statisticsToDisplay".to_string()),
+            ("value", bad.join(" ")),
+            ("wanted", "statistic".to_string()),
+        ];
+        ctx.error_at_attribute(
+            "statisticsToDisplay",
+            "cells-bad-attribute-value",
+            &message,
+            &args,
+        );
+    }
     let planned = Planned {
         mean: stat(Statistic::Mean),
         stdev: stat(Statistic::Stdev),

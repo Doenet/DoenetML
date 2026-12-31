@@ -7,9 +7,11 @@ import {
     isPoints,
     setTextCoords,
     sendClicked,
+    sendFocused,
     setVisible,
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
+import { onDrag } from "./jsxgraph/drag-object";
 import { useCoreAction } from "./_core-action";
 import { typesetBoardText } from "./jsxgraph/typeset";
 import { labelMaskCss } from "./jsxgraph/label";
@@ -117,12 +119,13 @@ export function moveActionOf(name: string): string {
     return "moveMath";
 }
 
-/** The core's click action of each value drawn in a graph that has one
- * (#3346); math has none. */
-const CLICKED: Record<string, string> = {
-    label: "labelClicked",
-    text: "textClicked",
-    number: "numberClicked",
+/** The values drawn in a graph whose core has a click and a focus action,
+ * `<name>Clicked` and `<name>Focused` (#3346, #5903). */
+const CLICKABLE: Record<string, string> = {
+    label: "label",
+    math: "math",
+    text: "text",
+    number: "number",
 };
 
 /** What a value shows: its LaTeX, typeset, or its text. */
@@ -231,12 +234,12 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                     highlightCssStyle: css(props, dark.current),
                 },
             );
-            label.on("drag", () => {
-                send(moveActionOf(name), { x: label.X(), y: label.Y() });
+            onDrag(label, [label], resync, ([[x, y]]) => {
+                send(moveActionOf(name), { x, y });
             });
-            label.on("up", resync);
-            if (CLICKED[name]) {
-                sendClicked(label, send, CLICKED[name]);
+            if (CLICKABLE[name]) {
+                sendClicked([label], send, `${CLICKABLE[name]}Clicked`);
+                sendFocused([label], send, `${CLICKABLE[name]}Focused`);
             }
             const hasMath =
                 props.latex !== undefined || props.hasLatex === true;

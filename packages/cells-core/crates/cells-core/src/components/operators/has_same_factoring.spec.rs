@@ -58,9 +58,30 @@ spec! {
                   <hasSameFactoring name="b" allowedErrorInNumbers="0.01"><math>(x+1)(x+2.001)</math><math>(x+1)(x+2)</math></hasSameFactoring>
                   <hasSameFactoring name="d" allowedErrorInNumbers="0.002" allowedErrorIsAbsolute><math>(x+1)(x+2.001)</math><math>(x+1)(x+2)</math></hasSameFactoring>
                   <hasSameFactoring name="e" allowOnlySignDifferences allowedErrorInNumbers="0.01"><math>(1-x)(x+2.001)</math><math>(x-1)(-x-2)</math></hasSameFactoring>
-                  <hasSameFactoring name="f" symbolicEquality matchBlanks><math>(x+1)(x+2)</math><math>(x+2)(x+1)</math></hasSameFactoring>
-                  <hasSameFactoring name="n" numSignErrorsMatched="1"><math>x</math><math>x</math></hasSameFactoring>"#;
-        diagnostics ["cells-unsupported-attribute"]
-        expect { "a.value" = 0, "b.value" = 1, "d.value" = 1, "e.value" = 1, "f.value" = 1, "n.value" = 1 }
+                  <hasSameFactoring name="f" symbolicEquality matchBlanks><math>(x+1)(x+2)</math><math>(x+2)(x+1)</math></hasSameFactoring>"#;
+        expect { "a.value" = 0, "b.value" = 1, "d.value" = 1, "e.value" = 1, "f.value" = 1 }
+    }
+
+    // The two compared first forgive exactly that many sign errors, as
+    // the current core's (`equalSpecifiedSignErrors`); then the factors
+    // are compared.
+    case "it compares forgiving sign errors" {
+        doenet r#"<hasSameFactoring name="s00" numSignErrorsMatched="0"><math>x</math><math>x</math></hasSameFactoring>
+                  <hasSameFactoring name="s01" numSignErrorsMatched="0"><math>(x-1)(x+2)</math><math>(1-x)(x+2)</math></hasSameFactoring>
+                  <hasSameFactoring name="s02" numSignErrorsMatched="0"><math>(x-1)(x+2)</math><math>(1-x)(-x-2)</math></hasSameFactoring>
+                  <hasSameFactoring name="s03" numSignErrorsMatched="0"><math>(x-1)(x+2)</math><math>(x-1)(x+2)</math></hasSameFactoring>
+                  <hasSameFactoring name="s04" numSignErrorsMatched="0"><math>(x-1)(x+2)</math><math>-(x-1)(x+2)</math></hasSameFactoring>
+                  <hasSameFactoring name="s10" numSignErrorsMatched="1"><math>x</math><math>x</math></hasSameFactoring>
+                  <hasSameFactoring name="s11" numSignErrorsMatched="1"><math>(x-1)(x+2)</math><math>(1-x)(x+2)</math></hasSameFactoring>
+                  <hasSameFactoring name="s12" numSignErrorsMatched="1"><math>(x-1)(x+2)</math><math>(1-x)(-x-2)</math></hasSameFactoring>
+                  <hasSameFactoring name="s13" numSignErrorsMatched="1"><math>(x-1)(x+2)</math><math>(x-1)(x+2)</math></hasSameFactoring>
+                  <hasSameFactoring name="s14" numSignErrorsMatched="1"><math>(x-1)(x+2)</math><math>-(x-1)(x+2)</math></hasSameFactoring>
+                  <hasSameFactoring name="s20" numSignErrorsMatched="2"><math>x</math><math>x</math></hasSameFactoring>
+                  <hasSameFactoring name="s21" numSignErrorsMatched="2"><math>(x-1)(x+2)</math><math>(1-x)(x+2)</math></hasSameFactoring>
+                  <hasSameFactoring name="s22" numSignErrorsMatched="2"><math>(x-1)(x+2)</math><math>(1-x)(-x-2)</math></hasSameFactoring>
+                  <hasSameFactoring name="s23" numSignErrorsMatched="2"><math>(x-1)(x+2)</math><math>(x-1)(x+2)</math></hasSameFactoring>
+                  <hasSameFactoring name="s24" numSignErrorsMatched="2"><math>(x-1)(x+2)</math><math>-(x-1)(x+2)</math></hasSameFactoring>"#;
+        diagnostics []
+        expect { "s00.value" = 1, "s01.value" = 0, "s02.value" = 1, "s03.value" = 1, "s04.value" = 0, "s10.value" = 0, "s11.value" = 1, "s12.value" = 0, "s13.value" = 0, "s14.value" = 1, "s20.value" = 1, "s21.value" = 1, "s22.value" = 1, "s23.value" = 1, "s24.value" = 1 }
     }
 }

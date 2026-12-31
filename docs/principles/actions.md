@@ -295,11 +295,6 @@ expectedFailures:
         reason: "nothing says that the triggerWith can't be used"
         fails:
             - 'after the load: no error at "triggerWith=\"$v\""'
-    cells:
-        ref: "#5234"
-        reason: "nothing says that the triggerWith can't be used"
-        fails:
-            - 'after the load: no error at "triggerWith=\"$v\""'
 ```
 
 ```yaml case
@@ -355,13 +350,6 @@ steps:
     - { do: setBoolean, name: on, value: true, expect: { renders: { t: { clickable: true } } } }
     - { do: click, name: t, expect: { references: [{ ref: $n, value: 1 }] } }
     - { do: setBoolean, name: on, value: false, expect: { renders: { t: { clickable: false } }, references: [{ ref: $n, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5809"
-        reason: "it is drawn as one to click throughout"
-        fails:
-            - 'after the load: renders t: clickable'
-            - 'after step 3 (setBoolean): renders t: clickable'
 ```
 
 ```yaml case
@@ -939,11 +927,6 @@ expectedFailures:
         reason: "the ignored trigger is silent: no warning"
         fails:
             - 'no warning at "triggerWhenObjectsFocused=\"$P\""'
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -1055,12 +1038,6 @@ steps:
     - { do: focus, name: c, expect: { showsOf: [{ name: p, shows: "5" }] } }
     - { do: focus, name: t, expect: { showsOf: [{ name: p, shows: "6" }] } }
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "7" }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -1074,12 +1051,6 @@ steps:
     - { do: focus, name: u, expect: { showsOf: [{ name: p, shows: 0 0 }] } }
     - { do: focus, name: s, expect: { showsOf: [{ name: p, shows: 1 0 }] } }
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: 1 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action lineSegment.lineSegmentFocused"
 ```
 
 ```yaml case
@@ -1093,12 +1064,6 @@ expect: { showsOf: [{ name: p, shows: 0 0 }] }
 steps:
     - { do: click, name: s, expect: { showsOf: [{ name: p, shows: 1 0 }] } }
     - { do: focus, name: s, expect: { showsOf: [{ name: p, shows: 1 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 2 (focus): Error: the cells bridge has no renderer action lineSegment.lineSegmentFocused"
 ```
 
 ```yaml case
@@ -1114,12 +1079,6 @@ expect: { shows: "[graph: point] 0 x y z" }
 steps:
     - { do: focus, name: P, expect: { shows: "[graph: point] 1 3 x 4 y 5 z" } }
     - { do: focus, name: P, expect: { shows: "[graph: point] 2 9 x 16 y 25 z" } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -1137,12 +1096,6 @@ steps:
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: 0 0 0 0 }] } }
     - { do: setBoolean, name: dis, value: false, expect: { showsOf: [{ name: p, shows: 0 0 0 0 }] } }
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: 1 1 1 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -1159,12 +1112,6 @@ steps:
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: setBoolean, name: on, value: true, expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -1209,11 +1156,6 @@ expectedFailures:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$cc\" newValue=\"2\"/>"'
             - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$cc\" newValue=\"2\"/>"'
             - 'no info at "<animateFromSequence target=\"$cc\" from=\"1\" to=\"3\"/>"'
-    cells:
-        ref: "#5291"
-        reason: "the click changes the math in the case not shown"
-        fails:
-            - 'after step 2 (setBoolean): p shows'
 ```
 
 ```yaml case
@@ -2189,7 +2131,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a second diagnostic, a warning at the reference"
         fails:
-            - 'unexpected warning doenet-w0203 at "$Qs"'
+            - 'after the load: unexpected error doenet-w0203 at "$Qs"'
 ```
 
 ```yaml case
@@ -2230,17 +2172,6 @@ steps:
     - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|" }] } }
     - { do: click, name: uj, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|4, 5" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "4, 5|4, 5|4, 5|4, 5|4, 5|4, 5" }] } }
-expectedFailures:
-    cells:
-        ref: "#5830"
-        reason: "through a conditional, a value with a comma isn't taken"
-        fails:
-            - 'after step 2 (click): p shows'
-            - 'after step 3 (click): p shows'
-            - 'after step 4 (click): p shows'
-            - 'after step 5 (click): p shows'
-            - 'after step 6 (click): p shows'
-            - 'after step 7 (reload): p shows'
 ```
 
 ```yaml case

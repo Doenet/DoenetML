@@ -453,14 +453,6 @@ expectedFailures:
             - 'after the load: no info at "<intersection name=\"i\">$l $m $cc.n</intersection>"'
             - 'no info at "$cc.n"'
             - 'after step 2 (setBoolean): no info at "<intersection name=\"i\">$l $m $cc.n</intersection>"'
-    cells:
-        ref: "#5460, #5180"
-        reason: "the third line counts while it isn't there, with a warning, and no info at load where a reader could cause it"
-        fails:
-            - 'after the load: p shows'
-            - 'no info at "<intersection name=\"i\">$l $m $cc.n</intersection>"'
-            - 'unexpected warning doenet-w0055 at "<intersection name=\"i\">$l $m $cc.n</intersection>"'
-            - 'after step 2 (setBoolean): p shows'
 ```
 
 ```yaml case
@@ -476,15 +468,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "[(1,1)] [(-1,0)] [(1,1)] []" }]
     diagnostics: [{ level: warning, marks: "<intersection>$s</intersection>" }]
-expectedFailures:
-    cells:
-        ref: "#5460"
-        reason: "a group, a repeat and a collect aren't taken, with a warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning cells-limit-reached at "<intersection>$g</intersection>"'
-            - 'after the load: unexpected warning cells-limit-reached at "<intersection>$r</intersection>"'
-            - 'after the load: unexpected warning cells-limit-reached at "<intersection>$c</intersection>"'
 ```
 
 ```yaml case
@@ -518,13 +501,6 @@ expectedFailures:
             - 'after the load: no info at "<intersection name=\"i\">$r</intersection>"'
             - 'no info at "length=\"$n\""'
             - 'after step 2 (typeMath): no info at "<intersection name=\"i\">$r</intersection>"'
-    cells:
-        ref: "#5460, #5180"
-        reason: "a repeat isn't taken, with a warning, and no info at load where a reader could cause it"
-        fails:
-            - 'after the load: p shows'
-            - 'no info at "<intersection name=\"i\">$r</intersection>"'
-            - 'unexpected warning cells-limit-reached at "<intersection name=\"i\">$r</intersection>"'
 ```
 
 ```yaml case
@@ -550,15 +526,6 @@ expectedFailures:
             - 'after the load: no warning at "<vector>(2,3)</vector>"'
             - 'after the load: unexpected warning doenet-w0107 at "<intersection name=\"i\">$l $m $A</intersection>"'
             - 'after the load: unexpected warning doenet-w0107 at "<intersection name=\"j\">$l <vector>(2,3)</vector> $m</intersection>"'
-    cells:
-        ref: "#5460, #5232"
-        reason: "it counts as one of the two objects, and the warning is at the whole intersection"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$A"'
-            - 'after the load: no warning at "<vector>(2,3)</vector>"'
-            - 'after the load: unexpected warning doenet-w0055 at "<intersection name=\"i\">$l $m $A</intersection>"'
-            - 'after the load: unexpected warning doenet-w0055 at "<intersection name=\"j\">$l <vector>(2,3)</vector> $m</intersection>"'
 ```
 
 ```yaml case
@@ -568,14 +535,6 @@ doenetML: |
 expect:
     shows: "[graph: line, line, point]"
     renders: { "i[1]": { coords: [2, 4] } }
-expectedFailures:
-    cells:
-        ref: "#5460"
-        reason: "a best-fit line isn't taken, with a warning"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders i[1]: it does not resolve (notFound)"
-            - 'after the load: unexpected warning cells-limit-reached at "<intersection name=\"i\">$l $m</intersection>"'
 ```
 
 ## Shown

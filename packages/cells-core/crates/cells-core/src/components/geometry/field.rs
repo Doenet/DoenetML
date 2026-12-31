@@ -12,7 +12,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::components::values::curve::{
-    self as function, domain_of, formula_binds, n_variables, plan_domains, written_variables,
+    self as function, domain_of, formula_binds, n_variables, plan_domains,
 };
 use crate::error::{Error, Result};
 use crate::program::Post;
@@ -135,6 +135,16 @@ const PIECEWISE: f64 = 2.0;
 /// attributes.
 fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
     let ty = ctx.component_type();
+    // A spacing read from what a reader enters, which they can leave 0 or
+    // no number: an info at it, at load, 1 meanwhile
+    // (DIAGNOSTICS-2.9, #5180).
+    for name in ["dx", "dy"] {
+        ctx.info_if_reader_decides(
+            name,
+            crate::diagnostics::Meanwhile::Default("1"),
+            &format!("`{name}` is read from what a reader enters: while that is 0 or no number, 1 is used"),
+        );
+    }
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ty);
     let number = |given: Option<Source>, a: Attr, default: f64| {
@@ -172,6 +182,33 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
             }
         };
     prefigure_warnings(ctx, attrs.functions.as_slice(), attrs.markLength.is_some());
+    // A spacing of 0 or no number, and a length that is no number, read
+    // as not written (#5234).
+    use crate::components::geometry::{Takes, setting};
+    let dx = setting(
+        ctx,
+        &mut wiring,
+        "dx",
+        attrs.dx.clone(),
+        1.0,
+        Takes::NonZero,
+    );
+    let dy = setting(
+        ctx,
+        &mut wiring,
+        "dy",
+        attrs.dy.clone(),
+        1.0,
+        Takes::NonZero,
+    );
+    let mark_length = setting(
+        ctx,
+        &mut wiring,
+        "markLength",
+        attrs.markLength.clone(),
+        field.mark_length,
+        Takes::Number,
+    );
     wiring.set_planned(Planned {
         haveFunction: have,
         expr,
@@ -184,11 +221,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
         domainMaxClosed: d3,
         domain,
         functionKind: kind,
-        dx: number(attrs.dx, attr::dx, 1.0),
-        dy: number(attrs.dy, attr::dy, 1.0),
+        dx,
+        dy,
         xoffset: number(attrs.xoffset, attr::xoffset, 0.0),
         yoffset: number(attrs.yoffset, attr::yoffset, 0.0),
-        markLength: number(attrs.markLength, attr::markLength, field.mark_length),
+        markLength: mark_length,
         maxMarks: number(attrs.maxMarks, attr::maxMarks, 2500.0),
         normalize,
     });
@@ -311,7 +348,7 @@ fn plan_function(
     let m = if written_outputs >= 1.0 {
         written_outputs.round() as usize
     } else {
-        tuple_entries(&toks).map_or(1, |entries| entries.len().max(1))
+        vector_entries(&toks).map_or(1, |entries| entries.len().max(1))
     };
     if toks.is_empty() || m != field.outputs {
         if !toks.is_empty() {
@@ -338,7 +375,8 @@ fn plan_function(
         }
         return Ok(no_function());
     }
-    let written = written_variables(ctx, &f)?;
+    let at = (member.node != crate::dast::NodeId::NONE).then_some(member.node);
+    let written = function::written_variables_at(ctx, &f, at)?;
     let n = written.len().max(1);
     let vars = n_variables(ctx, written, n);
     let ids: Vec<ExprId> = vars.iter().map(|v| v.id).collect();

@@ -85,11 +85,12 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    // REFERENCES-1.7: a matrix uses one <math> child, the last written, and
-    // a <math> beside rows is ignored; each is a warning (`doenet-w0194`).
-    case "of several maths, the last is used, with a warning" {
+    // REFERENCES-1.7: a matrix uses one <math> child, the last written, an
+    // info at each other (#5444); a <math> beside rows is ignored, a warning
+    // (`doenet-w0194`).
+    case "of several maths, the last is used, with an info" {
         doenet r#"<matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\end{bmatrix}</math><math format="latex">\begin{bmatrix}5\\6\end{bmatrix}</math></matrix>"#;
-        diagnostics["doenet-w0194"]
+        diagnostics["cells-replaced-by-a-later-one"]
         expect { "M.expr" = "[[5], [6]]", "M.matrixSize" = [2, 1] }
     }
 

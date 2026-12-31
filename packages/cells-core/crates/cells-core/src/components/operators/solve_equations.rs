@@ -54,6 +54,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let max = Wire::attr(attr::maxVar, attrs.maxVar).unwrap_or_else(Wire::absent);
     let steps = Wire::attr(attr::numDiscretizationPoints, attrs.numDiscretizationPoints)
         .unwrap_or_else(|| Wire::constant(100.0));
+    warn_unsolvable(ctx, &attrs.children);
     let held = held(ctx, &mut wiring, &attrs.children)?;
     // No children: no equation, no solutions.
     let held = match held {
@@ -78,6 +79,27 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         numDiscretizationPoints: steps,
     });
     Ok(wiring)
+}
+
+/// A warning where its equation, written with no reference in it, can't be
+/// evaluated whatever its letters are (solveEquations.not-solvable,
+/// DIAGNOSTICS-2.2, #5510): it has no solutions.
+fn warn_unsolvable(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren) {
+    let Some(text) = ctx.literal_text(&children.nodes) else {
+        return;
+    };
+    let mut engine = crate::sym::Engine::new();
+    let Ok(h) = engine.parse(text.trim()) else {
+        return;
+    };
+    if crate::sym::solve::cannot_be_evaluated(engine.expr(h)) {
+        let equation = text.trim();
+        ctx.warn_with(
+            "doenet-w0057",
+            &format!("Cannot solve equation as could not evaluate equation: {equation}"),
+            &[("equation", equation.to_string())],
+        );
+    }
 }
 
 #[cfg(test)]

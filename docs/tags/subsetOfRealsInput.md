@@ -84,14 +84,6 @@ expectedFailures:
             - 'after the load: no error at "prefill=\"(1,2\""'
             - 'after the load: no error at "prefill=\"(a,b)\""'
             - 'after the load: no error at "prefill=\"t > 1\""'
-    cells:
-        ref: "#5234"
-        reason: "no error at any, and a blank for one that is read as no set"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "prefill=\"(1,2\""'
-            - 'after the load: no error at "prefill=\"(a,b)\""'
-            - 'after the load: no error at "prefill=\"t > 1\""'
 ```
 
 ```yaml case
@@ -133,12 +125,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0017 at "variable=\"3\""'
             - 'after the load: unexpected warning doenet-w0017 at "$S"'
             - 'after the load: unexpected warning doenet-w0017 at "$T"'
-    cells:
-        ref: "#5478"
-        reason: "a blank for the number, with no diagnostic"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "variable=\"3\""'
 ```
 
 ### subsetOfRealsInput.bound: bound to a set, it holds that set
@@ -270,12 +256,6 @@ expectedFailures:
             - 'after the load: no error at "xMin=\"cat\""'
             - 'after the load: no error at "format=\"moose\""'
             - 'after the load: unexpected info doenet-i0048 at "<subsetOfRealsInput name=\"T\" format=\"moose\" prefill=\"(0,1)\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "the end is NaN, with no error at either"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "xMin=\"cat\""'
 ```
 
 ```yaml case
@@ -463,11 +443,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<subsetOfRealsInput name=\"S\" prefill=\"(0,1)\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">'
-    cells:
-        ref: "#5587"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<subsetOfRealsInput name=\"S\" prefill=\"(0,1)\"/>"'
 ```
 
 ```yaml case

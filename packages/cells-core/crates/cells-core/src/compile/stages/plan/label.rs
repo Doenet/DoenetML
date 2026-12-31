@@ -113,9 +113,11 @@ impl Planning<'_> {
             // writes `labelIsName` (INHERITANCE-1.9), as the view draws
             // it. An extend has the port the copy gave; a copy reads it.
             let planned = &self.tables[t.index()].plans[e.index()].props;
-            if planned
-                .get(pi)
-                .is_some_and(|s| !matches!(s, Source::Leaf(Leaf::Const(v)) if v.is_nan()))
+            let entry = self.rd.own_row(t, e).extend != Some(p);
+            if !entry
+                && planned
+                    .get(pi)
+                    .is_some_and(|s| !matches!(s, Source::Leaf(Leaf::Const(v)) if v.is_nan()))
             {
                 return Ok(());
             }
@@ -222,11 +224,17 @@ impl Planning<'_> {
     /// follow: an element of this template (not a prop or an entry, as
     /// `$c.nextControls[1]` or `$pg.vertices` names) whose type has a label,
     /// in no cycle of extends. None otherwise: it has no label from it.
-    fn label_referent(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+    fn label_referent(&mut self, t: TemplateId, e: ElemId) -> Option<RefId> {
         let p = self.rd.own_row(t, e).extend?;
         let plan = &self.ar.refs[p.index()];
-        if plan.prop.is_some() || !plan.entries.is_empty() || self.names_a_made_point(t, p) {
+        if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
+        }
+        // An entry of a list of points (`$pl[2]`) stands for the component
+        // written there, its label too (LISTS-1.4, #5312).
+        if self.names_a_made_point(t, p) {
+            let (list, k) = self.entry_by_literal(p)?;
+            return self.written_entry_ref(t, list, k, 0).or(Some(p));
         }
         // One a repeat or a collect holds too, by whatever index.
         let ty = self.rd.ref_target(&self.ar, t, p).ok()?.0?;

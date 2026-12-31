@@ -83,6 +83,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // ACTIONS-1.5).
     if let (Some(target), Some(name)) = (attrs.target, &attrs.actionName)
         && ctx.reference_type(target)?.is_none()
+        && ctx.entry_component_type(target).is_none()
     {
         let name = name.trim();
         let has = |ty: ComponentType| {
@@ -104,7 +105,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     }
     if let (Some(target), Some(name)) = (attrs.target, &attrs.actionName)
-        && let Some(ty) = ctx.reference_type(target)?
+        // An entry of a list of maths is the `<math>` there (LISTS-2.6,
+        // #4695).
+        && let Some(ty) =
+            ctx.reference_type(target)?.or(ctx.entry_component_type(target).map(|(row, _)| row))
     {
         let name = name.trim();
         // An action its target refuses as the DoenetML writes it can never
@@ -192,10 +196,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // An action that can never act: an error at `actionName`, an
             // error box in place of the button, and nothing chained to it
             // runs (ACTIONS-1.5). Named as the author wrote the target.
+            // An entry as its index writes it, of its list's item type
+            // (`$il[2]`, an `<interval>`).
+            let (reference, tag) = match ctx.entry_component_type(target) {
+                Some((row, list)) => (
+                    ctx.ref_written(target),
+                    list.list_item_type().unwrap_or(row).tag(),
+                ),
+                None => (ctx.ref_shown(target), ty.tag()),
+            };
             return Err(Error::NoSuchAction {
                 action: name.to_string(),
-                reference: ctx.ref_shown(target),
-                tag: ty.tag().to_string(),
+                reference,
+                tag: tag.to_string(),
             }
             .at_attr("actionName"));
         }
@@ -267,9 +280,28 @@ fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         } else {
             number.floor().max(0.0)
         };
+        // What an extend shows of its source's additions shares the
+        // source's cells: those are the source's to delete, never the
+        // extend's (#5335).
+        let mut sources = Vec::new();
+        let mut at = view.referent_of(target);
+        while let Some(src) = at {
+            if sources.contains(&src) {
+                break;
+            }
+            sources.push(src);
+            at = view.referent_of(src);
+        }
+        let inherited: Vec<crate::CellIdx> = sources
+            .iter()
+            .flat_map(|&src| view.children_of(src).collect::<Vec<_>>())
+            .filter(|&k| view.type_of(k) == ComponentType::AddedChildren)
+            .map(|k| view.cell_of(k, 0))
+            .collect();
         let added: Vec<crate::CompIdx> = view
             .children_of(target)
             .filter(|&k| view.type_of(k) == ComponentType::AddedChildren)
+            .filter(|&k| !inherited.contains(&view.cell_of(k, 0)))
             .collect();
         let mut out = Vec::new();
         for k in added.into_iter().rev() {

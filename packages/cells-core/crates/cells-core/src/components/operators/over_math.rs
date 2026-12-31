@@ -83,6 +83,45 @@ pub(crate) fn done_after(
     )
 }
 
+/// [`done_after`], with its `assumptions` (ADR 0102), as a `<math>`'s:
+/// where it simplifies fully and writes some, its value, made vectors and
+/// intervals first, is simplified under them, as the current core's
+/// `normalizeMathExpression` does. `expr` is a math cell. Also the prop
+/// they read back as, made only where read.
+pub(crate) fn done_after_assuming(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    expr: Wire,
+    simplify: Option<&str>,
+    expand: bool,
+    shapes: (bool, bool),
+    assumptions: Option<&[crate::dast::NodeId]>,
+) -> Result<(Wire, Wire)> {
+    let assumed = match assumptions {
+        Some(nodes) => Some(Source::sym_expr(attr_math(ctx, nodes)?, Post::None)),
+        None => None,
+    };
+    let prop = match (&assumed, ctx.reads_prop("assumptions")) {
+        (_, false) => Wire::absent(),
+        (Some(a), true) => a.clone().into(),
+        (None, true) => Wire::missing(),
+    };
+    let full = simplify_of(ctx, simplify) == crate::program::Simplify::Full;
+    let expr = match assumed {
+        Some(a) if full => {
+            let shaped = done_after(ctx, wiring, expr, None, false, shapes);
+            let held = wiring.hidden_wire(shaped);
+            let a = wiring.hidden(a);
+            Wire::computed(
+                crate::program::OpSpec::Sym(crate::program::SymKind::SimplifyAssuming { expand }),
+                vec![held, a],
+            )
+        }
+        _ => done_after(ctx, wiring, expr, simplify, expand, shapes),
+    };
+    Ok((expr, prop))
+}
+
 /// Whether an operator writes `createVectors` or `createIntervals` on.
 fn shapes_written(ctx: &PlanCtx<'_, '_>) -> (bool, bool) {
     let flag = |name: &str| {

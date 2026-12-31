@@ -151,13 +151,6 @@ expectedFailures:
         reason: "a section in a shuffle, read by its name, has its place in the order written, from 1"
         fails:
             - "after the load: d shows"
-    cells:
-        ref: "#5786, #5787"
-        reason: "a section in a shuffle, read by its name, has its place in the order written, from 1, and the sections after the shuffle don't count those in it"
-        fails:
-            - "after the load: d shows"
-            - "after the load: e shows"
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -396,12 +389,6 @@ doenetML: |
 expect:
     showsOf: [{ name: a, shows: i a b c }, { name: b, shows: p d }, { name: p, shows: "Exercises 1, Exercises 2, true false" }]
     renders: { x: { heading: "1." }, y: { heading: "2." } }
-expectedFailures:
-    cells:
-        ref: "#4091, #4092"
-        reason: "an item has no number, and asList is a warning"
-        fails:
-            - 'after the load: unexpected warning doenet-w0108 at "asList=\"false\""'
 ```
 
 ```yaml case
@@ -428,15 +415,6 @@ expectedFailures:
             - 'no warning at "<math>x</math>"'
             - 'no warning at "$q"'
             - 'no warning at "<p>g</p>"'
-    cells:
-        ref: "#5558"
-        reason: "no warning at what is left out"
-        fails:
-            - 'no warning at "<graph><point>(1,2)</point></graph>"'
-            - 'no warning at "<ol><li>o</li></ol>"'
-            - 'no warning at "<math>x</math>"'
-            - 'no warning at "$q"'
-            - 'no warning at "<p>g</p>"'
 ```
 
 ```yaml case
@@ -446,11 +424,6 @@ doenetML: '<problems name="t">loose<problem><p>a</p></problem></problems>'
 expect: { shows: a, diagnostics: [{ level: warning, marks: '<problems name="t">loose<problem><p>a</p></problem></problems>' }] }
 expectedFailures:
     js:
-        ref: "#5558"
-        reason: "no warning at what is left out"
-        fails:
-            - 'no warning at "<problems name=\"t\">loose<problem><p>a</p></problem></problems>"'
-    cells:
         ref: "#5558"
         reason: "no warning at what is left out"
         fails:
@@ -475,14 +448,6 @@ expectedFailures:
             - 'no warning at "<p>stray</p>"'
             - 'no warning at "<graph><point>(1,2)</point></graph>"'
             - 'no warning at "<math>x</math>"'
-    cells:
-        ref: "#5558, #4092"
-        reason: "no warning at what is left out, and a deprecation warning meant for displayWithCommas"
-        fails:
-            - 'no warning at "<p>stray</p>"'
-            - 'no warning at "<graph><point>(1,2)</point></graph>"'
-            - 'no warning at "<math>x</math>"'
-            - 'unexpected warning doenet-w0108 at "asList"'
 ```
 
 ```yaml case
@@ -496,12 +461,6 @@ expectedFailures:
         reason: "no warning at what is left out"
         fails:
             - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
-    cells:
-        ref: "#5558, #4092"
-        reason: "no warning at what is left out, and a deprecation warning meant for displayWithCommas"
-        fails:
-            - 'no warning at "<section name=\"t\" asList>loose<section><p>a</p></section></section>"'
-            - 'unexpected warning doenet-w0108 at "asList"'
 ```
 
 ```yaml case
@@ -511,14 +470,6 @@ doenetML: <problems name="s"><problem><p>a</p></problem><aside name="w"><title>T
 expect: { showsOf: [{ name: s, shows: a T b }], renders: { w: { heading: "2. T" }, z: { heading: "3." } } }
 steps:
     - { do: open, name: w, expect: { showsOf: [{ name: s, shows: a T h b }] } }
-expectedFailures:
-    cells:
-        ref: "#5657, #4091"
-        reason: "the aside is not drawn, and an item has no number"
-        fails:
-            - 's shows'
-            - 'renders w'
-            - 'step 1'
 ```
 
 ```yaml case
@@ -550,10 +501,8 @@ expectedFailures:
         ref: "#5683, #4091"
         reason: "the proof is not drawn, and an item has no number"
         fails:
-            - 's shows'
-            - 'p shows'
-            - 'renders w'
-            - 'step 1'
+            - "p shows"
+            - "renders w"
 ```
 
 ```yaml case
@@ -574,14 +523,6 @@ expectedFailures:
     js:
         ref: "#5681, #5558"
         reason: "a paragraph that is not drawn holds back the next problem, with no warning at it"
-        fails:
-            - 's shows'
-            - 'no warning at "<p><answer>1</answer></p>"'
-            - 'no warning at "<p><answer>2</answer></p>"'
-            - 'after step 2 (submit): t shows'
-    cells:
-        ref: "#5658, #5558"
-        reason: "the paragraphs are drawn, as steps, with no warning"
         fails:
             - 's shows'
             - 'no warning at "<p><answer>1</answer></p>"'
@@ -638,13 +579,6 @@ expectedFailures:
         fails:
             - 'no warning at "<p>q</p>"'
             - 'no warning at "<math>x</math>"'
-    cells:
-        ref: "#5658, #5558"
-        reason: "what should be left out is drawn, with no warning"
-        fails:
-            - 's shows'
-            - 'no warning at "<p>q</p>"'
-            - 'no warning at "<math>x</math>"'
 ```
 
 ```yaml case
@@ -661,13 +595,6 @@ expect:
         - { level: warning, marks: '<p hide="$b">k</p>' }
 expectedFailures:
     js:
-        ref: "#5558"
-        reason: "no warning at what is left out"
-        fails:
-            - 'no warning at "<p hide>h</p>"'
-            - 'no warning at "<graph hide><point>(1,2)</point></graph>"'
-            - 'no warning at "<p hide=\"$b\">k</p>"'
-    cells:
         ref: "#5558"
         reason: "no warning at what is left out"
         fails:
@@ -710,12 +637,6 @@ expect:
     renders:
         a: { heading: 1. A }
         b: { heading: 2. B }
-expectedFailures:
-    cells:
-        ref: "#4092"
-        reason: "a deprecation warning meant for displayWithCommas; and its sections are drawn as divisions headed Section 1. A, not as numbered items (#4091)"
-        fails:
-            - "after the load: unexpected warning doenet-w0108"
 ```
 
 ```yaml case

@@ -66,7 +66,7 @@ pub enum Error {
     /// an extend shows the same module, so it can't give the module
     /// different content (REFERENCES-1.9, ADR 0117).
     #[error(
-        "an extend of '{referent}' shows the same module, so it can't change '{attr}'; to make the module with a different '{attr}', use copy"
+        "an extend of '${referent}' shows the same module, so it can't change '{attr}'; to make the module with a different '{attr}', use copy"
     )]
     ExtendModuleAttribute {
         /// The referent, as written.
@@ -136,6 +136,19 @@ pub enum Error {
         /// The tags written, as `<label>, <description>`.
         children: String,
     },
+    /// An element carries an attribute its tag doesn't have in the
+    /// language, the schema's list of its attributes (DIAGNOSTICS-2.8,
+    /// #3080): the tag is made without it. One that differs only in case
+    /// from one the tag has suggests it.
+    #[error("invalid attribute '{attr}' for a component of type <{tag}>{}", suggestion.as_ref().map_or(String::new(), |s| format!(": did you mean '{s}'?")))]
+    InvalidAttribute {
+        /// The element's tag.
+        tag: String,
+        /// The attribute written.
+        attr: String,
+        /// The tag's attribute it differs from only in case.
+        suggestion: Option<String>,
+    },
     /// A `<module>`, or a copy of one, writes an attribute that is neither
     /// one of its own nor one its `<moduleAttributes>` declares
     /// (DIAGNOSTICS-2.8, ADR 0117).
@@ -177,7 +190,7 @@ pub enum Error {
     /// after a collection is the collection's own (LISTS-2.3), so it names
     /// nothing, and the message suggests an item or the count.
     #[error(
-        "'{name}' is a collection, which has no prop '{prop}'{}: a property after a collection is the collection's own. Name an item, as `${name}[1].{prop}`, or the count, `${name}.numItems`.",
+        "'{name}' is a collection, which has no prop '{prop}'{}: a property after a collection is the collection's own. Name an item, as `{suggestion}`, or the count, `${name}.numItems`.",
         names_nothing(name, prop)
     )]
     CollectionHasNoProp {
@@ -185,8 +198,13 @@ pub enum Error {
         name: String,
         /// Its tag.
         tag: String,
-        /// The prop it lacks.
+        /// What the reference writes after it, the prop it lacks first
+        /// (`P.x` of `$r.P.x`).
         prop: String,
+        /// The reference to an item it suggests, written whole: the
+        /// collection as written, an index, and the rest in the item's
+        /// spelling (`$r[1].P.x`, LISTS-2.3, #5139).
+        suggestion: String,
     },
     /// A reference path goes past `$name.prop` (or past what an index allows).
     #[error("reference path '${0}' is too deep; only $name and $name.prop are supported")]
@@ -293,6 +311,16 @@ pub enum Error {
         what: String,
         /// What reads it ("a `<math>`").
         reader: String,
+    },
+    /// A reference to a boolean as a number a selection reads (its
+    /// `numToSelect`): no number (VALUES-1.4), so the selection selects
+    /// nothing; marked at the reference (#5426).
+    #[error(
+        "`{shown}` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>{shown}</number>` outside this attribute, give it a name, and refer to it here."
+    )]
+    BooleanAsCount {
+        /// The reference as written.
+        shown: String,
     },
     /// A reference copies a component whose type cannot be copied.
     #[error("cannot copy a <{0}>")]
@@ -438,7 +466,7 @@ pub enum Error {
     /// An attribute that takes a count, a number not below 0, holds one
     /// below it, or one that takes letters holds something else: the
     /// element is made as if it were not written (DIAGNOSTICS-2.8, #3798).
-    #[error("{attr}=\"{text}\" is not {wanted}, so the tag is made as if {attr} were not written")]
+    #[error("{attr}=\"{text}\" is not {wanted}{}", wanted.outcome(attr))]
     BadParameter {
         /// The attribute.
         attr: String,
@@ -460,26 +488,30 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
-    /// A `<clampNumber>` whose `lowerValue` is above its `upperValue`, as
-    /// the DoenetML shows them (written as numbers, or their defaults 0
-    /// and 1): no value is between them, so it is not made
-    /// (clampNumber.impossible, DIAGNOSTICS-1.2).
-    #[error(
-        "<clampNumber> lowerValue={lower} is above upperValue={upper}, so no value is between them"
-    )]
+    /// A `<clampNumber>` or `<clampFunction>` whose `lowerValue` is above its
+    /// `upperValue`, as the DoenetML shows them (written as numbers, or their
+    /// defaults 0 and 1): no value is between them, so it is not made
+    /// (clampNumber.impossible, clampFunction.impossible, DIAGNOSTICS-1.2).
+    #[error("<{tag}> lowerValue={lower} is above upperValue={upper}, so no value is between them")]
     ClampEmptyRange {
+        /// Its tag.
+        tag: &'static str,
         /// Its lower bound, as a number.
         lower: String,
         /// Its upper bound, as a number.
         upper: String,
     },
-    /// A `<wrapNumberPeriodic>` whose `lowerValue` is not below its
-    /// `upperValue`, as the DoenetML shows them: no period to wrap into, so
-    /// it is not made (wrapNumberPeriodic.impossible, DIAGNOSTICS-1.2).
+    /// A `<wrapNumberPeriodic>` or `<wrapFunctionPeriodic>` whose
+    /// `lowerValue` is not below its `upperValue`, as the DoenetML shows
+    /// them: no period to wrap into, so it is not made
+    /// (wrapNumberPeriodic.impossible, wrapFunctionPeriodic.impossible,
+    /// DIAGNOSTICS-1.2).
     #[error(
-        "<wrapNumberPeriodic> lowerValue={lower} is not below upperValue={upper}, so nothing can be wrapped between them"
+        "<{tag}> lowerValue={lower} is not below upperValue={upper}, so nothing can be wrapped between them"
     )]
     WrapEmptyRange {
+        /// Its tag.
+        tag: &'static str,
         /// Its lower bound, as a number.
         lower: String,
         /// Its upper bound, as a number.
@@ -775,12 +807,6 @@ pub enum Error {
         "`<{0}>` has no object to constrain the point to, so it is left out. Write the object in it, such as `<{0}>$line</{0}>`."
     )]
     NoConstraintObject(String),
-    /// A `<math>` written in a list with a comma outside brackets
-    /// (`doenet-e0098`): a math is one value (LISTS-1.7).
-    #[error(
-        "A `<math>` is one value, and each `<math>` in a `<list>` is one entry, so it can't hold several values separated by commas. Write the items in the `<list>` itself, as `<list>{0}</list>`."
-    )]
-    MathListInList(String),
     /// An item of a list, a sort or a shuffle that would make a list of
     /// lists (`cells-list-of-lists`, LISTS-2.11): a `<group>` holding a list
     /// or a collection, or a `<group>` of several where the entries are
@@ -876,6 +902,20 @@ pub enum Error {
         tag: String,
         /// Its target as written (`$l`), when it writes one.
         target: Option<String>,
+    },
+    /// An `<atom>`'s or an `<ion>`'s `symbol` or `atomicNumber` that names
+    /// no element of the periodic table (#5521): an error at the
+    /// attribute, boxing the tag (DIAGNOSTICS-2.8).
+    #[error(
+        "`{attr}=\"{text}\"` names no element of the periodic table, so the <{tag}> is of none. Write an element's symbol, such as `Cl`, or its atomic number, a whole number from 1 to 118."
+    )]
+    NoElement {
+        /// The tag.
+        tag: String,
+        /// The attribute.
+        attr: String,
+        /// What it holds, as written.
+        text: String,
     },
     /// A tag written without an attribute it can't work without
     /// (DIAGNOSTICS-2.1, #5235): an error at the tag, boxing it.
@@ -1021,6 +1061,18 @@ pub enum Error {
         attr: String,
         /// What it can't analyse, as written.
         part: String,
+    },
+    /// A load-time choice whose parameter reads a text another selection
+    /// picks, which is no number for some pick: it can't be made in every
+    /// variant, an error at the choice (CHOICES-2.5, #5426).
+    #[error("<{tag}> can't always select as written: when {when}, `{attr}` isn't a number")]
+    ChoiceNotANumber {
+        /// The choice's tag.
+        tag: String,
+        /// The parameter.
+        attr: String,
+        /// The pick that makes it no number, such as "`$x` = x".
+        when: String,
     },
     /// A load-time choice that some draw or some scope could not make
     /// (ADR 0014, ADR 0037).
@@ -1218,9 +1270,24 @@ pub enum Wanted {
     LetterStep,
     /// The length of a sequence of letters from one to another.
     LetterLength,
+    /// Points whose coordinates are numbers.
+    Points,
+    /// One symbol, with or without a subscript.
+    Symbol,
+    /// The number of outputs a function's formula gives.
+    Outputs(usize),
 }
 
 impl Wanted {
+    /// What becomes of the element whose attribute `attr` it isn't.
+    fn outcome(self, attr: &str) -> String {
+        match self {
+            Wanted::Symbol => String::new(),
+            Wanted::Points => ", so the entries that aren't are ignored".into(),
+            _ => format!(", so the tag is made as if {attr} were not written"),
+        }
+    }
+
     /// Its name in the message's entry.
     pub(crate) fn key(self) -> &'static str {
         match self {
@@ -1231,6 +1298,9 @@ impl Wanted {
             Wanted::Place => "place",
             Wanted::LetterStep => "letterStep",
             Wanted::LetterLength => "letterLength",
+            Wanted::Points => "points",
+            Wanted::Symbol => "symbol",
+            Wanted::Outputs(_) => "outputs",
         }
     }
 }
@@ -1244,6 +1314,9 @@ impl std::fmt::Display for Wanted {
             Wanted::Whole(least, most) => {
                 return write!(f, "a whole number from {least} to {most}");
             }
+            Wanted::Symbol => "one symbol, such as x or x_1",
+            Wanted::Points => "a list of points whose coordinates are numbers",
+            Wanted::Outputs(n) => return write!(f, "the number of its formula's outputs, {n}"),
             Wanted::Place => "a whole number from 1, or letters (A is 1)",
             Wanted::LetterStep => "a whole number other than 0, once rounded",
             Wanted::LetterLength => "a length that a whole step makes from `from` to `to`",

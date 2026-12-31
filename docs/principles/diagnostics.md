@@ -347,14 +347,6 @@ expect:
         - { level: error, marks: '<choiceInput extend="$sp[1]" shuffleOrder/>', code: doenet-e0059 }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: *e } }
-expectedFailures:
-    cells:
-        ref: "#5086"
-        reason: "the extend of the pick is made, with no error"
-        fails:
-            - 'after the load: no error at "<choiceInput extend=\"$sp[1]\" shuffleOrder/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): no error at "<choiceInput extend=\"$sp[1]\" shuffleOrder/>"'
 ```
 
 ```yaml case
@@ -438,13 +430,6 @@ expect:
     diagnostics:
         - { level: error, marks: '<option extend="$o1"/>', code: doenet-e0061 }
         - { level: error, marks: '<select numToSelect="2"><option name="o1">a</option><option extend="$o1"/></select>', code: doenet-e0035 }
-expectedFailures:
-    cells:
-        ref: "#5087"
-        reason: "the extend of the option is taken for an option, with no error"
-        fails:
-            - 'after the load: no error at "<option extend=\"$o1\"/>"'
-            - 'after the load: no error at "<select numToSelect=\"2\"><option name=\"o1\">a</option><option extend=\"$o1\"/></select>"'
 ```
 
 ```yaml case
@@ -2318,15 +2303,6 @@ expectedFailures:
             - 'no error at "$n"'
             - 'unexpected warning doenet-w0203 at "$b"'
             - 'unexpected warning doenet-w0203 at "<boolean>$n</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$b"'
-            - 'no error at "$n"'
-            - 'unexpected warning doenet-w0203 at "$b"'
-            - 'unexpected warning doenet-w0203 at "$n"'
 ```
 
 ```yaml case
@@ -3572,24 +3548,16 @@ expectedFailures:
             - 'after step 11 (load): unexpected warning doenet-w0224 at "$cc.x": `$cc.x`: the type of the items of `x` in case 1 of `cc` can''t be read when the document loads, so it can''t be checked to be the same in every case. Give the `<repeat>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type.'
             - 'after step 11 (load): unexpected warning doenet-w0181 at "$q[1]": `$q[1]`: the `<collect>` has no items.'
     cells:
-        ref: "#4671, #3847"
-        reason: "the reference to the name is reported again (e0094 against the collect in error, or cells-unsupported for a collect in both branches) and shows that error's box, not a blank, also where the case shows blanks; a repeat over the collect, and an index into it, are refused"
+        ref: "#4671"
+        reason: "a repeat, a group, a sort or a select in a branch that reads the collect in error is the every-branch error beside a list, the reference showing its box"
         fails:
-            - "after the load: p shows"
-            - "after step 1 (load): p shows"
-            - 'after step 1 (load): unexpected error cells-unsupported at "$cc.x": unsupported: a <collect> in a branch interface (''x'')'
-            - "after step 2 (load): p shows"
-            - "after step 11 (load): p shows"
-            - 'after step 11 (load): unexpected error cells-not-indexable at "$q[1]": ''$q'' is'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 2 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 3 (load): unexpected error doenet-e0094 at "$cc.x.numItems"'
             - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 5 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 9 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 10 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - "after step 11 (load): p shows"
             - 'after step 11 (load): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
@@ -3758,10 +3726,9 @@ expect: { showsOf: [{ name: o, shows: "⟦⟧" }, { name: p, shows: "＿" }], di
 expectedFailures:
     cells:
         ref: "#5012"
-        reason: "the collect is an error of its own (cells-bad-collect), not a blank"
+        reason: "the collect is a box with no error of its own, not a blank"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$bad\"/>"'
 ```
 
 ```yaml case
@@ -3775,11 +3742,6 @@ expectedFailures:
     js:
         ref: "#3235"
         reason: "the flat document shows a missing <text> as an empty text, not ＿"
-        fails:
-            - 'after the load: q shows'
-    cells:
-        ref: "#5023"
-        reason: "the text is an error box with no diagnostic, not a blank"
         fails:
             - 'after the load: q shows'
 ```
@@ -4040,13 +4002,13 @@ expect:
         - { level: error, marks: 'to="$$f($a)"', quotes: ['$$f($a)'] }
 expectedFailures:
     cells:
-        ref: "#5397, #5398"
-        reason: "the selections that read one in error are errors too, and the error for the function names `evaluate`"
+        ref: "#5397"
+        reason: "the error for the function names `evaluate`"
         fails:
-            - 'no error at "to=\"$$f($a)\""'
-            - 'unexpected error doenet-e0074 at "to=\"$s[1]\""'
-            - 'unexpected error doenet-e0074 at "to=\"$$f($a)\""'
-            - 'unexpected error doenet-e0074 at "to=\"$g\""'
+            - 'after the load (variant 1): no error at "to=\"$$f($a)\"" quoting ["$$f($a)"]'
+            - 'after the load (variant 1): unexpected error doenet-e0074 at "to=\"$$f($a)\""'
+            - 'after the load (variant 2): no error at "to=\"$$f($a)\"" quoting ["$$f($a)"]'
+            - 'after the load (variant 2): unexpected error doenet-e0074 at "to=\"$$f($a)\""'
 ```
 
 ```yaml case
@@ -4086,12 +4048,6 @@ doenetML: |
 expect:
     diagnostics:
         - { level: error, marks: '<selectFromSequence name="b" extend="$a" to="7"/>' }
-expectedFailures:
-    cells:
-        ref: "#5398"
-        reason: "the selection is an error too"
-        fails:
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$b\""'
 ```
 
 ```yaml case
@@ -4110,13 +4066,6 @@ expect:
         - { level: error, marks: '$nothing' }
         - { level: error, marks: '$nothing.x' }
         - { level: error, marks: '$q' }
-expectedFailures:
-    cells:
-        ref: "#5398"
-        reason: "a name inside a repeat, which names nothing from outside it, is an error at the parameter"
-        fails:
-            - 'no error at "$q"'
-            - 'unexpected error doenet-e0074 at "exclude=\"$q\""'
 ```
 
 ```yaml case
@@ -4354,17 +4303,10 @@ expectedFailures:
             - "after the load: r6 shows"
             - "after the load: r8 shows"
     cells:
-        ref: "#4280, #4576, #5255"
-        reason: "the comma math's error marks the whole list, the error box of l6 stands among the items and that of l8 in place of the list, and a repeat over l3 or l8 is refused"
+        ref: "#5255"
+        reason: "the error box of l6's unknown tag stands among the items"
         fails:
-            - "after the load: l3p shows"
             - "after the load: l6p shows"
-            - "after the load: l8p shows"
-            - "after the load: r3 shows"
-            - "after the load: r8 shows"
-            - 'after the load: no error at "<math>1, 2</math>"'
-            - 'after the load: unexpected error doenet-e0098 at "<list name=\"l3\"><math>1, 2</math> 3</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l8\" valueName=\"v\"><math>$v</math></repeat>"'
 ```
 
 ```yaml case
@@ -4618,12 +4560,6 @@ expect:
     diagnostics:
         - { level: error, marks: <bogus/>, code: doenet-e0002 }
         - { level: error, marks: <foo/>, code: doenet-e0002 }
-expectedFailures:
-    cells:
-        ref: "#5080"
-        reason: "the function reference shows the error box again, not a blank"
-        fails:
-            - 'after the load: p2 shows'
 ```
 
 ```yaml case
@@ -4809,14 +4745,6 @@ expect:
         - { level: error, marks: <select name="s" extend="$a"/> }
         - { level: error, marks: <foo name="f"/> }
         - { level: error, marks: <point name="P" extend="$t"/> }
-expectedFailures:
-    cells:
-        ref: "#5138"
-        reason: "an index after the select in error is a second error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-not-indexable at "$s[1].value"'
-            - 'after the load: unexpected error cells-not-indexable at "$s[1]"'
 ```
 
 ```yaml case
@@ -6045,14 +5973,6 @@ expectedFailures:
             - 'after the load: no error at "$vc.hidden"'
             - 'after the load: unexpected warning doenet-w0199 at "$vc.hide"'
             - 'after the load: unexpected warning doenet-w0199 at "$vc.hidden"'
-    cells:
-        ref: "#5057"
-        reason: "the references show false, with no error"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no error at "$vc.hide"'
-            - 'after the load: no error at "$vc.hidden"'
 ```
 
 ```yaml case
@@ -6951,13 +6871,6 @@ expectedFailures:
             - 'no warning at "convertBoolean=\"\""'
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "$b"'
-            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -7541,14 +7454,6 @@ expectedFailures:
             - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"$a1*\"/>"'
             - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"($a2\"/>"'
             - 'unexpected error doenet-e0073 at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
-    cells:
-        ref: "#5401"
-        reason: "the errors for the select and the exclude are at the whole tags"
-        fails:
-            - 'no error at "numToSelect=\"$a3+\""'
-            - 'no error at "exclude=\"$a4+\""'
-            - 'unexpected error cells-bad-math at "<selectFromSequence from=\"1\" to=\"4\" exclude=\"$a4+\"/>"'
-            - 'unexpected error cells-bad-math at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
 ```
 
 ```yaml case
@@ -7581,18 +7486,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0075 at "<selectPrimeNumbers name=\"q\" from=\"2\" to=\"20\" numToSelect=\"\"/>"'
             - 'after the load: unexpected info doenet-i0012 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
             - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
-    cells:
-        ref: "#5400"
-        reason: "errors, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: r shows'
-            - 'after the load: no warning at "numToSelect=\"\""'
-            - 'after the load: no warning at "to=\"\""'
-            - 'after the load: no warning at "length=\"\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"\""'
-            - 'after the load: unexpected error doenet-e0074 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
 ```
 
 ```yaml case

@@ -11,6 +11,7 @@ import { Element } from "../element";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { extendAncestorChain, suffixedId, useElementId } from "../utils";
+import { AnswerResponseButton } from "./_answer-responses";
 import {
     CheckWorkButton,
     defaultSubmitLabel,
@@ -1888,6 +1889,9 @@ export const Matching: BasicComponent<MatchingData> = ({
                 </button>
                 {checkWorkComponent}
             </div>
+            {/* The host's button for the responses to it, as an answer's
+                and as DoenetViewer's matching's: after its controls. */}
+            <AnswerResponseButton htmlId={htmlId} componentIdx={node.data.id} />
         </div>
     );
 };

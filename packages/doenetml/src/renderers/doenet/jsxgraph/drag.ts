@@ -37,9 +37,53 @@ function isMove(actionName: string): boolean {
     return actionName === "move" || /^move[A-Z]/.test(actionName);
 }
 
+/** Where the pointer last went down on a board, and whether it has moved
+ * further from there than a click may. */
+let press: { at: [number, number] | null; moved: boolean } = {
+    at: null,
+    moved: false,
+};
+
+/** How far a press may move, in pixels, and still be a click, as
+ * `DoenetViewer`'s `POINTER_DRAG_THRESHOLD`. */
+export const CLICK_SLOP_PX = 1;
+
 /** The pointer went down on a board: a drag may start. */
-export function startBoardDrag() {
+export function startBoardDrag(e?: unknown) {
     boardDrag = { id: ++lastId, last: null };
+    press = { at: clientOf(e), moved: false };
+}
+
+/** The pointer moved on a board. */
+export function trackBoardPointer(e?: unknown) {
+    const to = clientOf(e);
+    if (
+        boardDrag &&
+        press.at &&
+        to &&
+        (Math.abs(to[0] - press.at[0]) > CLICK_SLOP_PX ||
+            Math.abs(to[1] - press.at[1]) > CLICK_SLOP_PX)
+    ) {
+        press.moved = true;
+    }
+}
+
+/** Whether the pointer is down on a board. */
+export function isBoardPressed(): boolean {
+    return boardDrag !== null;
+}
+
+/** Whether the press on a board under way, or just over, has moved: it
+ * dragged something or panned the board, and is no click. */
+export function pressMoved(): boolean {
+    return press.moved;
+}
+
+function clientOf(e: unknown): [number, number] | null {
+    const { clientX, clientY } = (e ?? {}) as Partial<PointerEvent>;
+    return typeof clientX === "number" && typeof clientY === "number"
+        ? [clientX, clientY]
+        : null;
 }
 
 /** The pointer came up: the drag's last move is sent again, ending it. */
@@ -91,5 +135,6 @@ export function withDrag(
 /** For tests: forget every drag. */
 export function _resetDrags() {
     boardDrag = null;
+    press = { at: null, moved: false };
     controlDrags.clear();
 }

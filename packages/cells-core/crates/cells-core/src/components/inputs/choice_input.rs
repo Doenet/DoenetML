@@ -561,6 +561,12 @@ pub(crate) fn matches_partial(record: &Record) -> bool {
     Attrs::of(record).matchPartial
 }
 
+/// Whether an extend of a `ty` can't write `shuffleOrder`: a choice input
+/// shares its selection, in its referent's order (REFERENCES-1.9, #5086).
+pub(crate) fn extend_takes_no_order(ty: ComponentType) -> bool {
+    ty == ComponentType::ChoiceInput
+}
+
 /// What an `extend` of a choice input can't write (REFERENCES-1.9): it
 /// shares its selection with its referent, so it takes neither choices
 /// of its own (`doenet-e0058`) nor `shuffleOrder` (`doenet-e0059`).
@@ -679,17 +685,39 @@ const PRESELECT_NO_CHOICE: &str = "cells-preselect-no-choice";
 /// last, with `preserveLastChoice`). With `selectMultiple`, what is
 /// chosen is its choices' flags.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    extend_errors(ctx)?;
-    let attrs = Attrs::of(ctx.record());
     // Written on it or its source, else its answer's (choiceInput.inline).
     let written = |text: String| !text.trim().eq_ignore_ascii_case("false");
     let inline = match (
         ctx.written_attr_text("inline"),
-        ctx.extend_attr_text("inline"),
+        ctx.extend_chain_attr_text("inline"),
     ) {
         (Some(text), _) | (None, Some(text)) => written(text),
         (None, None) => ctx.extend_shown().is_none() && ctx.parent_flag("inline"),
     };
+    // An inline choice input written with an input in a choice: the
+    // dropdown shows the choice as text, so the input is an error at it,
+    // in a choice an extend may not add too (REFERENCES-1.11).
+    if let Err(error) = extend_errors(ctx) {
+        return Err(
+            match inline
+                .then(|| ctx.input_in_error("choice", "choice"))
+                .flatten()
+            {
+                Some((mark, input)) => Error::Several(vec![
+                    error,
+                    Error::AtNode {
+                        mark,
+                        error: Box::new(input),
+                    },
+                ]),
+                None => error,
+            },
+        );
+    }
+    if inline {
+        ctx.error_at_input_in("choice", "choice");
+    }
+    let attrs = Attrs::of(ctx.record());
     // `labelPosition` places a dropdown's label; a list of buttons has its
     // label above it, so there it changes nothing (choiceInput.label-position,
     // #3728). An `inline` that is no literal decides neither at load.
@@ -704,21 +732,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &[],
         );
     }
-    // A dropdown shows its choices as text: an inline extend of a source
-    // with an input in a choice can't (REFERENCES-1.11).
-    if inline
-        && ctx.extend_shown().is_some()
-        && let Some(input) = ctx.extend_input_in("choice")
-    {
-        return Err(Error::InputNotShown {
+    // A dropdown shows its choices as text: an inline copy or extend of a
+    // source with an input in a choice can't (REFERENCES-1.11).
+    if inline && let Some(input) = ctx.source_input_in("choice") {
+        return Err(ctx.marked_here(Error::InputNotShown {
             input,
-            tag: "choiceInput".into(),
-        });
-    }
-    // An inline choice input written with an input in a choice: the
-    // dropdown shows the choice as text, so the input is an error at it.
-    if inline {
-        ctx.error_at_input_in("choice", "choiceInput");
+            tag: "choice".into(),
+        }));
     }
     let multiple = attrs.selectMultiple;
     if multiple && attrs.selectedIndex.is_some() {
