@@ -195,6 +195,55 @@ describe("graphToPrefigure on the cells view", () => {
         expect(xml).toContain("<parametric-curve");
     });
 
+    it("draws a spline on past the ends its range is past", () => {
+        // `y = x - x^2/3` between its points, a parabola it stays on.
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("polyline", {
+                    componentType: "curve",
+                    curveType: "bezier",
+                    parMin: -1,
+                    parMax: 2,
+                    selectedStyle: STYLE,
+                    numericalThroughPoints: [
+                        [0, 0],
+                        [3, 0],
+                    ],
+                    numericalControlPoints: [
+                        [
+                            [-1, -1],
+                            [1, 1],
+                        ],
+                        [
+                            [2, 1],
+                            [4, -1],
+                        ],
+                    ],
+                }),
+            ]),
+        );
+        // Each end's `x = x0 + speed s` and `y = y0 + slope s + bend s^2`,
+        // for `s` past the end.
+        const quadratic =
+            /=\(\(([^+]+)\+\(([^)]+)\)\*\S+?\+\(0\)\*\S+?\^2\),\(([^+]+)\+\(([^)]+)\)\*\S+?\+\(([^)]+)\)\*\S+?\^2\)\)" domain="([^"]+)"/g;
+        const ends = [...xml.matchAll(quadratic)].map((m) => ({
+            coeffs: m.slice(1, 6).map(Number),
+            domain: m[6],
+        }));
+        expect(ends.map((e) => e.domain)).toEqual(["(-1,0)", "(1,2)"]);
+        for (const [{ coeffs }, past] of [
+            [ends[0], -1],
+            [ends[1], 1],
+        ] as const) {
+            const [x0, speed, y0, slope, bend] = coeffs;
+            const x = x0 + speed * past;
+            const y = y0 + slope * past + bend;
+            expect(y).toBeCloseTo(x - x ** 2 / 3);
+            // Out of the graph, 20 tall, by the end of its range.
+            expect(Math.abs(y - y0)).toBeGreaterThan(20);
+        }
+    });
+
     it("reports a graphical type it does not draw, and leaves out what is not graphical", () => {
         const { warnings } = graphToPrefigure(
             viewOf([el("parabola", {}), el("textInput", {})]),

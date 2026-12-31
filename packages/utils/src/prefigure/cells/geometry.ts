@@ -444,11 +444,85 @@ function initCubicPoly(x1: number, x2: number, t1: number, t2: number) {
 }
 
 /**
+ * How a spline runs on past an end, as `Curve.js` makes it
+ * (`extrapolateBackwardCoeffs`, `extrapolateForwardCoeffs`): per coordinate,
+ * a quadratic in the parameter past the end. It is a line, or a parabola
+ * along an axis with the end's curvature, fast enough to cross a graph of
+ * `size` within `span`, as many parameters as the spline has. `segment` is
+ * the spline's first cubic, or its last one where `forward`. Undefined where
+ * the spline has no direction at its end.
+ */
+function bezierExtrapolation(
+    segment: number[][],
+    forward: boolean,
+    span: number,
+    size: number[],
+): number[][] | undefined {
+    const [[x, xSpeed, xBend], [y, ySpeed, yBend]] = segment.map(
+        ([a, b, c, d]) =>
+            forward
+                ? [a + b + c + d, b + 2 * c + 3 * d, 2 * c + 6 * d]
+                : [a, b, 2 * c],
+    );
+    const curvature =
+        (ySpeed * xBend - xSpeed * yBend) / (xSpeed ** 2 + ySpeed ** 2) ** 2;
+
+    let coeffs: number[][];
+    if ([curvature, xSpeed, ySpeed].some((v) => Math.abs(v) < 1e-12)) {
+        const scale = Math.max(
+            1,
+            Math.min(
+                size[0] / span / Math.abs(xSpeed),
+                size[1] / span / Math.abs(ySpeed),
+            ),
+        );
+        coeffs = [
+            [x, xSpeed * scale, 0],
+            [y, ySpeed * scale, 0],
+        ];
+    } else {
+        // Along the axis it keeps its speed on (`along`), and the one it
+        // bends on (`bend`).
+        const bends = [ySpeed * curvature, -xSpeed * curvature];
+        const vertical = forward
+            ? bends[0] * xSpeed < 0
+            : bends[0] * xSpeed > 0;
+        const [along, bend] = vertical ? [0, 1] : [1, 0];
+        const ratio = bends[along] / bends[bend];
+        const factor = bends[bend] * (1 + ratio ** 2) ** 2;
+        const a = Math.abs((factor / 2) * span ** 2);
+        const b = Math.abs(ratio * span);
+        const fastEnough = Math.min(
+            size[along] / span,
+            (b + Math.sqrt(b ** 2 + 4 * a * size[bend])) / (2 * a),
+        );
+        const written = vertical ? xSpeed : ySpeed;
+        const speed =
+            Math.sign(written) * Math.max(Math.abs(written), fastEnough);
+        coeffs = [[], []];
+        coeffs[along] = [[x, y][along], speed, 0];
+        coeffs[bend] = [
+            [x, y][bend],
+            -speed * ratio,
+            (factor * speed ** 2) / 2,
+        ];
+    }
+    return coeffs.flat().every(Number.isFinite) ? coeffs : undefined;
+}
+
+/**
  * A spline's two `bezier` definitions, one per coordinate, as `Curve.js`
  * makes them: each segment's cubic from its through points and the control
- * vectors between them (a control point less its through point).
+ * vectors between them (a control point less its through point), and how it
+ * runs on past the ends it is extrapolated at. The view says only by the
+ * parameter's range which those are.
  */
-function bezierDefinitions(throughPoints: unknown, controlPoints: unknown) {
+function bezierDefinitions(
+    throughPoints: unknown,
+    controlPoints: unknown,
+    { parMin, parMax }: { parMin: number; parMax: number },
+    graph: CellsFlatDastElement,
+) {
     const points = viewPoints(throughPoints) ?? [];
     const controls = Array.isArray(controlPoints) ? controlPoints : [];
     const vector = (i: number, side: 0 | 1): number[] => {
@@ -464,13 +538,29 @@ function bezierDefinitions(throughPoints: unknown, controlPoints: unknown) {
             initCubicPoly(p1[dim], p2[dim], 3 * cv1[dim], -3 * cv2[dim]),
         );
     });
+    const span = points.length - 1;
+    const g = graph.data.props;
+    const size = [
+        Math.abs(viewNumber(g.xMax) - viewNumber(g.xMin)),
+        Math.abs(viewNumber(g.yMax) - viewNumber(g.yMin)),
+    ];
+    const backward =
+        span > 0 && parMin < 0
+            ? bezierExtrapolation(splineCoeffs[0], false, span, size)
+            : undefined;
+    const forward =
+        span > 0 && parMax > span
+            ? bezierExtrapolation(splineCoeffs[span - 1], true, span, size)
+            : undefined;
     const definition = {
         functionType: "bezier",
         numThroughPoints: points.length,
         numericalThroughPoints: points,
         splineCoeffs,
-        extrapolateForward: false,
-        extrapolateBackward: false,
+        extrapolateForward: forward !== undefined,
+        extrapolateForwardCoeffs: forward,
+        extrapolateBackward: backward !== undefined,
+        extrapolateBackwardCoeffs: backward,
     };
     return [
         { ...definition, component: 0 },
@@ -503,6 +593,8 @@ const planeCurve: CellsAdapter = (el, { graph }) => {
             ? bezierDefinitions(
                   p.numericalThroughPoints,
                   p.numericalControlPoints,
+                  sent,
+                  graph,
               )
             : viewDefinitions(p.fDefinitions);
     return descendant(el, p.componentType as string, {
