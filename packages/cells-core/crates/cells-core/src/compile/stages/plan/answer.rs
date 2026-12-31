@@ -29,6 +29,7 @@ use crate::components::prop::{
     when,
 };
 use crate::limits::{MAX_CHOICES, MAX_VEC_IN};
+use crate::order::Gather as _;
 
 /// The text of the response at `one`, of kind `kind`, to `digits`.
 fn shown_to_digits(
@@ -437,7 +438,7 @@ impl<'a> Planning<'a> {
         let text_answer = self.rd.answer_is_text(t, e, el)?;
         for (code, message, args) in self.rd.answer_type_diagnostics(t, e, el) {
             self.ar
-                .warn_at_attr_with(el, "type", code, &message, args.into_iter().collect());
+                .warn_at_attr_with(el, "type", code, &message, args.into_iter().gathered());
             // A type that names no type is an error at it, and the input or
             // content decides (DIAGNOSTICS-2.8, #5234).
             if code == "doenet-w0078"

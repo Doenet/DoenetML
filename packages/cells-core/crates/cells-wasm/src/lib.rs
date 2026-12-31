@@ -49,11 +49,12 @@ pub fn dast_positions_json(dast_json: &[u8]) -> Result<String, JsError> {
     let dast = cells_core::dast::load(dast_json).map_err(|e| JsError::new(&e.to_string()))?;
     let json: serde_json::Value =
         serde_json::from_slice(dast_json).map_err(|e| JsError::new(&e.to_string()))?;
-    let mut pairs: Vec<(u32, serde_json::Value)> = positions::node_positions(&dast, &json)
-        .into_iter()
-        .map(|(node, position)| (node.get(), position))
+    // Each node has one position, so in the order of the nodes there is
+    // nothing to sort.
+    let mut positions = positions::node_positions(&dast, &json);
+    let pairs: Vec<(u32, serde_json::Value)> = (0..dast.len() as u32)
+        .filter_map(|n| Some((n, positions.remove(&NodeId::new(n))?)))
         .collect();
-    pairs.sort_by_key(|(node, _)| *node);
     serde_json::to_string(&pairs).map_err(|e| JsError::new(&e.to_string()))
 }
 

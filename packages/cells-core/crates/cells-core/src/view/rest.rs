@@ -4,7 +4,7 @@
 //! paginators, a code editor, a chart, a ref, a cascade and an animation's
 //! clock. The bridge's contracts for them (`contracts.ts`), ported.
 
-use crate::order::InOrder as _;
+use crate::order::{Gather as _, InOrder as _};
 use serde_json::{Value, json};
 
 use crate::document::{Child, CompIdx, Document};
@@ -1190,7 +1190,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                                 .collect();
                             one.insert("x".into(), x.into());
                         }
-                        Value::Object(serde_json::Map::from_iter(one))
+                        Value::Object(one.into_iter().gathered())
                     })
                     .collect();
                 chart_styles(r, c, chart_style, &series, &mut out);
