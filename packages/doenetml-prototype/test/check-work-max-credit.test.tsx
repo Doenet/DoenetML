@@ -65,12 +65,16 @@ describe("the most credit left", () => {
 });
 
 describe("a check-work button of an answer whose credit falls by attempt", () => {
-    const draw = (numAttemptsLeft: number | null) => {
+    const draw = (
+        numAttemptsLeft: number | null,
+        showCorrectness?: boolean,
+    ) => {
         const host = document.createElement("div");
         host.innerHTML = renderToString(
             <CheckWorkButton
                 state="incorrect"
                 creditAchieved={0}
+                showCorrectness={showCorrectness}
                 label="Check Work"
                 showText={true}
                 numAttemptsLeft={numAttemptsLeft}
@@ -95,6 +99,13 @@ describe("a check-work button of an answer whose credit falls by attempt", () =>
         expect(draw(2)).toContain(
             "(Max credit available: 60%; 2 attempts remaining)",
         );
+    });
+
+    it("isn't said where correctness is hidden: it falls only with an incorrect submission (#5846)", () => {
+        const said = draw(2, false);
+        expect(said).toContain("Response Saved");
+        expect(said).toContain("(2 attempts remaining)");
+        expect(said).not.toContain("credit");
     });
 
     it("says its partial credit as credit, not as correctness", () => {

@@ -261,8 +261,13 @@ export function CheckWorkButton({
           : null;
 
     // As `DoenetViewer`'s: the most credit left, then the attempts left,
-    // joined in one parenthesis.
-    const maxPercent = maxCreditPercent(creditByAttempt, creditAchieved);
+    // joined in one parenthesis. The first falls with an incorrect
+    // submission alone, so where correctness is hidden it would tell it
+    // (answer.color-correctness: only that a response was submitted), and
+    // isn't said; `DoenetViewer`'s says it.
+    const maxPercent = showCorrectness
+        ? maxCreditPercent(creditByAttempt, creditAchieved)
+        : null;
     const messages = [
         maxPercent === null
             ? null

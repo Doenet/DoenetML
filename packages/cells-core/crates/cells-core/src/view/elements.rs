@@ -1345,7 +1345,9 @@ pub(crate) fn atom_prop_name(doc: &Document, c: CompIdx) -> Option<&'static str>
 
 /// The types whose element shows the check work of the answers inside
 /// it, when it suppresses their own submit buttons.
-const CHECK_WORK: &[&str] = &["document", "section", "p", "div", "span", "ol", "ul", "li"];
+const CHECK_WORK: &[&str] = &[
+    "document", "section", "aside", "proof", "p", "div", "span", "ol", "ul", "li",
+];
 
 /// What a renderer shows of a container's section-wide check work, when
 /// `c` is one of [`CHECK_WORK`] and suppresses its answers' buttons. When
@@ -1405,6 +1407,14 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
         ),
     ];
     out.extend(entries.into_iter().map(|(k, v)| (k.to_string(), v)));
+    // Whether its button says how the submission did
+    // (answer.show-correctness, #5846).
+    if prop_cell(r.doc, c, "buttonShowsCorrectness").is_some() {
+        out.insert(
+            "showCorrectness".into(),
+            r.bool(c, "buttonShowsCorrectness").into(),
+        );
+    }
 }
 
 /// The choice input whose `selectedValue` text `c` is a bare reference to
