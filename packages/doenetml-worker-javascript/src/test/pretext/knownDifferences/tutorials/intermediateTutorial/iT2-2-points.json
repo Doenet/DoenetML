@@ -1,5 +1,9 @@
 {
     "tutorials/intermediateTutorial/iT2-2-points.mdx#e8d9f18728": {
         "first": "<p>"
+    },
+    "tutorials/intermediateTutorial/iT2-2-points.mdx#f6b9294571": {
+        "first": "<image>",
+        "cause": "PreFigure: tags/graph.md graph.prefigure-order (#5680): what a reference draws is painted in its place; the JS core paints it last (cells is right)"
     }
 }

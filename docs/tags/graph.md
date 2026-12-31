@@ -5499,19 +5499,6 @@ doenetML: <graph name="g" renderer="prefigure"><text>t</text><point>(0,0)</point
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: line }, { kind: point }, { kind: text }] }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "they are painted in the order written"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "text", expected "line"'
-            - 'after the load: renders g: draws[3].kind is "line", expected "text"'
-    cells:
-        ref: "#5680"
-        reason: "they are painted in the order written"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "text", expected "line"'
-            - 'after the load: renders g: draws[3].kind is "line", expected "text"'
 ```
 
 ```yaml case
@@ -5523,21 +5510,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: curve }, { kind: polygon }, { kind: circle }] }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "a function's curve is painted over the shapes"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "polygon", expected "curve"'
-            - 'after the load: renders g: draws[2].kind is "circle", expected "polygon"'
-            - 'after the load: renders g: draws[3].kind is "curve", expected "circle"'
-    cells:
-        ref: "#5680"
-        reason: "a function's curve is painted over the shapes"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "polygon", expected "curve"'
-            - 'after the load: renders g: draws[2].kind is "circle", expected "polygon"'
-            - 'after the load: renders g: draws[3].kind is "curve", expected "circle"'
 ```
 
 ```yaml case
@@ -5549,19 +5521,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: line }, { kind: point }, { kind: circle }] }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "layer isn't read"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "circle", expected "line"'
-            - 'after the load: renders g: draws[3].kind is "line", expected "circle"'
-    cells:
-        ref: "#5680"
-        reason: "layer isn't read"
-        fails:
-            - 'after the load: renders g: draws[1].kind is "circle", expected "line"'
-            - 'after the load: renders g: draws[3].kind is "line", expected "circle"'
 ```
 
 ```yaml case
@@ -5573,23 +5532,6 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: point }, { kind: circle }, { kind: text }, { kind: text }, { kind: text }, { kind: text }] }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "they are painted in the order written"
-        fails:
-            - "after the load: renders g: draws[1].kind"
-            - "after the load: renders g: draws[2].kind"
-            - "after the load: renders g: draws[5].kind"
-            - "after the load: renders g: draws[6].kind"
-    cells:
-        ref: "#5680"
-        reason: "they are painted in the order written"
-        fails:
-            - "after the load: renders g: draws[1].kind"
-            - "after the load: renders g: draws[2].kind"
-            - "after the load: renders g: draws[5].kind"
-            - "after the load: renders g: draws[6].kind"
 ```
 
 ```yaml case
@@ -5598,19 +5540,6 @@ doenetML: <graph name="g" renderer="prefigure"><text layer="1">t</text><math>x</
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: text, text: '\(x\)' }, { kind: text, text: t }] }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "layer isn't read"
-        fails:
-            - 'after the load: renders g: draws[1].text'
-            - 'after the load: renders g: draws[2].text'
-    cells:
-        ref: "#5680"
-        reason: "layer isn't read"
-        fails:
-            - 'after the load: renders g: draws[1].text'
-            - 'after the load: renders g: draws[2].text'
 ```
 
 ```yaml case
@@ -5630,27 +5559,6 @@ expect:
                 - { kind: point, at: [2, 2] }
                 - { kind: text, text: t }
                 - { kind: text, text: '\(x\)' }
-expectedFailures:
-    js:
-        ref: "#5680"
-        reason: "they are painted in the order written, but a function's curve after the shapes"
-        fails:
-            - "after the load: renders g: draws[1].kind"
-            - "after the load: renders g: draws[2].kind"
-            - "after the load: renders g: draws[5].kind"
-            - "after the load: renders g: draws[5].text"
-            - "after the load: renders g: draws[6].kind"
-            - "after the load: renders g: draws[6].text"
-    cells:
-        ref: "#5680"
-        reason: "they are painted in the order written, but a function's curve after the shapes"
-        fails:
-            - "after the load: renders g: draws[1].kind"
-            - "after the load: renders g: draws[2].kind"
-            - "after the load: renders g: draws[5].kind"
-            - "after the load: renders g: draws[5].text"
-            - "after the load: renders g: draws[6].kind"
-            - "after the load: renders g: draws[6].text"
 ```
 
 ```yaml case

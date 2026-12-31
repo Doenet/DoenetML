@@ -106,6 +106,12 @@ export interface Descendant {
     componentName?: string;
     componentIdx?: number;
     position?: Position;
+    /**
+     * Its place in the order written, for what overlaps
+     * (`graph.painting-order`), where that isn't its place among the
+     * descendants, which its handle is numbered by.
+     */
+    paintOrder?: number;
     stateValues?: Record<string, unknown>;
 }
 

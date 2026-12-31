@@ -104,12 +104,37 @@ function axesElementFromLabels({
     return `<axes axes="${axesMode}"${strokeAttr} />`;
 }
 
+/** The types painted as points, over the lines and shapes of their layer. */
+const POINT_TYPES = new Set(["point", "endpoint", "equilibriumPoint"]);
+
+/**
+ * What orders the painting of `descendant`, as an interactive graph paints it
+ * (`graph.painting-order`; the `*_LAYER_OFFSET`s of the graph's renderer):
+ * text over everything, then by `layer`, points over lines and shapes in one,
+ * and then as written.
+ */
+function paintingKey(descendant: Descendant, order: number): number[] {
+    return [
+        descendant.textType === undefined ? 0 : 1,
+        asFiniteNumber(descendant.stateValues?.layer) ?? 0,
+        POINT_TYPES.has(descendant.componentType) ? 1 : 0,
+        descendant.paintOrder ?? order,
+        order,
+    ];
+}
+
+function compareKeys(a: number[], b: number[]): number {
+    const i = a.findIndex((n, k) => n !== b[k]);
+    return i < 0 ? 0 : a[i] - b[i];
+}
+
 /**
  * Builds the full PreFigure XML document and warning list for a graph.
  *
  * Algorithm outline:
  * 1. Convert unsupported descendants into warnings.
- * 2. Convert supported descendants to element XML in stable order.
+ * 2. Convert supported descendants to element XML in stable order, then put
+ *    them in the order they are painted in.
  * 3. Compute bbox/dimensions with defensive defaults.
  * 4. Build the grid from the bbox.
  * 5. Build axis metadata + labels (including unsupported-position warnings).
@@ -138,7 +163,7 @@ export function createPrefigureXML({
     const diagnostics: DiagnosticRecord[] = [];
     const usedHandles = new Set<string>();
     const handleByComponentIdx = new Map<number, string>();
-    const elements = [];
+    const elements: { key: number[]; xml: string }[] = [];
 
     const rawXMin = asFiniteNumber(dependencyValues.xMin);
     const rawYMin = asFiniteNumber(dependencyValues.yMin);
@@ -207,7 +232,10 @@ export function createPrefigureXML({
             darkMode,
         });
         if (converted) {
-            elements.push(converted.xml);
+            elements.push({
+                key: paintingKey(descendant, index),
+                xml: converted.xml,
+            });
 
             if (Number.isFinite(descendant.componentIdx)) {
                 handleByComponentIdx.set(
@@ -217,6 +245,8 @@ export function createPrefigureXML({
             }
         }
     }
+
+    elements.sort((a, b) => compareKeys(a.key, b.key));
 
     const graphDescendantComponentIndices = new Set(
         (dependencyValues.allDescendants ?? [])
@@ -262,7 +292,7 @@ export function createPrefigureXML({
         functionToCurveComponentIdx,
     });
 
-    const xml = `<diagram dimensions="${escapeXml(dimensions)}"><coordinates bbox="${escapeXml(bbox)}">${gridElement}${axesElement}${elements.join("")}</coordinates>${annotationsElement}</diagram>`;
+    const xml = `<diagram dimensions="${escapeXml(dimensions)}"><coordinates bbox="${escapeXml(bbox)}">${gridElement}${axesElement}${elements.map(({ xml }) => xml).join("")}</coordinates>${annotationsElement}</diagram>`;
 
     return { xml, diagnostics };
 }

@@ -66,6 +66,7 @@ export const GRAPH_TEXT_COMMON_VARIABLES = [
     "anchor",
     "positionFromAnchor",
     "selectedStyle",
+    "layer",
     "hidden",
 ];
 

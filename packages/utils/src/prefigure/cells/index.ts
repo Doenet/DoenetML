@@ -141,6 +141,8 @@ export function cellsGraphToPrefigureInput(
     // indices: what is written, then what references made (numbered as
     // they are expanded), then the curves functions adapt to (made later
     // still), each in document order. The view sends `madeByReference`.
+    // It names what is drawn by its place among them; they are painted in
+    // document order (`paintOrder`).
     const ranked: { rank: number; descendant: Descendant }[] = [];
     const unsupported: Descendant[] = [];
     const allDescendants: Descendant[] = [];
@@ -188,7 +190,17 @@ export function cellsGraphToPrefigureInput(
                 for (const descendant of Array.isArray(adapted)
                     ? adapted
                     : [adapted]) {
-                    ranked.push({ rank, descendant });
+                    ranked.push({
+                        rank,
+                        descendant: {
+                            ...descendant,
+                            paintOrder: ranked.length,
+                            stateValues: {
+                                layer: child.data.props.layer,
+                                ...descendant.stateValues,
+                            },
+                        },
+                    });
                 }
             }
         }
