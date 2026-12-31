@@ -3672,21 +3672,11 @@ steps:
     - { do: typeMath, name: a, value: x, expect: { showsOf: [{ name: p, shows: "x + 2|x + 2|x + 2|1, 1 1 1 1|false" }, { name: q, shows: "false, false" }] } }
 expectedFailures:
     cells:
-        ref: "#4378, #2987"
-        reason: "each is refused, and isNumeric is no property"
+        ref: "#2987"
+        reason: "a repeat's item over the results is a number, which has no isNumeric"
         fails:
-            - "after the load: p shows"
             - "after the load: q shows"
-            - 'unexpected error cells-path-too-deep at "$c[2].vector"'
-            - 'unexpected error cells-path-too-deep at "$c[2].list"'
-            - 'unexpected error cells-path-too-deep at "$c[2].matrix[1][1]"'
-            - 'unexpected error cells-path-too-deep at "$c[2].matrixSize"'
-            - 'unexpected error cells-path-too-deep at "$c[2].numRows"'
-            - 'unexpected error cells-path-too-deep at "$c[2].numColumns"'
-            - 'unexpected error cells-path-too-deep at "$c[2].numDimensions"'
-            - 'unexpected error cells-path-too-deep at "$c[2].isNumeric"'
             - 'unexpected error doenet-e0106 at "$v.isNumeric"'
-            - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): q shows"
 ```
 

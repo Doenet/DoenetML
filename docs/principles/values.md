@@ -2337,14 +2337,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$l[$i].matrixSize"'
-    cells:
-        ref: "#4378, #5180"
-        reason: "a property after an index is refused"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "$l[$i].matrixSize"'
-            - 'unexpected error cells-path-too-deep at "$l[$i].matrixSize"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

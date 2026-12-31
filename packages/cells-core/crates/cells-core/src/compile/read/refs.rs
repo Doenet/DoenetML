@@ -2005,14 +2005,15 @@ impl<'a> SourceReader<'a> {
                     return Ok(self.nothing(ar, m));
                 }
                 let past_one = |ip: &IndexPlan| ip.constant_value().is_some_and(|k| k > 1);
-                let plan = &ar.refs[r.index()];
+                let indexed = self.entry_read_of(t, scope, m).unwrap_or(r);
+                let plan = &ar.refs[indexed.index()];
                 if matches!(&plan.entries[..], [e] if past_one(&e.index))
                     || plan
                         .steps
                         .iter()
                         .any(|s| matches!(s, Step::Item(Collection::Gathered, ip) if past_one(ip)))
                 {
-                    ar.literal_indices.push((t, r));
+                    ar.literal_indices.push((t, indexed));
                 }
                 self.spatial_coord(ar, t, r, m);
                 self.check_responses_decided(ar, t, r, m)?;
@@ -2719,6 +2720,9 @@ impl<'a> SourceReader<'a> {
         r: RefId,
         m: NodeId,
     ) {
+        // A property of an entry is read through a component made for the
+        // entry: the index is in what that one extends (#4378).
+        let r = self.entry_read_of(t, scope, m).unwrap_or(r);
         let plan = &ar.refs[r.index()];
         let indices = plan
             .entries
@@ -4616,6 +4620,9 @@ impl<'a> SourceReader<'a> {
     }
 
     fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
+        if let Some(&(x, i)) = self.settled.entry_rows.get(&(t, scope, m)) {
+            return self.plan_from(ar, t, x, m, i);
+        }
         match self.walk_ref_upto(ar, t, scope, m, None) {
             Err(e @ (Error::PathTooDeep(_) | Error::UnknownProp { .. })) => self
                 .walk_value_text(ar, t, scope, m)
@@ -4801,7 +4808,12 @@ impl<'a> SourceReader<'a> {
     /// piece is one, which a property after it reads alike. None for any
     /// other reference: an operand from a reference or an element is
     /// typed where it is planned.
-    fn literal_entry_kind(&self, ar: &Arenas, t: TemplateId, r: RefId) -> Option<ValueKind> {
+    pub(in crate::compile) fn literal_entry_kind(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        r: RefId,
+    ) -> Option<ValueKind> {
         let plan = &ar.refs[r.index()];
         if plan.entries.len() != 1
             || !matches!(
@@ -6458,6 +6470,25 @@ impl<'a> SourceReader<'a> {
         upto: usize,
     ) -> Result<RefId> {
         self.walk_ref_from(ar, t, ROOT_SCOPE, m, Some(upto), Some((x, i)))
+    }
+
+    /// The entry reference `m` reads a property of, through the component
+    /// made for that entry ([`Settled::entry_rows`], #4378).
+    fn entry_read_of(&self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<RefId> {
+        let (x, _) = self.settled.entry_rows.get(&(t, scope, m))?;
+        self.elem(t, *x).extend
+    }
+
+    /// Reference `m` up to its first `upto` names.
+    pub(in crate::compile) fn plan_names(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        upto: usize,
+    ) -> Result<RefId> {
+        self.walk_ref_upto(ar, t, scope, m, Some(upto))
     }
 
     /// Walk the path of reference `m` up to name `upto`. `from`, when

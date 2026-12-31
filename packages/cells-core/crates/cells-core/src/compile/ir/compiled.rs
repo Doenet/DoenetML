@@ -132,6 +132,9 @@ pub(crate) struct Plans {
     /// written with, by node: each an error where nothing changes the math
     /// (DIAGNOSTICS-2.7, #5341), as the reader found them.
     pub(crate) past_written: crate::fx::HashSet<crate::dast::NodeId>,
+    /// The hidden components of list entries whose properties references
+    /// read (`$l[2].matrixSize`, `Settled::entry_rows`, #4378).
+    pub(crate) entry_rows: crate::fx::HashSet<(TemplateId, ElemId)>,
     /// The elements an action calls, by node, as planning found them: NONE
     /// for one no reference shows.
     pub(crate) called: crate::fx::HashSet<crate::dast::NodeId>,
@@ -326,6 +329,15 @@ impl Plans {
             x = y;
         }
         Some(x)
+    }
+
+    /// The entry reference `p` reads a property of, through the hidden
+    /// component made for it, `e` of template `t`: a property of an entry
+    /// that isn't there is nothing (#4378). The template graph and the
+    /// build ask the same.
+    pub(crate) fn entry_read_through(&self, p: RefId, t: TemplateId, e: ElemId) -> Option<RefId> {
+        (self.refs[p.index()].hops == 0 && self.entry_rows.contains(&(t, e)))
+            .then(|| self.templates[t.index()].row(e).extend)?
     }
 
     /// Whether element `e` of template `t` is a list whose live length

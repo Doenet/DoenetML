@@ -905,7 +905,15 @@ impl<'c> Builder<'c> {
             }
             _ => None,
         };
+        let entry = match target {
+            Resolved::Comp(c) => self.entry_read_through(plan, c),
+            _ => None,
+        };
         let mut slots = self.port_targets_of(target, prop, plan, expected, scope)?;
+        // A property of an entry: nothing while the entry isn't there.
+        if let Some(q) = entry {
+            self.while_present(q, &mut slots, scope)?;
+        }
         // As the template graph makes it.
         if let Some(cc) = case_of
             && let Some(choice) = self.components.component_type[cc.index()].choice_prop()
@@ -923,6 +931,37 @@ impl<'c> Builder<'c> {
             }
         }
         Ok(slots)
+    }
+
+    /// The entry reference `plan` reads a property of, where `c` is the
+    /// hidden component made for it ([`Plans::entry_read_through`]).
+    ///
+    /// [`Plans::entry_read_through`]: crate::compile::ir::Plans::entry_read_through
+    fn entry_read_through(&self, plan: RefId, c: CompIdx) -> Option<RefId> {
+        if self.compiled.plans.entry_rows.is_empty() {
+            return None;
+        }
+        let i = *self.comp_instance.get(c.index())?;
+        if i.is_none() {
+            return None;
+        }
+        let inst = &self.instances[i.index()];
+        (self.compiled.plans).entry_read_through(plan, inst.template, inst.elem)
+    }
+
+    /// `slots` while what plan `q` names is there; nothing while it isn't
+    /// (#4378), as the template graph makes them.
+    fn while_present(&mut self, q: RefId, slots: &mut [SlotId], scope: ScopeId) -> Result<()> {
+        match self.present(q, scope)? {
+            Present::Always => {}
+            Present::Never => slots.fill(self.missing_slot()),
+            Present::When(there) => {
+                for s in slots {
+                    *s = self.choose_over(there, &[*s], false, scope);
+                }
+            }
+        }
+        Ok(())
     }
 
     /// What `slot` holds, through `op`, where no request reaches back to
@@ -1082,15 +1121,12 @@ impl<'c> Builder<'c> {
             let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
             let s = self.op_slot(spec, &[expr, node, nan], scope);
             self.derived.insert(s, crate::program::ValueType::Number);
-            // Past the live end of a list, no entry to be one (#4378).
-            if let Some(c) = of_list {
-                let k = self.compiled.plans.refs[plan.index()]
-                    .entries
-                    .first()
-                    .and_then(|e| e.index.constant_value());
-                return Ok(vec![self.gated(c, k, s, scope)]);
+            // Past the end of a list, no entry to be one (#4378).
+            let mut slots = vec![s];
+            if of_list.is_some() {
+                self.while_present(plan, &mut slots, scope)?;
             }
-            return Ok(vec![s]);
+            return Ok(slots);
         }
         // A math's number, as a math (#3646).
         if then.number {

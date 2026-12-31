@@ -398,6 +398,10 @@ pub(in crate::compile) struct Settled {
     /// outlining made of an index that is an expression (`$l[round($s+3)]`,
     /// CORE-REQUESTS row 134): the index reads its value, rounded.
     pub(in crate::compile) index_exprs: HashMap<(TemplateId, NodeId), ElemId>,
+    /// By (template, scope, reference), the hidden component of the list
+    /// entry whose property the reference reads (`$l[2].matrixSize`,
+    /// #4378), and the place of the indexed name in its path.
+    pub(in crate::compile) entry_rows: HashMap<(TemplateId, ElemId, NodeId), (ElemId, usize)>,
     /// By an unlinked container copy: the element written in the source
     /// whose DoenetML its content is read from, through the extends and
     /// copies its referent is made by. A name that DoenetML writes and

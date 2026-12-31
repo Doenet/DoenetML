@@ -1883,9 +1883,15 @@ impl Compiler {
             .collect();
         name_each_case(dast, &mut settled);
         let Settled {
-            templates, choices, ..
+            templates,
+            choices,
+            entry_rows,
+            ..
         } = settled;
         let mut plans = Plans {
+            entry_rows: (entry_rows.into_iter())
+                .map(|((t, ..), (e, _))| (t, e))
+                .collect(),
             styles: Arc::default(),
             live_needs,
             echoes: std::mem::take(&mut planned.echoes),

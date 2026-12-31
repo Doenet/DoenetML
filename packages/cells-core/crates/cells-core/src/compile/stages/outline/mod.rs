@@ -9,6 +9,7 @@ mod blank_text;
 mod branch_props;
 mod choice;
 mod copies;
+mod entry_rows;
 mod index_exprs;
 mod inner;
 mod lists;
@@ -515,6 +516,9 @@ impl<'a> Outlining<'a> {
             let _ = self.expand_container_copy(t, e);
         }
         self.make_record_item_refs();
+        // A property after an entry of a list, before what names nothing is
+        // reported; and of the lists settled after.
+        crate::trace::span("entry rows").run(|| self.add_entry_rows());
         for (t, scope, m) in std::mem::take(&mut self.unnamed_refs) {
             let n = self.ar.refs.len();
             let _ = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m);
@@ -531,6 +535,7 @@ impl<'a> Outlining<'a> {
         }
         self.settle_lists_of_copies();
         self.make_grid_refs();
+        crate::trace::span("entry rows").run(|| self.add_entry_rows());
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("drawn refs").run(|| self.make_drawn_refs());

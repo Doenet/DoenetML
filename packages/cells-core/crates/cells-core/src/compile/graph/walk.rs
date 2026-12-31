@@ -778,7 +778,15 @@ impl<'c> Stamp<'c> {
             At::Comp(Comp::Made(w)) if self.c.counts_a_case(p) => self.g.made[w as usize].owner,
             _ => None,
         };
+        let entry = match at {
+            At::Comp(Comp::Elem(rt, e)) if rt == t => self.c.plans.entry_read_through(p, t, e),
+            _ => None,
+        };
         let (mut nodes, mut label) = self.port_targets_of(p, at, prop, label, t, expected);
+        // A property of an entry: nothing while the entry isn't there.
+        if let Some(q) = entry {
+            (nodes, label) = self.while_present(q, nodes, label, t);
+        }
         // How many a list that a case holds has: none while no case is
         // shown.
         if let Some(cc) = case_of
@@ -802,6 +810,27 @@ impl<'c> Stamp<'c> {
             *node = self.shown(op, *node, &label, t);
         }
         (nodes, Label::new())
+    }
+
+    /// `nodes`, read with `label`, while what plan `q` names is there;
+    /// nothing while it isn't (#4378), as a build makes them.
+    fn while_present(
+        &mut self,
+        q: RefId,
+        mut nodes: Vec<Option<GraphNode>>,
+        label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Label) {
+        match self.present(q, t).0 {
+            Present::Always => (nodes, label),
+            Present::Never => (vec![None; nodes.len()], label),
+            Present::When(there) => {
+                for node in nodes.iter_mut().flatten() {
+                    *node = self.choose_over(there, &[], &[*node], &label, false, t);
+                }
+                (nodes, Label::new())
+            }
+        }
     }
 
     /// What `node`, read with `label`, holds, through `op`, where no
@@ -963,15 +992,10 @@ impl<'c> Stamp<'c> {
             let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
             let s = self.op(t, spec, vec![expr, node, nan]);
             self.label(s, node, &label);
-            // Past the live end of a list, no entry to be one, as a build
-            // has it (#4378).
-            if let Some(c) = of_list {
-                let k = self.c.plans.refs[p.index()]
-                    .entries
-                    .first()
-                    .and_then(|e| e.index.constant_value());
-                let s = self.gated(At::Comp(c), k, s, &Label::new(), t);
-                return (vec![Some(s)], Label::new());
+            // Past the end of a list, no entry to be one, as a build has it
+            // (#4378).
+            if of_list.is_some() {
+                return self.while_present(p, vec![Some(s)], Label::new(), t);
             }
             return (vec![Some(s)], Label::new());
         }
