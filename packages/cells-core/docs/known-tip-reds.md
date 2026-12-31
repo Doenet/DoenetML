@@ -25,7 +25,8 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| cargo `tests/grown_list.rs:204` a_list_that_grows_is_the_list_loaded_as_long: after a grow to 150, `<and>$r</and>` shows "" where a fresh load shows "false" | e5d693855 (#3311) | its session (019Xq7C3zpM) | routed | 2026-12-30 21:45, f959f8b75 |
+| principles `visibility.test.ts` "doesn't flag a Parsons problem whose name happens to draw the written order" and "doesn't flag a draw that happens to be the written order": the draws the tests assume (variants 5 and 6) changed with alea | 78b53ad2a (#5888) | its session (019Xq7C4mm4h) and the orchestrator (a shared runner test) | routed | 2026-12-31 00:45, bb7a4c8ff |
+| doenetml-core `bridgeAsView.test.ts` "draws chemistry as math and orbital diagrams…": an orbital diagram's "UUU" box is now "", as #5531 says (no box) | 8f288f876 (#5531, #5532) | the orchestrator (its commit; a doenetml-core TS test) | reported | 2026-12-31 00:45, bb7a4c8ff |
 | principles `inputBoxes.test.ts` (cells): expects a 0px box and no error for `minComponentWidth="-5"`; matrixInput.md and fractionInput.md want an error there | main's #5883 (0b386ea91) | the maintainer (via the orchestrator) | spec conflict | 2026-12-30 21:45, 3e5dab666 |
 | principles fractionInput.md "what a reader types in an extend's box…": an extend inside a `<conditionalContent>` shows "＿" for "2/3" (silent; was refused loudly) | 49d18c33a (#4905) | its session (019Xq7C4vMj) | routed, marker held | 2026-12-30 21:45, e5acef753 |
 | nightly fuzz on main (887ce3355, 12-30, the 11th red night): `load_and_tick` and `load_json` panic at `compile/stages/plan/copies.rs:1317`; `load_binary` panics at `compile/read/reader.rs:353`; `math_text` passes. On 12-29 (d31de6158) `load_and_tick` panicked at `reader.rs:343` and the other two timed out. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-30 15:15, 887ce3355 (main) |
@@ -136,6 +137,23 @@ Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no
 Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 49 (d460e7856; markers on bb7a4c8ff)
+
+- Cargo 4079/0 (batched): C12's fb978315 fixed the 5 #5180 reds, and `grown_list.rs:204` passes again.
+  fmt and clippy clean. Events 146/146; worker.test 87/87; docs examples 4936/4936.
+- doenetml-core 294/295: `bridgeAsView.test.ts` chemistry, from 8f288f876 (row above).
+- Principles 31500/31503: `inputBoxes.test.ts` (with the maintainer) and the 2 `visibility.test.ts` draws
+  from 78b53ad2a (row above; checked on the wasm at it and at its parent).
+- Drifts: 46 on d460e7856, 45 on bb7a4c8ff. 44 re-recorded (`cf42f7b2d`): 22 stale, 22 new marks, mostly
+  e5d693855's errors (#3311), some shown in the text as ⟦w0203⟧, ⟦w0139⟧ and ⟦w0221⟧. No wrong values
+  besides fractionInput.md, still held.
+- Perf counts drifted +2 allocs per document and +16 bytes per element. Bisected on the gate's build to
+  61657e6a0 (#5558 and others: lists of problems, asides, lorem), a deliberate feature; re-recorded in
+  `c56433996`.
+- Markers on cf42f7b2d: 1,024 of 9,169 (1,009 to do, 15 accepted), from 1,128 at Pass 48 (the baseline
+  after #5194 is 740). The JavaScript core: 3,070.
+- No checkpoint newer than 07c918b1b.
 
 ## Pass 48 (3e5dab666; markers on 014f9ac8b)
 
