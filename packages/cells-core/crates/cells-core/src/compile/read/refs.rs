@@ -11841,6 +11841,24 @@ impl<'a> SourceReader<'a> {
                     }
                     any = true;
                 }
+                // A repeat of one point an iteration, which outlining has
+                // yet to settle (#5140).
+                NodeKind::Element => {
+                    let point = |x: &Child| {
+                        let Child::Elem(k) = *x else { return false };
+                        self.elem(t, k).node == n
+                            && self.one_per_iteration(t, k).is_some_and(|(bt, x)| {
+                                let ty = self.outlined(bt).elems[x.index()].component_type;
+                                crate::components::PropType::Is(ty).value_kind()
+                                    == Some(ValueKind::Point)
+                                    && self.written_dims(bt, x).is_none_or(|d| d == 2)
+                            })
+                    };
+                    if !self.outlined(t).elems[e.index()].children.iter().any(point) {
+                        return false;
+                    }
+                    any = true;
+                }
                 _ => return false,
             }
         }
