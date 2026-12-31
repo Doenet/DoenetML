@@ -1017,9 +1017,21 @@ pub(crate) fn referenced_function(
     function_named(ctx, p)
 }
 
+/// The element `p` names and its type: of the formula of the function a
+/// conditional's case holds, that function (#5205).
+fn function_and_type(
+    ctx: &mut PlanCtx<'_, '_>,
+    p: RefId,
+) -> Result<Option<(RefId, crate::components::ComponentType)>> {
+    if let Some((f, _)) = ctx.function_of_a_case(p) {
+        return Ok(Some((f, crate::components::ComponentType::Function)));
+    }
+    Ok(ctx.reference_type(p)?.map(|ty| (p, ty)))
+}
+
 /// [`referenced_function`] of the element `p` names.
 fn function_named(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<(Source, FunctionParts)>> {
-    let Some(ty) = ctx.reference_type(p)? else {
+    let Some((p, ty)) = function_and_type(ctx, p)? else {
         return Ok(None);
     };
     let expr = match ty.def().constrain_target {
@@ -1093,6 +1105,9 @@ fn inherited_variables(
     let [Token::Cell(p)] = toks[..] else {
         return Ok(None);
     };
+    if let Some(names) = ctx.case_variables(p)? {
+        return Ok(Some(names));
+    }
     Ok(ctx.referent_variables(p))
 }
 
@@ -1105,7 +1120,7 @@ pub(crate) fn evaluated_named(
     let Some((expr, parts)) = function_named(ctx, p)? else {
         return Ok(None);
     };
-    let Some(ty) = ctx.reference_type(p)? else {
+    let Some((p, ty)) = function_and_type(ctx, p)? else {
         return Ok(None);
     };
     let mut prop = |name: &'static str| -> Result<Option<Source>> {
@@ -1903,7 +1918,10 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     // with nothing written (CHOICES-1.5, #5205).
     let shown = match is_function {
         true => match ctx.math_tokens(&nodes)?.0[..] {
-            [Token::Cell(p)] if ctx.names_a_conditional_without_else(p) => Some(p),
+            [Token::Cell(p)] => {
+                let c = ctx.function_of_a_case(p).map_or(p, |(_, c)| c);
+                ctx.names_a_conditional_without_else(c).then_some(c)
+            }
             _ => None,
         },
         false => None,
@@ -2004,6 +2022,8 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     if let Some(shown) = shown {
         let zero = || Wire::given_math(GivenId::Children(0), Some(crate::sym::Tree::Num(0.0)));
         expr = while_shown(&mut wiring, shown, expr, zero());
+        let x = Variable::symbol(ctx, "x").wire;
+        parts.variable = while_shown(&mut wiring, shown, parts.variable, x);
         for (d, line) in parts.domain.iter_mut().zip(whole_line()) {
             *d = while_shown(&mut wiring, shown, d.clone(), line);
         }
@@ -2076,6 +2096,10 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     if let Some(shown) = shown {
         let own = std::mem::replace(&mut ev.eval_expr, Wire::absent());
         ev.eval_expr = while_shown(&mut wiring, shown, own, Wire::own(at.expr));
+        let symbolic = std::mem::replace(&mut ev.symbolic, Wire::absent());
+        ev.symbolic = while_shown(&mut wiring, shown, symbolic, Wire::constant(1.0));
+        let by = std::mem::replace(&mut ev.symbolic_expr, Wire::absent());
+        ev.symbolic_expr = while_shown(&mut wiring, shown, by, Wire::own(at.expr));
     }
     let [knots, coefficients] = spline;
     wiring.set_sequence("variables", vec![Wire::own(at.variable)]);

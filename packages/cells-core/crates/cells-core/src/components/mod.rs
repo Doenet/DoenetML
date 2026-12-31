@@ -4045,6 +4045,8 @@ mod tests {
         // #4180).
         // `through_groups_of_one`: a `<text>` of a group of one reads the
         // conditional or the pick it holds (LISTS-2.4, #5350).
+        // `function_of_a_case` and `case_variables`: a function of a conditional is the function
+        // its case holds (#5205).
         // `or_default`: an attribute a conditional gives is read as not
         // written while that shows nothing (#5716).
         // `word_shown`: an attribute of words that names a conditional reads
@@ -4057,7 +4059,7 @@ mod tests {
         // says of the values it does not draw, at each (#5581, #5585).
         // `flag_param`: a selection's `withReplacement` or `coprime` is a
         // constant or another selection's pick (#5347).
-        const PLAN_CTX_METHODS: usize = 404;
+        const PLAN_CTX_METHODS: usize = 406;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

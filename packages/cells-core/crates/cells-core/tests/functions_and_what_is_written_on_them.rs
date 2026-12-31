@@ -175,3 +175,49 @@ fn a_function_in_each_case_is_its_formula_in_a_math() {
     doc.request(&[Request { cell, value: 1.0 }]);
     assert_eq!(shows(&doc, "p"), "x²|＿|＿");
 }
+
+/// A function of a conditional whose cases hold functions is the one shown,
+/// evaluated as it is, in its variables and on its domain; the function 0
+/// while none is (function.from-function, CHOICES-1.5, #5205).
+#[test]
+fn a_function_of_a_conditional_is_the_function_its_case_holds() {
+    let of = |name: &str, one: &str, other: Option<&str>| {
+        let other = other.map_or(String::new(), |f| {
+            format!("<else><function {f}</function></else>")
+        });
+        format!(
+            r#"<function name="{name}"><conditionalContent><case condition="$b"><function {one}</function></case>{other}</conditionalContent></function>"#
+        )
+    };
+    let through = r#"through="(0,1) (5,7)">"#;
+    let mut doc = load(&format!(
+        r#"<booleanInput name="b"/><setup>{}{}{}{}{}</setup>
+        <p name="p">$$f(5)|$$g(5)|$$h(3)|$$k(3,1)|$$m(3)|$h.variable</p>"#,
+        of("f", through, None),
+        of("g", through, Some(r#"variables="t">t+1"#)),
+        of("h", r#"domain="[0,2]">x^2"#, Some(r#"variables="t">t^3"#)),
+        of(
+            "k",
+            r#"variables="x y">x+y"#,
+            Some(r#"variables="x y">x-y"#)
+        ),
+        of("m", r#"variables="t">t^2"#, None),
+    ))
+    .unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(shows(&doc, "p"), "0|6|27|2|0|t");
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[Request { cell, value: 1.0 }]);
+    assert_eq!(shows(&doc, "p"), "7|7|＿|4|9|x");
+    // In other variables in each case, a place is no one variable.
+    let doc = load(&format!(
+        r#"<booleanInput name="b"/><setup>{}</setup><p name="p">$$f(3,1)</p>"#,
+        of(
+            "f",
+            r#"variables="x y">x+y"#,
+            Some(r#"variables="u v">u-v"#)
+        ),
+    ))
+    .unwrap();
+    assert_eq!(errors(&doc).len(), 1, "{:?}", doc.diagnostics());
+}

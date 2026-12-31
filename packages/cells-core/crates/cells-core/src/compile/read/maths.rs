@@ -640,7 +640,7 @@ impl SourceReader<'_> {
                 true => self.word_cases_math(ar, t, p),
                 false => None,
             };
-            let words = words.or_else(|| self.function_cases_in_math(ar, t, p, m));
+            let words = words.or_else(|| self.function_cases_in_math(ar, t, p));
             let p = match words.or_else(|| self.stand_in_plan(ar, t, p)) {
                 Some(q)
                     if !self.static_target(ar, t, q).is_some_and(|(qt, qe)| {
@@ -2081,40 +2081,101 @@ impl SourceReader<'_> {
     }
 
     /// The formula of the function the case shown holds, the blank for one
-    /// with none, of conditional `m` with an else, each of its cases holding
-    /// a function (VALUES-1.2, #5205). Not of one written in a `<function>`,
-    /// which is the function shown, not its formula.
-    fn function_cases_in_math(
-        &self,
-        ar: &mut Arenas,
-        t: TemplateId,
-        p: RefId,
-        m: NodeId,
-    ) -> Option<RefId> {
-        if self.dast.kind(m) != NodeKind::Element {
+    /// with none, of the conditional `p` names bare, with an else, each of its
+    /// cases holding a function (VALUES-1.2, #5205). A function made of it
+    /// reads the function itself from this ([`Self::function_of_a_case`]).
+    fn function_cases_in_math(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
         let (rt, re) = self.static_target(ar, t, p)?;
+        if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
+            return None;
+        }
         let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body else {
             return None;
         };
+        self.holds_functions(cid)
+            .then(|| self.case_values(ar, p, cid))?
+    }
+
+    /// Whether choice `cid` is a conditional each of whose cases holds one
+    /// `<function>`.
+    fn holds_functions(&self, cid: ChoiceId) -> bool {
         let def = self.choice(cid);
-        let in_a_function = self.outlined(rt).elems.iter().any(|el| {
-            el.component_type.tag() == "function"
-                && el
-                    .children
-                    .iter()
-                    .any(|c| matches!(c, Child::Elem(x) if *x == re))
-        });
-        let function = |&b: &TemplateId| {
-            self.one_elem(b).is_some_and(|x| {
-                self.outlined(b).elems[x.index()].component_type.tag() == "function"
+        def.reactive
+            && !def.branches.is_empty()
+            && def.branches.iter().all(|&b| {
+                self.one_elem(b).is_some_and(|x| {
+                    self.outlined(b).elems[x.index()].component_type.tag() == "function"
+                })
             })
+    }
+
+    /// The variables the function `p` is the formula of writes, where a
+    /// conditional's case holds it ([`Self::function_of_a_case`]): the ones
+    /// every case's writes. Refused where one has several and another writes
+    /// others, whose places would not be the same (#5205).
+    pub(in crate::compile) fn case_variables(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Result<Option<Vec<String>>> {
+        let Some(Step::Iface(cid, path)) = ar.refs[p.index()].steps.last() else {
+            return Ok(None);
         };
-        if in_a_function || !def.reactive || !def.branches.iter().all(function) {
+        if !path.is_empty() || !self.holds_functions(*cid) {
+            return Ok(None);
+        }
+        let mut of_cases = (self.choice(*cid).branches.iter()).map(|&b| {
+            self.one_elem(b)
+                .and_then(|x| self.written_function_variables(b, x))
+        });
+        let first = of_cases.next().flatten();
+        let several = |names: &Option<Vec<String>>| names.as_ref().is_some_and(|n| n.len() > 1);
+        let mut differ = false;
+        let mut any = several(&first);
+        for names in of_cases {
+            differ |= names != first;
+            any |= several(&names);
+        }
+        match (differ, any) {
+            (true, true) => Err(Error::Unsupported(
+                "a function of a conditional whose cases hold functions of different variables"
+                    .into(),
+            )),
+            (true, false) => Ok(None),
+            _ => Ok(first),
+        }
+    }
+
+    /// Of `p`, the formula of the function a conditional's case shown holds:
+    /// that function, read by its props alone, and the conditional
+    /// (function.from-function, #5205). None for any other reference.
+    pub(in crate::compile) fn function_of_a_case(
+        &self,
+        ar: &mut Arenas,
+        p: RefId,
+    ) -> Option<(RefId, RefId)> {
+        let plan = &ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        if !path.is_empty()
+            || plan.prop.is_none()
+            || !plan.entries.is_empty()
+            || !self.holds_functions(*cid)
+        {
             return None;
         }
-        self.case_values(ar, p, cid)
+        let mut function = plan.clone();
+        function.prop = None;
+        let mut conditional = function.clone();
+        conditional.steps.pop();
+        let function = ar.push_ref(function);
+        ar.evaluated_refs.insert(function);
+        Some((function, ar.push_ref(conditional)))
     }
 
     /// The conditional reference `p`, planned from `t`, names bare, with

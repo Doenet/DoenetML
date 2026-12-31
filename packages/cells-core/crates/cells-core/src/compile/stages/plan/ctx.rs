@@ -3277,6 +3277,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.stand_in_plan(&mut self.p.ar, self.t, p)
     }
 
+    /// The function `p`, a formula, is of, and the conditional it is a case
+    /// of ([`SourceReader::function_of_a_case`]).
+    pub(crate) fn function_of_a_case(&mut self, p: RefId) -> Option<(RefId, RefId)> {
+        self.p.rd.function_of_a_case(&mut self.p.ar, p)
+    }
+
+    /// The variables every case's function writes, of the function `p` is a
+    /// formula of ([`SourceReader::case_variables`]).
+    pub(crate) fn case_variables(&self, p: RefId) -> Result<Option<Vec<String>>> {
+        self.p.rd.case_variables(&self.p.ar, p)
+    }
+
     /// The one value the conditional reference `p` names bare shows, no
     /// list, whichever case is shown (CHOICES-1.8).
     pub(crate) fn value_shown(&mut self, p: RefId) -> Option<RefId> {
