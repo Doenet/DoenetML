@@ -733,7 +733,7 @@ steps:
 name: what a reader types in a box of an input bound to a matrix goes to the matrix, to the last of several maths in it, and what is bound to an entry follows
 principle: [INTERACTION-1.2, NAMES-1.3, REFERENCES-1.7]
 doenetML: |
-    <matrix name="M"><row>a b</row><row>c d</row></matrix><matrixInput name="mi" bindValueTo="$M"/><matrix name="N"><math name="x">1</math><math name="y">2</math></matrix><matrixInput name="ni" bindValueTo="$N"/>
+    <matrix name="M"><row>a b</row><row>c d</row></matrix><matrixInput name="mi" bindValueTo="$M" showSizeControls="false"/><matrix name="N"><math name="x">1</math><math name="y">2</math></matrix><matrixInput name="ni" bindValueTo="$N" showSizeControls="false"/>
     <matrixInput name="f" numRows="2"/><mathInput name="e" bindValueTo="$f[2][1]"/><p name="p">$M|$x $y|$e</p>
 expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|1 2|＿" }], diagnostics: [{ level: info, marks: '<math name="x">1</math>' }, { level: info, marks: '$f[2][1]' }] }
 steps:
@@ -786,7 +786,7 @@ steps:
 ```yaml case
 name: a reference to a matrix written in the input binds it too
 principle: INTERACTION-1.1
-doenetML: <matrix name="M"><row>a b</row></matrix><matrixInput name="mi">$M</matrixInput><matrixInput name="mj">$M.matrix</matrixInput><p name="p">$mi.text $mj.text</p>
+doenetML: <matrix name="M"><row>a b</row></matrix><matrixInput name="mi" showSizeControls="false">$M</matrixInput><matrixInput name="mj" showSizeControls="false">$M.matrix</matrixInput><p name="p">$mi.text $mj.text</p>
 expect: { showsOf: [{ name: p, shows: "[[a, b]] [[a, b]]" }] }
 steps:
     - { do: typeMath, name: mj, box: [1, 1], value: "1", expect: { showsOf: [{ name: p, shows: "[[1, b]] [[1, b]]" }] } }

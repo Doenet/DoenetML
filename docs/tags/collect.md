@@ -659,16 +659,21 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an extend of an entry gathered may write its own label, fixed and draggable
-principle: [REFERENCES-1.5, INHERITANCE-1.1, INHERITANCE-1.3]
+name: an extend of an entry gathered may write its own label and draggable, and fixed written false can't unfix a fixed entry
+principle: [REFERENCES-1.5, INHERITANCE-1.1, INHERITANCE-1.3, INHERITANCE-1.6]
 doenetML: |
     <graph name="g"><point name="A" labelIsName fixed>(1,2)</point><point name="B" draggable="false">(3,4)</point></graph><collect name="c" componentType="point" from="$g"/>
     <graph><point name="Q" extend="$c[1]" fixed="false"><label>Q</label></point><point name="D" extend="$c[2]" draggable="true"/></graph>
-expect: { renders: { Q: { coords: [1, 2], label: Q, movable: true }, D: { coords: [3, 4], movable: true } } }
+expect: { renders: { Q: { coords: [1, 2], label: Q, movable: false }, D: { coords: [3, 4], movable: true } } }
 steps:
     - { do: drag, name: Q, to: [5, 5], expect: { renders: { A: { coords: [1, 2] } } } }
     - { do: drag, name: D, to: [0, 7], expect: { renders: { B: { coords: [0, 7] } } } }
 expectedFailures:
+    js:
+        ref: "#3204"
+        reason: "fixed written false unfixes it"
+        fails:
+            - "after the load: renders Q: movable is true, expected false"
     cells:
         ref: "#5311"
         reason: "an attribute on an extend of an entry is refused"
