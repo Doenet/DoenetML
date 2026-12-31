@@ -3051,6 +3051,12 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
             || attr.eq_ignore_ascii_case("convertBoolean")
             || attr.eq_ignore_ascii_case("hide")
             || (ty == ComponentType::Select && attr.eq_ignore_ascii_case("withReplacement"))
+            // The one set or diagram it starts with, unlike a text or a
+            // math input's, which an empty one is a value of (#5755).
+            || (matches!(
+                ty,
+                ComponentType::SubsetOfRealsInput | ComponentType::OrbitalDiagramInput
+            ) && attr.eq_ignore_ascii_case("prefill"))
             || ty
                 .prop_defs()
                 .iter()

@@ -103,6 +103,12 @@ spec! {
         diagnostics ["cells-setting-default", "cells-unsupported"]
     }
 
+    case "a prefill written empty is read as not written, with a warning" {
+        doenet r#"<orbitalDiagramInput name="o" prefill=""/>"#;
+        diagnostics["doenet-e0072"]
+        expect { "o.value" = "[{\"orbitalText\":\"\",\"boxes\":[]}]" }
+    }
+
     // A prefill with an entry that is no box is an error at it, read as
     // not written (DIAGNOSTICS-2.8, #5234).
     case "a prefill with an entry that is no box is read as not written" {

@@ -111,6 +111,12 @@ spec! {
         expect { "a.expr" = "∅", "b.expr" = "(-1, 3]" }
     }
 
+    case "a prefill written empty is read as not written, with a warning" {
+        doenet r#"<subsetOfRealsInput name="S" prefill=""/>"#;
+        diagnostics["doenet-e0072"]
+        expect { "S.subsetValue" = "∅" }
+    }
+
     // A prefill that is no subset, and an end that is no number, are
     // errors at them, read as not written (DIAGNOSTICS-2.8, #5234).
     case "a prefill that is no set, and an end that is no number, read as not written" {

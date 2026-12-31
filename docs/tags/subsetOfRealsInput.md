@@ -99,11 +99,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "prefill=\"\""'
-    cells:
-        ref: "#5755"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "prefill=\"\""'
 ```
 
 ```yaml case

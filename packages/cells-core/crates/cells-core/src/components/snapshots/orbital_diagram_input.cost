@@ -4,4 +4,5 @@ a selection is rounded into range: cells 113 · essential 83 · constant 8 · in
 prefilled by an atom's diagram, which a student then changes: cells 122 · essential 83 · constant 16 · instrs 23 · components 6
 prefilled by a diagram written as rows: cells 114 · essential 83 · constant 9 · instrs 22 · components 4
 a prefill the load does not know is refused: cells 25 · essential 7 · constant 11 · instrs 7 · components 4
+a prefill written empty is read as not written, with a warning: cells 113 · essential 83 · constant 8 · instrs 22 · components 2
 a prefill with an entry that is no box is read as not written: cells 218 · essential 166 · constant 8 · instrs 44 · components 3
