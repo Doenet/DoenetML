@@ -1644,18 +1644,32 @@ impl Planning<'_> {
         // `$ode.numericalSolutions[1]`) shows as that component says
         // (PROPERTIES-1.1, #5537).
         let d = self.rd.dast;
-        if d.macro_path(m).len() == 2 && self.rd.several_picks(&mut self.ar, t, scope, m).is_none()
+        // Planned without reporting: the `<evaluate>` reports its own
+        // reference where it names nothing.
+        if d.macro_path(m).len() == 2
+            && let Ok(p) = self.rd.plan_ref_naming(&mut self.ar, t, scope, m)
         {
-            let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
             let plan = &self.ar.refs[p.index()];
-            // `.math` is the referent's own value (`ref_setting`).
-            if plan.prop.is_some_and(|rp| rp.name() != "math") {
+            // `.math` is the referent's own value (`ref_setting`); a path
+            // through a choice (`$s.f`) names no one owner.
+            let plain = plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
+            if plain && plan.prop.is_some_and(|rp| rp.name() != "math") {
                 let mut owner = plan.clone();
                 owner.prop = None;
                 owner.entries.clear();
                 owner.then = None;
                 let q = self.ar.push_ref(owner);
-                return self.setting_of(t, q, name, false, false);
+                // Only what it writes: its own settings may come from a
+                // reference in it (`variables="$v"`), which its solution
+                // doesn't show by.
+                let has = self
+                    .rd
+                    .ref_target_type(&self.ar, t, q)?
+                    .is_some_and(|ty| ty.prop_index(name).is_some());
+                if !has || !self.writes_setting(t, q, name)? {
+                    return Ok(None);
+                }
+                return self.spelled_setting(t, q, name);
             }
         }
         self.ref_setting(t, scope, m, name, false, false)
@@ -1713,7 +1727,6 @@ impl Planning<'_> {
         defaults: bool,
         one_value: bool,
     ) -> Result<Option<Source>> {
-        let d = self.rd.dast;
         let has_setting = self
             .rd
             .ref_target_type(&self.ar, t, p)?
@@ -1725,33 +1738,52 @@ impl Planning<'_> {
         // are no setting it writes: a reader that takes no `defaults` goes
         // on to its own (#3630). An extend may write its settings elsewhere.
         if !defaults
-            && let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
+            && let (Some(ty), Some(_)) = self.rd.ref_target(&self.ar, t, p)?
             && crate::components::has_own_display_defaults(ty)
+            && !self.writes_setting(t, p, name)?
         {
-            let el = self.rd.outlined_elem(rt, re)?;
-            // One made again in a copied container reads its source's.
-            let node = match el.node {
-                NodeId::NONE => el.source(),
-                node => node,
-            };
-            let written = |node: NodeId| {
-                let written = |n: &str| d.attr(node, n).is_some();
-                written_extend(d, node)
-                    || match name {
-                        "displayDigits" | "displayDecimals" => {
-                            written("displayDigits") || written("displayDecimals")
-                        }
-                        _ => written(name),
-                    }
-            };
-            // A repeat's item over a `<collect>` is written nowhere: it
-            // stands for each input gathered, whose settings the view
-            // reads (`settings_from`, `Document::display_settings`).
-            let given = node != NodeId::NONE && written(node);
-            if !given {
-                return Ok(None);
-            }
+            return Ok(None);
         }
+        self.spelled_setting(t, p, name)
+    }
+
+    /// Whether what reference `p` names writes setting `name` (or extends
+    /// a referent): a repeat's item over a `<collect>` is written nowhere,
+    /// standing for each input gathered, whose settings the view reads
+    /// (`settings_from`, `Document::display_settings`).
+    fn writes_setting(&mut self, t: TemplateId, p: RefId, name: &'static str) -> Result<bool> {
+        let d = self.rd.dast;
+        let (_, Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)? else {
+            return Ok(false);
+        };
+        let el = self.rd.outlined_elem(rt, re)?;
+        // One made again in a copied container reads its source's.
+        let node = match el.node {
+            NodeId::NONE => el.source(),
+            node => node,
+        };
+        if node == NodeId::NONE {
+            return Ok(false);
+        }
+        let written = |n: &str| d.attr(node, n).is_some();
+        Ok(written_extend(d, node)
+            || match name {
+                "displayDigits" | "displayDecimals" => {
+                    written("displayDigits") || written("displayDecimals")
+                }
+                _ => written(name),
+            })
+    }
+
+    /// Setting `name` of what reference `p` names, as a reference the
+    /// compile spells.
+    fn spelled_setting(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let d = self.rd.dast;
         let named = self.rd.prop_named(&self.ar, t, p, name)?;
         // A plan the compile spells: the reader takes the setting not
         // given, not the default an author's `$m.displayDigits` reads
