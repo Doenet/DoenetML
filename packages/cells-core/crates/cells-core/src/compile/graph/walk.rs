@@ -1286,6 +1286,20 @@ impl<'c> Stamp<'c> {
             let node = self.op(t, spec, inputs);
             return (vec![Some(node)], label);
         }
+        // The tag a component is written as (PROPERTIES-2.3), which reads
+        // nothing (`Builder::written_slot`).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::up_of(op) == Some(Up::Written)
+        {
+            let At::Comp(_) = at else {
+                return (vec![Some(self.missing())], label);
+            };
+            let spec = crate::components::derived::DERIVED[op as usize].spec;
+            let input = self.constant(0.0);
+            let node = self.op(t, spec, vec![input]);
+            return (vec![Some(node)], label);
+        }
         // A derived prop read up the tree: `hidden`, or the `disabled` of
         // a type with no flag (ADR 0133).
         if let Some(RefProp { sel, .. }) = prop
@@ -1533,7 +1547,7 @@ impl<'c> Stamp<'c> {
                         });
                     }
                 }
-                Up::Style(_) => unreachable!("a style prop is no walk up the tree"),
+                Up::Style(_) | Up::Written => unreachable!("no walk up the tree"),
                 Up::Disabled => {
                     if ty.disabled_prop().is_some() {
                         let pi = ty.disabled_prop().expect("a disabled prop");

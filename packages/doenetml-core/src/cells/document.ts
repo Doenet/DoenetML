@@ -2065,6 +2065,8 @@ export class CellsDocument implements DoenetDocument {
             // nothing of the document reads.
             prune: this._prune && this._references.sites.length === 0,
             words: words.core,
+            describe: words.describe,
+            source: this._source,
             sites: this._references.sites,
             // A change of it is a new load (`setFlags`): the planners read
             // it (answer.show-correctness).

@@ -618,10 +618,12 @@ impl Program {
             } else if let SymKind::StyleText { list } = kind {
                 let v = |k: usize| inputs.get(k).map_or(f64::NAN, |c| cells[c.index()]);
                 let filled = v(1);
+                let words = sym.engine.words();
                 let text = self.style_texts[list as usize].pick(
                     v(0),
                     filled != 0.0 && !filled.is_nan(),
                     v(2),
+                    words.as_deref(),
                 );
                 outs[0] = match sym.texts.as_mut() {
                     Some(t) => t.intern(&text),

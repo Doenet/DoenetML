@@ -1346,6 +1346,21 @@ impl<'c> Builder<'c> {
             self.typed_slots.push((slot, ValueType::Text));
             return Ok(vec![slot]);
         }
+        // The tag a component is written as (PROPERTIES-2.3); what reaches
+        // no element is written as none.
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::up_of(op)
+                == Some(crate::components::derived::Up::Written)
+        {
+            let Resolved::Comp(c) = target else {
+                return Ok(vec![self.missing_slot()]);
+            };
+            let slot = self.written_slot(c, scope);
+            self.derived.insert(slot, ValueType::Text);
+            self.typed_slots.push((slot, ValueType::Text));
+            return Ok(vec![slot]);
+        }
         // A derived prop read up the tree: `hidden`, or the `disabled` of
         // a type with no flag (ADR 0133).
         if let Some(RefProp { sel, .. }) = prop
@@ -1705,7 +1720,7 @@ impl Builder<'_> {
         while let Some(x) = here {
             let ty = self.components.component_type[x.index()];
             match up {
-                Up::Style(_) => unreachable!("a style prop is no walk up the tree"),
+                Up::Style(_) | Up::Written => unreachable!("no walk up the tree"),
                 Up::Hidden => {
                     if let Some(pi) = ty.prop_index("hide") {
                         match self.const_of(x, pi) {
@@ -1740,6 +1755,33 @@ impl Builder<'_> {
             });
         }
         acc.unwrap_or_else(|| self.const_slot(0.0))
+    }
+
+    /// The DoenetML component `c` is written as (PROPERTIES-2.3): its own
+    /// tag, that of the component it is a clone of where it is one, and the
+    /// empty text for one the author didn't write.
+    fn written_slot(&mut self, c: CompIdx, scope: ScopeId) -> SlotId {
+        let dast = self.compiled.dast;
+        let ty = self.components.component_type[c.index()];
+        let instance = (self.comp_instance.get(c.index()))
+            .filter(|i| **i != InstanceId::NONE)
+            .and_then(|i| self.instances.get(i.index()));
+        let node = match self.components.dast_node[c.index()] {
+            NodeId::NONE => instance
+                .and_then(|i| self.compiled.plans.written_as.get(&(i.template, i.elem)))
+                .copied(),
+            node => Some(node),
+        };
+        let text = node.map_or_else(String::new, |n| crate::compile::written_doenetml(dast, n));
+        let list = self.style_texts.len() as u32;
+        self.style_texts
+            .push(crate::style::describe::StyleTexts::fixed(ty, text));
+        let input = self.const_slot(0.0);
+        self.op_slot(
+            OpSpec::Sym(crate::program::SymKind::StyleText { list }),
+            &[input],
+            scope,
+        )
     }
 
     /// `style` of component `c` (ADR 0126, decision 2): a `StyleText`
@@ -1821,8 +1863,9 @@ impl Builder<'_> {
             None
         });
         let list = self.style_texts.len() as u32;
+        let localized = self.engine.words().is_some_and(|w| w.describes());
         self.style_texts
-            .push(StyleTexts::of(&tables, table, over, style, ty));
+            .push(StyleTexts::of(&tables, table, over, style, ty, localized));
         self.op_slot(
             OpSpec::Sym(crate::program::SymKind::StyleText { list }),
             &inputs,

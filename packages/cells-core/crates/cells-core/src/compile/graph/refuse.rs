@@ -750,7 +750,11 @@ pub(in crate::compile) fn refuse_warnings(
                         let def = &g.defs[p.index()];
                         // The number of a math made of several: a list
                         // input's value over a `<collect>`'s list (#3178).
+                        // The tag a component is written as, and a style's
+                        // words, are no reader's to change (PROPERTIES-2.3).
                         from_several(&cells, def)
+                            || matches!(def, Def::Op(op) if matches!(**op,
+                                GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::StyleText { .. }))))
                             || matches!(def, Def::Op(op) if matches!(**op,
                                 GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Evaluate)))
                                 && op.inputs().len() == 1

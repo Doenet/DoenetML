@@ -236,6 +236,50 @@ fn a_style_s_words_follow_the_reader_s_styles() {
     assert_eq!(shown(&doc, "d"), "blue square");
 }
 
+// In another language the host renders the words, from what they describe,
+// again as the style and a regular polygon's sides change; English where it
+// renders none (INHERITANCE-1.14, #2983).
+#[test]
+fn the_host_renders_a_style_s_words() {
+    use crate::{LoadOptions, Request, Words};
+    let src = r#"<mathInput name="n" prefill="5"/><graph><point name="P" styleNumber="2"/><regularPolygon name="r" numSides="$n" filled/></graph>
+<p name="d">$P.styleDescriptionWithNoun|$P.styleDescription</p><p name="s">$r.styleDescriptionWithNoun</p>"#;
+    let words = Words::default().describing(std::sync::Arc::new(|request: &str, sides: f64| {
+        let r: serde_json::Value = serde_json::from_str(request).unwrap();
+        if r["prop"] == "styleDescription" {
+            return None;
+        }
+        let w = &r["words"];
+        Some(match r["kind"].as_str() {
+            Some("marker") => format!("{} {}", w["markerStyleWord"], w["markerColorWord"]),
+            _ => format!("{} {} {} {sides}", r["kind"], r["noun"], r["filled"]),
+        })
+    }));
+    let options = LoadOptions {
+        words,
+        ..LoadOptions::default()
+    };
+    let mut doc = {
+        let json = crate::testing::test_utils::dast_json(src);
+        crate::Document::load(json.as_bytes(), options).unwrap().0
+    };
+    let shown = |doc: &crate::Document, n: &str| doc.rendered_text(find(doc, n));
+    assert_eq!(shown(&doc, "d"), r#""square" "red"|red"#);
+    assert_eq!(
+        shown(&doc, "s"),
+        r#""closedShape" "regular-polygon" true 5"#
+    );
+    let cell = crate::testing::spec::cells(&doc, "n.value").unwrap()[0];
+    doc.request(&[Request { cell, value: 6.0 }]);
+    assert_eq!(
+        shown(&doc, "s"),
+        r#""closedShape" "regular-polygon" true 6"#
+    );
+    doc.set_style_overrides(Some(r#"{"styles":{"2":{"markerColor":"green"}}}"#))
+        .unwrap();
+    assert_eq!(shown(&doc, "d"), r#""square" "green"|green"#);
+}
+
 // A type the current core makes as another's (a `<bestFitLine>` is a
 // `<line>`, an `<endpoint>` a `<point>`) describes its style with that
 // one's noun.

@@ -49,7 +49,7 @@ pub(crate) use act::NO_EDIT;
 pub use cascade::Revealed;
 pub use error_boxes::{BoxPlace, ErrorBox};
 pub use list_items::LeadChild;
-pub use load::{LoadOptions, LoadTimings};
+pub use load::{HostSource, LoadOptions, LoadTimings};
 pub(crate) use table::ChildEntry;
 pub(crate) use table::ChosenSettings;
 pub use table::{Child, ComponentTable};

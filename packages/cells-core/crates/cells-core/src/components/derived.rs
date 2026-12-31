@@ -46,6 +46,9 @@ pub(crate) enum Up {
     /// its `styleNumber` names in the table of its scope, with the style
     /// attributes it writes over it.
     Style(crate::style::describe::StyleProp),
+    /// `doenetML`: the tag it is written as (PROPERTIES-2.3), which never
+    /// changes.
+    Written,
 }
 
 /// An attribute echoed where a reference reads it (ADR 0124, 0127): what
@@ -1891,6 +1894,16 @@ pub(crate) const DERIVED: &[Derived] = &[
         args: &[],
         echo: None,
         up: Some(Up::Disabled),
+    },
+    // The tag it is written as (PROPERTIES-2.3, #2982): a text the build
+    // reads from the source, picked by the operator a style's words are.
+    Derived {
+        of: EVERY_TYPE,
+        name: "doenetML",
+        spec: OpSpec::Sym(SymKind::StyleText { list: 0 }),
+        args: &[],
+        echo: None,
+        up: Some(Up::Written),
     },
     // A style's text props (ADR 0126, decision 2).
     style_row(EVERY_TYPE, "textColor", StyleProp::TextColor),

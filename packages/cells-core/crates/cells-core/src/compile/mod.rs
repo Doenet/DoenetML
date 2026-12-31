@@ -77,6 +77,7 @@ pub(crate) mod variants;
 pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub(crate) use read::names_responses;
+pub(crate) use read::written_doenetml;
 pub use stages::lint;
 pub(crate) use stages::lint::Names;
 pub(crate) use stages::plan::{constant_condition, constant_math};
@@ -1809,6 +1810,10 @@ impl Compiler {
             &work.to_plan,
         );
         boxes.enter(Stage::Plan);
+        let written_as = match dast.mentions_part("doenetML") {
+            true => work.clones.written_as(&settled.templates),
+            false => HashMap::default(),
+        };
         // A derived prop nothing in the document names is not planned
         // (ADR 0127).
         let mut given_settings = crate::components::derived::given_settings(dast);
@@ -1911,6 +1916,7 @@ impl Compiler {
                 .map(|((t, ..), (e, _))| (t, e))
                 .collect(),
             styles: Arc::default(),
+            written_as,
             live_needs,
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),

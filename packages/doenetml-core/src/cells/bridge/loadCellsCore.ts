@@ -12,6 +12,8 @@ import init, {
 import { encodeDast } from "@doenet/cells-core/cdast-encode";
 import type { DastRoot } from "@doenet/parser";
 import { CellsBridge } from "./bridge";
+import { dastNodes } from "./dastNodes";
+import type { StyleDescriber } from "./styleWords";
 
 export const CELLS_WASM_FILE_NAME = "cells_wasm_bg.wasm";
 
@@ -124,6 +126,13 @@ export type CellsLoadOptions = {
     /** The words of the document's language, by `@doenet/i18n` message
      * id (`CellsWords.core`); the core shows English without them. */
     words?: Record<string, string>;
+    /** What renders a style's descriptions in the document's language
+     * (`CellsWords.describe`); English without it. */
+    describe?: StyleDescriber;
+    /** The source the document was parsed from, which a component's
+     * `doenetML` is cut from (PROPERTIES-2.3); without it the core writes
+     * its tag back from the DAST. */
+    source?: string;
     /** The host's `showCorrectness` flag: false, no answer shows whether a
      * response is correct, and a reference to `showCorrectness` reads
      * false (true by default). */
@@ -164,6 +173,25 @@ function startCounters(
     return entries.length > 0 ? JSON.stringify(entries) : undefined;
 }
 
+/** What gives the core the source of an element by its node: the slice of
+ * `source` it was parsed from, or of the source another document gave it in
+ * (NAMES-1.6); undefined for one the author didn't write. */
+function sourceReader(dast: DastRoot, source: string) {
+    let nodes: any[] | undefined;
+    return {
+        written(node: number): string | undefined {
+            nodes ??= dastNodes(dast);
+            const n = nodes[node];
+            const start = n?.position?.start?.offset;
+            const end = n?.position?.end?.offset;
+            const text = n?.source_doc ? dast.sources?.[n.source_doc] : source;
+            return start === undefined || end === undefined
+                ? undefined
+                : text?.slice(start, end);
+        },
+    };
+}
+
 /** Load a document's normalized DAST into a new cells core, behind a bridge. */
 export async function loadCellsDocument(
     dast: DastRoot,
@@ -188,6 +216,8 @@ export function loadCellsDocumentNow(
         autoSubmit,
         prune,
         words,
+        describe,
+        source,
         sites,
         showCorrectness,
         showFeedback,
@@ -223,6 +253,8 @@ export function loadCellsDocumentNow(
         loadSeed,
         solutionDisplayMode,
         startCounters(initializeCounters),
+        describe,
+        source === undefined ? undefined : sourceReader(dast, source),
     );
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);

@@ -81,6 +81,10 @@ pub(crate) struct Plans {
     /// The style table of each scope (ADR 0084), which a style's text
     /// props read where a reference to one is built (ADR 0126).
     pub(crate) styles: Arc<crate::style::StyleTables>,
+    /// The node each clone of a container copy is written at, its
+    /// original's, for the `doenetML` a reference reads (PROPERTIES-2.3);
+    /// empty in a document that names none.
+    pub(crate) written_as: HashMap<(TemplateId, ElemId), crate::dast::NodeId>,
     /// The echoes elements write, by DAST node and echo row, as the hidden
     /// ports holding them; and each read row's default (ADR 0124, 0127):
     /// see [`crate::compile::ir::planned::Planned::echoes`].
