@@ -5296,16 +5296,10 @@ expect:
         - { level: info, marks: '<graph name="g" renderer="prefigure" grid="2 2" xMin="5" xMax="-5"/>' }
 expectedFailures:
     js:
-        ref: "#5649, #4079"
-        reason: "no grid, and no info"
+        ref: "#4079"
+        reason: "no info"
         fails:
-            - 'after the load: renders g: grid is "none", expected [2,2]'
             - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
-    cells:
-        ref: "#5649, #4079"
-        reason: "no grid, and a warning, not an info"
-        fails:
-            - 'after the load: renders g: grid is "none", expected [2,2]'
 ```
 
 ```yaml case
@@ -5314,18 +5308,6 @@ doenetML: <graph name="g" renderer="prefigure" grid="10^308 1" xMin="1.7e308" xM
 expect:
     renders:
         g: { kind: prefigure, grid: [null, 1] }
-expectedFailures:
-    js:
-        ref: "#5649"
-        reason: "no grid, and a warning that it is too fine"
-        fails:
-            - 'after the load: renders g: grid is "none", expected [null,1]'
-            - 'after the load: unexpected warning doenet-w0118 at "<graph name=\"g\" renderer=\"prefigure\" grid=\"10^308 1\" xMin=\"1.7e308\" xMax=\"1.75e308\"/>"'
-    cells:
-        ref: "#5649"
-        reason: "no grid"
-        fails:
-            - 'after the load: renders g: grid is "none", expected [null,1]'
 ```
 
 ```yaml case

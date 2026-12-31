@@ -282,6 +282,9 @@ export function clipLineLikeToBounds({
     // (dx, dy): direction vector from point1 to point2
     // the `b*`: the bbox bound
     const { x0, y0, dx, dy, bxMin, byMin, bxMax, byMax } = inputs;
+    // A graph whose bounds are reversed has the larger first.
+    const [left, right] = [Math.min(bxMin, bxMax), Math.max(bxMin, bxMax)];
+    const [bottom, top] = [Math.min(byMin, byMax), Math.max(byMin, byMax)];
 
     // clippedTMin/clippedTMax: parameter range narrowed to the visible bbox
     let clippedTMin = tMin;
@@ -307,10 +310,10 @@ export function clipLineLikeToBounds({
         return p0 >= minBound && p0 <= maxBound;
     };
 
-    if (!updateRange(x0, dx, bxMin, bxMax)) {
+    if (!updateRange(x0, dx, left, right)) {
         return null;
     }
-    if (!updateRange(y0, dy, byMin, byMax)) {
+    if (!updateRange(y0, dy, bottom, top)) {
         return null;
     }
 

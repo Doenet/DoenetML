@@ -93,14 +93,15 @@ function cleanNumber(value: number): number {
  * Reports whether an axis range is one a grid can be drawn on.
  *
  * Both ends are finite by the time they reach here, but the width between them
- * can still be zero, negative, or — for ends near the largest representable
- * double — infinite. The normalizing loops in
+ * can still be zero or — for ends near the largest representable double —
+ * infinite. One from a larger number to a smaller is an axis drawn reversed
+ * (`graph.crossed-bounds`), with the same lines. The normalizing loops in
  * {@link prefigureAutomaticGridSpacing} divide the width by ten until it drops
  * to ten and multiply it by ten until it passes one, so a width of zero or
  * infinity spins forever, here and in PreFigure itself.
  */
 function isDrawableRange(min: number, max: number): boolean {
-    return max > min && Number.isFinite(max - min);
+    return max !== min && Number.isFinite(max - min);
 }
 
 /**
@@ -153,12 +154,20 @@ function alignedGridTriple(
     max: number,
     spacing: number,
 ): GridTriple | null {
-    const first = cleanNumber(
-        spacing * Math.ceil(min / spacing - MULTIPLE_TOLERANCE),
-    );
-    const last = cleanNumber(
-        spacing * Math.floor(max / spacing + MULTIPLE_TOLERANCE),
-    );
+    const firstCount = Math.ceil(min / spacing - MULTIPLE_TOLERANCE);
+    const lastCount = Math.floor(max / spacing + MULTIPLE_TOLERANCE);
+    const first = cleanNumber(spacing * firstCount);
+    const last = cleanNumber(spacing * lastCount);
+
+    if (lastCount < firstCount) {
+        // No multiple of the spacing falls inside the range: `first` is above
+        // `max`, or past the largest double, and `last` below `min`.
+        // `spacings` has to carry a triple for both axes, so hand PreFigure
+        // one of those positions: it skips positions outside the bbox and
+        // draws nothing for this axis.
+        const outside = Number.isFinite(first) ? first : last;
+        return [outside, spacing, outside];
+    }
 
     // Either product overflows to an infinity once the spacing is many orders
     // of magnitude away from the range — dividing by a subnormal spacing, or
@@ -168,15 +177,6 @@ function alignedGridTriple(
     // spacing draws no grid either way, so it shares the caller's warning.
     if (!Number.isFinite(first) || !Number.isFinite(last)) {
         return null;
-    }
-
-    if (last < first) {
-        // No multiple of the spacing falls inside the range, which makes
-        // `first` — the smallest multiple at or above `min` — a position above
-        // `max`. `spacings` has to carry a triple for both axes, so hand
-        // PreFigure that one out-of-range position: it skips positions outside
-        // the bbox and draws nothing for this axis.
-        return [first, spacing, first];
     }
 
     // The endpoints are finite, but a subnormal spacing can still send the
@@ -233,10 +233,12 @@ export function gridElementFromGrid({
         return "";
     }
 
-    const [xMin, yMin, xMax, yMax] = graphBounds;
+    const [xFrom, yFrom, xTo, yTo] = graphBounds;
+    const [xMin, xMax] = [Math.min(xFrom, xTo), Math.max(xFrom, xTo)];
+    const [yMin, yMax] = [Math.min(yFrom, yTo), Math.max(yFrom, yTo)];
 
     if (!isDrawableRange(xMin, xMax) || !isDrawableRange(yMin, yMax)) {
-        // An empty, inverted, or overflowing axis range has no grid to draw,
+        // An empty or overflowing axis range has no grid to draw,
         // and PreFigure's automatic spacing loops forever on one, so a bare
         // `<grid />` must not reach it either. Nothing else about such a graph
         // renders, and `doenet-w0062` already covers non-finite bounds, so
