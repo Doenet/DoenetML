@@ -38,10 +38,7 @@ fn shown(p: &str) -> (String, String) {
     });
     let mut out = String::new();
     text(&root, p.unwrap(), &mut out);
-    (
-        out,
-        doc.rendered_text(doc.resolve_path("p").unwrap()),
-    )
+    (out, doc.rendered_text(doc.resolve_path("p").unwrap()))
 }
 
 #[test]
