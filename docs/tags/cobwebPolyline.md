@@ -195,11 +195,6 @@ expectedFailures:
         reason: "the document stops loading"
         fails:
             - "does not load: Error: Invalid array length"
-    cells:
-        ref: "#5534"
-        reason: "the number of vertices is not rounded"
-        fails:
-            - "after the load: renders a: vertices"
 ```
 
 ```yaml case
@@ -215,12 +210,6 @@ expect:
         - { level: error, marks: numPoints="-1" }
 expectedFailures:
     js:
-        ref: "#5534"
-        reason: "it has no vertices, and no error"
-        fails:
-            - "after the load: renders a: vertices"
-            - 'after the load: no error at "numPoints=\"-1\""'
-    cells:
         ref: "#5534"
         reason: "it has no vertices, and no error"
         fails:
@@ -246,13 +235,6 @@ expectedFailures:
         reason: "no error"
         fails:
             - 'after the load: no error at "numPoints=\"x\""'
-    cells:
-        ref: "#5534"
-        reason: "it has no vertices, a number of NaN, and no error"
-        fails:
-            - "after the load: renders a: vertices"
-            - "after the load: $a.numPoints is"
-            - 'after the load: no error at "numPoints=\"x\""'
 ```
 
 ```yaml case
@@ -273,12 +255,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numPoints=\"$n\""'
-    cells:
-        ref: "#5589"
-        reason: "a blank count gives 17 blank vertices more"
-        fails:
-            - "after the load: p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case

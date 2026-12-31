@@ -256,3 +256,31 @@ fn a_fixed_location_leaves_the_count_and_the_threshold_to_change() {
     assert!(!set(&mut doc, "b", "x1", 2.0).dropped.is_empty());
     assert_eq!(v(&doc, "b", "x1"), 1.0);
 }
+
+/// A `numPoints` a value gives is rounded, and one vertex while it is below
+/// 0 or no number, as with none written (`cobwebPolyline.vertices`, #5534,
+/// #5589); one a reference fixes below 0 is a warning at it.
+#[test]
+fn a_numpoints_a_value_gives_is_held_to_a_count() {
+    let mut doc = load_unpruned(
+        r#"<function name="f">x/2</function><number name="k">-2</number>
+           <mathInput name="n" prefill="2.6"/>
+           <graph><cobwebPolyline name="c" function="$f" numPoints="$n" initialPoint="(4,0)"/>
+           <cobwebPolyline name="d" function="$f" numPoints="$k"/></graph>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "c", "numPoints"), 3.0);
+    assert_eq!(v(&doc, "d", "numPoints"), 1.0);
+    for (typed, count) in [("-1", 1.0), ("0", 0.0), ("x", 1.0), ("", 1.0), ("2.4", 2.0)] {
+        type_into(&mut doc, "n", typed);
+        assert_eq!(v(&doc, "c", "numPoints"), count, "{typed:?}");
+    }
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-bad-attribute-value"
+                && d.attribute.as_deref() == Some("numPoints")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
