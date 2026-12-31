@@ -245,7 +245,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let own = [
         ctx.written_attr_nodes("radians").is_some(),
         ctx.written_attr_nodes("degrees").is_some(),
-        ctx.writes_content(),
+        !ctx.content_nodes().is_empty(),
     ];
     if own.contains(&true) {
         if !own[0] {
