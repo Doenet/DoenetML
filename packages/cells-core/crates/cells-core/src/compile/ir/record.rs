@@ -908,7 +908,14 @@ impl Reader<'_> {
             && planned_as.def().children.kind == ChildrenKind::Value
             && source != NodeId::NONE
             && self.dast.kind(source) == NodeKind::Element
-            && self.dast.str(source) == "option"
+            && (self.dast.str(source) == "option"
+                // A case of a conditional in a boolean, a boolean of its
+                // own reading the case (#5217).
+                || planned_as.tag() == "boolean"
+                    && matches!(
+                        self.dast.str(source),
+                        "case" | "else" | "conditionalContent"
+                    ))
         {
             let children = self.parse_children(
                 ar,

@@ -349,6 +349,15 @@ pub mod boolean_input {
                 &mut wiring,
             )?,
         };
+        // A conditional written in it is false while it shows nothing: a
+        // boolean is never blank (VALUES-1.3, CHOICES-1.8, #5217).
+        let value = match ctx.lone_element(&attrs.children.nodes).as_deref() {
+            Some("conditionalContent") => {
+                let port = wiring.hidden(value.source);
+                Wire::computed(crate::program::OpSpec::Truthy, vec![port])
+            }
+            _ => value,
+        };
         // A toggle button draws its label in the button: where it sits is
         // ignored, a warning (booleanInput.label-position, #4212).
         // Written here, or on what it extends or copies, which it is

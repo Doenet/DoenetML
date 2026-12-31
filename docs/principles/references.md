@@ -1353,13 +1353,6 @@ steps:
       value: false
       expect:
           showsOf: [{ name: p, shows: "[] ＿" }, { name: q, shows: "[]" }, { name: s, shows: "[] ＿" }, { name: u, shows: "[false] false" }]
-expectedFailures:
-    cells:
-        ref: "#5217"
-        reason: "the input doesn't follow the condition, and bare text in the conditional is refused"
-        fails:
-            - "after the load: u shows"
-            - "after step 2 (setBoolean): u shows"
 ```
 
 ```yaml case

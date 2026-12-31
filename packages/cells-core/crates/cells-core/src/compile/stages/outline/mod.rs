@@ -157,6 +157,10 @@ struct Outlining<'a> {
     /// node: a case of text there is a math of its own (CORE-REQUESTS
     /// row 14).
     math_choices: HashMap<NodeId, NodeId>,
+    /// The conditionals written directly in a `<boolean>` or a
+    /// `<booleanInput>`: a case of text and references there is a boolean
+    /// of its own, which a condition reads as the case shown (#5217).
+    boolean_choices: std::collections::HashSet<NodeId>,
     /// Whether the element whose children are being outlined, or the
     /// nearest one that does not stand as its children, keeps blank text
     /// (ADR 0096).
@@ -303,6 +307,7 @@ impl<'a> Outlining<'a> {
             ref_copies: HashSet::default(),
             parse_holders: blank_text::parse_holders(dast),
             math_choices: HashMap::default(),
+            boolean_choices: Default::default(),
             blank_receiver: true,
             scientific_answer: false,
             operator_read: None,
@@ -2238,6 +2243,12 @@ impl<'a> Outlining<'a> {
                         })
                     {
                         self.math_choices.insert(n, o_node);
+                    }
+                    if tag == "conditionalContent"
+                        && let Some(o_node) = self.choice_holder(t, owner)
+                        && matches!(d.str(o_node), "boolean" | "booleanInput")
+                    {
+                        self.boolean_choices.insert(n);
                     }
                     // A `<shuffle>` or a `<sort>` among a choice input's
                     // choices orders them: its choices are the input's

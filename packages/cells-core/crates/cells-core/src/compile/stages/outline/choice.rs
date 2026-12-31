@@ -591,6 +591,29 @@ impl Outlining<'_> {
                 templates.push(sub);
                 continue;
             }
+            // In a boolean, such a case is a boolean of its own, read as
+            // its content: a condition reads the case shown, and nothing
+            // while none is (CHOICES-1.8, #5217).
+            if text_only
+                && self.boolean_choices.contains(&el)
+                && nodes.iter().any(|&n| match d.kind(n) {
+                    NodeKind::Text => !d.str(n).trim().is_empty(),
+                    k => k == NodeKind::Macro,
+                })
+            {
+                let ty = ComponentType::from_tag("boolean").expect("a tag");
+                let x = self.add_synthetic(sub, ty, StrId::NONE);
+                let kids = self.add_children(sub, Some(x), ROOT_SCOPE, nodes, keep);
+                {
+                    let el_x = &mut self.outlined_mut(sub).elems[x.index()];
+                    el_x.children = kids;
+                    el_x.set_source(case.unwrap_or(el));
+                }
+                self.work.to_plan.push((sub, x));
+                self.outlined_mut(sub).children = vec![Child::Elem(x)];
+                templates.push(sub);
+                continue;
+            }
             if text_whole {
                 let ty = ComponentType::from_tag("text").expect("a tag");
                 let x = self.add_synthetic(sub, ty, StrId::NONE);
