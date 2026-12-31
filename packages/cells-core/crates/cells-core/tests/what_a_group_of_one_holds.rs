@@ -102,3 +102,28 @@ fn a_text_of_a_conditional_that_shows_nothing_is_empty() {
         ),
     ]);
 }
+
+/// Blank text beside the one component is none of the content (#5350).
+#[test]
+fn a_text_of_a_group_with_spaces_around_its_one_component_is_that_component() {
+    for (held, want) in [
+        (" <number>4</number> ", "4|a4"),
+        (" <group> <number>4</number> </group> ", "4|a4"),
+        (r#" <mathInput prefill="x"/> "#, "x|ax"),
+        (
+            " <select><option><number>6</number></option></select> ",
+            "6|a6",
+        ),
+        (
+            r#" <conditionalContent condition="true"><number>5</number></conditionalContent> "#,
+            "5|a5",
+        ),
+        (" <setup><text>q</text></setup> <text>w</text> ", "w|aw"),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><group name="g">{held}</group></setup><p name="p"><text>$g</text>|<text>a$g</text></p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), want, "{held}");
+    }
+}

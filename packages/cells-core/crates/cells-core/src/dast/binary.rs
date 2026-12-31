@@ -58,6 +58,7 @@ impl Dast {
             attr_c_start: r.u32s(n_attrs)?,
             attr_c_count: r.u32s(n_attrs)?,
             attr_read: ReadFlags::with_len(n_attrs),
+            attrs_of: Default::default(),
             children: NodeId::from_u32s(r.u32s(n_children)?),
             path: StrId::from_u32s(r.u32s(n_path)?),
             path_i_start: r.u32s(n_path)?,

@@ -168,20 +168,29 @@ fn a_container_made_of_a_cases_has_the_attributes_written_on_it() {
     assert_eq!(shown(&doc, "q"), "true");
 }
 
-/// With content of its own, which would show beside the one its case
-/// makes, a tag that draws something of its own is refused; a paragraph
-/// holds both.
+/// With content of its own, it is still the one component, holding that
+/// beside what its case's holds, so none is drawn in another (#5918).
 #[test]
-fn a_container_made_of_a_cases_with_content_of_its_own_is_refused() {
+fn a_container_made_of_a_cases_holds_content_of_its_own_too() {
     let made = |ty: &str, more: &str| {
         load(&format!(
             r#"<conditionalContent name="c"><else><{ty} name="x"/></else></conditionalContent><{ty} name="k" extend="$c.x">{more}</{ty}>"#
         ))
         .unwrap()
     };
-    for (ty, more) in [("graph", "<point/>"), ("section", "<p>m</p>")] {
+    for (ty, more, one, with) in [
+        ("graph", "<point/>", "graph{}", "graph{}graph{point{}}"),
+        (
+            "section",
+            "<p>m</p>",
+            "division{}",
+            "division{}division{p{}}",
+        ),
+    ] {
         let doc = made(ty, more);
-        assert_eq!(codes(&doc), ["cells-unsupported"], "{ty}");
+        assert_eq!(codes(&doc), [""; 0], "{ty}");
+        assert_eq!(outline_of(&made(ty, "")), one.repeat(2));
+        assert_eq!(outline_of(&doc), with);
     }
     assert_eq!(codes(&made("p", "more")), [""; 0]);
 }

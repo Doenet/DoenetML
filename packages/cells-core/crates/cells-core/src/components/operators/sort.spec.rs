@@ -273,12 +273,14 @@ spec! {
     }
 
     // The outer waits for what the inner orders. A write through both
-    // reaches a point along two paths, and is refused.
+    // reaches the point an entry is (LISTS-1.2, #5140).
     case "a sort of a sort of points and a pair" {
         doenet r#"<sort name="s"><point>(3,4)</point><point>(1,2)</point></sort>
                   <sort name="u">$s (0,0)</sort><text name="c">$u; $u[1]</text>"#;
-        diagnostics["cells-request-reaches-its-source-twice"]
+        diagnostics[]
         expect { "c.value" = "(0, 0), (1, 2), (3, 4); (0, 0)" }
+        request { "u[2].x" = 9 }
+        expect { "c.value" = "(0, 0), (3, 4), (9, 2); (0, 0)" }
     }
 
     case "a sort of points of three coordinates, one by an index" {
