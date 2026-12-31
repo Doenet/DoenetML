@@ -577,7 +577,19 @@ export const MAY_TYPESET_TAGS: readonly string[] = [
     "codeEditor",
 ];
 
-setMayTypesetTags(MAY_TYPESET_TAGS);
+/**
+ * The tags of `MAY_TYPESET_TAGS` that typeset only with an attribute
+ * written: a number or an integer is text unless `renderAsMath` is
+ * (`number.render-as-math`), so a document of plain numbers loads no
+ * MathJax up front. One that turns it on otherwise still typesets, once
+ * MathJax has loaded.
+ */
+export const TYPESET_ONLY_WITH: Readonly<Record<string, string>> = {
+    number: "renderAsMath",
+    integer: "renderAsMath",
+};
+
+setMayTypesetTags(MAY_TYPESET_TAGS, TYPESET_ONLY_WITH);
 
 /**
  * The elements a core sends for a value, which a graph would draw as a label

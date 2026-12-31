@@ -20,17 +20,55 @@ type Engine = Awaited<ReturnType<typeof loadMathJax>>;
 
 let mayTypesetPattern: RegExp | undefined;
 let mayTypesetTags = new Set<string>();
+let typesetOnlyWith = new Map<string, string>();
+
+const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** The tags of a source that may typeset, in any case: the renderer map's
- * (`MAY_TYPESET_TAGS`, which registers them). */
-export function setMayTypesetTags(tags: readonly string[]) {
+ * (`MAY_TYPESET_TAGS`, which registers them). A tag of `onlyWith` may
+ * typeset only with the attribute it names written on it, as a `<number>`
+ * typesets only with `renderAsMath` (`number.render-as-math`), so a source
+ * whose numbers are all text loads no MathJax up front for them. */
+export function setMayTypesetTags(
+    tags: readonly string[],
+    onlyWith: Readonly<Record<string, string>> = {},
+) {
     mayTypesetTags = new Set(tags.map((tag) => tag.toLowerCase()));
-    mayTypesetPattern = new RegExp(`<(?:${tags.join("|")})\\b`, "i");
+    typesetOnlyWith = new Map(
+        Object.entries(onlyWith).map(([tag, attribute]) => [
+            tag.toLowerCase(),
+            attribute.toLowerCase(),
+        ]),
+    );
+    const plain = tags.filter((tag) => !typesetOnlyWith.has(tag.toLowerCase()));
+    const gated = Object.entries(onlyWith).map(
+        ([tag, attribute]) =>
+            `<${escape(tag)}\\b[^>]*\\s${escape(attribute)}\\b`,
+    );
+    mayTypesetPattern = new RegExp(
+        [`<(?:${plain.map(escape).join("|")})\\b`, ...gated].join("|"),
+        "i",
+    );
 }
 
 /** Whether `source` names a tag that may typeset. */
 export function mayTypesetMath(source: string): boolean {
     return mayTypesetPattern?.test(source) ?? false;
+}
+
+/** Whether a DAST element may typeset: its tag is listed and, for one that
+ * typesets only with an attribute, has that attribute. */
+function elementMayTypeset(
+    name: string,
+    attributes: Record<string, unknown> | undefined,
+): boolean {
+    const tag = name.toLowerCase();
+    if (!mayTypesetTags.has(tag)) return false;
+    const needs = typesetOnlyWith.get(tag);
+    return (
+        needs === undefined ||
+        Object.keys(attributes ?? {}).some((a) => a.toLowerCase() === needs)
+    );
 }
 
 /** The engines of the contexts drawn, which an expanded DAST that may
@@ -39,20 +77,25 @@ const engines = new Set<{ start: () => unknown }>();
 /** Whether an expanded DAST asked for MathJax before a context was drawn. */
 let wanted = false;
 
+/** Whether `dast` holds an element that may typeset. */
+export function dastMayTypeset(dast: DastRoot): boolean {
+    const has = (nodes: DastRootContent[]): boolean =>
+        nodes.some(
+            (node) =>
+                node.type === "element" &&
+                (elementMayTypeset(node.name, node.attributes) ||
+                    has(node.children)),
+        );
+    return has(dast.children);
+}
+
 /**
  * Start loading MathJax if `dast` holds an element that may typeset: the
  * expanded DAST of a source, which holds what `copySource` and external
  * documents bring and the source itself doesn't name.
  */
 export function preloadMathJaxForDast(dast: DastRoot) {
-    const has = (nodes: DastRootContent[]): boolean =>
-        nodes.some(
-            (node) =>
-                node.type === "element" &&
-                (mayTypesetTags.has(node.name.toLowerCase()) ||
-                    has(node.children)),
-        );
-    if (!has(dast.children)) return;
+    if (!dastMayTypeset(dast)) return;
     wanted = true;
     for (const engine of engines) engine.start();
 }
