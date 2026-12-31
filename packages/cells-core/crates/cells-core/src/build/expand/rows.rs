@@ -817,7 +817,8 @@ impl<'c> Builder<'c> {
         }
     }
 
-    /// Make the rows of list `comp`, its children from now on: entry `k`
+    /// Make the rows of list `comp`, its children from now on, before what
+    /// it keeps beside them ([`ComponentType::keeps_beside_rows`]): entry `k`
     /// (0-based) is the component `elems` pairs with it, else a made row
     /// of the list's entry type whose entry ports alias the entry's slots. The rows
     /// `none` names (0-based) are points that may be none.
@@ -1010,6 +1011,14 @@ impl<'c> Builder<'c> {
             }
             kids.push(ChildEntry::comp(m));
         }
+        let start = self.components.child_start[comp.index()] as usize;
+        let held = self.components.child_count[comp.index()] as usize;
+        kids.extend(
+            (self.components.child_list[start..start + held].iter())
+                .filter_map(|k| k.as_comp())
+                .filter(|k| list_ty.keeps_beside_rows(self.components.component_type[k.index()]))
+                .map(ChildEntry::comp),
+        );
         self.set_children(comp, &kids);
     }
 

@@ -745,6 +745,9 @@ impl<'c> Stamp<'c> {
         // makes it (CORE-REQUESTS row 117).
         let as_math = self.component_type(c).row_as_math(row);
         let row = if as_math { Role::MathValue.ty() } else { row };
+        let list_ty = self.component_type(c);
+        let mut beside = self.children(c);
+        beside.retain(|&k| list_ty.keeps_beside_rows(self.component_type(k)));
         let n = self.n_public(c);
         let ports = row.entry_ports();
         let mut kids = Vec::with_capacity(shape.list_len(n));
@@ -910,6 +913,7 @@ impl<'c> Stamp<'c> {
             self.row_of.insert(Comp::Made(m), (c, k));
             kids.push(Comp::Made(m));
         }
+        kids.extend(beside);
         kids
     }
 }

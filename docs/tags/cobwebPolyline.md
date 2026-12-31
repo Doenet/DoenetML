@@ -80,12 +80,6 @@ expect:
     showsOf: [{ name: p, shows: w }]
     renders:
         a: { label: w }
-expectedFailures:
-    cells:
-        ref: "#5535"
-        reason: "its label is not sent"
-        fails:
-            - "after the load: renders a: label"
 ```
 
 ```yaml case
@@ -514,11 +508,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "initialPoint=\"$x0\""'
-    cells:
-        ref: "#5535"
-        reason: "the vertices computed from a blank are NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -629,13 +618,6 @@ steps:
     - { do: click, name: two, expect: { showsOf: [{ name: p, shows: "false" }] } }
     - { do: drag, name: a, part: 2, to: [0.5, 0.75], expect: { showsOf: [{ name: p, shows: "true" }, { name: q, shows: "(0.5,0), (0.5,0.75)" }] } }
     - { do: click, name: three, expect: { showsOf: [{ name: p, shows: "true, false" }, { name: q, shows: "(0.5,0), (0.5,0.75), (a,b)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5535"
-        reason: "a vertex left at defaultPoint is NaN"
-        fails:
-            - "after the load: q shows"
-            - "after step 3 (click): q shows"
 ```
 
 ```yaml case

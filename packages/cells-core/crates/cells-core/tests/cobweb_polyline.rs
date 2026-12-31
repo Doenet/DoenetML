@@ -256,3 +256,87 @@ fn a_fixed_location_leaves_the_count_and_the_threshold_to_change() {
     assert!(!set(&mut doc, "b", "x1", 2.0).dropped.is_empty());
     assert_eq!(v(&doc, "b", "x1"), 1.0);
 }
+
+/// A vertex computed from a blank is a blank, locked or placed (VALUES-2.3),
+/// and one left at a `defaultPoint` that is no number is that point, shown
+/// again by a live count too (#5535).
+#[test]
+fn a_blank_and_a_symbol_are_kept() {
+    let mut doc = load(
+        r#"<setup><function name="f">x/2</function></setup><mathInput name="x0"/><mathInput name="n" prefill="2"/>
+        <graph>
+          <cobwebPolyline name="a" function="$f" initialPoint="$x0" numPoints="3" lockToSolution/>
+          <cobwebPolyline name="b" function="$f" defaultPoint="(a,b)" numPoints="2"/>
+          <cobwebPolyline name="c" function="$f" defaultPoint="(a,b)" numPoints="$n"/>
+        </graph>
+        <p name="p">$a.vertices[2].x, $a.vertices[2].y, $a.vertices[3].x</p>
+        <p name="q">$b.vertices $b.vertices[2].x $b.correctVertices</p>
+        <p name="r">$c.vertices</p>"#,
+    )
+    .unwrap();
+    let text =
+        |doc: &cells_core::Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(text(&doc, "p"), "＿, ＿, ＿");
+    assert_eq!(text(&doc, "q"), "(0, 0), (a, b) a false");
+    assert_eq!(text(&doc, "r"), "(0, 0), (a, b)");
+    for (n, shown) in [(1.0, "(0, 0)"), (3.0, "(0, 0), (a, b), (a, b)")] {
+        assert!(set(&mut doc, "n", "value", n).dropped.is_empty());
+        assert_eq!(text(&doc, "r"), shown);
+    }
+}
+
+/// A vertex left at a `defaultPoint` that is no number is placed by a drag,
+/// under a live count or a lock turned off too, where a point at a symbol
+/// stays (INTERACTION-1.4, #5535).
+#[test]
+fn a_drag_places_a_vertex_left_at_a_symbol() {
+    let mut doc = load(
+        r#"<setup><function name="f">x/2</function></setup><mathInput name="n" prefill="2"/><booleanInput name="L"/>
+        <graph>
+          <cobwebPolyline name="b" function="$f" initialPoint="(4,0)" defaultPoint="(a,b)" numPoints="2"/>
+          <cobwebPolyline name="c" function="$f" initialPoint="(4,0)" defaultPoint="(a,1)" numPoints="$n"/>
+          <cobwebPolyline name="d" function="$f" initialPoint="(4,0)" defaultPoint="(a,b)" numPoints="$n" lockToSolution="$L"/>
+          <point name="P">(a,b)</point>
+        </graph>
+        <p name="p">$b.vertices $c.vertices $d.vertices $P</p>"#,
+    )
+    .unwrap();
+    for (name, x, y) in [
+        ("b", "x2", "y2"),
+        ("c", "x2", "y2"),
+        ("d", "x2", "y2"),
+        ("P", "x", "y"),
+    ] {
+        let cells = [x, y].map(|c| doc.cell(name, c).unwrap());
+        let out = doc.request_points(&[cells_core::PointRequest {
+            cells,
+            values: [4.0, 2.1],
+        }]);
+        assert_eq!(out.dropped.is_empty(), name != "P", "{name}");
+    }
+    assert_eq!(
+        text(&doc, "p"),
+        "(4, 0), (4, 2) (4, 0), (4, 2) (4, 0), (4, 2) (a, b)"
+    );
+}
+
+/// Its `<label>` is drawn, with the math in it, on an extend and a copy too
+/// (INHERITANCE-1.9, #5535): the rows of its vertices stood in its place.
+#[test]
+fn its_label_is_sent() {
+    let src = r#"<setup><function name="f">x^2</function></setup><mathInput name="n" prefill="2"/>
+        <graph><cobwebPolyline name="a" function="$f" numPoints="$n"><label>w <m>$n</m></label></cobwebPolyline></graph>
+        <graph><cobwebPolyline name="b" extend="$a"/><cobwebPolyline name="c" copy="$a"/></graph>
+        <p name="p">$a.vertices | $a.vertices[2]</p>"#;
+    for doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+        let mut view = cells_core::view::View::new(&doc, Default::default(), Default::default());
+        let sent = serde_json::to_value(view.tree(&doc)).unwrap();
+        let labels: Vec<_> = (sent["elements"].as_object().unwrap().values())
+            .filter_map(|e| e["properties"].get("labelForGraph"))
+            .collect();
+        assert_eq!(labels, [r"w \(2\)"; 3]);
+        // The label is no vertex.
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "(0, 0), (0, 0) | (0, 0)");
+    }
+}

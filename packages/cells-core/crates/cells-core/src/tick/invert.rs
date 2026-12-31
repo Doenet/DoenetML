@@ -504,6 +504,40 @@ impl RequestEngine<'_> {
         }
     }
 
+    /// Whether `cell` is a coordinate of a vertex a drag places, which an
+    /// attraction draws where it belongs: until it is placed it is where its
+    /// author starts it, a symbol too (`defaultPoint="(a,b)"`), and a drag
+    /// gives it its place (#5535).
+    fn is_placed(&self, mut cell: CellIdx) -> bool {
+        loop {
+            let op = (self.program.producer_of(cell))
+                .and_then(|p| self.program.instrs.get(p.index()))
+                .map(|ins| ins.op);
+            let Some(Op::Vec(n_in, _, v, start)) = op else {
+                return false;
+            };
+            let Some(vec) = self.program.vecs.get(v.index()) else {
+                return false;
+            };
+            match vec {
+                VecOp::Attract => return true,
+                // One a live count shows, or a lock leaves where it is.
+                VecOp::Choose { .. } => {
+                    let inputs = self.program.operands_at(start, n_in as usize);
+                    let picked = (inputs.first())
+                        .and_then(|c| self.cells.get(c.index()))
+                        .and_then(|&choice| vec.picked(choice))
+                        .and_then(|k| inputs.get(k));
+                    let Some(&c) = picked else {
+                        return false;
+                    };
+                    cell = c;
+                }
+                _ => return false,
+            }
+        }
+    }
+
     /// Queue a point group after the equal-shift rule. A group of several
     /// points whose inversion writes one essential cell two different
     /// values (the vertices `$P` and `3$P` of a shape dragged whole, which
@@ -528,6 +562,7 @@ impl RequestEngine<'_> {
                 (self.cells.get(c.index()))
                     .is_some_and(|&x| crate::program::symbolic_handle(x).is_some())
             })
+            && !p.cells.iter().all(|&c| self.is_placed(c))
         {
             // A coordinate that is a math whose value is a list (a
             // `<convertSetToList>`, `((1, 2), 3)`) is no number a drag
