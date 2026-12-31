@@ -265,27 +265,78 @@ impl Outlining<'_> {
 
     /// Name, in each case or option of the choices from `from` on, the title,
     /// caption or short description it gives what holds the choice, where
-    /// each gives one: `$s.title` reads that of the one shown through it
-    /// (REFERENCES-1.7, PLACEMENT-1.1).
+    /// some give one: `$s.title` reads that of the one shown through it
+    /// (REFERENCES-1.7, PLACEMENT-1.1), and in one that gives none what the
+    /// holder's is without one (`Section 1`).
     pub(super) fn name_case_descriptions(&mut self, from: usize) {
         for c in from..self.settled.choices.len() {
+            let at = self.settled.choices[c].at;
             let branches = self.settled.choices[c].branches.clone();
             for &ty in crate::components::DESCRIBED_THROUGH {
                 let rd = self.rd();
-                let found: Option<Vec<ElemId>> = (branches.iter())
+                let found: Option<Vec<Option<ElemId>>> = (branches.iter())
                     .map(|&b| match rd.description(b, &rd.outlined(b).children, ty) {
-                        Description::Written(x) => Some(x),
+                        Description::Written(x) => Some(Some(x)),
+                        Description::Nothing => Some(None),
                         _ => None,
                     })
                     .collect();
-                let Some(found) = found else { continue };
+                let Some(found) = found.filter(|f| f.iter().any(Option::is_some)) else {
+                    continue;
+                };
+                let mut holder = None;
+                if found.contains(&None) {
+                    holder = rd.described_alone_by(at, ty);
+                    if holder.is_none() || !self.dast.mentions_part(ty.tag()) {
+                        continue;
+                    }
+                }
                 let id = self.made_name(description_name(ty));
                 for (&b, x) in branches.iter().zip(found) {
+                    let x = match (x, holder) {
+                        (Some(x), _) => x,
+                        (None, Some(holder)) => self.make_undescribed(b, holder, ty),
+                        (None, None) => continue,
+                    };
                     let by_scope = &mut self.settled.names.by_scope;
                     by_scope.insert((b, ROOT_SCOPE, id), x);
                 }
             }
         }
+    }
+
+    /// Make in branch `b`, shown nowhere, a `ty` (a title) that holds what
+    /// `holder`'s is where nothing written gives it one: its own prop of
+    /// that name, or nothing where it has none.
+    fn make_undescribed(
+        &mut self,
+        b: TemplateId,
+        (t, e): (TemplateId, ElemId),
+        ty: ComponentType,
+    ) -> ElemId {
+        let of = self.outlined(t).elems[e.index()].component_type;
+        let hops = self.rd().hops_to(b, t);
+        let made = self.add_synthetic(b, ty, StrId::NONE);
+        if let (Some(sel), Some(hops)) = (of.resolve_prop(ty.tag()), hops) {
+            let p = self.ar.push_ref(RefPlan {
+                then: None,
+                hops,
+                steps: vec![Step::Elem(e)],
+                prop: Some(RefProp::of(of, sel)),
+                entries: Vec::new(),
+                display: RefDisplay::Written,
+                node: NodeId::NONE,
+            });
+            let x = self
+                .push_elem(b, NodeId::NONE, Role::TextValue.ty(), StrId::NONE, made)
+                .expect("it has no name");
+            self.outlined_mut(b).elems[x.index()].extend = Some(p);
+            self.settled.branch_prop_elems.insert((b, x));
+            self.outlined_mut(b).elems[made.index()].children = vec![Child::Elem(x)];
+            self.work.to_plan.push((b, x));
+        }
+        self.work.to_plan.push((b, made));
+        made
     }
 
     /// Make, for the choices from `from` on whose text what holds them reads

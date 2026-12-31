@@ -4,7 +4,7 @@
 
 mod common;
 
-use cells_core::testing::test_utils::load;
+use cells_core::testing::test_utils::{load, load_with_seed};
 use common::{set, text};
 
 #[test]
@@ -55,15 +55,56 @@ fn a_title_in_each_case_follows_the_one_shown() {
     assert_eq!(text(&doc, "p"), "A");
 }
 
+/// In an option or a case that writes none, it is what the component's is
+/// with none: its default, or blank for a caption (REFERENCES-1.7).
 #[test]
-fn a_title_only_some_options_write_is_refused() {
-    let doc = load(
-        r#"<section name="u"><select><option><title>A</title></option><option><p>a</p></option></select></section><p>$u.title</p>"#,
+fn a_title_only_some_write_is_the_default_in_the_others() {
+    for (doc, wants) in [
+        (
+            r#"<section name="u"><select><option><title>A</title></option><option><p>a</p></option></select></section><p name="p">$u.title</p>"#,
+            ["A", "Section 1"],
+        ),
+        (
+            r#"<figure name="u"><select><option><caption>A</caption></option><option><p>a</p></option></select></figure><p name="p">$u.caption</p>"#,
+            ["A", ""],
+        ),
+        // A copy's default is its own.
+        (
+            r#"<section name="u"><group><select><option><title>A</title></option><option><p>a</p></option></select></group></section><section name="v" extend="$u"/><p name="p">$u.title $v.title</p>"#,
+            ["A A", "Section 1 Section 2"],
+        ),
+    ] {
+        let mut seen = [false; 2];
+        for seed in 1..=20 {
+            let doc = load_with_seed(doc, seed).unwrap();
+            let shown = text(&doc, "p");
+            let k = wants.iter().position(|w| *w == shown);
+            seen[k.unwrap_or_else(|| panic!("{shown}"))] = true;
+        }
+        assert_eq!(seen, [true; 2], "{wants:?}");
+    }
+    let mut doc = load(
+        r#"<booleanInput name="b"/><problem name="u"><conditionalContent><case condition="$b"><title>A</title></case><else><p>a</p></else></conditionalContent></problem><p name="p">$u.title</p>"#,
     )
     .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unsupported")
-    );
+    assert_eq!(text(&doc, "p"), "Problem 1");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "A");
+}
+
+/// Refused where one written before the choice would show instead, and where
+/// a conditional may show no case.
+#[test]
+fn a_title_that_may_be_another_s_is_refused() {
+    for doc in [
+        r#"<section name="u"><title>P</title><select><option><title>A</title></option><option><p>a</p></option></select></section><p>$u.title</p>"#,
+        r#"<booleanInput name="b"/><section name="u"><conditionalContent condition="$b"><title>A</title></conditionalContent></section><p>$u.title</p>"#,
+    ] {
+        let doc = load(doc).unwrap();
+        assert!(
+            (doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"),
+            "{doc:?}",
+            doc = doc.diagnostics()
+        );
+    }
 }
