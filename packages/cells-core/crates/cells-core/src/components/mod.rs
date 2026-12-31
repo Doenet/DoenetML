@@ -2157,6 +2157,12 @@ impl ComponentType {
         self.def().flags.worked
     }
 
+    /// Whether a copy with state of its owner starts it as the source's is
+    /// (`flags: [seeded_with_owner]`).
+    pub(crate) fn seeded_with_owner(self) -> bool {
+        self.def().flags.seeded_with_owner
+    }
+
     /// Whether text in it is a list of what it works on, split as a
     /// `<list>`'s is (LISTS-1.6): an operator's operands, and a curve's
     /// control vectors.

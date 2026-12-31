@@ -330,9 +330,9 @@ fn grid(rows: Port, cols: Port) -> Aggregate {
 /// Its size, what its boxes start as, and its matrix, the grid of the
 /// boxes' expressions.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    // One reference as its child is its `bindValueTo` (#4937); any other
-    // child, a `<math>` among them, would bind it in the current core, and
-    // is refused rather than left out.
+    // One reference, or one `<math>`, as its child is its `bindValueTo`
+    // (`Dast::write_matrix_input_children`, #4937); anything else written
+    // in it is refused rather than left out.
     if ctx.writes_other_than(&["label", "shortDescription", "description"]) {
         return Err(Error::Unsupported(
             "a <matrixInput> holding other than one reference: write the reference, or bindValueTo"

@@ -1315,6 +1315,52 @@ impl<'a> Planning<'a> {
         Some(Source::op(OpSpec::Sym(SymKind::Coordinate), vec![arg, arg]))
     }
 
+    /// The boxes of `e`, a `copyWithState` of the fraction input `referent`
+    /// (what its owner is worked by, `ComponentType::seeded_with_owner`),
+    /// each start as its source's box is when the copy is made (COPIES-1.2,
+    /// #4905), a box whose prefill the copy writes (`own_attrs`) aside. Each
+    /// is an element of its own, planned with `e` as its source's was with
+    /// it, so port for port the same.
+    fn seed_boxes(&mut self, t: TemplateId, e: ElemId, referent: Referent, own_attrs: &[String]) {
+        let (rt, re) = match referent {
+            Referent::Here(r) => (t, r),
+            Referent::Path(_, rt, re) => (rt, re),
+        };
+        let boxes = |rd: &super::Rows<'_>, t, e| -> Vec<ElemId> {
+            let mut held = rd.elem_children(t, e);
+            held.retain(|&x| rd.own_row(t, x).component_type.seeded_with_owner());
+            held
+        };
+        let of = boxes(&self.rd, rt, re);
+        let written = ["prefillNumerator", "prefillDenominator"]
+            .map(|a| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a)));
+        for (k, (x, rx)) in boxes(&self.rd, t, e).into_iter().zip(of).enumerate() {
+            if written[k] {
+                continue;
+            }
+            let at = match referent {
+                Referent::Here(_) => None,
+                Referent::Path(p, ..) => {
+                    let mut plan = self.ar.refs[p.index()].clone();
+                    plan.entries.clear();
+                    plan.prop = None;
+                    plan.steps.push(Step::Elem(rx));
+                    Some(self.ar.push_ref(plan))
+                }
+            };
+            let props = &mut self.tables[t.index()].plans[x.index()].props;
+            for (i, source) in props.iter_mut().enumerate() {
+                if super::attrs::is_seeded_leaf(source) {
+                    let arg = match at {
+                        None => Arg::Elem(rx, Port::table(i)),
+                        Some(q) => Arg::Ref(q, Sel::Port(i as u16)),
+                    };
+                    *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
+                }
+            }
+        }
+    }
+
     /// Each port of planned element `e` that reads reference `p`, a seed of
     /// what it reads: a copy holds what it is made with (COPIES-1.5). Not
     /// how it is held or shown, which follows as written (LISTS-1.4).
@@ -2960,6 +3006,9 @@ impl<'a> Planning<'a> {
         }
         self.store_wiring(t, e, wiring);
         self.hold_what_reads(t, e, &inherited.held);
+        if seed && let Some(r) = referent.filter(|_| !has_children) {
+            self.seed_boxes(t, e, r, &own_attrs);
+        }
         if let Some(p) = holds {
             self.seed_what_reads(t, e, p);
             self.held_dims.push(((t, e), p));
