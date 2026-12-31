@@ -50,7 +50,7 @@ Spec cases and spec prose (`docs/principles/*.md` Status text included); math pa
 - Rebuild before trusting a failure: `@doenet/i18n` (a stale `dist` fails the i18n tests), the parser, and the wasm. See AGENTS.md on what is read from `dist/`.
 - Compare a failure with the tip without your change before calling it yours or someone else's. If it is new on the tip, find the commit if that is quick, and tell the orchestrator.
 - **Disk:** run cargo tests with `CARGO_PROFILE_DEV_DEBUG=0`. A full test build otherwise takes about 50 GB. A full disk silently voids test runs, so check `df` if results look odd. `cargo clean` is blocked by a hook; deleting files in your own checkout's `packages/cells-core/target/debug/deps` or `incremental` is fine.
-- **Setup:** the container starts with no `node_modules`, no wasm target and no `wasm-pack`. AGENTS.md and `packages/cells-core/README.md` say what to build.
+- **Setup:** the container starts with no `node_modules`, no wasm target and no `wasm-pack`. AGENTS.md and `packages/cells-core/README.md` say what to build. The wasm build's download of binaryen from GitHub releases is blocked here: install the npm package `binaryen` outside the repo and put its `wasm-opt` on the PATH.
 
 ## Working with the orchestrator
 
