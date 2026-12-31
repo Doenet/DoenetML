@@ -8,10 +8,8 @@
  * an equal or later patch of that release restores it. The cells worker
  * refuses a state written by another core, by another minor release of the
  * cells core, or by a later patch (no rollback). A JavaScript-core
- * state names no release, so `DoenetViewer` refuses it only when its format
- * (`data_format_version`) is not its own; it cannot tell another release's
- * state in the same format, which is why the host has to keep each attempt
- * on its release. The cells core starts only new attempts.
+ * state names no release, and one 0.7 reported to its host names no format
+ * either. The cells core starts only new attempts.
  *
  * Only the cells core reads it (its document and its state report), so it
  * lives with the core API rather than in `@doenet/utils`.
@@ -30,7 +28,8 @@ export type SavedStateOrigin = {
      */
     release: string | null;
     /** The state's `data_format_version`: the JavaScript core's format
-     * (`data_format_version` of `@doenet/utils`), or `cells-<v>`. */
+     * (`data_format_version` of `@doenet/utils`), or `cells-<v>`; `null`
+     * when the state names none, as those 0.7 reported to a host don't. */
     dataFormatVersion: string | null;
 };
 
@@ -43,8 +42,9 @@ function isRecord(x: unknown): x is Record<string, unknown> {
  * (its `state`), or `null` when it is no saved state of either core.
  *
  * A cells-core state names itself (`coreKind: "cells"`, its `release` and
- * its `state`); a JavaScript-core state has no `coreKind` and carries its
- * `data_format_version` and `coreState`.
+ * its `state`); a JavaScript-core state has no `coreKind` and carries a
+ * `coreState`. Its `data_format_version` is not asked for: 0.7 wrote it only
+ * into the state it kept in the browser, not into the one it reported.
  */
 export function savedStateOrigin(state: unknown): SavedStateOrigin | null {
     if (!isRecord(state)) return null;
@@ -62,7 +62,7 @@ export function savedStateOrigin(state: unknown): SavedStateOrigin | null {
         };
     }
     if (state.coreKind !== undefined) return null;
-    if (format === null || typeof state.coreState !== "string") return null;
+    if (typeof state.coreState !== "string") return null;
     return { coreKind: "javascript", release: null, dataFormatVersion: format };
 }
 
@@ -149,6 +149,18 @@ export function restoresRelease(saved: string, core: string): boolean {
     if (!a || !b) return saved === core;
     if (a[0] !== b[0] || a[1] !== b[1]) return false;
     return a[2] < b[2] || (a[2] === b[2] && prereleaseOrder(a[3], b[3]) <= 0);
+}
+
+/** Whether release `saved` is an earlier version than release `core`, a
+ * build apart or none; false when either names no version. */
+export function isEarlierRelease(saved: string, core: string): boolean {
+    const a = releaseVersion(saved);
+    const b = releaseVersion(core);
+    if (!a || !b) return false;
+    for (const i of [0, 1, 2] as const) {
+        if (a[i] !== b[i]) return a[i] < b[i];
+    }
+    return prereleaseOrder(a[3], b[3]) < 0;
 }
 
 /**

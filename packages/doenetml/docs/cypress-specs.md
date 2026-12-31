@@ -875,7 +875,7 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 | case | verdict | evidence |
 |---|---|---|
 | fires once when the core cannot be started, and not on the way there | covered | `P/boot.test.ts:99` (called once with `{activityId, docId}`); "not on the way" is `P/boot.test.ts:127` (retry succeeds, never called). Also `P/host.test.ts:565`. |
-| fires when host-persisted state arrives malformed over SPLICE | JS-only | The old viewer parses the JS core's `coreInfo` JSON before booting. In the prototype, state whose `cid` matches goes to the worker, and an unrestorable one starts fresh with no failure and no notice. This is asserted in `P/splice-get-state.test.tsx:430` ("doesn't for a state that is restored, nor for none", including `"unrestorable"`). |
+| fires when host-persisted state arrives malformed over SPLICE | JS-only | The old viewer parses the JS core's `coreInfo` JSON before booting. In the prototype, state whose `cid` matches goes to the worker, and one it can't restore starts the document fresh, with no failure, but with a notice and the saves held. This is asserted in `P/splice-get-state.test.tsx` ("of saved work the core can't restore"). |
 | stays silent for a healthy boot | covered | `P/host.test.ts:565` (third load succeeds: the count stays at 2 and `initializedCallback` is called once). |
 | reports again when a later attempt fails, so a rebuild is not silent | covered | `P/host.test.ts:565` (a second failing load is a second report). |
 | boots normally when a rebuild follows a failed attempt | covered | `P/host.test.ts:531` "tells the host the error is over when the document reloads" and `:565` load 3. |

@@ -195,7 +195,12 @@ export function holdStateSaves(
     instance: DoenetInstance,
     reason: StateSaveHoldReason = "host",
 ) {
-    if (instance.stateSaveHold) return;
+    const hold = instance.stateSaveHold;
+    if (hold) {
+        // One that lasts takes over from the load's own.
+        if (hold.reason === "loading") hold.reason = reason;
+        return;
+    }
     instance.stateSaveHold = { held: instance.pendingStateReport, reason };
     instance.pendingStateReport = undefined;
 }
@@ -212,6 +217,17 @@ export function releaseStateSaveHold(
     if (reason === undefined || instance.stateSaveHold?.reason === reason) {
         instance.stateSaveHold = undefined;
     }
+}
+
+/**
+ * End the hold a load had up until its saved state was restored, and hand
+ * the host what it kept back. A hold raised for another reason stays.
+ */
+export function endLoadingHold(instance: DoenetInstance) {
+    const hold = instance.stateSaveHold;
+    if (hold?.reason !== "loading") return;
+    instance.stateSaveHold = undefined;
+    if (hold.held) receiveStateReport(instance, hold.held);
 }
 
 /**

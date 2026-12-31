@@ -8,7 +8,7 @@
  * reverse.
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import { snapshotMismatch } from "./savedState";
+import { isEarlierRelease, snapshotMismatch } from "./savedState";
 
 /** One report of a document's state. */
 export type CellsStateReport = {
@@ -95,7 +95,10 @@ export function stateReport(
 export type StateRefusal =
     /** Another core wrote it (the JavaScript core's has no `coreKind`). */
     | "otherCore"
-    /** Another minor release of the cells core wrote it (ADR 0148). */
+    /** An earlier minor release of the cells core wrote it (ADR 0148). */
+    | "earlierRelease"
+    /** A later release of the cells core wrote it, or one that names no
+     * version. */
     | "otherRelease"
     /** It is not a state report at all. */
     | "malformed"
@@ -106,8 +109,7 @@ export type StateRefusal =
 /**
  * The state to restore from a host's `initialState`, or why it is refused.
  * A refused state is never applied: the document loads fresh, and the
- * worker's `stateRestore()` says why, for a viewer to tell the reader (the
- * prototype tells nothing yet).
+ * worker's `stateRestore()` says why, for the viewer to tell the reader.
  */
 export function readInitialState(
     initialState: unknown,
@@ -128,6 +130,13 @@ export function readInitialState(
         case "otherCore":
             return { refused: "otherCore" };
         default:
-            return { refused: "otherRelease" };
+            return {
+                refused: isEarlierRelease(
+                    (initialState as CellsStateReport).release,
+                    Core.release_id(),
+                )
+                    ? "earlierRelease"
+                    : "otherRelease",
+            };
     }
 }

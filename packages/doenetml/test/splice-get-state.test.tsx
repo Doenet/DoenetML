@@ -418,8 +418,8 @@ describe("a failed restore", () => {
         expect(reports(posted)).toHaveLength(1);
     });
 
-    describe("of saved work in a format the core can't read (#1944)", () => {
-        const OLDER = { data_format_version: "0.7.0", coreState: "{}" };
+    describe("of saved work the core can't restore (#1944)", () => {
+        const OLDER = { coreState: "{}" };
 
         it("tells of it, and holds the reports until the reader replaces it", async () => {
             const { worker, posted, container } = await mount(
@@ -449,7 +449,7 @@ describe("a failed restore", () => {
                     flags: { allowLoadState: true, allowSaveState: false },
                     initialState: OLDER,
                 },
-                (w) => w.stateRestore.mockResolvedValue("otherRelease"),
+                (w) => w.stateRestore.mockResolvedValue("earlierRelease"),
             );
             await vi.waitFor(() =>
                 expect(container.textContent).toContain(
@@ -459,8 +459,62 @@ describe("a failed restore", () => {
             expect(container.textContent).not.toContain(HELD);
         });
 
+        it("doesn't say an earlier version saved work it can't tell of", async () => {
+            for (const restore of ["otherRelease", "malformed"]) {
+                const { worker, posted, container } = await mount(
+                    { flags: { allowLoadState: true }, initialState: saved },
+                    (w) => w.stateRestore.mockResolvedValue(restore),
+                );
+                await vi.waitFor(() =>
+                    expect(container.textContent, restore).toContain(
+                        "This activity has started fresh.",
+                    ),
+                );
+                expect(container.textContent).not.toContain("earlier version");
+                expect(container.textContent).toContain(HELD);
+                reporters(worker).report({ score: 0, state: {} });
+                expect(reports(posted), restore).toHaveLength(0);
+                for (const c of cleanups.splice(0)) await c();
+            }
+        });
+
+        it("holds the first report of a document whose state the core refuses as it loads", async () => {
+            const { posted, container, store } = await mount(
+                { flags: { allowLoadState: true }, initialState: saved },
+                (w) => {
+                    // Accepted until the document loads; the fresh one's
+                    // report comes right behind the load's answer.
+                    w.stateRestore.mockResolvedValue("restored");
+                    const load = w.returnDast.getMockImplementation()!;
+                    w.returnDast.mockImplementation(async () => {
+                        w.stateRestore.mockResolvedValue("unrestorable");
+                        const root = await load();
+                        queueMicrotask(() =>
+                            reporters(w).report({
+                                score: 0,
+                                state: { coreState: "fresh work" },
+                            }),
+                        );
+                        return root;
+                    });
+                },
+            );
+            await vi.waitFor(() =>
+                expect(container.textContent).toContain(
+                    "This activity has started fresh.",
+                ),
+            );
+            expect(container.textContent).toContain(HELD);
+            expect(store.instance.stateSaveHold?.held).toBeDefined();
+            expect(reports(posted)).toHaveLength(0);
+            await act(async () => replaceButton(container)!.click());
+            expect(reports(posted).map((m) => m.state.coreState)).toEqual([
+                "fresh work",
+            ]);
+        });
+
         it("doesn't for a state that is restored, nor for none", async () => {
-            for (const restore of ["restored", "none", "unrestorable"]) {
+            for (const restore of ["restored", "none"]) {
                 const { worker, posted, container } = await mount(
                     { flags: { allowLoadState: true }, initialState: saved },
                     (w) => w.stateRestore.mockResolvedValue(restore),

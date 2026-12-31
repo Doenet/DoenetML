@@ -131,6 +131,17 @@ function viewerReply(result: Update): ViewerReply {
 /** What became of the state a load was to restore (`stateRestore`). */
 type RestoreOutcome = "none" | "restored" | StateRefusal;
 
+/** Whether a host's `initialState` says that nothing is saved: none, or an
+ * empty object, which a host with an empty record may send. */
+function isNoSavedState(initialState: unknown): boolean {
+    return (
+        initialState == null ||
+        (typeof initialState === "object" &&
+            !Array.isArray(initialState) &&
+            Object.keys(initialState).length === 0)
+    );
+}
+
 /** Whether a renderer action is a move of a drag that hasn't ended: its
  * `args.drag` names the drag, without `end` (ADR 0120 A20). */
 export function isMidDrag(action: { args?: Record<string, any> }): boolean {
@@ -248,7 +259,10 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 restore: RestoreOutcome;
                 variantIndex?: number;
             };
-            if (initialState == null || flags.allowLoadState === false) {
+            if (
+                isNoSavedState(initialState) ||
+                flags.allowLoadState === false
+            ) {
                 host = { restore: "none" };
             } else {
                 const read = readInitialState(initialState);
@@ -333,7 +347,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * none, else `"restored"` or why the host's `initialState` was refused
      * (another core's, another minor release's, not a report, or one the core
      * could not follow into the document as it now is), for the viewer to
-     * tell the reader their saved work could not be loaded. A local state
+     * tell the reader their saved work could not be loaded. Before the load
+     * (`returnDast`) `"restored"` means only that the state was accepted:
+     * the core may refuse it then (`"unrestorable"`). A local state
      * that cannot be restored is ignored, as the JavaScript viewer ignores
      * its own: the load then restores the host's state, as if there were
      * no local one.

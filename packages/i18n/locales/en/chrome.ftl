@@ -392,6 +392,11 @@ saved-state-unavailable = Your saved work could not be loaded.
 # unaffected, since it is stored separately from the work itself.
 saved-state-from-older-version = It was saved by an earlier version of Doenet, so this activity has started fresh.
 
+# Follows `saved-state-unavailable` when the saved work cannot be read for any
+# other reason: it is damaged, a later version of Doenet saved it, or the
+# activity has changed since in a way the work does not fit.
+saved-state-started-fresh = This activity has started fresh.
+
 # Follows the `saved-state-unavailable` notice. While it is up the viewer sends
 # the host nothing, so the saved work the host could not hand back is not
 # overwritten by the fresh document (#2759). Says what the reader gives up by

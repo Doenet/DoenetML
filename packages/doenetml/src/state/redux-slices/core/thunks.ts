@@ -27,6 +27,7 @@ import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
+    endLoadingHold,
     holdStateSaves,
     receiveStateReport,
     releaseStateSaveHold,
@@ -135,6 +136,47 @@ export function createWrappedCoreWorker(): CoreWorkerHandle {
     return createCoreWorkerHandle();
 }
 
+/**
+ * What became of the saved state the worker was given. The cells worker's
+ * (`CellsCoreWorker.stateRestore`), not in the shared worker interface.
+ */
+async function stateRestore(worker: CoreWorker): Promise<string | undefined> {
+    return (
+        worker as unknown as { stateRestore?: () => Promise<string> }
+    ).stateRestore?.();
+}
+
+/** The outcomes for work an earlier version of Doenet saved: the
+ * JavaScript core, or an earlier minor release of the cells core. */
+const OLDER_WORK = new Set(["otherCore", "earlierRelease"]);
+
+/**
+ * Tell the reader when the worker could not restore the saved state it was
+ * given, whatever the reason, and hold the reports back: the document
+ * started fresh, and its first report would replace the saved work for good
+ * (#1944, #2759). Each load finds it again; one that restores, or has no
+ * state, ends the notice.
+ */
+function savedStateOutcome(
+    dispatch: (action: unknown) => unknown,
+    instance: DoenetInstance,
+    flags: DoenetMLFlags,
+    restore: string | undefined,
+) {
+    if (restore === undefined || restore === "none" || restore === "restored") {
+        dispatch(_coreReducerActions._setSavedStateRefused(null));
+        return;
+    }
+    const held = flags.allowSaveState !== false;
+    if (held) holdStateSaves(instance, "refused");
+    dispatch(
+        _coreReducerActions._setSavedStateRefused({
+            held,
+            older: OLDER_WORK.has(restore),
+        }),
+    );
+}
+
 export const coreThunks = {
     /**
      * Create the document's instance of the DoenetCore webworker, unless it
@@ -217,34 +259,20 @@ export const coreThunks = {
                         ? { styleOverrides: instance.styleOverrides }
                         : {}),
                 });
-                // A saved state another core or release wrote is refused, and
-                // the document starts fresh (#1944): known once the worker
-                // has it, before the load's first report, which would replace
-                // the saved work for good, so the reports are held from here
-                // (#2759). Each load finds it again; one that restores, or has
-                // no state, ends a hold raised for it.
-                // The cells worker's (`CellsCoreWorker.stateRestore`), not
-                // in the shared worker interface.
-                const restore = await (
-                    worker as unknown as {
-                        stateRestore?: () => Promise<string>;
-                    }
-                ).stateRestore?.();
+                // Before the load's first report, which would replace saved
+                // work the worker refuses.
+                const restore = await stateRestore(worker);
                 if (isStaleLoad(instance, generation)) return;
-                if (restore === "otherCore" || restore === "otherRelease") {
-                    const held = flags.allowSaveState !== false;
-                    if (held) holdStateSaves(instance, "refused");
-                    dispatch(
-                        _coreReducerActions._setSavedStateRefused({ held }),
-                    );
-                } else {
-                    releaseStateSaveHold(instance, "refused");
-                    dispatch(_coreReducerActions._setSavedStateRefused(null));
-                }
-                // A report supersedes the mirror of what the throttle held
-                // back before it; a new mirror replaces the last. Both are
-                // kept back while the saves are held (`receiveStateReport`).
+                // What the throttle held back is of the document going away,
+                // and so is what a hold of the last load kept.
                 instance.pendingStateReport = undefined;
+                releaseStateSaveHold(instance, "refused");
+                releaseStateSaveHold(instance, "loading");
+                // Accepted, but the core can still refuse it as it loads
+                // (`retrieveDast`), and reports a fresh document at once if
+                // it does.
+                if (restore === "restored") holdStateSaves(instance, "loading");
+                savedStateOutcome(dispatch, instance, flags, restore);
                 await worker.setStateReporter(
                     Comlink.proxy((report: ScoreAndStateReport) =>
                         receiveStateReport(instance, withCid(report, cid)),
@@ -311,6 +339,12 @@ export const coreThunks = {
             let flatDast;
             try {
                 flatDast = await worker.returnDast();
+                if (instance.stateSaveHold?.reason === "loading") {
+                    const restore = await stateRestore(worker);
+                    if (isStaleLoad(instance, generation)) return;
+                    savedStateOutcome(dispatch, instance, flags, restore);
+                    endLoadingHold(instance);
+                }
             } catch (e) {
                 failLoad(dispatch, instance, generation, e);
                 if (!isStaleLoad(instance, generation)) {

@@ -12,8 +12,8 @@ import {
  * `StateLoadNoticeRegion` (#1741): the document stays, started without
  * that work. While the reports are held back so that the work isn't
  * overwritten (#2759), it says so and offers the way out. Saved work the
- * worker refused as another core's or release's (#1944) is told of here
- * too, as `DocViewer` tells of a state in an older format.
+ * worker could not restore (#1944) is told of here too, as `DocViewer`
+ * tells of a state in an older format.
  *
  * `DoenetViewer`'s one `role="status"` region, which the document draws
  * first inside `div.doenet-viewer` (`Document`), always on the page, and
@@ -41,19 +41,25 @@ export function StateLoadNotice() {
     );
     const t = useT();
     const dispatch = useAppDispatch();
-    // Saved work the worker refused, as another core's or release's
-    // (#1944): the document started fresh. The host's own words, when it
-    // has also said why it could not give the work, come first.
+    // Saved work the worker could not restore (#1944): the document
+    // started fresh. The host's own words, when it has also said why it
+    // could not give the work, come first.
     const refused = useAppSelector(coreSelector).savedStateRefused;
     const shown =
         message ??
-        (refused !== null
-            ? t(
-                  "saved-state-from-older-version",
-                  undefined,
-                  "It was saved by an earlier version of Doenet, so this activity has started fresh.",
-              )
-            : null);
+        (refused === null
+            ? null
+            : refused.older
+              ? t(
+                    "saved-state-from-older-version",
+                    undefined,
+                    "It was saved by an earlier version of Doenet, so this activity has started fresh.",
+                )
+              : t(
+                    "saved-state-started-fresh",
+                    undefined,
+                    "This activity has started fresh.",
+                ));
     const shownHeld = held || (refused?.held ?? false);
     const replace = () => {
         dispatch(_coreReducerActions._setSavedStateRefused(null));

@@ -3,6 +3,9 @@ import type { PayloadAction } from "@reduxjs/toolkit";
 import type { RootState } from "../../store";
 import { DoenetMLFlags } from "../../../DoenetML";
 
+/** What the page says of saved work the worker could not restore. */
+export type SavedStateRefused = { held: boolean; older: boolean };
+
 export interface CoreState {
     /**
      * Flags specifying the behavior of core
@@ -22,12 +25,13 @@ export interface CoreState {
      */
     loadErrorKind: "document" | null;
     /**
-     * Set when the worker refused the saved state it was given because
-     * another core or release of the core wrote it (`stateRestore`), so the
-     * document started fresh (#1944): the page says so beside it, and
-     * `held` is whether the reports are held back meanwhile (#2759).
+     * Set when the worker could not restore the saved state it was given
+     * (`stateRestore`), so the document started fresh (#1944): the page
+     * says so beside it. `held` is whether the reports are held back
+     * meanwhile (#2759), and `older` whether an earlier version of Doenet
+     * saved the work.
      */
-    savedStateRefused: { held: boolean } | null;
+    savedStateRefused: SavedStateRefused | null;
 }
 
 // Define the initial state using that type
@@ -59,7 +63,7 @@ const coreSlice = createSlice({
         },
         _setSavedStateRefused: (
             state,
-            action: PayloadAction<{ held: boolean } | null>,
+            action: PayloadAction<SavedStateRefused | null>,
         ) => {
             state.savedStateRefused = action.payload;
         },
