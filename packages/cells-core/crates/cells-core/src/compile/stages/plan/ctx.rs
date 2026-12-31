@@ -1838,7 +1838,7 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Whether row `row` of template `t` is numbered: by the `number` it
     /// writes, or what it extends writes, else as its display numbers them.
-    /// None where that is no literal.
+    /// None where a value decides it as the document runs.
     fn row_numbered(&mut self, t: TemplateId, row: ElemId, default: bool) -> Option<bool> {
         let own = self.p.rd.own_row(t, row);
         if own.node != NodeId::NONE
@@ -1847,31 +1847,60 @@ impl<'a> PlanCtx<'_, 'a> {
             self.p.rd.attr_text(a)?;
             return Some(self.p.rd.attr_flag(own.node, "number"));
         }
-        let extend = own.extend;
-        Some(
-            extend
-                .and_then(|p| self.p.number_written(t, p))
-                .unwrap_or(default),
-        )
+        match own.extend.and_then(|p| self.p.number_written(t, p)) {
+            Some(written) => written,
+            None => Some(default),
+        }
+    }
+
+    /// Whether reference `p` names a row of a display that is never
+    /// numbered: by the literal `number` it or what it extends writes, else by the
+    /// display it sits in.
+    pub(crate) fn names_unnumbered_row(&mut self, p: RefId) -> bool {
+        let Some((t, row)) = self.p.rd.static_target(&self.p.ar, self.t, p) else {
+            return false;
+        };
+        let ty = self.p.rd.own_row(t, row).component_type;
+        if ty.prop_index("countedTag").is_none() {
+            return false;
+        }
+        let default = (self.p.enclosing_type(t, row)).is_some_and(|ty| ty.def().flags.numbers_rows);
+        self.row_numbered(t, row, default) == Some(false)
     }
 
     /// The LaTeX a row begins with: its number's tag, read of the row `p`
-    /// names, or that it has none.
+    /// names, or that it has none; with `numbered` none, whichever its flag
+    /// says as the document runs.
     fn row_tag(
         &mut self,
         wiring: &mut ElemWiring,
         p: RefId,
-        numbered: bool,
+        numbered: Option<bool>,
         parts: &mut Vec<Port>,
     ) -> Option<()> {
-        if !numbered {
+        if numbered == Some(false) {
             parts.push(self.literal_port(wiring, "\\notag "));
             return Some(());
         }
         let tag = self.with_prop(p, "equationTag").ok()?;
-        parts.push(self.literal_port(wiring, "\\tag{"));
-        parts.push(wiring.hidden(Source::reference(tag)));
-        parts.push(self.literal_port(wiring, "}"));
+        let tagged = [
+            self.literal_port(wiring, "\\tag{"),
+            wiring.hidden(Source::reference(tag)),
+            self.literal_port(wiring, "}"),
+        ];
+        if numbered == Some(true) {
+            parts.extend(tagged);
+            return Some(());
+        }
+        let tagged = self.joined_parts(tagged.to_vec())?;
+        let tagged = wiring.hidden(tagged);
+        let flag = self.with_prop(p, "numbered").ok()?;
+        let flag = wiring.hidden(Source::reference(flag));
+        let untagged = self.literal_port(wiring, "\\notag ");
+        parts.push(wiring.hidden(Source::vector(
+            crate::program::VecOp::Follow,
+            vec![flag, untagged, tagged],
+        )));
         Some(())
     }
 
@@ -1897,9 +1926,7 @@ impl<'a> PlanCtx<'_, 'a> {
         default: bool,
     ) -> Result<Option<Port>> {
         let t = self.t;
-        let Some(numbered) = self.row_numbered(t, row, default) else {
-            return Ok(None);
-        };
+        let numbered = self.row_numbered(t, row, default);
         let p = self.p.ar.push_ref(RefPlan::made(
             0,
             vec![Step::Elem(row)],
@@ -1950,7 +1977,7 @@ impl<'a> PlanCtx<'_, 'a> {
         for ch in self.p.rd.template_children(template).to_vec() {
             match ch {
                 Child::Elem(x) if self.p.rd.own_row(template, x).component_type == row_type => {
-                    rows.push((x, self.row_numbered(template, x, default)?));
+                    rows.push((x, self.row_numbered(template, x, default)));
                 }
                 Child::Text(s) if d.strings.get(s).trim().is_empty() => {}
                 _ => return None,

@@ -62,7 +62,7 @@ fn the_rows_of_a_copied_display_count_on() {
         (
             r#"<md name="m"><mrow name="r" number>a</mrow><mrow name="s">b</mrow></md><md extend="$m" name="c"/>"#,
             "$c.r.equationTag|$c.s.equationTag|$c.latex|$z.equationTag",
-            r"2||\tag{2}a\\\notag b|3",
+            r"2|＿|\tag{2}a\\\notag b|3",
         ),
         // A copied row by its source's `number`, else by its own display.
         (
@@ -73,7 +73,7 @@ fn the_rows_of_a_copied_display_count_on() {
         (
             r#"<mdn name="m"><mrow name="r">a</mrow></mdn><md name="c"><mrow extend="$m.r" name="q"/></md>"#,
             "$q.equationTag|$c.latex|$z.equationTag",
-            r"|\notag a|2",
+            r"＿|\notag a|2",
         ),
         (
             r#"<md name="m"><mrow name="r" number>a</mrow></md><md name="c"><mrow extend="$m.r" name="q"/></md>"#,

@@ -12,7 +12,7 @@ spec! {
                   <mdn><mrow name="c">q = \sin(x)</mrow><mrow name="d">\cos(x) = z</mrow></mdn>
                   <men name="e">y</men>"#;
         expect {
-            "a.numbered" = 0, "a.equationTag" = "", "a.equationNumber" = f64::NAN,
+            "a.numbered" = 0, "a.equationTag" = crate::program::MISSING, "a.equationNumber" = f64::NAN,
             "c.numbered" = 1, "c.equationTag" = "1", "d.equationTag" = "2",
             "e.equationTag" = "3",
         }

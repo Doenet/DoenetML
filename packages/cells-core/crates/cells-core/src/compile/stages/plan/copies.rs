@@ -2029,7 +2029,23 @@ impl<'a> Planning<'a> {
         let mut on = true;
         if let Some(flag) = ty.prop_index("numbered") {
             on = match self.number_written(t, extend) {
-                Some(on) => on,
+                Some(Some(on)) => on,
+                // A value decides it as the document runs: the copy's flag
+                // is its source's, and its tag its own count's while on.
+                Some(None) => {
+                    let Some(counted) = ty.prop_index("countedTag") else {
+                        return;
+                    };
+                    let (flag, counted_at) = (Port::table(flag), Port::table(counted));
+                    let props = &mut self.tables[t.index()].plans[e.index()].props;
+                    props[counted] = Source::computed(
+                        crate::components::containers::equation::TAG,
+                        vec![Port::table(number)],
+                    );
+                    props[tag] =
+                        crate::components::containers::equation::tag_while(flag, counted_at);
+                    return;
+                }
                 None => (self.enclosing_type(t, e)).is_some_and(|ty| ty.def().flags.numbers_rows),
             };
             self.tables[t.index()].plans[e.index()].props[flag] =
@@ -2041,22 +2057,32 @@ impl<'a> Planning<'a> {
                 vec![Port::table(number)],
             )
         } else {
-            let empty = self.ar.intern_literal(self.rd.dast, "");
-            Source::Leaf(Leaf::GivenText(Some(empty)))
+            // A row's is missing, as its own is; an `<odeSystem>`'s empty.
+            match ty.prop_index("countedTag") {
+                Some(_) => Source::constant(crate::program::MISSING),
+                None => {
+                    let empty = self.ar.intern_literal(self.rd.dast, "");
+                    Source::Leaf(Leaf::GivenText(Some(empty)))
+                }
+            }
         };
         self.tables[t.index()].plans[e.index()].props[tag] = text;
     }
 
-    /// The literal `number` written on the `<mrow>` reference `p` names, or
-    /// on the nearest it extends that writes one.
-    pub(super) fn number_written(&mut self, t: TemplateId, p: RefId) -> Option<bool> {
+    /// The `number` written on the `<mrow>` reference `p` names, or on the
+    /// nearest it extends that writes one: a literal's, or none within
+    /// where a value gives it.
+    pub(super) fn number_written(&mut self, t: TemplateId, p: RefId) -> Option<Option<bool>> {
         let mut p = p;
         // No more than a chain of references a cycle would not end.
         for _ in 0..16 {
             let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
             let row = self.rd.own_row(rt, x);
-            if row.node != NodeId::NONE && self.rd.dast.attr_peek(row.node, "number").is_some() {
-                return Some(self.rd.attr_flag(row.node, "number"));
+            if row.node != NodeId::NONE
+                && let Some(a) = self.rd.dast.attr_peek(row.node, "number")
+            {
+                let literal = self.rd.attr_text(a).is_some();
+                return Some(literal.then(|| self.rd.attr_flag(row.node, "number")));
             }
             let mut plan = self.ar.refs[row.extend?.index()].clone();
             plan.hops += self.ar.refs[p.index()].hops;

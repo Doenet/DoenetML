@@ -4165,7 +4165,9 @@ mod tests {
         // reader could make it so (#5543).
         // `variable_from_curve`: a function with a name written in a curve is
         // in the curve's `variable` (#5263).
-        const PLAN_CTX_METHODS: usize = 420;
+        // `names_unnumbered_row`: a ref to a row that is never numbered shows
+        // `???`, with a warning (ref.text).
+        const PLAN_CTX_METHODS: usize = 421;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

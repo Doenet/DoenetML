@@ -92,7 +92,7 @@ pub(crate) struct ScoredItem<N> {
 /// and tables, which share a count (#3001), and the footnotes, which have
 /// no flag and are each counted.
 const COUNTED: [(Collection, &str, bool); 3] = [
-    (Collection::Equations, "numbered", false),
+    (Collection::Equations, "numbered", true),
     (Collection::Figures, "numbered", true),
     (Collection::Footnotes, "numbered", false),
 ];
