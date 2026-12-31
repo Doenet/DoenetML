@@ -77,16 +77,16 @@ was an unsupported tag.
    and its seed replaces the document's for every draw inside it. An
    option with `selectForVariants` is picked for the name of the variant
    it sits in: its section's, else the document's.
-6. **The order of the unique combinations is the current core's.** Both
-   cores shuffle the combinations with `seedrandom.alea("0")`, ported to
-   the cells core, by the same partial Fisher and Yates
-   (`shuffledFirstUniqueIndices`), so a document asking for more variants
-   keeps the ones it had, and variant *k* names the same combination in
-   each core. Amended 2026-12-30: first the cells core shuffled with
-   splitmix64, and a docs example's picks differed (#5888). The open
-   decision below was taken by the orchestrator, to match the current
-   core for the alpha, pending the maintainer's confirmation. Draws the
-   variant doesn't name still differ between the cores (ADR 0037).
+6. **The order of the unique combinations is the cells core's.** The
+   current core shuffles the combinations with its own generator
+   (`seedrandom.alea("0")`); the cells core shuffles with splitmix64 from
+   a fixed seed, the same partial Fisher and Yates, so a document asking
+   for more variants keeps the ones it had. Variant *k* of a document
+   names a combination in each core, but not the same one, as every draw
+   already differs between the cores (ADR 0037). Amended 2026-12-31: the
+   maintainer decided that variant numbers needn't name the same draws as
+   in the current core. A port of the current core's order
+   (`seedrandom.alea("0")`, 78b53ad2) was reverted.
 
 ## Considered options
 
@@ -94,8 +94,8 @@ was an unsupported tag.
   variant, and indices collide.
 - **Port the current core's generator** (`seedrandom`'s alea), for the
   combination order and every draw, so variant *k* shows what it shows in
-  the current core. Taken for the combination order (item 6); every draw
-  is not.
+  the current core. Not taken: a decision for the user (open question
+  below).
 - **Store the picks in the plan or as cells.** Rejected: a variant is a
   load's, the compile depends on the source alone (ADR 0015), and a forced
   draw keeps every instruction and the check as they are.
@@ -123,8 +123,19 @@ was an unsupported tag.
   variants of a `type="math"` selection, of `<selectPrimeNumbers>` and of a conditional
   content's branches (counted as not countable, or as one when every
   component under it has one).
-- Taken for the order of unique combinations (item 6), by the
-  orchestrator for the alpha, pending the maintainer's confirmation.
-  Still open: the same draws in every sampler and every draw the variant
-  doesn't name, which need the current core's generator and its draw
-  order there.
+- Decided 2026-12-31 by the maintainer: variant *k* needn't show in the
+  cells core what it shows in the current core (item 6). What was the
+  open question: should variant *k* show in the cells core what it shows
+  in the current core? That needs the current core's
+  generator in Rust: at least for the order of unique combinations, where
+  one test (`uniqueVariants.test.ts` "limit variants") asks that the first
+  ten of 1296 combinations show more than four letters in each place,
+  which the current core's order happens to give and this one's does not;
+  and, for the same draws too, its draw order in every sampler.
+
+## Migration
+
+1. Done: `compile/variants.rs`, `<variantControl>`, `VariantDecl`,
+   `LoadOptions::variant`, forced draws, `selectForVariants`, section
+   seeds, the load's sampler seed; `tests/variants.rs`; the adapter's
+   `sharedParameters` and `generatedVariantInfo`.
