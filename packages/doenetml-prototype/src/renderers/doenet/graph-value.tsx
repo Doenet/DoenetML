@@ -105,6 +105,29 @@ export const POSITIONS: Record<string, [string, string]> = {
     center: ["middle", "middle"],
 };
 
+/** `POSITIONS` of a `positionFromAnchor`: centered on its anchor unless it
+ * says otherwise. */
+export function positionOf(positionFromAnchor?: string): {
+    anchorX: string;
+    anchorY: string;
+} {
+    const [anchorX, anchorY] =
+        POSITIONS[positionFromAnchor ?? "center"] ?? POSITIONS.center;
+    return { anchorX, anchorY };
+}
+
+/** Move a text to the side of its anchor that `positionFromAnchor`, which
+ * may change, now says. */
+export function setPosition(text: JSG.Text, positionFromAnchor?: string) {
+    const { anchorX, anchorY } = positionOf(positionFromAnchor);
+    if (
+        text.getAttribute("anchorX") !== anchorX ||
+        text.getAttribute("anchorY") !== anchorY
+    ) {
+        text.setAttribute({ anchorX, anchorY } as JSG.TextAttributes);
+    }
+}
+
 /** The elements whose drag the current core calls `moveText`, and
  * `moveNumber`; a label's is `moveLabel`, and any other value's
  * `moveMath`. */
@@ -211,15 +234,11 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
         source: node,
         ready: ({ numericalAnchor }) => isPoints([numericalAnchor]),
         create: (board, props, resync) => {
-            const [anchorX, anchorY] =
-                POSITIONS[props.positionFromAnchor ?? "center"] ??
-                POSITIONS.center;
             const label: JSG.Text = board.create(
                 "text",
                 [0, 0, content(props)],
                 {
-                    anchorX,
-                    anchorY,
+                    ...positionOf(props.positionFromAnchor),
                     fixed: held.current,
                     // Math, or a label's text holding math.
                     useMathJax:
@@ -277,6 +296,7 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
             if (made.label.visProp.fixed !== held.current) {
                 made.label.setAttribute({ fixed: held.current });
             }
+            setPosition(made.label, props.positionFromAnchor);
             setVisible(made.label, finite(x, y));
             setTextCoords(made.label, x, y);
         },

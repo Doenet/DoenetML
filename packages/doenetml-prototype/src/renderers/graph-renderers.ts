@@ -53,8 +53,14 @@ export const GRAPH_RENDERERS = {
     // elsewhere DoenetViewer's span (`./doenet/label`).
     // Inputs and buttons, over the board's corner (see `inGraphControl`).
     GraphInGraph,
-    BooleanInputInGraph: inGraphControl(BooleanInput),
-    ButtonInGraph: inGraphControl(Button, { dragsByPress: true }),
+    BooleanInputInGraph: inGraphControl(BooleanInput, {
+        // Its toggle button (`asToggleButton`); its checkbox is a field.
+        dragsByPress: true,
+    }),
+    ButtonInGraph: inGraphControl(Button, {
+        dragsByPress: true,
+        moveAction: "moveButton",
+    }),
     ChoiceInputInGraph: inGraphControl(ChoiceInput),
     MathInputInGraph: inGraphControl(MathInput),
     NumberInputInGraph: inGraphControl(NumberInput),
