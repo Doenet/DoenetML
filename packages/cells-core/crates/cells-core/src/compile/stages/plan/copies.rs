@@ -4135,7 +4135,15 @@ impl Planning<'_> {
                 self.ar.ref_display(self.rd.dast, p)
             )));
         }
-        Ok(self.extend_referent(t, p))
+        Ok(self.given_referent(t, p))
+    }
+
+    /// What reference `p`, a module's attribute, names: one written, or the
+    /// attribute of a module copied around it (`k="$k"` in a module that a
+    /// copy of another holds), a clone.
+    pub(super) fn given_referent(&mut self, t: TemplateId, p: RefId) -> Option<Referent> {
+        self.extend_referent(t, p)
+            .or_else(|| self.clone_referent(t, p))
     }
 
     /// The content a module's attribute gives `(t, e)` itself, a component

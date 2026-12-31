@@ -194,3 +194,24 @@ fn one_extended_in_a_repeat_is_refused_alone() {
     assert_eq!(text(&doc, "p"), "after");
     assert!(!doc.diagnostics().is_empty());
 }
+
+/// One given on through a module in the module, or through two, is that
+/// component too: the inner module showed its default.
+#[test]
+fn a_shape_given_on_to_a_module_inside_is_that_shape() {
+    let mut doc = load(
+        r#"<graph><line name="k" through="(0,1) (1,4)"/><polygon name="g" vertices="(0,0) (3,0) (0,3)"/></graph>
+        <setup><module name="m"><moduleAttributes><line name="L">y=x</line><polygon name="G" vertices="(0,0) (1,0) (0,1)"/></moduleAttributes><graph>$L$G</graph><p name="p">$L.slope $G.area</p></module>
+        <module name="o"><moduleAttributes><line name="L">y=x</line><polygon name="G" vertices="(0,0) (1,0) (0,1)"/></moduleAttributes><module copy="$m" name="i" L="$L" G="$G"/></module>
+        <module name="u"><moduleAttributes><line name="L">y=x</line><polygon name="G" vertices="(0,0) (1,0) (0,1)"/></moduleAttributes><module copy="$o" name="j" L="$L" G="$G"/></module></setup>
+        <module copy="$o" L="$k" G="$g" name="c"/><module copy="$u" L="$k" G="$g" name="d"/><module copy="$o" name="e"/><p name="q">$k.slope</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "c.i.p"), "3 4.5");
+    assert_eq!(text(&doc, "d.j.i.p"), "3 4.5");
+    assert_eq!(text(&doc, "e.i.p"), "1 0.5");
+    let ends = [("x1", "y1"), ("x2", "y2")];
+    common::move_points(&mut doc, "c.i.L", &ends, &[(0.0, 0.0), (1.0, 2.0)]);
+    assert_eq!(text(&doc, "q"), "2");
+    assert_eq!(text(&doc, "d.j.i.p"), "2 4.5");
+}

@@ -1394,7 +1394,7 @@ impl<'a> Planning<'a> {
             return None;
         }
         let of = self.rd.ref_target_type(&self.ar, t, p).ok()??;
-        (of == ty && self.extend_referent(t, p).is_some()).then_some(p)
+        (of == ty && self.given_referent(t, p).is_some()).then_some(p)
     }
 
     /// What a module's attribute gives of the component that clone `e`'s
