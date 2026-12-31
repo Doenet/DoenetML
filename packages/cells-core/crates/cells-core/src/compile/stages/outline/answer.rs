@@ -793,10 +793,12 @@ impl Outlining<'_> {
         let lone_when = forms.is_empty() && self.rd().lone_when(t, e, &content).is_some();
         let needs_input = (!content.is_empty() && !lone_when)
             || awards.iter().any(|&a| !self.is_condition(t, a))
-            || (forms.is_empty() && self.rd().hand_graded(el)?)
             // Only awards boxed for how they are made: the answer still has
-            // the input planning gives an answer with nothing to check.
-            || (forms.is_empty() && boxed_awards);
+            // the input planning gives an answer with nothing to check. Not
+            // beside a `<parsons>`, its input (#5244).
+            || (forms.is_empty()
+                && recorders.is_empty()
+                && (boxed_awards || self.rd().hand_graded(el)?));
         // Its `forAnswer` inputs (ADR 0094) are its inputs: a response
         // each, first, in document order; then its whens' references
         // only where an award's `referencesAreResponses` names them.

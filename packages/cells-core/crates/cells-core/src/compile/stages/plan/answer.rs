@@ -733,11 +733,20 @@ impl<'a> Planning<'a> {
         // is one holding an input and nothing to check, which records what
         // is typed and earns nothing, as the current core draws it (#2928).
         let nothing = text_nodes.is_empty() && awards.is_empty() && lone_when.is_none();
+        // An input elsewhere naming it with `forAnswer` is its input
+        // (ANSWERS-1.2). So is a `<parsons>`, there or in it, though of no
+        // response kind: it records the order it is left in (#5244).
+        let other_input = !self.rd.for_answer(t, e).is_empty()
+            || self.rd.has_for_answer_recorder(t, e)
+            || self.rd.elem_children(t, e).into_iter().any(|k| {
+                crate::compile::read::records_on_submit(self.rd.own_row(t, k).component_type)
+            });
         if nothing
             && inputs.is_empty()
             && !boxed_awards
             && !own_ignored
             && !self.rd.hand_graded(el)?
+            && !other_input
         {
             return Err(self.nothing_to_check(el, "an <answer> with nothing to check"));
         }
@@ -824,8 +833,9 @@ impl<'a> Planning<'a> {
         }
         // One whose every condition is boxed for reading the answer has no
         // input either: outlining makes it none (`conditions_alone`).
+        // Nor has one whose input is another.
         let nothing_beside_input = nothing
-            && (!boxed_awards
+            && (!(boxed_awards || other_input)
                 || !inputs.is_empty()
                 || (self.rd.elem_children(t, e).into_iter()).any(|k| {
                     let row = self.rd.owned_row(t, e, k);

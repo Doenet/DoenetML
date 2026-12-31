@@ -416,6 +416,12 @@ impl<'a> SourceReader<'a> {
         self.settled.marked_names.get(&node)
     }
 
+    /// Whether an input that records a value of its own at a submission (a
+    /// `<parsons>`) names answer `e` of template `t` with `forAnswer`.
+    pub(in crate::compile) fn has_for_answer_recorder(&self, t: TemplateId, e: ElemId) -> bool {
+        (self.settled.for_answer_recorders.get(&(t, e))).is_some_and(|made| !made.is_empty())
+    }
+
     /// The names of the components marked `isResponse` that are made from
     /// inputs, by answer and input (`Settled::marked_inputs`).
     pub(in crate::compile) fn marked_inputs(
