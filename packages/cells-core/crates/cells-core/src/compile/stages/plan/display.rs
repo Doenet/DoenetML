@@ -331,6 +331,19 @@ impl Planning<'_> {
                 }
             }
         }
+        // A section extended by an index that writes no title of its own is
+        // titled by the one it picks where that writes one (`section.title`,
+        // #5788).
+        if component_type.takes_child("title")
+            && let Some(pi) = component_type.prop_index("title")
+            && d.copy_kind(node) == Some(CopyKind::Extend)
+            && !has_title_child(d, node)
+            && let Some(of) = self.whole_of(t, scope, node)
+            && of.steps.iter().any(|s| matches!(s, Step::Iter(_)))
+            && let Some(source) = self.picked_title(t, of)
+        {
+            self.tables[t.index()].plans[e.index()].props[pi] = source;
+        }
         // An entry its one reference child names shows by the entry's
         // owner's settings where it writes none (ADR 0107).
         // A list over a value that is another such list again (`<list
@@ -920,6 +933,31 @@ impl Planning<'_> {
             if !writes(rt, x) {
                 return None;
             }
+        }
+        whole.prop = Some(prop.ok()??);
+        whole.node = NodeId::NONE;
+        Some(Source::reference(self.ar.push_ref(whole)))
+    }
+
+    /// The `title` of the section `whole` names by an index, where that
+    /// writes a `<title>`: read through the index, as a reference to it.
+    /// None where it writes none, or which it is only the run says.
+    fn picked_title(&mut self, t: TemplateId, mut whole: RefPlan) -> Option<Source> {
+        let p = self.ar.push_ref(whole.clone());
+        let target = self.rd.ref_target(&self.ar, t, p);
+        let prop = self.rd.prop_named(&self.ar, t, p, "title");
+        self.ar.truncate_refs(p.index());
+        if matches!(whole.steps.last(), Some(Step::Item(..))) {
+            return None;
+        }
+        let mut at = target.ok()?.1?;
+        if matches!(whole.steps.last(), Some(Step::Iter(_))) {
+            at = self.rd.iterations_child(at)?;
+        }
+        let (rt, x) = at;
+        let node = self.rd.referent_row(rt, x).node;
+        if node == NodeId::NONE || !has_title_child(self.rd.dast, node) {
+            return None;
         }
         whole.prop = Some(prop.ok()??);
         whole.node = NodeId::NONE;
@@ -2649,4 +2687,11 @@ fn echo_kind(echo: crate::components::derived::Echo) -> Option<ValueKind> {
 /// settings it may take.
 fn written_extend(d: &crate::dast::Dast, node: NodeId) -> bool {
     d.attr(node, "extend").is_some() || d.attr(node, "copy").is_some()
+}
+
+/// Whether element `node` writes a `<title>` child.
+fn has_title_child(d: &crate::dast::Dast, node: NodeId) -> bool {
+    d.children(node)
+        .iter()
+        .any(|&c| d.kind(c) == NodeKind::Element && d.str(c).eq_ignore_ascii_case("title"))
 }

@@ -3981,12 +3981,6 @@ doenetML: |
     <setup><repeatForSequence name="r" length="3" valueName="v"><section><title>Item $v</title></section></repeatForSequence></setup>
     <section name="c" extend="$r[$s.ownNumber]"/><section name="s"/><section name="t"/><p name="p">$c.title|$c.sectionNumber $s.sectionNumber $t.sectionNumber</p>
 expect: { showsOf: [{ name: p, shows: "Item 2|1 2 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5788"
-        reason: "its title reads as the automatic one"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
