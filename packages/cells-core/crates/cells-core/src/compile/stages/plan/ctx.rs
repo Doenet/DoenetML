@@ -5528,6 +5528,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.list_entries(self.t, self.e, pieces, max)
     }
 
+    /// An operator's operands, references side by side among them split
+    /// where they are no product (`Planning::split_joined`).
+    pub(crate) fn split_joined(&self, pieces: Vec<ListPiece>) -> Vec<ListPiece> {
+        self.p.split_joined(self.t, pieces)
+    }
+
     /// What each list with no entries among an operator's children `pieces`
     /// is a list of: it adds no operand, but takes part in the one type they
     /// have (LISTS-1.8, #4396).

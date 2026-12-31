@@ -41,7 +41,7 @@ component! {
     /// of `1, 4`), a capped list as long as its operands whose live
     /// length is `numComponents`. A request cannot change a count.
     tags: ["tally"],
-    flags: [copyable],
+    flags: [copyable, joins_references],
     default_prop: numbers,
     props {
         // How many categories: the live length.

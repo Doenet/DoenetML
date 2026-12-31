@@ -7385,14 +7385,6 @@ expectedFailures:
             - 'after the load: q shows'
             - 'after the load: r shows'
             - 'after the load: s shows'
-    cells:
-        ref: "#5718"
-        reason: "with no comma, each reference is an operand of its own"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'after the load: s shows'
 ```
 
 ```yaml case
@@ -7403,13 +7395,6 @@ doenetML: |
     <p name="q"><sortIndices>$x$y 7</sortIndices>|<argMin>$x$y 7 4</argMin>|<argMax>$x$y 7</argMax></p>
 expect:
     showsOf: [{ name: p, shows: "1, 2|1|2" }, { name: q, shows: "2, 1|3|1" }]
-expectedFailures:
-    cells:
-        ref: "#5718"
-        reason: "each reference is an item of its own"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -7435,12 +7420,6 @@ doenetML: |
     <setup><text name="a">hi</text><text name="b">yo</text></setup>
     <p name="p"><sortIndices type="text">$a$b c</sortIndices>|<indexOf type="text" target="hiyo">$a$b c</indexOf>|<tally type="text">$a$b c hiyo</tally></p>
 expect: { showsOf: [{ name: p, shows: "2, 1|1|1, 2" }] }
-expectedFailures:
-    cells:
-        ref: "#5718"
-        reason: "each reference is an item of its own"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -7489,15 +7468,6 @@ expectedFailures:
     js:
         ref: "#5717, #3311, #2854"
         reason: "each is an operand of its own in an operator, and in a list the entry has no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'after the load: no error at "$t"'
-            - 'after the load: no error at "$f"'
-    cells:
-        ref: "#5718, #4885"
-        reason: "each is an entry of its own"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
@@ -7573,11 +7543,6 @@ expectedFailures:
         fails:
             - 'after the load: q shows'
             - 'after the load: r shows'
-    cells:
-        ref: "#4885, #5686, #5718"
-        reason: "each reference is an entry of its own"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -7712,12 +7677,6 @@ doenetML: |
     <p name="p">$l; $l.numItems</p>
 expect:
     showsOf: [{ name: p, shows: "abcd, e; 2" }]
-expectedFailures:
-    cells:
-        ref: "#4885"
-        reason: "each reference is an entry of its own"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

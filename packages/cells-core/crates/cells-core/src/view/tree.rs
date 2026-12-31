@@ -784,6 +784,14 @@ impl View {
                 if !by_scope && !pieces && part.iter().all(is_space) {
                     continue;
                 }
+                // So are the boxes of what an item that is an entry can't read
+                // (`$t$t`, two booleans side by side, LISTS-1.6).
+                if values && part.len() > 1 {
+                    let is_box = |e: &ApiChild| matches!(e, ApiChild::Element(id) if self.component_of(*id).is_none());
+                    if !is_box(&part[0]) {
+                        boxes.extend(part.extract_if(1.., |e| is_box(e)));
+                    }
+                }
                 match items.last_mut() {
                     Some(last) if scope.is_some() && scope == last_scope => last.extend(part),
                     _ => items.push(part),

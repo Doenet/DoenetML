@@ -21,6 +21,7 @@ pub(crate) mod choice_repeats;
 mod considered_lists;
 mod copied_awards;
 pub(crate) mod held_awards;
+mod joined_refs;
 mod json;
 mod math_cases;
 mod no_case;
@@ -1708,6 +1709,18 @@ impl Dast {
         }
     }
 
+    /// Keeps the version hash of the document as loaded, before nodes are
+    /// written after its own.
+    fn keep_hash(&mut self) {
+        if self.document.is_none() {
+            self.document = Some(DocumentPart {
+                nodes: self.len(),
+                path: self.path.len(),
+                hash: self.hash_all(),
+            });
+        }
+    }
+
     /// Writes the one reference a `<matrixInput>` holds as its child, with
     /// no `bindValueTo` written, as its `bindValueTo`: a child binds the
     /// input as that attribute does (INTERACTION-1.1, #4937). One `<math>`
@@ -1719,13 +1732,7 @@ impl Dast {
         if found.is_empty() {
             return;
         }
-        if self.document.is_none() {
-            self.document = Some(DocumentPart {
-                nodes: self.len(),
-                path: self.path.len(),
-                hash: self.hash_all(),
-            });
-        }
+        self.keep_hash();
         let bind = self.intern_late("bindValueTo");
         for (n, m) in found {
             let reference = match self.kind(m) {
@@ -1857,13 +1864,7 @@ impl Dast {
         if found.is_empty() {
             return;
         }
-        if self.document.is_none() {
-            self.document = Some(DocumentPart {
-                nodes: self.len(),
-                path: self.path.len(),
-                hash: self.hash_all(),
-            });
-        }
+        self.keep_hash();
         // A copy of such an extend is a copy of the input it is (COPIES-1.5):
         // of its source, with what the extend writes, and not one bound to
         // its source's value.

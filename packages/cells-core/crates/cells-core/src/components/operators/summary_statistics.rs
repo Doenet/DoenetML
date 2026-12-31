@@ -19,7 +19,7 @@ component! {
     /// (bit `k` the `k`th), from the literal `statisticsToDisplay`. A
     /// request cannot change any of them, as in the current core.
     tags: ["summaryStatistics"],
-    flags: [copyable],
+    flags: [copyable, joins_references],
     props {
         mean: by_planner { rendered },
         stdev: by_planner { rendered },

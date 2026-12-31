@@ -300,6 +300,7 @@ fn compile_once(
     dast.write_answer_values();
     dast.write_matrix_input_children();
     dast.write_fraction_input_extends();
+    dast.write_joined_refs();
     dast.write_short_description_refs(
         &stages::outline::description_refs(&dast, "shortDescription"),
         stages::lint::short_description_acts,
@@ -1134,13 +1135,15 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || !dast.answer_runs().is_empty()
         || dast.has_case_lists_to_write()
         || !dast.matrix_input_children().is_empty()
-        || !dast.fraction_input_extends().is_empty())
+        || !dast.fraction_input_extends().is_empty()
+        || !dast.joined_refs().is_empty())
     .then(|| {
         let mut made = dast.clone();
         made.write_choice_repeats();
         made.write_answer_values();
         made.write_matrix_input_children();
         made.write_fraction_input_extends();
+        made.write_joined_refs();
         made.append_case_lists();
         made
     });

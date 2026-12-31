@@ -17,7 +17,7 @@ component! {
     /// ordered as `<sort>` orders them (`type`, `sortByComponent`,
     /// `sortVectorsBy`, `sortByProp`).
     tags: ["sortIndices"],
-    flags: [copyable],
+    flags: [copyable, joins_references],
     default_prop: numbers,
     props {
         // How many positions it lists: the live length (ADR 0129,

@@ -638,12 +638,6 @@ expectedFailures:
         reason: "each reference is an operand of its own"
         fails:
             - 'after the load: q shows'
-    cells:
-        ref: "#4885, #5718"
-        reason: "each reference is an item of its own"
-        fails:
-            - "after the load: q shows"
-            - "after the load: r shows"
 ```
 
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property

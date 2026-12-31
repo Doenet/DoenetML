@@ -39,7 +39,7 @@ component! {
         /// unless `allowUnsorted`; 0 when they are not, or there are none.
         "searchSorted" => Find::Place,
     }
-    flags: [copyable],
+    flags: [copyable, joins_references],
     value: Number,
     props {
         value: by_planner { rendered },
@@ -719,7 +719,7 @@ pub(crate) mod list {
         /// is. A `<searchSorted>`'s, entry k where the target's entry k
         /// would go.
         tags: ["numberList"],
-        flags: [copyable, internal],
+        flags: [copyable, internal, joins_references],
         roles: [IndexPositions],
         default_prop: numbers,
         props {

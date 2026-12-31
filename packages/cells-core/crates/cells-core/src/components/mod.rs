@@ -2241,6 +2241,12 @@ impl ComponentType {
         self == ComponentType::BezierControls || self.def().children.kind == ChildrenKind::List
     }
 
+    /// Whether references written side by side among its operands are one
+    /// (`flags: [joins_references]`).
+    pub(crate) fn joins_references(self) -> bool {
+        self.def().flags.joins_references
+    }
+
     /// Whether text in it is read as nothing (`flags: [reads_no_text]`).
     pub(crate) fn reads_no_text(self) -> bool {
         self.def().flags.reads_no_text

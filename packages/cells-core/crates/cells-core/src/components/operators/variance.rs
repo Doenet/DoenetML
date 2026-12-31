@@ -22,7 +22,7 @@ component! {
         /// `<standardDeviation>`: the square root of the variance.
         "standardDeviation" => Reduction::StandardDeviation,
     }
-    flags: [copyable],
+    flags: [copyable, joins_references],
     value: Math(expr),
     props {
         expr: by_planner { rendered, expr_of: expr },

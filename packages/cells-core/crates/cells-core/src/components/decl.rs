@@ -1804,6 +1804,10 @@ pub struct Flags {
     /// It is an interval or a list of them, which a function's `domain` may
     /// name (#4298).
     pub gives_domain: bool,
+    /// References written side by side among its operands are one, their
+    /// product, as in a list (LISTS-1.6); those not all numbers or maths
+    /// are each their own.
+    pub joins_references: bool,
     /// Text or a reference written in it is read as nothing, though its
     /// definition doesn't show it: a value is entered in it, or its items
     /// are its children. So an extend with either is refused (#4518).

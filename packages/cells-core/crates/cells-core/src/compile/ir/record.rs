@@ -1543,10 +1543,10 @@ impl Reader<'_> {
             let value = self.parse_attr(ar, t, scope, node, decl)?;
             record.values.push(value);
         }
-        // A sort's or shuffle's operands split as a list's (LISTS-1.6,
-        // #5686); its plan splits those not numbers or maths again.
-        let sorts = component_type.joins_references();
-        let joins = sorts
+        // An operator's operands split as a list's (LISTS-1.6, #5686,
+        // #5718); its plan splits those not numbers or maths again
+        // (`Planning::split_joined`).
+        let joins = component_type.joins_references()
             || matches!(
                 component_type.list_entry(),
                 Some(crate::components::EntryKind::Number | crate::components::EntryKind::Math)
@@ -3117,8 +3117,8 @@ impl SourceReader<'_> {
         // an empty one in the middle (LISTS-1.6); `filled` is whether an
         // element child was the entry since the last comma.
         let mut filled = false;
-        // A list's references side by side are one entry; an operator's
-        // are operands of their own.
+        // References side by side are one entry, or one operand, where the
+        // owner's type takes them so.
         let joins = ar.refs_join
             && ComponentType::from_tag(owner).is_some_and(|ty| {
                 crate::components::values::list::is_list(ty) || ty.joins_references()
@@ -3179,9 +3179,8 @@ impl SourceReader<'_> {
                 // Split by spaces, a reference with no space beside it is
                 // part of the entry the text there is (`2$a` is one
                 // entry, `2 $a` two; LISTS-1.6), and so is one right after
-                // another in a list (`$a$b` is their product, #4885). In an
-                // operator each is an operand of its own (`<sum>$a$b</sum>`
-                // adds two).
+                // another in a list or an operator (`$a$b` is their
+                // product, #4885, #5718). Elsewhere each is its own.
                 NodeKind::Macro if depth <= 0 && !commas => {
                     if piece.is_empty() && !frags.is_empty() && !joins {
                         end(&mut frags, &mut piece, &mut pieces, false);
