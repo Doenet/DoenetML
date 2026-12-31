@@ -1857,8 +1857,10 @@ list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType
 # so `type` on its extend is an error whatever its value (REFERENCES-1.9,
 # LISTS-2.8): the message suggests writing `type` on the source, when
 # $sourceIsList is `yes` (`$source` names a `<list>` that is no extend
-# itself), or a `copy`.
+# itself), or a `copy`. An `<angle>` ($attribute `radians` or `degrees`) has
+# its source's measure, and `inDegrees` says how that is shown.
 extend-attribute-changes-content = { $componentType ->
+        [angle] An `extend` of `{ $source }` has the measure of `{ $source }`, so it can't be given `{ $attribute }`. To choose whether the measure is shown in degrees, use `inDegrees`. To make an `<angle>` with a measure of its own, use `copy`.
         [list] An `extend` of `{ $source }` holds the same entries as `{ $source }`, read as `{ $source }` reads them, so it can't be given `{ $attribute }`. To read the entries as another type, { $sourceIsList ->
             [yes] write `{ $attribute }` on the `<list>` `{ $source }` names, or use `copy` to make a new `<list>`.
            *[other] use `copy` to make a new `<list>`.

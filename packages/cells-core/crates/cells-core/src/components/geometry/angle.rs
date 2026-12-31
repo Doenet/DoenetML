@@ -143,6 +143,7 @@ fn names_a_text(ctx: &PlanCtx<'_, '_>, source: &Source) -> bool {
 /// and no measure nothing gives its measure, which is a blank (VALUES-2.3).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
+    refuse_own_measure(ctx)?;
     // A measure read from what a reader enters can be blank, and a radius
     // no number, which leaves it a blank (a measure that is a symbol is
     // kept): an info at it, at load (DIAGNOSTICS-2.9, #5180).
@@ -528,6 +529,33 @@ fn warn_unused(ctx: &mut PlanCtx<'_, '_>, points: usize, lines: usize, content: 
             &format!("Only the first side `{name}` gives is used, because `{by}` gives the measure, which places the second. The rest is ignored."),
             &args,
         );
+    }
+}
+
+/// An extend given a measure of its own, in `radians` or `degrees`: an error
+/// at each, whatever its value, as its measure is its source's
+/// (angle.extend, #5635).
+fn refuse_own_measure(ctx: &PlanCtx<'_, '_>) -> Result<()> {
+    let Some(referent) = ctx.extend_shown() else {
+        return Ok(());
+    };
+    let mut errors: Vec<Error> = ["radians", "degrees"]
+        .into_iter()
+        .filter(|name| ctx.written_attr_nodes(name).is_some())
+        .map(|name| Error::AtAttr {
+            attr: name.to_string(),
+            error: Box::new(Error::ExtendAttributeChangesContent {
+                attribute: name.to_string(),
+                referent: referent.clone(),
+                tag: "angle".to_string(),
+                source_is_list: None,
+            }),
+        })
+        .collect();
+    match errors.len() {
+        0 => Ok(()),
+        1 => Err(errors.remove(0)),
+        _ => Err(Error::Several(errors)),
     }
 }
 

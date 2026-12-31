@@ -1002,6 +1002,8 @@ export type MessageKey =
     | "not-allowed-here"
     | "larger-than-can-be-built"
     | "attribute-needed-missing"
+    | "annotation-ref-not-usable"
+    | "annotation-never-read"
     | "ode-system-no-equation"
     | "component-needs-content"
     | "region-between-curves-needs-two-functions"
@@ -2105,6 +2107,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "not-allowed-here",
     "larger-than-can-be-built",
     "attribute-needed-missing",
+    "annotation-ref-not-usable",
+    "annotation-never-read",
     "ode-system-no-equation",
     "component-needs-content",
     "region-between-curves-needs-two-functions",

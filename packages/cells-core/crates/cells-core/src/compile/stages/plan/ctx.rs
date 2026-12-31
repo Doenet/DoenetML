@@ -9309,8 +9309,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `extend` written in the source.
     pub(crate) fn extend_shown(&self) -> Option<String> {
         let p = self.elem().extend?;
-        (self.node() != NodeId::NONE && self.elem().copy == crate::dast::CopyKind::Extend)
-            .then(|| format!("${}", self.p.ar.ref_display(self.p.rd.dast, p)))
+        let d = self.p.rd.dast;
+        if self.node() == NodeId::NONE || self.elem().copy != crate::dast::CopyKind::Extend {
+            return None;
+        }
+        // A value's reference reads one of its props, which isn't written.
+        let written = (crate::dast::EXTEND_ATTRS.iter())
+            .find_map(|a| d.attr_peek(self.node(), a))
+            .and_then(|a| self.p.rd.single_macro(a))
+            .map(|m| d.macro_written(m));
+        Some(format!(
+            "${}",
+            written.unwrap_or_else(|| self.p.ar.ref_display(d, p).to_string())
+        ))
     }
 
     /// The pieces a bare `copy` of a list of its own pieces has as its own

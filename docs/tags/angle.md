@@ -143,22 +143,6 @@ expectedFailures:
             - 'no error at "degrees=\"13\""'
             - 'no error at "radians=\"4\""'
             - 'no error at "degrees=\"14\""'
-    cells:
-        ref: "#5635"
-        reason: "no error, and the measure is taken or ignored"
-        fails:
-            - 'p shows'
-            - 'q shows'
-            - 'r shows'
-            - 's shows'
-            - 'no error at "radians=\"1\""'
-            - 'no error at "degrees=\"11\""'
-            - 'no error at "radians=\"2\""'
-            - 'no error at "degrees=\"12\""'
-            - 'no error at "radians=\"3\""'
-            - 'no error at "degrees=\"13\""'
-            - 'no error at "radians=\"4\""'
-            - 'no error at "degrees=\"14\""'
 ```
 
 ```yaml case
@@ -183,15 +167,6 @@ expectedFailures:
             - 'no error at "radians=\"pi/3\""'
             - 'no error at "degrees=\"20\""'
             - 'no error at "degrees=\"30\""'
-    cells:
-        ref: "#5635"
-        reason: "no error, and the measure is taken or ignored"
-        fails:
-            - 'p shows'
-            - 'q shows'
-            - 'no error at "radians=\"pi/3\""'
-            - 'no error at "degrees=\"20\""'
-            - 'no error at "degrees=\"30\""'
 ```
 
 ```yaml case
@@ -206,12 +181,6 @@ expect:
     diagnostics: [{ level: error, marks: 'degrees="30"', quotes: ["$ans.submittedResponse", inDegrees, copy] }]
 expectedFailures:
     js:
-        ref: "#5635"
-        reason: "no error, and the measure is taken or ignored"
-        fails:
-            - 'p shows'
-            - 'no error at "degrees=\"30\""'
-    cells:
         ref: "#5635"
         reason: "no error, and the measure is taken or ignored"
         fails:
@@ -280,14 +249,6 @@ expectedFailures:
     js:
         ref: "#5635"
         reason: "no error, and the measure is ignored"
-        fails:
-            - 'p shows'
-            - 'no error at "degrees=\"11\""'
-            - 'no error at "radians=\"1\""'
-            - 'no error at "degrees=\"12\""'
-    cells:
-        ref: "#5635"
-        reason: "no error, and the measure is used"
         fails:
             - 'p shows'
             - 'no error at "degrees=\"11\""'

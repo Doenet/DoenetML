@@ -97,7 +97,8 @@ pub enum Error {
     /// makes (a repeat's `for`): an extend is the same thing again, so it
     /// can't make other content (REFERENCES-1.9).
     #[error(
-        "this extend of '{referent}' writes `{attribute}`, which decides what the <{tag}> holds, but an extend is the same <{tag}> again; remove `{attribute}`, or use copy to make a new <{tag}> from '{referent}'"
+        "this extend of '{referent}' writes `{attribute}`, which decides what the <{tag}> holds, but an extend is the same <{tag}> again; remove `{attribute}`{shown}, or use copy to make a new <{tag}> from '{referent}'",
+        shown = if tag == "angle" { ", or use inDegrees to show its measure in degrees" } else { "" }
     )]
     ExtendAttributeChangesContent {
         /// The attribute written.
