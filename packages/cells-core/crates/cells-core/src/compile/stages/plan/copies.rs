@@ -2380,6 +2380,33 @@ impl<'a> Planning<'a> {
             .then_some(Referent::Path(p, rt, re))
     }
 
+    /// Whether the choice input that `extend` `p` of an element of template
+    /// `t` names selects several: what it writes, else what the one it is
+    /// itself made from does. None where the templates name none.
+    fn source_selects_multiple(&mut self, t: TemplateId, p: RefId) -> Option<bool> {
+        const ATTR: &str = "selectMultiple";
+        let (mut t, mut p) = (t, p);
+        for _ in 0..64 {
+            let (rt, re) = match self.extend_referent(t, p)? {
+                Referent::Here(r) => (t, r),
+                Referent::Path(_, rt, re) => (rt, re),
+            };
+            let row = self.rd.referent_row(rt, re);
+            match row.extend {
+                Some(next) if self.rd.dast.attr_peek(row.node, ATTR).is_none() => {
+                    (t, p) = (rt, next);
+                }
+                _ => {
+                    let record = self.parsed.record(rt, re).ok()?;
+                    return Some(crate::components::inputs::choice_input::selects_multiple(
+                        &record,
+                    ));
+                }
+            }
+        }
+        None
+    }
+
     /// Whether element `e`, an extend of the curve `p` names (a function,
     /// a parabola: what has samples), is sampled over another x-range than
     /// its referent: it sits in another graph, or in one where the
@@ -2948,8 +2975,35 @@ impl<'a> Planning<'a> {
         // source's choice and choices (REFERENCES-1.9, #3692, #4989).
         let ty = self.rd.own_row(t, e).component_type;
         let dast = self.rd.dast;
+        // Its source's `selectMultiple`, written again, changes nothing. The
+        // other one would have the two hold one selection two ways, which
+        // the JS core does: refused, not a selection of its own (#4989).
+        let selects_as_source = match extend {
+            Some(p)
+                if ty.def().flags.drawn_extend_is_bare
+                    && bare
+                    && !has_children
+                    && own_attrs
+                        .iter()
+                        .any(|o| o.eq_ignore_ascii_case("selectMultiple")) =>
+            {
+                let several = crate::components::inputs::choice_input::selects_multiple;
+                let own = several(&self.parsed.record(t, e)?);
+                let same = self.source_selects_multiple(t, p) == Some(own);
+                if !same {
+                    return Err(Error::Unsupported(format!(
+                        "an extend of a <{}> that changes its `selectMultiple`: write it on '${}'",
+                        ty.tag(),
+                        self.ar.ref_display(d, p)
+                    )));
+                }
+                true
+            }
+            _ => false,
+        };
         let own_setting = |o: &String| {
             o.eq_ignore_ascii_case("placeHolder")
+                || selects_as_source && o.eq_ignore_ascii_case("selectMultiple")
                 || o.eq_ignore_ascii_case("inline")
                     && dast
                         .attr_peek(el, o)
