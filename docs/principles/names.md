@@ -293,7 +293,6 @@ expectedFailures:
             - 'after the load: no error at "Copy=\"$g.xMin\""'
             - 'after the load: unexpected error cells-unsupported-attribute at "xMin=\"1\""'
             - 'after the load: unexpected error cells-banned at "<math copy=\"$m\" Copy=\"$g.xMin\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "xmin=\"-3\""'
 ```
 
 ```yaml case
@@ -5043,7 +5042,6 @@ expectedFailures:
         ref: "#5129"
         reason: "all but the selectRandomNumbers' bound are another error, at the attribute or the whole tag"
         fails:
-            - 'after the load: no error at "$a[1]"'
             - 'after the load: no error at "$b.x"'
             - 'after the load: no error at "$d[1]"'
             - 'after the load: no error at "$e[1].v"'
@@ -5911,9 +5909,9 @@ expectedFailures:
             - "after the load: renders n: label"
             - "after the load: renders c: label"
             - "after the load: renders d: label"
-            - 'after the load: unexpected error doenet-w0203 at "$l"'
-            - 'after the load: unexpected error doenet-w0203 at "$m"'
             - 'after the load: unexpected error doenet-w0203 at "$n2"'
+            - 'after the load: unexpected error doenet-e0005 at "$l"'
+            - 'after the load: unexpected error doenet-e0005 at "$m"'
 ```
 
 ```yaml case

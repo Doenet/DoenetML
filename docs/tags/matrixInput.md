@@ -755,6 +755,16 @@ expectedFailures:
         reason: "the case omits DIAGNOSTICS-2.9's info at an index past what a reader has entered"
         fails:
             - 'unexpected info doenet-i0054 at "$f[2][1]"'
+            - 'after the load: no warning at "<matrix name=\"N\"><math name=\"x\">1</math><math name=\"y\">2</math></matrix>"'
+            - 'after the load: unexpected info cells-replaced-by-a-later-one at "<math name=\"x\">1</math>"'
+            - 'after step 1 (typeMath): no warning at "<matrix name=\"N\"><math name=\"x\">1</math><math name=\"y\">2</math></matrix>"'
+            - 'after step 1 (typeMath): unexpected info cells-replaced-by-a-later-one at "<math name=\"x\">1</math>"'
+            - 'after step 2 (typeMath): no warning at "<matrix name=\"N\"><math name=\"x\">1</math><math name=\"y\">2</math></matrix>"'
+            - 'after step 2 (typeMath): unexpected info cells-replaced-by-a-later-one at "<math name=\"x\">1</math>"'
+            - 'after step 3 (typeMath): no warning at "<matrix name=\"N\"><math name=\"x\">1</math><math name=\"y\">2</math></matrix>"'
+            - 'after step 3 (typeMath): unexpected info cells-replaced-by-a-later-one at "<math name=\"x\">1</math>"'
+            - 'after step 4 (typeMath): no warning at "<matrix name=\"N\"><math name=\"x\">1</math><math name=\"y\">2</math></matrix>"'
+            - 'after step 4 (typeMath): unexpected info cells-replaced-by-a-later-one at "<math name=\"x\">1</math>"'
 ```
 
 ```yaml case

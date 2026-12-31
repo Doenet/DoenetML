@@ -3813,10 +3813,8 @@ expectedFailures:
         ref: "#3311, #5734"
         reason: "a warning, or nothing in a list, with no error box; an `<and>` or an `<or>` holding a word beside a boolean is refused, so it shows no value"
         fails:
-            - 'after the load: shows'
-            - 'no error at "<not>hello</not>"'
+            - "after the load: shows"
             - 'no error at "<list type=\"boolean\">hello true</list>"'
-            - 'unexpected warning doenet-w0203 at "<not>hello</not>"'
 ```
 
 ```yaml case
@@ -3981,10 +3979,9 @@ expectedFailures:
         ref: "#3311, #4513"
         reason: "for `hide` and a `<when>`, an error at the whole tag, not at the reference; for a number attribute, a warning with no error box"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'no error at "$c"'
             - 'unexpected error cells-no-default-prop at "<p hide=\"$c\">a</p>"'
-            - 'unexpected warning doenet-w0203 at "$c"'
             - 'unexpected error cells-no-default-prop at "<when>$c</when>"'
 ```
 
@@ -4298,11 +4295,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
-            - 'after the load: shows'
-            - 'no error at "$b"'
-            - 'no error at "$n"'
-            - 'unexpected warning doenet-w0203 at "$b"'
-            - 'unexpected warning doenet-w0203 at "$n"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4491,14 +4484,8 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
-            - 'after the load: shows'
-            - 'no error at "$t"'
-            - 'no error at "$n"'
-            - 'unexpected warning doenet-w0203 at "$t"'
-            - 'unexpected warning doenet-w0203 at "$n"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 3 (setBoolean): shows'
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -4566,10 +4553,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: renders Q: coords'
-            - 'no error at "$b"'
-            - 'unexpected warning doenet-w0203 at "$b"'
+            - "after the load: renders Q: coords"
 ```
 
 ```yaml case
@@ -4674,18 +4658,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: g shows'
-            - 'no error at "<boolean name=\"q\">true</boolean>"'
-            - 'no error at "<math name=\"w\">3</math>"'
-            - 'no error at "<number name=\"z\">2</number>"'
-            - 'no error at "<boolean name=\"h\">true</boolean>"'
-            - 'no error at "<boolean>false</boolean>"'
-            - 'unexpected warning doenet-w0203 at "<boolean name=\"q\">true</boolean>"'
-            - 'unexpected warning doenet-w0203 at "<math name=\"w\">3</math>"'
-            - 'unexpected warning doenet-w0203 at "<number name=\"z\">2</number>"'
-            - 'unexpected warning doenet-w0203 at "<boolean name=\"h\">true</boolean>"'
-            - 'unexpected warning doenet-w0203 at "<boolean>false</boolean>"'
+            - "after the load: g shows"
 ```
 
 ```yaml case
@@ -4812,12 +4785,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
         fails:
-            - 'after the load: shows'
-            - 'after the load: renders Q: coords'
-            - 'no error at "$n"'
-            - 'no error at "$b"'
-            - 'unexpected warning doenet-w0203 at "$n"'
-            - 'unexpected warning doenet-w0203 at "$b"'
+            - "after the load: renders Q: coords"
 ```
 
 ```yaml case

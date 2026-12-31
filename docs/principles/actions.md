@@ -1998,7 +1998,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a second diagnostic, a warning at the reference"
         fails:
-            - 'unexpected warning doenet-w0203 at "$Qs"'
+            - 'after the load: unexpected error doenet-w0203 at "$Qs"'
 ```
 
 ```yaml case

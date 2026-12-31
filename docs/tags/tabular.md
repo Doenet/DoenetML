@@ -1376,7 +1376,7 @@ expectedFailures:
         reason: "a cell in a text has no value: a blank with a warning (a math and a number read its math)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0203 at "$c"'
+            - 'after the load: unexpected error doenet-w0203 at "$c"'
 ```
 
 ```yaml case

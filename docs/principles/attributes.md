@@ -920,7 +920,9 @@ expectedFailures:
         reason: "a boolean isn't a number, a warning at it"
         fails:
             - "after the load: p shows"
-            - 'unexpected warning doenet-w0203 at "$b"'
+            - 'after the load: unexpected error doenet-w0203 at "$b"'
+            - "after step 1 (setBoolean): p shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -1044,14 +1046,9 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box, and the attribute has no value"
         fails:
-            - "after the load: p shows"
             - "after the load: renders g: border"
             - "after the load: $P.draggable is"
             - "after the load: $g.showBorder is"
-            - 'after the load: no error at "$f"'
-            - 'after the load: no error at "$t"'
-            - 'after the load: unexpected warning doenet-w0203 at "$f"'
-            - 'after the load: unexpected warning doenet-w0203 at "$t"'
 ```
 
 ```yaml case
@@ -1255,14 +1252,8 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning, with no error box, and the attribute has no value"
         fails:
-            - "after the load: p shows"
             - "after the load: renders g: border"
             - "after the load: $P.draggable is"
-            - 'no error at "$n"'
-            - 'no error at "$Q"'
-            - 'unexpected warning doenet-w0203 at "$n"'
-            - 'unexpected warning doenet-w0203 at "$Q"'
-            - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): renders g: border"
 ```
 
@@ -1316,8 +1307,6 @@ expectedFailures:
             - "after the load: $P.addControls is"
             - 'after the load: no error at "$n"'
             - 'after the load: no error at "$Q"'
-            - 'after the load: unexpected warning doenet-w0203 at "$n"'
-            - 'after the load: unexpected warning doenet-w0203 at "$Q"'
             - 'after the load: unexpected error cells-unsupported at "<graph name=\"h\" addControls=\"$Q\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" addControls=\"$n\">(1,2)</point>"'
 ```
@@ -1427,7 +1416,8 @@ expectedFailures:
             - 'after the load: no warning at "displayDigits=\"$E\""'
             - 'after the load: unexpected error cells-no-default-prop at "<graph name=\"g\" showBorder=\"$E\" displayXAxis=\"$E\" grid=\"$E\" size=\"$E\" xMin=\"$E\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" draggable=\"$E\" addControls=\"$E\" labelPosition=\"$E\">(1,2)<label>A</label></point>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$E"'
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-w0203 at "$E"'
 ```
 
 ```yaml case

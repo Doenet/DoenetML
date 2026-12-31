@@ -471,10 +471,8 @@ expectedFailures:
         ref: "#5683, #4091"
         reason: "the proof is not drawn, and an item has no number"
         fails:
-            - 's shows'
-            - 'p shows'
-            - 'renders w'
-            - 'step 1'
+            - "p shows"
+            - "renders w"
 ```
 
 ```yaml case

@@ -2725,14 +2725,8 @@ expectedFailures:
         reason: "a text is refused, or not read, in most number parameters"
         fails:
             - "after the load: p shows"
-            - "after the load: q shows"
             - 'after the load: unexpected error doenet-e0074 at "exclude=\"$k\""'
-            - 'after the load: unexpected error doenet-e0074 at "from=\"$k\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$k\""'
-            - 'after the load: unexpected error doenet-e0074 at "step=\"$k\""'
-            - 'after the load: unexpected error doenet-e0074 at "from=\"1\""'
             - 'after the load: unexpected error doenet-e0074 at "from=\"$w\""'
-            - 'after the load: unexpected error doenet-e0073 at "<select numToSelect=\"$k\" type=\"text\">u u</select>"'
 ```
 
 ```yaml case
@@ -2917,9 +2911,7 @@ expectedFailures:
         ref: "#3311"
         reason: "a warning at the reference, and a second diagnostic, an error, at the attribute"
         fails:
-            - 'no error at "$b"'
             - 'unexpected error doenet-e0074 at "to=\"$b + 2\""'
-            - 'unexpected warning doenet-w0203 at "$b"'
 ```
 
 ```yaml case
@@ -8690,16 +8682,16 @@ expectedFailures:
         reason: "a reference to the conditional has no value"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0203 at "$g"'
             - 'after the load: unexpected error cells-no-default-prop at "<when>'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "$g"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<when>'
             - "after step 2 (submit): q shows"
-            - 'after step 2 (submit): unexpected warning doenet-w0203 at "$g"'
             - 'after step 2 (submit): unexpected error cells-no-default-prop at "<when>'
-            - 'after step 3 (typeMath): unexpected warning doenet-w0203 at "$g"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<when>'
             - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'after the load: unexpected error doenet-w0203 at "$g"'
+            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$g"'
+            - 'after step 2 (submit): unexpected error doenet-w0203 at "$g"'
+            - 'after step 3 (typeMath): unexpected error doenet-w0203 at "$g"'
 ```
 
 ```yaml case

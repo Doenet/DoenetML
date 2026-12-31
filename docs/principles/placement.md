@@ -168,8 +168,8 @@ expectedFailures:
         reason: "a module is a blank in a math, with a warning"
         fails:
             - "after the load: p shows"
-            - 'unexpected warning doenet-w0203 at "<module><math>1</math></module>"'
-            - 'unexpected warning doenet-w0203 at "$m"'
+            - 'after the load: unexpected error doenet-w0203 at "<module><math>1</math></module>"'
+            - 'after the load: unexpected error doenet-w0203 at "$m"'
 ```
 
 ```yaml case

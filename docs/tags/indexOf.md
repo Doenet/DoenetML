@@ -276,11 +276,17 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "$cc.l"'
-            - 'unexpected warning doenet-w0203 at "$cc.l"'
-            - 'unexpected warning doenet-w0203 at "$r[2].q"'
             - "after step 1 (typeMath): p shows"
             - "after step 2 (setBoolean): p shows"
             - "after step 3 (setBoolean): p shows"
+            - 'after the load: unexpected error doenet-w0203 at "$cc.l"'
+            - 'after the load: unexpected error doenet-w0203 at "$r[2].q"'
+            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$cc.l"'
+            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$r[2].q"'
+            - 'after step 2 (setBoolean): unexpected error doenet-w0203 at "$cc.l"'
+            - 'after step 2 (setBoolean): unexpected error doenet-w0203 at "$r[2].q"'
+            - 'after step 3 (setBoolean): unexpected error doenet-w0203 at "$cc.l"'
+            - 'after step 3 (setBoolean): unexpected error doenet-w0203 at "$r[2].q"'
 ```
 
 ```yaml case

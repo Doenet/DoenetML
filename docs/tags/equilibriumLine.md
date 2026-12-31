@@ -241,8 +241,8 @@ expectedFailures:
         reason: "a blank with a warning, and an error at the extend"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0203 at "$e"'
             - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$e\"/>"'
+            - 'after the load: unexpected error doenet-w0203 at "$e"'
 ```
 
 ```yaml case
