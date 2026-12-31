@@ -3068,6 +3068,50 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
     }
 }
 
+/// Whether attribute `attr` of a `<tag>` takes one value, whatever its type:
+/// given a reference to what holds nothing, it is read as written empty, so
+/// as not written (VALUES-1.7, #5716). Not a list, a name or what names a
+/// component; nor a text `<substitute>`'s `replacement`, an empty text there.
+pub(crate) fn attr_takes_one_of_any(tag: &str, attr: &str) -> bool {
+    let Some(ty) = ComponentType::from_tag(tag) else {
+        return false;
+    };
+    if ty == ComponentType::Substitute && attr.eq_ignore_ascii_case("replacement") {
+        return false;
+    }
+    let of_anchor = match ty.anchor_props() {
+        Some(_) => ANCHOR_PRESENTATION_ATTRS,
+        None => &[],
+    };
+    // Declared as lists: a graph's `grid`, a word or two spacings, and a
+    // sequence's parameters, each one value.
+    let of_type: &[&str] = match ty.tag() {
+        "graph" => &["grid"],
+        "sequence" | "repeatForSequence" => &["type", "from", "to", "step", "length"],
+        _ => &[],
+    };
+    attr_takes_one_value(tag, attr, true)
+        || of_type.iter().any(|p| crate::dast::same_attr(attr, p))
+        || ty.def().attributes.iter().any(|a| {
+            crate::dast::same_attr(attr, a.name)
+                && !matches!(
+                    a.kind,
+                    AttrKind::Points { .. }
+                        | AttrKind::Scalars
+                        | AttrKind::Entries
+                        | AttrKind::Written
+                        | AttrKind::Ref
+                        | AttrKind::Component
+                        | AttrKind::Link
+                        | AttrKind::After(_)
+                )
+        })
+        || (PRESENTATION_ATTRS.iter())
+            .chain(of_anchor)
+            .chain(ty.def().presentation)
+            .any(|p| crate::dast::same_attr(attr, p))
+}
+
 /// The named sequence a bare reference to a component of type `ty` reads
 /// whole, `prop` its planned props: the values chosen of a choice input
 /// that selects several (choiceInput.select-multiple, #3691). None for any

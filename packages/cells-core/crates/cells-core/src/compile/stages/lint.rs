@@ -638,8 +638,18 @@ fn empty_value(d: &Dast, n: NodeId, a: crate::dast::AttrId) -> Diagnostic {
         if d.attr_is_blank(a) {
             format!("the `{name}` attribute is empty, so it is read as not written")
         } else {
+            // A `<number>`, or a `<group>` in any attribute of one value.
+            let of = match *d.attr_children(a) {
+                [m] => match *d.macro_path(m) {
+                    [to] => Names::default()
+                        .only(d, d.strings.get(to))
+                        .map_or("number", |g| d.str(g)),
+                    _ => "number",
+                },
+                _ => "number",
+            };
             format!(
-                "the `{name}` attribute reads a `<number>` with nothing in it, so it is read as not written"
+                "the `{name}` attribute reads a `<{of}>` with nothing in it, so it is read as not written"
             )
         },
     );

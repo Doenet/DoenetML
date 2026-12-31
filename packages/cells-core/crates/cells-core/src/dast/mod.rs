@@ -1076,6 +1076,7 @@ impl Dast {
     pub(crate) fn settle_attributes(&mut self) {
         self.write_bare_true();
         self.hide_empty_values(crate::components::attr_takes_one_value);
+        self.take_out_references_to_nothing(crate::components::attr_takes_one_of_any);
         crate::components::values::sequence_parameters::take_out_invalid(self);
         self.take_out_negative_styles();
         self.settle_conditions();
@@ -1405,6 +1406,46 @@ impl Dast {
                     rare.emptied.push(at);
                 }
             }
+        }
+    }
+
+    /// Takes each attribute that `one_value` says takes one value, by its
+    /// element's tag and its name, out of what its element writes where the
+    /// whole of it is a reference to a `<group>` that holds nothing: it is as
+    /// if it were written empty, listed in [`Dast::emptied`] (VALUES-1.7,
+    /// #5716). Run once, at load.
+    fn take_out_references_to_nothing(&mut self, one_value: impl Fn(&str, &str) -> bool) {
+        // Cheap first: few documents hold an empty group.
+        let empty = |d: &Dast, n: NodeId| {
+            d.kind(n) == NodeKind::Element
+                && d.str(n) == "group"
+                && d.copy_kind(n).is_none()
+                && (d.children(n).iter())
+                    .all(|&k| d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty())
+        };
+        if !NodeId::below(self.len()).any(|n| empty(self, n)) {
+            return;
+        }
+        let names = crate::compile::Names::default();
+        let mut found = Vec::new();
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element {
+                continue;
+            }
+            for a in self.attrs(n) {
+                if let &[m] = self.attr_children(a)
+                    && let &[to] = self.macro_path(m)
+                    && !self.macro_has_index(m)
+                    && one_value(self.str(n), self.attr_name(a))
+                    && (names.only(self, self.strings.get(to))).is_some_and(|g| empty(self, g))
+                {
+                    found.push((n, a));
+                }
+            }
+        }
+        // Last first, so each one's id stays where it is.
+        for (n, a) in found.into_iter().rev() {
+            self.take_out(n, a, Rejected::Blank);
         }
     }
 

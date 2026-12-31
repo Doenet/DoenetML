@@ -1341,26 +1341,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0119 at "<graph name=\"g\" showBorder=\"$E\" displayXAxis=\"$E\" grid=\"$E\" size=\"$E\" xMin=\"$E\"/>"'
             - 'after the load: unexpected info doenet-i0048 at "<point name=\"P\" draggable=\"$E\" addControls=\"$E\" labelPosition=\"$E\">(1,2)<label>A</label></point>"'
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$E\">x+x</math>"'
-    cells:
-        ref: "#5716, #5713"
-        reason: "an error box in place of the graph, an error at the reference in place of a warning at the attribute, and draggable has no value"
-        fails:
-            - "after the load: renders g: it is not drawn"
-            - "after the load: $P.draggable is"
-            - 'after the load: no warning at "showBorder=\"$E\""'
-            - 'after the load: no warning at "displayXAxis=\"$E\""'
-            - 'after the load: no warning at "grid=\"$E\""'
-            - 'after the load: no warning at "size=\"$E\""'
-            - 'after the load: no warning at "xMin=\"$E\""'
-            - 'after the load: no warning at "draggable=\"$E\""'
-            - 'after the load: no warning at "addControls=\"$E\""'
-            - 'after the load: no warning at "labelPosition=\"$E\""'
-            - 'after the load: no warning at "hide=\"$E\""'
-            - 'after the load: no warning at "simplify=\"$E\""'
-            - 'after the load: no warning at "displayDigits=\"$E\""'
-            - 'after the load: unexpected error cells-no-default-prop at "<graph name=\"g\" showBorder=\"$E\" displayXAxis=\"$E\" grid=\"$E\" size=\"$E\" xMin=\"$E\"/>"'
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-w0203 at "$E"'
 ```
 
 ```yaml case
