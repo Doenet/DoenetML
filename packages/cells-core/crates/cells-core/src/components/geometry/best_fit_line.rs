@@ -5,6 +5,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::values::curve;
 use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
@@ -86,8 +87,9 @@ component! {
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {
         data: LivePoints,
-        // The names of its equation's variables, as a line's.
-        variables: Text,
+        // Its equation's variables, each a symbol or a reference to a math
+        // holding one, as a function's.
+        variables: Entries,
         // The current core takes a line's here and follows neither: its
         // data place it. Taken, and said to do nothing.
         parallelTo: Written,
@@ -106,7 +108,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let mut wiring = ElemWiring::with_list(ComponentType::BestFitLine, 2);
     let attrs = Attrs::of(ctx.record());
-    let (x, y) = super::line::variables(attrs.variables.as_deref());
+    let variables = variables(ctx, attrs.variables)?;
     for (name, written) in [
         ("parallelTo", attrs.parallelTo),
         ("perpendicularTo", attrs.perpendicularTo),
@@ -237,7 +239,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         VecOp::LinePointsFromCoeffs,
         vec![at.coeffvar1, at.coeffvar2, at.coeff0],
     );
-    let (vx, vy) = (wiring.hidden(ctx.symbol(&x)), wiring.hidden(ctx.symbol(&y)));
+    let [vx, vy] = variables.map(|v| wiring.hidden_wire(v));
     // `y = m x + k` in its variables, as the current core writes the fit; blank with no
     // fit.
     let equation = Wire::computed(
@@ -262,6 +264,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         data: points.map_or_else(Wire::absent, Wire::own),
     });
     Ok(wiring)
+}
+
+/// Its equation's two variables, the horizontal one first: those of
+/// `variables`, a missing one the usual name. With an entry that is no symbol,
+/// an error at the attribute, all of it is read as not written
+/// (bestFitLine.variables, DIAGNOSTICS-2.8, #5465).
+fn variables(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<[Wire; 2]> {
+    let mut written = curve::variables_of(ctx, "variables", pieces)?;
+    let empty = |text: &str| text.trim().is_empty();
+    if written.is_empty()
+        && ctx
+            .written_attr_text("variables")
+            .is_some_and(|t| empty(&t))
+    {
+        ctx.error_not_boxing(&Error::BadVariable {
+            attr: "variables".to_string(),
+            text: String::new(),
+        });
+    }
+    if written.iter().any(Option::is_none) {
+        written.clear();
+    }
+    let [x, y] = <[_; 2]>::try_from(curve::n_variables(ctx, written, 2))
+        .unwrap_or_else(|_| unreachable!("two variables were asked for"));
+    Ok([x.wire, y.wire])
 }
 
 /// The points of `data` as one list of math, a collect among it whose
