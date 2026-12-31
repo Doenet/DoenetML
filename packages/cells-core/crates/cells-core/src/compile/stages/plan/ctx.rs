@@ -2397,6 +2397,50 @@ impl<'a> PlanCtx<'_, 'a> {
         self.hide_known(rt, r).filter(|&on| row.cloned || !on)
     }
 
+    /// Whether the element's child `child` is hidden by its own `hide`, as
+    /// far as the DoenetML shows: one an extend or a copy makes by its
+    /// original's where it writes none.
+    pub(crate) fn child_hiding(&self, child: &Inner) -> Hiding {
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let (mut t, mut k) = (self.t, child.0);
+        for _ in 0..32 {
+            let row = match k == child.0 && t == self.t {
+                true => rd.owned_row(t, self.e, k),
+                false => rd.referent_row(t, k),
+            };
+            let node = row.attr_node(d, "hide");
+            if node != NodeId::NONE
+                && let Some(a) = d.attr_peek(node, "hide")
+            {
+                let nodes = d.attr_children(a);
+                // Text it holds for good, true or false (`$t` of a
+                // `<boolean>` nothing changes).
+                let word = rd.fixed_text(t, row.name_scope, nodes);
+                return match word.map(|w| w.trim().to_ascii_lowercase()).as_deref() {
+                    Some("" | "true") => Hiding::Hidden,
+                    Some("false") => Hiding::Shown,
+                    _ if rd.a_reader_changes(t, row.name_scope, nodes) => {
+                        let written = |&n: &NodeId| match d.kind(n) {
+                            NodeKind::Macro => format!("${}", d.macro_written(n)),
+                            _ => d.str(n).to_string(),
+                        };
+                        Hiding::Varies(nodes.iter().map(written).collect())
+                    }
+                    _ => Hiding::Unknown,
+                };
+            }
+            let Some(p) = row.extend else {
+                return Hiding::Shown;
+            };
+            let Some(source) = rd.static_target(&self.p.ar, t, p) else {
+                return Hiding::Unknown;
+            };
+            (t, k) = source;
+        }
+        Hiding::Unknown
+    }
+
     /// The flag `name` element `k` of the template writes, a literal
     /// (`hide`, `hide="true"`, `hide="false"`): `Some(None)` when it
     /// writes none; None when it is a reference, which only a build reads.
@@ -11535,6 +11579,19 @@ impl<'a> PlanCtx<'_, 'a> {
 /// piecewise function (ADR 0049, [`PlanCtx::children_playing`]).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Inner(ElemId);
+
+/// Whether a child is hidden by its `hide` ([`PlanCtx::child_hiding`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Hiding {
+    /// It writes none, or one that is false for good.
+    Shown,
+    /// Hidden for good.
+    Hidden,
+    /// As a value a reader can change says, written so.
+    Varies(String),
+    /// As a value says that no reader changes.
+    Unknown,
+}
 
 /// One thing written in an element ([`PlanCtx::content_written`]).
 pub(crate) enum Written {

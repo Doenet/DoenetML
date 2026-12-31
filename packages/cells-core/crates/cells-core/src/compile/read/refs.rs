@@ -3984,6 +3984,58 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// Whether a reader can change what is written at `nodes`, in the scope
+    /// of element `scope` of template `t`: it reads an input
+    /// ([`Self::reads_an_input`]), or a value an `<updateValue>` writes
+    /// ([`Self::action_writes`]), by any chain of references
+    /// (DIAGNOSTICS-2.9). Follows a bounded number of them, and says no past
+    /// them.
+    pub(in crate::compile) fn a_reader_changes(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> bool {
+        if self.reads_an_input(t, scope, nodes) {
+            return true;
+        }
+        let d = self.dast;
+        let mut seen: Vec<(TemplateId, ElemId)> = Vec::new();
+        let mut todo: Vec<(TemplateId, ElemId, NodeId)> =
+            nodes.iter().map(|&n| (t, scope, n)).collect();
+        while let Some((t, scope, n)) = todo.pop() {
+            match d.kind(n) {
+                NodeKind::Element => {
+                    todo.extend(d.children(n).iter().map(|&c| (t, scope, c)));
+                    for a in d.attrs(n) {
+                        todo.extend(d.attr_children(a).iter().map(|&c| (t, scope, c)));
+                    }
+                }
+                NodeKind::Macro => {
+                    let Ok(Some((hops, e))) =
+                        self.lookup_in_doc(t, scope, d.macro_path(n)[0], 0, n)
+                    else {
+                        continue;
+                    };
+                    let at = (self.template_up(t, hops), e);
+                    if seen.contains(&at) || seen.len() >= 64 {
+                        continue;
+                    }
+                    if self.action_writes(at.0, e) {
+                        return true;
+                    }
+                    seen.push(at);
+                    let el = self.elem(at.0, e);
+                    if el.node != NodeId::NONE {
+                        todo.push((at.0, el.name_scope, el.node));
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
     /// Whether element `x` of template `t` is an input of a list a reader
     /// enters (`<mathInput list>`).
     pub(in crate::compile) fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
