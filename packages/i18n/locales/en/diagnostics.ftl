@@ -3947,6 +3947,13 @@ select-from-sequence-coprime-ignored-for-one =
 circle-through-points-in-a-line =
     No circle goes through three points that lie on one line.
 
+# $why is `reader` where a reader can turn one of the lines, else `fixed`.
+angle-lines-make-no-angle =
+    { $why ->
+        [reader] The lines of `betweenLines` are parallel, the same line, or one has no value, so they make no angle: the `<angle>` is blank until a reader turns them so that they meet.
+       *[fixed] The lines of `betweenLines` are parallel, the same line, or one has no value, so they make no angle: the `<angle>` is blank.
+    }
+
 line-through-one-point-twice =
     The two points this `<line>` goes through are the same point, so they do not make a line.
 

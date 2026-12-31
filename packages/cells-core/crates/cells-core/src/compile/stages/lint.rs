@@ -79,6 +79,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(comma_text_entries(dast, &shown));
     list.extend(graph_settings(dast, &shown));
     list.extend(shapes_a_reader_unmakes(dast, &shown, &names));
+    list.extend(angles_of_lines_that_never_meet(dast, &shown, &names));
     list.extend(blank_coordinates(dast, &shown));
     list.extend(radii_from_dragged_points(dast, &shown, &names));
     list.extend(positions_from_anchor(dast, &shown));
@@ -89,6 +90,219 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(content_after_a_run(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// A line as the DoenetML fixes it at load: `a x + b y + c = 0`, with `a`
+/// and `b` both 0 where it has no value, and whether a reader can turn it.
+struct WrittenLine {
+    coeffs: [f64; 3],
+    turnable: bool,
+}
+
+/// Whether node `n` writes no attribute of `names`.
+fn writes_none(d: &Dast, n: NodeId, names: &[&str]) -> bool {
+    names.iter().all(|a| d.attr_peek(n, a).is_none())
+}
+
+/// The content of `n` as text, its labels and descriptions aside; None
+/// where it holds anything else.
+fn written_content(d: &Dast, n: NodeId) -> Option<String> {
+    let mut text = String::new();
+    for &c in d.children(n) {
+        match d.kind(c) {
+            NodeKind::Text => text.push_str(d.str(c)),
+            NodeKind::Element
+                if matches!(d.str(c), "label" | "shortDescription" | "description") => {}
+            _ => return None,
+        }
+    }
+    Some(text)
+}
+
+/// The element of tag `tag`, no copy or extend, that reference `m`, a name
+/// alone, names.
+fn named_whole(d: &Dast, names: &Names, m: NodeId, tag: &str) -> Option<NodeId> {
+    if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+        return None;
+    }
+    let &[name] = d.macro_path(m) else {
+        return None;
+    };
+    let n = names.only(d, d.strings.get(name))?;
+    (d.str(n) == tag && d.copy_kind(n).is_none() && writes_none(d, n, &["extend", "copy"]))
+        .then_some(n)
+}
+
+/// The point written as `(x, y)`, two numbers.
+fn written_tuple(text: &str) -> Option<[f64; 2]> {
+    let inner = text.trim().strip_prefix('(')?.strip_suffix(')')?;
+    let (x, y) = inner.split_once(',')?;
+    let number = |t: &str| crate::compile::constant_math(t.trim()).filter(|v| v.is_finite());
+    Some([number(x)?, number(y)?])
+}
+
+/// The points an attribute such as `through` gives, each written as two
+/// numbers or a `<point>` written so, and whether a reader can drag one.
+fn written_points(d: &Dast, names: &Names, nodes: &[NodeId]) -> Option<(Vec<[f64; 2]>, bool)> {
+    let (mut points, mut draggable) = (Vec::new(), false);
+    for &c in nodes {
+        match d.kind(c) {
+            NodeKind::Text => {
+                let mut rest = d.str(c).trim_start();
+                while !rest.is_empty() {
+                    let end = rest.find(')')? + 1;
+                    points.push(written_tuple(&rest[..end])?);
+                    rest = rest[end..].trim_start();
+                }
+            }
+            NodeKind::Macro => {
+                let p = named_whole(d, names, c, "point")?;
+                if !writes_none(d, p, &["coords", "x", "y", "z", "xs"]) {
+                    return None;
+                }
+                points.push(written_tuple(&written_content(d, p)?)?);
+                // Held where `fixed` or `fixLocation` is written bare or
+                // true, or `draggable` false.
+                let says = |name: &str| {
+                    d.attr_peek(p, name).map(|a| {
+                        let text: String = (d.attr_children(a).iter())
+                            .filter(|&&t| d.kind(t) == NodeKind::Text)
+                            .map(|&t| d.str(t))
+                            .collect();
+                        !text.trim().eq_ignore_ascii_case("false")
+                    })
+                };
+                draggable |= says("fixed") != Some(true)
+                    && says("fixLocation") != Some(true)
+                    && says("draggable") != Some(false);
+            }
+            _ => return None,
+        }
+    }
+    Some((points, draggable))
+}
+
+/// `<line>` `n` where the DoenetML fixes where it is at load: by an
+/// equation in `x` and `y` with number coefficients, or by two points, or
+/// one (else the origin) and a slope. None for any other line.
+fn written_line(d: &Dast, names: &Names, n: NodeId) -> Option<WrittenLine> {
+    if !writes_none(d, n, &["variables", "parallelTo", "perpendicularTo"]) {
+        return None;
+    }
+    let content = written_content(d, n)?;
+    let equation = match d.attr_peek(n, "equation") {
+        Some(a) => {
+            let mut text = String::new();
+            for &c in d.attr_children(a) {
+                if d.kind(c) != NodeKind::Text {
+                    return None;
+                }
+                text.push_str(d.str(c));
+            }
+            Some(text)
+        }
+        None => (!content.trim().is_empty()).then_some(content),
+    };
+    let through = d.attr_peek(n, "through");
+    let slope = d.attr_peek(n, "slope");
+    if let Some(equation) = equation {
+        if through.is_some() || slope.is_some() {
+            return None;
+        }
+        let mut engine = crate::sym::Engine::new();
+        let h = engine.parse(equation.trim()).ok()?;
+        let coeffs = engine.line_coeffs(h, "x", "y")?;
+        return Some(WrittenLine {
+            coeffs,
+            turnable: false,
+        });
+    }
+    let (points, turnable) = match through {
+        Some(a) => written_points(d, names, d.attr_children(a))?,
+        None => (Vec::new(), false),
+    };
+    let (p, q) = match (slope, &points[..]) {
+        (None, &[p, q, ..]) => (p, q),
+        (Some(a), points) if points.len() < 2 => {
+            let mut text = String::new();
+            for &c in d.attr_children(a) {
+                if d.kind(c) != NodeKind::Text {
+                    return None;
+                }
+                text.push_str(d.str(c));
+            }
+            let m = crate::compile::constant_math(text.trim()).filter(|m| m.is_finite())?;
+            let p = points.first().copied().unwrap_or([0.0, 0.0]);
+            (p, [p[0] + 1.0, p[1] + m])
+        }
+        _ => return None,
+    };
+    let (a, b) = (p[1] - q[1], q[0] - p[0]);
+    Some(WrittenLine {
+        coeffs: [a, b, -(a * p[0] + b * p[1])],
+        turnable,
+    })
+}
+
+/// A diagnostic at `betweenLines` of an `<angle>` whose two lines make no
+/// angle at load, as the DoenetML fixes them: they are parallel or the same
+/// line, or one has no value (angle.between-lines, DIAGNOSTICS-2.9,
+/// #5472). An info where a reader can drag a point one of them goes
+/// through, which turns it; else a warning.
+fn angles_of_lines_that_never_meet(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+    names: &Names,
+) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        // A measure written takes the lines' place.
+        if d.kind(n) != NodeKind::Element
+            || d.str(n) != "angle"
+            || shown.contains(&n)
+            || d.copy_kind(n).is_some()
+            || !writes_none(d, n, &["extend", "copy", "radians", "degrees"])
+            || written_content(d, n).is_none_or(|t| !t.trim().is_empty())
+        {
+            continue;
+        }
+        let Some(a) = d.attr_peek(n, "betweenLines") else {
+            continue;
+        };
+        let lines: Option<Vec<WrittenLine>> = (d.attr_children(a).iter())
+            .filter(|&&c| !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty()))
+            .map(|&c| written_line(d, names, named_whole(d, names, c, "line")?))
+            .collect();
+        let Some(Ok([l, m])) = lines.map(<[WrittenLine; 2]>::try_from) else {
+            continue;
+        };
+        let ([a1, b1, _], [a2, b2, _]) = (l.coeffs, m.coeffs);
+        // Parallel to within rounding, or one with no direction.
+        if (a1 * b2 - a2 * b1).abs()
+            > 1e-12 * crate::fmath::hypot(a1, b1) * crate::fmath::hypot(a2, b2)
+        {
+            continue;
+        }
+        let turnable = l.turnable || m.turnable;
+        let mut diagnostic = if turnable {
+            Diagnostic::info(
+                "cells-angle-lines-never-meet",
+                Some(n),
+                "The lines of `betweenLines` are parallel, the same line, or one has no value, so they make no angle: the `<angle>` is blank until a reader turns them so that they meet".to_string(),
+            )
+        } else {
+            Diagnostic::warning(
+                "cells-angle-lines-never-meet",
+                Some(n),
+                "The lines of `betweenLines` are parallel, the same line, or one has no value, so they make no angle: the `<angle>` is blank".to_string(),
+            )
+        };
+        let why = if turnable { "reader" } else { "fixed" };
+        diagnostic.args = texts(vec![("why", why.to_string())]);
+        diagnostic.attribute = Some("betweenLines".to_string());
+        out.push(diagnostic);
+    }
+    out
 }
 
 /// An info at `through` of a `<line>` or a `<circle>` whose points a
