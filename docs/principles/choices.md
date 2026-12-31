@@ -4285,12 +4285,6 @@ steps:
     - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: "A true" }] } }
     - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: "A false" }] } }
     - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: "A true" }] } }
-expectedFailures:
-    cells:
-        ref: "#5909"
-        reason: "a trigger naming what a case holds never fires, and the text isn't drawn as one to click"
-        fails:
-            - "after step 1 (click): Error: no click on the text: clickable is false"
 ```
 
 ```yaml case
@@ -4304,12 +4298,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: 0 0 }] }
 steps:
     - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: 1 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5909"
-        reason: "a trigger naming what a case holds never fires, and the text isn't drawn as one to click"
-        fails:
-            - "after step 1 (click): Error: no click on the text: clickable is false"
 ```
 
 ```yaml case
@@ -4324,14 +4312,6 @@ steps:
     - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5909"
-        reason: "a trigger naming what a case holds never fires"
-        fails:
-            - "after step 1 (click): p shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 3 (click): p shows"
 ```
 
 ```yaml case
@@ -4348,12 +4328,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: 0 1 }] } }
     - { do: click, name: "r[2].cc.x", expect: { showsOf: [{ name: p, shows: 0 2 }] } }
     - { do: click, name: "r[1].cc.x", expect: { showsOf: [{ name: p, shows: 1 2 }] } }
-expectedFailures:
-    cells:
-        ref: "#5909"
-        reason: "a trigger naming what a case holds never fires, and the text isn't drawn as one to click"
-        fails:
-            - "after step 1 (click): Error: no click on the text: clickable is false"
 ```
 
 ```yaml case

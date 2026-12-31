@@ -1989,8 +1989,16 @@ impl<'c> Builder<'c> {
                     // it names when the event comes (#5801).
                     Ok((Resolved::Chosen { items, .. }, None)) => {
                         if let Some((base, cells, of)) = self.chosen_among(p, &items, inst.scope) {
-                            self.link_chosen_slots
-                                .push((inst.comp, attr, base, cells, of));
+                            // One of them that every case declares waits on
+                            // each case's: a link for each place of a case.
+                            let each: Vec<Vec<CompIdx>> = (of.iter())
+                                .map(|c| c.map_or_else(Vec::new, |c| self.in_cases(c)))
+                                .collect();
+                            for k in 0..each.iter().map(Vec::len).max().unwrap_or(0) {
+                                let of = each.iter().map(|m| m.get(k).copied()).collect();
+                                let link = (inst.comp, attr, base, cells.clone(), of);
+                                self.link_chosen_slots.push(link);
+                            }
                         }
                         None
                     }
@@ -2008,7 +2016,18 @@ impl<'c> Builder<'c> {
                     crate::components::containers::label::is_for_object(ty, attr)
                         .then_some(inst.comp)
                 };
-                if let Some(target) = target.or_else(itself) {
+                let Some(target) = target.or_else(itself) else {
+                    continue;
+                };
+                // What waits on a name every case declares waits on each
+                // case's, of which the one shown is what acts (#5909).
+                if matches!(
+                    ty.def().attributes[usize::from(attr)].kind,
+                    crate::components::AttrKind::After(_)
+                ) {
+                    let named = self.in_cases(target);
+                    (self.components.links).extend(named.into_iter().map(|m| (inst.comp, attr, m)));
+                } else {
                     self.components.links.push((inst.comp, attr, target));
                 }
             }
@@ -2018,6 +2037,23 @@ impl<'c> Builder<'c> {
             .links
             .order_by_key(|&(c, attr, _)| (c, attr));
         without
+    }
+
+    /// The components `c` stands for: where it stands for a name every case
+    /// of a conditional declares, each case's, followed down through a
+    /// conditional in a case; else itself.
+    fn in_cases(&self, c: CompIdx) -> Vec<CompIdx> {
+        let mut out = Vec::new();
+        let mut stack = vec![c];
+        while let Some(c) = stack.pop() {
+            match self.stand_ins.get(&c) {
+                Some(members) if !self.stand_in_index.contains_key(&c) => {
+                    stack.extend(members.iter().rev());
+                }
+                _ => out.push(c),
+            }
+        }
+        out
     }
 
     /// A copy or an extend that writes no target acts on its source's:
