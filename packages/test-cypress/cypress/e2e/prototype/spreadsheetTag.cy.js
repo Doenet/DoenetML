@@ -45,7 +45,7 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2970",
-        "a spreadsheet has no cellA1 or pointsInCells props on the cells core",
+        "a list of a spreadsheet's points shows a ＿ for each cell that holds none",
         "copy extracted points from spreadsheet",
         () => {
             cy.window().then(async (win) => {
@@ -924,7 +924,7 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2970",
-        "a spreadsheet has no pointsInCell props on the cells core, so the copies aren't drawn",
+        "a copy of a spreadsheet's points draws one where the cell holds none",
         "copy propIndex of points in cells, dot and array notation",
         () => {
             cy.window().then(async (win) => {
@@ -1008,7 +1008,7 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2970",
-        "a spreadsheet has no pointsInCell props on the cells core, so the copies aren't drawn",
+        "a copy of a spreadsheet's points draws one where the cell holds none",
         "copy multidimensional propIndex of points in cells, dot and array notation",
         () => {
             cy.window().then(async (win) => {
@@ -1091,7 +1091,7 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2970",
-        "a spreadsheet has no pointsInCell props on the cells core, so the copies aren't drawn",
+        "a copy of a spreadsheet's points draws one where the cell holds none",
         "copy multidimensional propIndex of points in rows and columns, dot and array notation",
         () => {
             cy.window().then(async (win) => {
@@ -1174,7 +1174,7 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2970",
-        "a spreadsheet has no pointsInCell props on the cells core, so the copies aren't drawn",
+        "a copy of the points of one row, `pointsInRows[$n]`, is not drawn",
         "copy single propIndex of points in rows and columns, dot and array notation",
         () => {
             cy.window().then(async (win) => {

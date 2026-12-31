@@ -46,7 +46,7 @@ $fi.iterates
 
         knownFailure(
             "#3015",
-            "the cells core refuses a copy of a sequence",
+            "a space is kept before the comma after a list's first item: `-6 , 1, -8`",
             "dynamically change index resolutions with reference inside composite",
             () => {
                 // Note: this tests the DOM, corresponding to test of same name in `extend_references.test.ts`
