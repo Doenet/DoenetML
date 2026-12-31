@@ -145,6 +145,13 @@ const SETTINGS: &[Setting] = &[
     },
 ];
 
+/// Attributes whose points are written in brackets, a coordinate of which
+/// may be read from what a reader enters.
+const COORDINATES: &[(&[&str], &str)] = &[
+    (&["angle"], "through"),
+    (&["polygon", "polyline"], "vertices"),
+];
+
 fn number(text: &str) -> Option<f64> {
     text.trim().parse::<f64>().ok().filter(|v| v.is_finite())
 }
@@ -199,6 +206,37 @@ impl Planning<'_> {
                 self.info_setting(node, a, setting.meanwhile);
             }
         }
+        for (_, attr) in COORDINATES.iter().filter(|(tags, _)| tags.contains(&tag)) {
+            if let Some(a) = d.attrs(node).find(|&a| same_attr(attr, d.attr_name(a)))
+                && self.reader_may_unmake_a_coordinate(t, scope, a)
+            {
+                self.info_setting(node, a, Meanwhile::Blank);
+            }
+        }
+    }
+
+    /// Whether a reference written in brackets in attribute `a`, a
+    /// coordinate of a point there, reads what a reader could make no
+    /// number (DIAGNOSTICS-2.9, #5180).
+    fn reader_may_unmake_a_coordinate(&self, t: TemplateId, scope: ElemId, a: AttrId) -> bool {
+        let d = self.rd.dast;
+        let mut depth = 0i32;
+        d.attr_children(a).iter().any(|&k| {
+            if d.kind(k) == NodeKind::Text {
+                for c in d.str(k).chars() {
+                    depth += match c {
+                        '(' | '[' | '{' => 1,
+                        ')' | ']' | '}' => -1,
+                        _ => 0,
+                    };
+                }
+                return false;
+            }
+            depth > 0
+                && self.rd.reads_an_input(t, scope, &[k])
+                && (d.kind(k) != NodeKind::Macro
+                    || self.reference_may_unmake(t, scope, k, is_number))
+        })
     }
 
     fn info_setting(&mut self, node: NodeId, a: AttrId, meanwhile: Meanwhile<'_>) {
