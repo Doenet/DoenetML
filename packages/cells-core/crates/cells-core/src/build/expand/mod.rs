@@ -3326,9 +3326,10 @@ impl<'c> Builder<'c> {
     ) {
         let first = out.len();
         let live = self.live_length_key(c);
+        let paragraphs = self.writes_paragraphs(c, component_type);
         for e in self.child_comps(c) {
             let ty = self.components.component_type[e.index()];
-            if ty.gathered_by(component_type) {
+            if paragraphs || ty.gathered_by(component_type) {
                 out.push(e);
             } else if ty.collected_through() {
                 let before = out.len();

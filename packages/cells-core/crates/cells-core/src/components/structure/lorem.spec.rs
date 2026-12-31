@@ -68,4 +68,30 @@ spec! {
         // clone of it with an item of its own (CORE-REQUESTS row 13).
         expect { "l.count" = 2 }
     }
+
+    // A collect of paragraphs gathers those it writes, beside those written
+    // (lorem.count, collect.follows, #5507).
+    case "a collect gathers its paragraphs, as many as its count" {
+        doenet r#"<mathInput name="n" prefill="3"/>
+                  <section name="s"><p>a</p><lorem name="l" generateParagraphs="$n"/><p><lorem generateSentences="2"/></p></section>
+                  <collect name="ps" from="$s" componentType="p"/>
+                  <collect name="qs" from="$ps" componentType="p"/>
+                  <text name="a">$ps[3].text</text><text name="b">$l[2]</text><boolean name="ok">$a = $b</boolean>"#;
+        expect { "ps.count" = 5, "qs.count" = 5, "ok.value" = 1 }
+        request { "n.expr" = "1" }
+        expect { "ps.count" = 3, "qs.count" = 3 }
+        request { "n.expr" = "0" }
+        expect { "ps.count" = 2 }
+    }
+
+    case "a collect gathers a copy's paragraphs, and no sentence" {
+        doenet r#"<lorem name="l" generateParagraphs="2"/><lorem name="w" generateSentences="2"/>
+                  <section name="s"><lorem extend="$l"/><lorem extend="$w"/></section>
+                  <section name="t" extend="$s"/>
+                  <collect name="ps" from="$s" componentType="p"/>
+                  <collect name="qs" from="$t" componentType="p"/>
+                  <collect name="one" from="$l" componentType="p" maxNumber="1"/>
+                  <text name="a">$qs[1].text</text><text name="b">$l[1]</text><boolean name="ok">$a = $b</boolean>"#;
+        expect { "ps.count" = 2, "qs.count" = 2, "one.count" = 1, "ok.value" = 1 }
+    }
 }

@@ -542,6 +542,8 @@ impl<'c> Builder<'c> {
                 // One of a list has rows of its own over its entries.
                 self.rows_of(copy, &[], &[]);
                 self.sampled_copies.push((copy, c, comp));
+            } else if component_type.wraps_gathered_text() {
+                self.paragraph_of(copy, c, component_type, inst.scope);
             } else {
                 self.math_of_row(copy, c, component_type);
             }
@@ -690,6 +692,66 @@ impl<'c> Builder<'c> {
         self.set_source(s, BuiltSource::Alias(x0));
         let s = self.slot(copy, xmax);
         self.set_source(s, BuiltSource::Alias(x1));
+    }
+
+    /// Whether each item of `c` is a paragraph a collect of `wanted` gathers
+    /// ([`ComponentType::writes_gathered_paragraphs`]), as the template
+    /// graph asks.
+    pub(in crate::build) fn writes_paragraphs(
+        &mut self,
+        c: CompIdx,
+        wanted: ComponentType,
+    ) -> bool {
+        let ty = self.components.component_type[c.index()];
+        if !ty.writes_gathered_paragraphs(wanted) {
+            return false;
+        }
+        let unit = ty.prop_index("unit").expect("a lorem's unit");
+        // As planned, its slots being wired later: a copy's is what it
+        // copies has.
+        let mut at = c;
+        for _ in 0..64 {
+            let inst = self.comp_instance[at.index()];
+            match self.plan_props(at).and_then(|props| props.get(unit)) {
+                Some(&Source::Leaf(Leaf::Const(v))) => {
+                    return v == crate::program::lorem::Unit::Paragraph.code();
+                }
+                Some(&Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => {
+                    let scope = self.instances[inst.index()].scope;
+                    let Ok((Resolved::Comp(of), _)) = self.resolve(p, scope) else {
+                        return false;
+                    };
+                    at = of;
+                }
+                _ => match self.components.referent[at.index()] {
+                    CompIdx::NONE => return false,
+                    of => at = of,
+                },
+            }
+        }
+        false
+    }
+
+    /// Make `made`, what a collect of paragraphs gathers for `item`, one a
+    /// `<lorem>` writes (#5507): a `<p>` (`ty`) holding a copy of it, as the
+    /// template graph makes it.
+    fn paragraph_of(&mut self, made: CompIdx, item: CompIdx, ty: ComponentType, scope: ScopeId) {
+        let held = self.components.component_type[item.index()]
+            .scalar_prop()
+            .expect("a text");
+        let held = self.slot(item, held);
+        self.components.component_type[made.index()] = ty;
+        self.components.referent[made.index()] = item;
+        self.allocate_slots(made, ty.prop_defs().len());
+        let missing = self.missing_slot();
+        for pi in 0..ty.prop_defs().len() {
+            let s = self.slot(made, pi);
+            let text = Some(pi) == ty.prop_index("text");
+            self.set_source(s, BuiltSource::Alias(if text { held } else { missing }));
+        }
+        let text = self.new_component(Role::Root.ty(), StrId::NONE, made, NodeId::NONE, scope, 0);
+        self.copy_into(text, item);
+        self.set_children(made, &[ChildEntry::comp(text)]);
     }
 
     /// Make `made`, what a collect of maths gathers for `row`, an entry of a

@@ -373,6 +373,19 @@ impl ComponentType {
         self == wanted || self.gathered_as_math(wanted) || self.built_on(wanted)
     }
 
+    /// Whether a `<collect>` of `wanted` gathers a `<p>` for each item of a
+    /// component of this type while it writes paragraphs (its `unit`): a
+    /// `<lorem>`'s (`lorem.count`, #5507).
+    pub fn writes_gathered_paragraphs(self, wanted: ComponentType) -> bool {
+        self == ComponentType::Lorem && wanted == ComponentType::P
+    }
+
+    /// Whether a `<collect>` of this type wraps what it gathers of no such
+    /// type, a text ([`Self::writes_gathered_paragraphs`]).
+    pub fn wraps_gathered_text(self) -> bool {
+        self == ComponentType::P
+    }
+
     /// Whether this is an object type built on object type `base`, by the
     /// relation the types declare, transitively.
     pub fn built_on(self, base: ComponentType) -> bool {

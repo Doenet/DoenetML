@@ -2110,6 +2110,11 @@ impl<'s, 'a> Types<'s, 'a> {
         let row = self.seal.view(t).row(k);
         match row.body {
             Body::Repeat { template } => {
+                // A `<p>` the build makes for each paragraph, as many as its
+                // count (#5507).
+                *varies |= row
+                    .component_type
+                    .writes_gathered_paragraphs(component_type);
                 self.gather(
                     template,
                     None,

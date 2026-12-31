@@ -40,13 +40,6 @@ expect: { showsOf: [{ name: c, shows: "3" }] }
 steps:
     - { do: typeMath, name: n, value: "5", expect: { showsOf: [{ name: c, shows: "5" }] } }
     - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: c, shows: "0" }] } }
-expectedFailures:
-    cells:
-        ref: "#5507"
-        reason: "the collect gathers none of them"
-        fails:
-            - 'after the load: c shows'
-            - 'after step 1 (typeMath): c shows'
 ```
 
 ```yaml case
