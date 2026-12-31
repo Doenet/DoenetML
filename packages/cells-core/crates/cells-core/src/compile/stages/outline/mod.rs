@@ -1426,12 +1426,18 @@ impl<'a> Outlining<'a> {
                     self.add_item_body(sub, it);
                     // Its presentational children (a matrix input's
                     // `<label>`, CORE-REQUESTS row 20) are components of
-                    // its own, for the renderer to read (ADR 0024).
+                    // its own, for the renderer to read (ADR 0024), and so
+                    // is each element one that joins them reads as it
+                    // shows in text (a `<split>`'s, #4931).
+                    let joins = component_type.def().flags.joins_elements;
                     let presentational: Vec<NodeId> = d
                         .children(el)
                         .iter()
                         .copied()
-                        .filter(|&n| self.rd().is_presentation_child(n))
+                        .filter(|&n| {
+                            self.rd().is_presentation_child(n)
+                                || (joins && d.kind(n) == NodeKind::Element)
+                        })
                         .collect();
                     if !presentational.is_empty() {
                         let kids =
