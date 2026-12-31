@@ -5,9 +5,6 @@
  * Take out what is fixed; add nothing: a new miss is a fault to fix.
  */
 export const KNOWN_MISSED: Record<string, string[]> = {
-    // A vector that goes from one coordinate to two.
-    "principles/values.md: a vector's content from an input is an info at load beside an x, which overrides it when it has one coordinate; of two, it gives y":
-        ["numericalEndpoints"],
     // An item whose first child is hidden or shown.
     "tags/li.md: what is hidden at the start of an item is passed over, and the number moves as it is hidden and shown":
         ["firstChildListItemAlignment"],
