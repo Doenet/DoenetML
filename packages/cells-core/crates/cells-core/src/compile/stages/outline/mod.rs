@@ -1582,6 +1582,10 @@ impl<'a> Outlining<'a> {
                     if d.kind(n) != NodeKind::Element {
                         continue;
                     }
+                    // A conditional it compares, each case a math (#5626).
+                    if d.str(n) == "conditionalContent" && self.reads_choice_as_math(el, n) {
+                        self.math_choices.insert(n, el);
+                    }
                     // An input in an award, which reads a value, is never
                     // shown: an error at it (REFERENCES-1.11, #5340).
                     if component_type.plays(Role::Award)
@@ -1871,7 +1875,7 @@ impl<'a> Outlining<'a> {
     /// The elements among `kids`, children of an element of type `owner`,
     /// written where it reads a value (ADR 0113), and those a `<group>`
     /// among them holds, which is its content there (PLACEMENT-1.1).
-    fn value_kids(
+    pub(super) fn value_kids(
         &self,
         t: TemplateId,
         owner: ComponentType,
@@ -2148,7 +2152,15 @@ impl<'a> Outlining<'a> {
     fn choice_holder(&self, t: TemplateId, owner: Option<ElemId>) -> Option<NodeId> {
         let d = self.dast;
         let node = match owner {
-            Some(o) => self.outlined(t).elems[o.index()].node,
+            // Of a case's math, the element the case's choice is written in
+            // (#5626).
+            Some(o) => {
+                let el = &self.outlined(t).elems[o.index()];
+                match el.node {
+                    NodeId::NONE if el.component_type.default_prop().is_some() => el.source(),
+                    node => node,
+                }
+            }
             None => {
                 let (pt, pe) = self.outlined(t).parent?;
                 let row = &self.outlined(pt).elems[pe.index()];
@@ -2166,6 +2178,47 @@ impl<'a> Outlining<'a> {
             }
         };
         (node != NodeId::NONE).then_some(node)
+    }
+
+    /// Whether conditional `n`, written in `holder`, an `<answer>` or an
+    /// `<award>`, is math the answer compares: the answer is of no other
+    /// type by its `type` or an input written in it, and no case holds a
+    /// text, a boolean, an award or an input (#5626).
+    fn reads_choice_as_math(&self, holder: NodeId, n: NodeId) -> bool {
+        let d = self.dast;
+        let answer = match d.str(holder) {
+            "answer" => Some(holder),
+            "award" => NodeId::below(d.len()).find(|&p| {
+                d.kind(p) == NodeKind::Element
+                    && d.str(p) == "answer"
+                    && d.children(p).contains(&holder)
+            }),
+            _ => None,
+        };
+        let Some(answer) = answer else {
+            return false;
+        };
+        let elements =
+            |n: NodeId| (d.children(n).iter().copied()).filter(|&k| d.kind(k) == NodeKind::Element);
+        let of_math = |k: NodeId| {
+            ComponentType::from_tag(d.str(k)).is_none_or(|ty| !ty.is_input())
+                || matches!(d.str(k), "mathInput" | "matrixInput")
+        };
+        let mut within: Vec<NodeId> = elements(n).collect();
+        while let Some(k) = within.pop() {
+            if matches!(d.str(k), "text" | "boolean" | "award" | "when")
+                || ComponentType::from_tag(d.str(k)).is_some_and(ComponentType::is_input)
+            {
+                return false;
+            }
+            within.extend(elements(k));
+        }
+        !matches!(
+            self.rd().written_answer_type(answer),
+            Some(
+                crate::compile::read::AnswerType::Text | crate::compile::read::AnswerType::Boolean
+            )
+        ) && elements(answer).all(of_math)
     }
 
     pub(super) fn add_children(
@@ -2327,6 +2380,13 @@ impl<'a> Outlining<'a> {
                                         Some(crate::components::TextKind::Math(..))
                                     )
                         })
+                    {
+                        self.math_choices.insert(n, o_node);
+                    }
+                    // So does an answer of math, or an award of one (#5626).
+                    if tag == "conditionalContent"
+                        && let Some(o_node) = self.choice_holder(t, owner)
+                        && self.reads_choice_as_math(o_node, n)
                     {
                         self.math_choices.insert(n, o_node);
                     }

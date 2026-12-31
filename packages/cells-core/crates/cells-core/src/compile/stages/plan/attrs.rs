@@ -931,7 +931,7 @@ impl<'a> Planning<'a> {
     /// the value of the case shown, each case's content read as the
     /// element's children are, picked by the choice's `choice`, and the
     /// missing value while none holds. None for any other children, and
-    /// for a choice whose cases name elements of their own: read from
+    /// for a choice whose cases hold elements of their own: read from
     /// here, a reference couldn't reach what a case holds.
     #[allow(clippy::too_many_arguments)]
     fn plan_choice_value(
@@ -987,7 +987,7 @@ impl<'a> Planning<'a> {
                     && (d.attr_peek(c, "name").is_some() || names_any(d, d.children(c)))
             })
         }
-        if branches.iter().any(|b| names_any(d, b)) {
+        if branches.iter().any(|b| names_any(d, b)) || self.rd.cases_hold_elements(cid) {
             return Ok(None);
         }
         let base = component_type.prop_defs().len();

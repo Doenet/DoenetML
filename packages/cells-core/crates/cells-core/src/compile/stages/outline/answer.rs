@@ -386,8 +386,9 @@ impl Outlining<'_> {
     }
 
     /// Mark award `a`'s content written as values (ADR 0113), read as
-    /// references to them: its value elements, or a lone math or text
-    /// beside text or references (`$x+<math>y</math>`, #3666).
+    /// references to them: its value elements, a lone math or text
+    /// beside text or references (`$x+<math>y</math>`, #3666), or a lone
+    /// math holding elements (#5626).
     fn mark_award_values(&mut self, t: TemplateId, a: ElemId) {
         let mut values: Vec<ElemId> = self.rd().answer_value_children(t, a);
         // A lone math or text beside text or references is read as one
@@ -409,7 +410,11 @@ impl Outlining<'_> {
                 .collect();
             if let [k] = typed[..]
                 && node != NodeId::NONE
-                && !self.rd().content_nodes(node).is_empty()
+                // Or one holding elements, its own value (#5626).
+                && (!self.rd().content_nodes(node).is_empty()
+                    || self
+                        .rd()
+                        .is_math_of_elements(self.outlined(t).elems[k.index()].written()))
             {
                 values.push(k);
             }

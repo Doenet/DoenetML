@@ -619,8 +619,9 @@ impl Outlining<'_> {
                     NodeKind::Text | NodeKind::Macro | NodeKind::Other
                 )
             });
+            let math = ComponentType::from_tag("math").expect("a tag");
             if let Some(owner) = math_owner
-                && text_only
+                && (text_only || self.rd().is_math_of_its_own(math, nodes))
                 // An empty case is the blank math.
                 && (nodes.is_empty() || nodes.iter().any(|&n| d.kind(n) != NodeKind::Other))
                 && let Some(Settle::FromMathText(settled)) = ComponentType::from_tag(d.str(owner))
@@ -641,6 +642,32 @@ impl Outlining<'_> {
                 // Read as the math it is written in reads its text: that
                 // element's attributes (`format`, `simplify`).
                 self.outlined_mut(sub).elems[x.index()].set_source(owner);
+                // The elements among its text, as a `<math>`'s own (#5626).
+                if !text_only {
+                    let written: Vec<NodeId> = (nodes.iter().copied())
+                        .filter(|&n| {
+                            self.rd().is_value_element(math, n)
+                                || self.rd().is_spliced_element(math, n)
+                                || (d.kind(n) == NodeKind::Element
+                                    && d.str(n) == "conditionalContent")
+                        })
+                        .collect();
+                    let kids = self.add_children(sub, Some(x), ROOT_SCOPE, &written, false);
+                    // A group's are its own content there (PLACEMENT-1.1).
+                    let mut values = self.value_kids(sub, math, NodeId::NONE, &kids);
+                    values.extend(
+                        kids.iter()
+                            .filter(|k| {
+                                matches!(k, Child::Elem(y) if matches!(
+                                    self.outlined(sub).elems[y.index()].body,
+                                    Body::Choice(_)
+                                ))
+                            })
+                            .cloned(),
+                    );
+                    self.mark_values(sub, &values);
+                    self.outlined_mut(sub).elems[x.index()].children = kids;
+                }
                 self.work.math_texts.push(((sub, x), mt));
                 self.work.to_plan.push((sub, x));
                 self.outlined_mut(sub).children = vec![Child::Elem(x)];

@@ -204,6 +204,7 @@ impl SourceReader<'_> {
                 _ => kids,
             };
             body.iter().all(|&c| text(c))
+                || def.children.kind == ChildrenKind::Math && self.is_math_content(owner, body)
         };
         let cases_text = d.children(n).iter().all(|&c| {
             text(c)
@@ -237,6 +238,64 @@ impl SourceReader<'_> {
                     || (d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty())
                     || (d.kind(c) == NodeKind::Element && self.is_presentation_child(c))
             })
+    }
+
+    /// Whether `nodes`, a case's or an option's in math text of an element
+    /// of type `owner`, are math text there too, elements among them: an
+    /// evaluation (`$$f(2) - 1`), a value written in place, or another
+    /// choice (#5626).
+    pub(in crate::compile) fn is_math_content(
+        &self,
+        owner: ComponentType,
+        nodes: &[NodeId],
+    ) -> bool {
+        let d = self.dast;
+        nodes.iter().all(|&n| match d.kind(n) {
+            NodeKind::Element => {
+                d.str(n) == "evaluate"
+                    || matches!(d.str(n), "conditionalContent" | "select")
+                    || self.is_value_element(owner, n)
+                    || self.is_spliced_element(owner, n)
+            }
+            _ => true,
+        })
+    }
+
+    /// Whether `nodes`, [`Self::is_math_content`], are to be a math of
+    /// their own: anything but one element alone, which stands for itself.
+    /// A conditional alone is still a math, since a math reads it as the
+    /// case it shows (CHOICES-1.8, #5626), and so is a group, read as its
+    /// content.
+    pub(in crate::compile) fn is_math_of_its_own(
+        &self,
+        owner: ComponentType,
+        nodes: &[NodeId],
+    ) -> bool {
+        let d = self.dast;
+        let mut said = nodes.iter().filter(|&&n| match d.kind(n) {
+            NodeKind::Text => !d.str(n).trim().is_empty(),
+            NodeKind::Other => false,
+            _ => true,
+        });
+        let alone = match (said.next(), said.next()) {
+            (Some(&n), None) if d.kind(n) == NodeKind::Element => {
+                d.str(n) != "conditionalContent" && !self.is_spliced_element(owner, n)
+            }
+            _ => false,
+        };
+        !alone && self.is_math_content(owner, nodes)
+    }
+
+    /// Whether a case of choice `cid` holds an element written there and
+    /// built as the case's own (a `<number>`, another conditional), which
+    /// is read through the case, never from outside it (#5626).
+    pub(in crate::compile) fn cases_hold_elements(&self, cid: crate::compile::ChoiceId) -> bool {
+        (self.choice(cid).branches.iter()).any(|&b| {
+            self.outlined(b)
+                .elems
+                .iter()
+                .any(|el| el.node != NodeId::NONE)
+        })
     }
 
     /// Whether `n` is a `<list>` written as content.
@@ -809,6 +868,18 @@ impl SourceReader<'_> {
                 inputs.is_empty()
                     && ((ty.plays(Role::Group) && matches!(el.body, Body::Plain))
                         || shows_notation(ty))
+            })
+    }
+
+    /// Whether `n` is a `<math>` with an element in its content: an
+    /// evaluation, a value, a conditional.
+    pub(in crate::compile) fn is_math_of_elements(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        d.str(n) == "math"
+            && d.children(n).iter().any(|&c| {
+                d.kind(c) == NodeKind::Element
+                    && !self.is_presentation_child(c)
+                    && !self.is_not_content(c)
             })
     }
 

@@ -6473,7 +6473,9 @@ impl Planning<'_> {
                     && (d.attr_peek(c, "name").is_some() || names_any(d, d.children(c)))
             })
         }
-        (branches.len() == def.branches.len() && !branches.iter().any(|b| names_any(d, b)))
-            .then_some((k, branches))
+        (branches.len() == def.branches.len()
+            && !branches.iter().any(|b| names_any(d, b))
+            && !self.rd.cases_hold_elements(cid))
+        .then_some((k, branches))
     }
 }

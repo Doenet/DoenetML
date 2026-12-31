@@ -833,8 +833,12 @@ impl SourceReader<'_> {
                     .attrs(m)
                     .any(|a| crate::dast::is_extend_attr(self.dast.attr_name(a)))
         });
+        // So is one holding elements (`<math>$$f(2) + 1</math>`), which its
+        // text and references alone don't say (#5626).
+        let held_math = math_child.is_some_and(|m| self.is_math_of_elements(m));
         if !values.is_empty()
             || copied_math
+            || held_math
             || (beside_text && (math_child.is_some() || boolean.is_some()))
         {
             values.extend(math_child.take());
