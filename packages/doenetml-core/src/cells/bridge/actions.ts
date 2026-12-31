@@ -1098,16 +1098,7 @@ for (const [type, name] of [
     ["regularPolygon", "polygon"],
     ["polyline", "polyline"],
     ["curve", "curve"],
-]) {
-    RENDERER_ACTIONS[type] = {
-        ...RENDERER_ACTIONS[type],
-        ...coreActs([`${name}Clicked`, `${name}Focused`]),
-    };
-}
-// Drawn by the point's, the line's and the curve's renderers, which send their clicks,
-// these types have no click of their own in the core: a click changes
-// nothing.
-for (const [type, name] of [
+    // Drawn by the point's, the line's and the curve's renderers.
     ["endpoint", "point"],
     ["equilibriumPoint", "point"],
     ["bestFitLine", "line"],
@@ -1116,8 +1107,7 @@ for (const [type, name] of [
 ]) {
     RENDERER_ACTIONS[type] = {
         ...RENDERER_ACTIONS[type],
-        [`${name}Clicked`]: () => ({ kind: "none" }),
-        [`${name}Focused`]: () => ({ kind: "none" }),
+        ...coreActs([`${name}Clicked`, `${name}Focused`]),
     };
 }
 
