@@ -5482,7 +5482,7 @@ A pin on a *block* needs a width with it: an element as wide as its container
 aligns its left-to-right contents to the container's left edge, stranding the
 widget at the far side of the page from the prose it belongs to.
 `ltrIslandProps()` in
-`packages/doenetml/src/Viewer/renderers/utils/direction.ts` carries the pair, so
+`packages/doenetml-legacy/src/Viewer/renderers/utils/direction.ts` carries the pair, so
 the sizing half cannot be left off by accident. It shrink-wraps by default and
 takes a width for a widget the author can size — the slider passes its own,
 because a percentage inside a shrink-wrapped box would measure against the box

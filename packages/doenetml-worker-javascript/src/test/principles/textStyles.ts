@@ -50,7 +50,7 @@ export const TEXT_STYLE_FIELDS = new Set([
  * The renderers that draw an element's words in a style the core sends
  * it, each with the props it reads, the first sent winning. This is the
  * one list the reading depends on; `textStyles.test.ts` checks it against
- * the renderers' sources (`packages/doenetml/src/Viewer/renderers`).
+ * the renderers' sources (`packages/doenetml-legacy/src/Viewer/renderers`).
  *
  * - `outside`: outside a graph, the renderers that call
  *   `textRendererStyle`. `math` and the graphical objects drawn as math

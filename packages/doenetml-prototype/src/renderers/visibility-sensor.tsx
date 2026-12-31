@@ -8,7 +8,7 @@ import { coreActions } from "../state/redux-slices/core";
  * whose current-core class has the action
  * (`doenetml-worker-javascript/src/components`, `P.js` and the rest) and
  * whose `DoenetViewer` renderer calls `useRecordVisibilityChanges`
- * (`doenetml/src/Viewer/renderers`), 65 types; `division` is how the cells
+ * (`doenetml-legacy/src/Viewer/renderers`), 65 types; `division` is how the cells
  * core sends a sectioning component other than `section`. The core passes
  * over a type it does not measure (CORE-REQUESTS row 136).
  */

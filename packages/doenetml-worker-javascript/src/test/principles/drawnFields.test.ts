@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CORES, headlessFactory, type CoreName } from "../utils/headless-cores";
-import * as viewer from "../../../../doenetml/src/Viewer/renderers/graphControls/model";
+import * as viewer from "../../../../doenetml-legacy/src/Viewer/renderers/graphControls/model";
 import { runCase, takeStep } from "./runCase";
 import { caseProblems } from "./specCases";
 import {
@@ -411,7 +411,7 @@ describe("The fields read on their own", () => {
     it("knows the patterns the viewers draw", () => {
         const source = readFileSync(
             new URL(
-                "../../../../doenetml/src/Viewer/renderers/utils/fillPatterns.ts",
+                "../../../../doenetml-legacy/src/Viewer/renderers/utils/fillPatterns.ts",
                 import.meta.url,
             ),
             "utf8",

@@ -56,7 +56,7 @@ export default defineConfig({
                         // literal, the JS bundle exceeds esbuild's parser
                         // limit for string-literal source files. Decode at
                         // runtime instead — the same workaround used in
-                        // ../doenetml/cypress.config.ts for its LSP/worker
+                        // ../doenetml-legacy/cypress.config.ts for its LSP/worker
                         // bundles.
                         name: "raw-large-bundle",
                         enforce: "pre" as const,

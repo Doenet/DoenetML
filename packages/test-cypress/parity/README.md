@@ -1,7 +1,7 @@
 # Viewer parity harness
 
 Renders the same DoenetML in the **JavaScript viewer** (`DoenetViewer`, JS core,
-renderers in `packages/doenetml/src/Viewer/renderers`) and in the **prototype
+renderers in `packages/doenetml-legacy/src/Viewer/renderers`) and in the **prototype
 viewer** (`@doenet/doenetml-prototype`, cells core, renderers in
 `packages/doenetml-prototype/src/renderers/doenet`), compares the two, and writes a
 ranked report of what differs and which renderer drew it.

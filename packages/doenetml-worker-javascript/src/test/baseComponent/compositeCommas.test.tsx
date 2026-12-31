@@ -16,7 +16,7 @@ vi.mock("hyperformula");
  * data:
  *
  * - the renderers insert `", "` between React children
- *   (`addCommasForCompositeRanges`, `doenetml/src/Viewer/renderers/utils/composites.tsx`);
+ *   (`addCommasForCompositeRanges`, `doenetml-legacy/src/Viewer/renderers/utils/composites.tsx`);
  * - the `text` state variable joins the children's text with `", "`
  *   (`textFromChildren`, `doenetml-worker-javascript/src/utils/text.ts`);
  * - the string a `<math>` parses gets its commas

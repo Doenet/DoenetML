@@ -27,19 +27,19 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MODULES = [
     {
         name: "the Redux store",
-        source: "packages/doenetml/src/state/slices/main.ts",
+        source: "packages/doenetml-legacy/src/state/slices/main.ts",
         marker: "main/updateRendererSVs",
         legacyOnly: true,
     },
     {
         name: "the keyboard contexts",
-        source: "packages/doenetml/src/doenetml.tsx",
+        source: "packages/doenetml-legacy/src/doenetml.tsx",
         marker: "DoenetFocusedMathInputContext",
         legacyOnly: true,
     },
     {
         name: "global-config",
-        source: "packages/doenetml/src/global-config.ts",
+        source: "packages/doenetml-legacy/src/global-config.ts",
         marker: "https://doenet.org/doenetml-worker/index.js",
         legacyOnly: true,
     },
@@ -73,7 +73,7 @@ const MODULES = [
 
 /** Each bundle: the scripts one page loads together. */
 const BUNDLES = [
-    { name: "doenetml", dir: "packages/doenetml/dist" },
+    { name: "doenetml", dir: "packages/doenetml-legacy/dist" },
     {
         name: "standalone",
         dir: "packages/standalone/dist",

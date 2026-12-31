@@ -32,7 +32,7 @@ vi.mock("hyperformula");
 
 const RENDERERS_DIR = path.resolve(
     import.meta.dirname,
-    "../../../../doenetml/src/Viewer/renderers",
+    "../../../../doenetml-legacy/src/Viewer/renderers",
 );
 
 /** Each renderer's source, by renderer name (its file's name). */

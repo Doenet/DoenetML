@@ -1,6 +1,6 @@
 /**
  * The Doenet virtual keyboard (`@doenet/virtual-keyboard`), as `DoenetViewer`
- * mounts it (`WrapWithKeyboard` in `packages/doenetml/src/doenetml.tsx`): the
+ * mounts it (`WrapWithKeyboard` in `packages/doenetml-legacy/src/doenetml.tsx`): the
  * tray, shared by every viewer on the page, or an external one the embedding
  * page provides (`externalVirtualKeyboardProvided`), whose keys arrive as
  * `keyboard` messages. A math input claims the keys while it has focus

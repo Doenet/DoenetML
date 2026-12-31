@@ -94,7 +94,7 @@ export type SourcePosition = {
 
 /**
  * The props a host passes, with the names and types of `DoenetViewer`'s
- * (`packages/doenetml/src/doenetml.tsx`) and `DocViewer`'s, so that the
+ * (`packages/doenetml-legacy/src/doenetml.tsx`) and `DocViewer`'s, so that the
  * editor can mount `DoenetML` as its `viewerComponent`
  * (`EditorEmbeddedViewerProps`, which `test/viewer-props.test.ts` checks
  * this against). The README's table says which of them this takes and

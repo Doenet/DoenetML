@@ -6,7 +6,7 @@ if (typeof window === "undefined") {
 /**
  * The keys of the page-wide `window.doenetGlobalConfig` that the prototype
  * reads. The object is shared: `@doenet/doenetml` keeps its own keys on it
- * (`packages/doenetml/src/global-config.ts`), and a page can hold both. The
+ * (`packages/doenetml-legacy/src/global-config.ts`), and a page can hold both. The
  * prototype neither reads nor writes `doenetWorkerUrl`, the JavaScript core's
  * worker: a copy of `@doenet/doenetml` on the page may have set it for itself,
  * and takes a URL already there as the host's choice.

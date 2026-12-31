@@ -84,7 +84,7 @@
                 }
             },
             "dependencies": [
-                "../doenetml:build"
+                "../doenetml-legacy:build"
             ]
         },
         "build:doenetml-worker": {

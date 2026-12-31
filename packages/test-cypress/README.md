@@ -1,6 +1,6 @@
 # Test Cypress
 
-This workspace contains a test-cypress viewer that imports from `@doenet/doenetml`. The `packages/doenetml` workspace
+This workspace contains a test-cypress viewer that imports from `@doenet/doenetml`. The `packages/doenetml-legacy` workspace
 must be built before this test-cypress can be built.
 
 ## Running

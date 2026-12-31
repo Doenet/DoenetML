@@ -95,7 +95,7 @@ export async function ensureBundle() {
                         "packages/doenetml-worker-javascript/src",
                     ),
                 ),
-                newest(resolve(repoRoot, "packages/doenetml/src")),
+                newest(resolve(repoRoot, "packages/doenetml-legacy/src")),
                 newest(resolve(repoRoot, "packages/doenetml-worker/src/cells")),
                 newest(resolve(repoRoot, "packages/doenetml-core/src")),
             );

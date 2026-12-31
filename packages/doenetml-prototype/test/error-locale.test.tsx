@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The in-document error box in the reader's language (#1568), ported from
- * `DoenetViewer.errorLocale.cy.tsx` (`packages/doenetml/test/cypress/
+ * `DoenetViewer.errorLocale.cy.tsx` (`packages/doenetml-legacy/test/cypress/
  * component`): the box says its diagnostic by its code, in the chrome's
  * language, as the host's diagnostics are, with the "found on line" line
  * under it; a code the reader's catalogs can't answer keeps the English on

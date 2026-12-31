@@ -21,7 +21,7 @@ export {
 } from "./editors-lazy";
 export { setCellsWorkerUrl, hostProvidedCellsWorkerUrl } from "./global-config";
 
-// The rest of what `@doenet/doenetml` exports (`packages/doenetml/src/index.ts`),
+// The rest of what `@doenet/doenetml` exports (`packages/doenetml-legacy/src/index.ts`),
 // by the same names, so that when this package takes that name
 // (`docs/switch-plan.md`) no host changes an import. `DoenetViewer` is
 // `DoenetML`, which takes `DoenetViewer`'s props. `test/exports.test.ts`

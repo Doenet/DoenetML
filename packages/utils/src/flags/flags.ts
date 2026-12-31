@@ -1,7 +1,7 @@
 /**
  * The flags a host sets on a DoenetML viewer.
  *
- * Moved here from `packages/doenetml/src/flags.ts`, which re-exports them, so
+ * Moved here from `packages/doenetml-legacy/src/flags.ts`, which re-exports them, so
  * that every package can read the viewer's defaults (ADR 0120, migration
  * step 1). The core API takes only the flags that change how a document is
  * presented (`Flags` in `@doenet/doenetml-core`); the rest are the host's
