@@ -387,9 +387,8 @@ fn component_operands(
             // An object beside content is two types (LISTS-2.5, #5764).
             if component
                 && !kept
-                && let Some(ty) = ty.filter(|ty| {
-                    ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
-                })
+                && let Some(ty) =
+                    ty.filter(|ty| ty.typing().is_some_and(|t| t.kind == TypeKind::Object))
             {
                 objects.push(ty.tag());
             }
@@ -414,8 +413,14 @@ fn component_operands(
             }
         }
     }
-    // Content among values or objects: items of more than one type.
-    if !content.is_empty() && (!values.is_empty() || !objects.is_empty()) {
+    // Content among values or objects: items of more than one type. A
+    // wrapper of several (a list of components) is no content beside
+    // objects: its items are among them (#5316).
+    let written_content = content.iter().any(|&tag| {
+        ComponentType::from_tag(tag)
+            .is_some_and(|ty| ty.type_decl() != crate::components::TypeDecl::ByElement)
+    });
+    if !content.is_empty() && (!values.is_empty() || !objects.is_empty() && written_content) {
         let mut kinds = Vec::new();
         for tag in values.into_iter().chain(objects).chain(content) {
             let tag = format!("<{tag}>");
