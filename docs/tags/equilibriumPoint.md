@@ -352,10 +352,4 @@ steps:
       expect:
           showsOf: [{ name: n, shows: "1" }]
           references: [{ ref: $A.stable, value: false }]
-expectedFailures:
-    cells:
-        ref: "#5536"
-        reason: "a click on it sets nothing off"
-        fails:
-            - "after step 1 (click): n shows"
 ```
