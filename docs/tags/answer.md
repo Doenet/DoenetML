@@ -8652,13 +8652,6 @@ expectedFailures:
             - "after step 4 (submit): renders p: titleColor"
             - "after step 6 (submit): renders s: titleColor"
             - "after step 8 (submit): renders s: titleColor"
-    cells:
-        ref: "#5941"
-        reason: "the heading's color follows the credit"
-        fails:
-            - "after step 4 (submit): renders p: titleColor"
-            - "after step 6 (submit): renders s: titleColor"
-            - "after step 8 (submit): renders s: titleColor"
 ```
 
 ### answer.color-correctness: whether an answer colors its inputs passes down, and is off when correctness isn't shown

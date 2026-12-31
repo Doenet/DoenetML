@@ -668,11 +668,6 @@ expectedFailures:
         reason: "fixed written false unfixes it"
         fails:
             - "after the load: renders Q: movable is true, expected false"
-    cells:
-        ref: "#5311"
-        reason: "fixed=\"false\" on an extend of an entry whose source is fixed leaves it fixed, as INHERITANCE-1.6 says"
-        fails:
-            - 'after the load: renders Q: movable'
 ```
 
 ```yaml case

@@ -3942,11 +3942,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<when>$c</when>"'
             - 'unexpected warning doenet-w0106 at "hide=\"$c\""'
             - 'unexpected warning doenet-w0106 at "displayDigits=\"$c\""'
-    cells:
-        ref: "#3311, #4513"
-        reason: "a math whose displayDigits is read as not written shows 1.234 with the default three digits, 1.23"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
