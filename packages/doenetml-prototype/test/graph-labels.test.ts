@@ -236,6 +236,13 @@ describe("where a label stands", () => {
         expect(dy("top")).toBe("1.6ex");
     });
 
+    test("a function's or a curve's is by its labelPosition, `upperRight` unless written", () => {
+        expect(labelAttributes("curve", {}, "red")).toMatchObject({
+            position: "urt",
+            anchorX: "right",
+        });
+    });
+
     test("an angle's is turned away from its arc by JSXGraph", () => {
         const { anchorX, anchorY } = labelAttributes("angle", {}, "red");
         expect([anchorX, anchorY]).toEqual(["auto", "auto"]);
