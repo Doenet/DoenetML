@@ -1310,13 +1310,6 @@ doenetML: |
     <p name="p"><number>$h</number> <math>$h + 1</math></p>
 expect:
     showsOf: [{ name: p, shows: "20 20 + 1" }]
-expectedFailures:
-    cells:
-        ref: "#5646"
-        reason: "the number is a blank, with a warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-w0203 at "$h"'
 ```
 
 ```yaml case

@@ -141,11 +141,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - "after the load: r shows"
-    cells:
-        ref: "#4451"
-        reason: "the property value read in a comparison keeps the math's unordered"
-        fails:
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -1484,12 +1479,6 @@ expectedFailures:
 name: a section in an extend of a div is numbered where it is shown
 doenetML: <div extend="$d" name="e"/><section name="s"/><div name="d"><section name="y"/></div><p name="p">$e.y.sectionNumber $s.sectionNumber $d.y.sectionNumber</p>
 expect: { showsOf: [{ name: p, shows: "1 2 3" }] }
-expectedFailures:
-    cells:
-        ref: "#4377"
-        reason: "the source's number is read"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

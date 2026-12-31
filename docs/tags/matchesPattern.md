@@ -87,11 +87,6 @@ expectedFailures:
         reason: "an equation matches only with its sides in the pattern's order"
         fails:
             - 'after the load: p shows "false |false", expected "true x^{2}, 3 x, 1|false"'
-    cells:
-        ref: "#5113"
-        reason: "an equation matches only with its sides in the pattern's order"
-        fails:
-            - 'after the load: p shows "false |false", expected "true x^{2}, 3 x, 1|false"'
 ```
 
 ```yaml case

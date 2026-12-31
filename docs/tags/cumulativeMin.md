@@ -94,11 +94,6 @@ expectedFailures:
         reason: "NaN, not a blank"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#5709"
-        reason: "NaN, not a blank"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
