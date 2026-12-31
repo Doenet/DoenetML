@@ -858,15 +858,6 @@ steps:
     - { do: drag, name: A1, to: [2, 0], expect: { renders: { a: { vertices: [[2, 0], [0, 2], [-2, 0], [0, -2]] }, A2: { coords: [0, 2] } } } }
     - { do: drag, name: A2, to: [3, 0], expect: { renders: { a: { vertices: [[0, -3], [3, 0], [0, 3], [-3, 0]] } } } }
     - { do: drag, name: V3, to: [3, 3], expect: { renders: { v: { vertices: [[-1, -1], [3, -1], [3, 3], [-1, 3]] } } } }
-expectedFailures:
-    cells:
-        ref: "#5450"
-        reason: "the points don't move"
-        fails:
-            - "after step 1 (drag): renders a: vertices"
-            - "after step 1 (drag): renders A2: coords"
-            - "after step 2 (drag): renders a: vertices"
-            - "after step 3 (drag): renders v: vertices"
 ```
 
 ```yaml case

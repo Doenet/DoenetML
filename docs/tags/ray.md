@@ -306,12 +306,6 @@ expectedFailures:
         fails:
             - 'no info at "direction=\"$d\""'
             - 'after step 1 (typeMath): unexpected info doenet-w0006 at "<ray name=\"r\" endpoint=\"(1,2)\" direction=\"$d\"/>"'
-    cells:
-        ref: "#5458"
-        reason: "it is still drawn in the plane"
-        fails:
-            - "after step 1 (typeMath): renders r: endpoint"
-            - "after step 1 (typeMath): renders r: through"
 ```
 
 ### ray.not-numbers: a ray whose parts aren't numbers keeps their math and isn't drawn

@@ -422,12 +422,6 @@ expect:
 steps:
     - { do: drag, name: a, part: 2, to: [3, 7], expect: { renders: { a: { vertices: [[0, 0], [0, 0]] } } } }
     - { do: drag, name: free, part: 2, to: [3, 7], expect: { renders: { free: { vertices: [[0, 0], [3, 7]] } } } }
-expectedFailures:
-    cells:
-        ref: "#5562"
-        reason: "the vertex moves"
-        fails:
-            - "after step 1 (drag): renders a: vertices"
 ```
 
 ### cobwebPolyline.attraction: a vertex near where it belongs goes there

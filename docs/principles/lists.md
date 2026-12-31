@@ -1823,15 +1823,6 @@ expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (5, 1)|(1, 2), (3, 4), (5
 steps:
     - { do: drag, name: pg, to: [[2, 3], [4, 5], [6, 2]], expect: { showsOf: [{ name: p, shows: "(2, 3), (4, 5), (6, 2)|(2, 3), (4, 5), (6, 2)" }] } }
     - { do: drag, name: pl, part: 2, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(2, 3), (7, 8), (6, 2)|(2, 3), (7, 8), (6, 2)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5357"
-        reason: "$t.vertices, of points of three coordinates from a list, names nothing"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unsupported at "$t.vertices"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "$t.vertices"'
-            - 'after step 2 (drag): unexpected error cells-unsupported at "$t.vertices"'
 ```
 
 ```yaml case

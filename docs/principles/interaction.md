@@ -9521,17 +9521,6 @@ steps:
       expect:
           renders:
               free: { coords: [1, 1] }
-expectedFailures:
-    cells:
-        ref: "#4852"
-        reason: "a shape over a repeat's points reads no rigid (ADR 0075), and the refused request is a warning at no tag"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "rigid"'
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at ""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "rigid"'
-            - 'after step 1 (drag): unexpected warning cells-request-reaches-its-source-twice at ""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "rigid"'
-            - 'after step 2 (drag): unexpected warning cells-request-reaches-its-source-twice at ""'
 ```
 
 ```yaml case

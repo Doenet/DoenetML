@@ -563,15 +563,6 @@ expectedFailures:
             - "after step 3 (drag): p shows"
             - "after step 4 (drag): p shows"
             - "after step 5 (drag): p shows"
-    cells:
-        ref: "#5302"
-        reason: "the point keeps its x past the ends drawn, and its nearest point is on the whole curve"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): p shows"
-            - "after step 4 (drag): p shows"
-            - "after step 5 (drag): p shows"
 ```
 
 ```yaml case
@@ -593,13 +584,6 @@ expectedFailures:
         reason: "the point keeps its x past the end drawn, and no info"
         fails:
             - 'no info at "parMax=\"$b\""'
-            - "after step 1 (drag): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
-    cells:
-        ref: "#5302"
-        reason: "the point keeps its x past the end drawn"
-        fails:
             - "after step 1 (drag): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
