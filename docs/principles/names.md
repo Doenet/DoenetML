@@ -339,16 +339,6 @@ expect:
     showsOf: [{ name: p, shows: "15" }, { name: out, shows: "⟦⟧" }]
     diagnostics:
         - { level: error, marks: '<module extend="$one" B="5"/>' }
-expectedFailures:
-    cells:
-        ref: "#5344, #4991"
-        reason: "`A` sets `a`, with a warning, and the extend's attribute is one the module doesn't have, with the content beside it"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: out shows'
-            - 'after the load: no error at "<module extend=\"$one\" B=\"5\"/>"'
-            - 'after the load: unexpected warning doenet-w0197 at "A=\"5\""'
-            - 'after the load: unexpected error doenet-e0004 at "B=\"5\""'
 ```
 
 ```yaml case
@@ -3319,12 +3309,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#5761"
-        reason: "an expression reads the names the module holds, so what follows it is wrong"
+        reason: "an info at an attribute naming a math an input is bound to, as if it read the input"
         fails:
-            - 'after the load: A.m2.p shows'
-            - 'after the load: B.m.p shows'
-            - 'after step 1 (typeMath): A.m2.p shows'
-            - 'after step 1 (typeMath): B.m.p shows'
             - 'after the load: unexpected info cells-setting-default at "xmax=\"$xmax\""'
             - 'after the load: unexpected info cells-setting-default at "xmin=\"-$xmax\""'
             - 'after step 1 (typeMath): unexpected info cells-setting-default at "xmax=\"$xmax\""'

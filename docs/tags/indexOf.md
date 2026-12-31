@@ -81,19 +81,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-    cells:
-        ref: "#5328"
-        reason: "points and vectors are refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(2,0)\">$pl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"2\">$pl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(2,1)\">$pl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"$P\">$pl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(1,2)\">$vl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"1\">$vl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(1,2)\"><point>(3,1)</point><point>(1,2)</point></indexOf>"'
 ```
 
 ```yaml case

@@ -1826,7 +1826,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-list-of-lists at "<group><mathInput/> 4</group>"'
             - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"1 2\" valueName=\"v\"><mathInput/> $v</repeat></sum>"'
             - 'after the load: unexpected error cells-no-default-prop at "<tally><p><mathInput/></p></tally>"'
-            - 'after the load: unexpected error doenet-w0203 at "<module><mathInput/></module>"'
             - 'after the load: unexpected error doenet-w0203 at "<list><group><mathInput/> 4</group></list>"'
             - 'after the load: unexpected error doenet-w0203 at "<p><mathInput/></p>"'
 ```
