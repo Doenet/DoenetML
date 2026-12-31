@@ -370,6 +370,7 @@ const DOENET_DIAGNOSTIC_CODES = {
     "doenet-w0277": "attribute-empty-ignored",
     "doenet-w0278": "weight-below-zero-counts-zero",
     "doenet-w0279": "attribute-text-not-a-word",
+    "doenet-w0280": "prefigure-field-line-opacity-ignored",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",

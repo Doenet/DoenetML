@@ -6367,25 +6367,6 @@ expect:
         - { level: warning, marks: 'lineStyle="dotted"' }
         - { level: warning, marks: '<slopeField styleNumber="7">y</slopeField>' }
         - { level: warning, marks: '<slopeField styleNumber="8">x</slopeField>' }
-expectedFailures:
-    js:
-        ref: "#5699"
-        reason: "the warnings are at the whole field, and there is none for the opacity"
-        fails:
-            - 'after the load: no warning at "markLength=\"30\""'
-            - 'after the load: no warning at "lineStyle=\"dotted\""'
-            - 'after the load: no warning at "<slopeField styleNumber=\"7\">y</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0173 at "<slopeField markLength=\"30\">y</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0175 at "<vectorField lineStyle=\"dotted\">(y, -x)</vectorField>"'
-    cells:
-        ref: "#5699"
-        reason: "the warnings are at the whole field, and there is none for the opacity"
-        fails:
-            - 'after the load: no warning at "markLength=\"30\""'
-            - 'after the load: no warning at "lineStyle=\"dotted\""'
-            - 'after the load: no warning at "<slopeField styleNumber=\"7\">y</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0173 at "<slopeField markLength=\"30\">y</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0175 at "<vectorField lineStyle=\"dotted\">(y, -x)</vectorField>"'
 ```
 
 ```yaml case
@@ -6399,18 +6380,6 @@ expect:
             kind: prefigure
             draws: [{ kind: vectorField, marks: [[0, 1, [12, 0]], [-1, 0, [0, 48]], [0, 0, null]] }]
     diagnostics: [{ level: warning, marks: normalize }]
-expectedFailures:
-    js:
-        ref: "#5699"
-        reason: "the warning is at the whole field"
-        fails:
-            - 'after the load: no warning at "normalize"'
-            - 'after the load: unexpected warning doenet-w0174 at "<vectorField normalize>(y, -x)</vectorField>"'
-    cells:
-        ref: "#5699"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "normalize"'
 ```
 
 ```yaml case

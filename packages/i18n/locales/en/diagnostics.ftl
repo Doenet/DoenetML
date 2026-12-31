@@ -1244,6 +1244,8 @@ prefigure-vector-field-normalize-unequal-scales = { $subject }: the graph's axes
 
 prefigure-field-line-style-ignored = { $subject }: PreFigure draws a field's marks as solid lines; `lineStyle` '{ $lineStyle }' is ignored.
 
+prefigure-field-line-opacity-ignored = { $subject }: PreFigure draws a field's marks opaque; `lineOpacity` { $lineOpacity } is ignored.
+
 prefigure-fill-style-unsupported = { $subject }: fill style '{ $fillStyle }' is unsupported by PreFigure; falling back to a solid fill.
 
 prefigure-line-style-unknown = { $subject }: unknown line style '{ $lineStyle }' omitted from PreFigure output.

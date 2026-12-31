@@ -2,6 +2,7 @@ import { returnGraphicalStyleDescriptionDefinitions } from "@doenet/utils";
 import GraphicalComponent from "./abstract/GraphicalComponent";
 import {
     returnFieldFunctionChildGroup,
+    returnFieldAttributePositionsStateVariableDefinition,
     returnFieldFunctionStateVariableDefinitions,
     returnFieldLatticeAttributes,
     returnFieldVariablesAttribute,
@@ -67,6 +68,11 @@ export default class VectorField extends GraphicalComponent {
                 noun: "vector-field",
             }),
             returnFieldFunctionStateVariableDefinitions({ numOutputs: 2 }),
+            returnFieldAttributePositionsStateVariableDefinition([
+                "normalize",
+                "lineStyle",
+                "lineOpacity",
+            ]),
         );
 
         return stateVariableDefinitions;

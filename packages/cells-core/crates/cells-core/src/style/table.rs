@@ -302,7 +302,7 @@ impl Style {
     }
 
     /// A number value, when the key holds one.
-    fn number(&self, k: Key) -> Option<f64> {
+    pub(crate) fn number(&self, k: Key) -> Option<f64> {
         match self.0.get(&k).map(|e| &e.val) {
             Some(Val::Num(n)) => Some(*n),
             _ => None,

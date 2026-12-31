@@ -661,6 +661,7 @@ export type MessageKey =
     | "prefigure-slope-field-mark-length-ignored"
     | "prefigure-vector-field-normalize-unequal-scales"
     | "prefigure-field-line-style-ignored"
+    | "prefigure-field-line-opacity-ignored"
     | "prefigure-fill-style-unsupported"
     | "prefigure-line-style-unknown"
     | "prefigure-marker-style-mapped-to-diamond"
@@ -1758,6 +1759,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "prefigure-slope-field-mark-length-ignored",
     "prefigure-vector-field-normalize-unequal-scales",
     "prefigure-field-line-style-ignored",
+    "prefigure-field-line-opacity-ignored",
     "prefigure-fill-style-unsupported",
     "prefigure-line-style-unknown",
     "prefigure-marker-style-mapped-to-diamond",

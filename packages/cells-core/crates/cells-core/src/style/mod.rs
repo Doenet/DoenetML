@@ -848,8 +848,9 @@ pub(crate) fn parse_value(key: Key, text: &str, lower: bool) -> Val {
 /// `markerStyle`, else its style number's in its scope; a style number
 /// given by reference is the run's, so warns of nothing (ADR 0013), as
 /// does a point hidden as written; and a field drawn with a dashed or
-/// dotted line, whose marks PreFigure draws solid (`doenet-w0175`), a
-/// warning at the field. Every other marker, line and fill style
+/// dotted line or an opacity, whose marks PreFigure draws solid
+/// (`doenet-w0175`) and opaque (`doenet-w0280`), a warning at the
+/// attribute, or at the field where a style definition gives it. Every other marker, line and fill style
 /// a style takes is one PreFigure draws (`doenet-w0091`, `w0092`,
 /// `w0094` reach none).
 pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables, out: &mut Sink) {
@@ -948,8 +949,41 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables, out: &mut
                     let message = format!(
                         "{subject}: PreFigure draws a field's marks as solid lines; `lineStyle` '{line}' is ignored."
                     );
-                    out.warning("doenet-w0175", Some(c), message)
+                    let said = out
+                        .warning("doenet-w0175", Some(c), message)
                         .args(vec![("subject", subject), ("lineStyle", line)]);
+                    if d.attr_peek(c, "lineStyle").is_some() {
+                        said.attribute("lineStyle");
+                    }
+                }
+                // And opaque, whatever opacity it is given (`doenet-w0280`),
+                // one written on it or in a `<styleDefinition>`; a style's
+                // own is no one's request.
+                let own = match literal(d, c, "lineOpacity") {
+                    Some(Ok(t)) if !t.trim().is_empty() => t.trim().parse::<f64>().ok(),
+                    Some(Err(())) => None,
+                    _ => {
+                        let style = inner.scope.style(n.unwrap_or(1.0));
+                        style
+                            .at(Key::LineOpacity)
+                            .and_then(|_| style.number(Key::LineOpacity))
+                    }
+                };
+                if let Some(opacity) = own.filter(|&v| v < 1.0) {
+                    let subject = match literal(d, c, "name") {
+                        Some(Ok(name)) => format!("<{tag}> ({})", name.trim()),
+                        _ => format!("<{tag}>"),
+                    };
+                    let message = format!(
+                        "{subject}: PreFigure draws a field's marks opaque; `lineOpacity` {opacity} is ignored."
+                    );
+                    let said = out.warning("doenet-w0280", Some(c), message).args(vec![
+                        ("subject", subject),
+                        ("lineOpacity", opacity.to_string()),
+                    ]);
+                    if d.attr_peek(c, "lineOpacity").is_some() {
+                        said.attribute("lineOpacity");
+                    }
                 }
             }
             walk(d, c, tables, &inner, out);

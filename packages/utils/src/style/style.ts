@@ -1663,6 +1663,22 @@ function styleDefinitionForStyleNumber({
 }
 
 /**
+ * Whether an author's `<styleDefinition>` gives the style of `styleNumber` its
+ * `key`, told by its value saying where it is written, which one of a palette
+ * or a built-in style doesn't. Takes what `styleDefinitionForStyleNumber` does.
+ */
+export function styleValueIsWritten({
+    key,
+    ...style
+}: {
+    key: StyleDefinitionKey;
+    styleNumber: number;
+    ancestorWithStyle: any;
+}): boolean {
+    return Boolean(styleDefinitionForStyleNumber(style)[key]?.position);
+}
+
+/**
  * The resolved style a `styleNumber` names — the same shape the `selectedStyle`
  * state variable holds, with every supported key present and the source
  * positions dropped.

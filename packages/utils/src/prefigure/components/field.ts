@@ -39,7 +39,8 @@ import type {
  * silently: a slope field's `markLength` (PreFigure sizes a slope mark from the
  * spacing), a vector field's `normalize` on unequally scaled axes (PreFigure
  * normalizes in graph units, not pixels), and a dashed or dotted `lineStyle`
- * (PreFigure passes only `stroke` and `thickness` on to the marks).
+ * or a `lineOpacity` an author wrote (PreFigure passes only `stroke` and
+ * `thickness` on to the marks).
  */
 
 /** The style attributes PreFigure copies onto each mark of a field. */
@@ -386,7 +387,7 @@ function warnIfUndefinedAtLatticePoint({
 /**
  * The `stroke` and `thickness` attributes of `styleAttrs`, the only ones
  * PreFigure copies onto a field's marks, warning if a dashed or dotted line
- * style is among those dropped.
+ * style, or an opacity an author wrote, is among those dropped.
  */
 function fieldStyleAttributes({
     sv,
@@ -408,7 +409,16 @@ function fieldStyleAttributes({
                 subject: warningPrefix,
                 lineStyle: String(sv.selectedStyle?.lineStyle),
             },
-            position: warningPosition,
+            position: sv.attributePositions?.lineStyle ?? warningPosition,
+        });
+    }
+    const lineOpacity = asFiniteNumber(sv.selectedStyle?.lineOpacity);
+    if (sv.lineOpacityWritten && lineOpacity !== null && lineOpacity < 1) {
+        pushWarning({
+            diagnostics,
+            code: "doenet-w0280",
+            args: { subject: warningPrefix, lineOpacity: String(lineOpacity) },
+            position: sv.attributePositions?.lineOpacity ?? warningPosition,
         });
     }
 
@@ -489,7 +499,7 @@ export function convertSlopeFieldToPrefigure({
             diagnostics,
             code: "doenet-w0173",
             args: { subject: warningPrefix },
-            position: warningPosition,
+            position: sv.attributePositions?.markLength ?? warningPosition,
         });
     }
 
@@ -735,7 +745,7 @@ export function convertVectorFieldToPrefigure({
                 diagnostics,
                 code: "doenet-w0174",
                 args: { subject: warningPrefix },
-                position: warningPosition,
+                position: sv.attributePositions?.normalize ?? warningPosition,
             });
         }
         const unit = equalScales ? unitX : Math.sqrt(unitX * unitY);

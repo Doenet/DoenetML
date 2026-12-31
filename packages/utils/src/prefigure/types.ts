@@ -88,6 +88,15 @@ export interface PrefigureStateValues extends Record<string, unknown> {
     graphDimensions?: GraphDimensions;
     /** Whether the document is drawn in its dark theme. */
     darkMode?: boolean;
+    /**
+     * Where each attribute a warning may be about is written, by name; where
+     * it isn't, the warning is at the element.
+     */
+    attributePositions?: Record<string, Position | undefined>;
+    /** Whether a field's `lineOpacity` is an author's, not its style's own. */
+    lineOpacityWritten?: boolean;
+    /** Where what gives a curve its label is written. */
+    labelWrittenAt?: Position | null;
     lineLabelLocationOverride?: number;
     lineLabelAlignmentLocationOverride?: number;
     lineLabelAbsoluteEndpointOffset?: boolean;

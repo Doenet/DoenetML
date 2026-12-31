@@ -6,6 +6,7 @@
  * they accept the function, are identical.
  */
 
+import { styleValueIsWritten } from "@doenet/utils";
 import { codedDiagnostic } from "./diagnostics";
 import { levelFromSource } from "./decidedByDoenetML";
 
@@ -118,6 +119,65 @@ export function returnFieldLatticeAttributes({
             public: true,
             forRenderer: true,
             description: `Upper bound on how many ${markNoun} are drawn. Zooming out past this coarsens the lattice rather than drawing an unbounded number of ${markNoun}.`,
+        },
+    };
+}
+
+/**
+ * What a warning of the PreFigure conversion about a setting of a field's marks
+ * is told by: where each of `attributeNames` is written, by name
+ * (`attributePositions`), and whether its `lineOpacity` is an author's, an
+ * attribute's or a `<styleDefinition>`'s (`lineOpacityWritten`). They aren't
+ * sent to renderers, and only a graph drawn with PreFigure asks for them.
+ */
+export function returnFieldAttributePositionsStateVariableDefinition(
+    attributeNames,
+) {
+    return {
+        attributePositions: {
+            additionalStateVariablesDefined: ["lineOpacityWritten"],
+            returnDependencies: () => ({
+                styleNumber: {
+                    dependencyType: "stateVariable",
+                    variableName: "styleNumber",
+                },
+                ancestorWithStyle: {
+                    dependencyType: "ancestor",
+                    variableNames: [
+                        "styleDefinitions",
+                        "activeStylePaletteName",
+                        "readerStyleOverrides",
+                    ],
+                },
+                ...Object.fromEntries(
+                    attributeNames.map((attributeName) => [
+                        `attribute_${attributeName}`,
+                        { dependencyType: "attributeComponent", attributeName },
+                    ]),
+                ),
+            }),
+            definition({ dependencyValues }) {
+                const attributePositions = {};
+                for (const name of attributeNames) {
+                    const attribute = dependencyValues[`attribute_${name}`];
+                    if (attribute?.position) {
+                        attributePositions[name] = attribute.position;
+                    }
+                }
+                return {
+                    setValue: {
+                        attributePositions,
+                        lineOpacityWritten:
+                            Boolean(dependencyValues.attribute_lineOpacity) ||
+                            styleValueIsWritten({
+                                key: "lineOpacity",
+                                styleNumber: dependencyValues.styleNumber,
+                                ancestorWithStyle:
+                                    dependencyValues.ancestorWithStyle,
+                            }),
+                    },
+                };
+            },
         },
     };
 }

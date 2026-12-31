@@ -454,7 +454,8 @@ mod spec;
 /// written: a function given by points or in pieces, which it can't
 /// evaluate (`doenet-w0171`), and else a slope field's literal
 /// `markLength` but the default, which it sizes itself (`doenet-w0173`),
-/// a warning at the field.
+/// a warning at it, as a vector field's `normalize` is where a pixel is
+/// another length across than up (`doenet-w0174`).
 fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, functions: &[Member], mark_length: bool) {
     let drawn = ctx
         .enclosing_attr(|t| t.tag() == "graph", "renderer")
@@ -504,12 +505,48 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, functions: &[Member], mark_leng
             .and_then(|t| t.trim().parse::<f64>().ok())
             .is_some_and(|v| v != 20.0)
     {
-        ctx.warn_with(
+        ctx.warn_at_attribute(
+            "markLength",
             "doenet-w0173",
             &format!(
                 "{subject}: PreFigure sizes each slope mark from the lattice spacing, so `markLength` is ignored."
             ),
             &[("subject", subject)],
         );
+    } else if ty.tag() == "vectorField"
+        && ctx
+            .written_attr_text("normalize")
+            .is_some_and(|t| matches!(t.trim().to_ascii_lowercase().as_str(), "" | "true"))
+        && unequal_scales(ctx)
+    {
+        ctx.warn_at_attribute(
+            "normalize",
+            "doenet-w0174",
+            &format!(
+                "{subject}: the graph's axes are scaled unequally, so PreFigure draws `normalize`d arrows at lengths that vary with their direction."
+            ),
+            &[("subject", subject)],
+        );
     }
+}
+
+/// Whether what is written of the graph around makes its two axes' scales
+/// differ. One given by a reference is the run's, so says nothing (ADR
+/// 0013).
+fn unequal_scales(ctx: &PlanCtx<'_, '_>) -> bool {
+    let written = |name: &str| ctx.enclosing_attr(|t| t.tag() == "graph", name);
+    let number = |name: &str, otherwise: f64| match written(name) {
+        None => Some(otherwise),
+        Some(text) => text?.trim().parse::<f64>().ok().filter(|v| v.is_finite()),
+    };
+    let same = match written("identicalAxisScales") {
+        None => false,
+        Some(text) => text.is_none_or(|t| !t.trim().eq_ignore_ascii_case("false")),
+    };
+    let ratio = (|| {
+        let across = number("xMax", 10.0)? - number("xMin", -10.0)?;
+        let up = number("yMax", 10.0)? - number("yMin", -10.0)?;
+        Some((up / across).abs() * number("aspectRatio", 1.0).filter(|&r| r > 0.0)?)
+    })();
+    !same && ratio.is_some_and(|r| r.is_finite() && (r - 1.0).abs() > 1e-6)
 }

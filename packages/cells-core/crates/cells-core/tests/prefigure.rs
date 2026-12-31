@@ -207,6 +207,8 @@ fn a_field_prefigure_cannot_follow_is_a_warning_at_it() {
         .iter()
         .map(|(c, _, m)| (c.as_str(), m.as_str()))
         .collect();
+    let at: Vec<_> = got.iter().map(|(_, a, _)| a.as_deref()).collect();
+    assert_eq!(at, [None, Some("markLength"), Some("lineStyle")]);
     assert_eq!(
         codes,
         [
