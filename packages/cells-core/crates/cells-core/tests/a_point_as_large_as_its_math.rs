@@ -71,3 +71,32 @@ fn a_sort_by_dimension_sorts_again() {
     type_into(&mut doc, "i", "(3,4)");
     assert_eq!(text(&doc, "p"), "w, (a, b), (3, 4), (x, y, z)");
 }
+
+/// A point whose whole coordinates an input is bound to may be left with
+/// none, which is said at load (DIAGNOSTICS-2.9).
+#[test]
+fn a_point_from_a_math_an_input_is_bound_to_says_so() {
+    let said = |of: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="i">$m</mathInput><math name="m">(1,2)</math>{of}"#
+        ))
+        .unwrap();
+        (doc.diagnostics().iter())
+            .filter(|d| d.code == "cells-position-from-input")
+            .count()
+    };
+    assert_eq!(said(r#"<point coords="$m"/>"#), 1);
+    assert_eq!(said("<point><math>$m</math></point>"), 1);
+    assert_eq!(said("<point>($m.x, 1)</point>"), 0);
+}
+
+/// The whole of a point as large as what a reader types shows an exact
+/// coordinate as typed (ADR 0141).
+#[test]
+fn a_typed_exact_coordinate_is_shown_in_the_whole_point() {
+    let doc = load(
+        r#"<mathInput name="i" prefill="(e,2)"/><point name="P" coords="$i"/><p name="p"><math>$P</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "(e, 2)");
+}

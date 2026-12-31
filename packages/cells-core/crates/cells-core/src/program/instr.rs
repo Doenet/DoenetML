@@ -2285,6 +2285,7 @@ impl SymKind {
                 | SymKind::NumberAsWritten { symbolic: true }
                 | SymKind::Tuple { .. }
                 | SymKind::ListOf { .. }
+                | SymKind::LiveList { .. }
                 | SymKind::ListJoin { .. }
                 | SymKind::MathText { number: false, .. }
         )

@@ -8816,7 +8816,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if !self.p.rd.names_held_tuple(&self.p.ar, self.t, p) {
             return None;
         }
-        let ty = ComponentType::Math;
+        let ty = self.reference_type(p).ok().flatten()?;
         let expr = PropAt::Position(ty.prop_index("expr")?);
         let mut plan = self.p.ar.refs[p.index()].clone();
         plan.prop = Some(RefProp::of(ty, PropSel::At(expr)));
@@ -10459,11 +10459,30 @@ impl<'a> PlanCtx<'_, 'a> {
             NodeKind::Element => attr.is_some() || d.is_from_function_macro(n),
             _ => false,
         };
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        // All a point's coordinates, one reference to a value an input is
+        // bound to (`coords="$m"`, `<point><math>$m</math></point>`): what a
+        // reader enters there may be none (#3444).
+        let alone = |nodes: &[NodeId]| {
+            let mut said = (nodes.iter().copied())
+                .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+            said.next().filter(|_| said.next().is_none())
+        };
+        if matches!(attr, Some("coords") | None)
+            && self.component_type().tag() == "point"
+            && let Some(one) = alone(written)
+            && let Some(m) = match d.kind(one) {
+                NodeKind::Element if d.str(one) == "math" => alone(d.children(one)),
+                _ => Some(one),
+            }
+            && rd.names_a_value_an_input_sets(self.t, scope, &[m])
+        {
+            return true;
+        }
         if !written.iter().any(|&n| reads(n)) {
             return false;
         }
         let nodes: Vec<NodeId> = written.iter().copied().filter(|&n| reads(n)).collect();
-        let scope = rd.own_row(self.t, self.e).name_scope;
         rd.values_read_an_input(self.t, scope, &nodes)
             // The cases of a `<point>` whose coordinate an input is bound to
             // give no info (tags/module.md, principles/lists.md).
