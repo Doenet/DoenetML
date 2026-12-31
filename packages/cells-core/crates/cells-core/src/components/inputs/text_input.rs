@@ -702,7 +702,10 @@ pub(crate) fn text_written_through(
 /// integer or a math named whole is bound by its text, as its `text`
 /// writes it, which an entry is read back into: as a number's content, or
 /// as math in text notation, one that is neither refused (#3613). A
-/// boolean is bound by its word (#3552). Any other aliases what it names.
+/// boolean is bound by its word (#3552). A choice input that selects
+/// several, by the texts chosen, joined by commas, and an entry chooses
+/// those it names (choiceInput.write, #3695). Any other aliases what it
+/// names.
 fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
     use crate::components::derived::{MATH_SHOWN, NUMBER_SHOWN, NUMBER_SHOWN_NEVER_BLANK};
     let q = bound(ctx, p)?;
@@ -711,6 +714,9 @@ fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
     if ctx.ref_kind(q) == Some(ValueKind::Boolean) {
         let word = OpSpec::Sym(crate::program::SymKind::BooleanWord { local: false });
         return Ok(Source::op(word, vec![Arg::Ref(q, crate::compile::ir::Sel::Whole)]).into());
+    }
+    if let Some(chosen) = ctx.chosen_texts(q) {
+        return Ok(chosen.into());
     }
     let ty = ctx.reference_type(q).ok().flatten();
     let (ty, number, names) = match ty {

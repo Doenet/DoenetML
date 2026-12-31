@@ -533,9 +533,15 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && (picked.is_some() || places.is_some_and(|(_, c)| c.several) || over_list(ctx, p))
     {
         let bound = Source::reference(p);
-        let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
+        let mut expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
             Source::Flow(Flow::MathHandle(id, Post::None)).into()
         });
+        // With none chosen, a list of no places, as of no values.
+        if places.is_some_and(|(_, c)| c.several) {
+            let listed = wiring.hidden_wire(expr);
+            let empty = OpSpec::Sym(SymKind::EmptyIfMissing { text: false });
+            expr = Wire::computed(empty, vec![listed]);
+        }
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }

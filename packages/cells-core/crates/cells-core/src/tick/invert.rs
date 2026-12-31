@@ -1770,6 +1770,48 @@ impl RequestEngine<'_> {
                         _ => false,
                     }
                 }
+                // The texts chosen (a text input bound to a `selectMultiple`
+                // choice input, choiceInput.write, #3695): the texts an item
+                // of the text asked names, ranked in order, and the rest not;
+                // a text naming none refused.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::TextsRanked { .. }
+                    ) =>
+                {
+                    let SymKind::TextsRanked { n, ordered } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let n = n as usize;
+                    let inputs = (self.program).operands_at(start, (2 + usize::from(ordered)) * n);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let mut named = self.sym.texts.as_ref().map_or_else(Vec::new, |texts| {
+                        let text_of = |x: f64| match crate::program::is_missing(x) {
+                            true => "",
+                            false => texts.get(x).unwrap_or(""),
+                        };
+                        let shown: Vec<&str> = (inputs[n..2 * n].iter())
+                            .map(|&c| text_of(self.value_after(c)))
+                            .collect();
+                        crate::program::text_ops::items_named(text_of(d), &shown)
+                    });
+                    if ordered {
+                        let place = |i: usize| {
+                            (inputs[2 * n..].iter())
+                                .position(|&c| self.value_after(c) == (i + 1) as f64)
+                        };
+                        crate::order::InOrder::order_by_key(named.as_mut_slice(), |&i| place(i));
+                    }
+                    for (i, &rank) in inputs[..n].iter().enumerate() {
+                        let at = named.iter().position(|&k| k == i);
+                        if !named.is_empty() {
+                            produced.write(rank, at.map_or(0.0, |k| (k + 1) as f64));
+                        }
+                    }
+                    !named.is_empty()
+                }
                 // A list of texts joined from others: each the items where
                 // it stands, for as many as it holds (ACTIONS-1.4).
                 Op::Sym(_, _, s, start)
@@ -2581,6 +2623,7 @@ impl RequestEngine<'_> {
                             | SymKind::NormalizeBy { .. }
                             | SymKind::MathOnBlank
                             | SymKind::TextOnBlank
+                            | SymKind::EmptyIfMissing { text: false }
                             | SymKind::JoinWith { n: 1, .. }
                     ) =>
                 {

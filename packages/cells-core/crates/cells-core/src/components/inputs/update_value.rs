@@ -306,6 +306,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             vec![],
         ));
     }
+    // A choice input is written by the texts it names, those chosen
+    // (choiceInput.write, #3695).
+    let mut choices_of = None;
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target {
+        let p = *p;
+        choices_of = Some((p, false));
+        if let Some(written) = ctx.choices_written(p) {
+            choices_of = Some((written.input, written.several));
+            attrs.target = Some(written.texts);
+        }
+    }
     // A list target is set as a whole (ACTIONS-1.4): through its entries, or,
     // over a value (its own pieces, a list input's), through that value,
     // any count.
@@ -962,8 +973,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // choices, letter case and the spaces around ignored as its click
     // compares them (#3770), can never act: an error at load (#4120,
     // ACTIONS-1.6).
-    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
-        && ctx.reference_type(*p).ok().flatten().is_some_and(|ty| {
+    if let Some((input, several)) = choices_of
+        && ctx.reference_type(input).ok().flatten().is_some_and(|ty| {
             matches!(
                 ty,
                 ComponentType::ChoiceInput | ComponentType::MathChoiceInput
@@ -973,8 +984,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .newValue
             .as_ref()
             .and_then(|v| ctx.literal_text(&v.nodes))
-        && let Some(choices) = ctx.ref_written_choice_texts(*p)
-        && !(choices.iter().flatten()).any(|c| c.trim().eq_ignore_ascii_case(literal.trim()))
+        && let Some(choices) = ctx.ref_written_choice_texts(input)
+        && {
+            let texts: Vec<&str> = choices.iter().flatten().map(String::as_str).collect();
+            let named = |c: &&str| c.trim().eq_ignore_ascii_case(literal.trim());
+            match several {
+                true => crate::program::text_ops::items_named(&literal, &texts).is_empty(),
+                false => !texts.iter().any(named),
+            }
+        }
     {
         // A choice whose text a value decides may become it: an info at
         // load, as the click chooses nothing until then (#5179).

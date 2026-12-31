@@ -464,7 +464,12 @@ impl<'a> SourceReader<'a> {
     /// Whether element `e` of template `t` is a choice input that selects
     /// several: its own `selectMultiple`, or that of what it extends. Not
     /// the input an answer makes of its `<choice>`s, which no name reaches.
-    fn chooses_several(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
+    pub(in crate::compile) fn chooses_several(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> bool {
         let (mut t, mut e) = (t, e);
         // Along the chain of its extends.
         for _ in 0..64 {

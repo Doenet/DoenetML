@@ -1999,6 +1999,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextChoice { .. }
         | SymKind::TextPlace { .. }
         | SymKind::PlaceText { .. }
+        | SymKind::TextsRanked { .. }
         | SymKind::TextItemsNamed { .. }
         | SymKind::SheetEvaluated
         | SymKind::SizeText { .. }
@@ -2890,18 +2891,30 @@ fn run_text(
                     t.and_then(|t| t.get(x)).unwrap_or("")
                 }
             };
-            let items: Vec<String> = text_of(v(0))
-                .split(',')
-                .map(|item| item.trim().to_lowercase())
-                .filter(|item| !item.is_empty())
-                .collect();
-            out[0] = (0..n as usize)
-                .filter(|&i| {
-                    let text = text_of(v(1 + i)).trim().to_lowercase();
-                    !text.is_empty() && items.contains(&text)
-                })
+            let named: Vec<&str> = (0..n as usize).map(|i| text_of(v(1 + i))).collect();
+            out[0] = text_ops::items_named(text_of(v(0)), &named)
+                .into_iter()
                 .map(|i| 2f64.powi(i as i32))
                 .sum();
+        }
+        SymKind::TextsRanked { n, .. } => {
+            let n = n as usize;
+            let ranks: Vec<f64> = (0..n).map(v).collect();
+            let joined = {
+                let t = texts.as_deref();
+                let chosen: Vec<&str> = vector::chosen_places(&ranks)
+                    .into_iter()
+                    .map(|place| v(n + place - 1))
+                    .map(|x| t.filter(|_| !is_missing(x)).and_then(|t| t.get(x)))
+                    .map(|text| text.unwrap_or(""))
+                    .filter(|text| !text.is_empty())
+                    .collect();
+                chosen.join(", ")
+            };
+            out[0] = match texts.as_deref_mut() {
+                Some(t) => t.intern(&joined),
+                None => f64::NAN,
+            };
         }
         SymKind::TextOnBlank => {
             let t = texts.as_deref();

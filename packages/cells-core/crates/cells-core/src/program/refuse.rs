@@ -263,7 +263,7 @@ impl Graph for ProgramGraph<'_> {
             Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. } | VecOp::ChosenPlaces { .. })
         ) || matches!(
             self.instrs[node.index()].op,
-            Op::Sym(_, _, s, _) if matches!(self.syms[s.index()].kind, super::SymKind::OnFunction { .. })
+            Op::Sym(_, _, s, _) if matches!(self.syms[s.index()].kind, super::SymKind::OnFunction { .. } | super::SymKind::TextsRanked { .. })
         )
     }
 

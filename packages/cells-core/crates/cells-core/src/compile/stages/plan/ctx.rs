@@ -23,6 +23,17 @@ pub(crate) enum LineEquation {
     NoLine,
 }
 
+/// A choice input a written text chooses in
+/// ([`PlanCtx::choices_written`]).
+pub(crate) struct ChoicesWritten {
+    /// It, whole.
+    pub(crate) input: RefId,
+    /// Whether it selects several, so a text names a choice an item.
+    pub(crate) several: bool,
+    /// The text to write, that of the choices chosen.
+    pub(crate) texts: Source,
+}
+
 /// What a planner is given: the element's record (its own attributes and
 /// children merged over its `extend` referent's), the planning of what the
 /// record holds, the port makers' facts, and `warn`; never the DAST, a
@@ -7962,6 +7973,37 @@ impl<'a> PlanCtx<'_, 'a> {
     /// fixes it.
     pub(crate) fn written_items(&self, p: RefId) -> Option<usize> {
         self.p.written_items(self.t, p, &mut Vec::new(), false)
+    }
+
+    /// The texts chosen in a choice input `p` names, whole or by its
+    /// `selectedValues`: of one that selects several their text, joined by
+    /// commas; else the one chosen, where its values are named. None for
+    /// anything else.
+    pub(crate) fn chosen_texts(&mut self, p: RefId) -> Option<Source> {
+        Some(self.choices_written(p)?.texts)
+    }
+
+    /// The choice input whose choices a text written to `p` chooses, `p`
+    /// naming the list of them: its `selectedValues`, or it whole where it
+    /// selects several (choiceInput.write).
+    pub(crate) fn choices_written(&mut self, p: RefId) -> Option<ChoicesWritten> {
+        let seq = self.p.rd.live_sequence(&self.p.ar, self.t, p)?;
+        let name = self.ref_prop_name(p);
+        if !matches!(name.as_deref(), None | Some("selectedValues" | "values")) {
+            return None;
+        }
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = None;
+        let whole = self.p.ar.push_ref(plan.clone());
+        let ty = self.ref_elem_type(whole)?;
+        let text = ["selectedValue", "responseValues"][usize::from(seq.several)];
+        let at = PropAt::Position(ty.prop_index(text)?);
+        plan.prop = Some(RefProp::of(ty, PropSel::At(at)));
+        Some(ChoicesWritten {
+            input: whole,
+            several: seq.several,
+            texts: Source::reference(self.p.ar.push_ref(plan)),
+        })
     }
 
     /// The capped list `p` names whole, one [`Self::capped_items`] reads: a

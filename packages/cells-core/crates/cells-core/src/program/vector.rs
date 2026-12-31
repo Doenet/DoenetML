@@ -4711,7 +4711,7 @@ fn parabola(inp: &[f64], through: usize, vertex: bool) -> [f64; 3] {
 /// parabola asked for has no finite vertex where one is needed.
 /// The places, from 1, whose rank is set (above 0), in the order of
 /// their ranks, a tie by place (`VecOp::ChosenPlaces`).
-fn chosen_places(ranks: &[f64]) -> Vec<usize> {
+pub(super) fn chosen_places(ranks: &[f64]) -> Vec<usize> {
     let mut chosen: Vec<(f64, usize)> = ranks
         .iter()
         .enumerate()

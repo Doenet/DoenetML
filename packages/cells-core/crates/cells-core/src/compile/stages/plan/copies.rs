@@ -2078,6 +2078,11 @@ impl<'a> Planning<'a> {
                             || self.rd.dast.attr_peek(row.node, d.name).is_none())
                 })
         };
+        // Whether it selects several is as its source, which the DoenetML
+        // decides: held as its own, by which a bare reference to it is the
+        // list of the values chosen (`bare_sequence`, #3691).
+        let several = (component_type.prop_index("selectMultiple"))
+            .filter(|_| self.rd.chooses_several(&self.ar, t, e));
         // The flags that hold it are planned after, by name (ADR 0087).
         let mut props: Vec<Source> = component_type
             .prop_defs()
@@ -2092,6 +2097,7 @@ impl<'a> Planning<'a> {
                     Source::absent()
                 }
                 _ if when == Some(i) => Source::constant(0.0),
+                _ if several == Some(i) => Source::constant(1.0),
                 _ if sited_default(d) => Source::constant(0.0),
                 _ if let Some(v) = sited_written(d) => Source::constant(v),
                 // An extend of a component of another type is refused
