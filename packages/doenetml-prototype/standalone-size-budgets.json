@@ -32,7 +32,7 @@
             "observedBytes": 615110,
             "maxBrotliBytes": 186600,
             "observedBrotliBytes": 181146,
-            "note": "The viewer's and the lazy renderers' styles, scoped to the bundle's containers; fonts in WOFF2 only (standalone/modern-fonts.ts)."
+            "note": "The viewer's and the lazy renderers' styles, scoped to the bundle's containers; fonts in WOFF2 only (standalone/modern-fonts.ts), Open Sans in files beside it."
         }
     },
     "eagerDynamicImports": {

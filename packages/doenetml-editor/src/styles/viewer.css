@@ -1,8 +1,8 @@
 /*
  * The viewer's base styles: its theme variables (light on `html`, dark under
  * `[data-theme="dark"]`), the `.doenet-viewer` rules and JSXGraph's styles.
- * Kept apart from the fonts (DoenetML.css) so the prototype viewer can draw
- * on the same base without loading the fonts a second time.
+ * Kept apart from the fonts (fonts.css), which each package's entry imports,
+ * so that the prototype's own stylesheet can be drawn on this base.
  */
 html {
     font-family: "Open Sans" !important;
