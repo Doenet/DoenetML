@@ -6387,21 +6387,6 @@ expect:
     showsOf: [{ name: p, shows: "E(1, 2)|F(3, 4)" }, { name: q, shows: "H(5, 6)|I (7, 8)" }, { name: end, shows: end }]
     renders: { b: { label: "F(3, 4)" }, d: { label: "H(5, 6)" }, k: { label: "I (7, 8)" } }
     diagnostics: [{ level: error, marks: $v }, { level: error, marks: $g }]
-expectedFailures:
-    cells:
-        ref: "#5515"
-        reason: "a reference to an em in a text is a type warning and a blank"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders b: label"
-            - "after the load: q shows"
-            - "after the load: renders d: label"
-            - "after the load: renders k: label"
-            - 'no error at "$v"'
-            - 'after the load: unexpected error doenet-w0203 at "$e"'
-            - 'after the load: unexpected error doenet-w0203 at "$f"'
-            - 'after the load: unexpected error doenet-w0203 at "$h"'
-            - 'after the load: unexpected error doenet-w0203 at "$i"'
 ```
 
 ```yaml case

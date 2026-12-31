@@ -2527,7 +2527,29 @@ fn read_names(
                     )
                 })
         });
-    if by_view
+    // Markup named bare in a `<text>` is its text there (`$e` of an `<em>`,
+    // text.markup, #5515).
+    let mut markup = HashSet::default();
+    let mut in_texts = Vec::new();
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if dast.kind(n) != crate::dast::NodeKind::Element {
+            continue;
+        }
+        if dast.str(n) == "text" {
+            in_texts.extend(dast.children(n).iter().filter_map(|&c| {
+                match (dast.kind(c), dast.macro_path(c)) {
+                    (crate::dast::NodeKind::Macro, &[name]) => Some(dast.strings.get(name)),
+                    _ => None,
+                }
+            }));
+        } else if ComponentType::from_tag(dast.str(n)).is_some_and(|ty| ty.is_inline_markup())
+            && let Some(name) = dast.attr_peek(n, "name")
+        {
+            markup.extend(dast.attr_children(name).iter().map(|&k| dast.str(k).trim()));
+        }
+    }
+    let markup_in_text = in_texts.iter().any(|name| markup.contains(name));
+    if (by_view || markup_in_text)
         && let Some(&name) = all.iter().find(|&&a| a == "text")
         && !read.contains(&name)
     {

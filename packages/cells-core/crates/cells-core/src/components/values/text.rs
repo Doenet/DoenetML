@@ -437,6 +437,13 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
     {
         return Some(Source::reference(q));
     }
+    // Markup is its text there, as written in it (text.markup, #5515).
+    if ty.is_inline_markup()
+        && !ctx.names_components_in_order(p)
+        && let Ok(q) = ctx.with_prop(p, "text")
+    {
+        return Some(Source::reference(q));
+    }
     let shown = ctx.ref_shown(p);
     let message = format!(
         "{shown} is a <{}>, which has no value a <text> can show. To show one of its properties, name it, as {shown}.prop",
