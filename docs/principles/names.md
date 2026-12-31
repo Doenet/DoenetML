@@ -690,14 +690,6 @@ doenetML: |
     <section name="b" copy="$S" hide="$b.h"><boolean name="h">true</boolean> C</section>
     <section name="b" copy="$S" hide="$b.h"><boolean name="h">false</boolean> D</section>
 expect: { shows: "o false B o false D" }
-expectedFailures:
-    cells:
-        ref: "#4914"
-        reason: "the name is ambiguous there, an error at each, and nothing is hidden"
-        fails:
-            - 'after the load: shows'
-            - "after the load: unexpected error doenet-e0105 at \"$a.h\""
-            - "after the load: unexpected error doenet-e0105 at \"$b.h\""
 ```
 
 ```yaml case

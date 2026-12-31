@@ -1280,7 +1280,17 @@ impl<'a> SourceReader<'a> {
     ) -> Option<ElemId> {
         let child = |owner: &NodeId| match self.settled.elem_at.get(&(t, *owner)) {
             Some(&e) if self.outlined(t).elems[e.index()].name_scope == scope => {
-                self.written_child(t, e, name)
+                // Then the element itself, before another of its name
+                // beside it (#4914).
+                self.written_child(t, e, name).or_else(|| {
+                    let names = self.names();
+                    let id = names.id_of(self.dast, name)?;
+                    let own = self.outlined(t).elems[e.index()].name;
+                    (own != StrId::NONE
+                        && names.id_of(self.dast, own) == Some(id)
+                        && matches!(names.at_id(t, e, id), NameHit::None))
+                    .then_some(e)
+                })
             }
             _ => self.modules_child_cloned(ar, t, scope, *owner, name),
         };
