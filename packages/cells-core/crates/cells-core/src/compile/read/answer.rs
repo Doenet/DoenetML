@@ -768,6 +768,17 @@ impl SourceReader<'_> {
                 _ if when.is_none() && boolean.is_none() && self.is_answer_value_child(t, k) => {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // A conditional is the value of the case shown (CHOICES-1.8,
+                // #5218): in an award it holds no awards.
+                _ if when.is_none()
+                    && boolean.is_none()
+                    && self.outlined(t).elems[k.index()].node != NodeId::NONE
+                    && self.dast.str(self.outlined(t).elems[k.index()].node)
+                        == "conditionalContent"
+                    && self.inputs_inside(t, k).is_none_or(|i| i.is_empty()) =>
+                {
+                    values.push(self.outlined(t).elems[k.index()].written())
+                }
                 // A group with no attribute and no input in it is content,
                 // as what it holds is (#3667).
                 _ if when.is_none()
@@ -1398,6 +1409,43 @@ impl SourceReader<'_> {
         .then_some((tb, x))
     }
 
+    /// The responses answer `e` of template `t` makes one per iteration of
+    /// a `<repeat>` among its children, where they are all it records and
+    /// each repeat's count is written (`for="1 2"`): by repeat, its count
+    /// and its inputs' responses, each with whether it is a boolean's, in
+    /// order (#3680). None where it records
+    /// any other, or a count only the run knows.
+    pub(in crate::compile) fn iteration_record(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<IterationRecord> {
+        if !self.answer_responses_of(t, e).is_empty()
+            || !self.value_responses_of(t, e).is_empty()
+            || !self.considered_repeats_of(t, e).is_empty()
+        {
+            return None;
+        }
+        let mut out: IterationRecord = Vec::new();
+        let mut total = 0;
+        for (tb, x, r) in self.iteration_responses_of(t, e) {
+            let boolean = matches!(
+                self.outlined(tb).elems[x.index()].component_type.response(),
+                Some(ResponseKind::Boolean(_))
+            );
+            let rep = self.elem_children(t, e).into_iter().find(
+                |&k| matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { template } if template == tb),
+            )?;
+            let n = usize::try_from(self.written_iterations(t, rep)?).ok()?;
+            match out.iter_mut().find(|(x, _, _)| *x == rep) {
+                Some((_, _, rs)) => rs.push((r, boolean)),
+                None => out.push((rep, n, vec![(r, boolean)])),
+            }
+            total += n;
+        }
+        (!out.is_empty() && total < crate::limits::MAX_VEC_IN).then_some(out)
+    }
+
     pub(in crate::compile) fn input_named(
         &self,
         ar: &Arenas,
@@ -1440,4 +1488,19 @@ impl SourceReader<'_> {
         }
         .then_some(((r.hops, x), input_type))
     }
+}
+
+/// An answer's responses one per iteration of its repeats
+/// ([`SourceReader::iteration_record`]): by repeat, its count and its inputs'
+/// responses, each with whether it is a boolean's.
+pub(in crate::compile) type IterationRecord = Vec<(ElemId, usize, Vec<(ElemId, bool)>)>;
+
+/// Whether an input of type `ty` is a response of a value it records at a
+/// submission, not of a response kind (a `<parsons>`'s solution order,
+/// `valueToRecordOnSubmit`, #5244).
+pub(in crate::compile) fn records_on_submit(ty: ComponentType) -> bool {
+    ty.response().is_none()
+        && ty
+            .resolve_prop(ty.canonical_prop("valueToRecordOnSubmit"))
+            .is_some()
 }

@@ -145,11 +145,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "minNumRows=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "minNumRows=\"$n\""'
 ```
 
 ### spreadsheet.layout: headers, hidden rows and columns, and rows and columns that stay in view
@@ -897,12 +892,6 @@ doenetML: |
     <spreadsheet name="s" minNumRows="1" minNumColumns="1"><row><cell>April 1<ndash/>April 9</cell></row></spreadsheet>
 expect:
     renders: { s: { kind: spreadsheet, rows: [["April 1–April 9"]] } }
-expectedFailures:
-    cells:
-        ref: "#4871"
-        reason: "a false warning at what is written in the cell"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "<ndash/>'
 ```
 
 ### spreadsheet.evaluated-cells: a cell whose text starts with `=` is a formula, and `evaluatedCells` holds its result
@@ -1005,14 +994,6 @@ doenetML: |
     <spreadsheet name="s" minNumRows="1" minNumColumns="3"><row><cell>(1,2)</cell><cell>3</cell><cell>(5,6)</cell></row></spreadsheet>
     <p name="p"><list name="l" extend="$s.pointsInCells"/></p><p name="q">$l.numItems $l[3].x</p>
 expect: { showsOf: [{ name: p, shows: "(1,2), ＿, (5,6)" }, { name: q, shows: "3 5" }] }
-expectedFailures:
-    cells:
-        ref: "#5253"
-        reason: "a list made from pointsInCells is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" extend=\"$s.pointsInCells\"/>"'
 ```
 
 ### spreadsheet.prefill-reference: a cell's `prefill` may be a reference, and the cell holds its text
@@ -1388,8 +1369,8 @@ steps:
           shows: " B; ＿+1; NaN; ＿+5; NaN"
 expectedFailures:
     cells:
-        ref: "#3367"
-        reason: "a number read from a cell's blank math shows the blank, not NaN, and a sum with a blank is drawn with spaces (1 + ＿)"
+        ref: "#5567"
+        reason: "accepted divergence: a number computed from a blank is a blank, not NaN, as VALUES says (values.md); and a sum with a blank is drawn with spaces (1 + ＿), as README.md shows a written blank. The case's NaN and spacing are open in #5567"
         fails:
             - "after the load: shows"
             - "after step 6 (typeCell): shows"
@@ -1837,19 +1818,6 @@ expectedFailures:
             - 'no info at "<cell extend=\"$s.cells[1][$n]\"/>"'
             - 'no info at "$s.columns[$n]"'
             - 'no info at "$s.rows[$n]"'
-    cells:
-        ref: "#3367"
-        reason: "an extend of a spreadsheet's cell by an index, and a whole row or column by an index, are refused (cells-unsupported)"
-        fails:
-            - 'after the load: $w.cellA3.text is'
-            - 'after the load: $v.cellC1.text is'
-            - 'after step 1 (typeMath): $w.cellA3.text is'
-            - 'after step 1 (typeMath): $v.cellC1.text is'
-            - 'after step 2 (typeMath): $r.cellA1.text is'
-            - 'no info at "$s.columns[$n]"'
-            - 'no info at "$s.rows[$n]"'
-            - 'unexpected error cells-unsupported at "$s.columns[$n]"'
-            - 'unexpected error cells-unsupported at "$s.rows[$n]"'
 ```
 
 ```yaml case
@@ -1945,15 +1913,6 @@ expectedFailures:
         fails:
             - 'no info at "$s.rows[$n]"'
             - 'no info at "<cell name=\"e\" extend=\"$v.cellB1\"/>"'
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties"
-        fails:
-            - 'after the load: p shows "[＿]", expected "[B]"'
-            - 'after step 2 (typeMath): p shows "[＿]", expected "[E]"'
-            - 'no info at "$s.rows[$n]"'
-            - 'no info at "<cell name=\"e\" extend=\"$v.cellB1\"/>"'
-            - 'unexpected error cells-unsupported at "$s.rows[$n]"'
 ```
 
 ## Open items

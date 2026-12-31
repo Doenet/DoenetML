@@ -8,7 +8,7 @@ use crate::components::MAX_TUPLE;
 use crate::components::prop::function_iterates;
 use crate::components::{AggOp, Aggregate, Collection};
 use crate::diagnostics::{LIMIT, limit_args, texts};
-use crate::limits::MAX_INPUT_NODES;
+use crate::limits::{MAX_INPUT_DEPTH, MAX_INPUT_NODES};
 
 /// The name of an iteration's item's prop at position `i`, from its
 /// table.
@@ -101,6 +101,7 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+        self.say_reader_decides(t, scope, el);
         // No `function`: an error at the tag, and no iterates (#4299).
         if d.attr(el, "function").is_none() {
             self.ar.error_at(
@@ -457,10 +458,10 @@ impl<'a> Planning<'a> {
             symbolic |= syms.iter().any(|s| expr::named_constant(s).is_none());
             let mut uses = vec![0; vars.len()];
             let size = self.ar.arena.size(id, &vars, &mut uses);
-            sizes.push((size, uses));
+            sizes.push((size, uses, id));
         }
         if symbolic && !linear && sizes.len() == vars.len() {
-            self.say_iterates_grow(el, &sizes);
+            self.say_iterates_grow(el, &sizes, &vars);
         }
         Ok((!plain).then_some((vars.len(), parts.len())))
     }
@@ -489,13 +490,59 @@ impl<'a> Planning<'a> {
         Ok(syms.iter().any(|s| expr::named_constant(s).is_none()))
     }
 
+    /// The infos at load of `<functionIterates>` node `el`, in the scope
+    /// of `scope` of template `t`, where what a reader enters decides
+    /// (DIAGNOSTICS-2.9, #5180): at `numIterates` read from an input,
+    /// which may be below 0 or no number, when there are none; at
+    /// `function` where its function or its initial value is, whose sizes
+    /// may then disagree, when the iterates are blank.
+    fn say_reader_decides(&mut self, t: TemplateId, scope: ElemId, el: NodeId) {
+        let d = self.rd.dast;
+        let reads = |name: &str| {
+            d.attr(el, name)
+                .is_some_and(|a| self.rd.reads_an_input(t, scope, d.attr_children(a)))
+        };
+        // A function's sizes are fixed when it loads, whatever a reader
+        // enters into its formula; an initial value a reader enters can
+        // be of any size (functionIterates.md, saving.md).
+        let (count, initial) = (reads("numIterates"), reads("initialValue"));
+        if count {
+            let mut said = Diagnostic::info(
+                "cells-setting-default",
+                Some(el),
+                "`numIterates` is read from what a reader enters: while that is below 0 or no number, there are no iterates".into(),
+            );
+            said.args = texts(crate::diagnostics::setting_default(
+                "numIterates",
+                Some("0".into()),
+            ));
+            said.attribute = Some("numIterates".into());
+            self.ar.report(said);
+        }
+        if initial {
+            let mut said = Diagnostic::info(
+                "cells-iterates-cannot",
+                Some(el),
+                "the initial value is read from what a reader enters: while its entries and the function's inputs and outputs don't agree in number, the iterates are blank".into(),
+            );
+            said.args = texts(vec![("reason", "readerSizes".into())]);
+            said.attribute = Some("function".into());
+            self.ar.report(said);
+        }
+    }
+
     /// An info at the `numIterates` of `<functionIterates>` node `el`, the
     /// iterates of which hold a symbol, where the last would be too large
-    /// an expression (`MAX_INPUT_NODES`), which leaves a blank: the
-    /// function's entries have `sizes` nodes, and use each variable so
-    /// many times. Said at load, as every diagnostic is (ADR 0013), so for
-    /// a count written as a number.
-    fn say_iterates_grow(&mut self, el: NodeId, sizes: &[(usize, Vec<usize>)]) {
+    /// an expression (`MAX_INPUT_NODES`, `MAX_INPUT_DEPTH`), which leaves
+    /// a blank: the function's entries, expressions in `vars`, have
+    /// `sizes` nodes, and use each variable so many times. Said at load, as
+    /// every diagnostic is (ADR 0013), so for a count written as a number.
+    fn say_iterates_grow(
+        &mut self,
+        el: NodeId,
+        sizes: &[(usize, Vec<usize>, ExprId)],
+        vars: &[String],
+    ) {
         let d = self.rd.dast;
         let count = d
             .attr_peek(el, "numIterates")
@@ -507,20 +554,26 @@ impl<'a> Planning<'a> {
         // Each entry of the next iterate has the one before in place of
         // each use of a variable.
         let mut at = vec![1usize; sizes.len()];
+        let mut deep = vec![1usize; sizes.len()];
         for k in 1..=(count.min(1e6) as usize) {
             let next: Vec<usize> = sizes
                 .iter()
-                .map(|(size, uses)| {
+                .map(|(size, uses, _)| {
                     let put_in = uses.iter().zip(&at).map(|(&n, &s)| n.saturating_mul(s));
                     put_in.fold(*size, usize::saturating_add)
                 })
                 .collect();
-            // No longer than before: they don't grow.
-            if next == at {
+            let deeper: Vec<usize> = sizes
+                .iter()
+                .map(|&(_, _, id)| self.ar.arena.depth_with(id, vars, &deep))
+                .collect();
+            // No longer nor deeper than before: they don't grow.
+            if next == at && deeper == deep {
                 return;
             }
-            at = next;
-            if at.iter().any(|&s| s > MAX_INPUT_NODES) {
+            (at, deep) = (next, deeper);
+            if at.iter().any(|&s| s > MAX_INPUT_NODES) || deep.iter().any(|&h| h > MAX_INPUT_DEPTH)
+            {
                 let mut said = Diagnostic::info(
                     LIMIT,
                     Some(el),
@@ -1055,6 +1108,23 @@ impl<'a> Planning<'a> {
         // A literal list in `for` (`for="1 2 3"`): an anonymous static
         // list (ADR 0074).
         if let Some(kind) = super::literal_for(&self.rd, &row) {
+            // Of maths or numbers, brackets that don't all match leave an
+            // entry no valid value: an error at the `for`, and the repeat is
+            // made as if it weren't written, making nothing (DIAGNOSTICS-2.8,
+            // #5234). Of texts, where such a bracket is text, the parser's
+            // info explains the reading.
+            if !matches!(
+                kind,
+                crate::components::EntryKind::Text | crate::components::EntryKind::Boolean
+            ) && super::for_brackets_unmatched(self.rd.dast, &row)
+            {
+                return Err(Error::UnusableParameters {
+                    code: "cells-bad-attribute-value",
+                    attr: Some("for".into()),
+                    message: "the brackets in the `for` of `<repeat>` don't all match, so it gives no values to repeat over: balance the brackets".into(),
+                    args: crate::diagnostics::unbalanced("for").to_vec(),
+                });
+            }
             return self.plan_repeat_for_literal(t, e, kind);
         }
         // Several references (`for="$l $m8 $m7"`): their items, as a
@@ -1903,10 +1973,20 @@ impl<'a> Planning<'a> {
                 shows.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 shows.node = NodeId::NONE;
                 settings_from = Some(self.ar.push_ref(shows));
+                // Where `fixed` written on the repeat or around it lets the
+                // index take a write, the value stays its entry at the
+                // iteration's place (INHERITANCE-2.3, #4847).
+                let owner = self.rd.own_row(t, e).node;
+                let index_writable = owner != NodeId::NONE
+                    && (self.rd.dast.attr_peek(owner, "fixed").is_some()
+                        || self.rd.nearest_attr(t, e, "fixed", true).is_some());
+                let term = if index_writable {
+                    IndexTerm::Iter(0)
+                } else {
+                    IndexTerm::Cell(index, false)
+                };
                 plan.entries.push(EntryIndex {
-                    index: IndexPlan {
-                        terms: vec![IndexTerm::Cell(index, false)],
-                    },
+                    index: IndexPlan { terms: vec![term] },
                     width: 1,
                 });
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());

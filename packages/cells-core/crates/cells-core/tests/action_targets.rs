@@ -12,7 +12,9 @@ fn told(source: &str) -> Vec<(String, String)> {
         .unwrap()
         .diagnostics()
         .iter()
-        .filter(|d| !d.code.starts_with("doenet-a"))
+        // A position read from an input is an info of its own
+        // (DIAGNOSTICS-2.9), not the action's.
+        .filter(|d| !d.code.starts_with("doenet-a") && d.code != "cells-position-from-input")
         .map(|d| (d.code.to_string(), d.message.clone()))
         .collect()
 }
@@ -40,9 +42,16 @@ fn a_target_that_never_takes_a_write_is_an_error_naming_it() {
         ("$c[1]", "7", false),
         ("$a", "7", false),
     ] {
-        let told = told(&format!(
+        let mut told = told(&format!(
             r#"{base}<updateValue name="u" target="{target}" newValue="{new_value}"/>"#
         ));
+        // A target a value holds is an info at load: the click changes
+        // nothing while it holds (#5179).
+        if target == "$live" {
+            assert_eq!(told.len(), 1, "{target}: {told:?}");
+            assert_eq!(told[0].0, "doenet-w0223", "{target}");
+            told.clear();
+        }
         assert_eq!(told.len(), usize::from(error), "{target}: {told:?}");
         for (code, message) in told {
             assert_eq!(code, "cells-action-never-acts", "{target}");
@@ -77,7 +86,7 @@ fn a_list_of_points_writes_each_through() {
         let u = doc.resolve_path(action).unwrap();
         let out = doc.act(u, "updateValue", &[]);
         assert_eq!(text(&doc, "p"), shown, "{action}");
-        assert_eq!(out.warnings.len(), usize::from(action == "u4"), "{action}");
+        assert_eq!(out.refusals.len(), usize::from(action == "u4"), "{action}");
     }
 }
 
@@ -124,7 +133,7 @@ fn a_list_with_a_held_point_takes_all_of_a_write_or_none() {
     let u = doc.resolve_path("u").unwrap();
     let out = doc.act(u, "updateValue", &[]);
     assert_eq!(text(&doc, "p"), "(3, 4), (1, 2)");
-    assert_eq!(out.warnings.len(), 1);
+    assert_eq!(out.refusals.len(), 1);
     doc.request(&[req(&doc, "bi", "value", 0.0)]);
     let odd = doc.resolve_path("odd").unwrap();
     doc.act(odd, "updateValue", &[]);
@@ -135,8 +144,11 @@ fn a_list_with_a_held_point_takes_all_of_a_write_or_none() {
 
 /// A list of points from elsewhere keeps each entry's dimension: a new
 /// value whose entry has another, both written, is an error at load naming
-/// the first such entry; where a value decides every one, none (#4120,
-/// INTERACTION-1.6).
+/// the first such entry (#4120, INTERACTION-1.6). Where a reader decides
+/// the entry's dimension, or the new value's, it is an info at load naming
+/// the entry the click may not change (#5179): a point an input gives that
+/// has another dimension at load than the new value's entry, or a new
+/// value a math input gives; else nothing.
 #[test]
 fn a_list_from_elsewhere_set_to_an_entry_of_another_dimension() {
     let base = r#"<graph><point name="P">(1,2)</point><point name="Pc" coords="$P"/>
@@ -149,9 +161,9 @@ fn a_list_from_elsewhere_set_to_an_entry_of_another_dimension() {
         ("$Pmi $Pc", "(1,2,3) (5,6,7)", Some(2)),
         ("$Pmi $Pe", "(1,2,3) (5,6,7)", Some(2)),
         ("$P $Pc", "$Q $Q3", Some(1)),
-        ("$Pmi $Pmi2", "(1,2,3) (5,6,7)", None),
-        ("$P $Pc", "$nvl", None),
-        ("$Pmi $P", "(1,2,3) (5,6)", None),
+        ("$Pmi $Pmi2", "(1,2,3) (5,6,7)", Some(-1)),
+        ("$P $Pc", "$nvl", Some(-1)),
+        ("$Pmi $P", "(1,2,3) (5,6)", Some(-1)),
         ("$P (3,4)", "(1,2,3) (5,6)", Some(1)),
         ("$P (3,4)", "(5,6) (1,2,3)", Some(2)),
         (
@@ -165,7 +177,13 @@ fn a_list_from_elsewhere_set_to_an_entry_of_another_dimension() {
         let told = told(&format!(
             r#"{base}<list name="l" type="point">{list}</list><updateValue name="u" target="$l" newValue="{new_value}"/>"#
         ));
+        // A negative entry: an info at load naming entry 1 (#5179).
         match entry {
+            Some(k) if k < 0 => {
+                assert_eq!(told.len(), 1, "{list}: {told:?}");
+                assert_eq!(told[0].0, "doenet-w0223", "{list}");
+                assert!(told[0].1.contains("entry 1"), "{list}: {told:?}");
+            }
             Some(k) => {
                 assert_eq!(told.len(), 1, "{list}: {told:?}");
                 assert_eq!(told[0].0, "cells-action-never-acts", "{list}");
@@ -186,7 +204,9 @@ fn a_point_given_by_another_one_keeps_its_dimension() {
         <point name="Pc" coords="$P"/><point name="Pe" extend="$P"/><vector name="W" displacement="$V"/></graph>
         <mathInput name="mi">(1,2)</mathInput><point name="Pmi" coords="$mi"/>
         <math name="m">(1,2)</math><point name="Pm" coords="$m"/>"#;
-    // A math given as coordinates is a value, which decides them.
+    // A math given as coordinates is a value, which decides them: an
+    // info at load, as the click changes nothing while the dimension
+    // differs (#5179).
     for (target, error) in [
         ("$Pc", true),
         ("$Pe", true),
@@ -197,7 +217,13 @@ fn a_point_given_by_another_one_keeps_its_dimension() {
         let told = told(&format!(
             r#"{base}<updateValue name="u" target="{target}" newValue="(4,5,6)"/>"#
         ));
-        assert_eq!(told.len(), usize::from(error), "{target}: {told:?}");
+        assert_eq!(told.len(), 1, "{target}: {told:?}");
+        let code = if error {
+            "cells-action-never-acts"
+        } else {
+            "doenet-w0223"
+        };
+        assert_eq!(told[0].0, code, "{target}: {told:?}");
     }
 }
 
@@ -259,7 +285,7 @@ fn a_click_refused_by_an_entry_of_another_dimension_names_it() {
     .unwrap();
     let uv = doc.resolve_path("a4").unwrap();
     let out = doc.trigger(uv);
-    let said: Vec<_> = out.warnings.iter().map(|w| w.message.as_str()).collect();
+    let said: Vec<_> = out.refusals.iter().map(|w| w.message.as_str()).collect();
     assert!(matches!(said[..], [m] if m.contains("entry 1")), "{said:?}");
     assert_eq!(text(&doc, "p"), "(1, 2), (3, 4)");
 }

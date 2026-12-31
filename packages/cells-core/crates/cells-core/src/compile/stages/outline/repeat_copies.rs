@@ -385,7 +385,7 @@ impl Outlining<'_> {
             .ok()
             .and_then(|p| {
                 let plan = &self.ar.refs[p.index()];
-                if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
+                if plan.names_nothing() {
                     return None;
                 }
                 // One element, written, reached through no cell's index.
@@ -396,6 +396,26 @@ impl Outlining<'_> {
                 }) && matches!(plan.steps.last(), Some(Step::Elem(_)));
                 if !plain {
                     return None;
+                }
+                // A value's prop or entry in a case of a conditional named
+                // whole: an element of its type extending it, as
+                // `<math extend="$m.value"/>` would be (#4896).
+                if plan.prop.is_some() || !plan.entries.is_empty() {
+                    if indexed || inputs {
+                        return None;
+                    }
+                    let crate::compile::read::Typed::Is(crate::components::PropType::Is(ty)) =
+                        self.rd().ref_type(&self.ar, t, p)
+                    else {
+                        return None;
+                    };
+                    let prop = plan.prop;
+                    return (crate::components::PropType::Is(ty).value_kind().is_some()
+                        && ty.copyable()
+                        && !ty.container()
+                        && !ty.symbolic()
+                        && ty.def().machinery.is_none())
+                    .then_some((p, ty, prop));
                 }
                 let (Some(_), Some((rt, r))) = self.rd().ref_target(&self.ar, t, p).ok()? else {
                     return None;
@@ -409,7 +429,8 @@ impl Outlining<'_> {
                     ExtendAs::Prop(name) => RefProp::named(of, name),
                     _ => return None,
                 };
-                (el.node != NodeId::NONE
+                // Written, or made by an extend (a module's, #4896).
+                ((el.node != NodeId::NONE || el.extend.is_some())
                     && inputs <= of.is_input()
                     // A list read whole is no one value of its case.
                     && (indexed
@@ -595,9 +616,42 @@ impl Outlining<'_> {
                     .attr(node, "extend")
                     .and_then(|a| self.rd().single_macro(a))
                     .ok_or_else(not_a_repeat)?;
+                // A name in a choice made from another (an extend of a
+                // conditional, whose names are its cases'): no repeat
+                // written in the source, as through the choice itself
+                // (`doenet-e0071`), rather than a name it lacks.
+                let past_choice = {
+                    let path = d.macro_path(m);
+                    path.len() == 2
+                        && matches!(
+                            self.rd().lookup(t, name_scope, path[0]),
+                            Ok(Some((hops, x))) if {
+                                let row = &self.outlined(self.rd().template_up(t, hops)).elems[x.index()];
+                                matches!(
+                                    row.component_type.structure_kind(),
+                                    Some(StructureKind::Transparent { choice: Some(_) })
+                                ) && row.node != NodeId::NONE
+                                    && d.kind(row.node) == NodeKind::Element
+                                    && d.extend_attr_count(row.node) > 0
+                            }
+                        )
+                };
                 Reader::new(d, &self.settled)
                     .plan_ref_naming(&mut self.ar, t, name_scope, m)
                     .map_err(|e| {
+                        if past_choice
+                            && crate::compile::read::is_names_nothing(&e)
+                            && !matches!(
+                                e,
+                                Error::NameMissingInBranch { .. }
+                                    | Error::NameTypeChangesWithBranch { .. }
+                            )
+                        {
+                            return Error::OnlyFromItsTag {
+                                tag: "repeat".into(),
+                                written: format!("${}", d.macro_written(m)),
+                            };
+                        }
                         // One that names nothing is an error at it
                         // (DIAGNOSTICS-2.7).
                         if crate::compile::read::is_names_nothing(&e) {
@@ -627,6 +681,20 @@ impl Outlining<'_> {
             self.ar.truncate_refs(planned);
             self.outlined_mut(t).elems[e.index()].extend = None;
             return Err(Error::BoxedReferent(written));
+        }
+        // A repeat in error is a box: a copy of it is the blank, and
+        // reports nothing, the error being the repeat's alone
+        // (DIAGNOSTICS-2.4, #5079).
+        if plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Some((rt, re)) = self.rd().static_target(&self.ar, t, p)
+            && self.tables[rt.index()].is_box(re)
+        {
+            let blank = crate::components::Role::MathValue.ty();
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.component_type = blank;
+            el.planned_as = blank;
+            return Ok(());
         }
         let target = (plan.prop.is_none() && plan.entries.is_empty())
             .then(|| {
@@ -700,25 +768,7 @@ impl Outlining<'_> {
                 "valueName",
                 "indexName",
             ];
-            if let Some(attribute) = d
-                .attrs(own)
-                .map(|a| d.attr_name(a))
-                .find(|n| DECIDING.iter().any(|k| k.eq_ignore_ascii_case(n)))
-            {
-                return Err(Error::ExtendAttributeChangesContent {
-                    attribute: attribute.to_string(),
-                    referent,
-                    tag,
-                    source_is_list: None,
-                });
-            }
-            if d.children(own).iter().any(|&k| match d.kind(k) {
-                NodeKind::Text => !d.str(k).trim().is_empty(),
-                NodeKind::Other => false,
-                _ => true,
-            }) {
-                return Err(Error::ExtendChildrenChangeContent { referent, tag });
-            }
+            extend_changes_content(d, own, DECIDING, referent, tag)?;
         }
         let source = self.source_node(rt, re);
         // A copy inside what it copies would rebuild itself without end.
@@ -988,7 +1038,10 @@ impl Outlining<'_> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         let bare = el.node != NodeId::NONE && d.kind(el.node) == NodeKind::Macro;
-        if !(el.copy == CopyKind::Extend || bare) {
+        // A `copyWithState`'s iterations are its own, each starting from
+        // the state and draws of its counterpart (COPIES-1.3, #4433).
+        let seed = el.copy == CopyKind::CopyWithState && !bare;
+        if !(el.copy == CopyKind::Extend || bare || seed) {
             return;
         }
         let Body::Repeat { template: ob } = self.outlined(rt).elems[re.index()].body else {
@@ -1000,6 +1053,92 @@ impl Outlining<'_> {
         at.steps.push(Step::Iter(IndexPlan {
             terms: vec![IndexTerm::Iter(0)],
         }));
-        self.link_body(&at, sub, ob, "(the repeat's iteration)");
+        self.link_body(&at, sub, ob, "(the repeat's iteration)", seed);
     }
+}
+
+/// The errors of an extend `own` written as the tag of what it names
+/// (REFERENCES-1.9): each attribute of `deciding` written on it, and
+/// content of its own, an error of its own, the element boxed once
+/// (DIAGNOSTICS-2.3, #4987); and a reference in that content to a name a
+/// written `valueName` or `indexName` would give, which names nothing
+/// (DIAGNOSTICS-2.7).
+pub(super) fn extend_changes_content(
+    d: &crate::dast::Dast,
+    own: NodeId,
+    deciding: &[&str],
+    referent: String,
+    tag: String,
+) -> Result<()> {
+    let mut errors: Vec<Error> = d
+        .attrs(own)
+        .map(|a| d.attr_name(a))
+        .filter(|n| deciding.iter().any(|k| k.eq_ignore_ascii_case(n)))
+        .map(|attribute| Error::ExtendAttributeChangesContent {
+            attribute: attribute.to_string(),
+            referent: referent.clone(),
+            tag: tag.clone(),
+            source_is_list: None,
+        })
+        .collect();
+    let content = d.children(own).iter().any(|&k| match d.kind(k) {
+        NodeKind::Text => !d.str(k).trim().is_empty(),
+        NodeKind::Other => false,
+        _ => true,
+    });
+    if content {
+        // The names a written valueName or indexName would give: no
+        // other element has them.
+        let given: Vec<String> = ["valueName", "indexName"]
+            .iter()
+            .filter_map(|k| d.attr_peek(own, k))
+            .flat_map(|a| d.attr_children(a).to_vec())
+            .filter(|&k| d.kind(k) == NodeKind::Text)
+            .map(|k| d.str(k).trim().to_string())
+            .filter(|n| !n.is_empty() && !names_an_element(d, n))
+            .collect();
+        let mut marks = Vec::new();
+        let mut stack: Vec<NodeId> = d.children(own).to_vec();
+        while let Some(k) = stack.pop() {
+            match d.kind(k) {
+                NodeKind::Macro => {
+                    if let Some(&first) = d.macro_path(k).first()
+                        && given.iter().any(|g| g == d.strings.get(first))
+                    {
+                        marks.push(k);
+                    }
+                }
+                NodeKind::Element => {
+                    stack.extend(d.children(k).iter().copied());
+                    for a in d.attrs(k) {
+                        stack.extend(d.attr_children(a).iter().copied());
+                    }
+                }
+                _ => {}
+            }
+        }
+        marks.order();
+        errors.extend(marks.into_iter().map(|m| Error::AtNode {
+            mark: m,
+            error: Box::new(Error::UnknownName(d.macro_display(m))),
+        }));
+        errors.push(Error::ExtendChildrenChangeContent { referent, tag });
+    }
+    match errors.len() {
+        0 => Ok(()),
+        1 => Err(errors.pop().expect("one")),
+        _ => Err(Error::Several(errors)),
+    }
+}
+
+/// Whether some element is named `name`.
+fn names_an_element(d: &crate::dast::Dast, name: &str) -> bool {
+    (0..d.len() as u32).map(NodeId::new).any(|n| {
+        d.kind(n) == NodeKind::Element
+            && d.attr_peek(n, "name").is_some_and(|a| {
+                d.attr_children(a)
+                    .iter()
+                    .any(|&k| d.kind(k) == NodeKind::Text && d.str(k).trim() == name)
+            })
+    })
 }

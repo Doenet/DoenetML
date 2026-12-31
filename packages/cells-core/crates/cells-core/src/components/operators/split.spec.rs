@@ -41,8 +41,9 @@ spec! {
                   <text name="two">$t.words[2]</text>"#;
         expect {
             "w.value" = "Hi, there,, you",
-            "ch.value" = "H, i, , , t, h, e, r, e, ,, , y, o, u",
-            "l.value" = "Hi  there, you",
+            // One space for the two of the prefill (VALUES-2.10).
+            "ch.value" = "H, i, , t, h, e, r, e, ,, , y, o, u",
+            "l.value" = "Hi there, you",
             "mixed.value" = "[Hi, there,, you]",
             "two.value" = "there,"
         }

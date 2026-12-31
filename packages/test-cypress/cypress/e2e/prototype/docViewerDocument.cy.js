@@ -8,13 +8,12 @@
  * `div.doenet-viewer` around the `div.doenet-document`, and a failed load as
  * a `[role=alert]` pane in place of the document.
  *
- * Not ported here: the two build-failure cases that inject the failure
- * through `doenetGlobalConfig.__doenetTestCoreInitHook`, `DocViewer`'s
- * test-only seam. The prototype has no such seam, so they are known
- * failures (#3996) that run as written; the control case, which needs no
- * failure, is a plain case.
+ * The build-failure cases inject the failure through
+ * `doenetGlobalConfig.__doenetTestCoreInitHook`, `DocViewer`'s test-only
+ * seam, which the prototype reads at the same phases (`src/state/boot.ts`,
+ * #3996).
  */
-import { knownFailure, loadPrototype } from "./prototype";
+import { loadPrototype } from "./prototype";
 
 describe("Prototype document frame Tests", { tags: ["@group3"] }, function () {
     function renderDoenetML(doenetML, documentLocale) {
@@ -145,44 +144,34 @@ describe("Prototype document frame Tests", { tags: ["@group3"] }, function () {
             cy.get("[role='alert']").find("button").should("not.exist");
         }
 
-        knownFailure(
-            "#3996",
-            "the prototype has no __doenetTestCoreInitHook seam",
-            "reports a failure raised during the handshake, without retrying it",
-            () => {
-                visitWithFailureAt("handshake");
-                loadPrototype(`<p name="p">hello</p>`);
+        it("reports a failure raised during the handshake, without retrying it", () => {
+            visitWithFailureAt("handshake");
+            loadPrototype(`<p name="p">hello</p>`);
 
-                expectFailurePaneWithCauseAndNoRetry();
+            expectFailurePaneWithCauseAndNoRetry();
 
-                cy.window()
-                    .its("__phasesSeen")
-                    .should((phases) => {
-                        expect(
-                            phases.filter((p) => p === "handshake"),
-                        ).to.have.length(1);
-                    });
-            },
-        );
+            cy.window()
+                .its("__phasesSeen")
+                .should((phases) => {
+                    expect(
+                        phases.filter((p) => p === "handshake"),
+                    ).to.have.length(1);
+                });
+        });
 
-        knownFailure(
-            "#3996",
-            "the prototype has no __doenetTestCoreInitHook seam",
-            "reports a failure raised during evaluation",
-            () => {
-                visitWithFailureAt("generate");
-                loadPrototype(`<p name="p">hello</p>`);
+        it("reports a failure raised during evaluation", () => {
+            visitWithFailureAt("generate");
+            loadPrototype(`<p name="p">hello</p>`);
 
-                expectFailurePaneWithCauseAndNoRetry();
+            expectFailurePaneWithCauseAndNoRetry();
 
-                cy.window()
-                    .its("__phasesSeen")
-                    .should((phases) => {
-                        expect(phases).to.include("handshake");
-                        expect(phases).to.include("generate");
-                    });
-            },
-        );
+            cy.window()
+                .its("__phasesSeen")
+                .should((phases) => {
+                    expect(phases).to.include("handshake");
+                    expect(phases).to.include("generate");
+                });
+        });
 
         it("renders a document when the seam does not fail", () => {
             visitWithFailureAt("never");
@@ -190,6 +179,70 @@ describe("Prototype document frame Tests", { tags: ["@group3"] }, function () {
 
             cy.get("#ok").should("have.text", "hello");
             cy.get("[role='alert']").should("not.exist");
+        });
+    });
+
+    describe("A document whose core won't start", function () {
+        const FAIL_TIMEOUT = 20_000;
+
+        beforeEach(() => {
+            cy.clearIndexedDB();
+        });
+
+        /** Every handshake hangs while `win.__stalled`, and each try gets
+         * a second, so the one try a load makes runs out at once. */
+        function visitStalled() {
+            cy.visit("/", {
+                onBeforeLoad(win) {
+                    win.__stalled = true;
+                    win.doenetGlobalConfig = {
+                        coreBootMaxAttempts: 1,
+                        coreHandshakeWatchdogMs: 1000,
+                        __doenetTestCoreInitHook: (phase) =>
+                            phase === "handshake" && win.__stalled
+                                ? new win.Promise(() => {})
+                                : undefined,
+                    };
+                },
+            });
+        }
+
+        it("offers Try again once, which starts the document over (#1712)", () => {
+            visitStalled();
+            loadPrototype(`<p name="p">hello</p>`);
+
+            cy.get("[role='alert']", { timeout: FAIL_TIMEOUT }).should(
+                (pane) => {
+                    expect(pane.text()).to.contain("could not be started");
+                    expect(pane.text()).to.not.contain("reload");
+                },
+            );
+            cy.window().then((win) => {
+                win.__stalled = false;
+            });
+            cy.get("[role='alert']").contains("button", "Try again").click();
+
+            cy.get("#p", { timeout: FAIL_TIMEOUT }).should(
+                "have.text",
+                "hello",
+            );
+            cy.get("[role='alert']").should("not.exist");
+        });
+
+        it("says to reload, with no button, when the retry fails too", () => {
+            visitStalled();
+            loadPrototype(`<p name="p">hello</p>`);
+
+            cy.get("[role='alert']", { timeout: FAIL_TIMEOUT })
+                .contains("button", "Try again")
+                .click();
+
+            cy.get("[role='alert']", { timeout: FAIL_TIMEOUT }).should(
+                (pane) => {
+                    expect(pane.text()).to.contain("Please reload the page");
+                },
+            );
+            cy.get("[role='alert']").find("button").should("not.exist");
         });
     });
 });

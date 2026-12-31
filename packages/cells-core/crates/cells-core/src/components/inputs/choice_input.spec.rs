@@ -19,6 +19,7 @@ spec! {
                   <textInput name="a">$ci.selectedValues[1]</textInput>
                   <textInput name="b">$ci.selectedValues[2]</textInput>
                   <mathInput name="d">$ci.selectedIndices[2]</mathInput>"#;
+        diagnostics["doenet-i0054", "doenet-i0054", "doenet-i0054"]
         request { "a.value" = "maybe" }
         expect { "ci.selectedIndices" = [3.0, M, M], "a.value" = "maybe" }
         request { "b.value" = "no" }

@@ -1572,7 +1572,7 @@ fn a_list_holding_what_references_are_responses_names_is_the_response() {
     assert!(
         !doc.diagnostics()
             .iter()
-            .any(|d| d.code.starts_with("cells")),
+            .any(|d| d.code.starts_with("cells") && d.code != "cells-parameter-may-empty"),
         "{:?}",
         doc.diagnostics()
     );

@@ -66,6 +66,8 @@ spec! {
         doenet r#"<numberInput name="n" value="1"/>
                   <function name="f" domain="[0, $n]">x</function>
                   <evaluate forceNumeric name="a" function="$f" input="2"/>"#;
+        // A domain a reader changes is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "f.domainMax" = 1, "a.value" = f64::NAN }
         request { "n.value" = 3 }
         expect { "f.domainMax" = 3, "a.value" = 2 }
@@ -131,6 +133,7 @@ spec! {
                   <function name="k" variables="x y" domain="$i [0,$a]">x+y</function><function name="n" domain="$f.domain">x</function>
                   <evaluate name="f1" function="$f" input="1"/><evaluate name="f2" function="$f" input="2"/><evaluate name="g2" function="$g" input="2"/><evaluate name="g4" function="$g" input="4"/>
                   <evaluate name="h1" function="$h" input="0.5 4"/><evaluate name="h2" function="$h" input="4 0.5"/><evaluate name="k1" function="$k" input="1 2"/><evaluate name="k2" function="$k" input="2 1"/><evaluate name="n2" function="$n" input="2"/>"#;
+        diagnostics ["cells-setting-default", "cells-setting-default", "cells-setting-default"]
         expect { "f.xmin" = 0, "f1.value" = 1, "f2.value" = crate::program::MISSING, "g2.value" = crate::program::MISSING, "g4.value" = 4, "h1.value" = 4.5, "h2.value" = crate::program::MISSING, "k1.value" = 3, "k2.value" = crate::program::MISSING, "n2.value" = crate::program::MISSING }
         request { "a.value" = 3 }
         expect { "f2.value" = 4, "k2.value" = 3, "n2.value" = 2 }
@@ -161,7 +164,7 @@ spec! {
             "f.maxima" = "(0, 8)",
             "f.extrema" = "(-2, -8), (0, 8), (2, -8)",
             "f.globalMinimum" = "(-2, -8)",
-            "f.globalSupremum" = "(-100, 99920008)",
+            "f.globalSupremum" = "(-∞, ∞)",
             "nmin.value" = 2, "nmax.value" = 1, "next.value" = 3,
             "m2.expr" = "2", "mv.expr" = "8", "gl.expr" = "-2", "gm.expr" = "＿",
             "a.expr" = "(2, -8)", "d.expr" = "-8",
@@ -291,7 +294,8 @@ spec! {
         doenet r#"<function name="f">x^3-3x</function><function name="g">x^2+1</function>
                   <piecewiseFunction name="p"><function domain="(-Infinity,0)">x^2</function><function domain="[0,Infinity)">(x-2)^2</function></piecewiseFunction>
                   <text name="o">$f.minimumLocations | $f.minimumValues | $f.maximumLocations | $f.maximumValues | $f.extremumLocations | $f.extremumValues | $g.maximumLocations | $p.minimumLocations | $f.extremumLocations[2]</text>"#;
-        expect { "o.value" = "1 | -2 | -1 | 2 | -1, 1 | 2, -2 |  | 2 | 1" }
+        // Spaces that meet in a text are one (VALUES-2.10).
+        expect { "o.value" = "1 | -2 | -1 | 2 | -1, 1 | 2, -2 | | 2 | 1" }
     }
 
     // A derivative's one derivative and the variable it is by.

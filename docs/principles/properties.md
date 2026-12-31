@@ -1503,11 +1503,6 @@ expectedFailures:
             - 'no info at "<section extend=\"$r[2].x\" name=\"c\"/>"'
             - 'no info at "$r[2].x.sectionNumber"'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1558,11 +1553,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1587,13 +1577,6 @@ expect:
         - { level: warning, marks: <section name="c"/> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "one warning, at the paragraph"
-        fails:
-            - 'after the load: no warning at "<section name=\"b\"/>"'
-            - 'after the load: no warning at "<section name=\"c\"/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p><section name=\"b\"/><section name=\"c\"/></p>"'
-    cells:
         ref: "#5232"
         reason: "one warning, at the paragraph"
         fails:

@@ -498,11 +498,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ## Changes

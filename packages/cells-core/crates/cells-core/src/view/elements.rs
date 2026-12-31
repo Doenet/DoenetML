@@ -760,6 +760,7 @@ fn division_props(
         (label, number.to_string())
     };
     let number = number.as_str();
+    let list_item = r.doc.is_list_item(c).then(|| (number.to_string(), title));
     let mut out = props([
         ("title", title.map_or(Value::Null, Value::from)),
         ("titlePrefix", prefix.into()),
@@ -780,6 +781,16 @@ fn division_props(
     open_state(r, c, &mut out);
     out.insert("boxed".into(), boxed.into());
     list_item_division(r, c, &mut out);
+    // A list item (a `<part>`, a `<task>`, a `<problems>`' problem) is
+    // headed by its number as its marker, "1.", then its title if it has
+    // one (problem.parts, #4091): the number and the title element the
+    // renderer draws it from, as the current core sends them.
+    if let Some((number, title)) = list_item {
+        out.insert("sectionNumber".into(), number.into());
+        if let Some(title) = title {
+            out.insert("titleChildName".into(), title.into());
+        }
+    }
     if boxed || out.get("collapsible") == Some(&Value::Bool(true)) {
         title_colors(r, c, &mut out);
     }

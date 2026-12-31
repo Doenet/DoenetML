@@ -219,11 +219,6 @@ expectedFailures:
         fails:
             - 'no info at "<selectPrimeNumbers name=\"s\" to=\"30\" numToSelect=\"$n\"/>"'
             - 'no info at "$s[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at an index past this variant's count"
-        fails:
-            - 'no info at "$s[2]"'
 ```
 
 ```yaml case
@@ -354,15 +349,6 @@ expectedFailures:
             - 'no info at "to=\"$m+3\""'
             - 'no info at "$s[1]"'
             - 'no info at "$s[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numSamples=\"$n\""'
-            - 'no info at "from=\"$m\""'
-            - 'no info at "to=\"$m+3\""'
-            - 'no info at "$s[1]"'
-            - 'no info at "$s[2]"'
 ```
 
 ```yaml case
@@ -473,12 +459,6 @@ expectedFailures:
         fails:
             - 'no info at "from=\"$m\""'
             - 'no info at "to=\"$m+9000\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$m\""'
-            - 'no info at "to=\"$m+9000\""'
 ```
 
 ```yaml case
@@ -519,16 +499,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "numSamples=\"$n\""'
-            - 'no info at "$s[1]"'
-            - 'no info at "$s[2]"'
-            - 'no info at "$s[3]"'
-            - 'no info at "$s[4]"'
-            - 'no info at "$s[5]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numSamples=\"$n\""'
             - 'no info at "$s[1]"'

@@ -321,6 +321,7 @@ spec! {
                   <section name="c"/>
                   <repeatForSequence name="s" length="$n"><section name="q"/></repeatForSequence>
                   <div><section name="d"/></div>"#;
+        diagnostics["cells-parameter-may-empty", "cells-parameter-may-empty"]
         expect {
             "a.sectionNumber" = "1", "r[2].p.sectionNumber" = "3", "b.sectionNumber" = "4",
             "cc.shown.sectionNumber" = "5", "c.sectionNumber" = "6", "s[2].q.sectionNumber" = "8",
@@ -354,6 +355,7 @@ spec! {
                     <repeatForSequence name="r" length="$n"><part name="q"/></repeatForSequence>
                     <part name="last"/>
                   </problem>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "last.sectionNumber" = "4", "r[2].q.sectionNumber" = "3" }
         request { "n.expr" = "3", "show.value" = 0 }
         expect { "last.sectionNumber" = "4", "r[3].q.sectionNumber" = "3" }
@@ -426,6 +428,7 @@ spec! {
                     </repeatForSequence>
                     <section name="last"/>
                   </section>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect {
             "s.sectionNumber" = "3", "s.title" = "Section 3", "last.sectionNumber" = "3.3",
             "r[1].p.sectionNumber" = "3.1", "r[2].p.title" = "Section 3.2",

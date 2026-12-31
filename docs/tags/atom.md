@@ -385,8 +385,9 @@ expectedFailures:
         ref: "#5526"
         reason: "the atom is a blank in the math, with a warning"
         fails:
-            - "after the load: m shows"
+            - 'after the load: m shows'
             - 'after the load: unexpected warning doenet-w0203 at "<atom symbol=\"Cl\"/>"'
+            - 'after the load: t shows "Cl gas", expected "Chlorine gas"'
 ```
 
 ## Properties

@@ -1,11 +1,11 @@
 no attributes: from -10 to 10 both ways: cells 20 · essential 4 · constant 16 · instrs 0 · components 2
 the ranges given, and the current core's names for them: cells 21 · essential 4 · constant 17 · instrs 0 · components 2
 a scale request keeps the midpoint; one not positive is refused: cells 34 · essential 10 · constant 20 · instrs 4 · components 3
-identical scales: no range given: cells 39 · essential 11 · constant 20 · instrs 8 · components 3
-identical scales: xmin given: cells 42 · essential 11 · constant 21 · instrs 10 · components 3
-identical scales: the x range follows from the y range given: cells 42 · essential 11 · constant 21 · instrs 10 · components 3
-identical scales: xmin follows from xmax and the y range given: cells 39 · essential 11 · constant 20 · instrs 8 · components 3
-identical scales: every range given, the larger scale wins: cells 43 · essential 11 · constant 20 · instrs 12 · components 3
+identical scales: no range given: cells 44 · essential 11 · constant 20 · instrs 13 · components 3
+identical scales: xmin given: cells 47 · essential 11 · constant 21 · instrs 15 · components 3
+identical scales: the x range follows from the y range given: cells 47 · essential 11 · constant 21 · instrs 15 · components 3
+identical scales: xmin follows from xmax and the y range given: cells 44 · essential 11 · constant 20 · instrs 13 · components 3
+identical scales: every range given, the larger scale wins: cells 48 · essential 11 · constant 20 · instrs 17 · components 3
 identical scales: the ratio follows the scales, and a range is written as given: cells 36 · essential 10 · constant 20 · instrs 6 · components 3
 identical scales without an aspect ratio: the ratio follows the scales: cells 23 · essential 4 · constant 16 · instrs 3 · components 2
 a graph inside a graph has its parent's ranges: cells 35 · essential 10 · constant 21 · instrs 4 · components 4

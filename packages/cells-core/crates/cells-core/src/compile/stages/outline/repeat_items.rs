@@ -418,11 +418,22 @@ impl Outlining<'_> {
                         })
                         .collect();
                     // Of several types that are all of one (a rectangle
-                    // beside a triangle), a list of that one (LISTS-2.8).
-                    if let Some(first) = types
-                        .into_iter()
-                        .collect::<Option<Vec<_>>>()
-                        .and_then(|types| crate::components::types::join(&types))
+                    // beside a triangle), a list of that one (LISTS-2.8);
+                    // of the type the list writes, where it writes one
+                    // they all are (TYPES-2.1, #4719).
+                    let written = self.rd().written_items_type(rt, re);
+                    if let Some(first) =
+                        types
+                            .into_iter()
+                            .collect::<Option<Vec<_>>>()
+                            .and_then(|types| {
+                                let joined = crate::components::types::join(&types)?;
+                                Some(
+                                    written
+                                        .filter(|&w| crate::components::types::is_a(joined, w))
+                                        .unwrap_or(joined),
+                                )
+                            })
                     {
                         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
                         let it = &mut self.outlined_mut(sub).elems[0];
@@ -605,6 +616,15 @@ impl Outlining<'_> {
                     let el = &self.outlined(rt).elems[re.index()];
                     if matches!(el.body, Body::Collect { .. })
                         || is_plain_group(el) && self.group_of_one_repeat(rt, re).is_some()
+                    {
+                        return true;
+                    }
+                    // A conditional of one case, which shows it or nothing
+                    // (VALUES-2.5, #5253).
+                    if let Body::Choice(cid) = el.body
+                        && let def = &self.settled.choices[cid.index()]
+                        && def.reactive
+                        && def.branches.len() == 1
                     {
                         return true;
                     }
@@ -862,8 +882,22 @@ impl Outlining<'_> {
             let (rt, re) = rd.static_target(&self.ar, t, q)?;
             let el = &self.outlined(rt).elems[re.index()];
             if is_plain_group(el) {
-                if matches!(self.group_shape(rt, re), GroupShape::Empty) {
-                    continue;
+                match self.group_shape(rt, re) {
+                    GroupShape::Empty => continue,
+                    // One holding one list stands for the list, whose
+                    // entries are items (REPEATS-2.1, LISTS-2.4): no
+                    // content.
+                    GroupShape::One
+                        if el.children.iter().any(|c| {
+                            matches!(*c, Child::Elem(x) if {
+                                let ty = self.outlined(rt).elems[x.index()].component_type;
+                                ty.def().list.is_some() || ty.plays(Role::ItemList) || ty.lists_items()
+                            })
+                        }) =>
+                    {
+                        return None;
+                    }
+                    _ => {}
                 }
                 // A group of composites alone (conditionals, selects,
                 // repeats) may hold nothing, so be no item: known only at

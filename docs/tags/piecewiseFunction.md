@@ -67,11 +67,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"(2,$b)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "domain=\"(2,$b)\""'
 ```
 
 ```yaml case
@@ -148,14 +143,6 @@ expect:
     renders:
         f: { label: two pieces, extent: [-5, 5], passesThrough: [[-4, -3], [0.5, null], [4, 4], [6, null]] }
         g: { extent: [-2, 3], passesThrough: [[-1, -3], [2, 2], [4, null]] }
-expectedFailures:
-    cells:
-        ref: "#5209"
-        reason: "an extend with its own domain has no pieces"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders g: extent"
-            - "after the load: renders g: passesThrough"
 ```
 
 ### piecewiseFunction.variables: its variable is the one written, else its first piece's
@@ -242,13 +229,6 @@ expect:
     showsOf:
         - { name: p, shows: "-0.25 0 1 4 0.25|0 0.25 6.5 9" }
         - { name: q, shows: "( 2, 4 )|( -3, -0.333 )|( 1, 7 )|( 2, 4 )" }
-expectedFailures:
-    cells:
-        ref: "#5209"
-        reason: "a piece that is an extend has no value, and the extrema are lost"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -276,12 +256,6 @@ expect:
         - { name: q, shows: "\\begin{cases} x^{2} & \\text{if } -1 < x \\le 1\\\\ 1 - \\frac{x^{2}}{4} & \\text{if } -4 < x \\le -1 \\text{ or }1 < x \\le 4\\\\ \\cos(\\pi x) & \\text{otherwise} \\end{cases}" }
     renders:
         f: { extent: [-5, 8], passesThrough: [[2, 0], [9, null]] }
-expectedFailures:
-    cells:
-        ref: "#5209"
-        reason: "shown as a blank"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -535,11 +509,6 @@ expect:
     showsOf: [{ name: p, shows: "0 1" }, { name: q, shows: '＿|(2, 2)|(-\infty, -\infty)|(2, 2)' }]
 expectedFailures:
     js:
-        ref: "#5269"
-        reason: "a number from a search over a range"
-        fails:
-            - "after the load: q shows"
-    cells:
         ref: "#5269"
         reason: "a number from a search over a range"
         fails:

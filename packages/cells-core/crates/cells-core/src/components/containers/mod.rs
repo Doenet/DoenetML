@@ -399,7 +399,7 @@ pub(crate) mod group {
             /// prototype renders `<label>` (`label.rs`) the same way.
             "group",
         }
-        flags: [container],
+        flags: [container, gathered_whole],
         roles: [Group],
         structure: Transparent,
         // `<group rendered="c">` is a conditional content with one case.

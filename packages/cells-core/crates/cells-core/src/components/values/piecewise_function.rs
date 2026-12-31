@@ -55,6 +55,16 @@ component! {
         globalInfimum: by_planner { expr_when: globalInfimum },
         globalMaximum: by_planner { expr_when: globalMaximum },
         globalSupremum: by_planner { expr_when: globalSupremum },
+        // Each global extremum's location and value, a number, a blank
+        // where there is none (function.global-extrema, #5269).
+        globalMinimumLocation: by_planner { infinite },
+        globalMinimumValue: by_planner { infinite },
+        globalInfimumLocation: by_planner { infinite },
+        globalInfimumValue: by_planner { infinite },
+        globalMaximumLocation: by_planner { infinite },
+        globalMaximumValue: by_planner { infinite },
+        globalSupremumLocation: by_planner { infinite },
+        globalSupremumValue: by_planner { infinite },
         // How its formula shows, as a `<function>`'s.
         displayDigits: display,
         displayDecimals: display,
@@ -138,15 +148,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => Wire::constant(1.0),
     };
     let variable = match (written, of_first("variable")) {
-        (Some(v), _) => v.wire,
-        (None, Some(first)) => Wire::from(first),
-        (None, None) => Wire::from(ctx.symbol("x")),
+        (Some(v), _) => Some(v.wire),
+        (None, Some(first)) => Some(Wire::from(first)),
+        (None, None) => None,
     };
     // Each piece as a numeric evaluation reads it: its formula, or an
     // interpolated function's pieces (`evalExpr`), which an evaluation
     // and the curve take on the piece's domain and the formula can't
     // write (`sym::piecewise::cases`).
+    // Whether each piece is a piecewise function, whose pieces its extrema
+    // search in its place (`Pieces::Nested`).
+    let mut nested = Vec::new();
     for piece in &children {
+        nested.push(piece.ty == ComponentType::PiecewiseFunction);
         for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
             let port = piece
                 .prop(name)
@@ -154,7 +168,32 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             pieces.push(wiring.hidden(port));
         }
     }
+    // An extend of a function that writes no pieces of its own, as it
+    // writes its own `domain` (REFERENCES-1.5, #5209): its referent, one
+    // piece on the referent's domain, which its own then cuts.
+    let mut referent_variable = None;
+    if children.is_empty()
+        && let Some((p, _, ty)) = ctx.extended_value()
+        && std::iter::once("evalExpr")
+            .chain(crate::components::FUNCTION_PROPS)
+            .all(|name| ty.prop_index(name).is_some())
+    {
+        nested.push(ty == ComponentType::PiecewiseFunction);
+        for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
+            let r = ctx.with_prop(p, name)?;
+            let port = wiring.hidden(Source::reference(r));
+            if name == "variable" {
+                referent_variable = Some(port);
+            }
+            pieces.push(port);
+        }
+    }
     let n = pieces.len() / crate::program::PIECE_CELLS;
+    let variable = match (variable, referent_variable) {
+        (Some(v), _) => v,
+        (None, Some(port)) => Wire::own(port),
+        (None, None) => Wire::from(ctx.symbol("x")),
+    };
     let mut cases = vec![at.variable];
     cases.extend(pieces.iter().copied());
     let eval_expr = Wire::computed(OpSpec::Sym(SymKind::PiecewisePieces), cases.clone());
@@ -178,12 +217,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         at.domainMinClosed,
         at.domainMaxClosed,
     ];
-    f.extend(pieces.iter().copied());
+    for (piece, &nested) in pieces
+        .as_chunks::<{ crate::program::PIECE_CELLS }>()
+        .0
+        .iter()
+        .zip(&nested)
+    {
+        f.extend_from_slice(piece);
+        f.push(wiring.hidden_wire(Wire::constant(if nested { 1.0 } else { 0.0 })));
+    }
     let extrema = curve::plan_extrema(
         &mut wiring,
         at.xscale,
         f,
-        crate::sym::extrema::Pieces::Piecewise,
+        crate::sym::extrema::Pieces::Nested,
     );
     let (domain, given) = plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
     let [d0, d1, d2, d3] = if given || n == 0 {
@@ -245,6 +292,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         globalInfimum: extrema.global_infimum,
         globalMaximum: extrema.global_maximum,
         globalSupremum: extrema.global_supremum,
+        globalMinimumLocation: extrema.global_minimum_location,
+        globalMinimumValue: extrema.global_minimum_value,
+        globalInfimumLocation: extrema.global_infimum_location,
+        globalInfimumValue: extrema.global_infimum_value,
+        globalMaximumLocation: extrema.global_maximum_location,
+        globalMaximumValue: extrema.global_maximum_value,
+        globalSupremumLocation: extrema.global_supremum_location,
+        globalSupremumValue: extrema.global_supremum_value,
         symbolic: Wire::constant(if attrs.symbolic { 1.0 } else { 0.0 }),
         numInputs: Wire::constant(1.0),
         numOutputs: num_outputs,

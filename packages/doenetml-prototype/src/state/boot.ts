@@ -28,6 +28,25 @@ export const MAX_CORE_BOOT_RETRY_DELAY_MS = 4_000;
 export const CORE_START_FAILED_MESSAGE =
     "This document could not be started. Please reload the page.";
 
+/** The name of an error that says the document itself could not be built,
+ * `DocViewer`'s `DOCUMENT_BUILD_ERROR_NAME`: no retry can help it. */
+export const DOCUMENT_BUILD_ERROR_NAME = "DoenetDocumentBuildError";
+
+/** What a document that could not be built shows ahead of its cause,
+ * `DocViewer`'s `CORE_START_FAILED_DOCUMENT_MESSAGE`. */
+export const CORE_START_FAILED_DOCUMENT_MESSAGE =
+    "This document could not be built. There is a problem in the document itself, " +
+    "so reloading will not help.";
+
+/** Whether `err` says the document itself could not be built. */
+export function isDocumentBuildError(err: unknown): boolean {
+    return (
+        typeof err === "object" &&
+        err !== null &&
+        (err as { name?: unknown }).name === DOCUMENT_BUILD_ERROR_NAME
+    );
+}
+
 /** The phases `DocViewer` awaits its test seam at. */
 export type BootPhase = "stateLoad" | "handshake" | "generate";
 

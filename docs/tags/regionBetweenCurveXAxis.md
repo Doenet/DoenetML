@@ -58,13 +58,6 @@ doenetML: |
     <graph>$r</graph>
 expect:
     shows: "[graph: curve, regionBetweenCurveXAxis] [graph: regionBetweenCurveXAxis]"
-expectedFailures:
-    cells:
-        ref: "#4960"
-        reason: "a bare reference to the region is an error, with an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ```yaml case
@@ -75,12 +68,6 @@ doenetML: |
 expect: { shows: "[graph: point] ⟦⟧", diagnostics: [{ level: error, marks: '<regionBetweenCurveXAxis name="r"/>' }] }
 expectedFailures:
     js:
-        ref: "#5235"
-        reason: "no region, with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<regionBetweenCurveXAxis name=\"r\"/>"'
-    cells:
         ref: "#5235"
         reason: "no region, with no diagnostic"
         fails:
@@ -106,16 +93,6 @@ expectedFailures:
             - 'after the load: no error at "boundaryValues=\"1 2 3\""'
             - 'after the load: no error at "boundaryValues=\"a 2\""'
             - 'after the load: no warning at "boundaryValues=\"\""'
-    cells:
-        ref: "#5234, #5247"
-        reason: "an error at the region for another count, which has no boundaryValues then, and no diagnostic for an empty one"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "boundaryValues=\"3\""'
-            - 'after the load: no error at "boundaryValues=\"1 2 3\""'
-            - 'after the load: no warning at "boundaryValues=\"\""'
-            - 'after the load: unexpected error cells-unsupported at "<regionBetweenCurveXAxis name=\"a\" function=\"$f\" boundaryValues=\"3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<regionBetweenCurveXAxis name=\"b\" function=\"$f\" boundaryValues=\"1 2 3\"/>"'
 ```
 
 ## Constraining a point

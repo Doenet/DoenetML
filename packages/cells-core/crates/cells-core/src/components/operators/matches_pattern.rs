@@ -76,6 +76,31 @@ component! {
 /// matches: the matches its first output, whether it matched its second.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    // Parameters, or a pattern, read from what a reader enters: an entry
+    // may be no variable, so no parameter, or the pattern may lack one,
+    // which then matches a blank (DIAGNOSTICS-2.9, #5180).
+    if !attrs.parameters.is_empty() {
+        let from = if ctx.attr_reads_an_input("parameters") {
+            Some("parameters")
+        } else if ctx.attr_reads_an_input("pattern") {
+            Some("pattern")
+        } else {
+            None
+        };
+        if let Some(from) = from {
+            let message = if from == "parameters" {
+                "`parameters` is read from what a reader enters: while an entry is no variable, it is no parameter, and a parameter the pattern lacks matches a blank"
+            } else {
+                "The pattern is read from what a reader enters: while it lacks a parameter, that parameter matches a blank"
+            };
+            ctx.info_at_attribute(
+                Some("parameters"),
+                "cells-pattern-parameter-may-be-lacking",
+                message,
+                &[("from", from.to_string())],
+            );
+        }
+    }
     let mut wiring = ElemWiring::of(ctx.component_type());
     let at = Props::PORTS;
     let absent = |wiring: &mut ElemWiring| wiring.hidden(Source::absent());
@@ -94,7 +119,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .flatten()
         .map(|v| v.wire)
         .collect();
-    let parameters = list_of(&mut wiring, parameters, "parameters")?;
+    // Written empty (`parameters=""`), an empty list: no placeholders, and
+    // each blank matched as written, unlike none written (#5246).
+    let parameters = if parameters.is_empty() && ctx.written_attr_text("parameters").is_some() {
+        wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::ListOf { n: 0, kinds: 0 }),
+            vec![],
+        ))
+    } else {
+        list_of(&mut wiring, parameters, "parameters")?
+    };
     let excluded: Vec<Wire> = ctx
         .list_entries(attrs.excludeMatches, f64::INFINITY)?
         .into_iter()

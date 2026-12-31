@@ -42,6 +42,13 @@ pub(super) struct Compare {
     /// relative unless `error_is_absolute`, in exponents too with
     /// `error_in_exponents`: 0 for exact.
     pub(super) allowed_error: f64,
+    /// The reference `allowedErrorInNumbers` is written as, alone
+    /// (`"$tol"`), in place of `allowed_error` (#5580): the comparison
+    /// takes it as a third operand ([`Planning::with_error_operand`]).
+    pub(super) error_ref: Option<NodeId>,
+    /// `error_ref` planned in the wiring compared in
+    /// ([`Planning::with_error_operand`]): a number.
+    pub(super) error_port: Option<Port>,
     pub(super) error_is_absolute: bool,
     pub(super) error_in_exponents: bool,
     /// A blank matches a blank (`matchBlanks`, ANSWERS-1.9, VALUES-2.5).
@@ -70,6 +77,8 @@ impl Default for Compare {
             ordered: false,
             exact_at: None,
             allowed_error: 0.0,
+            error_ref: None,
+            error_port: None,
             error_is_absolute: false,
             error_in_exponents: false,
             match_blanks: false,
@@ -98,7 +107,17 @@ impl Compare {
             case_insensitive: self.case_insensitive,
             sign_errors: self.sign_errors,
             periodic_matches: self.periodic_matches,
+            error_from_arg: self.error_port.is_some(),
         }
+    }
+
+    /// The operands of a comparison of `a` and `b` in the engine
+    /// ([`Compare::equals`]): with the allowed error read from a value,
+    /// that too (#5580).
+    pub(super) fn operands(&self, a: Port, b: Port) -> Vec<Port> {
+        let mut ports = vec![a, b];
+        ports.extend(self.error_port);
+        ports
     }
 
     /// As the engine's options for a pair of references compared in the
@@ -145,6 +164,7 @@ impl Compare {
             || self.unordered
             || self.exact_positions
             || self.allowed_error > 0.0
+            || self.error_ref.is_some()
             || self.match_blanks
             || self.case_insensitive
             || self.sign_errors > 0
@@ -356,6 +376,47 @@ impl<'a> Planning<'a> {
         // Two lists of texts compared (`<list type="text">$a $b</list> =
         // <list type="text">x y</list>`): entry by entry, each text one
         // entry (answer.text-list).
+        if let Some(port) = self.text_lists_compared(clauses, spelled, wiring)? {
+            return Ok(Some(port));
+        }
+        // A list beside a text, plain text or another list, compared or
+        // in a membership (boolean.lists, boolean.compare-text, #3536).
+        if let Some(port) = self.list_relation(t, scope, spelled, refs, compare, wiring)? {
+            return Ok(Some(port));
+        }
+        // A text read only as `isblank($t)` (VALUES-2.5, VALUES-2.4) is the
+        // general parser's: no text is compared.
+        // A list of texts in a clause of an `and` or an `or` (#4880).
+        if !placeholders(spelled).any(|k| {
+            let m = refs[k];
+            (self.reads_text(t, scope, m) && !only_in_isblank(spelled, k))
+                || self.chosen_texts(t, scope, m).is_some()
+                || self.names_text_list(t, scope, m)
+        }) {
+            return Ok(None);
+        }
+        match Clause::parse(spelled) {
+            Clause::Leaf(_) => self.text_clause(clauses, spelled, wiring).map(Some),
+            tree => self.plan_clause(clauses, &tree, wiring).map(Some),
+        }
+    }
+
+    /// `spelled`, a part of the text `clauses` is of, where it compares two
+    /// lists of texts, each written alone on its side: the comparison,
+    /// negated for `!=` ([`Self::text_list_condition`]).
+    fn text_lists_compared(
+        &mut self,
+        clauses: &Clauses<'_>,
+        spelled: &str,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Port>> {
+        let &Clauses {
+            t,
+            scope,
+            refs,
+            compare,
+            ..
+        } = clauses;
         let lone = |s: &str| {
             s.trim()
                 .strip_prefix('\u{0}')
@@ -373,24 +434,24 @@ impl<'a> Planning<'a> {
                 port
             }));
         }
-        // A list beside a text, plain text or another list, compared or
-        // in a membership (boolean.lists, boolean.compare-text, #3536).
-        if let Some(port) = self.list_relation(t, scope, spelled, refs, compare, wiring)? {
-            return Ok(Some(port));
-        }
-        // A text read only as `isblank($t)` (VALUES-2.5, VALUES-2.4) is the
-        // general parser's: no text is compared.
-        if !placeholders(spelled).any(|k| {
-            let m = refs[k];
-            (self.reads_text(t, scope, m) && !only_in_isblank(spelled, k))
-                || self.chosen_texts(t, scope, m).is_some()
-        }) {
-            return Ok(None);
-        }
-        match Clause::parse(spelled) {
-            Clause::Leaf(_) => self.text_clause(clauses, spelled, wiring).map(Some),
-            tree => self.plan_clause(clauses, &tree, wiring).map(Some),
-        }
+        Ok(None)
+    }
+
+    /// Whether `n`, a reference or an element in a value position, names
+    /// a list of texts.
+    fn names_text_list(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> bool {
+        let refs = self.ar.refs.len();
+        let found = self
+            .rd
+            .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
+            .ok()
+            .and_then(|p| self.rd.static_target(&self.ar, t, p))
+            .is_some_and(|(rt, x)| {
+                self.rd.own_row(rt, x).component_type.list_entry()
+                    == Some(crate::components::EntryKind::Text)
+            });
+        self.ar.truncate_refs(refs);
+        found
     }
 
     /// Lists of texts `sides` (each a reference or a `<list>` written in a
@@ -734,6 +795,10 @@ impl<'a> Planning<'a> {
     ) -> Result<Port> {
         match tree {
             Clause::Leaf(s) => {
+                // Two lists of texts, compared as they are alone (#4880).
+                if let Some(port) = self.text_lists_compared(c, s, wiring)? {
+                    return Ok(port);
+                }
                 // A list of texts, the values chosen in a choice input
                 // among them, compared as it is alone (#3691).
                 if let Some(port) =
@@ -857,7 +922,7 @@ impl<'a> Planning<'a> {
         };
         // One `=` or `!=`, or one membership or containment: in a text, one
         // entry, `within` asks whether the left side occurs in it.
-        let relation = match split_equality(spelled) {
+        let relation = match split_equality(spelled).or_else(|| equals_sign_compared(spelled)) {
             Some((l, r, negate)) => Some((l, r, negate, TextMatch::Whole)),
             None => split_set_relation(spelled).map(|(l, rel, r)| {
                 let matching = match rel.ends_with("elementof") {
@@ -1065,6 +1130,7 @@ impl<'a> Planning<'a> {
         compare: Compare,
         wiring: &mut ElemWiring,
     ) -> Result<Port> {
+        let compare = self.with_error_operand(t, scope, compare, wiring)?;
         if let Some(port) = self.plan_text_condition(t, scope, nodes, compare, wiring)? {
             return Ok(port);
         }
@@ -1103,7 +1169,10 @@ impl<'a> Planning<'a> {
                 };
                 let a = self.sym_operand(wiring, lhs, compare.post);
                 let b = self.sym_operand(wiring, rhs, compare.post);
-                let eq = wiring.hidden(Source::computed(OpSpec::Sym(compare.equals()), vec![a, b]));
+                let eq = wiring.hidden(Source::computed(
+                    OpSpec::Sym(compare.equals()),
+                    compare.operands(a, b),
+                ));
                 Ok(if negate {
                     wiring.hidden(Source::computed(OpSpec::Not, vec![eq]))
                 } else {
@@ -1144,15 +1213,21 @@ impl<'a> Planning<'a> {
                     .collect(),
             );
         }
-        let symbolic = els
-            .iter()
-            .find(|&&el| d.attr(el, "symbolicEquality").is_some())
-            .is_some_and(|&el| self.rd.attr_on(el, "symbolicEquality"));
-        if symbolic {
+        // Each attribute is judged by the `symbolicEquality` in force where
+        // it is written, there or outside: one on the answer acts in an
+        // award that keeps it on, though another award turns it off
+        // (#5220).
+        let symbolic = |from: usize| {
+            els[from..]
+                .iter()
+                .find(|&&el| d.attr(el, "symbolicEquality").is_some())
+                .is_some_and(|&el| self.rd.attr_on(el, "symbolicEquality"))
+        };
+        if symbolic(0) {
             return;
         }
-        for &el in els {
-            if !matches!(d.str(el), "answer" | "award" | "when") {
+        for (i, &el) in els.iter().enumerate() {
+            if !matches!(d.str(el), "answer" | "award" | "when") || symbolic(i) {
                 continue;
             }
             for name in ["simplifyOnCompare", "expandOnCompare"] {
@@ -1215,8 +1290,56 @@ impl<'a> Planning<'a> {
     /// How `=` compares, from the first of `els` that gives each attribute
     /// (`symbolicEquality`, `simplifyOnCompare`, `expandOnCompare`): an
     /// award's say, then its answer's.
+    /// `compare` with its allowed error read from a value
+    /// (`allowedErrorInNumbers="$tol"`, #5580) planned in `wiring` from
+    /// `scope`, as a number: a math is evaluated; one that is neither is
+    /// refused.
+    pub(super) fn with_error_operand(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        mut compare: Compare,
+        wiring: &mut ElemWiring,
+    ) -> Result<Compare> {
+        let Some(m) = compare.error_ref else {
+            return Ok(compare);
+        };
+        if compare.error_port.is_some() {
+            return Ok(compare);
+        }
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let port = match self.rd.ref_value_kind(&self.ar, t, p) {
+            Some(ValueKind::Number) => {
+                wiring.hidden(Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))))
+            }
+            // The number a math evaluates to, never its handle.
+            Some(ValueKind::Math) => wiring.hidden(Source::op(
+                OpSpec::Sym(SymKind::Evaluate),
+                vec![Arg::Ref(p, Sel::Whole)],
+            )),
+            _ => {
+                return Err(Error::Unsupported(
+                    "allowedErrorInNumbers written with a reference to what is no number or math"
+                        .into(),
+                ));
+            }
+        };
+        compare.error_port = Some(port);
+        Ok(compare)
+    }
+
     pub(super) fn compare_attrs(&mut self, els: &[NodeId]) -> Result<Compare> {
         self.warn_needs_symbolic(els);
+        // Each setting further out than the nearest written is read too: it
+        // passes down to the awards that don't write it again, so an
+        // answer's that every award writes again is no attribute nothing
+        // reads (answer.compare-settings, #5219).
+        for &el in els {
+            for name in COMPARE_SETTINGS {
+                let _ = self.rd.dast.attr(el, name);
+            }
+        }
+        // The nearest written decides.
         let on = |name: &str| {
             els.iter()
                 .find(|&&el| self.rd.dast.attr(el, name).is_some())
@@ -1247,20 +1370,33 @@ impl<'a> Planning<'a> {
         // The allowed error in numbers, the nearest given (an award's, else
         // its answer's): a literal number, as the attribute is a constant
         // of the comparison (ADR 0077).
+        let mut error_ref = None;
         let allowed_error = match els
             .iter()
             .find_map(|&el| self.rd.dast.attr(el, "allowedErrorInNumbers"))
         {
             None => 0.0,
-            Some(a) => {
-                // None where it is written with a reference, which a
-                // reader's change could move.
-                let Some(text) = self.rd.attr_text(a) else {
-                    return Err(Error::Unsupported(
-                        "allowedErrorInNumbers written with a reference: only a literal number is modelled".into(),
-                    ));
-                };
-                match text.trim().parse::<f64>() {
+            Some(a) => match self.rd.attr_text(a) {
+                // Written with a reference, which a reader's change could
+                // move: one reference alone is the comparison's third
+                // operand (#5580).
+                None => {
+                    let d = self.rd.dast;
+                    let mut real =
+                        d.attr_children(a).iter().copied().filter(|&k| {
+                            !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty())
+                        });
+                    match (real.next(), real.next()) {
+                        (Some(m), None) if d.kind(m) == NodeKind::Macro => error_ref = Some(m),
+                        _ => {
+                            return Err(Error::Unsupported(
+                                "allowedErrorInNumbers written with a reference beside other text: only a literal number or one reference is modelled".into(),
+                            ));
+                        }
+                    }
+                    0.0
+                }
+                Some(text) => match text.trim().parse::<f64>() {
                     Ok(v) if v.is_finite() && v >= 0.0 => v,
                     _ => {
                         return Err(Error::Unsupported(format!(
@@ -1268,8 +1404,8 @@ impl<'a> Planning<'a> {
                             text.trim()
                         )));
                     }
-                }
-            }
+                },
+            },
         };
         // The sign errors a match forgives, the nearest given: a literal
         // count, as the allowed error is. As written (`symbolicEquality`),
@@ -1324,6 +1460,8 @@ impl<'a> Planning<'a> {
             sign_errors,
             periodic_matches,
             allowed_error,
+            error_ref,
+            error_port: None,
             error_is_absolute: on("allowedErrorIsAbsolute"),
             error_in_exponents: on("includeErrorInNumberExponents"),
             syntactic,
@@ -1995,6 +2133,13 @@ impl<'t> CondParser<'t> {
                 self.symbolic(cp, wiring, &b, post),
             );
             // An element matches as the comparison's settings say, whole.
+            // An allowed error read from a value isn't carried into a set
+            // relation: refused (#5580).
+            if self.compare.error_port.is_some() {
+                return Err(Error::Unsupported(
+                    "allowedErrorInNumbers written with a reference, in a set relation".into(),
+                ));
+            }
             let opts = crate::sym::CompareOpts {
                 partial: false,
                 ..self.compare.opts()
@@ -2322,6 +2467,7 @@ impl<'t> CondParser<'t> {
             && (a.numeric.is_none()
                 || b.numeric.is_none()
                 || self.compare.allowed_error > 0.0
+                || self.compare.error_ref.is_some()
                 || self.compare.syntactic);
         let (a, b) = if in_engine {
             let post = self.compare.post;
@@ -2417,12 +2563,11 @@ impl<'t> CondParser<'t> {
             let by_number = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
             return wiring.hidden(Source::value_of(by_engine, by_number));
         }
-        let eq = if in_engine {
-            OpSpec::Sym(compare.equals())
-        } else {
-            OpSpec::Eq
-        };
-        wiring.hidden(Source::computed(eq, vec![a, b]))
+        if in_engine {
+            let eq = OpSpec::Sym(compare.equals());
+            return wiring.hidden(Source::computed(eq, compare.operands(a, b)));
+        }
+        wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]))
     }
 
     /// Two numeric operands as one pair of math text for the engine, `((a),
@@ -2842,6 +2987,20 @@ fn split_equality(s: &str) -> Option<(String, String, bool)> {
         .then(|| (lhs.trim().to_string(), rhs.trim().to_string(), negate))
 }
 
+/// `s` a text compared with the sign `=` itself (`$op = =`, `$op != =`):
+/// the side before the comparison, `"="`, and whether it is `!=`; `None`
+/// otherwise.
+fn equals_sign_compared(s: &str) -> Option<(String, String, bool)> {
+    let rest = s.trim().strip_suffix('=')?.trim_end();
+    let (lhs, negate) = match rest.strip_suffix("!=") {
+        Some(l) => (l, true),
+        None => (rest.strip_suffix('=')?, false),
+    };
+    let lhs = lhs.trim();
+    (!lhs.is_empty() && !lhs.contains(['=', '<', '>']))
+        .then(|| (lhs.to_string(), "=".to_string(), negate))
+}
+
 /// `s` split at its one set relation outside parentheses, written as a
 /// word or a symbol (`elementof`, `∈`, `subset`, `⊂`, ...), into the
 /// sides and the relation's word; `None` with none, more than one, or
@@ -3007,8 +3166,30 @@ fn mix_in(cp: &mut Planning, nodes: &[NodeId], node: Option<NodeId>, message: &s
     let Some((n, a)) = written else {
         return cp.ar.type_mix(first, message);
     };
+    // At an attribute: an error at it, read as not written where its
+    // planner can (DIAGNOSTICS-2.8, #5234).
     let mut w = crate::Diagnostic::warning("doenet-w0203", Some(n), message.to_string());
+    w.kind = crate::diagnostics::Kind::Error;
     w.attribute = Some(d.attr_name(a).to_string());
     cp.ar.report(w);
     Source::constant(crate::program::MISSING)
 }
+
+/// The comparison settings an answer, an award or a when writes, each
+/// passed down to what is inside unless written again nearer
+/// (answer.compare-settings).
+const COMPARE_SETTINGS: [&str; 13] = [
+    "allowedErrorInNumbers",
+    "allowedErrorIsAbsolute",
+    "caseInsensitiveMatch",
+    "expandOnCompare",
+    "includeErrorInNumberExponents",
+    "matchBlanks",
+    "matchByExactPositions",
+    "matchPartial",
+    "numPeriodicSetMatchesRequired",
+    "numSignErrorsMatched",
+    "simplifyOnCompare",
+    "symbolicEquality",
+    "unorderedCompare",
+];

@@ -194,11 +194,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: no info at "<point name=\"P\" extend=\"$mi\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\" extend=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -279,15 +274,6 @@ expectedFailures:
             - 'no info at "<math extend=\"$cc.P.x\"/>"'
             - 'no info at "<boolean extend=\"$cc.B\"/>"'
             - 'no info at "<point extend=\"$cc.P\"/>"'
-            - 'no info at "$cc.m"'
-            - 'no info at "$cc.n"'
-            - 'no info at "$cc.t"'
-            - 'no info at "$cc.B"'
-            - 'no info at "$cc.P"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$cc.m"'
             - 'no info at "$cc.n"'
             - 'no info at "$cc.t"'
@@ -445,16 +431,6 @@ expectedFailures:
             - 'after step 1 (typeMath): r shows'
             - 'after step 2 (reload): p shows'
             - 'after step 2 (reload): r shows'
-    cells:
-        ref: "#4592, #4480, #4957"
-        reason: "a point from an entry of a list has no info"
-        fails:
-            - 'after the load: no info at "<point extend=\"$l[1]\"/>"'
-            - 'after the load: no info at "<point extend=\"$l2[1]\"/>"'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$l[1]\"/>"'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$l2[1]\"/>"'
-            - 'after step 2 (reload): no info at "<point extend=\"$l[1]\"/>"'
-            - 'after step 2 (reload): no info at "<point extend=\"$l2[1]\"/>"'
 ```
 
 ```yaml case
@@ -500,7 +476,6 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at the attributes"
         fails:
-            - 'no info at "to=\"$k\""'
             - 'no info at "grid=\"$a $n\""'
 ```
 
@@ -667,9 +642,8 @@ expectedFailures:
         ref: "#4885, #5718"
         reason: "each reference is an item of its own"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
+            - "after the load: q shows"
+            - "after the load: r shows"
 ```
 
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
@@ -728,11 +702,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -751,11 +720,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1179,11 +1143,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1221,11 +1180,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1251,11 +1205,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$dd\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$dd\""'
 ```
@@ -1375,7 +1324,6 @@ expectedFailures:
             - 'after step 2 (setBoolean): p shows'
             - 'after step 4 (setBoolean): p shows'
             - 'after step 6 (setBoolean): p shows'
-            - 'no info at "to=\"$n\""'
             - 'unexpected warning doenet-w0203 at "$g"'
             - 'unexpected warning doenet-w0203 at "$h"'
 ```
@@ -1436,15 +1384,7 @@ expectedFailures:
         ref: "#5217"
         reason: "the input doesn't follow the condition, and bare text in the conditional is refused"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: s shows"
             - "after the load: u shows"
-            - 'unexpected error cells-no-default-prop at "<mathInput name=\"k\" disabled>'
-            - "after step 1 (setBoolean): s shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 2 (setBoolean): q shows"
-            - "after step 2 (setBoolean): s shows"
             - "after step 2 (setBoolean): u shows"
 ```
 
@@ -1483,11 +1423,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$dd\""'
-    cells:
-        ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$dd\""'
@@ -1721,7 +1656,6 @@ expectedFailures:
             - 'after the load: no error at "<booleanInput/>"'
             - 'after the load: no error at "<textInput prefill=\"w\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"math\"><mathInput/></collect>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<matrix><repeat for=\"1\" valueName=\"v\"><row><mathInput/> $v</row></repeat></matrix>"'
             - 'after the load: unexpected error cells-unsupported at "<boolean><booleanInput/></boolean>"'
             - 'after the load: unexpected error cells-unsupported at "<point><mathInput/></point>"'
             - 'after the load: unexpected error cells-unsupported at "<when><textInput prefill=\"w\"/></when>"'
@@ -1999,13 +1933,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#5340"
-        reason: "there is no error in a matrix input, and one in a group or a paragraph is another error, or a warning"
+        reason: "one in a matrix input, a group or a paragraph is another error at the outer input, or a warning"
         fails:
             - 'no error at "<mathInput/>"'
             - 'no error at "<slider/>"'
             - 'no error at "<textInput/>"'
+            - 'unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
             - 'unexpected error cells-unsupported at "<textInput><label>x</label><group><slider/></group></textInput>"'
             - 'unexpected warning doenet-w0203 at "<p><textInput/></p>"'
+            - 'after the load: unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
+            - 'after step 1 (typeText): unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
 ```
 
 ```yaml case
@@ -3223,11 +3160,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$k\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -4197,13 +4129,6 @@ expectedFailures:
             - 'no info at "from=\"$from\""'
             - 'no info at "to=\"$to\""'
             - 'no info at "length=\"$count\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$from\""'
-            - 'no info at "to=\"$to\""'
-            - 'no info at "length=\"$count\""'
 ```
 
 ```yaml case
@@ -4234,13 +4159,6 @@ expectedFailures:
             - 'no info at "from=\"$from\""'
             - 'no info at "to=\"$to\""'
             - 'no info at "length=\"$count\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$from\""'
-            - 'no info at "to=\"$to\""'
-            - 'no info at "length=\"$count\""'
 ```
 
 ```yaml case
@@ -4267,11 +4185,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$count\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$count\""'
 ```
@@ -4347,13 +4260,6 @@ expectedFailures:
             - 'no info at "from=\"$from\""'
             - 'no info at "to=\"$to\""'
             - 'no info at "length=\"$count\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$from\""'
-            - 'no info at "to=\"$to\""'
-            - 'no info at "length=\"$count\""'
 ```
 
 ```yaml case
@@ -4375,11 +4281,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$to\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$to\""'
 ```
@@ -4876,13 +4777,6 @@ expect:
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>', quotes: ["$r"], code: doenet-e0057 }
         - { level: error, marks: '<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>', quotes: [numSamples, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>', quotes: [mean, "$s"], code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#4987, #4985"
-        reason: "only the repeat's first problem is reported, and the sampler takes its attributes"
-        fails:
-            - 'after the load: no error at "<repeat extend=\"$r\" for=\"3\" valueName=\"w\"><text>b</text></repeat>"'
-            - 'after the load: no error at "<sampleRandomNumbers extend=\"$s\" numSamples=\"3\" mean=\"5\"/>"'
 ```
 
 ```yaml case
@@ -4897,13 +4791,6 @@ expect:
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: [for, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: [valueName, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: ["$r"], code: doenet-e0057 }
-expectedFailures:
-    cells:
-        ref: "#4987"
-        reason: "only the first problem is reported"
-        fails:
-            - 'after the load: no error at "$w"'
-            - 'after the load: no error at "<repeat extend=\"$r\" for=\"3\" valueName=\"w\"><text>$w</text></repeat>"'
 ```
 
 ```yaml case
@@ -4973,12 +4860,6 @@ expect:
         - { level: error, marks: '<select extend="$s" withReplacement="$b" numToSelect="$n"/>', quotes: [withReplacement, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<select extend="$s" withReplacement="$b" numToSelect="$n"/>', quotes: [numToSelect, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<conditionalContent extend="$c" condition="$b"/>', quotes: [condition, "$c"], code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#4987"
-        reason: "only the first attribute is reported"
-        fails:
-            - 'after the load: no error at "<select extend=\"$s\" withReplacement=\"$b\" numToSelect=\"$n\"/>"'
 ```
 
 ```yaml case
@@ -5314,11 +5195,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
@@ -5676,11 +5552,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$k\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$k\""'
 ```
 
 ```yaml case
@@ -5832,11 +5703,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -5861,11 +5727,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
 ```
@@ -6639,11 +6500,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<angle name=\"a4\" extend=\"$mi\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<angle name=\"a4\" extend=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -6742,13 +6598,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<number extend=\"$ti\"/>"'
-            - 'no info at "<number extend=\"$cc\"/>"'
-            - 'no info at "<number extend=\"$g\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<number extend=\"$ti\"/>"'
             - 'no info at "<number extend=\"$cc\"/>"'
@@ -7070,13 +6919,13 @@ expectedFailures:
             - 'after step 1 (reload): no error at "<group extend=\"$sub\"/>" quoting ["$sub","<group>"]'
             - 'after step 1 (reload): no error at "<group copy=\"$sub\"/>" quoting ["$sub","<group>"]'
     cells:
-        ref: "#4732"
-        reason: "a group made from a repeat's value that is a group is an error (e0065)"
+        ref: "#4732, #3825"
+        reason: "a group of several in a repeat's for is refused at the repeat, so the group made from its value is a box"
         fails:
             - "after the load: ok shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$h\" valueName=\"v\"><p>$v</p></repeat>"'
             - "after step 1 (reload): ok shows"
-            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$h\" valueName=\"v\"><p>$v</p></repeat>"'
 ```
 
 ```yaml case
@@ -7345,11 +7194,6 @@ expectedFailures:
             - 'unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
             - 'unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
             - 'unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -7596,17 +7440,17 @@ expect:
         - { level: info, marks: '<angle extend="$t"/>', code: doenet-i0053 }
         - { level: info, marks: '<math extend="$t"/>', code: doenet-i0053 }
 expectedFailures:
+    js:
+        ref: "#2804"
+        reason: "no info at the math"
+        fails:
+            - 'after the load: no info at "<math extend=\"$t\"/>"'
     cells:
         ref: "#4336, #4515"
         reason: "isLatex is refused, and there is no info"
         fails:
             - 'after the load: shows'
             - 'after the load: no info at "<angle extend=\"$t\"/>"'
-            - 'after the load: no info at "<math extend=\"$t\"/>"'
-    js:
-        ref: "#2804"
-        reason: "no info at the math"
-        fails:
             - 'after the load: no info at "<math extend=\"$t\"/>"'
 ```
 
@@ -8033,17 +7877,6 @@ expect: { showsOf: [{ name: p, shows: "3" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5015"
-        reason: "a math from a pick that holds a conditional is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -8067,13 +7900,6 @@ doenetML: |
     <select name="s"><option><select><option><math>5</math></option></select></option></select>
     <p name="p"><math extend="$s"/></p>
 expect: { showsOf: [{ name: p, shows: "5" }] }
-expectedFailures:
-    cells:
-        ref: "#5015"
-        reason: "a math from a pick that holds a select is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -8106,20 +7932,6 @@ expect: { showsOf: [{ name: p, shows: "3|1" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5|4" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "5|4" }] } }
-expectedFailures:
-    cells:
-        ref: "#4896"
-        reason: "a math from a conditional whose case holds a reference is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$dd\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$dd\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$dd\"/>"'
 ```
 
 ```yaml case
@@ -8274,13 +8086,6 @@ doenetML: |
     <setup><select name="s3"><option><math>x</math></option></select><select name="s2"><option>$s3</option><option>$s3</option></select><select name="s1"><option>$s2</option><option>$s2</option></select></setup>
     <p name="p"><math extend="$s1"/></p>
 expect: { showsOf: [{ name: p, shows: "x" }] }
-expectedFailures:
-    cells:
-        ref: "#5015"
-        reason: "a math from a select whose options hold a reference is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$s1\"/>"'
 ```
 
 ```yaml case
@@ -8351,12 +8156,9 @@ expectedFailures:
             - 'after the load: no error at "<math extend=\"$h\"/>"'
     cells:
         ref: "#4716"
-        reason: "a collect of groups is refused, and so is the index after it; the math is an error too"
+        reason: "a copy of a collected group is refused"
         fails:
-            - 'after the load: unexpected error cells-not-indexable at "$c[1]"'
-            - "after the load: p shows \"[＿]\", expected \"[⟦⟧]\""
-            - "after the load: no error at \"<math extend=\\\"$h\\\"/>\""
-            - "after the load: unexpected error doenet-w0073 at \"componentType=\\\"group\\\"\""
+            - 'after the load: unexpected error cells-uncopyable-type at "$c[1]"'
 ```
 
 ```yaml case
@@ -8383,13 +8185,6 @@ expectedFailures:
             - 'after step 2 (reload): p1 shows'
             - 'after step 2 (reload): p3 shows'
             - 'after step 2 (reload): p5 shows'
-    cells:
-        ref: "#4957"
-        reason: "a point from a conditional has no info: which case is shown is decided as the document runs"
-        fails:
-            - 'after the load: no info at "<point extend=\"$cc\"/>"'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$cc\"/>"'
-            - 'after step 2 (reload): no info at "<point extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -8415,18 +8210,15 @@ expectedFailures:
             - 'after step 2 (reload): p2 shows'
     cells:
         ref: "#4896"
-        reason: "a point from a conditional whose cases hold references is refused"
+        reason: "a point extending a group that holds a conditional reads the group whole, not the case shown, and is refused"
         fails:
             - 'after the load: p2 shows'
-            - 'after the load: no info at "<point extend=\"$cc\"/>"'
             - 'after the load: no info at "<point extend=\"$g\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
             - 'after step 1 (typeMath): p2 shows'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$cc\"/>"'
             - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
             - 'after step 2 (reload): p2 shows'
-            - 'after step 2 (reload): no info at "<point extend=\"$cc\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
 ```
@@ -8636,11 +8428,6 @@ expectedFailures:
         reason: "the flat document shows a missing point as (0, 0)"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#4592, #4480"
-        reason: "the missing point is shown as (＿, ＿), and there is no info"
-        fails:
-            - 'after the load: no info at "<point extend=\"$a.submittedResponses\"/>"'
 ```
 
 ```yaml case
@@ -8714,7 +8501,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4896"
-        reason: "a point from a conditional whose cases hold references is refused, and so is all that is made from it, so nothing can be dragged"
+        reason: "a point from a conditional whose cases hold references is refused, and so is all that is made from it, so nothing can be dragged (parked: a point extending a group that holds the conditional reads the group whole, not the case shown)"
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\" name=\"C\"/>"'
@@ -8772,17 +8559,6 @@ expect: { showsOf: [{ name: p, shows: "(1, 2)" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(3, 4)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 4)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4896"
-        reason: "a point from a conditional whose case holds a reference is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 1 (click): unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -9104,11 +8880,6 @@ expectedFailures:
         reason: "the extend's $s.title is the source's"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "the extend's $s.title is the source's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -9228,11 +8999,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -9278,11 +9044,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```

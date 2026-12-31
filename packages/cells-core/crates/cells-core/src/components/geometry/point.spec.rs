@@ -156,6 +156,7 @@ spec! {
     case "a repeat in a constraint whose count follows a value" {
         doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>
                   <mathInput name="n" prefill="0"/>"#;
+        diagnostics["cells-parameter-may-empty", "cells-constraint-may-have-no-object"]
         expect { "P.y" = 2.9 }
         request { "n.value" = 2 }
         expect { "P.y" = 2 }
@@ -386,6 +387,8 @@ spec! {
     case "a grid's parameters may be bound" {
         doenet r#"<mathInput name="dx" prefill="3"/>
                   <graph><point name="P" xs="4 1.2"><constrainToGrid dx="$dx"/></point></graph>"#;
+        // A setting a reader can clear is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "P.coords" = (3, 1) }
         request { "dx.value" = 5 }
         expect { "P.coords" = (5, 1) }
@@ -523,18 +526,26 @@ spec! {
         expect { "N.coords" = (6, 7), "l.point1" = (5, 6) }
     }
 
-    case "refused: constrained to a parametric curve" {
-        doenet r#"<graph><curve name="c">(t, t^2)</curve><point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>"#;
-        diagnostics["cells-unsupported"]
+    // Its nearest point, over its parameter from parMin to parMax, here
+    // an end of it (#5258).
+    case "constrained to a parametric curve, at its nearest point" {
+        doenet r#"<graph><curve name="c" variable="t" parMin="-2" parMax="2">(t, 1)</curve><point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point>
+                  <curve name="d" parMin="0" parMax="3"><function variables="t">(cos(t), sin(t))</function></curve><point name="Q" x="2" y="-0.5"><constrainTo>$d</constrainTo></point></graph>"#;
+        expect { "P.x" = 2, "P.y" = 1, "Q.x" = 1, "Q.y" = 0 }
+        request { "P.x" = -4, "P.y" = 7 }
+        expect { "P.x" = -2, "P.y" = 1 }
     }
 
-    case "refused: constrained to a parametric curve given by a function" {
-        doenet r#"<graph><curve name="c"><function>(t, t^2)</function></curve><point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>"#;
-        diagnostics["cells-unsupported"]
-    }
-
-    case "refused: constrained to a curve through points" {
+    // Its spline's nearest point, here its last through point (#5258).
+    case "constrained to a curve through points, at its nearest point" {
         doenet r#"<graph><curve name="c" through="(1,2) (3,4)"/><point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>"#;
+        expect { "P.x" = 3, "P.y" = 4 }
+        request { "P.x" = -1, "P.y" = 0 }
+        expect { "P.x" = 1, "P.y" = 2 }
+    }
+
+    case "refused: constrained to a copy of a curve that writes its shape anew" {
+        doenet r#"<graph><curve name="c">x^2</curve><point name="P" x="3" y="5"><constrainTo><curve extend="$c" through="(1,2) (3,4)"/></constrainTo></point></graph>"#;
         diagnostics["cells-unsupported"]
     }
 
@@ -671,6 +682,8 @@ spec! {
         doenet r#"<textInput name="ti" prefill="(5,6)"/><point name="P" coords="$ti"/><point name="Q">$ti</point>
                   <choiceInput name="c" preselectChoice="2"><label>c</label><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput>
                   <point name="R" coords="$c.selectedValue"/>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input", "cells-position-from-input", "cells-position-from-input"]
         expect { "P.x" = 5, "P.y" = 6, "Q.x" = 5, "Q.y" = 6, "R.x" = 3, "R.y" = 4 }
         request { "ti.value" = "(7,8)" }
         expect { "P.x" = 7, "P.y" = 8, "Q.y" = 8 }
@@ -700,7 +713,7 @@ spec! {
                   <vector name="v">$m</vector>
                   <point name="E" xs="$l"/><point name="F" xs="$l 7"/><point name="G" xs="$m"/><vector name="H" xs="$l"/><point name="I" xs="$F.xs"/>
                   <math name="t">($A, $B, $C, $D, $v)</math>"#;
-        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        diagnostics["cells-parameter-may-empty", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203"]
         expect { "t.expr" = "(＿, ＿, ＿, ＿, ＿)", "A.numDimensions" = 1, "B.numDimensions" = 1, "v.numDimensions" = 1,
                  "E.coords" = (4, 5), "F.coords" = (4, 5, 7), "G.z" = 3, "H.displacement" = (4, 5), "I.coords" = (4, 5, 7) }
         request { "E.x" = 9 }
@@ -726,6 +739,6 @@ spec! {
 
     case "refused: a list in xs whose count follows a value" {
         doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput><sequence name="s" to="$n"/><point name="P" xs="$s"/>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["cells-parameter-may-empty", "cells-unsupported"]
     }
 }

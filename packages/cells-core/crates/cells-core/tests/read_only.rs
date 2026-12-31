@@ -84,7 +84,7 @@ fn a_read_only_document_refuses_an_action_without_a_warning() {
     let u = doc.resolve_path("u").unwrap();
     let t = doc.act(u, "updateValue", &[]);
     assert_eq!(t.dropped.len(), 1);
-    assert!(t.warnings.is_empty(), "{:?}", t.warnings);
+    assert!(t.refusals.is_empty(), "{:?}", t.refusals);
     assert_eq!(doc.value("n", "value"), Some(1.0));
 }
 

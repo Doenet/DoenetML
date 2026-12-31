@@ -81,6 +81,16 @@ pub(crate) fn labels_by(ty: crate::components::ComponentType, name: &str) -> boo
     ty == crate::components::ComponentType::Label && name == "for"
 }
 
+/// Whether a label's `for` may name a component of type `ty`: any input,
+/// a tag of the input category (`<…Input>`, whatever the response it
+/// gives an answer), and the other tags a reader enters something in.
+pub(crate) fn takes_a_label_for(ty: crate::components::ComponentType) -> bool {
+    use crate::components::ComponentType as C;
+    ty.is_input()
+        || ty.tag().ends_with("Input")
+        || matches!(ty, C::CodeEditor | C::Parsons | C::Matching | C::CardSort)
+}
+
 /// Whether a reference to prop `name` of a component of type `ty`, shown,
 /// is drawn as that component: a label's `value`, its math typeset, as
 /// the current core makes a label of it (#4375).

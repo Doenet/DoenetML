@@ -165,12 +165,6 @@ name: true is found among maths as any word is
 principle: TYPES-2.6
 doenetML: <p><indexOf target="true">a true</indexOf> <indexOf target="hello">a hello</indexOf> <indexOf target="b">a b</indexOf></p>
 expect: { shows: "2 2 2" }
-expectedFailures:
-    cells:
-        ref: "#5253"
-        reason: "0: true is not found among maths"
-        fails:
-            - "after the load: shows"
 ```
 
 ### indexOf.targets: one position for each target, in the order of the targets
@@ -210,14 +204,6 @@ doenetML: |
     <p name="p"><indexOf name="i" target="$s">$n</indexOf>|<indexOf target="$i">1 2 3</indexOf>|<indexOf type="text" target="$t">a b c</indexOf>|<indexOf target="$t">a b c</indexOf>|<indexOf type="math" target="$m">2 x</indexOf>|<indexOf type="boolean" target="$b">false true</indexOf>|<indexOf type="text" target="$le">a b c d</indexOf>|<indexOf target="$e">3</indexOf>|<indexOf target="$c">1 2 3</indexOf></p>
     <p name="q"><searchSorted target="$n">1 2 3</searchSorted>|<indexOf target="2 $n">1 2 3</indexOf>|<indexOf target="$n $c">1 2 3</indexOf>|<indexOf target="$n[2]">1 2 3</indexOf></p>
 expect: { showsOf: [{ name: p, shows: "3, 1, 2|3, 1, 2|2, 3|2, 3|2, 1|2, 1|2, 3, 4|0, 1, 0|3, 1" }, { name: q, shows: "2, 3, 1|2, 2, 3, 1|2, 3, 1, 3, 1|3" }] }
-expectedFailures:
-    cells:
-        ref: "#5359"
-        reason: "a list beside another value is refused"
-        fails:
-            - "after the load: q shows"
-            - 'unexpected error cells-bad-math at "<indexOf target=\"2 $n\">1 2 3</indexOf>"'
-            - 'unexpected error cells-bad-math at "<indexOf target=\"$n $c\">1 2 3</indexOf>"'
 ```
 
 ```yaml case
@@ -317,11 +303,6 @@ expectedFailures:
             - 'no info at "<number extend=\"$r[2].i[1]\"/>"'
             - 'no info at "$r[1].i"'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$mi\""'
 ```
 
 ```yaml case
@@ -409,13 +390,6 @@ expect:
         - { level: error, marks: <indexOf>1 3 5</indexOf> }
 expectedFailures:
     js:
-        ref: "#5235"
-        reason: "0, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<indexOf>1 3 5</indexOf>"'
-            - 'after the load: unexpected warning doenet-w0134 at "<indexOf>1 3 5</indexOf>"'
-    cells:
         ref: "#5235"
         reason: "0, with a warning"
         fails:

@@ -36,6 +36,7 @@ enum SelKey {
     Item(u8, u8),
     Port(u16),
     Dims,
+    Joined,
 }
 
 impl From<Sel> for SelKey {
@@ -46,6 +47,7 @@ impl From<Sel> for SelKey {
             Sel::Item(i, j) => SelKey::Item(i, j),
             Sel::Port(k) => SelKey::Port(k),
             Sel::Dims => SelKey::Dims,
+            Sel::Joined => SelKey::Joined,
         }
     }
 }
@@ -382,6 +384,19 @@ impl Share<'_> {
 
                     PropSel::TableList => {
                         ty.table_point_positions().get(i as usize)?[j as usize] as usize
+                    }
+                    // A sequence of points (a curve's control vectors).
+                    PropSel::At(PropAt::Sequence(q)) => {
+                        let shape = tpl.tables.plans[e.index()].shape(ty);
+                        if shape.sequence_width(q) != 2 {
+                            return None;
+                        }
+                        let slots = shape.sequence_slots(self.n_public(t, e), q);
+                        let at = slots.start + 2 * i as usize + j as usize;
+                        if at >= slots.end {
+                            return None;
+                        }
+                        at
                     }
                     _ => return None,
                 },

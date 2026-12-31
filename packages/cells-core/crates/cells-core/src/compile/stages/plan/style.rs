@@ -9,6 +9,7 @@
 
 use super::Planning;
 use super::remap::Remap;
+use crate::compile::read::StyleFallback;
 use crate::compile::*;
 
 /// How deep a chain of referents is followed: deeper than a document
@@ -41,6 +42,29 @@ fn lift(ar: &mut Arenas, source: &mut Source, hops: u32) -> Result<()> {
             "a styleNumber given by an expression on a component in another template than what it styles"
                 .into(),
         )),
+    }
+}
+
+/// The number port `source` of an element whose ports are `props` holds
+/// for good: a number as written, rounded, or a 0 in one given way to
+/// another (`ZeroTo`). None for any other.
+fn fixed_style(props: &[Source], source: &Source, depth: u8) -> Option<f64> {
+    let arg = |a: &Arg| match a {
+        Arg::Const(v) => Some(*v),
+        Arg::Own(port) if depth < 8 => fixed_style(props, props.get(port.index())?, depth + 1),
+        _ => None,
+    };
+    match source {
+        Source::Leaf(Leaf::Const(v) | Leaf::Given(v, _)) => Some(v.round()),
+        Source::Flow(Flow::Op(op, args)) => match (&**op, &args[..]) {
+            (OpSpec::Round, [a]) => arg(a).map(f64::round),
+            (OpSpec::ZeroTo, [a, b]) => match arg(a)? {
+                0.0 => arg(b),
+                v => Some(v),
+            },
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -246,6 +270,107 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// A `styleNumber` read from what a reader enters, who can enter what
+    /// is no style number (or, on what draws in a style's colors, a 0),
+    /// which is read as if it weren't written: an info at the attribute, at
+    /// load, whatever the value is then (INHERITANCE-1.5, DIAGNOSTICS-2.9,
+    /// #2983). A slider or a choice of style numbers alone gives none.
+    pub(super) fn warn_style_from_input(&mut self) {
+        for (node, t, p, graphical, fallback) in std::mem::take(&mut self.ar.style_reads) {
+            let least = if graphical { 1.0 } else { 0.0 };
+            let valid = |v: f64| v.fract() == 0.0 && v >= least;
+            if !self.reads_input_leaving(t, p, valid) {
+                continue;
+            }
+            let before = self.ar.warnings.len();
+            // A referent's style number, as planned (`style_walk_at`).
+            let fallback = match fallback {
+                Some(StyleFallback::Value(v)) => Some(v),
+                Some(StyleFallback::Of(q)) => self.style_ref_value(t, q),
+                None => None,
+            };
+            if graphical && let Some(v) = fallback {
+                let message = format!(
+                    "Invalid value `0` for attribute `styleNumber`, using value `{}`",
+                    v as i64
+                );
+                self.ar.info_with(
+                    node,
+                    "doenet-i0048",
+                    &message,
+                    Vec::from([
+                        ("value", "0".to_string()),
+                        ("attribute", "styleNumber".to_string()),
+                        ("default", (v as i64).to_string()),
+                    ]),
+                );
+            } else {
+                let message = "`styleNumber` is read from what a reader enters: while that is no value it takes, it is read as not written";
+                self.ar.info_with(
+                    node,
+                    "cells-setting-default",
+                    message,
+                    crate::compile::diagnostics::meanwhile_args(
+                        "styleNumber",
+                        crate::compile::diagnostics::Meanwhile::Unwritten,
+                    ),
+                );
+            }
+            // At the attribute.
+            if self.ar.warnings.len() > before
+                && let Some(w) = self.ar.warnings.last_mut()
+            {
+                w.attribute = Some("styleNumber".to_string());
+            }
+        }
+    }
+
+    /// The style number reference `p` of template `t` names, where it is
+    /// planned as a number as written.
+    fn style_ref_value(&self, t: TemplateId, p: RefId) -> Option<f64> {
+        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        let ty = self.rd.own_row(rt, re).component_type;
+        let pi = match &self.ar.refs[p.index()].prop {
+            None => ty.prop_index(ty.default_prop()?)?,
+            Some(RefProp {
+                sel: crate::components::PropSel::At(crate::components::PropAt::Position(pi)),
+                ..
+            }) => *pi,
+            Some(_) => return None,
+        };
+        let props = &self.tables[rt.index()].plans.get(re.index())?.props;
+        fixed_style(props, props.get(pi)?, 0)
+    }
+
+    /// Whether reference `p` of template `t` names whole an input, whose
+    /// reader can leave a value `valid` refuses: any but a slider or a
+    /// choice of values it takes alone.
+    fn reads_input_leaving(&self, t: TemplateId, p: RefId, valid: impl Fn(f64) -> bool) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((rt, x)) = self.rd.static_target(&self.ar, t, p) else {
+            return false;
+        };
+        let row = self.rd.referent_row(rt, x);
+        if !row.component_type.is_input() {
+            return false;
+        }
+        if row.node == NodeId::NONE {
+            return true;
+        }
+        let rd = &self.rd;
+        let node = row.node;
+        let written = |name: &str| {
+            rd.dast
+                .attr_peek(node, name)
+                .map(|a| rd.attr_text(a).unwrap_or_else(|| "$".into()))
+        };
+        !crate::components::inputs::slider::values_taken(row.component_type, written)
+            .is_some_and(|values| values.iter().all(|&v| valid(v)))
+    }
+
     /// A `weight` left unused by an `aggregateScores` that references a
     /// value the DoenetML gives as false, warned as a `styleNumber` of 0 is
     /// ([`Self::warn_style_zero`]).
@@ -406,6 +531,50 @@ impl<'a> Planning<'a> {
                         }
                         let beyond =
                             self.style_beyond(t, e, hops, graphical, (next, depth + 1), own)?;
+                        // Written here as a reference, which may read what
+                        // a reader enters (`warn_style_from_input`).
+                        // Read where it is written: the walk of an element
+                        // in a template below reads it as lifted there. One
+                        // drawn as text outside a graph has the info that
+                        // its style colors it only in a graph instead
+                        // (`doenet-i0067`, INHERITANCE-1.13).
+                        if depth == 0
+                            && hops == 0
+                            && kt == t
+                            && krow.node != NodeId::NONE
+                            && !(krow.component_type.drawn_as_text_outside_graph()
+                                && !self.rd.under_graph(kt, ke))
+                            && let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = source
+                        {
+                            // What a 0 gives way to, where it is a number
+                            // as written.
+                            let fallback = match beyond.as_deref() {
+                                Some(Found::Const(v) | Found::Default(v)) => {
+                                    Some(StyleFallback::Value(*v))
+                                }
+                                Some(Found::Live(
+                                    Source::Leaf(Leaf::Const(v) | Leaf::Given(v, _)),
+                                    _,
+                                )) => Some(StyleFallback::Value(*v)),
+                                // A referent's, read once it is planned.
+                                Some(Found::Live(Source::Flow(Flow::Alias(Arg::Ref(q, _))), _)) => {
+                                    Some(StyleFallback::Of(*q))
+                                }
+                                _ => None,
+                            };
+                            // Walked from what draws in a style's colors,
+                            // whichever walk came first.
+                            match self.ar.style_reads.iter_mut().find(|r| r.0 == krow.node) {
+                                Some(r) if graphical && !r.3 => {
+                                    (r.3, r.4) = (true, fallback);
+                                }
+                                Some(_) => {}
+                                None => self
+                                    .ar
+                                    .style_reads
+                                    .push((krow.node, kt, p, graphical, fallback)),
+                            }
+                        }
                         return Ok(Found::Live(source, beyond));
                     }
                     // Not a number: as if not written.

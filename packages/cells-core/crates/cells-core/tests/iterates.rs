@@ -386,6 +386,35 @@ fn iterates_too_long_to_compute_are_said() {
     assert!(codes("x(1-x)", "1/3", 30).is_empty());
 }
 
+/// One that nests what it is evaluated at grows a level each time, few
+/// nodes though it adds: past `MAX_INPUT_DEPTH` levels it is blank too,
+/// said at load, where simplifying it took longer each level than the last
+/// (a relation of relations took minutes: the 12-29 nightly fuzz timeout).
+#[test]
+fn iterates_too_deep_to_compute_are_said() {
+    let load = |f: &str, n: usize| {
+        let started = std::time::Instant::now();
+        let doc = cells_core::testing::test_utils::load(&format!(
+            r#"<function name="f">{f}</function>
+               <functionIterates name="i" function="$f" initialValue="b" numIterates="{n}"/>
+               <p name="p">$i.finalIterate</p>"#
+        ))
+        .unwrap();
+        assert!(started.elapsed().as_secs() < 10, "{f} {n}");
+        let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+        (doc.rendered_text(doc.resolve_path("p").unwrap()), codes)
+    };
+    assert_eq!(load("(0 = x)", 3), ("0 = (0 = (0 = b))".into(), vec![]));
+    for f in ["(0 = x)", "sin(x)+1"] {
+        let (shown, codes) = load(f, 300);
+        assert_eq!(
+            (shown.as_str(), codes),
+            ("\u{ff3f}", vec!["cells-limit-reached"]),
+            "{f}"
+        );
+    }
+}
+
 /// The iterates after one too long are blank too, an entry of one among
 /// them: a function of a blank is an expression of the blank, which grew
 /// again, so a load took half a minute.

@@ -192,44 +192,10 @@ pub fn inputs(
 ) -> std::collections::BTreeMap<String, InputState> {
     use crate::ValueType;
 
-    let mut key_of = std::collections::HashMap::new();
-    for t in &compiled.plans.templates {
-        for (el, sealed) in t.elems.iter().zip(&t.sealed.elems) {
-            if el.node != crate::dast::NodeId::NONE {
-                key_of.insert(
-                    el.node,
-                    compiled.plans.keys.key_text(sealed.key).to_string(),
-                );
-            }
-        }
-    }
     let t = &doc.components;
     let mut out = std::collections::BTreeMap::new();
-    for c in crate::CompIdx::below(doc.n_components()) {
+    for (full_key, c, names) in keyed_inputs(doc, compiled) {
         let ty = doc.component_type(c);
-        let cells = doc.comp_cells(c);
-        let node = t.dast_node[c.index()];
-        let Some(key) = key_of.get(&node) else {
-            continue;
-        };
-        // An anchor with no graph above it is a constant, no state (ADR 0047).
-        let anchors = ty.anchor_props().unwrap_or_default();
-        let names: Vec<(String, crate::CellIdx)> = (0..cells.len())
-            .filter(|&pi| ty.is_input_prop(cells.len(), pi))
-            .filter(|&pi| !anchors.contains(&pi) || doc.is_essential(cells[pi]))
-            .filter_map(|pi| {
-                Some((
-                    doc.components
-                        .shape(c)
-                        .prop_name(cells.len(), pi)?
-                        .into_owned(),
-                    cells[pi],
-                ))
-            })
-            .collect();
-        if names.is_empty() {
-            continue;
-        }
         let text = |cell: crate::CellIdx| match doc.value_types[cell.index()] {
             ValueType::Number => format!("{:?}", doc.cells[cell.index()]),
             ValueType::Text => doc.text_value(cell),
@@ -274,15 +240,84 @@ pub fn inputs(
                 .expect("a graph")
                 .map(author)
         });
-        let scope = doc.scope_path_text(t.scope[c.index()]);
         out.insert(
-            format!("{scope}{key}"),
+            full_key,
             InputState {
                 values,
                 points,
                 bounds,
             },
         );
+    }
+    out
+}
+
+#[cfg(feature = "testing")]
+/// The cell of every interactive prop of every input of `doc`, by the
+/// input's key as [`inputs`] gives it and the prop's name: what a request
+/// on that input writes (ADR 0148's session check).
+pub fn input_cells(
+    doc: &crate::Document,
+    compiled: &crate::Compiled,
+) -> std::collections::BTreeMap<(String, String), crate::CellIdx> {
+    keyed_inputs(doc, compiled)
+        .into_iter()
+        .flat_map(|(key, _, names)| {
+            names
+                .into_iter()
+                .map(move |(prop, cell)| ((key.clone(), prop), cell))
+        })
+        .collect()
+}
+
+#[cfg(feature = "testing")]
+/// Every input of `doc` with its key (scope path and stable key), its
+/// component, and its interactive props' names and cells.
+#[allow(clippy::type_complexity)]
+fn keyed_inputs(
+    doc: &crate::Document,
+    compiled: &crate::Compiled,
+) -> Vec<(String, crate::CompIdx, Vec<(String, crate::CellIdx)>)> {
+    let mut key_of = std::collections::HashMap::new();
+    for t in &compiled.plans.templates {
+        for (el, sealed) in t.elems.iter().zip(&t.sealed.elems) {
+            if el.node != crate::dast::NodeId::NONE {
+                key_of.insert(
+                    el.node,
+                    compiled.plans.keys.key_text(sealed.key).to_string(),
+                );
+            }
+        }
+    }
+    let t = &doc.components;
+    let mut out = Vec::new();
+    for c in crate::CompIdx::below(doc.n_components()) {
+        let ty = doc.component_type(c);
+        let cells = doc.comp_cells(c);
+        let node = t.dast_node[c.index()];
+        let Some(key) = key_of.get(&node) else {
+            continue;
+        };
+        // An anchor with no graph above it is a constant, no state (ADR 0047).
+        let anchors = ty.anchor_props().unwrap_or_default();
+        let names: Vec<(String, crate::CellIdx)> = (0..cells.len())
+            .filter(|&pi| ty.is_input_prop(cells.len(), pi))
+            .filter(|&pi| !anchors.contains(&pi) || doc.is_essential(cells[pi]))
+            .filter_map(|pi| {
+                Some((
+                    doc.components
+                        .shape(c)
+                        .prop_name(cells.len(), pi)?
+                        .into_owned(),
+                    cells[pi],
+                ))
+            })
+            .collect();
+        if names.is_empty() {
+            continue;
+        }
+        let scope = doc.scope_path_text(t.scope[c.index()]);
+        out.push((format!("{scope}{key}"), c, names));
     }
     out
 }

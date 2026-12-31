@@ -105,10 +105,82 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             vec![],
         ));
     }
+    // A target a value can hide: an info at load, there for good, since
+    // the click while it is hidden changes nothing (#5179, ACTIONS-1.5).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && (ctx.ref_may_be_hidden(*p) || ctx.ref_may_show_no_case(*p))
+    {
+        let reference = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        ctx.info_at_attribute(
+            None,
+            "doenet-i0060",
+            &format!(
+                "this <updateValue> does nothing while its target, `{reference}`, is not shown, which a value that can change decides"
+            ),
+            &[
+                ("componentType", "updateValue".to_string()),
+                ("reference", reference.clone()),
+            ],
+        );
+    }
+    // A `<matrixInput>` that keeps its size, given what a reader enters:
+    // one of another size changes nothing, an info at load (#5179,
+    // ACTIONS-1.4).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_is_fixed_size_matrix(*p)
+        && let Some(ChildValue::Reference(q)) = attrs.newValue.as_ref().map(|v| &v.value)
+        && ctx.ref_prop_is_none(*q)
+        && ctx.reference_type(*q).ok().flatten() == Some(ComponentType::MathInput)
+    {
+        let reference = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        ctx.info_at_attribute(
+            None,
+            "doenet-w0223",
+            &format!(
+                "this <updateValue> may change nothing: its target, `{reference}`, keeps its size, and what a reader enters in its newValue may be of another"
+            ),
+            &[],
+        );
+    }
+    // An entry past the end of a list written in it, which a click may
+    // grow: an info at load, as nothing changes until it is there (#5179,
+    // DIAGNOSTICS-2.9).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some((k, count)) = ctx.ref_entry_past_end(*p)
+    {
+        let reference = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        let s = if count == 1 { "y" } else { "ies" };
+        ctx.info_at_attribute(
+            None,
+            "doenet-w0043",
+            &format!(
+                "this <updateValue> changes nothing until its target, `{reference}`, is there: the list has {count} entr{s} at load, and only a change to it adds entry {k}"
+            ),
+            &[
+                ("source", "updateValue".to_string()),
+                ("reference", reference.clone()),
+            ],
+        );
+    }
     // A wrapper of one (a group, a pick, a case) as a target is its
     // component (ACTIONS-1.6, LISTS-2.4).
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
         && let Some(q) = ctx.through_one(*p)
+    {
+        *p = q;
+    }
+    // Its `hidden` is set through its own `hide`, as the current core
+    // sets it (INTERACTION-1.2, #4771): what an ancestor hides stays
+    // hidden.
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
+        && ctx.ref_prop_name(*p).is_some_and(|n| n == "hidden")
+        && let Some(q) = ctx.ref_of_elem(*p).and_then(|e| ctx.ref_prop(e, "hide"))
     {
         *p = q;
     }
@@ -271,6 +343,43 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ));
             }
         }
+        // A count a value decides, given to a list that takes a count the
+        // DoenetML fixes (its entries from elsewhere) or at most a
+        // `maxNumber` written: an info at load, there for good, as a click
+        // with another count changes nothing (#5179, ACTIONS-1.4).
+        if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+            && let Some(v) = attrs.newValue.as_ref()
+            && fixed_count(ctx, Some(v))?.is_none()
+            && count_may_change(ctx, v)?
+        {
+            let list = ctx.ref_written(*p);
+            let items = ctx.ref_written_items(*p).filter(|_| whole);
+            let why = if whole && items.is_none() {
+                (ctx.ref_written_text(*p, "maxNumber"))
+                    .and_then(|max| max.trim().parse::<f64>().ok())
+                    .map(|max| {
+                        format!(
+                            "the `maxNumber` of `{list}` is {max}, and a value that can change decides how many entries its newValue has"
+                        )
+                    })
+            } else {
+                items
+                    .or_else(|| ctx.reference_entries(*p).map(|entries| entries.len()))
+                    .map(|takes| {
+                        format!(
+                            "`{list}` takes {takes} entries, one for each it reads from elsewhere, and a value that can change decides how many its newValue has"
+                        )
+                    })
+            };
+            if let Some(why) = why {
+                ctx.info_at_attribute(
+                    None,
+                    "doenet-w0223",
+                    &format!("this <updateValue> may change nothing: {why}"),
+                    &[("target", list)],
+                );
+            }
+        }
         // An entry from elsewhere keeps its dimension: a new value whose
         // entry has another, both as the DoenetML writes them, can never
         // act, and the first such entry is named (ACTIONS-1.4,
@@ -289,7 +398,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             _ => None,
         };
-        if let Some(written) = written
+        if let Some(written) = written.as_ref()
             && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
             && let Some(given) = entry_dims(ctx, attrs.newValue.as_ref())?
             && given.len() == written.len()
@@ -316,6 +425,66 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         ],
                     ));
                 }
+            }
+        }
+        // Where a value decides every entry's dimension and the new value
+        // writes them, or a reader's entries are the new value of entries
+        // the DoenetML decides, a click may change nothing: an info at
+        // load naming the first entry, there for good (#5179,
+        // INTERACTION-1.6).
+        if let Some(written) = written.as_ref()
+            && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        {
+            let p = *p;
+            // An entry the DoenetML gives no dimension takes a reader's,
+            // refused at load where it has another than the new value's
+            // (and the entries the DoenetML decides agree, or the error
+            // above is given): the first such entry.
+            let given = entry_dims(ctx, attrs.newValue.as_ref())?;
+            let entries = ctx.reference_entries(p);
+            let by_values = match (given, entries) {
+                (Some(given), Some(entries))
+                    if given.len() == written.len() && entries.len() == written.len() =>
+                {
+                    written.iter().zip(&given).zip(&entries).position(|((w, g), e)| {
+                        w.is_none()
+                            && matches!(e, ListEntry::Ref(q)
+                                if g.is_some_and(|g| ctx.ref_dims_at_load(*q).is_some_and(|now| now != g)))
+                    })
+                }
+                _ => None,
+            };
+            let by_a_reader = !written.is_empty()
+                && written.iter().all(Option::is_some)
+                && match attrs.newValue.as_ref().map(|v| &v.value) {
+                    Some(ChildValue::Reference(q)) => {
+                        ctx.ref_prop_is_none(*q)
+                            && ctx.reference_type(*q).ok().flatten()
+                                == Some(ComponentType::MathInput)
+                    }
+                    _ => false,
+                };
+            let why = if let Some(k) = by_values {
+                let k = k + 1;
+                Some(format!(
+                    "the entries of its target `{}` come from elsewhere, each keeping its own dimension, which what a reader enters decides: while entry {k}'s is another than its newValue's entry {k}'s, as it is at load, it changes nothing",
+                    ctx.ref_written(p)
+                ))
+            } else if by_a_reader {
+                Some(format!(
+                    "the entries of its target `{}` come from elsewhere, each keeping its own dimension, and what a reader enters in its newValue decides the new entries': while entry 1's is another, it changes nothing",
+                    ctx.ref_written(p)
+                ))
+            } else {
+                None
+            };
+            if let Some(why) = why {
+                ctx.info_at_attribute(
+                    None,
+                    "doenet-w0223",
+                    &format!("this <updateValue> may change nothing: {why}"),
+                    &[],
+                );
             }
         }
         let new_value = list_new_value(ctx, &mut wiring, attrs.newValue, whole)?;
@@ -479,6 +648,117 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => {}
         }
     }
+    // A style number of what draws in a style's colors can't be 0, which
+    // gives way to the style around it: a newValue of 0 written can never
+    // act, an error at load; one a reader enters may be 0, an info at load
+    // (ACTIONS-1.2, INHERITANCE-1.5, #4120, #5179).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx
+            .ref_prop_name(*p)
+            .is_some_and(|n| n.eq_ignore_ascii_case("styleNumber"))
+        && ctx.prop_refuses_zero(*p)
+        && let Some(v) = attrs.newValue.as_ref()
+    {
+        let literal = ctx
+            .literal_text(&v.nodes)
+            .and_then(|t| t.trim().parse::<f64>().ok());
+        if literal.is_some_and(|n| n.round() == 0.0) {
+            return Err(cannot_act(
+                "styleNumberZero",
+                "its newValue is 0, and its target is the style number of what draws in a style's colors, which a 0 can't be. Write a style number of 1 or more.",
+                vec![],
+            ));
+        }
+        let entered = match &v.value {
+            ChildValue::Reference(q) => ctx
+                .reference_type(*q)
+                .ok()
+                .flatten()
+                .is_some_and(|t| t.response().is_some()),
+            _ => false,
+        };
+        if entered {
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0223",
+                "this <updateValue> may change nothing: what a reader enters in its newValue may be 0, which the style number of what draws in a style's colors can't be",
+                &[],
+            );
+        }
+    }
+    // A new value a reader decides that the target may not hold, or a
+    // target whose dimension a value decides given a tuple: an info at
+    // load, there for good, since a click with one it can't hold changes
+    // nothing (#5179, ACTIONS-1.4, INTERACTION-1.6).
+    if attrs.r#type.is_none()
+        && let Some(v) = attrs.newValue.as_ref()
+        && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+    {
+        let p = *p;
+        let input = match &v.value {
+            ChildValue::Reference(q) if ctx.ref_prop_is_none(*q) => ctx
+                .reference_type(*q)
+                .ok()
+                .flatten()
+                .filter(|t| matches!(t, ComponentType::MathInput | ComponentType::TextInput)),
+            _ => None,
+        };
+        let why = match (kind, input) {
+            // A coordinate takes a text as a math does (INTERACTION-1.1).
+            (Some(ValueKind::Number), Some(ComponentType::TextInput))
+                if ctx.ref_prop_is_none(p)
+                    && ctx.reference_type(p).ok().flatten() == Some(ComponentType::Number) =>
+            {
+                Some(
+                    "what a reader enters in its newValue may be no number, which its number target can't hold",
+                )
+            }
+            (Some(ValueKind::Point), Some(ComponentType::MathInput))
+                if ctx.ref_decided_dims(p).is_some() =>
+            {
+                Some(
+                    "what a reader enters in its newValue may have another dimension than its target, which keeps its own",
+                )
+            }
+            (Some(ValueKind::Point), _)
+                if ctx.ref_decided_dims(p).is_none()
+                    && ctx.dims_from_a_value(p)
+                    && ctx
+                        .literal_text(&v.nodes)
+                        .and_then(|t| crate::compile::tuple_dims(&t))
+                        .is_some() =>
+            {
+                Some(
+                    "its target's dimension is a value's that can change, and while it is another than its newValue's it keeps it",
+                )
+            }
+            // Another action may set the whole list to points of another
+            // dimension, which the entry then keeps (INTERACTION-1.6).
+            (Some(ValueKind::Point), _)
+                if ctx
+                    .literal_text(&v.nodes)
+                    .and_then(|t| crate::compile::tuple_dims(&t))
+                    .is_some_and(|mine| {
+                        ctx.entry_dims_set_elsewhere(p)
+                            .iter()
+                            .any(|&theirs| theirs != mine)
+                    }) =>
+            {
+                Some(
+                    "another action may set its target's list to points of another dimension than its newValue's, which its target then keeps",
+                )
+            }
+            _ => None,
+        };
+        if let Some(why) = why {
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0223",
+                &format!("this <updateValue> may change nothing: {why}"),
+                &[],
+            );
+        }
+    }
     // A written `type` that disagrees with the target's is an error at
     // it, and ignored: the target's is used. A number and a math agree
     // (`doenet-e0096`, ACTIONS-1.3).
@@ -538,18 +818,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .as_ref()
             .and_then(|v| ctx.literal_text(&v.nodes))
         && let Some(choices) = ctx.ref_written_choice_texts(*p)
-        && !choices
-            .iter()
-            .any(|c| c.trim().eq_ignore_ascii_case(literal.trim()))
+        && !(choices.iter().flatten()).any(|c| c.trim().eq_ignore_ascii_case(literal.trim()))
     {
-        return Err(cannot_act(
-            "noSuchChoice",
-            &format!(
-                "its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
-                literal.trim()
-            ),
-            vec![("value", literal.trim().to_string())],
-        ));
+        // A choice whose text a value decides may become it: an info at
+        // load, as the click chooses nothing until then (#5179).
+        if choices.iter().any(Option::is_none) {
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0223",
+                &format!(
+                    "this <updateValue> may change nothing: its newValue \"{}\" is the text of none of its target's choices now, and a value that can change decides the text of one",
+                    literal.trim()
+                ),
+                &[("value", literal.trim().to_string())],
+            );
+        } else {
+            return Err(cannot_act(
+                "noSuchChoice",
+                &format!(
+                    "its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
+                    literal.trim()
+                ),
+                vec![("value", literal.trim().to_string())],
+            ));
+        }
     }
     let target = match attrs.target {
         // A point's coordinates are its expression's, `targetExpr`, which
@@ -679,6 +971,19 @@ fn fixed_count(ctx: &mut PlanCtx<'_, '_>, v: Option<&ValueChildren>) -> Result<O
     })
 }
 
+/// Whether a value that can change decides how many entries `newValue`
+/// has: it reads a list that an action resizes (#5179).
+fn count_may_change(ctx: &mut PlanCtx<'_, '_>, v: &ValueChildren) -> Result<bool> {
+    Ok(match &v.value {
+        ChildValue::Reference(p) => ctx.ref_count_may_change(*p),
+        ChildValue::Math => ctx
+            .list_pieces(&v.nodes)?
+            .into_iter()
+            .any(|piece| matches!(piece, ListPiece::Reference(p) if ctx.ref_count_may_change(p))),
+        _ => false,
+    })
+}
+
 /// The count of coordinates of each entry of a list target's `newValue`,
 /// as far as the DoenetML writes it (`(1,2,3) (5,6,7)`, `$Q $Q3`): None
 /// for an entry a value gives, and None for all when its count isn't
@@ -803,6 +1108,12 @@ fn list_new_value(
     crate::components::values::list::entries_op(ctx, wiring, &entries, list)
 }
 
+/// Whether `text` is `()` alone, a blank as a list's content reads it
+/// (there is no empty tuple, #3988).
+fn is_blank_tuple(text: &str) -> bool {
+    text.chars().filter(|c| !c.is_whitespace()).eq("()".chars())
+}
+
 /// Its `newValue`: a literal (`true` and `false` are 1 and 0), one
 /// reference, a condition as a `<boolean>`'s content is (`not $b`), or
 /// else math text: with `post` (`simplify`), for a target that may hold
@@ -882,6 +1193,8 @@ fn new_value(
             }
         }
         ChildValue::Reference(p) => Source::reference(*p).into(),
+        // `()` is a blank, as in a list's content (#3988).
+        ChildValue::Text { text, .. } if is_blank_tuple(text) => Wire::absent(),
         ChildValue::Text { text, .. } if text.trim().eq_ignore_ascii_case("true") => given(1.0),
         ChildValue::Text { text, .. } if text.trim().eq_ignore_ascii_case("false") => given(0.0),
         // A condition (`not $b`, `$n > 2`) where it reads as one, else
@@ -1028,6 +1341,15 @@ fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         return requests;
     }
     let prop = match (view.holds_math(at.newValue), view.holds_math(at.targetExpr)) {
+        // A list of points written whole: each entry's arithmetic on
+        // tuples as the tuple it gives (INTERACTION-1.6, #4857).
+        (true, true)
+            if let (Some(new), Some(like)) = (view.math(at.newValue), view.math(at.targetExpr))
+                && let Some(e) = crate::sym::engine::list_tuple_arithmetic(new, like) =>
+        {
+            view.request_math(at.targetExpr, e);
+            return Vec::new();
+        }
         (true, true) => at.targetExpr,
         // A point of one coordinate (`$Q.xs`, #2989) holds a number, no
         // math: a number given is that coordinate.
@@ -1043,11 +1365,14 @@ fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         // A number for a target that holds an expression (a math list's
         // entry, `$l[2]`, whose value is its expression): that number as
         // the expression (#3163).
+        // The missing value, a blank (`()`, #3988).
         (false, true) => {
-            view.request_math(
-                at.targetExpr,
-                crate::sym::engine::number(view.value(at.newValue)),
-            );
+            let new = view.value(at.newValue);
+            let e = match new.is_nan() {
+                true => crate::sym::engine::blank_expr(),
+                false => crate::sym::engine::number(new),
+            };
+            view.request_math(at.targetExpr, e);
             return Vec::new();
         }
         // No number (a blank, a math of a symbol) is refused.

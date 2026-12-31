@@ -105,20 +105,6 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[[4]]" }] } }
     - { do: setBoolean, name: b, value: true, expect: { references: [{ ref: $w.text, value: "[[4]]" }], showsOf: [{ name: p, shows: "[[4]]" }] } }
     - { do: reload, expect: { references: [{ ref: $w.text, value: "[[4]]" }], showsOf: [{ name: p, shows: "[[4]]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4938"
-        reason: "a warning at the input bound to another"
-        fails:
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 2 (editMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 3 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 4 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 5 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 6 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 7 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
-            - 'after step 8 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"w\" bindValueTo=\"$x\"/>"'
 ```
 
 ### matrixInput.prefill: bound to nothing, the boxes start from `prefill`, cut or filled out to `numRows` and `numColumns`
@@ -198,12 +184,6 @@ expectedFailures:
         reason: "no error at the attribute"
         fails:
             - 'after the load: no error at "prefill=\"(1,2\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the attribute, with no error box"
-        fails:
-            - 'after the load: no error at "prefill=\"(1,2\""'
-            - 'after the load: unexpected warning cells-bad-math at "prefill=\"(1,2\""'
 ```
 
 ## Its size
@@ -682,9 +662,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4937"
-        reason: "a reference child binds nothing: the boxes are empty, sized by numRows"
+        reason: "a reference child binds it, but a <math> child is refused"
         fails:
             - "after the load: p shows"
+            - 'unexpected error cells-unsupported at "<matrixInput name=\"k\"><math>(c,d)^T</math></matrixInput>"'
             - "after step 1 (typeMath): p shows"
 ```
 
@@ -728,17 +709,6 @@ steps:
                       },
                   ],
           }
-expectedFailures:
-    cells:
-        ref: "#4938"
-        reason: "a resize of a matrix input bound to another one changes nothing"
-        fails:
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"v\" target=\"$b.numColumns\" newValue=\"2\"/>"'
-            - "after step 2 (reload): p shows"
-            - 'after step 2 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
 ```
 
 ```yaml case
@@ -750,12 +720,6 @@ expect: { showsOf: [{ name: p, shows: "(a,b)" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(a,b,0)" }] } }
     - { do: click, name: u2, expect: { showsOf: [{ name: p2, shows: "(a,b,＿)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5249"
-        reason: "the new entry is a blank"
-        fails:
-            - "after step 1 (click): p shows"
 ```
 
 ```yaml case
@@ -788,11 +752,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$f[2][1]"'
-    cells:
-        ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$f[2][1]"'
@@ -837,13 +796,6 @@ doenetML: <matrix name="M"><row>a b</row></matrix><matrixInput name="mi">$M</mat
 expect: { showsOf: [{ name: p, shows: "[[a, b]] [[a, b]]" }] }
 steps:
     - { do: typeMath, name: mj, box: [1, 1], value: "1", expect: { showsOf: [{ name: p, shows: "[[1, b]] [[1, b]]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4937"
-        reason: "it has one blank box"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
@@ -1038,12 +990,7 @@ expectedFailures:
         ref: "#5820, #4938"
         reason: "immediateValueChanged stays false while typing, and there is a warning at the input bound to another"
         fails:
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
             - 'after step 1 (editMath): p shows'
-            - 'after step 1 (editMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 3 (addRow): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 4 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
 ```
 
 ```yaml case
@@ -1063,16 +1010,6 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
-    cells:
-        ref: "#4938"
-        reason: "a warning at each input bound to another"
-        fails:
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"d\" bindValueTo=\"$c.immediateValue\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"d\" bindValueTo=\"$c.immediateValue\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"d\" bindValueTo=\"$c.immediateValue\"/>"'
 ```
 
 ## In an answer
@@ -1357,14 +1294,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "\\begin{bmatrix} 5 & 6 & 7 \\end{bmatrix}|1|3" }
-expectedFailures:
-    cells:
-        ref: "#4939"
-        reason: "an updateValue of a matrix input changes nothing"
-        fails:
-            - "after step 1 (click): p shows"
-            - "after step 2 (reload): p shows"
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u\\\" target=\\\"$mi\\\" newValue=\\\"$N\\\"/>\""
 ```
 
 ```yaml case
@@ -1420,12 +1349,6 @@ expectedFailures:
         reason: "the update changes nothing"
         fails:
             - "after step 1 (click): p shows"
-    cells:
-        ref: "#5249"
-        reason: "the update changes nothing"
-        fails:
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,8,7)\"/>"'
 ```
 
 ```yaml case
@@ -1435,12 +1358,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "2 1" }] }
 steps:
     - { do: typeMath, name: mi, value: '\begin{bmatrix}3 & 4 & 5\end{bmatrix}', expect: { showsOf: [{ name: p, shows: "1 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#5249"
-        reason: "the entry changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1468,15 +1385,10 @@ expectedFailures:
             - "after step 2 (typeMath): p shows"
             - "after step 4 (click): p shows"
     cells:
-        ref: "#5249, #4939, #5179"
-        reason: "no error at the action that can never work, and no info at the other or at the input, at load"
+        ref: "#5249, #4939"
+        reason: "no error at the action that can never work, at load"
         fails:
             - 'no error at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,9,9)\"/>"'
-            - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$m2\"/>"'
-            - 'after the load: no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
-            - 'after step 1 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
-            - 'after step 2 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
-            - 'after step 3 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
 ```
 
 ## Errors
@@ -1554,11 +1466,6 @@ expectedFailures:
         reason: "the least width is 0 unless written"
         fails:
             - 'after the load: renders c: boxWidths'
-    cells:
-        ref: "#5192"
-        reason: "the least width is 0 unless written"
-        fails:
-            - 'after the load: renders c: boxWidths'
 ```
 
 ```yaml case
@@ -1575,15 +1482,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$a.minComponentWidth"'
             - 'after the load: unexpected error doenet-e0106 at "$b.minComponentWidth"'
             - 'after the load: unexpected error doenet-e0106 at "$c.minComponentWidth"'
-    cells:
-        ref: "#5192"
-        reason: "it is no property, and isn't read as a size"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-i0051 at "minComponentWidth=\"80px\""'
-            - 'after the load: unexpected error doenet-e0106 at "$a.minComponentWidth"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.minComponentWidth"'
-            - 'after the load: unexpected error doenet-e0106 at "$c.minComponentWidth"'
 ```
 
 ```yaml case
@@ -1597,11 +1495,6 @@ expectedFailures:
         reason: "no error for a value that is no size"
         fails:
             - 'after the load: no error at "minComponentWidth=\"wide\""'
-            - 'after the load: no error at "minComponentWidth=\"-5\""'
-    cells:
-        ref: "#5192"
-        reason: "no error for a negative size"
-        fails:
             - 'after the load: no error at "minComponentWidth=\"-5\""'
 ```
 

@@ -82,13 +82,21 @@ fn of_tag(tag: &str) -> u8 {
 }
 
 /// The types drawn in a style's text colors (#4227) beside those whose
-/// contract sends them (a text, a math, a number, a label): a function
-/// drawn as text, which the math renderer draws; a boolean; and the
+/// contract sends them (a text, a math, a number, a label): a function,
+/// a point, a vector, a line or an angle drawn as text, which the math
+/// renderer draws; a boolean; and the
 /// containers, whose own words are in their style and, as CSS inherits
 /// it, what they hold (INHERITANCE-1.13): a paragraph, a division, a
 /// span, an alert, an emphasis and a section of each kind.
 const TEXT_STYLED_TAGS: &[&str] = &[
     "function",
+    // And the other graphical objects drawn as text outside a graph: a
+    // point's coordinates, a vector, a line's equation, an angle
+    // (INHERITANCE-1.13).
+    "point",
+    "vector",
+    "line",
+    "angle",
     "boolean",
     "p",
     "div",

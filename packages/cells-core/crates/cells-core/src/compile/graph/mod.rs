@@ -49,7 +49,8 @@ mod walk;
 pub(crate) use cycles::{CycleFindings, check_component_orders, check_cycles};
 pub(crate) use define::define;
 pub(crate) use eval::{Constants, check_choices, check_sizes};
-pub(crate) use refuse::{refuse_warnings, written_maths};
+pub(in crate::compile) use refuse::refuse_warnings;
+pub(crate) use refuse::written_maths;
 pub(crate) use signature::sign;
 
 crate::index::index_type! {
@@ -459,6 +460,11 @@ pub(crate) struct TemplateGraph {
     /// length by, with the list and the node of its length: held so too
     /// where a selection draws the list.
     pub(crate) list_indexes: Vec<(Comp, GraphNode, i64, RefId)>,
+    /// Each index a value gives (`$l[$k]`) into the entries a list has,
+    /// with how many it has and the node of its length where that can
+    /// change: past the end, where the load fixes the index, a warning
+    /// (DIAGNOSTICS-2.2, #5214).
+    pub(crate) value_indexes: Vec<(GraphNode, usize, Option<GraphNode>, RefId)>,
     /// The operators lowered from the author's math, in the order lowered,
     /// which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
@@ -677,6 +683,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         extend_stand_ins: HashMap::default(),
         stand_ins_done: false,
         picks: FxMap::default(),
+        case_stand_ins: FxMap::default(),
         chosen_exprs: FxMap::default(),
         cases: FxMap::default(),
         ref_children: FxMap::default(),
@@ -709,6 +716,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         failure: None,
         context: NodeId::NONE,
         walking: RefId::NONE,
+        last_index: None,
         next_elem: false,
         next_pick: false,
         next_option: None,
@@ -762,6 +770,10 @@ pub(super) struct Stamp<'c> {
     pub(super) stand_ins_done: bool,
     /// Each whole pick's stand-in, by select.
     pub(super) picks: FxMap<ChoiceId, u32>,
+    /// Each conditional content's stand-in for the case it shows, where
+    /// each case shows one component of one type, by choice
+    /// ([`Self::case_stand_in`]).
+    pub(super) case_stand_ins: FxMap<ChoiceId, Option<u32>>,
     /// By the choose of what a cell indexes, a value of several symbolic
     /// maths (`$r[$k].m`), the choose of their expressions.
     pub(super) chosen_exprs: FxMap<GraphNode, GraphNode>,
@@ -842,6 +854,9 @@ pub(super) struct Stamp<'c> {
     pub(super) context: NodeId,
     /// The plan being walked, which a failure shows.
     pub(super) walking: RefId,
+    /// The index node an entry of a list was last chosen by, with how
+    /// many entries it chose among.
+    pub(super) last_index: Option<(GraphNode, usize)>,
     /// Whether the step after the one being walked names an element: a
     /// pick of a select of one option then enters that option (#3894).
     pub(super) next_elem: bool,
@@ -1035,6 +1050,98 @@ impl<'c> Stamp<'c> {
         self.place_comps();
     }
 
+    /// The references on a loop through one of `starts`: one reaches
+    /// another written in what it names, its attributes too. Each is read
+    /// by its name, one the document writes once; none where no loop is
+    /// found.
+    fn references_around(&self, starts: &[NodeId]) -> Vec<NodeId> {
+        use crate::dast::NodeKind;
+        let d = self.c.dast;
+        // Each name written once in the document, with its element.
+        let mut named: FxMap<&str, Option<NodeId>> = FxMap::default();
+        for n in (0..d.len() as u32).map(NodeId::new) {
+            if d.kind(n) != NodeKind::Element {
+                continue;
+            }
+            let Some(a) = d.attr_peek(n, "name") else {
+                continue;
+            };
+            if let [t] = d.attr_children(a)
+                && d.kind(*t) == NodeKind::Text
+            {
+                named
+                    .entry(d.str(*t).trim())
+                    .and_modify(|e| *e = None)
+                    .or_insert(Some(n));
+            }
+        }
+        // What each macro of one name names, an index after it or not.
+        let mut names: FxMap<NodeId, NodeId> = FxMap::default();
+        for m in (0..d.len() as u32).map(NodeId::new) {
+            if let [part] = d.macro_path(m)
+                && let Some(Some(x)) = named.get(d.strings.get(*part).trim())
+            {
+                names.insert(m, *x);
+            }
+        }
+        // The macros written in `n`, its attributes and what it holds.
+        let within = |n: NodeId| -> Vec<NodeId> {
+            let mut out = Vec::new();
+            let mut todo = vec![n];
+            while let Some(k) = todo.pop() {
+                if out.len() > 4096 {
+                    break;
+                }
+                match d.kind(k) {
+                    NodeKind::Macro => out.push(k),
+                    NodeKind::Element => {
+                        todo.extend(d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied()));
+                        todo.extend(d.children(k).iter().copied());
+                    }
+                    _ => {}
+                }
+            }
+            out
+        };
+        let next = |m: NodeId| names.get(&m).map(|&x| within(x)).unwrap_or_default();
+        // Those reached from each start that reach it back.
+        let mut marks = Vec::new();
+        for &start in starts.iter().filter(|&&s| d.kind(s) == NodeKind::Macro) {
+            let mut from: FxMap<NodeId, NodeId> = FxMap::default();
+            let mut todo = vec![start];
+            let mut seen = crate::fx::HashSet::default();
+            seen.insert(start);
+            let mut back = None;
+            while let Some(m) = todo.pop() {
+                for k in next(m) {
+                    if k == start {
+                        back = Some(m);
+                        break;
+                    }
+                    if seen.insert(k) {
+                        from.insert(k, m);
+                        todo.push(k);
+                    }
+                }
+                if back.is_some() {
+                    break;
+                }
+            }
+            let mut at = back;
+            marks.push(start);
+            while let Some(m) = at.filter(|&m| m != start) {
+                marks.push(m);
+                at = from.get(&m).copied();
+            }
+            if back.is_none() {
+                return Vec::new();
+            }
+        }
+        marks.order();
+        marks.dedup();
+        marks
+    }
+
     /// The failure at a collect that gathers what holds it (a `<collect
     /// componentType="row">` in a table in one of those rows): a copy
     /// holds copies of what its original does, the collect's again among
@@ -1064,11 +1171,28 @@ impl<'c> Stamp<'c> {
                         let row = (on_loop.iter())
                             .find(|r| matches!(r.body, Body::Collect { .. }))
                             .or(on_loop.first());
+                        let label = row.map_or_else(String::new, |r| elem_label(self.c.dast, r));
+                        let node = row.map(|r| r.node).filter(|&n| n != NodeId::NONE);
+                        // An error at each reference on the loop, where
+                        // it can be told (DIAGNOSTICS-2.5, #5130).
+                        let froms: Vec<NodeId> = (on_loop.iter())
+                            .filter(|r| matches!(r.body, Body::Collect { .. }))
+                            .filter(|r| r.node != NodeId::NONE)
+                            .filter_map(|r| self.c.dast.attr_peek(r.node, "from"))
+                            .flat_map(|a| self.c.dast.attr_children(a).iter().copied())
+                            .collect();
+                        let marks = self.references_around(&froms);
                         return Some(Failure {
-                            error: Error::Cycle(
-                                row.map_or_else(String::new, |r| elem_label(self.c.dast, r)),
-                            ),
-                            node: row.map(|r| r.node).filter(|&n| n != NodeId::NONE),
+                            error: if marks.is_empty() {
+                                Error::Cycle(label)
+                            } else {
+                                Error::CycleAt {
+                                    label,
+                                    marks,
+                                    boxes: Vec::new(),
+                                }
+                            },
+                            node,
                         });
                     }
                     if done.insert(c) {
@@ -1527,6 +1651,50 @@ impl<'c> Stamp<'c> {
             self.copy_shape(Comp::Made(w), first);
         }
         w
+    }
+
+    /// What conditional content `c` shows, read as a value: a stand-in
+    /// choosing, by its choice, among the one component each case shows,
+    /// all of one type (CHOICES-1.8, #3822). None for anything else, or
+    /// where a case shows none or several, or types differ.
+    pub(super) fn case_stand_in(&mut self, c: Comp) -> Option<Comp> {
+        let Comp::Elem(t, e) = c else { return None };
+        let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body else {
+            return None;
+        };
+        let def = &self.c.plans.choices[cid.index()];
+        // One with no else shows nothing at times, which no value stands
+        // for.
+        if !def.reactive || !def.conditions.contains(&None) {
+            return None;
+        }
+        if let Some(&w) = self.case_stand_ins.get(&cid) {
+            return w.map(Comp::Made);
+        }
+        let members: Option<Vec<Comp>> = (def.branches.iter())
+            .map(|&b| self.c.plans.shown_in_branch(b).map(|x| Comp::Elem(b, x)))
+            .collect();
+        let w = members.and_then(|members| {
+            let ty = self.component_type(*members.first()?);
+            // A case showing a choice: none (as the build has it).
+            let choice_in = |m: Comp| {
+                matches!(m, Comp::Elem(b, x)
+                if matches!(self.c.plans.templates[b.index()].row(x).body, Body::Choice(_)))
+            };
+            if members
+                .iter()
+                .any(|&m| self.component_type(m) != ty || choice_in(m))
+            {
+                return None;
+            }
+            let choice = self.component_type(c).choice_prop()?;
+            let choice = self.g.port(t, e, choice);
+            let w = self.stand_in(ty, t, members, Some(c));
+            self.stand_in_sources(w, Some(choice));
+            Some(w)
+        });
+        self.case_stand_ins.insert(cid, w);
+        w.map(Comp::Made)
     }
 
     /// The sources of stand-in `w`: each port chooses among its members'
@@ -2209,6 +2377,24 @@ impl<'c> Stamp<'c> {
                 let n = self.constant(nodes.len() as f64);
                 (Some(n), label)
             }
+            Arg::Ref(p, Sel::Joined) => {
+                let (nodes, label) = self.resolve_ref(p, t, None);
+                if nodes.is_empty() || nodes.len() > usize::from(u8::MAX) {
+                    // Entries the link can't count (a math's from an
+                    // input): refused, not a blank.
+                    self.fail(Error::Unsupported(JOINED_UNCOUNTED.into()));
+                    (None, label)
+                } else {
+                    let nodes: Vec<GraphNode> =
+                        nodes.into_iter().map(|n| self.or_missing(n)).collect();
+                    let join = OpSpec::Sym(SymKind::Join {
+                        n: crate::limits::byte(nodes.len()),
+                        kinds: 0,
+                        booleans: false,
+                    });
+                    (Some(self.op(t, join, nodes)), label)
+                }
+            }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let (items, label) = self.resolve_items(p, t);
                 let node = items.get(i as usize).and_then(|item| item[j as usize]);
@@ -2423,7 +2609,9 @@ impl<'c> Stamp<'c> {
             self.component_type(referent),
             self.c.plans.templates[t.index()].row(e).component_type,
         );
-        if !rk.same_tag_as(own) {
+        // A list over a value made from its tag's list holds its entries
+        // (a copy of a list of points with pieces of its own, #4971).
+        if !rk.same_tag_as(own) && rk.over_value() != Some(own) {
             // What a copied container holds is boxed at the container.
             if self.context.is_none()
                 && let Some(n) = cycles::written_around(self.c, &self.g, Comp::Elem(t, e))
@@ -2495,6 +2683,31 @@ impl<'c> Stamp<'c> {
         {
             self.g.own_entries.insert(c, own);
         }
+    }
+
+    /// The plan of point or vector `c` that counts its coordinates: its
+    /// own, or for a copy of one (a collect's item, #4850) the plan of the
+    /// one it copies, whose `numDimensions` its own aliases. As the build
+    /// finds it (`Builder::coords_plan_props`).
+    pub(super) fn coords_plan_props(&self, c: Comp) -> Option<&[Source]> {
+        let ty = self.component_type(c);
+        let Some(crate::components::TextKind::Coords(n, ..)) = ty.text_kind() else {
+            return crate::aggregate::AggregateTree::plan_props(self, c);
+        };
+        let mut c = c;
+        for _ in 0..crate::limits::MAX_POINT_DIMS * 8 {
+            if let Comp::Elem(..) = c {
+                return crate::aggregate::AggregateTree::plan_props(self, c);
+            }
+            let Def::Alias(to) = self.g.defs[self.slot(c, n).index()] else {
+                return None;
+            };
+            match self.comp_of(to) {
+                Some((k, pi)) if pi == n && self.component_type(k) == ty => c = k,
+                _ => return None,
+            }
+        }
+        None
     }
 
     /// How many public ports component `c` has.
@@ -2820,7 +3033,7 @@ impl<'c> Stamp<'c> {
             PropSel::Parts { .. } => {
                 let used = self
                     .component_type(c)
-                    .parts_used(sel, crate::aggregate::AggregateTree::plan_props(self, c));
+                    .parts_used(sel, self.coords_plan_props(c));
                 return Some(
                     sel.parts()[..used]
                         .iter()

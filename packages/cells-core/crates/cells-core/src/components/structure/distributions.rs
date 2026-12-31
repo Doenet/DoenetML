@@ -62,6 +62,33 @@ fn literals(params: &[Source]) -> Option<Vec<f64>> {
     params.iter().map(Source::literal).collect()
 }
 
+/// Where `params` aren't all literals and a reader decides one, read from
+/// what they enter ([`PlanCtx::input_read_by`]): the words the literals
+/// would give where they describe no distribution, as an info at the tag,
+/// at the load and kept (DIAGNOSTICS-2.9, #5180). `message` and `args`
+/// are made only then.
+pub(crate) fn info_if_reader_decides(
+    ctx: &mut PlanCtx<'_, '_>,
+    params: &[Source],
+    code: &'static str,
+    words: impl FnOnce(&PlanCtx<'_, '_>) -> (String, Vec<(&'static str, String)>),
+) {
+    if literals(params).is_some() || !params.iter().any(|s| ctx.input_read_by(s).is_some()) {
+        return;
+    }
+    let (message, args) = words(ctx);
+    ctx.info_at_attribute(None, code, &message, &args);
+}
+
+/// Parameter `attr` as a message shows it where a reader decides one: as
+/// written (`$m`), else `otherwise` (its default).
+pub(crate) fn as_written(ctx: &PlanCtx<'_, '_>, attr: &str, otherwise: &str) -> String {
+    ctx.written_attr_text(attr)
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .unwrap_or_else(|| otherwise.to_string())
+}
+
 /// A deviation given as a variance: its square root, of a literal. A
 /// variance that is no literal is refused: the root would be an operator
 /// over a draw's parameter, which a draw reads as written.
@@ -117,6 +144,16 @@ pub(crate) fn plan(
                     ],
                 );
             }
+            info_if_reader_decides(ctx, &params, "doenet-w0165", |ctx| {
+                let mu = as_written(ctx, "logMean", "0");
+                let sigma = as_written(ctx, spread, "1");
+                (
+                    format!(
+                        "Invalid logMean ({mu}) or logStandardDeviation ({sigma}) for a lognormal random variable. These describe the normal distribution the values are the exponential of: the logMean must be a finite number, and the logStandardDeviation (or the logVariance it is derived from) must be finite and non-negative. No numbers can be sampled."
+                    ),
+                    vec![("logMean", mu), ("logStandardDeviation", sigma)],
+                )
+            });
             Planned {
                 dist: Dist::LogNormal,
                 params,
@@ -198,6 +235,20 @@ pub(crate) fn plan(
                     }
                 }
             }
+            info_if_reader_decides(ctx, &params, "doenet-w0127", |ctx| {
+                let [total, successes, draws] =
+                    ["numTotal", "numSuccesses", "numDraws"].map(|a| as_written(ctx, a, "not set"));
+                (
+                    format!(
+                        "Invalid numTotal ({total}), numSuccesses ({successes}), or numDraws ({draws}) for a hypergeometric random variable. numTotal must be a positive whole number, and numSuccesses and numDraws must be non-negative whole numbers no larger than numTotal. All three must also stay below about nine quadrillion, past which whole numbers can no longer be counted exactly."
+                    ),
+                    vec![
+                        ("numTotal", total),
+                        ("numSuccesses", successes),
+                        ("numDraws", draws),
+                    ],
+                )
+            });
             Planned {
                 dist: Dist::Hypergeometric,
                 params,
@@ -238,6 +289,16 @@ pub(crate) fn plan(
                     }
                 }
             }
+            info_if_reader_decides(ctx, &params, "doenet-w0129", |ctx| {
+                let trials = as_written(ctx, "numTrials", "1");
+                let probability = as_written(ctx, "probability", "0.5");
+                (
+                    format!(
+                        "Invalid numTrials ({trials}) or probability ({probability}) for a binomial random variable. numTrials must be a non-negative whole number below about nine quadrillion, past which whole numbers can no longer be counted exactly, and probability must be between 0 and 1."
+                    ),
+                    vec![("numTrials", trials), ("probability", probability)],
+                )
+            });
             Planned {
                 dist: Dist::Binomial,
                 params,
@@ -275,6 +336,15 @@ pub(crate) fn plan(
                     );
                 }
             }
+            info_if_reader_decides(ctx, &params, "doenet-w0131", |ctx| {
+                let mean = as_written(ctx, "mean", "1");
+                (
+                    format!(
+                        "Invalid mean ({mean}) for a poisson random variable. The mean must be a finite, non-negative number."
+                    ),
+                    vec![("mean", mean)],
+                )
+            });
             Planned {
                 dist: Dist::Poisson,
                 params,
@@ -419,6 +489,21 @@ fn mixture(ctx: &mut PlanCtx<'_, '_>, p: MoreParams) -> Result<Planned> {
         };
         warn(ctx, Some(at));
     }
+    info_if_reader_decides(ctx, &params, "doenet-w0166", |ctx| {
+        let means = as_written(ctx, "means", "not set");
+        let sds = as_written(ctx, spread, "1");
+        let weights = as_written(ctx, "weights", "1");
+        (
+            format!(
+                "Invalid means ({means}), standardDeviations ({sds}), or weights ({weights}) for a normal mixture random variable. means must list at least one component and give a finite number for each. standardDeviations (or the variances they are derived from) and weights must each give either one finite, non-negative value per component or a single value standing for all of them, and the weights must add up to a total that is positive and finite. No numbers can be sampled."
+            ),
+            vec![
+                ("means", means),
+                ("standardDeviations", sds),
+                ("weights", weights),
+            ],
+        )
+    });
     Ok(Planned {
         dist: Dist::NormalMixture { k: k as u8 },
         params,

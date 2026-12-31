@@ -199,7 +199,7 @@ fn grows(lengths: &[usize], collection: &str, body: &str, most: usize, open: fn(
         }
         let tick = page.type_into("n", &n.to_string());
         let at = format!("{body}, at {n}");
-        assert!(tick.rebuild_failure.is_none(), "{at}: {tick:?}");
+        assert!(tick.rebuild_error.is_none(), "{at}: {tick:?}");
         let mut afresh = open(&source(n, collection, body));
         assert_eq!(shown(&page.doc), shown(&afresh), "{at}");
         assert_eq!(draw, common::v(&page.doc, "draw", "value"), "{at}");
@@ -276,11 +276,11 @@ fn a_list_past_what_can_be_read_is_refused_and_nothing_changes() {
     page.type_into("n", "50");
     let (before, state) = (shown(&page.doc), page.doc.save_state());
     let tick = page.type_into("n", "400");
-    assert_eq!(tick.rebuild_failure.unwrap().code, "cells-too-large");
+    assert_eq!(tick.refused_rebuild().unwrap().code, "cells-too-large");
     assert_eq!(shown(&page.doc), before);
     assert_eq!(page.doc.save_state(), state);
     // And goes on from there.
-    assert!(page.type_into("n", "120").rebuild_failure.is_none());
+    assert!(page.type_into("n", "120").rebuild_error.is_none());
     assert!(shown(&page.doc).ends_with("119, 120"));
 }
 
@@ -304,8 +304,8 @@ fn what_waits_and_what_was_saved_go_through_a_new_compile() {
         // The fourth iteration is gone, and what is in it waits.
         let (before, made) = (page.doc.save_state(), saved(&page.doc));
         assert!(before.contains("fourth"), "{before}");
-        assert!(page.type_into("n", "3").rebuild_failure.is_none());
-        assert!(page.type_into("n", "50").rebuild_failure.is_none());
+        assert!(page.type_into("n", "3").rebuild_error.is_none());
+        assert!(page.type_into("n", "50").rebuild_error.is_none());
         assert_eq!(saved(&page.doc), made);
         assert_eq!(common::text(&page.doc, "s[4].own"), "fourth");
         // Compiled again while they wait.
@@ -316,8 +316,8 @@ fn what_waits_and_what_was_saved_go_through_a_new_compile() {
         waits.type_into("s[4].m", "x^4");
         waits.type_into("n", "2");
         let was = saved(&waits.doc);
-        assert!(waits.type_into("j", "50").rebuild_failure.is_none());
-        assert!(waits.type_into("j", "1").rebuild_failure.is_none());
+        assert!(waits.type_into("j", "50").rebuild_error.is_none());
+        assert!(waits.type_into("j", "1").rebuild_error.is_none());
         let now: Vec<Value> = (saved(&waits.doc).into_iter())
             .filter(|e| e[1] != "j")
             .collect();

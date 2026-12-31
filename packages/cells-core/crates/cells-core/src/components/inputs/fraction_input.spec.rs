@@ -10,10 +10,11 @@ spec! {
 
     // The least width of each box, a whole number of pixels from 0
     // (#2996).
-    case "minComponentWidth is a whole number of pixels, 0 by default" {
+    case "minComponentWidth is a size, 20px by default, and a negative one an error read as not written" {
         doenet r#"<fractionInput name="f"/><fractionInput name="g" minComponentWidth="40.4"/>
                   <fractionInput name="h" minComponentWidth="-3"/>"#;
-        expect { "f.minComponentWidth" = 0, "g.minComponentWidth" = 40, "h.minComponentWidth" = 0 }
+        diagnostics ["cells-bad-size"]
+        expect { "f.minComponentWidth" = "20px", "g.minComponentWidth" = "40.4px", "h.minComponentWidth" = "20px" }
     }
 
     case "the prefills make the fraction" {
@@ -87,9 +88,9 @@ spec! {
     case "bound to a number, it shows it over 1" {
         doenet r#"<math name="five">5</math><fractionInput name="f5" bindValueTo="$five"/>"#;
         expect { "f5.expr" = "5/1" }
+        // A box's change makes it a fraction, `5/2` (#5246).
         request { "f5[2].expr" = "2" }
-        dropped(1)
-        expect { "five.value" = 5 }
+        expect { "f5.expr" = "5/2", "f5.denominator" = "2" }
     }
 
     // An element child binds it as a reference to the element would

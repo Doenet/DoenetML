@@ -125,6 +125,13 @@ pub(in crate::compile) struct Arenas {
     /// A graphical object's `styleNumber` given by a reference, as the
     /// style walk found it: its node, its template and the reference.
     pub(in crate::compile) style_refs: Vec<(NodeId, TemplateId, RefId)>,
+    /// A `styleNumber` written on an element as a reference, as the style
+    /// walk found it: its node, its template, the reference, whether a 0
+    /// in it is read as not written (what draws in a style's colors), and
+    /// the style it then gives way to, where that is fixed (DIAGNOSTICS-2.9,
+    /// #2983).
+    pub(in crate::compile) style_reads:
+        Vec<(NodeId, TemplateId, RefId, bool, Option<StyleFallback>)>,
     /// The maths whose text holds a blank (`()`, `8/`), which are no
     /// number.
     pub(in crate::compile) blank_maths: HashSet<(TemplateId, ElemId)>,
@@ -157,11 +164,21 @@ pub(in crate::compile) struct Arenas {
     /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).
     /// Elsewhere it is refused.
     pub(in crate::compile) whole_grid: bool,
+    /// Whether a spreadsheet's whole grid, row, column or range read as
+    /// points (`$s.pointsInCells`) may be named, ending the reference at
+    /// its grid: only where a list extends it, an entry each place, a
+    /// blank where a place holds no point (#5253).
+    pub(in crate::compile) whole_points: bool,
     /// Whether a bare `$s` of a select names the whole select, not the one
     /// option it picks: only where the select is shown again, an extend
     /// of it or a bare reference as content (ADR 0140). Elsewhere a select
     /// of several needs an index.
     pub(in crate::compile) whole_select: bool,
+    /// Whether the list whose children are read takes references side by
+    /// side as one entry, their product (`$a$b`, #4885): a list of numbers
+    /// or maths. In a list of other values, and in an operator, each is
+    /// its own.
+    pub(in crate::compile) refs_join: bool,
     /// Whether a reference read whole through a conditional's interface
     /// to a container is copied case by case: an extend or copy of it, or
     /// a bare reference as content, which outlining expands (#3840).
@@ -477,6 +494,20 @@ impl<'a> SourceReader<'a> {
         r: ElemId,
     ) -> Option<&'a [RefId]> {
         self.settled.entry_responses.get(&(t, r)).map(Vec::as_slice)
+    }
+
+    /// The references to a spreadsheet's places read as points that list
+    /// `e` of template `t` holds, an entry each, where it extends them
+    /// (`Settled::grid_point_lists`, #5253).
+    pub(in crate::compile) fn grid_point_list(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<&'a [RefId]> {
+        self.settled
+            .grid_point_lists
+            .get(&(t, e))
+            .map(Vec::as_slice)
     }
 
     /// Whether reference `m`, which an award's `referencesAreResponses`
@@ -883,6 +914,28 @@ impl Arenas {
         }
     }
 
+    /// An info about the element at `node`, whatever its code: one the
+    /// current core reports as a warning where the DoenetML decides it,
+    /// and an info at load where a reader may (DIAGNOSTICS-2.9), with the
+    /// values that fill the coded message's blanks.
+    pub(in crate::compile) fn info_with(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+        args: crate::diagnostics::Values,
+    ) {
+        let mut d = Diagnostic::info(code, at_written(node), message.into());
+        d.args = crate::diagnostics::texts(args);
+        if !self
+            .warnings
+            .iter()
+            .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
+        {
+            self.warnings.push(d);
+        }
+    }
+
     /// [`Self::warn`], with the values that fill the coded message's
     /// blanks.
     pub(in crate::compile) fn warn_with(
@@ -978,6 +1031,26 @@ impl Arenas {
         }
     }
 
+    /// [`Self::error_at`], about attribute `attr` of the element at `node`:
+    /// a viewer marks the attribute, not the element.
+    pub(in crate::compile) fn error_at_attribute(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        error: &Error,
+    ) {
+        let mut d = Diagnostic::error(at_written(node), error);
+        d.attribute = Some(attr.to_string());
+        if !self.warnings.iter().any(|w| {
+            w.node == d.node
+                && w.code == d.code
+                && w.message == d.message
+                && w.attribute == d.attribute
+        }) {
+            self.warnings.push(d);
+        }
+    }
+
     /// An error about `node` that boxes nothing: what it names is built
     /// all the same, holding the blank where the cause is (DIAGNOSTICS-2.5), and
     /// its box is shown where the document places it (DIAGNOSTICS-1.2). Reported
@@ -1026,4 +1099,12 @@ mod tests {
         ar.ref_mut(q).hops = 3;
         assert!(!ar.walked_before.contains_key(&q));
     }
+}
+
+/// The style a 0 in a `styleNumber` gives way to (`style_reads`): a
+/// number as written, or a referent's, read once it is planned.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::compile) enum StyleFallback {
+    Value(f64),
+    Of(RefId),
 }

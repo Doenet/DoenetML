@@ -723,6 +723,31 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
         }
     }
 
+    /// How deep expression `id` is, each symbol of `of` standing for an
+    /// expression as deep as the number at its place in `put`.
+    pub(crate) fn depth_with(&self, id: ExprId, of: &[String], put: &[usize]) -> usize {
+        let deepest = |ids: &mut dyn Iterator<Item = ExprId>| {
+            ids.map(|a| self.depth_with(a, of, put)).max().unwrap_or(0)
+        };
+        match self.get(id) {
+            Expr::Sym(s) => match of.iter().position(|v| v == s) {
+                Some(j) => put[j],
+                None => 1,
+            },
+            Expr::Num(_) | Expr::Cell(_) => 1,
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => 1 + deepest(&mut [*a, *b].into_iter()),
+            Expr::Neg(a) => 1 + self.depth_with(*a, of, put),
+            Expr::Call(_, args)
+            | Expr::Operator(args)
+            | Expr::Shape(args)
+            | Expr::Written(args) => 1 + deepest(&mut args.iter().copied()),
+        }
+    }
+
     /// Whether expression `id` is linear in the symbols `of`, its
     /// coefficients numbers, so that it put in for them is linear too.
     pub(crate) fn is_linear(&self, id: ExprId, of: &[String]) -> bool {

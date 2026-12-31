@@ -33,6 +33,60 @@ impl Document {
         self.request_with_groups(requests, &[])
     }
 
+    /// Holds every `<sort>`'s order where it is (`on`), as a reader's drag
+    /// opens, or lets it follow its operands again, as the drag ends
+    /// (#4314, ADR 0120's drag identity): one drag of a sorted point past
+    /// its neighbor keeps moving the point it started on. One tick, no
+    /// reader's: what it changes is reported as a request's is.
+    pub fn pin_sorts(&mut self, on: bool) -> TickOutcome {
+        let want = if on { 1.0 } else { 0.0 };
+        let mut requests = Vec::new();
+        for c in 0..self.n_components() {
+            let comp = CompIdx::new(c as u32);
+            let ty = self.component_type(comp);
+            // An element that holds its order through a drag has a pin,
+            // which a shuffle's, a constant, never moves.
+            let Some(pi) = ty.prop_index("dragPin") else {
+                continue;
+            };
+            let cells = self.comp_cells(comp);
+            let Some(&pin) = cells.get(pi) else {
+                continue;
+            };
+            if self.is_const(pin) || self.cells.get(pin.index()) == Some(&want) {
+                continue;
+            }
+            if on {
+                // Held at the order shown now. The element's own shape: a
+                // sort of points has entries of its own (ADR 0053).
+                let shape = self.components.shape(comp);
+                let names = shape.sequences();
+                let slots = |name: &str| {
+                    let i = names.iter().position(|s| *s == name);
+                    (i.map_or(0..0, |i| shape.sequence_slots(cells.len(), i)))
+                        .filter_map(|pi| cells.get(pi).copied())
+                        .collect::<Vec<_>>()
+                };
+                for (held, shown) in slots("pinnedOrder")
+                    .into_iter()
+                    .zip(slots("componentOrder"))
+                {
+                    if let Some(&value) = self.cells.get(shown.index()) {
+                        requests.push(Request { cell: held, value });
+                    }
+                }
+            }
+            requests.push(Request {
+                cell: pin,
+                value: want,
+            });
+        }
+        if requests.is_empty() {
+            return TickOutcome::default();
+        }
+        self.tick(&requests, &[], false)
+    }
+
     /// Requests a reader made of component `comp`, an input: refused, all
     /// in `dropped`, while `comp` is disabled (INHERITANCE-1.4, ADR 0122)
     /// and they ask for more than a move of it in a graph,
@@ -160,14 +214,31 @@ impl Document {
         groups: &[Vec<PointRequest>],
         checked: bool,
     ) -> TickOutcome {
-        let mut out = self.tick_once(requests, groups, checked);
+        let (mut out, regrids) = self.tick_once(requests, groups, checked);
+        // A matrix input asked for a matrix of another size took the size:
+        // with its boxes made, it takes the matrix (#5249).
+        if out.rebuilt && !regrids.is_empty() {
+            let again: Vec<Request> = (regrids.iter())
+                .filter(|&&(comp, ty, ..)| {
+                    comp.index() < self.n_components() && self.component_type(comp) == ty
+                })
+                .filter_map(|&(comp, _, prop, value)| {
+                    let cell = *self.comp_cells(comp).get(prop)?;
+                    Some(Request { cell, value })
+                })
+                .collect();
+            let (more, _) = self.tick_once(&again, &[], false);
+            out.rebuild_passes += more.rebuild_passes;
+            out.dropped.extend(more.dropped);
+            out.refusals.extend(more.refusals);
+        }
         // A submission's credit is recorded once its tick has settled what
         // the submitted responses earn (#3009): a tick of its own.
         let mut stores = self.credit_stores(&out.changed, out.rebuilt);
         // What is entered now is known once it has settled, too.
         stores.extend(self.entered_clears());
         if !stores.is_empty() {
-            let more = self.tick_once(&stores, &[], false);
+            let (more, _) = self.tick_once(&stores, &[], false);
             if more.rebuilt {
                 out.rebuilt = true;
                 out.changed.clear();
@@ -185,12 +256,15 @@ impl Document {
 
     /// One tick: the requests inverted and applied, and what they change
     /// recomputed.
+    /// With the matrix inputs whose grid it resized for a matrix of
+    /// another size, as (component, its type, its grid's prop, the matrix):
+    /// asked again after the rebuild (#5249).
     fn tick_once(
         &mut self,
         requests: &[Request],
         groups: &[Vec<PointRequest>],
         checked: bool,
-    ) -> TickOutcome {
+    ) -> (TickOutcome, Vec<Regrid>) {
         let mut tick = TickOutcome::default();
         // What reads more of a collection than it takes before the writes.
         let past = self.past_cap();
@@ -265,7 +339,30 @@ impl Document {
             });
             inv = self.inverted(&accepted, &finite_groups);
         }
+        // A matrix input without size controls takes no matrix of another
+        // size (matrixInput.bound-fixed-size, #5249): a request that would
+        // resize one is refused whole.
+        let resizes_fixed = |doc: &Self, inv: &crate::tick::invert::Inversion| {
+            (inv.regrids.iter()).any(|&(cell, value)| {
+                doc.regrid(cell, value)
+                    .is_some_and(|(comp, ..)| !doc.shows_size_controls(comp))
+            })
+        };
+        if resizes_fixed(self, &inv) {
+            accepted.retain(|&r| {
+                let alone = self.inverted(&[r], &[]);
+                let refused = resizes_fixed(self, &alone);
+                if refused {
+                    tick.dropped.push(r);
+                }
+                !refused
+            });
+            inv = self.inverted(&accepted, &finite_groups);
+        }
         tick.dropped.extend(inv.dropped);
+        let regrids: Vec<Regrid> = (inv.regrids.iter())
+            .filter_map(|&(cell, value)| self.regrid(cell, value))
+            .collect();
         let exact = inv.exact;
         // The cells of maths, a point's own coordinates among them, which
         // are maths too: `1/2` entered in one stays 1/2.
@@ -459,11 +556,34 @@ impl Document {
                 tick.changed.clear();
             }
         }
-        tick
+        (tick, regrids)
     }
 }
 
+/// A matrix input to ask for a matrix again after the rebuild its size
+/// made: (component, its type, its grid's prop, the matrix; #5249).
+type Regrid = (CompIdx, crate::components::ComponentType, usize, f64);
+
 impl Document {
+    /// The matrix input whose grid is `cell`, asked for `value`, a matrix
+    /// of another size (#5249).
+    fn regrid(&self, cell: CellIdx, value: f64) -> Option<Regrid> {
+        (0..self.n_components() as u32)
+            .map(CompIdx::new)
+            .find_map(|comp| {
+                let ty = self.component_type(comp);
+                let prop = ty.prop_index("expr")?;
+                (self.comp_cells(comp).get(prop) == Some(&cell)).then_some((comp, ty, prop, value))
+            })
+    }
+
+    /// Whether matrix input `comp` shows its size controls: unless
+    /// `showSizeControls` is written false.
+    fn shows_size_controls(&self, comp: CompIdx) -> bool {
+        (self.attr_through(comp, "showSizeControls"))
+            .is_none_or(|text| !text.trim().eq_ignore_ascii_case("false"))
+    }
+
     /// Settle what `writes` carries that was typed (`program::Typed`): a
     /// pending text written to an essential cell becomes that cell's text,
     /// replacing the one before; a typed text written to any essential

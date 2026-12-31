@@ -14,6 +14,7 @@ import {
 } from "./jsxgraph/axes";
 import { addNavigationButtons } from "./jsxgraph/navigation";
 import { forwardKeys } from "./jsxgraph/keys";
+import { endBoardDrag, startBoardDrag } from "./jsxgraph/drag";
 import * as JSG from "jsxgraph";
 import { JSXGraph } from "jsxgraph";
 import { BasicComponent } from "../types";
@@ -258,9 +259,14 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
         setOverBoard(over);
         setBoard(board);
         const stopForwardingKeys = forwardKeys(board);
+        // A pointer's drag on the board, which its moves name (#3346).
+        board.on("down", startBoardDrag);
+        board.on("up", endBoardDrag);
 
         return () => {
             stopForwardingKeys();
+            board.off("down", startBoardDrag);
+            board.off("up", endBoardDrag);
             over.remove();
             board.off("boundingbox");
         };

@@ -75,6 +75,12 @@ impl<'a> Rows<'a> {
             .copied()
     }
 
+    /// The reference a copy of a pick of one, `e` of template `t`, reads
+    /// as its content, as outlining settled it: seeded (#4876).
+    pub(super) fn held_pick(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.whole.settled().held_picks.get(&(t, e)).copied()
+    }
+
     /// What list `e` of template `t`, reading what its `extend` or `copy`
     /// names as its content, reads, as outlining settled it.
     pub(super) fn content_extend(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
@@ -137,6 +143,24 @@ impl<'a> Rows<'a> {
     /// ([`Reader::module_attr_scope`]): from the module's parent.
     pub(super) fn module_attr_scope(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> ElemId {
         self.whole.module_attr_scope(ar, t, e)
+    }
+
+    /// The component of module `module`'s `<moduleAttributes>` that
+    /// declares attribute `name` ([`Reader::module_declared`]).
+    pub(super) fn module_declared(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        module: ElemId,
+        name: &str,
+    ) -> Option<ElemId> {
+        self.whole.module_declared(ar, t, module, name)
+    }
+
+    /// Whether `e` is an `extend` ([`Reader::is_extend_elem`]): an extend
+    /// of a module is given no attribute.
+    pub(super) fn is_extend_elem(&self, t: TemplateId, e: ElemId) -> bool {
+        self.whole.is_extend_elem(t, e)
     }
 
     /// Whether element `e` is a module's attribute, or a clone of one
@@ -365,6 +389,19 @@ impl Planning<'_> {
             && self.ar.refs[p.index()].node != NodeId::NONE
         {
             self.boxes.record(self.ar.refs[p.index()].node, &error);
+        } else if row.node == NodeId::NONE && row.cloned {
+            // One a copy made inside what it copies (a select in a module
+            // copy, planned from its own record): at the nearest element
+            // around it written in the source, not dropped (#4944).
+            let mut at = row.name_scope;
+            while at != ROOT_SCOPE {
+                let node = self.rd.own_row(t, at).node;
+                if node != NodeId::NONE {
+                    self.boxes.record(node, &error);
+                    break;
+                }
+                at = self.rd.own_row(t, at).name_scope;
+            }
         }
         self.boxes.box_in_place(
             &self.rd.whole.settled().templates,

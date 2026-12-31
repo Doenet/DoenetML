@@ -17,7 +17,7 @@
 
 use crate::components::{ComponentDef, ComponentType};
 use crate::dast::{Dast, NodeId, NodeKind};
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::Sink;
 
 /// The definition of `<table>`.
 mod table {
@@ -597,16 +597,12 @@ pub(crate) const AXIS_LABEL: ComponentDef = axis_label::DEFINITION;
 /// (`100px`, or a number with none): the current core reads them as
 /// relative, with a warning each for the widths and for the margins, as
 /// the renderer here reads them (ADR 0089).
-pub(crate) fn absolute_sizes(
-    d: &Dast,
-    el: NodeId,
-    component_type: ComponentType,
-) -> Vec<Diagnostic> {
+pub(crate) fn absolute_sizes(d: &Dast, el: NodeId, component_type: ComponentType, out: &mut Sink) {
     if !matches!(
         component_type,
         ComponentType::SideBySide | ComponentType::SbsGroup
     ) {
-        return Vec::new();
+        return;
     }
     // The sizes an attribute writes, each whether it is absolute; none
     // when it holds a reference, which the unread check refuses.
@@ -627,28 +623,22 @@ pub(crate) fn absolute_sizes(
         })
     };
     let tag = component_type.tag();
-    let mut out = Vec::new();
     if absolute(&["widths", "width"], usize::MAX) {
-        out.push(Diagnostic {
-            args: crate::diagnostics::texts(vec![("component", tag.to_string())]),
-            ..Diagnostic::warning(
-                "doenet-w0018",
-                Some(el),
-                format!("`<{tag}>` is not implemented for absolute measurements. Setting widths to relative."),
-            )
-        });
+        out.warning(
+            "doenet-w0018",
+            Some(el),
+            format!("`<{tag}>` is not implemented for absolute measurements. Setting widths to relative."),
+        )
+        .args(vec![("component", tag.to_string())]);
     }
     if absolute(&["margins"], 2) {
-        out.push(Diagnostic {
-            args: crate::diagnostics::texts(vec![("component", tag.to_string())]),
-            ..Diagnostic::warning(
-                "doenet-w0019",
-                Some(el),
-                format!("`<{tag}>` is not implemented for absolute measurements. Setting margins to relative."),
-            )
-        });
+        out.warning(
+            "doenet-w0019",
+            Some(el),
+            format!("`<{tag}>` is not implemented for absolute measurements. Setting margins to relative."),
+        )
+        .args(vec![("component", tag.to_string())]);
     }
-    out
 }
 
 /// Whether a size as written (`40%`, `2em`, `100px`, `100`) is absolute:

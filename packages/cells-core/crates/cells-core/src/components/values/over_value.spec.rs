@@ -81,6 +81,7 @@ spec! {
                   <list name="ov">$src</list>
                   <math name="second">$src[2]</math>
                   <updateValue name="uo" target="$ov" newValue="c d"/>"#;
+        diagnostics["doenet-i0054"]
         expect { "ov.numItems" = 3, "ov.expr" = "1, x, 3", "second.expr" = "x" }
         act("uo", "trigger")
         expect { "ov.numItems" = 2, "ov.expr" = "c, d" }

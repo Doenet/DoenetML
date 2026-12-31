@@ -57,7 +57,7 @@ spec! {
                   <p name="c">$s.cellC1</p><text name="b">$s.cellB2</text><text name="d">$s.cellD1</text>"#;
         expect { "b.value" = "" }
         // B2 too: past the cells while `$n` is below 2.
-        diagnostics ["doenet-i0054", "doenet-i0054", "doenet-i0054"]
+        diagnostics ["cells-setting-default", "doenet-i0054", "doenet-i0054", "doenet-i0054"]
     }
 
     // A spreadsheet is indexed through its cells: an index on it names
@@ -118,6 +118,7 @@ spec! {
                     <row><cell>h</cell></row>
                     <repeat for="$q" valueName="v"><row><cell>$v</cell></row></repeat>
                   </spreadsheet>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "s.numRows" = 3, "s.numColumns" = 2 }
         request { "n.value" = 5 }
         expect { "s.numRows" = 6 }

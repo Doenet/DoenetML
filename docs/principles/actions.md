@@ -415,11 +415,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/>"'
 ```
 
 ```yaml case
@@ -456,11 +451,6 @@ expectedFailures:
         reason: "what is chained to the action doesn't run when its target isn't shown: m stays 1; an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 3 (click): m shows'
-            - 'no info at "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n+1\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n+1\"/>"'
 ```
 
@@ -515,14 +505,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
-    cells:
-        ref: "#4017, #4120"
-        reason: "$n, named in the one case, is an unknown reference (an error box at it), and the updateValue stays a button"
-        fails:
-            - 'after the load: no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
-            - "after the load: shows"
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -1228,11 +1210,9 @@ expectedFailures:
             - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$cc\" newValue=\"2\"/>"'
             - 'no info at "<animateFromSequence target=\"$cc\" from=\"1\" to=\"3\"/>"'
     cells:
-        ref: "#5179, #5291"
-        reason: "no info at load, and the click changes the math in the case not shown"
+        ref: "#5291"
+        reason: "the click changes the math in the case not shown"
         fails:
-            - 'no info at "<updateValue name=\"uv\" target=\"$cc\" newValue=\"2\"/>"'
-            - 'no info at "<animateFromSequence target=\"$cc\" from=\"1\" to=\"3\"/>"'
             - 'after step 2 (setBoolean): p shows'
 ```
 
@@ -1264,11 +1244,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$k\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$k\""'
 ```
@@ -1393,11 +1368,6 @@ expectedFailures:
             - 'after step 3 (click): shows'
             - 'no error at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
             - 'no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
 ```
 
 ```yaml case
@@ -1930,11 +1900,6 @@ expectedFailures:
             - 'after step 1 (click): shows'
             - 'after step 2 (typeText): shows'
             - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -2270,17 +2235,12 @@ expectedFailures:
         ref: "#5830"
         reason: "through a conditional, a value with a comma isn't taken"
         fails:
-            - "after step 2 (click): p shows"
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
-            - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
-            - "after step 4 (click): p shows"
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
-            - "after step 5 (click): p shows"
-            - 'after step 5 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
-            - "after step 6 (click): p shows"
-            - 'after step 6 (click): unexpected info doenet-w0223 at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"4, 5\"/>"'
-            - "after step 7 (reload): p shows"
+            - 'after step 2 (click): p shows'
+            - 'after step 3 (click): p shows'
+            - 'after step 4 (click): p shows'
+            - 'after step 5 (click): p shows'
+            - 'after step 6 (click): p shows'
+            - 'after step 7 (reload): p shows'
 ```
 
 ```yaml case
@@ -2523,11 +2483,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
 ```
 
 ```yaml case
@@ -2765,11 +2720,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
 ```
@@ -3551,13 +3501,6 @@ expect:
     showsOf: [{ name: p, shows: "1, 2, 3" }]
 steps:
     - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "1, ＿, 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#3988"
-        reason: "the entry becomes `NaN`, with a warning at load"
-        fails:
-            - 'unexpected warning cells-bad-math at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
-            - "after step 1 (click): p shows"
 ```
 
 ```yaml case
@@ -3581,9 +3524,8 @@ expectedFailures:
         ref: "#5669"
         reason: "a warning, not an error"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'after the load: no error at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
-            - 'after the load: unexpected warning cells-bad-math at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
 ```
 
 ```yaml case
@@ -3646,7 +3588,6 @@ expectedFailures:
         reason: "the info comes with a click that is refused, not at load"
         fails:
             - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
-            - 'unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
 ```
 
 ```yaml case
@@ -3917,11 +3858,6 @@ expectedFailures:
         fails:
             - 'no info at "actionName=\"resample\""'
             - 'unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$t\" actionName=\"resample\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "actionName=\"resample\""'
 ```
 
 ```yaml case
@@ -4249,11 +4185,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<updateValue name=\"uv4\" target=\"$cc\" newValue=\"5\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<updateValue name=\"uv4\" target=\"$cc\" newValue=\"5\"/>"'
 ```
 
 ```yaml case
@@ -4432,10 +4363,6 @@ expectedFailures:
         fails:
             - 'no warning at "$l[1][$n]"'
             - 'no info at "$k[1][5]"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"d\" target=\"$k[1][5]\" newValue=\"7\"/>"'
 ```
 
 ```yaml case
@@ -4514,13 +4441,6 @@ expectedFailures:
             - 'after step 4 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
             - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"v\" target=\"$P.foo[$n][3]\" newValue=\"x\"/>"'
             - 'after step 4 (click): unexpected warning doenet-w0044 at "<updateValue name=\"v\" target=\"$P.foo[$n][3]\" newValue=\"x\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "an info at the extend once it is clicked"
-        fails:
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
 ```
 
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before

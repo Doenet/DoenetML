@@ -97,6 +97,20 @@ impl<'c> Builder<'c> {
                 }
                 self.const_slot(targets.len() as f64)
             }
+            Arg::Ref(p, Sel::Joined) => {
+                let targets = self.resolve_ref(p, scope, None)?;
+                if targets.is_empty() || targets.len() > usize::from(u8::MAX) {
+                    return Err(Error::Unsupported(
+                        crate::compile::ir::JOINED_UNCOUNTED.into(),
+                    ));
+                }
+                let join = OpSpec::Sym(SymKind::Join {
+                    n: crate::limits::byte(targets.len()),
+                    kinds: 0,
+                    booleans: false,
+                });
+                self.op_slot(join, &targets, scope)
+            }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let items = self.resolve_items(p, scope)?;
                 match items.get(i as usize) {
@@ -266,6 +280,33 @@ impl<'c> Builder<'c> {
                     Resolved::Iter(..) => return Err(Error::NotIndexable(display(self))),
                     Resolved::Chosen { .. } => unreachable!("walked above"),
                 };
+                // A written index of an iteration or of a list's points
+                // reads its one entry: collecting all of each of a
+                // repeat's iterations made a rebuild quadratic (#3576).
+                if !ip.is_dynamic() {
+                    let k = self.index_value(ip, w.scope);
+                    match step {
+                        Step::Iter(_) => {
+                            let ri = self.comp_repeat[c.index()];
+                            assert!(!ri.is_none(), "planning made an iteration step of a repeat");
+                            let scopes = &self.repeats[ri.index()].iter_scopes;
+                            return Ok(in_range(scopes.len(), k)
+                                .map_or(Resolved::Missing, |j| Resolved::Iter(c, scopes[j])));
+                        }
+                        Step::Item(Collection::ListPoints, _) => {
+                            let (s, n) = (
+                                self.components.child_start[c.index()] as usize,
+                                self.components.child_count[c.index()] as usize,
+                            );
+                            return Ok(in_range(n, k).map_or(Resolved::Missing, |j| {
+                                self.components.child_list[s + j]
+                                    .as_comp()
+                                    .map_or(Resolved::Missing, Resolved::Comp)
+                            }));
+                        }
+                        _ => {}
+                    }
+                }
                 // The entries the index reads.
                 let entries: Vec<Resolved> = match step {
                     Step::Iter(_) => {
@@ -454,6 +495,12 @@ impl<'c> Builder<'c> {
         // its component (ACTIONS-1.6, LISTS-2.4).
         let mut comp = comp;
         while prop.is_none() && self.components.component_type[comp.index()].stands_for_its_one() {
+            // A conditional is the case it shows, whichever that is
+            // (CHOICES-1.8, #3822), as the template graph has it.
+            if let Some(w) = self.case_stand_in(comp) {
+                comp = w;
+                continue;
+            }
             match self.shown_child_comps(comp)[..] {
                 [one] => comp = one,
                 _ => break,
@@ -517,7 +564,9 @@ impl<'c> Builder<'c> {
                 // A collection whose items each hold a math or a number.
                 Some(sel)
                     if component_type.default_prop().is_some()
-                        || self.shown_child_comps(comp).iter().all(|&k| {
+                        || self.shown_child_comps(comp).into_iter().all(|k| {
+                            // A conditional, as the case it shows.
+                            let k = self.case_stand_in(k).unwrap_or(k);
                             let k = match self.components.referent[k.index()] {
                                 r if r != CompIdx::NONE => r,
                                 _ => k,
@@ -843,6 +892,13 @@ impl<'c> Builder<'c> {
             }
             _ => return Ok(vec![missing]),
         };
+        // Whether a math or a number is a number (#4176).
+        if then.is_number {
+            let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
+            let s = self.op_slot(spec, &[expr, node, nan], scope);
+            self.derived.insert(s, crate::program::ValueType::Number);
+            return Ok(vec![s]);
+        }
         // A math's number, as a math (#3646).
         if then.number {
             let s = self.op_slot(OpSpec::Sym(SymKind::MathNumber), &[expr, node], scope);

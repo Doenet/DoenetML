@@ -64,9 +64,42 @@ component! {
     planner: Plan(plan),
 }
 
+/// A `match` or a `replacement` read from what a reader enters, which may
+/// be blank: an info at it, at load, of what is made then (DIAGNOSTICS-2.9,
+/// #5180). `text`: a text substitute.
+fn info_inputs(ctx: &mut PlanCtx<'_, '_>, text: bool) {
+    use crate::diagnostics::Meanwhile::Substitute;
+    let (matched, replaced) = if text {
+        (
+            (
+                Substitute("betweenLetters"),
+                "`match` is read from what a reader enters. While that is blank, the replacement is put before, between and after the letters.",
+            ),
+            (
+                Substitute("deleted"),
+                "`replacement` is read from what a reader enters. While that is blank, each match is deleted.",
+            ),
+        )
+    } else {
+        (
+            (
+                Substitute("kept"),
+                "`match` is read from what a reader enters. While that is blank, nothing is replaced.",
+            ),
+            (
+                Substitute("blankEach"),
+                "`replacement` is read from what a reader enters. While that is blank, each match is replaced with a blank, `＿`.",
+            ),
+        )
+    };
+    ctx.info_if_reader_decides("match", matched.0, matched.1);
+    ctx.info_if_reader_decides("replacement", replaced.0, replaced.1);
+}
+
 /// Its `expr`: `Substitute` of its children held as math, its match and
 /// its replacement, each a math cell (absent when not written).
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    info_inputs(ctx, false);
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ctx.component_type());
@@ -167,6 +200,7 @@ pub(crate) mod text {
     /// and its replacement's (absent when not written), and how it finds a
     /// match, each setting a value or what a reference names.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        super::info_inputs(ctx, true);
         let attrs = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ctx.component_type());
         let mut operand = |ctx: &mut PlanCtx<'_, '_>, children: Option<&ValueChildren>| {

@@ -18,10 +18,10 @@ component! {
     /// Bound to a value (a `$ref` child, else `bindValueTo`), each box is
     /// that value's numerator or denominator, which typing writes back,
     /// and `expr` the value as a fraction. A value that is a number (a
-    /// numeric `<math>`) shows over 1, and typing into it is dropped: a
-    /// number cell holds no expression (ADR 0005).
+    /// numeric `<math>`) shows over 1, and typing into a box makes it a
+    /// fraction, `6/1` (#5246).
     tags: ["fractionInput"],
-    flags: [copyable, not_extendable, worked],
+    flags: [copyable, worked],
     reads_as: Math,
     response: Math(expr),
     text: Math(expr, value),
@@ -41,9 +41,9 @@ component! {
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
-        // The least width of each box, in pixels
+        // The least width of each box, a size
         // (`super::min_component_width`).
-        minComponentWidth: by_planner { rendered, unnamed },
+        minComponentWidth: by_planner { text, rendered },
         // Attributes read back as the current core shows them (ADR 0124).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         // Its label as text (INHERITANCE-1.9; `plan_label`).
@@ -79,7 +79,7 @@ component! {
         prefillNumerator: Content,
         prefillDenominator: Content,
         bindValueTo: Ref,
-        minComponentWidth: Value,
+        minComponentWidth: Content,
         // A `U` standing apart in what is typed into a box read as a
         // union, as a math input reads it (`Document::parse_math_latex_for`).
         unionFromU: Bool(false),
@@ -128,7 +128,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let bound = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
         _ if attrs.children.element.is_some() => None,
-        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => Some(Source::reference(*p)),
+        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => Some(*p),
         (ChildValue::Blank, None) => None,
         _ => None,
     };
@@ -175,12 +175,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ports = Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::FractionInput);
     let expr = match bound {
-        Some(source) => {
+        // A `<math>` lowered to numbers (`<math>5</math>`): read as math,
+        // which a box's change writes as a fraction, `6/1` (ADR 0139,
+        // fractionInput.bound, #5246); the fraction its boxes'.
+        Some(p) if let Some(math) = ctx.lowered_math(p) => {
+            ctx.plan_inner(num, bound_box(math.clone(), false, false))?;
+            ctx.plan_inner(den, bound_box(math, false, true))?;
+            ctx.inner_quotient((num, at.expr), (den, at.expr))
+        }
+        // A number (`<number>5</number>`): read as math, which a box's
+        // change writes as the number the fraction is, `6` or `2.5`, as
+        // on the JavaScript core; one that is no number is dropped.
+        Some(p) if ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Number) => {
+            ctx.plan_inner(num, bound_box(Source::reference(p), true, false))?;
+            ctx.plan_inner(den, bound_box(Source::reference(p), true, true))?;
+            ctx.inner_quotient((num, at.expr), (den, at.expr))
+        }
+        Some(p) => {
             let id = ctx
-                .operand_expr(&source)
+                .operand_expr(&Source::reference(p))
                 .expect("a reference has an expression");
-            ctx.plan_inner(num, bound_box(id, false))?;
-            ctx.plan_inner(den, bound_box(id, true))?;
+            ctx.plan_inner(
+                num,
+                bound_box(Source::sym_expr(id, Post::None), false, false),
+            )?;
+            ctx.plan_inner(
+                den,
+                bound_box(Source::sym_expr(id, Post::None), false, true),
+            )?;
             Source::sym_expr(id, Post::Fraction)
         }
         None => {
@@ -189,7 +211,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ctx.inner_quotient((num, at.expr), (den, at.expr))
         }
     };
-    let min_width = super::min_component_width(&mut wiring, attrs.minComponentWidth);
+    let min_width = super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
     super::Defaults::of(ctx).plan(&mut wiring, ports.displayDigits, ports.displaySmallAsZero);
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
@@ -206,13 +228,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// A box of a bound fraction input: the numerator (or, with `den`, the
-/// denominator) of the value expression `id` stands for, as the current
-/// core splits it (`SymKind::FractionPart`); typing into it writes the
-/// value with that part replaced.
-fn bound_box(id: ExprId, den: bool) -> ElemWiring {
+/// denominator) of the math `bound` reads, as the current core splits it
+/// (`SymKind::FractionPart`); typing into it writes the value with that
+/// part replaced. With `number`, `bound` is a number, read as math whose
+/// change writes the number it evaluates to.
+fn bound_box(bound: Source, number: bool, den: bool) -> ElemWiring {
     let at = part::Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
-    let bound = wiring.hidden(Source::sym_expr(id, Post::None));
+    let mut bound = wiring.hidden(bound);
+    if number {
+        bound = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: true,
+                symbolic: false,
+            }),
+            vec![bound],
+        ));
+    }
     wiring.set_public(part::Props {
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]).into(),
         expr: Source::computed(OpSpec::Sym(SymKind::FractionPart { den }), vec![bound]).into(),

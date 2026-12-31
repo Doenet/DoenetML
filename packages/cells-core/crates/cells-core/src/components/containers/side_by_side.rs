@@ -39,6 +39,16 @@ component! {
 /// panel, the margins and the gap. Panels it can't count here (a group
 /// or a repeat among its children) leave each absent.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // One read from what a reader enters may be no value it takes, read
+    // as not written, whole: an info at it, at load (DIAGNOSTICS-2.9,
+    // #5180).
+    for name in ["width", "widths", "margins", "vAlign", "vAligns"] {
+        ctx.info_if_reader_decides(
+            name,
+            crate::diagnostics::Meanwhile::Unwritten,
+            &format!("`{name}` is read from what a reader enters. While that is no value it takes, it is read as not written."),
+        );
+    }
     // A value written that can't be read is an error at it, read as not
     // written, whole (`sideBySide.widths`, DIAGNOSTICS-2.8).
     for (name, readable) in [

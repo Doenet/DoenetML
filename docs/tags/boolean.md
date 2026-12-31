@@ -1349,13 +1349,6 @@ expectedFailures:
             - 'after the load: no warning at "$n[$five]"'
             - 'after the load: no warning at "$m[$five]"'
             - 'after the load: no warning at "$t[$five]"'
-    cells:
-        ref: "#5214"
-        reason: "a fixed index past the end has no warning; the comparisons are right"
-        fails:
-            - 'after the load: no warning at "$n[$five]"'
-            - 'after the load: no warning at "$m[$five]"'
-            - 'after the load: no warning at "$t[$five]"'
 ```
 
 ```yaml case
@@ -1404,11 +1397,6 @@ expectedFailures:
         reason: "no warning at an index the DoenetML fixes past the end"
         fails:
             - 'after the load: no warning at "$t[$five]"'
-    cells:
-        ref: "#5214"
-        reason: "no warning at an index the DoenetML fixes past the end"
-        fails:
-            - 'after the load: no warning at "$t[$five]"'
 ```
 
 ```yaml case
@@ -1419,14 +1407,6 @@ doenetML: |
     <p name="q"><boolean>1 = 1 and $l = <list type="text">x y</list></boolean></p>
 expect:
     showsOf: [{ name: p, shows: "true" }, { name: q, shows: "true" }]
-expectedFailures:
-    cells:
-        ref: "#4880"
-        reason: "a list of texts beside another condition is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<boolean>'
 ```
 
 ```yaml case

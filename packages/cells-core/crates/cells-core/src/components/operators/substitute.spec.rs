@@ -22,6 +22,7 @@ spec! {
                   <mathInput name="m" prefill="x"/>
                   <mathInput name="r" prefill="b"/>
                   <substitute name="d" match="$m" replacement="$r">$original</substitute>"#;
+        diagnostics["cells-setting-default", "cells-setting-default"]
         expect { "s.expr" = "2 y", "n.expr" = "y + y", "d.expr" = "y + b^2" }
         request { "original.expr" = "q/x" }
         expect { "d.expr" = "q/b" }
@@ -42,6 +43,7 @@ spec! {
     case "a blank replacement takes the match's place" {
         doenet r#"<mathInput name="mi"/><substitute name="s" match="c" replacement="$mi">a+b=c</substitute>
                   <text name="t">$s</text>"#;
+        diagnostics["cells-setting-default"]
         expect { "t.value" = "a + b = ＿" }
         request { "mi.expr" = "d" }
         expect { "t.value" = "a + b = d" }
@@ -108,6 +110,7 @@ spec! {
         doenet r#"<textInput name="ti" prefill="hello there"/>
                   <textInput name="m" prefill="e"/>
                   <substitute name="s" type="text" match="$m" replacement="a">$ti</substitute>"#;
+        diagnostics["cells-setting-default"]
         expect { "s.value" = "hallo thara" }
         request { "ti.value" = "bee", "m.value" = "b" }
         expect { "s.value" = "aee" }

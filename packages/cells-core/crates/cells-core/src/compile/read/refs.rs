@@ -712,6 +712,42 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// What element `e` of template `t`, a selection, picks where it picks
+    /// one: Some of its entries' kind, read from its source through
+    /// extends; Some(None) where it picks several, or its kind can't be
+    /// read; None while an extend of it isn't resolved, which is judged
+    /// once it is.
+    fn one_pick(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Option<Option<EntryKind>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let node = el.node;
+        let unresolved = el.extend.is_none()
+            && node != NodeId::NONE
+            && ["extend", "copy", "copyWithState"]
+                .iter()
+                .any(|a| self.dast.attr_peek(node, a).is_some());
+        if unresolved {
+            return None;
+        }
+        if !self.makes_one_value(ar, t, e, 0) {
+            return Some(None);
+        }
+        let (mut st, mut se) = (t, e);
+        for _ in 0..8 {
+            let Some(p) = self.outlined(st).elems[se.index()].extend else {
+                break;
+            };
+            let Some(next) = self.static_target(ar, st, p) else {
+                return Some(None);
+            };
+            (st, se) = next;
+        }
+        let source = self.outlined(st).elems[se.index()].node;
+        if source == NodeId::NONE {
+            return Some(None);
+        }
+        Some(self.own_entry_kind(el.component_type, source))
+    }
+
     /// Whether element `e` of template `t` makes one value it picks or
     /// samples (a `<selectFromSequence>` with no `numToSelect`, a
     /// `<sampleRandomNumbers>` with no `numSamples`), which it stands for:
@@ -879,7 +915,9 @@ impl<'a> SourceReader<'a> {
                 }
                 Step::Item(Collection::ListPoints, _) => {
                     ty = Some(match cur {
-                        Some(c) => list_row_type(self.outlined(t).elems[c.index()].component_type),
+                        Some(c) => self.made_row_type(t, c).unwrap_or_else(|| {
+                            list_row_type(self.outlined(t).elems[c.index()].component_type)
+                        }),
                         None => Role::ListPoint.ty(),
                     })
                 }
@@ -1736,7 +1774,7 @@ impl<'a> SourceReader<'a> {
                         .macro_parts(m)
                         .all(|part| self.dast.part_indices(part).next().is_none());
                 if !in_copy && !self.through_record(t, scope, m) {
-                    self.info_index_from_input(ar, t, r, m);
+                    self.info_index_from_input(ar, t, scope, r, m);
                 }
                 self.check_grid_address(ar, t, r, m);
                 if self.check_coord_index(ar, t, r, m)
@@ -2448,6 +2486,7 @@ impl<'a> SourceReader<'a> {
         &self,
         ar: &mut Arenas,
         t: TemplateId,
+        scope: ElemId,
         r: RefId,
         m: NodeId,
     ) {
@@ -2472,15 +2511,32 @@ impl<'a> SourceReader<'a> {
                 matches!(ar.refs[c.index()].steps.last(), Some(Step::Elem(_)))
                     && matches!(
                         self.ref_target(ar, t, c),
-                        Ok((_, Some((rt, x)))) if self.elem(rt, x).component_type.is_input()
+                        Ok((_, Some((rt, x)))) if self.reads_input(rt, x, 0)
                     )
             });
         let written = || self.dast.macro_written(m);
+        // One written as an expression or a tag (`$l[round($s+3)]`,
+        // `$l[<number>$i</number>]`), which the plan holds as a number of
+        // its own: what its source reads.
+        let from_input = from_input
+            .map(|c| ar.ref_display(self.dast, c))
+            .or_else(|| {
+                plan.entries
+                    .iter()
+                    .any(|e| {
+                        e.index
+                            .terms
+                            .iter()
+                            .any(|term| matches!(term, IndexTerm::Cell(..)))
+                    })
+                    .then(|| self.index_input(t, scope, m))
+                    .flatten()
+            });
         let message = match from_input {
             Some(c) => format!(
                 "'${}' names nothing for some values of '${}', which a reader enters: it shows a blank then",
                 written(),
-                ar.ref_display(self.dast, c)
+                c
             ),
             // An index into a repeat or a list whose length is read from
             // an input: past the length a reader enters, it names nothing.
@@ -2488,7 +2544,15 @@ impl<'a> SourceReader<'a> {
                 let rt = self.template_up(t, plan.hops);
                 // The attributes a count follows: a repeat's, or what a
                 // type whose count is structural declares (a sequence's).
-                let length = match (&plan.steps[..], plan.entries.is_empty()) {
+                // Through a name path (`$sec1.r[1]`): from the last
+                // element of the template the reference starts in.
+                let lead = plan
+                    .steps
+                    .iter()
+                    .take_while(|s| matches!(s, Step::Elem(_)))
+                    .count();
+                let steps = &plan.steps[lead.saturating_sub(1)..];
+                let length = match (steps, plan.entries.is_empty()) {
                     // The first of a repeat for the list that a repeat
                     // around the reference is for: there while it is read.
                     ([Step::Elem(x), Step::Iter(ip), ..], _)
@@ -2496,44 +2560,600 @@ impl<'a> SourceReader<'a> {
                     {
                         None
                     }
-                    ([Step::Elem(x), Step::Iter(_), ..], _) => {
-                        self.length_from_input(rt, *x, REPEAT_COUNT_ATTRS)
-                    }
+                    // Into what an iteration holds that is counted by an
+                    // input (`$r[1][2]` of a repeat of `$s`, #3798).
+                    (
+                        [
+                            Step::Elem(x),
+                            Step::Iter(_),
+                            Step::Elem(y),
+                            Step::Iter(_),
+                            ..,
+                        ],
+                        _,
+                    ) if self.length_from_input(rt, *x, REPEAT_COUNT_ATTRS).is_none() => (|| {
+                        let Body::Repeat { template: it } = self.outlined(rt).elems[x.index()].body
+                        else {
+                            return None;
+                        };
+                        let (st, s) = self.copy_source(ar, it, *y)?;
+                        let count = self.count_attrs(self.elem(st, s).component_type)?;
+                        self.length_from_input(st, s, count)
+                    })(
+                    ),
+                    ([Step::Elem(x), Step::Iter(_), ..], _) => self
+                        .repeat_length_from_input(ar, rt, *x)
+                        .or_else(|| self.entries_set_by_input(rt, *x)),
                     ([Step::Elem(x)], false) => self
                         .count_attrs(self.elem(rt, *x).component_type)
-                        .and_then(|count| self.length_from_input(rt, *x, count)),
+                        .and_then(|count| self.length_from_input(rt, *x, count))
+                        .or_else(|| {
+                            // A list holding one (`<list>1 <sequence
+                            // length="$k"/></list>`): past its fixed
+                            // entries (#3798).
+                            let at = plan.entries.first()?.index.constant_value()?;
+                            let (fixed, length) = self.list_counted_by_input(rt, *x)?;
+                            (at > fixed as i64).then_some(length)
+                        }),
+                    // Past what a collect's group always holds (#3798).
+                    ([Step::Elem(x), Step::Item(Collection::Gathered, ip)], true) => (|| {
+                        let at = ip.constant_value()?;
+                        if let Some((fixed, length)) = self.list_counted_by_input(rt, *x) {
+                            return (at > fixed as i64).then_some(length);
+                        }
+                        // A collect from a repeat a reader counts: as few
+                        // as none (#3798).
+                        let el = self.elem(rt, *x);
+                        if el.node == NodeId::NONE
+                            || el.extend.is_some()
+                            || self.dast.str(el.node) != "collect"
+                        {
+                            return None;
+                        }
+                        let (st, r) = self.attr_named(rt, *x, "from")?;
+                        self.length_from_input(st, r, REPEAT_COUNT_ATTRS)
+                    })(
+                    ),
                     _ => None,
                 };
-                let Some(length) = length else {
-                    return;
-                };
-                format!(
-                    "'${}' names nothing while what it indexes is shorter, and its length is read from '${length}', which a reader enters: it shows a blank then",
-                    written()
-                )
+                match (length, &plan.steps[..], plan.entries.is_empty()) {
+                    // One an action reads: what it does then is the
+                    // action's (#5179).
+                    (Some(_), ..) if self.in_action_attr(m) => return,
+                    // One a `copy` reads: the copy holds the value it was
+                    // made with, which no reader makes missing (#3798).
+                    (Some(_), ..) if self.in_copy_attr(m) => return,
+                    (Some(length), ..) => format!(
+                        "'${}' names nothing while what it indexes is shorter, and its length is read from '${length}', which a reader enters: it shows a blank then",
+                        written()
+                    ),
+                    // A conditional with no `<else>`, which may show
+                    // nothing (DIAGNOSTICS-2.9, #5180).
+                    (None, [Step::Elem(_), Step::Iface(cid, path)], true)
+                        if path.is_empty()
+                            && self.choice(*cid).reactive
+                            && self.choice(*cid).conditions.iter().all(Option::is_some)
+                            && self.dast.macro_has_index(m) =>
+                    {
+                        format!(
+                            "'${}' names nothing while no case is shown: it shows a blank then",
+                            written()
+                        )
+                    }
+                    // A list input's: as many as a reader enters.
+                    (None, [Step::Elem(x)], false) if self.is_list_input(rt, *x) => format!(
+                        "'${}' names nothing while a reader has entered fewer: it shows a blank then",
+                        written()
+                    ),
+                    // An entry of what a reader types in a math or a
+                    // matrix input, or of a math that is it: the math
+                    // typed may have none there.
+                    // A coordinate by name of what a reader types in a math
+                    // input, read where a blank is no operand: not through
+                    // a math, nor in a condition (DIAGNOSTICS-2.9).
+                    (None, [Step::Elem(x)], true)
+                        if plan
+                            .prop
+                            .as_ref()
+                            .is_some_and(|p| matches!(&*p.name(), "x" | "y" | "z"))
+                            && match self.elem(rt, *x).component_type.tag() {
+                                "mathInput" => !self.is_list_input(rt, *x),
+                                "point" | "vector" => {
+                                    self.shape_typed(rt, *x, 0) && !self.in_binding(m)
+                                }
+                                _ => false,
+                            }
+                            && !self.inside_when(m) =>
+                    {
+                        format!(
+                            "'${}' names nothing while what a reader enters has nothing there: it shows a blank then",
+                            written()
+                        )
+                    }
+                    // The categories a tally finds, as many as the values
+                    // of a list a reader decides the count of hold.
+                    (None, [Step::Elem(x)], false)
+                        if plan.prop.as_ref().is_some_and(|p| p.name() == "categories")
+                            && self.tally_counted_by_input(rt, *x) =>
+                    {
+                        format!(
+                            "'${}' names nothing while the values tallied hold fewer categories, and how many values there are is what a reader enters: it shows a blank then",
+                            written()
+                        )
+                    }
+                    // An entry of a response a reader enters or submits,
+                    // or of the feedbacks shown for it.
+                    (None, [Step::Elem(x)], false)
+                        if self.dast.macro_has_index(m)
+                            && plan.prop.as_ref().is_some_and(|p| {
+                                matches!(
+                                    &*p.name(),
+                                    "response"
+                                        | "responseTexts"
+                                        | "submitted"
+                                        | "submittedTexts"
+                                        | "_feedbacks[]"
+                                )
+                            })
+                            && matches!(
+                                self.elem(rt, *x).component_type.tag(),
+                                "answer" | "choice" | "choiceInput" | "award"
+                            )
+                            && plan.entries.first().is_none_or(|e| {
+                                e.index.constant_value().is_none_or(|k| {
+                                    self.most_entered(rt, *x)
+                                        .is_none_or(|most| k <= most as i64)
+                                })
+                            }) =>
+                    {
+                        format!(
+                            "'${}' names nothing while what a reader has entered has nothing there: it shows a blank then",
+                            written()
+                        )
+                    }
+                    // What a reader has chosen in a choice input that
+                    // chooses several: as few as none (#5180).
+                    (None, [Step::Elem(x)], false)
+                        if self.dast.macro_has_index(m)
+                            && plan.prop.as_ref().is_some_and(|p| {
+                                matches!(&*p.name(), "selectedValues" | "selectedIndices")
+                            })
+                            && self.selects_multiple(rt, *x) =>
+                    {
+                        format!(
+                            "'${}' names nothing while a reader has chosen fewer: it shows a blank then",
+                            written()
+                        )
+                    }
+                    // What a pattern's placeholders matched, where the
+                    // math matched, the pattern or the parameters are what
+                    // a reader enters: it may match fewer (#5180).
+                    (None, [Step::Elem(x)], false)
+                        if self.dast.macro_has_index(m)
+                            && plan
+                                .prop
+                                .as_ref()
+                                .is_some_and(|p| p.name() == "patternMatches")
+                            && self.matches_from_input(rt, *x) =>
+                    {
+                        format!(
+                            "'${}' names nothing while there are fewer matches, and what is matched is what a reader enters: it shows a blank then",
+                            written()
+                        )
+                    }
+                    // A matrix input has a first row and column always.
+                    (None, [Step::Elem(x)], false)
+                        if self.dast.macro_has_index(m)
+                            && !self.copies_whole(m)
+                            && self.shape_typed(rt, *x, 0)
+                            && (self.elem(rt, *x).component_type.tag() != "matrixInput"
+                                || plan
+                                    .entries
+                                    .iter()
+                                    .any(|e| e.index.constant_value() != Some(1))) =>
+                    {
+                        format!(
+                            "'${}' names nothing while what a reader enters has nothing there: it shows a blank then",
+                            written()
+                        )
+                    }
+                    _ => return,
+                }
             }
         };
-        // An extend's reference is marked at its element, which it makes.
+        ar.warn(self.extend_mark(m), "doenet-i0054", &message);
+    }
+
+    /// Whether reference `m` is written in a `bindValueTo`, which writes
+    /// what it names rather than reading it for display.
+    fn in_binding(&self, m: NodeId) -> bool {
         let d = self.dast;
-        let at = NodeId::below(d.len())
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && d.attr_peek(n, "bindValueTo")
+                    .is_some_and(|a| d.attr_children(a).contains(&m))
+        })
+    }
+
+    /// Where a diagnostic at reference `m` is marked: an extend's
+    /// reference at its element, which it makes.
+    fn extend_mark(&self, m: NodeId) -> NodeId {
+        let d = self.dast;
+        NodeId::below(d.len())
             .find(|&n| {
                 d.kind(n) == NodeKind::Element
                     && d.attr_peek(n, "extend")
                         .is_some_and(|a| d.attr_children(a).contains(&m))
             })
-            .unwrap_or(m);
-        ar.warn(at, "doenet-i0054", &message);
+            .unwrap_or(m)
     }
 
-    /// The one list that repeat `x` of template `t` is `for`, when it names
+    /// Whether choice input `x` of template `t` is written with
+    /// `selectMultiple` on: a reader chooses as many as they like.
+    fn selects_multiple(&self, t: TemplateId, x: ElemId) -> bool {
+        let el = self.elem(t, x);
+        let (d, node) = (self.dast, el.written());
+        node != NodeId::NONE
+            && el.component_type.tag().ends_with("hoiceInput")
+            && d.attr_peek(node, "selectMultiple").is_some_and(|a| {
+                !matches!(d.attr_children(a), &[k]
+                    if d.kind(k) == NodeKind::Text && d.str(k).trim().eq_ignore_ascii_case("false"))
+            })
+    }
+
+    /// Whether `<matchesPattern>` `x` of template `t` matches what a
+    /// reader enters: its math, its pattern or its parameters read an
+    /// input.
+    fn matches_from_input(&self, t: TemplateId, x: ElemId) -> bool {
+        let el = self.elem(t, x);
+        let (d, node) = (self.dast, el.node);
+        if node == NodeId::NONE || el.extend.is_some() || d.str(node) != "matchesPattern" {
+            return false;
+        }
+        let scope = self.outlined(t).elems[x.index()].name_scope;
+        let attr = |name| {
+            d.attr_peek(node, name)
+                .map_or(&[][..], |a| d.attr_children(a))
+        };
+        [d.children(node), attr("pattern"), attr("parameters")]
+            .iter()
+            .any(|nodes| self.reads_an_input(t, scope, nodes))
+    }
+
+    /// How many entries list `x` of template `t` has whatever a reader
+    /// enters, and the reference by which an entry among them that is a
+    /// sequence or a repeat reads its count from an input. None where no
+    /// entry does, or where another's count isn't known from what is
+    /// written (a reference among them, a count written as a value).
+    ///
+    /// A collect counts what the group its `from` names holds, and through
+    /// the groups in it (#3798): an entry of another type than it collects
+    /// counts too, so it errs toward fewer infos.
+    fn list_counted_by_input(&self, t: TemplateId, x: ElemId) -> Option<(usize, String)> {
+        let is_list = |ty: ComponentType| {
+            ty.plays(Role::ItemList) || ty.live_len().is_some() || ty.list_item_type().is_some()
+        };
+        let (t, x, through_groups) = if is_list(self.elem(t, x).component_type) {
+            (t, x, false)
+        } else {
+            let (gt, g) = self.collect_from_group(t, x)?;
+            (gt, g, true)
+        };
+        let is_list = |ty: ComponentType| is_list(ty) || (through_groups && ty.plays(Role::Group));
+        let mut fixed = 0;
+        let mut length = None;
+        let mut todo = vec![x];
+        while let Some(x) = todo.pop() {
+            let node = self.elem(t, x).node;
+            if self.outlined(t).elems[x.index()].children.is_empty() && node != NodeId::NONE {
+                // A typed list keeps what is written as its own (`5 $mi 7`).
+                for &n in self.dast.children(node) {
+                    match self.dast.kind(n) {
+                        NodeKind::Text => fixed += self.words(self.dast.str(n)),
+                        NodeKind::Macro => fixed += self.one_value_named(t, x, n)?,
+                        _ => return None,
+                    }
+                }
+                continue;
+            }
+            for c in &self.outlined(t).elems[x.index()].children {
+                match c {
+                    Child::Text(s) => fixed += self.words(self.dast.strings.get(*s)),
+                    Child::Elem(k) => {
+                        let ty = self.elem(t, *k).component_type;
+                        if is_list(ty) {
+                            todo.push(*k);
+                        } else if matches!(
+                            ty.structure_kind(),
+                            Some(crate::components::StructureKind::Transparent { choice: Some(_) })
+                        ) {
+                            // As many as the case shown has, which a reader
+                            // may decide, where its cases hold different counts.
+                            match self.branch_counts(t, *k)? {
+                                (n, true) => fixed += n,
+                                (_, false) => length = Some(self.condition_from_input(t, *k)?),
+                            }
+                        } else if ty.structure_kind().is_some() || ty.def().structural.is_some() {
+                            let count = self.count_attrs(ty)?;
+                            length = Some(self.length_from_input(t, *k, count)?);
+                        } else {
+                            fixed += 1;
+                        }
+                    }
+                    // One value a reference names whole (`$mi` of an
+                    // input): one entry.
+                    Child::Macro(id) => {
+                        let m = self.outlined(t).ref_children[id.index()].node;
+                        fixed += self.one_value_named(t, x, m)?;
+                    }
+                }
+            }
+        }
+        Some((fixed, length?))
+    }
+
+    /// The input that sets how many entries element `x` of template `t`
+    /// holds: a `<split>` of what one reads (`<split>$ti</split>`), or a
+    /// list a list input writes, by its content or its `bindValueTo`
+    /// (`<mathInput list bindValueTo="$l"/>`). A reader may leave it
+    /// with none (DIAGNOSTICS-2.9, #5180).
+    fn entries_set_by_input(&self, t: TemplateId, x: ElemId) -> Option<String> {
+        let d = self.dast;
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE || el.extend.is_some() || d.kind(el.node) != NodeKind::Element {
+            return None;
+        }
+        let tag = d.str(el.node);
+        if tag == "split" {
+            return self.input_read_by(t, el.name_scope, d.children(el.node));
+        }
+        // A list of points or vectors keeps an entry for each, whatever a
+        // list input sets (interaction.md): one of maths, numbers or texts
+        // takes the count typed.
+        let typed = d
+            .attr_peek(el.node, "type")
+            .and_then(|a| self.attr_text(a))
+            .map(|ty| ty.trim().to_ascii_lowercase());
+        if tag != "list"
+            || typed.is_some_and(|ty| !matches!(ty.as_str(), "math" | "number" | "text"))
+        {
+            return None;
+        }
+        let name = d.strings.get(el.name);
+        for n in NodeId::below(d.len()) {
+            if d.kind(n) != NodeKind::Element
+                || !matches!(d.str(n), "mathInput" | "textInput")
+                || d.attr_peek(n, "list").is_none()
+            {
+                continue;
+            }
+            let by = d.attr_peek(n, "bindValueTo").map(|a| d.attr_children(a));
+            let writes = |nodes: &[NodeId]| {
+                matches!(nodes, [m] if d.kind(*m) == NodeKind::Macro
+                    && !d.macro_has_index(*m)
+                    && matches!(d.macro_path(*m), [w] if d.strings.get(*w) == name))
+            };
+            if by.is_some_and(writes) || writes(d.children(n)) {
+                let input = d.attr_peek(n, "name").and_then(|a| self.attr_text(a))?;
+                return Some(input);
+            }
+        }
+        None
+    }
+
+    /// The name of the first input `nodes` read whole (`$ti`), in scope
+    /// `scope` of template `t`.
+    fn input_read_by(&self, t: TemplateId, scope: ElemId, nodes: &[NodeId]) -> Option<String> {
+        let d = self.dast;
+        nodes.iter().find_map(|&m| {
+            if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+                return None;
+            }
+            let (hops, e) = self
+                .lookup_in_doc(t, scope, d.macro_path(m)[0], 0, m)
+                .ok()??;
+            self.reads_input(self.template_up(t, hops), e, 0)
+                .then(|| d.strings.get(d.macro_path(m)[0]).to_string())
+        })
+    }
+
+    /// How many entries text written in a list makes.
+    fn words(&self, text: &str) -> usize {
+        text.split(|ch: char| ch.is_whitespace() || ch == ',')
+            .filter(|w| !w.is_empty())
+            .count()
+    }
+
+    /// One, where reference `m` in element `x` of template `t` names, whole,
+    /// one value: an input, a number or a math. None for any other.
+    fn one_value_named(&self, t: TemplateId, x: ElemId, m: NodeId) -> Option<usize> {
+        let d = self.dast;
+        if d.macro_has_index(m) {
+            return None;
+        }
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        let scope = self.elem(t, x).name_scope;
+        let (hops, e) = self.lookup_in_doc(t, scope, name, 0, m).ok().flatten()?;
+        let ty = self.elem(self.template_up(t, hops), e).component_type;
+        (ty.is_input()
+            || matches!(
+                crate::components::PropType::Is(ty).value_kind(),
+                Some(ValueKind::Number | ValueKind::Math)
+            ))
+        .then_some(1)
+    }
+
+    /// How many entries the first branch of conditional content `x` of
+    /// template `t` writes, and whether every other does as many, an `else`
+    /// not written holding none. None where a branch's count isn't known
+    /// from what is written.
+    fn branch_counts(&self, t: TemplateId, x: ElemId) -> Option<(usize, bool)> {
+        let d = self.dast;
+        let node = self.elem(t, x).node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let mut counts = Vec::new();
+        let mut has_else = false;
+        for &b in d.children(node) {
+            match d.kind(b) {
+                NodeKind::Element => {
+                    // An `else`, which the parse makes a case with no
+                    // condition.
+                    has_else |= d.str(b) == "else" || d.attr_peek(b, "condition").is_none();
+                    let mut n = 0;
+                    for &c in d.children(b) {
+                        n += match d.kind(c) {
+                            NodeKind::Text => self.words(d.str(c)),
+                            NodeKind::Macro => self.one_value_named(t, x, c)?,
+                            NodeKind::Element => 1,
+                            _ => return None,
+                        };
+                    }
+                    counts.push(n);
+                }
+                NodeKind::Text if d.str(b).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        if !has_else {
+            counts.push(0);
+        }
+        let first = *counts.first()?;
+        Some((first, counts.iter().all(|&n| n == first)))
+    }
+
+    /// The input, as written, that a case's `condition` of conditional
+    /// content `x` of template `t` reads (`condition="$n > 2"`).
+    fn condition_from_input(&self, t: TemplateId, x: ElemId) -> Option<String> {
+        let d = self.dast;
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE {
+            return None;
+        }
+        let cases = std::iter::once(el.node).chain(
+            d.children(el.node)
+                .iter()
+                .copied()
+                .filter(|&n| d.kind(n) == NodeKind::Element),
+        );
+        cases
+            .filter_map(|n| d.attr_peek(n, "condition"))
+            .flat_map(|a| d.attr_children(a).iter().copied())
+            .filter(|&k| d.kind(k) == NodeKind::Macro)
+            .find_map(|k| {
+                let names = d.macro_path(k);
+                let (hops, e) = self
+                    .lookup_in_doc(t, el.name_scope, names[0], 0, k)
+                    .ok()
+                    .flatten()?;
+                self.elem(self.template_up(t, hops), e)
+                    .component_type
+                    .is_input()
+                    .then(|| d.macro_written(k).to_string())
+            })
+    }
+
+    /// The input repeat `x` of template `t` reads its count from, or the
+    /// repeat it is a copy of does (`<repeat copy="$sec1.r"/>`, a repeat in
+    /// a copy of a section).
+    fn repeat_length_from_input(
+        &self,
+        ar: &Arenas,
+        mut t: TemplateId,
+        mut x: ElemId,
+    ) -> Option<String> {
+        for _ in 0..16 {
+            if let Some(length) = self.length_from_input(t, x, REPEAT_COUNT_ATTRS) {
+                return Some(length);
+            }
+            let source = self.copy_source(ar, t, x)?;
+            if source == (t, x) {
+                return None;
+            }
+            (t, x) = source;
+        }
+        None
+    }
+
+    /// The text `nodes`, written in the scope of element `scope` of template
+    /// `t`, hold for good: text, and references each to an element that is
+    /// no input and writes literal text alone, no attribute but its name
+    /// (`width="$neg px"` of `<number name="neg">-20</number>`). None where
+    /// any piece is not fixed so.
+    pub(in crate::compile) fn fixed_text(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Option<String> {
+        let d = self.dast;
+        let mut out = String::new();
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text => out.push_str(d.str(n)),
+                NodeKind::Macro if !d.macro_has_index(n) => {
+                    let &[name] = d.macro_path(n) else {
+                        return None;
+                    };
+                    let (hops, e) = self.lookup_in_doc(t, scope, name, 0, n).ok().flatten()?;
+                    let el = self.elem(self.template_up(t, hops), e);
+                    if el.node == NodeId::NONE
+                        || el.extend.is_some()
+                        || el.component_type.is_input()
+                        // `fixed` keeps the text it writes.
+                        || d.attrs(el.node).any(|a| !matches!(d.attr_name(a), "name" | "fixed"))
+                    {
+                        return None;
+                    }
+                    for &c in d.children(el.node) {
+                        if d.kind(c) != NodeKind::Text {
+                            return None;
+                        }
+                        out.push_str(d.str(c).trim());
+                    }
+                }
+                _ => return None,
+            }
+        }
+        Some(out)
+    }
+
+    /// What element `y` of template `t` is a copy of, by its `extend`, or
+    /// `y` itself where it is no copy.
+    fn copy_source(&self, ar: &Arenas, t: TemplateId, y: ElemId) -> Option<(TemplateId, ElemId)> {
+        match self.elem(t, y).extend {
+            Some(p) => self.static_target(ar, t, p),
+            None => Some((t, y)),
+        }
+    }
+
+    /// The group that collect `x` of template `t` is `from`, when it names
     /// it whole.
-    fn for_named(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
+    fn collect_from_group(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE || el.extend.is_some() || self.dast.str(el.node) != "collect" {
+            return None;
+        }
+        let (gt, g) = self.attr_named(t, x, "from")?;
+        let group = self.elem(gt, g);
+        (group.node != NodeId::NONE
+            && group.extend.is_none()
+            && self.dast.str(group.node) == "group")
+            .then_some((gt, g))
+    }
+
+    /// The one element attribute `attr` of element `x` of template `t`
+    /// names whole, by a name.
+    fn attr_named(&self, t: TemplateId, x: ElemId, attr: &str) -> Option<(TemplateId, ElemId)> {
         let d = self.dast;
         let el = self.elem(t, x);
         if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
             return None;
         }
-        let &[k] = d.attr_children(d.attr_peek(el.node, "for")?) else {
+        let &[k] = d.attr_children(d.attr_peek(el.node, attr)?) else {
             return None;
         };
         if d.kind(k) != NodeKind::Macro || d.macro_has_index(k) {
@@ -2547,6 +3167,12 @@ impl<'a> SourceReader<'a> {
             .ok()
             .flatten()?;
         Some((self.template_up(t, hops), e))
+    }
+
+    /// The one list that repeat `x` of template `t` is `for`, when it names
+    /// it whole.
+    fn for_named(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
+        self.attr_named(t, x, "for")
     }
 
     /// Whether template `t` is inside a repeat `for` the same list as
@@ -2581,7 +3207,10 @@ impl<'a> SourceReader<'a> {
     /// The attributes that say how many items an element of type `ty` has:
     /// a repeat's, or what a type whose count is structural declares (a
     /// sequence's).
-    fn count_attrs(&self, ty: ComponentType) -> Option<&'static [&'static str]> {
+    pub(in crate::compile) fn count_attrs(
+        &self,
+        ty: ComponentType,
+    ) -> Option<&'static [&'static str]> {
         match ty.structure_kind() {
             Some(crate::components::StructureKind::Repeat { .. }) => Some(REPEAT_COUNT_ATTRS),
             _ => Some(ty.def().structural?.when),
@@ -2602,8 +3231,33 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         nodes: &[NodeId],
     ) -> bool {
+        self.reads_an_input_past(t, scope, nodes, false)
+    }
+
+    /// [`Self::reads_an_input`], but a value a repeat or a sequence gives
+    /// (`$n` of `valueName="n"`) is not followed: a reader may set how
+    /// many there are, while each stays the value it is (a position read
+    /// from one, DIAGNOSTICS-2.9).
+    pub(in crate::compile) fn values_read_an_input(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> bool {
+        self.reads_an_input_past(t, scope, nodes, true)
+    }
+
+    fn reads_an_input_past(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+        values_only: bool,
+    ) -> bool {
         let d = self.dast;
+        let memo = &self.settled.input_reads;
         let mut seen: Vec<(TemplateId, ElemId)> = Vec::new();
+        let mut cut_short = false;
         let mut todo: Vec<(TemplateId, ElemId, NodeId)> =
             nodes.iter().map(|&n| (t, scope, n)).collect();
         while let Some((t, scope, n)) = todo.pop() {
@@ -2616,6 +3270,11 @@ impl<'a> SourceReader<'a> {
                     }
                     todo.extend(d.children(n).iter().map(|&c| (t, scope, c)));
                     for a in d.attrs(n) {
+                        // A condition decides whether a value is there,
+                        // not what it is: a case it hides says so itself.
+                        if values_only && d.attr_name(a).eq_ignore_ascii_case("condition") {
+                            continue;
+                        }
                         todo.extend(d.attr_children(a).iter().map(|&c| (t, scope, c)));
                     }
                 }
@@ -2633,21 +3292,451 @@ impl<'a> SourceReader<'a> {
                     let at = (self.template_up(t, hops), e);
                     let el = self.elem(at.0, e);
                     if el.component_type.is_input() {
+                        // A slider whose literal settings give only
+                        // numbers gives a value that stays one.
+                        if values_only && self.gives_only_numbers(el) {
+                            continue;
+                        }
                         return true;
                     }
-                    if el.node != NodeId::NONE && !seen.contains(&at) && seen.len() < 64 {
+                    if values_only
+                        && self
+                            .count_attrs(el.component_type)
+                            .is_some_and(|c| !c.is_empty())
+                    {
+                        continue;
+                    }
+                    // A value an input's `bindValueTo` names whole is what a
+                    // reader sets through the input (ATTRIBUTES, DIAGNOSTICS-2.9).
+                    if !values_only && d.macro_path(n).len() == 1 && self.bound_by_input(el) {
+                        return true;
+                    }
+                    if el.node == NodeId::NONE || seen.contains(&at) {
+                        continue;
+                    }
+                    match memo.borrow().get(&(at.0, at.1, values_only)) {
+                        Some(true) => return true,
+                        Some(false) => continue,
+                        None => {}
+                    }
+                    if seen.len() < 64 {
                         seen.push(at);
                         todo.push((at.0, el.name_scope, el.node));
+                    } else {
+                        cut_short = true;
                     }
                 }
                 _ => {}
             }
         }
+        // Every element reached was walked to its end and reads no input:
+        // a later walk that reaches one stops there.
+        if !cut_short {
+            let mut memo = memo.borrow_mut();
+            for (t, e) in seen {
+                memo.insert((t, e, values_only), false);
+            }
+        }
         false
     }
 
-    fn length_from_input(&self, t: TemplateId, x: ElemId, count: &[&str]) -> Option<String> {
+    /// Whether element `el`, a value, is what some input's `bindValueTo`
+    /// names whole (`<mathInput bindValueTo="$n"/>`): a reader sets it.
+    fn bound_by_input(&self, el: &Elem) -> bool {
+        let d = self.dast;
+        if el.node == NodeId::NONE
+            || !matches!(
+                d.str(el.node),
+                "number" | "integer" | "math" | "text" | "boolean"
+            )
+        {
+            return false;
+        }
+        let names = self.settled.bound_by_input.get_or_init(|| {
+            let mut names = crate::fx::HashSet::default();
+            for n in NodeId::below(d.len()) {
+                if d.kind(n) != NodeKind::Element
+                    || !crate::components::ComponentType::from_tag(d.str(n))
+                        .is_some_and(|ty| ty.is_input())
+                {
+                    continue;
+                }
+                if let Some(a) = d.attr_peek(n, "bindValueTo")
+                    && let [m] = d.attr_children(a)
+                    && d.kind(*m) == NodeKind::Macro
+                    && let [name] = d.macro_path(*m)
+                    && !d.macro_has_index(*m)
+                {
+                    names.insert(*name);
+                }
+            }
+            names
+        });
+        names.contains(&el.name)
+    }
+
+    /// Whether input element `el` gives only finite numbers, as its
+    /// literal settings show (a `<slider>` of numbers, DIAGNOSTICS-2.9).
+    fn gives_only_numbers(&self, el: &Elem) -> bool {
+        let d = self.dast;
+        if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+            return false;
+        }
+        let written = |name: &str| {
+            d.attr_peek(el.node, name)
+                .map(|a| self.attr_text(a).unwrap_or_else(|| "$".into()))
+        };
+        crate::components::inputs::slider::values_taken(el.component_type, written)
+            .is_some_and(|values| values.iter().all(|v| v.is_finite()))
+    }
+
+    pub(in crate::compile) fn length_from_input(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        count: &[&str],
+    ) -> Option<String> {
         self.length_from_input_within(t, x, count, 0)
+    }
+
+    /// Whether element `x` of template `t` is a `<tally>` that declares no
+    /// categories and tallies a list whose count is read from an input.
+    fn tally_counted_by_input(&self, t: TemplateId, x: ElemId) -> bool {
+        let el = self.elem(t, x);
+        let d = self.dast;
+        if el.component_type.tag() != "tally"
+            || el.node == NodeId::NONE
+            || d.kind(el.node) != NodeKind::Element
+            || d.attr_peek(el.node, "categories").is_some()
+        {
+            return false;
+        }
+        d.children(el.node).iter().copied().any(|k| {
+            d.kind(k) == NodeKind::Macro
+                && !d.macro_has_index(k)
+                && d.macro_path(k).len() == 1
+                && self
+                    .lookup_in_doc(t, el.name_scope, d.macro_path(k)[0], 0, k)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|(hops, e)| {
+                        let lt = self.template_up(t, hops);
+                        self.list_counted_by_input(lt, e).is_some()
+                            || self
+                                .count_attrs(self.elem(lt, e).component_type)
+                                .and_then(|count| self.length_from_input(lt, e, count))
+                                .is_some()
+                    })
+        })
+    }
+
+    /// The most entries a response or the feedbacks of element `x` of
+    /// template `t` can come to, where they are bounded: an answer's or
+    /// a choice input's choices, a choice's feedback codes and text. None:
+    /// unbounded (a tuple typed). An index past it names nothing ever:
+    /// no info.
+    fn most_entered(&self, t: TemplateId, x: ElemId) -> Option<usize> {
+        let el = self.elem(t, x);
+        let d = self.dast;
+        if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+            return None;
+        }
+        match el.component_type.tag() {
+            "choice" => {
+                let codes = d
+                    .attr_peek(el.node, "feedbackCodes")
+                    .and_then(|a| self.attr_text(a))
+                    .map_or(0, |v| v.split_whitespace().count());
+                let text = d.attr_peek(el.node, "feedbackText").is_some() as usize;
+                Some(codes + text)
+            }
+            "answer" | "choiceInput" => {
+                let mut stack = vec![el.node];
+                let mut choices = 0;
+                while let Some(n) = stack.pop() {
+                    for &k in d.children(n) {
+                        if d.kind(k) == NodeKind::Element {
+                            match d.str(k) {
+                                "choice" => choices += 1,
+                                // Another input's: unbounded.
+                                "mathInput" | "textInput" | "matrixInput" | "booleanInput" => {
+                                    return None;
+                                }
+                                _ => stack.push(k),
+                            }
+                        }
+                    }
+                }
+                (choices > 0).then_some(choices)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether reference `m` is written in an attribute of an action
+    /// (`target`, `triggerWith`).
+    /// Whether macro `m` is written in an element's `copy` attribute.
+    fn in_copy_attr(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && d.attr_peek(n, "copy")
+                    .is_some_and(|a| d.attr_children(a).contains(&m))
+        })
+    }
+
+    fn in_action_attr(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && matches!(d.str(n), "updateValue" | "callAction" | "triggerSet")
+                && d.attrs(n).any(|a| d.attr_children(a).contains(&m))
+        })
+    }
+
+    /// Whether an `<updateValue>` a reader clicks writes element `x` of
+    /// template `t` (`target="$k"`): its value is the reader's to change,
+    /// as an input's is (DIAGNOSTICS-2.9). Told by name, one written
+    /// whole.
+    fn action_writes(&self, t: TemplateId, x: ElemId) -> bool {
+        let d = self.dast;
+        let name = self.elem(t, x).name;
+        if self.elem(t, x).node == NodeId::NONE {
+            return false;
+        }
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && d.str(n) == "updateValue"
+                && d.attr_peek(n, "target").is_some_and(|a| {
+                    d.attr_children(a).iter().any(|&k| {
+                        d.kind(k) == NodeKind::Macro
+                            && d.macro_path(k) == [name]
+                            && !d.macro_has_index(k)
+                    })
+                })
+        })
+    }
+
+    /// Whether element `x` of template `t` is an input of a list a reader
+    /// enters (`<mathInput list>`).
+    pub(in crate::compile) fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
+        let el = self.elem(t, x);
+        el.component_type.is_input()
+            && el.node != NodeId::NONE
+            && self.dast.kind(el.node) == NodeKind::Element
+            && self.dast.attr_peek(el.node, "list").is_some()
+    }
+
+    /// The first reference written in an index of macro `m` (in template
+    /// `t`, scope `scope`), at any depth of the tags written there, that
+    /// names what reads an input, as written without its `$`.
+    fn index_input(&self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<String> {
+        let d = self.dast;
+        let indices = |n: NodeId| {
+            d.macro_parts(n)
+                .flat_map(|part| d.part_indices(part).flatten().copied().collect::<Vec<_>>())
+                .collect::<Vec<_>>()
+        };
+        let mut stack = indices(m);
+        let mut seen = 0;
+        while let Some(n) = stack.pop() {
+            seen += 1;
+            if seen > 256 {
+                return None;
+            }
+            match d.kind(n) {
+                NodeKind::Macro => {
+                    let found = self
+                        .lookup_in_doc(t, scope, d.macro_path(n)[0], 0, n)
+                        .ok()
+                        .flatten()
+                        .is_some_and(|(hops, e)| self.reads_input(self.template_up(t, hops), e, 0));
+                    if found {
+                        return Some(d.macro_written(n));
+                    }
+                    stack.extend(indices(n));
+                }
+                NodeKind::Element => stack.extend(d.children(n).iter().copied()),
+                _ => {}
+            }
+        }
+        None
+    }
+
+    /// Whether reference `m` is what a `copy` attribute copies: a copy keeps
+    /// the value it took once its source has none (SAVING-2.1).
+    fn copies_whole(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && d.attr_peek(n, "copy")
+                    .is_some_and(|a| d.attr_children(a).contains(&m))
+        })
+    }
+
+    /// Whether node `m` is inside a `<when>`, where a blank is an operand.
+    fn inside_when(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        fn holds(d: &crate::dast::Dast, n: NodeId, m: NodeId, depth: u32) -> bool {
+            n == m
+                || depth < 64
+                    && (d.children(n).iter().any(|&k| holds(d, k, m, depth + 1))
+                        || (d.kind(n) == NodeKind::Element
+                            && d.attrs(n).any(|a| {
+                                d.attr_children(a)
+                                    .iter()
+                                    .any(|&k| holds(d, k, m, depth + 1))
+                            })))
+        }
+        NodeId::below(d.len())
+            .any(|n| d.kind(n) == NodeKind::Element && d.str(n) == "when" && holds(d, n, m, 0))
+    }
+
+    /// Whether element `x` of template `t` is an input, or a math or a
+    /// number whose content reads one (`<number>$mi</number>`, an index
+    /// written `round($s+3)`), `depth` read through.
+    fn reads_input(&self, t: TemplateId, x: ElemId, depth: u32) -> bool {
+        let el = self.elem(t, x);
+        if el.component_type.is_input() {
+            return true;
+        }
+        let d = self.dast;
+        // An `<indexOf>` among what a reader can change may find nothing,
+        // 0, which names nothing as an index (DIAGNOSTICS-2.9, #5180).
+        if el.component_type.tag() == "indexOf" && el.node != NodeId::NONE {
+            let target = d.attr_peek(el.node, "target").map(|a| d.attr_children(a));
+            return self.reads_an_input(t, el.name_scope, d.children(el.node))
+                || target.is_some_and(|nodes| self.reads_an_input(t, el.name_scope, nodes));
+        }
+        if depth >= 8
+            || !matches!(el.component_type.tag(), "math" | "number" | "integer")
+            || el.node == NodeId::NONE
+            || d.kind(el.node) != NodeKind::Element
+        {
+            return false;
+        }
+        d.children(el.node).iter().copied().any(|k| {
+            d.kind(k) == NodeKind::Macro
+                && !d.macro_has_index(k)
+                && self
+                    .lookup_in_doc(t, el.name_scope, d.macro_path(k)[0], 0, k)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|(hops, e)| {
+                        self.reads_input(self.template_up(t, hops), e, depth + 1)
+                    })
+        })
+    }
+
+    /// Whether the shape of element `x`'s value in template `t` is what a
+    /// reader types: a math input's (not a list's) or a matrix input's,
+    /// or a math whose content is one reference to one, `depth` maths
+    /// read through.
+    fn shape_typed(&self, t: TemplateId, x: ElemId, depth: u32) -> bool {
+        let el = self.elem(t, x);
+        match el.component_type.tag() {
+            "mathInput" => !self.is_list_input(t, x),
+            // Unless its size is fixed.
+            "matrixInput" => {
+                self.dast.kind(el.node) != NodeKind::Element
+                    || self
+                        .dast
+                        .attr_peek(el.node, "showSizeControls")
+                        .and_then(|a| self.attr_text(a))
+                        .is_none_or(|v| !v.trim().eq_ignore_ascii_case("false"))
+            }
+            // A point or a vector whose coordinates are one reference to
+            // what a reader types, written nowhere else (`coords="$mi"`).
+            "point" | "vector" if depth < 8 => {
+                let d = self.dast;
+                if el.node == NodeId::NONE
+                    || el.extend.is_some()
+                    || d.kind(el.node) != NodeKind::Element
+                    || ["x", "y", "z", "xs"]
+                        .iter()
+                        .any(|a| d.attr_peek(el.node, a).is_some())
+                    || d.children(el.node)
+                        .iter()
+                        .any(|&k| !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty()))
+                {
+                    return false;
+                }
+                let attr = match el.component_type.tag() {
+                    "point" => "coords",
+                    _ => "displacement",
+                };
+                let Some(a) = d.attr_peek(el.node, attr) else {
+                    return false;
+                };
+                let [k] = d.attr_children(a) else {
+                    return false;
+                };
+                d.kind(*k) == NodeKind::Macro
+                    && d.macro_path(*k).len() == 1
+                    && !d.macro_has_index(*k)
+                    && self
+                        .lookup_in_doc(t, el.name_scope, d.macro_path(*k)[0], 0, *k)
+                        .ok()
+                        .flatten()
+                        .is_some_and(|(hops, e)| {
+                            self.shape_typed(self.template_up(t, hops), e, depth + 1)
+                        })
+            }
+            "math" if depth < 8 => {
+                let d = self.dast;
+                if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+                    return false;
+                }
+                let mut content = d
+                    .children(el.node)
+                    .iter()
+                    .copied()
+                    .filter(|&k| !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty()));
+                let (Some(k), None) = (content.next(), content.next()) else {
+                    return false;
+                };
+                if d.kind(k) != NodeKind::Macro
+                    || d.macro_path(k).len() != 1
+                    || d.macro_has_index(k)
+                {
+                    return false;
+                }
+                self.lookup_in_doc(t, el.name_scope, d.macro_path(k)[0], 0, k)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|(hops, e)| {
+                        self.shape_typed(self.template_up(t, hops), e, depth + 1)
+                    })
+            }
+            _ => false,
+        }
+    }
+
+    /// The first reference written in attribute `a` of an element of
+    /// template `t` in scope `scope` that names an input, as written
+    /// (`horizontalAlign="$t"`), with the input's type: what a reader
+    /// enters reaches the attribute (DIAGNOSTICS-2.9).
+    pub(in crate::compile) fn attr_input_of(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        a: AttrId,
+    ) -> Option<(String, ComponentType)> {
+        let d = self.dast;
+        d.attr_children(a)
+            .iter()
+            .copied()
+            .filter(|&k| d.kind(k) == NodeKind::Macro)
+            .find_map(|k| {
+                let names = d.macro_path(k);
+                let (hops, e) = self
+                    .lookup_in_doc(t, scope, names[0], 0, k)
+                    .ok()
+                    .flatten()?;
+                let ty = self.elem(self.template_up(t, hops), e).component_type;
+                ty.is_input()
+                    .then(|| (format!("${}", d.macro_written(k)), ty))
+            })
     }
 
     /// [`Self::length_from_input`], `depth` lists read through: a repeat
@@ -2679,12 +3768,22 @@ impl<'a> SourceReader<'a> {
                     .lookup_in_doc(t, el.name_scope, names[0], 0, k)
                     .ok()
                     .flatten()?;
-                if self
-                    .elem(self.template_up(t, hops), e)
-                    .component_type
-                    .is_input()
+                let ty = self.elem(self.template_up(t, hops), e).component_type;
+                if ty.is_input()
+                    || (d.attr_name(a) == "length"
+                        && self.action_writes(self.template_up(t, hops), e))
                 {
-                    return Some(d.macro_written(k));
+                    // A repeat for a text or a boolean a reader enters has
+                    // one item, whatever it holds.
+                    let one = d.attr_name(a) == "for"
+                        && names.len() == 1
+                        && matches!(
+                            ty.default_prop()
+                                .and_then(|n| ty.prop_type(n))
+                                .and_then(|p| p.value_kind()),
+                            Some(ValueKind::Text | ValueKind::Boolean)
+                        );
+                    return (!one).then(|| d.macro_written(k));
                 }
                 let (at, e) = (d.attr_name(a) == "for").then(|| self.for_named(t, x))??;
                 let count = self.count_attrs(self.elem(at, e).component_type)?;
@@ -2714,7 +3813,21 @@ impl<'a> SourceReader<'a> {
             .ok()
             .filter(|p| ar.refs[p.index()].prop.is_none() && ar.refs[p.index()].entries.is_empty())
             .and_then(|p| self.static_target(ar, t, p))
-            .is_some_and(|(rt, x)| self.elem(rt, x).component_type.tag() == "conditionalContent");
+            .is_some_and(|(rt, x)| {
+                let row = self.elem(rt, x);
+                let ty = row.component_type;
+                ty.tag() == "conditionalContent"
+                    // One object with no entries (`for="$ti"` of a text
+                    // input, `for="$A"` of a point): one item, as among
+                    // several references (REPEATS-2.1, #3825).
+                    || (matches!(row.body, Body::Plain)
+                        && ty.def().list.is_none()
+                        && ty.handle_sel().is_none()
+                        && ty.structure_kind().is_none()
+                        && ty
+                            .typing()
+                            .is_some_and(|k| k.kind == crate::components::types::TypeKind::Object))
+            });
         ar.truncate_refs(n);
         conditional.then_some(macros)
     }
@@ -2953,6 +4066,77 @@ impl<'a> SourceReader<'a> {
                     .all(|&c| matches!(d.kind(c), NodeKind::Text)))
     }
 
+    /// What gives entry `k` (1 the first) of typed list `e` of template
+    /// `t` holding plain words and at least one collect whose source says
+    /// what it gathers: the collect, where the component it gathers there
+    /// writes no `hide`, or none for a word of the list's own text. None
+    /// for anything else.
+    fn gathered_entry(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        k: i64,
+    ) -> Option<Option<ElemId>> {
+        let d = self.dast;
+        let el = self.outlined(t).elems[e.index()].clone();
+        if !crate::components::values::list::holds_sources(el.component_type)
+            || el.extend.is_some()
+            || el.cloned
+            || el.node == NodeId::NONE
+            || el.source() != NodeId::NONE
+        {
+            return None;
+        }
+        let mut k = usize::try_from(k).ok()?.checked_sub(1)?;
+        // Whether entry `k` is a word, and whether a collect is written.
+        let (mut word, mut collects) = (false, false);
+        for &c in d.children(el.node) {
+            match d.kind(c) {
+                NodeKind::Text => {
+                    let text = d.str(c);
+                    if !text
+                        .chars()
+                        .all(|ch| ch.is_alphanumeric() || ch.is_whitespace())
+                    {
+                        return None;
+                    }
+                    let n = text.split_whitespace().count();
+                    if k < n {
+                        word = true;
+                    }
+                    k = k.saturating_sub(n);
+                }
+                NodeKind::Element => {
+                    let x = el.children.iter().find_map(|ch| match ch {
+                        Child::Elem(x) if self.outlined(t).elems[x.index()].node == c => Some(*x),
+                        _ => None,
+                    })?;
+                    if !matches!(self.outlined(t).elems[x.index()].body, Body::Collect { .. }) {
+                        return None;
+                    }
+                    let members = self.gathered_members(ar, t, x)?;
+                    collects = true;
+                    if word {
+                        continue;
+                    }
+                    if k < members.len() {
+                        let (mt, me) = members[k];
+                        let member = &self.outlined(mt).elems[me.index()];
+                        if member.node == NodeId::NONE || d.attr_peek(member.node, "hide").is_some()
+                        {
+                            return None;
+                        }
+                        return Some(Some(x));
+                    }
+                    k -= members.len();
+                }
+                _ => return None,
+            }
+        }
+        (word && collects).then_some(None)
+    }
+
     /// The reference written `k`-th in typed list row `el`, written in
     /// place with nothing but references, each naming one component that
     /// is no list or group: its plan, the `k`-th entry's source (#4378).
@@ -3070,7 +4254,11 @@ impl<'a> SourceReader<'a> {
         if !children.is_empty() {
             return children.iter().all(|c| match c {
                 Child::Text(_) => true,
-                Child::Elem(k) => self.plain_operand(t, *k, 0) || self.typed_list_known(t, *k),
+                Child::Elem(k) => {
+                    self.plain_operand(t, *k, 0)
+                        || self.typed_list_known(t, *k)
+                        || self.repeat_operand(t, *k)
+                }
                 Child::Macro(_) => false,
             });
         }
@@ -3090,6 +4278,26 @@ impl<'a> SourceReader<'a> {
             }
         }
         any
+    }
+
+    /// Whether element `k` of template `t` is a repeat whose iterations
+    /// each hold components that hide by their own `hide` alone
+    /// ([`Self::plain_operand`]), each one operand hidden also where the
+    /// repeat is, as an ordered list reads them (`path_hides`, #4178).
+    fn repeat_operand(&self, t: TemplateId, k: ElemId) -> bool {
+        let el = &self.outlined(t).elems[k.index()];
+        let Body::Repeat { template } = el.body else {
+            return false;
+        };
+        let kids = &self.outlined(template).children;
+        !el.cloned
+            && el.extend.is_none()
+            && kids.iter().any(|c| matches!(c, Child::Elem(_)))
+            && kids.iter().all(|c| match c {
+                Child::Elem(x) => self.plain_operand(template, *x, 0),
+                Child::Text(s) => self.dast.strings.get(*s).trim().is_empty(),
+                Child::Macro(_) => false,
+            })
     }
 
     /// Whether element `k` of template `t` hides by its own `hide` alone,
@@ -3279,7 +4487,42 @@ impl<'a> SourceReader<'a> {
                     EntryHide::Own
                 }),
                 words: None,
+                is_number: false,
             });
+            return Some(r);
+        }
+        // An entry a collect written in this list gives, where its source
+        // says what it gathers (`<textList><collect hide .../> r</textList>`,
+        // #2982): the gathered component's, of no hide of its own unless
+        // it writes one, which isn't read here, and hidden where the
+        // collect is (INHERITANCE-2.4); or a word of the list's text
+        // beside it, hidden with the list.
+        if !list_ty.def().flags.takes_no_whole_write
+            && let [only] = &plan.entries[..]
+            && let Some(k) = only.index.constant_value()
+            && let Some(x) = self.gathered_entry(ar, rt, e, k)
+        {
+            // A word of the list's own text beside: hidden with the list.
+            let x = x.unwrap_or(e);
+            let ty = self.outlined(rt).elems[x.index()].component_type;
+            let hidden = RefProp::named(ty, "hidden")?;
+            let plan = &mut ar.refs[r.index()];
+            plan.node = m;
+            if name == "hidden" {
+                *plan.steps.last_mut()? = Step::Elem(x);
+                plan.entries.clear();
+                plan.prop = Some(hidden);
+            } else {
+                plan.then = Some(ValueText {
+                    latex: false,
+                    boolean: false,
+                    number: false,
+                    hide: true,
+                    entry_hide: None,
+                    words: None,
+                    is_number: false,
+                });
+            }
             return Some(r);
         }
         // An entry a list written in this one makes from its text: no
@@ -3308,6 +4551,7 @@ impl<'a> SourceReader<'a> {
                     hide: true,
                     entry_hide: None,
                     words: None,
+                    is_number: false,
                 });
             }
             return Some(r);
@@ -3340,6 +4584,7 @@ impl<'a> SourceReader<'a> {
                     EntryHide::Own
                 }),
                 words: None,
+                is_number: false,
             });
             return Some(r);
         }
@@ -3374,6 +4619,7 @@ impl<'a> SourceReader<'a> {
                 hide: true,
                 entry_hide: None,
                 words: None,
+                is_number: false,
             });
         }
         Some(r)
@@ -3441,6 +4687,7 @@ impl<'a> SourceReader<'a> {
             hide: false,
             entry_hide: None,
             words: Some(k as u8),
+            is_number: false,
         });
         Some(r)
     }
@@ -3524,6 +4771,7 @@ impl<'a> SourceReader<'a> {
                 hide: false,
                 entry_hide: Some(EntryHide::Own),
                 words: None,
+                is_number: false,
             });
             return Some(ar.push_ref(plan));
         }
@@ -3757,6 +5005,50 @@ impl<'a> SourceReader<'a> {
                 node: m,
             }));
         }
+        // An entry of a numeric operator's results (a `<cumulativeSum>`'s):
+        // its row's prop the build makes, its operator's display settings
+        // and style, fixed, anchored at the origin (#4176).
+        let list_ty = row.component_type;
+        if !crate::components::values::list::holds_sources(list_ty)
+            && !list_ty.reads_literals_as_math()
+            && row.extend.is_none()
+            && !row.cloned
+            && row.source() == NodeId::NONE
+        {
+            let made = crate::components::ListShape::new(list_ty, None).entry_row()?;
+            let made = if list_ty.row_as_math(made) {
+                Role::MathValue.ty()
+            } else {
+                made
+            };
+            let prop = RefProp::named(made, name)?;
+            // A prop the build makes there, or its parts (an anchor's);
+            // any other stays refused.
+            let ports: Vec<usize> = match prop.sel.parts() {
+                [] => vec![made.prop_index(name)?],
+                parts => parts.iter().map(|&p| usize::from(p)).collect(),
+            };
+            if !ports
+                .iter()
+                .all(|&pi| made.made_row_prop(list_ty, pi).is_some())
+            {
+                return None;
+            }
+            let mut steps = plan.steps.clone();
+            steps.push(Step::Item(
+                Collection::Items,
+                IndexPlan::constant(i64::try_from(k).ok()? + 1),
+            ));
+            return Some(ar.push_ref(RefPlan {
+                then: None,
+                hops: plan.hops,
+                steps,
+                prop: Some(prop),
+                entries: Vec::new(),
+                display: plan.display.clone(),
+                node: m,
+            }));
+        }
         if row.extend.is_some()
             || row.cloned
             || row.node == NodeId::NONE
@@ -3765,7 +5057,6 @@ impl<'a> SourceReader<'a> {
         {
             return None;
         }
-        let list_ty = row.component_type;
         let hold = ["fixed", "fixLocation"]
             .iter()
             .any(|h| h.eq_ignore_ascii_case(name));
@@ -3887,20 +5178,41 @@ impl<'a> SourceReader<'a> {
     /// list, or an entry of a list by a literal index (`$l[1]`), as the
     /// build makes each row's flags its operand's (`operand_flags`).
     pub(crate) fn orders_single_operands(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
-        let d = self.dast;
         let row = self.outlined(t).elems[e.index()].clone();
         if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
             return false;
         }
+        self.single_entries(ar, t, row.name_scope, row.node, 0)
+    }
+
+    /// Whether every child of `node`, written in template `t` in scope
+    /// `scope`, is one entry: a component written there, none a list, a
+    /// reference to an entry of a list by a literal index (`$l[1]`) or to
+    /// one component, or a reference to a list whole whose own children
+    /// are such entries (`$l2` of `<list>$l[1] $l[2]</list>`, #3844), as
+    /// the build makes each row's flags its operand's (`operand_flags`).
+    /// False where there are none.
+    fn single_entries(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        depth: usize,
+    ) -> bool {
+        let d = self.dast;
+        if depth > 8 {
+            return false;
+        }
         let mut any = false;
-        for &n in d.children(row.node) {
+        for &n in d.children(node) {
             let one = match d.kind(n) {
                 NodeKind::Text if d.str(n).trim().is_empty() => continue,
                 NodeKind::Element => ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
                     ty.entry_row().is_none() && !ty.plays(Role::Group) && !ty.lists_items()
                 }),
                 NodeKind::Macro => {
-                    let Ok(q) = self.plan_ref_naming(ar, t, row.name_scope, n) else {
+                    let Ok(q) = self.plan_ref_naming(ar, t, scope, n) else {
                         return false;
                     };
                     let plan = &ar.refs[q.index()];
@@ -3913,12 +5225,14 @@ impl<'a> SourceReader<'a> {
                                     Some(PropSel::At(PropAt::List))
                                 )
                         }
-                        ([], Some(Step::Item(Collection::Items, ip))) => {
+                        ([], Some(Step::Item(Collection::Items | Collection::ListPoints, ip))) => {
                             plan.prop.is_none() && ip.constant_value().is_some()
                         }
                         _ => false,
                     };
-                    entry || self.one_component(ar, t, q).is_some() || self.lists_written(ar, t, q)
+                    entry
+                        || self.one_component(ar, t, q).is_some()
+                        || self.lists_written(ar, t, q, depth)
                 }
                 _ => false,
             };
@@ -3930,38 +5244,39 @@ impl<'a> SourceReader<'a> {
         any
     }
 
-    /// Whether plan `q` of template `t` names a list whole whose entries
-    /// are components written in it, none a reference.
-    fn lists_written(&self, ar: &Arenas, t: TemplateId, q: RefId) -> bool {
-        let d = self.dast;
+    /// Whether plan `q` of template `t` names a list whole, in the same
+    /// template, whose entries are components written in it or single
+    /// entries its references name ([`Self::single_entries`]).
+    fn lists_written(&self, ar: &mut Arenas, t: TemplateId, q: RefId, depth: usize) -> bool {
         let plan = &ar.refs[q.index()];
         let (None, [], None, Some(&Step::Elem(e))) =
             (&plan.prop, &plan.entries[..], &plan.then, plan.steps.last())
         else {
             return false;
         };
-        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+        if plan.hops != 0 || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return false;
         }
-        let row = &self.outlined(self.template_up(t, plan.hops)).elems[e.index()];
+        let row = self.outlined(t).elems[e.index()].clone();
         if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
             return false;
         }
         let ty = row.component_type;
         (crate::components::values::list::holds_sources(ty)
             || crate::components::values::list::is_list(ty))
-            && d.children(row.node).iter().all(|&n| match d.kind(n) {
-                NodeKind::Text => d.str(n).trim().is_empty(),
-                NodeKind::Element => true,
-                _ => false,
-            })
+            && self.single_entries(ar, t, row.name_scope, row.node, depth + 1)
     }
 
     /// The one type of the operands written in sort or shuffle `e` of
     /// template `t`, components written there or named whole by
     /// references, none a list. None where they differ or are entries or
     /// values written as text.
-    fn operands_type(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> Option<ComponentType> {
+    pub(crate) fn operands_type(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
         let d = self.dast;
         let row = self.outlined(t).elems[e.index()].clone();
         if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
@@ -4100,7 +5415,7 @@ impl<'a> SourceReader<'a> {
                 d.part_indices(part).next().is_none()
                     && matches!(
                         d.strings.get(n).trim(),
-                        "latex" | "text" | "value" | "number" | "math"
+                        "latex" | "text" | "value" | "number" | "math" | "isNumber"
                     )
             })
             .count();
@@ -4156,6 +5471,7 @@ impl<'a> SourceReader<'a> {
                 hide: false,
                 entry_hide: None,
                 words: None,
+                is_number: false,
             };
             let mut text = of_text.then_some(as_text(false));
             for &n in &names[names.len() - k..] {
@@ -4175,6 +5491,17 @@ impl<'a> SourceReader<'a> {
                             hide: false,
                             entry_hide: None,
                             words: None,
+                            is_number: false,
+                        })
+                    }
+                    // Whether a math or a number is one, last (#4176).
+                    ("isNumber", None)
+                        if matches!(kind, ValueKind::Math | ValueKind::Number)
+                            && Some(&n) == names.last() =>
+                    {
+                        text = Some(ValueText {
+                            is_number: true,
+                            ..as_text(false)
                         })
                     }
                     // A boolean has no LaTeX (#4378).
@@ -4341,6 +5668,10 @@ impl<'a> SourceReader<'a> {
         let mut at = At::Elem(e0);
         // A name after an item that is a record (`$d.P`) names that
         // component of the iteration the item stands for (CHOICES-1.5).
+        // The list of components a literal index last picked an item of,
+        // and that item: what props the item has is the list's type's
+        // (#4719).
+        let mut item_of: Option<(TemplateId, ElemId, ElemId)> = None;
         let mut hops = hops;
         if e0 == ElemId::new(0)
             && let Some(record) = self.settled.records.get(&cur_t)
@@ -4619,7 +5950,14 @@ impl<'a> SourceReader<'a> {
                     && let Some((it, iter_steps)) =
                         self.iteration_extended(ar, cur_t, e, names[i], &steps)?
                 {
-                    steps = iter_steps;
+                    // The extend's steps are read from the group's
+                    // template, `hops` up from where this is written: its
+                    // iteration positions and index cells are as many
+                    // levels further (the nightly input of 12-29).
+                    steps = iter_steps
+                        .iter()
+                        .map(|s| shift_cells(ar, &s.shifted(hops), hops))
+                        .collect();
                     cur_t = it;
                     at = At::Iteration;
                 }
@@ -4843,14 +6181,23 @@ impl<'a> SourceReader<'a> {
                         indices.push(self.plan_index(ar, t, scope, expr, display)?);
                     }
                     let unindexed = indices.is_empty();
+                    // A whole row or column an index names (`$s.rows[$n]`,
+                    // #3367), where a copy reads it as cells: the reference
+                    // ends at that index of the grid.
+                    let line = (indices.len() == 1
+                        && matches!(address, GridAddress::Rows | GridAddress::Columns)
+                        && read_as.is_none()
+                        && ar.whole_grid
+                        && i + 1 == parts.len())
+                    .then(|| indices[0].clone());
                     let placed = address.place(indices);
                     // A whole row, column, range or grid, where a copy
                     // reads it as cells: the reference ends at the grid,
                     // and the copy reads the address from it.
                     let whole = placed.is_none()
-                        && read_as.is_none()
-                        && ar.whole_grid
-                        && unindexed
+                        && (read_as.is_none() && ar.whole_grid
+                            || read_as == Some(ReadAs::Point) && ar.whole_points)
+                        && (unindexed || line.is_some())
                         && i + 1 == parts.len();
                     if placed.is_none() && !whole {
                         return Err(Error::UnsupportedFor {
@@ -4905,6 +6252,9 @@ impl<'a> SourceReader<'a> {
                     if whole {
                         steps.push(Step::Elem(grid));
                         at = At::Elem(grid);
+                        if let Some(line) = line {
+                            steps.push(Step::Iter(line));
+                        }
                         break;
                     }
                     let (row, col) = placed.expect("a place");
@@ -5432,6 +6782,24 @@ impl<'a> SourceReader<'a> {
                                 }
                             }
                         }
+                        // The vertices of a shape over iterations read
+                        // whole: not yet read so (ADR 0075, #3847), a
+                        // refusal that says how to read them, not that the
+                        // shape is a collection.
+                        At::Elem(e)
+                            if !after_iface
+                                && self.item_by_name(cur_t, e, name) == Some(None)
+                                && d.part_indices(part).next().is_none()
+                                && {
+                                    let ty = self.outlined(cur_t).elems[e.index()].component_type;
+                                    ty.def().machinery == Some(Machinery::OverIterations)
+                                        && ty.is_graphical()
+                                } =>
+                        {
+                            return Err(Error::Unsupported(format!(
+                                "`${display}` read whole, the {name} of a shape through points a build counts: read each by its index, as `${display}[1]`"
+                            )));
+                        }
                         // `$rp.vertices`, `$rp.vertices[2]`, `$rp.vertex2`: a
                         // repeat-like type's items by the names it gives them
                         // (ADR 0091), read as `$rp` and `$rp[2]` are.
@@ -5634,6 +7002,17 @@ impl<'a> SourceReader<'a> {
                                 Some(itself) if name == "value" => itself,
                                 _ => name,
                             };
+                            // A selection that picks one letter stands for
+                            // it: its text is the letter (CHOICES-1.8).
+                            let name = if name == "text"
+                                && component_type.shows_its_one_number()
+                                && self.one_pick(ar, cur_t, e)
+                                    == Some(Some(crate::components::EntryKind::Text))
+                            {
+                                "value"
+                            } else {
+                                name
+                            };
                             if component_type.entry_itself() == Some(name)
                                 && matches!(
                                     steps.last(),
@@ -5657,7 +7036,8 @@ impl<'a> SourceReader<'a> {
                                     Some(Step::Item(Collection::ListPoints, _))
                                 ) =>
                                 {
-                                    list_row_type(component_type)
+                                    self.made_row_type(cur_t, e)
+                                        .unwrap_or_else(|| list_row_type(component_type))
                                 }
                                 // After `$l[$k]` of a list of components, one
                                 // of its items, all of one type.
@@ -5702,6 +7082,31 @@ impl<'a> SourceReader<'a> {
                                 component_type.def().list.is_none()
                                     || self.tag_has_prop(cur_t, e, component_type, name)
                             });
+                            // An item of a list of components by an index
+                            // has the props of the list's type only: a
+                            // rectangle's width is none in a list of
+                            // polygons (LISTS-2.8, #4719).
+                            let list = match item_of {
+                                Some((lt, le, x)) if x == e => Some((lt, le)),
+                                _ if matches!(
+                                    steps.last(),
+                                    Some(Step::Item(Collection::Items, _))
+                                ) =>
+                                {
+                                    Some((cur_t, e))
+                                }
+                                _ => None,
+                            };
+                            let sel = match (sel, list) {
+                                (Some(_), Some((lt, le)))
+                                    if self.items_type(ar, lt, le).is_some_and(|ty| {
+                                        ty != component_type && ty.named_prop(name).is_none()
+                                    }) =>
+                                {
+                                    None
+                                }
+                                (sel, _) => sel,
+                            };
                             // A name made for an entry by rule is still read,
                             // with a warning that suggests the index form
                             // (PROPERTIES-1.5, #3448).
@@ -6341,6 +7746,16 @@ impl<'a> SourceReader<'a> {
                                 // A selection that picks one is no collection
                                 // and has no count (CHOICES-1.8).
                                 let uncounted = own == "numItems" && self.selects_one(cur_t, e);
+                                // The text, LaTeX and math of a selection's
+                                // number are that one number's: none where it
+                                // picks several, or picks no number (#5224).
+                                let shown = || {
+                                    matches!(own, "text" | "latex" | "math")
+                                        && component_type.shows_its_one_number()
+                                        && self.one_pick(ar, cur_t, e).is_some_and(|kind| {
+                                            kind != Some(crate::components::EntryKind::Number)
+                                        })
+                                };
                                 // An attribute the core reads is no property
                                 // (LISTS-2.3).
                                 let unnamed = || {
@@ -6357,7 +7772,11 @@ impl<'a> SourceReader<'a> {
                                 // (LISTS-2.3, #3850).
                                 let for_entries =
                                     || own == "styleNumber" && component_type.gathers_components();
-                                !(uncounted || unnamed() || of_no_list() || for_entries())
+                                !(uncounted
+                                    || unnamed()
+                                    || of_no_list()
+                                    || for_entries()
+                                    || shown())
                             });
                             let Some(sel) = sel else {
                                 // What some branch lacks names nothing
@@ -6369,10 +7788,21 @@ impl<'a> SourceReader<'a> {
                                 {
                                     return Err(lacks);
                                 }
+                                // An older count name is named as written,
+                                // not as the count it once was (#5256).
+                                let older = name != "text"
+                                    && crate::components::values::list::names_nothing(name)
+                                    && crate::components::values::list::is_typed_list(
+                                        component_type,
+                                    );
                                 let (name, tag, prop) = (
                                     self.written_or_label(m, first + i, cur_t, e),
                                     self.written_tag(cur_t, e),
-                                    component_type.canonical_prop(name).into(),
+                                    if older {
+                                        name.into()
+                                    } else {
+                                        component_type.canonical_prop(name).into()
+                                    },
                                 );
                                 if component_type.plays(Role::Group)
                                     && !after_iface
@@ -6395,8 +7825,8 @@ impl<'a> SourceReader<'a> {
                                 }
                                 // An input that repeats its cells is one
                                 // component, not a collection of them.
-                                let collection =
-                                    component_type.lists_items() && !component_type.is_input();
+                                let collection = older
+                                    || component_type.lists_items() && !component_type.is_input();
                                 return Err(if collection {
                                     Error::CollectionHasNoProp { name, tag, prop }
                                 } else {
@@ -6459,6 +7889,30 @@ impl<'a> SourceReader<'a> {
                 // One holding only a `$ref` stands for what that names.
                 // Holding several, it has no entries: the index names
                 // nothing, an error that says to name the one meant.
+                // `$c[1][2]`: an index after an item of a collect whose
+                // source alone says what it gathers reads into that item as
+                // where it is written, the value its copy has (LISTS-2.4).
+                if let At::Elem(e) = at
+                    && prop.is_none()
+                    && entries.is_empty()
+                    && let [.., Step::Elem(c), Step::Item(Collection::Gathered, ip)] = &steps[..]
+                    && *c == e
+                    && steps[..steps.len() - 1]
+                        .iter()
+                        .all(|s| matches!(s, Step::Elem(_)))
+                    && matches!(
+                        self.outlined(cur_t).elems[e.index()].body,
+                        Body::Collect { .. }
+                    )
+                    && let Some(k) = ip.constant_value().and_then(|k| usize::try_from(k).ok())
+                    && let Some(found) = self.gathered_members(ar, cur_t, e)
+                    && let Some(&(mt, x)) = k.checked_sub(1).and_then(|k| found.get(k))
+                    && mt == cur_t
+                {
+                    steps.truncate(steps.len() - 2);
+                    steps.push(Step::Elem(x));
+                    at = At::Elem(x);
+                }
                 if matches!(at, At::Iteration) {
                     let held = self.components(cur_t, &self.outlined(cur_t).children);
                     match held[..] {
@@ -7034,6 +8488,28 @@ impl<'a> SourceReader<'a> {
                         && i + 2 == parts.len()
                         && self.dast.strings.get(names[i + 1]).trim() == "value"
                         && self.dast.part_indices(parts[i + 1]).next().is_some();
+                    // `$s[k].anchor`: where the row a sort or a shuffle
+                    // makes for its `k`-th entry is drawn, which a drag of
+                    // that row moves (#4378).
+                    if !points
+                        && prop.is_none()
+                        && entries.is_empty()
+                        && i + 2 == parts.len()
+                        && self.made_row_type(cur_t, e).is_some()
+                        && self.literal_operands(ar, cur_t, e)
+                        && self.dast.part_indices(parts[i + 1]).next().is_none()
+                        && ["anchor", "anchorX", "anchorY"].iter().any(|a| {
+                            self.dast
+                                .strings
+                                .get(names[i + 1])
+                                .trim()
+                                .eq_ignore_ascii_case(a)
+                        })
+                    {
+                        let ip = self.plan_index(ar, t, scope, expr, display)?;
+                        steps.push(Step::Item(Collection::ListPoints, ip));
+                        continue;
+                    }
                     if prop.is_some() || (i + 1 != parts.len() && !coord_next && !value_next) {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
@@ -7197,6 +8673,7 @@ impl<'a> SourceReader<'a> {
                         Some(Child::Elem(x)) => {
                             steps.push(Step::Elem(x));
                             at = At::Elem(x);
+                            item_of = Some((cur_t, e, x));
                         }
                         // An item written as a reference: what it names,
                         // from the list, where that is an element of the
@@ -7216,6 +8693,7 @@ impl<'a> SourceReader<'a> {
                             };
                             steps = plan.steps.clone();
                             at = At::Elem(x);
+                            item_of = Some((cur_t, e, x));
                         }
                         // Past its items (DIAGNOSTICS-2.7).
                         _ => {
@@ -8525,6 +10003,19 @@ impl<'a> SourceReader<'a> {
         if ar.prop_sel(self.dast, ty, name).is_some() {
             return None;
         }
+        // A module holding one component, its attributes and a setup
+        // aside, stands for it as a group of one does (LISTS-2.4, #5276).
+        let el = &self.outlined(t).elems[e.index()];
+        if el.component_type.plays(Role::Module) && matches!(el.body, Body::Plain) {
+            let mut held = el.children.iter().filter(|c| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                c => !self.never_shown(t, c),
+            });
+            return match (held.next(), held.next()) {
+                (Some(&Child::Elem(k)), None) => Some(k),
+                _ => None,
+            };
+        }
         self.one_held(t, e)
     }
 
@@ -8716,8 +10207,22 @@ impl<'a> SourceReader<'a> {
         self.settled.held_copies.get(&(t, e)).copied()
     }
 
+    /// What `_addedChildren` `e` of template `t` is (ADR 0138, as amended):
+    /// its log's base, and for a gate its digit and the log's reference.
+    pub(in crate::compile) fn added_part(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(u32, Option<(u32, RefId)>)> {
+        Some(match *self.settled.added_parts.get(&(t, e))? {
+            AddedPart::Outer { base } => (base, None),
+            AddedPart::Gate { digit, base, log } => (base, Some((digit, log))),
+        })
+    }
+
     /// The reference adder `e` of template `t` has to the count of the
-    /// children it adds, when its target is static (ADR 0138): its source's
+    /// children it adds, and its digit in the log, when its target is
+    /// static (ADR 0138): its source's
     /// for a copy or an extend of its template that writes no target and no
     /// children, which adds the same.
     pub(in crate::compile) fn added_count_ref(
@@ -8725,7 +10230,7 @@ impl<'a> SourceReader<'a> {
         ar: &Arenas,
         t: TemplateId,
         mut e: ElemId,
-    ) -> Option<RefId> {
+    ) -> Option<(RefId, u32)> {
         for _ in 0..32 {
             if let Some(&p) = self.settled.added.get(&(t, e)) {
                 return Some(p);
@@ -9151,6 +10656,63 @@ impl<'a> SourceReader<'a> {
     /// (#4405). Its entries are then points, two cells each (LISTS-2.3,
     /// #4313); not where one is written with another count of coordinates,
     /// each entry then a math.
+    /// The type of the rows element `e` of template `t` makes for its
+    /// entries, when it is a sort or a shuffle, which keeps where they are
+    /// drawn (#4378): its `type`'s, a math's where it writes none.
+    fn made_row_type(&self, t: TemplateId, e: ElemId) -> Option<ComponentType> {
+        let el = &self.outlined(t).elems[e.index()];
+        el.component_type.prop_index("rowAnchors")?;
+        let written = (el.node != NodeId::NONE)
+            .then(|| self.dast.attr_peek(el.node, "type"))
+            .flatten()
+            .and_then(|a| self.attr_text(a))
+            .map(|s| s.trim().to_ascii_lowercase());
+        Some(crate::components::entry_row_type(
+            match written.as_deref() {
+                Some("number") => EntryKind::Number,
+                Some("text") => EntryKind::Text,
+                Some("boolean") => EntryKind::Boolean,
+                _ => EntryKind::Math,
+            },
+        ))
+    }
+
+    /// Whether the operands of element `e` of template `t`, or of what it
+    /// copies, are bare text alone (`<sort>3 1 2</sort>`): its rows are made
+    /// from them, with nothing of their own. An operand that is an element
+    /// or a reference has an anchor of its own that a made row doesn't
+    /// keep, so a property after an entry of it stays refused (#4378).
+    fn literal_operands(&self, ar: &Arenas, mut t: TemplateId, mut e: ElemId) -> bool {
+        let d = self.dast;
+        for _ in 0..16 {
+            let el = self.elem(t, e);
+            let kids = if el.node == NodeId::NONE {
+                &[][..]
+            } else {
+                d.children(el.node)
+            };
+            if kids.iter().any(|&n| d.kind(n) != NodeKind::Text) {
+                return false;
+            }
+            if kids.iter().any(|&n| !d.str(n).trim().is_empty()) {
+                return true;
+            }
+            // A copy whose referent planning hasn't named yet: as it will
+            // be, which a later pass decides.
+            let Some(of) = el.extend else {
+                return el.node != NodeId::NONE
+                    && ["extend", "copy", "copyWithState"]
+                        .iter()
+                        .any(|a| d.attr_peek(el.node, a).is_some());
+            };
+            let Some(target) = self.static_target(ar, t, of) else {
+                return false;
+            };
+            (t, e) = target;
+        }
+        false
+    }
+
     fn orders_points(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         if el.node == NodeId::NONE || el.component_type.resolve_prop("componentOrder").is_none() {
@@ -9257,6 +10819,23 @@ impl<'a> SourceReader<'a> {
                 _ => false,
             })
             .then_some(n)
+    }
+
+    /// How many entries the value of element `e` of template `t` has,
+    /// where it is an operator on each entry of a tuple written as its
+    /// content (a `<round>` of `(1.4, 2.2)`): its `list` has as many
+    /// (LISTS-1.2, #4872). None for any other.
+    pub(in crate::compile) fn kept_entries(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let el = self.elem(t, e);
+        if el.node == NodeId::NONE
+            || el.component_type != el.planned_as
+            || !el.component_type.def().flags.keeps_entries
+        {
+            return None;
+        }
+        let mt = self.math_text(self.dast.children(el.node)).ok()?;
+        let entries = expr::tuple_entries(mt.tokens())?;
+        Some(entries.len()).filter(|&n| crate::components::values::math::holds_entries(n))
     }
 
     /// An entry of the entries element `e` of template `t` holds, by
@@ -9722,6 +11301,18 @@ impl<'a> SourceReader<'a> {
     /// its type: a type none can be made for is refused at the reference,
     /// which the choice outlives (sealing refuses the planned type).
     fn iface_stand_in(&self, steps: &[Step], case_copy: bool, evaluated: bool) -> Result<()> {
+        // A conditional in each case whose own cases hold text: what it
+        // shows is no one component a stand-in could be, and would read as
+        // a blank (#3840).
+        if let Some(Step::Iface(cid, id)) = steps.last()
+            && !id.is_empty()
+            && self.iface_choice_of_text(*cid, id)
+        {
+            return Err(Error::Unsupported(format!(
+                "a <conditionalContent> whose cases hold text, named in each case ('{}'): write each case's text in a <text>",
+                self.names().path_text(id)
+            )));
+        }
         if let Some(Step::Iface(cid, id)) = steps.last()
             && !id.is_empty()
             && let Some(ty) = self.iface_join(*cid, id)
@@ -9744,6 +11335,26 @@ impl<'a> SourceReader<'a> {
             )));
         }
         Ok(())
+    }
+
+    /// Whether interface name `id` of choice `cid` names, in some branch,
+    /// a conditional one of whose cases holds text of its own.
+    fn iface_choice_of_text(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        self.choice(cid).branches.iter().any(|&b| {
+            let NameHit::One(x) = self.iface_hit(b, id) else {
+                return false;
+            };
+            let Body::Choice(inner) = self.outlined(b).elems[x.index()].body else {
+                return false;
+            };
+            let def = self.choice(inner);
+            def.reactive
+                && def.branches.iter().any(|&ib| {
+                    self.outlined(ib).children.iter().any(|c| {
+                        matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty())
+                    })
+                })
+        })
     }
 
     /// Whether interface name `id` of choice `cid` names a choice (a
@@ -10806,6 +12417,33 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The type of the value of each iteration of repeat template `t`, where
+    /// each shows only that value (`<repeat valueName="v">$v</repeat>`,
+    /// #3840): one component of it per iteration.
+    fn iteration_value_shown(&self, t: TemplateId) -> Option<ComponentType> {
+        let tpl = self.outlined(t);
+        let mut kids = tpl.children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(&Child::Macro(rc)), None) = (kids.next(), kids.next()) else {
+            return None;
+        };
+        let m = tpl.ref_children[rc.index()].node;
+        let d = self.dast;
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        if d.macro_has_index(m) {
+            return None;
+        }
+        let (0, v) = self.lookup_in_doc(t, ROOT_SCOPE, name, 0, m).ok()?? else {
+            return None;
+        };
+        let el = &tpl.elems[v.index()];
+        el.is_iteration_value().then_some(el.component_type)
+    }
+
     /// The item type of the collections choice `x` of template `t` shows one
     /// of: a conditional, or a select of one pick, each of whose branches
     /// holds one, joined. A group of a reference to it holds that one.
@@ -10939,8 +12577,28 @@ impl<'a> SourceReader<'a> {
                 NameHit::One(x) => self.collection_item(b, x),
                 _ => None,
             })
-            .collect::<Option<_>>()?;
+            .collect::<Option<_>>()
+            .or_else(|| self.iface_repeats_of_values(cid, id))?;
         crate::components::types::join(&types)
+    }
+
+    /// Where interface name `id` of choice `cid` is in every branch a
+    /// repeat each of whose iterations shows only its value
+    /// (`<repeat valueName="v">$v</repeat>`, #3840): their item types, one
+    /// type its `for` gives when planned. Beside any other collection they
+    /// may differ, so only where every branch's is one.
+    fn iface_repeats_of_values(&self, cid: ChoiceId, id: &[NameId]) -> Option<Vec<ComponentType>> {
+        self.choice(cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => match self.outlined(b).elems[x.index()].body {
+                    Body::Repeat { template } => self.iteration_value_shown(template),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect()
     }
 
     /// Whether branch `b` of a choice holds other than one component,
@@ -11377,23 +13035,47 @@ impl<'a> SourceReader<'a> {
     pub(in crate::compile) fn iface_indexable(&self, cid: ChoiceId, id: &[NameId]) -> bool {
         self.choice(cid).reactive
             && self.iface_collection(cid, id).is_some()
-            && self
-                .choice(cid)
-                .branches
-                .iter()
-                .all(|&b| match self.iface_member(b, id) {
-                    Some(x) => match self.outlined(b).elems[x.index()].body {
-                        Body::Repeat { .. } => true,
-                        Body::Choice(c) => !self.choice(c).reactive,
-                        // A list of points: each is a point of its own.
-                        // One of components: each is one (LISTS-2.5).
-                        _ => {
-                            let ty = self.elem(b, x).component_type;
-                            ty.holds_list_points() || ty.plays(Role::ItemList)
-                        }
-                    },
-                    None => false,
+            && self.iface_members_indexable(cid, id)
+    }
+
+    /// [`Self::iface_indexable`] for an index with names after it
+    /// (`$cc.r[1].t`): what each case's names read there is joined, so
+    /// the iterations of a repeat may hold several components (#5616).
+    pub(in crate::compile) fn iface_indexable_by(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+        names_follow: bool,
+    ) -> bool {
+        self.iface_indexable(cid, id)
+            || names_follow
+                && self.choice(cid).reactive
+                && self.choice(cid).branches.iter().all(|&b| {
+                    self.iface_member(b, id).is_some_and(|x| {
+                        matches!(self.outlined(b).elems[x.index()].body, Body::Repeat { .. })
+                    })
                 })
+    }
+
+    /// Whether every branch's element for interface name `id` of `cid` is
+    /// one an index reads into case by case.
+    fn iface_members_indexable(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        self.choice(cid)
+            .branches
+            .iter()
+            .all(|&b| match self.iface_member(b, id) {
+                Some(x) => match self.outlined(b).elems[x.index()].body {
+                    Body::Repeat { .. } => true,
+                    Body::Choice(c) => !self.choice(c).reactive,
+                    // A list of points: each is a point of its own.
+                    // One of components: each is one (LISTS-2.5).
+                    _ => {
+                        let ty = self.elem(b, x).component_type;
+                        ty.holds_list_points() || ty.plays(Role::ItemList)
+                    }
+                },
+                None => false,
+            })
     }
 
     /// The plan of reference `m`, `steps` its path as far as the interface
@@ -11423,7 +13105,8 @@ impl<'a> SourceReader<'a> {
         let Some((Step::Iface(cid, path), before)) = steps.split_last() else {
             return Ok(None);
         };
-        if !self.iface_indexable(*cid, path) {
+        let names_follow = self.names_after(m, at).is_some_and(|rest| !rest.is_empty());
+        if !self.iface_indexable_by(*cid, path, names_follow) {
             return Ok(None);
         }
         let index = self.plan_index(ar, t, scope, expr, display)?;
@@ -11622,7 +13305,7 @@ impl<'a> SourceReader<'a> {
     /// items (ADR 0143, decision 2), so outlining refuses none of them.
     fn iface_all_collections(&self, cid: ChoiceId, id: &[NameId]) -> bool {
         !id.is_empty()
-            && self
+            && (self
                 .choice(cid)
                 .branches
                 .iter()
@@ -11630,6 +13313,7 @@ impl<'a> SourceReader<'a> {
                     NameHit::One(x) => self.collection_item(b, x).is_some(),
                     _ => false,
                 })
+                || self.iface_repeats_of_values(cid, id).is_some())
     }
 
     /// Whether the branches' elements named `id` of choice `cid` are
@@ -12595,7 +14279,32 @@ impl SourceReader<'_> {
             // A response per iteration of a repeat in it, as many as the
             // run counts: no field reads them whole yet, and the answer's
             // own response is none of them.
-            if self.iteration_responses_of(t, e).next().is_some() {
+            // All of them whole, of repeats whose counts are written: their
+            // values joined, as of several (#3680).
+            if plural && self.iteration_record(t, e).is_some() {
+                let ty = self.outlined(t).elems[e.index()].component_type;
+                let name = if submitted {
+                    "submittedResponses"
+                } else {
+                    "currentResponses"
+                };
+                return ty
+                    .prop_index(name)
+                    .map(|pi| (e, PropSel::At(PropAt::Position(pi))))
+                    .ok_or_else(|| Error::SeveralResponses(display.to_string()));
+            }
+            // With a `<considerAsResponses>`, the values it names are its
+            // responses, the inputs in the repeat none of them
+            // (answer.consider-as-responses, #3680).
+            let designated = !values.is_empty() && {
+                let node = self.outlined(t).elems[e.index()].written();
+                node != NodeId::NONE
+                    && self.dast.children(node).iter().any(|&c| {
+                        self.dast.kind(c) == NodeKind::Element
+                            && self.dast.str(c) == "considerAsResponses"
+                    })
+            };
+            if !designated && self.iteration_responses_of(t, e).next().is_some() {
                 return Err(if plural {
                     Error::Unsupported(format!(
                         "'${display}', all the responses of an <answer> with an input in a <repeat>: name one, as ${display}.r[1].mi"
@@ -12956,15 +14665,25 @@ enum ReadAs {
 pub(in crate::compile) struct GridLines {
     pub(in crate::compile) part: crate::components::containers::spreadsheet::placement::Part,
     pub(in crate::compile) lines: Vec<Vec<(i64, i64)>>,
+    /// The row of a `Part::Row`, or the column of a `Part::Column`, that an
+    /// index a value gives names (`$s.rows[$n]`, #3367): its place in
+    /// `lines` is 0, and the reference ends at this index.
+    pub(in crate::compile) at: Option<IndexPlan>,
 }
 
 /// A spreadsheet's element tree as outlining made it, for placing its
 /// cells at compile: `unknown` once something a build decides is met (a
-/// `$ref` child, a copy).
+/// `$ref` child, a copy); `going` once it holds a whole row or column an
+/// index a value gives names (`$s.rows[$n]`, #3367), whose cells are there
+/// only while the index names one, and are not placed here.
 struct OutlinePlaces<'r, 'a> {
     rd: &'r SourceReader<'a>,
     t: TemplateId,
     unknown: std::cell::Cell<bool>,
+    going: std::cell::Cell<bool>,
+    /// The references planned so far, where a cell made of such a row or
+    /// column is told by its own.
+    refs: &'r [RefPlan],
 }
 
 impl crate::components::containers::spreadsheet::placement::PlaceTree for OutlinePlaces<'_, '_> {
@@ -12974,6 +14693,21 @@ impl crate::components::containers::spreadsheet::placement::PlaceTree for Outlin
         use crate::components::containers::spreadsheet::placement::{Part, part_of};
         let el = &self.rd.outlined(self.t).elems[c.index()];
         let part = part_of(el.component_type);
+        // A cell a whole row or column an index names made: there only
+        // while the index names one.
+        if part == Part::Cell
+            && el.node == NodeId::NONE
+            && el.extend.is_some_and(|p| {
+                self.refs.get(p.index()).is_some_and(|plan| {
+                    plan.steps
+                        .iter()
+                        .any(|s| matches!(s, Step::Iter(ix) if ix.constant_value().is_none()))
+                })
+            })
+        {
+            self.going.set(true);
+            return Part::Other;
+        }
         // What places: a copy, a repeat or a choice is a build's.
         if part != Part::Other && (el.extend.is_some() || !matches!(el.body, Body::Plain)) {
             self.unknown.set(true);
@@ -12987,8 +14721,13 @@ impl crate::components::containers::spreadsheet::placement::PlaceTree for Outlin
             .iter()
             .filter_map(|k| match k {
                 Child::Elem(k) => Some(*k),
-                Child::Macro(_) => {
-                    self.unknown.set(true);
+                Child::Macro(k) => {
+                    let m = self.rd.outlined(self.t).ref_children[k.index()].node;
+                    if names_whole_grid(self.rd.dast, m) && self.rd.dast.macro_has_index(m) {
+                        self.going.set(true);
+                    } else {
+                        self.unknown.set(true);
+                    }
                     None
                 }
                 Child::Text(_) => None,
@@ -13522,8 +15261,11 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || plan.node == NodeId::NONE {
             return None;
         }
-        let Some(&Step::Elem(grid)) = plan.steps.last() else {
-            return None;
+        // A row or column an index names ends at that index (#3367).
+        let (grid, at) = match plan.steps[..] {
+            [.., Step::Elem(grid), Step::Iter(ref ix)] => (grid, Some(ix.clone())),
+            [.., Step::Elem(grid)] => (grid, None),
+            _ => return None,
         };
         let rt = self.template_up(t, plan.hops);
         let els = &self.outlined(rt).elems;
@@ -13534,7 +15276,12 @@ impl SourceReader<'_> {
             return None;
         }
         let &name = self.dast.macro_path(plan.node).last()?;
-        let address = GridAddress::of(self.dast.strings.get(name).trim())?;
+        let name = self.dast.strings.get(name).trim();
+        let address = GridAddress::of(name).or_else(|| {
+            GridAddress::read_as(name)
+                .filter(|&(_, r)| r == ReadAs::Point)
+                .map(|(a, _)| a)
+        })?;
         let display = self.dast.macro_display(plan.node);
         let span = |a: i64, b: i64| a.min(b)..=a.max(b);
         let size = || -> Result<(i64, i64)> {
@@ -13554,19 +15301,39 @@ impl SourceReader<'_> {
         };
         let lines = (|| -> Result<GridLines> {
             Ok(match address {
+                _ if at.is_some()
+                    && !matches!(address, GridAddress::Rows | GridAddress::Columns) =>
+                {
+                    return Err(Error::Internal(
+                        "an index ends only a grid's rows or columns".into(),
+                    ));
+                }
                 GridAddress::Range((r1, c1), (r2, c2)) => GridLines {
                     part: Part::Block,
                     lines: span(r1, r2)
                         .map(|r| span(c1, c2).map(|c| (r, c)).collect())
                         .collect(),
+                    at: None,
                 },
                 GridAddress::Row(r) => GridLines {
                     part: Part::Row,
                     lines: vec![(1..=size()?.1).map(|c| (r, c)).collect()],
+                    at: None,
                 },
                 GridAddress::Column(c) => GridLines {
                     part: Part::Column,
                     lines: (1..=size()?.0).map(|r| vec![(r, c)]).collect(),
+                    at: None,
+                },
+                GridAddress::Rows if at.is_some() => GridLines {
+                    part: Part::Row,
+                    lines: vec![(1..=size()?.1).map(|c| (0, c)).collect()],
+                    at: at.clone(),
+                },
+                GridAddress::Columns if at.is_some() => GridLines {
+                    part: Part::Column,
+                    lines: (1..=size()?.0).map(|r| vec![(r, 0)]).collect(),
+                    at: at.clone(),
                 },
                 GridAddress::Rows | GridAddress::Columns => {
                     let (rows, cols) = size()?;
@@ -13575,6 +15342,7 @@ impl SourceReader<'_> {
                         lines: (1..=rows)
                             .map(|r| (1..=cols).map(|c| (r, c)).collect())
                             .collect(),
+                        at: None,
                     }
                 }
                 GridAddress::Cell(..) => {
@@ -13583,6 +15351,62 @@ impl SourceReader<'_> {
             })
         })();
         Some(lines)
+    }
+
+    /// The places a reference to a spreadsheet's whole grid, row, column
+    /// or range read as points names (`$s.pointsInCells`, planned where a
+    /// list extends it, `Arenas::whole_points`): a reference to each
+    /// place's point, row by row (by column for `pointsInColumns`), a
+    /// blank where it holds none (#5253).
+    /// None for a reference to anything else.
+    pub(in crate::compile) fn grid_point_refs(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<Result<Vec<RefId>>> {
+        let plan = ar.refs[p.index()].clone();
+        let &name = self.dast.macro_path(plan.node).last()?;
+        let (address, _) = GridAddress::read_as(self.dast.strings.get(name).trim())
+            .filter(|&(_, r)| r == ReadAs::Point)?;
+        let lines = match self.grid_lines(ar, t, p)? {
+            Ok(lines) => lines,
+            Err(error) => return Some(Err(error)),
+        };
+        let Some(&Step::Elem(grid)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.template_up(t, plan.hops);
+        let item = ElemId::from_index(0);
+        let Body::Repeat { template: rows } = self.outlined(rt).elems[grid.index()].body else {
+            return None;
+        };
+        let Body::Repeat { template: cols } = self.outlined(rows).elems[item.index()].body else {
+            return None;
+        };
+        let place_ty = self.outlined(cols).elems[item.index()].component_type;
+        let point = RefProp::named(place_ty, "point")?;
+        // Row by row, or by column for `pointsInColumns`, as the current
+        // core groups them.
+        let mut places: Vec<(i64, i64)> = lines.lines.into_iter().flatten().collect();
+        if matches!(address, GridAddress::Columns) {
+            places.order_by_key(|&(r, c)| (c, r));
+        }
+        let refs = places
+            .into_iter()
+            .map(|(r, c)| {
+                let mut one = plan.clone();
+                one.steps.extend([
+                    Step::Iter(IndexPlan::constant(r)),
+                    Step::Elem(item),
+                    Step::Iter(IndexPlan::constant(c)),
+                    Step::Elem(item),
+                ]);
+                one.prop = Some(point);
+                ar.push_ref(one)
+            })
+            .collect();
+        Some(Ok(refs))
     }
 
     /// The rows and columns of spreadsheet `e` of template `t` when its
@@ -13598,9 +15422,11 @@ impl SourceReader<'_> {
             rd: self,
             t,
             unknown: std::cell::Cell::new(false),
+            going: std::cell::Cell::new(false),
+            refs: &[],
         };
         let placed = placement::place(&tree, e);
-        if tree.unknown.get() || placed.looked_through {
+        if tree.unknown.get() || tree.going.get() || placed.looked_through {
             return None;
         }
         let least = |name: &str| -> Option<i64> {
@@ -13641,11 +15467,16 @@ impl SourceReader<'_> {
             rd: self,
             t,
             unknown: std::cell::Cell::new(false),
+            going: std::cell::Cell::new(false),
+            refs: &ar.refs,
         };
         let placed = placement::place(&tree, e);
         if tree.unknown.get() || placed.looked_through {
             return;
         }
+        // Past the rest, a place is named only while the row or column an
+        // index names is there (#3367).
+        let going = tree.going.get();
         // A least size: its literal number, rounded a half up, the default
         // when below 0 or not a number; None when a value decides it.
         let least = |name: &str| -> Option<i64> {
@@ -13666,7 +15497,7 @@ impl SourceReader<'_> {
         };
         let (min_rows, min_cols) = (least("minNumRows"), least("minNumColumns"));
         let past = |min: Option<i64>, reach: i64, k: i64| match min {
-            Some(min) => (k > min.max(reach)).then_some(true),
+            Some(min) => (k > min.max(reach)).then_some(!going),
             None => (k > reach).then_some(false),
         };
         let (pr, pc) = (
@@ -13677,10 +15508,18 @@ impl SourceReader<'_> {
         if pr == Some(true) || pc == Some(true) {
             ar.error_at(m, &Error::IndexPastEnd(written));
         } else if pr.is_some() || pc.is_some() {
-            let message = format!(
-                "'${written}' names nothing while the spreadsheet is smaller, and its size is read from a value: it shows a blank then"
-            );
-            ar.warn(m, "doenet-i0054", &message);
+            let message = if going {
+                format!(
+                    "'${written}' names nothing while the row or column an index gives in the spreadsheet isn't there: it shows a blank then"
+                )
+            } else {
+                format!(
+                    "'${written}' names nothing while the spreadsheet is smaller, and its size is read from a value: it shows a blank then"
+                )
+            };
+            // Marked as an index a reader enters is (#3367).
+            let at = if going { self.extend_mark(m) } else { m };
+            ar.warn(at, "doenet-i0054", &message);
         }
     }
 }
@@ -13762,12 +15601,24 @@ impl GridAddress {
 /// column, range or grid (`$s.rangeB2C3`, `$s.row2`, `$s.cells`), with no
 /// index: what a copy may read as cells.
 pub(in crate::compile) fn names_whole_grid(d: &Dast, m: NodeId) -> bool {
-    !d.macro_has_index(m)
-        && d.macro_path(m).len() > 1
-        && d.macro_path(m)
-            .last()
-            .and_then(|&n| GridAddress::of(d.strings.get(n).trim()))
-            .is_some_and(|a| !matches!(a, GridAddress::Cell(..)))
+    let address = d
+        .macro_path(m)
+        .last()
+        .and_then(|&n| GridAddress::of(d.strings.get(n).trim()));
+    d.macro_path(m).len() > 1
+        && match address {
+            None | Some(GridAddress::Cell(..)) => false,
+            // A row or column an index names (`$s.rows[$n]`, #3367), its
+            // one index at the end.
+            Some(GridAddress::Rows | GridAddress::Columns) if d.macro_has_index(m) => {
+                d.macro_ends_in_index(m)
+                    && d.macro_parts(m)
+                        .rev()
+                        .skip(1)
+                        .all(|p| d.part_indices(p).next().is_none())
+            }
+            Some(_) => !d.macro_has_index(m),
+        }
 }
 
 /// A place's letters and digits at the start of `rest` (`B2` of
@@ -13888,3 +15739,30 @@ pub(in crate::compile) fn same_index(
 /// A choice's label, why a branch of it lacks a name, and the values that
 /// fill the code's message, but the reference.
 type LacksName = (String, String, Vec<(&'static str, String)>);
+
+/// Step `s`, read from `by` template levels further down than it was
+/// planned from: each index cell's reference with `by` more hops.
+fn shift_cells(ar: &mut Arenas, s: &Step, by: u32) -> Step {
+    if by == 0 {
+        return s.clone();
+    }
+    let mut shift = |ix: &IndexPlan| IndexPlan {
+        terms: ix
+            .terms
+            .iter()
+            .map(|t| match *t {
+                IndexTerm::Cell(c, neg) => {
+                    let mut plan = ar.refs[c.index()].clone();
+                    plan.hops += by;
+                    IndexTerm::Cell(ar.push_ref(plan), neg)
+                }
+                ref other => other.clone(),
+            })
+            .collect(),
+    };
+    match s {
+        Step::Iter(ix) => Step::Iter(shift(ix)),
+        Step::Item(c, ix) => Step::Item(*c, shift(ix)),
+        other => other.clone(),
+    }
+}

@@ -130,13 +130,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "5 5 1" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: '\frac{6}{1} 6 1' }] } }
-expectedFailures:
-    cells:
-        ref: "#5246"
-        reason: "the change is refused, with an info"
-        fails:
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$g.numerator\" newValue=\"6\"/>"'
 ```
 
 ```yaml case
@@ -158,13 +151,6 @@ expect: { showsOf: [{ name: p, shows: "5 5" }] }
 steps:
     - { do: typeMath, name: a, box: numerator, value: "6", expect: { showsOf: [{ name: p, shows: "6/1 5" }] } }
     - { do: typeMath, name: b, box: denominator, value: "3", expect: { showsOf: [{ name: p, shows: "6/1 5/3" }] } }
-expectedFailures:
-    cells:
-        ref: "#5246"
-        reason: "the change is refused"
-        fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
 ```
 
 ## Properties
@@ -299,6 +285,13 @@ expectedFailures:
         fails:
             - 'after step 3 (submit): renders f: boxCorrectness'
             - 'after step 6 (submit): renders g: boxCorrectness'
+            - 'after the load: unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 1 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 2 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 3 (submit): unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 4 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 5 (typeMath): unexpected error doenet-e0111 at "credit=\"2\""'
+            - 'after step 6 (submit): unexpected error doenet-e0111 at "credit=\"2\""'
 ```
 
 ## References to it
@@ -328,23 +321,17 @@ steps:
 expectedFailures:
     cells:
         ref: "#4905"
-        reason: "a bare reference to a fraction input, an extend or a copy of one is an error, and an updateValue of it changes nothing"
+        reason: "an extend of a fraction input is refused, as its boxes aren't shared, and an updateValue of it changes nothing"
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
-            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
-            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
             - "after step 1 (click): p shows"
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
-            - 'after step 1 (click): unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - 'after step 1 (click): unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
-            - 'after step 1 (click): unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
             - "after step 2 (click): p shows"
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"v\" target=\"$fr\" newValue=\"1/3\"/>"'
-            - 'after step 2 (click): unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - 'after step 2 (click): unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
-            - 'after step 2 (click): unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
+            - 'after step 2 (click): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
 ```
 
 ```yaml case
@@ -385,14 +372,10 @@ expectedFailures:
         reason: "an extend or a copy of a fraction input is an error"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
-            - 'after the load: unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
             - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<fractionInput name=\"c\" copy=\"$fr\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<fractionInput name=\"w\" copyWithState=\"$fr\"/>"'
             - 'after step 2 (typeMath): Error: can''t type into "e": it isn''t drawn'
+            - 'after the load: unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<fractionInput name=\"e\" extend=\"$fr\"/>"'
 ```
 
 ### fractionInput.min-component-width: `minComponentWidth` is the least width of each box, a size
@@ -416,11 +399,6 @@ expectedFailures:
         reason: "the least width is 0 unless written"
         fails:
             - 'after the load: renders c: boxWidths'
-    cells:
-        ref: "#5192"
-        reason: "the least width is 0 unless written"
-        fails:
-            - 'after the load: renders c: boxWidths'
 ```
 
 ```yaml case
@@ -437,15 +415,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$a.minComponentWidth"'
             - 'after the load: unexpected error doenet-e0106 at "$b.minComponentWidth"'
             - 'after the load: unexpected error doenet-e0106 at "$c.minComponentWidth"'
-    cells:
-        ref: "#5192"
-        reason: "it is no property, and isn't read as a size"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-i0051 at "minComponentWidth=\"80px\""'
-            - 'after the load: unexpected error doenet-e0106 at "$a.minComponentWidth"'
-            - 'after the load: unexpected error doenet-e0106 at "$b.minComponentWidth"'
-            - 'after the load: unexpected error doenet-e0106 at "$c.minComponentWidth"'
 ```
 
 ```yaml case
@@ -459,10 +428,5 @@ expectedFailures:
         reason: "no error for a value that is no size"
         fails:
             - 'after the load: no error at "minComponentWidth=\"wide\""'
-            - 'after the load: no error at "minComponentWidth=\"-5\""'
-    cells:
-        ref: "#5192"
-        reason: "no error for a negative size"
-        fails:
             - 'after the load: no error at "minComponentWidth=\"-5\""'
 ```

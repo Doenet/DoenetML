@@ -10,13 +10,14 @@ fn codes(doc: &Document) -> Vec<&str> {
     doc.diagnostics().iter().map(|d| d.code).collect()
 }
 
-/// A text's `numCharacters` counts its value, trimmed and its spaces
-/// collapsed.
+/// A text's `numCharacters` counts its value, each run of spaces one
+/// space, at its ends too.
 #[test]
 fn a_texts_num_characters_counts_its_value() {
     let doc = load(r#"<text name="t">  a   b  </text><p name="p">$t.numCharacters</p>"#).unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
-    assert_eq!(shown(&doc, "p"), "3");
+    // " a b ": its runs of spaces one space, at its ends too (VALUES-2.10).
+    assert_eq!(shown(&doc, "p"), "5");
 }
 
 /// A line's intercepts are `xIntercept` and `yIntercept`; the

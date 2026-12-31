@@ -2249,7 +2249,8 @@ fn a_blank_the_document_can_come_to_is_an_info() {
             format!(
                 r#"{N}<setup><function name="f">2x</function><functionIterates name="fi" function="$f" initialValue="1" numIterates="$n"/></setup><p>$fi[4]</p>"#
             ),
-            vec!["doenet-i0054"],
+            // And the count a reader enters, at `numIterates` (#5180).
+            vec!["cells-setting-default", "doenet-i0054"],
         ),
         (
             format!(
@@ -2271,7 +2272,9 @@ fn a_blank_the_document_can_come_to_is_an_info() {
     ] {
         let doc = load(&src).unwrap();
         let found: Vec<_> = (doc.diagnostics().iter())
+            // The info at a count a reader enters is DIAGNOSTICS-2.9's.
             .filter(|d| d.code != "cells-collect-gathers-nothing")
+            .filter(|d| d.code != "cells-parameter-may-empty")
             .map(|d| d.code)
             .collect();
         assert_eq!(found, codes, "{src}");

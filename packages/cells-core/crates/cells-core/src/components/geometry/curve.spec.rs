@@ -70,6 +70,8 @@ spec! {
     case "a parameter range that follows an input" {
         doenet r#"<numberInput name="n" value="2"/>
                   <graph><curve name="c" parMin="$n" parMax="3">(x, x^2)</curve></graph>"#;
+        // A value a reader decides is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "c.samplesX" = 2, "c.samples" = 4 }
         request { "n.value" = -1 }
         expect { "c.samplesX" = -1, "c.samples" = 1 }
@@ -278,5 +280,34 @@ spec! {
         expect { "P.x" = 2, "P.y" = 5, "Q.x" = 5, "Q.y" = 2 }
         request { "P.x" = -2 }
         expect { "P.x" = -2, "P.y" = -3 }
+    }
+
+    // A `<list>` writing no attribute among its vectors is what it holds;
+    // one with attributes is no vector, an error (#2995).
+    case "control vectors a list holds" {
+        doenet r#"<math name="a">(-5,1)</math><math name="b">(3,4)</math>
+                  <graph>
+                    <curve name="c" through="(-5,0) (0,5) (5,0)">
+                      <bezierControls>
+                        <controlVectors>(-2,2)</controlVectors>
+                        <controlVectors direction="both"><list>$a $b</list></controlVectors>
+                        <controlVectors>(1,7)</controlVectors>
+                      </bezierControls>
+                    </curve>
+                  </graph>
+                  <text name="t">$c.controlVectors</text>"#;
+        expect { "t.value" = "(-2, 2), (2, -2), (-5, 1), (3, 4), (1, 7), (-1, -7)" }
+        diagnostics []
+    }
+
+    case "a list with attributes among control vectors is an error" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4)">
+                      <bezierControls>
+                        <controlVectors><list type="math">(1,0)</list></controlVectors>
+                      </bezierControls>
+                    </curve>
+                  </graph>"#;
+        diagnostics["cells-unsupported"]
     }
 }

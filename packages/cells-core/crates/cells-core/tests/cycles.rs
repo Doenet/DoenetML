@@ -264,8 +264,9 @@ fn a_repeat_over_a_cycle_leaves_the_rest() {
 
 /// A ring of extends, each of a component another extend makes or holds
 /// (a math extending a group that holds the next math, a text holding the
-/// next text's extend), is an error at each extend, the tag it makes, not
-/// at its reference and not one for the ring (DIAGNOSTICS-2.5, #5013).
+/// next text's extend), is an error at each extend's reference, not at
+/// the tag it makes and not one for the ring (DIAGNOSTICS-2.5, #5013,
+/// #5233).
 #[test]
 fn a_ring_of_extends_is_an_error_at_each_extend() {
     for (src, n) in [
@@ -296,9 +297,9 @@ fn a_ring_of_extends_is_an_error_at_each_extend() {
         let mut nodes: Vec<_> = errors.iter().map(|d| d.node).collect();
         nodes.dedup();
         assert_eq!(nodes.len(), n, "{src}: {errors:?}");
-        // At the tag, which the message names by no reference.
+        // At the reference, which the message names.
         assert!(
-            errors.iter().all(|d| !d.message.contains("(at `$")),
+            errors.iter().all(|d| d.message.contains("(at `$")),
             "{src}: {errors:?}"
         );
     }

@@ -16,6 +16,7 @@ spec! {
                     <cobwebPolyline name="cw" attractThreshold="0.2" numPoints="$n"
                         function="$f" initialPoint="$P1" numIterationsRequired="3"/>
                   </graph>"#;
+        diagnostics["cells-setting-default"]
         expect { "cw.numPoints" = 1, "cw.numVertices" = 1, "cw.vertex1" = (-1.5, 0),
                  "cw.numIterateValues" = 1,
                  "cw.numGradedVertices" = 0, "cw.fractionCorrectVerticesAdjusted" = 0,
@@ -67,6 +68,7 @@ spec! {
                     <cobwebPolyline name="cw" numPoints="18" function="$f"
                         initialPoint="$x0" lockToSolution/>
                   </graph>"#;
+        diagnostics["cells-setting-default"]
         // A locked vertex is where it belongs whatever is asked: a request
         // on one is dropped.
 
@@ -102,6 +104,7 @@ spec! {
                     <cobwebPolyline name="cv" numPoints="$n" function="$f" initialPoint="(0, 0)" lockToSolution/>
                   </graph>
                   <mathInput name="n" prefill="20"/>"#;
+        diagnostics["cells-setting-default"]
         expect { "cw.numPoints" = 100, "cw.vertex100" = (49, 50), "cw.fractionCorrectVertices" = 1,
                  "cv.numPoints" = 20, "cv.vertex20" = (9, 10) }
         request { "n.value" = 60 }
@@ -113,6 +116,7 @@ spec! {
         doenet r#"<function name="f">x+1</function>
                   <graph><cobwebPolyline name="cv" numPoints="$n" function="$f" initialPoint="(0, 0)" lockToSolution/></graph>
                   <mathInput name="n" prefill="20"/>"#;
+        diagnostics["cells-setting-default"]
         request { "n.value" = 130 }
         expect { "cv.numPoints" = 100 }
         request { "n.value" = 5 }
@@ -123,7 +127,7 @@ spec! {
         doenet r#"<function name="f">x+1</function>
                   <graph><cobwebPolyline name="cv" numPoints="$n" function="$f" initialPoint="(0, 0)" lockToSolution/></graph>
                   <mathInput name="n" prefill="130"/>"#;
-        diagnostics["cells-limit-reached"]
+        diagnostics["cells-limit-reached", "cells-setting-default"]
         expect { "cv.numPoints" = 100, "cv.vertex100" = (49, 50) }
     }
 
@@ -192,6 +196,7 @@ spec! {
                   <graph><cobwebPolyline name="cw" function="$f" numPoints="$n" initialPoint="$ip"/></graph>
                   <answer name="a"><award credit="$cw.fractionCorrectVerticesAdjusted"><when>true</when></award>
                     <considerAsResponses><number>$cw.numIterateValues</number>$cw.vertices</considerAsResponses></answer>"#;
+        diagnostics["cells-setting-default"]
         act("a", "submitAnswer")
         expect { "a.justSubmitted" = 1, "a.credit" = 0 }
         request { "cw.vertex1" = (1, 0) }

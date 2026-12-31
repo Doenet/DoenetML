@@ -1,9 +1,12 @@
 a press sets its target to its new value: cells 10 · essential 1 · constant 8 · instrs 1 · components 5
+a newValue of () blanks a math list's entry, and makes the list one blank: cells 308 · essential 1 · constant 46 · instrs 261 · components 10
+a press sets a graph object's hidden through its hide: cells 48 · essential 14 · constant 26 · instrs 7 · components 12
+a press sets an input's hidden where only hidden is named: cells 26 · essential 7 · constant 14 · instrs 5 · components 8
 an extend of a list passes the write to the list: cells 22 · essential 1 · constant 15 · instrs 6 · components 8
 another count, both fixed by the DoenetML, can never act: cells 16 · essential 2 · constant 12 · instrs 2 · components 9
 a list of points with a sum of a reference takes as many as it has: cells 49 · essential 2 · constant 22 · instrs 25 · components 8
 a count a value decides is left to the click: cells 38 · essential 9 · constant 23 · instrs 6 · components 13
-past a maxNumber written, a fixed count can never act, and a live one is left to the click: cells 20 · essential 1 · constant 12 · instrs 7 · components 7
+past a maxNumber written, a fixed count can never act, and a live one is an info at load: cells 20 · essential 1 · constant 12 · instrs 7 · components 7
 with no type, a text target takes its new value as text (ACTIONS-1.3): cells 25 · essential 7 · constant 15 · instrs 3 · components 8
 its new value may be math, or a condition: cells 19 · essential 2 · constant 13 · instrs 4 · components 13
 an expression is set on a math's expression, simplified as asked: cells 15 · essential 2 · constant 9 · instrs 4 · components 7
@@ -21,7 +24,7 @@ a new value of text joins its text and references: cells 12 · essential 2 · co
 a click on a text presses what waits on it: cells 18 · essential 1 · constant 15 · instrs 2 · components 8
 true for a number target is an error at load: cells 9 · essential 1 · constant 8 · instrs 0 · components 4
 an updateValue with no target is an error at load: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
-a number for a math list's entry is written as its expression: cells 15 · essential 1 · constant 14 · instrs 0 · components 6
+a number for a math list's entry is written as its expression: cells 16 · essential 1 · constant 15 · instrs 0 · components 6
 a written type that disagrees with the target is an error, and ignored: cells 11 · essential 2 · constant 9 · instrs 0 · components 5
 a list that is one list again passes the write to it: cells 22 · essential 1 · constant 15 · instrs 6 · components 8
 a sort takes no write as a whole, an error at load: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
@@ -29,6 +32,7 @@ a sum of two changeable values can't be an action's target: cells 9 · essential
 a newValue of another dimension than the target's written one is an error at load: cells 24 · essential 6 · constant 13 · instrs 2 · components 6
 a choice input target chooses by text, and a literal naming no choice is an error at load: cells 31 · essential 5 · constant 19 · instrs 7 · components 6
 a repeat's index and a repeatForSequence's value can't be an action's target: cells 51 · essential 3 · constant 42 · instrs 6 · components 37
+a target a value decides the case of, with an else, has no info: cells 22 · essential 5 · constant 12 · instrs 5 · components 9
 a target never shown as written is an error at load: cells 22 · essential 4 · constant 15 · instrs 3 · components 10
 a wrapper of several can't be an action's target: cells 22 · essential 3 · constant 17 · instrs 2 · components 18
 a repeatForSequence's value an input is bound to can't be an action's target: cells 36 · essential 12 · constant 18 · instrs 6 · components 9

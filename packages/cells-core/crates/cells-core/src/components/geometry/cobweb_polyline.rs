@@ -252,10 +252,53 @@ fn measures(
     [length, cx, cy]
 }
 
+/// An info at load at each setting read from what a reader enters, which
+/// they can leave no value (DIAGNOSTICS-2.9, #5180): a `numPoints` that is
+/// none is read as not written, one vertex; an `initialPoint` that is no
+/// point makes every vertex blank; an `attractThreshold` that is none
+/// attracts nothing, so only a vertex placed exactly is right.
+fn info_from_input(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
+    use crate::diagnostics::{Meanwhile, meanwhile_args};
+    let numbers = [
+        (
+            "numPoints",
+            attrs.numPoints.as_ref(),
+            Meanwhile::Unwritten,
+            "`numPoints` is read from what a reader enters: while that is no number, it is read as not written, one vertex",
+        ),
+        (
+            "attractThreshold",
+            attrs.attractThreshold.as_ref(),
+            Meanwhile::Default("0"),
+            "`attractThreshold` is read from what a reader enters: while that is no number, it is 0, and only a vertex placed exactly where it belongs is right",
+        ),
+    ];
+    for (name, source, meanwhile, message) in numbers {
+        if let Some(source) = source
+            && ctx
+                .input_may_leave_invalid(source, f64::is_finite)
+                .is_some()
+        {
+            ctx.info_at_attribute(
+                Some(name),
+                "cells-setting-default",
+                message,
+                &meanwhile_args(name, meanwhile),
+            );
+        }
+    }
+    ctx.info_if_reader_decides(
+        "initialPoint",
+        Meanwhile::Blank,
+        "`initialPoint` is read from what a reader enters: while that is no point, every vertex is blank",
+    );
+}
+
 /// Plans the vertices, each from the one before (see the module's
 /// documentation), and the grades the current core gives them.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    info_from_input(ctx, &attrs);
     // Its cap: a literal `numPoints`'s, else the most it holds.
     // Whether its count is a cell, not a number written.
     let live_count = !matches!(

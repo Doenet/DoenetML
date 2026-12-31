@@ -139,11 +139,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -188,11 +183,6 @@ expectedFailures:
         reason: "the info for a negative length from a value marks the whole tag"
         fails:
             - 'after step 2 (typeMath): unexpected info doenet-i0012 at "<sequence length=\"$n\"/>"'
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "length=\"$n\""'
 ```
 
@@ -319,11 +309,6 @@ expectedFailures:
             - 'after step 1 (typeMath): shows'
             - 'after step 2 (typeMath): shows'
             - 'no error at "length=\"4\""'
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a length from a value that no whole step can honor gives no info: diagnostics are of the compile stage only"
-        fails:
             - 'no info at "length=\"$n\""'
 ```
 
@@ -527,11 +512,6 @@ expectedFailures:
         fails:
             - 'no info at "$s[2]"'
             - 'no info at "from=\"$from\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$from\""'
 ```
 
 ```yaml case
@@ -598,13 +578,6 @@ expectedFailures:
             - 'no info at "from=\"$from\""'
             - 'no info at "length=\"$n\""'
             - 'no info at "to=\"$t\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$from\""'
-            - 'no info at "length=\"$n\""'
-            - 'no info at "to=\"$t\""'
 ```
 
 ```yaml case
@@ -637,12 +610,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$s[2]"'
-            - 'no info at "to=\"$t\""'
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "to=\"$t\""'
             - 'no info at "length=\"$n\""'
 ```
@@ -711,11 +678,6 @@ expectedFailures:
         fails:
             - 'no info at "$s[1]"'
             - 'no info at "$s[2]"'
-            - 'no info at "step=\"$step\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "step=\"$step\""'
 ```
 
@@ -868,11 +830,6 @@ expectedFailures:
             - 'no info at "length=\"$n\""'
             - 'no info at "$s[3]"'
             - 'unexpected info doenet-i0012 at "<sequence name=\"s\" length=\"$n\" fixed=\"false\"/>"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

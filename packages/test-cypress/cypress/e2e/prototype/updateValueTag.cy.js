@@ -7,7 +7,7 @@
  * Not ported: "update value set to ignore read only flag", skipped in the
  * original, which reloads with host flags (family 7).
  */
-import { knownFailure } from "./prototype";
+import { knownFailure, loadPrototype } from "./prototype";
 import me from "math-expressions";
 
 describe("Prototype UpdateValue Tag Tests", { tags: ["@group3"] }, function () {
@@ -169,4 +169,70 @@ describe("Prototype UpdateValue Tag Tests", { tags: ["@group3"] }, function () {
             cy.get("#n").should("have.text", "1");
         },
     );
+
+    it("a button placed in a graph is clicked by a press and moved by a drag (#3347)", () => {
+        loadPrototype(`
+    <number name="n">0</number>
+    <graph name="g">
+        <updateValue name="uv" anchor="(0,0)" target="$n" newValue="$n+1" type="number">
+            <label>add</label>
+        </updateValue>
+    </graph>
+    <p name="p">n: $n</p>
+    `);
+        const button = () => cy.get("#g button");
+        button().should("be.visible");
+
+        button().click();
+        cy.get("#p").should("have.text", "n: 1");
+
+        cy.get("#g").then(($g) => {
+            const perUnit = $g[0].clientWidth / 20;
+            button().then(($b) => {
+                const start = $b[0].getBoundingClientRect();
+                const x0 = start.left + start.width / 2;
+                const y0 = start.top + start.height / 2;
+                const pointer = (dx, dy, buttons) => ({
+                    pointerId: 1,
+                    pointerType: "mouse",
+                    isPrimary: true,
+                    button: 0,
+                    buttons,
+                    clientX: x0 + dx,
+                    clientY: y0 + dy,
+                    force: true,
+                });
+                cy.wrap($b).trigger("pointerdown", pointer(0, 0, 1));
+                for (const t of [0, 0.5, 1]) {
+                    cy.wait(50);
+                    cy.get("#g").trigger(
+                        "pointermove",
+                        pointer(t * 4 * perUnit, t * -3 * perUnit, 1),
+                    );
+                }
+                cy.wait(50);
+                cy.document().trigger(
+                    "pointerup",
+                    pointer(4 * perUnit, -3 * perUnit, 0),
+                );
+                cy.wrap($b).trigger(
+                    "click",
+                    pointer(4 * perUnit, -3 * perUnit, 0),
+                );
+
+                cy.log("Moved, and kept where it was dragged to");
+                cy.wait(300);
+                button().should(($moved) => {
+                    const end = $moved[0].getBoundingClientRect();
+                    expect(end.left - start.left).to.be.closeTo(4 * perUnit, 3);
+                    expect(end.top - start.top).to.be.closeTo(-3 * perUnit, 3);
+                });
+            });
+        });
+        cy.log("A drag is not a click");
+        cy.get("#p").should("have.text", "n: 1");
+
+        button().click();
+        cy.get("#p").should("have.text", "n: 2");
+    });
 });

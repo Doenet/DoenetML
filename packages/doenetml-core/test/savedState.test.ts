@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     coreKindOfSavedState,
+    restoresRelease,
     snapshotMismatch,
     savedStateOrigin,
 } from "../src/cells/bridge/savedState";
@@ -75,9 +76,35 @@ describe("saved state's core and release", () => {
         expect(snapshotMismatch(JS, js)).toBeNull();
         expect(snapshotMismatch(JS, cells)).toBe("otherCore");
         expect(snapshotMismatch(CELLS, js)).toBe("otherCore");
+        // Another build, or an earlier patch, of its minor release restores
+        // it; another minor release doesn't (ADR 0148).
         expect(
             snapshotMismatch({ ...CELLS, release: "0.1.0+def" }, cells),
+        ).toBeNull();
+        // A later patch's is refused: no rollback.
+        expect(
+            snapshotMismatch({ ...CELLS, release: "0.1.7+def" }, cells),
         ).toBe("otherRelease");
+        expect(
+            snapshotMismatch(CELLS, {
+                coreKind: "cells",
+                release: "0.1.7+def",
+            }),
+        ).toBeNull();
+        expect(restoresRelease("0.8.0+a", "0.8.0-alpha.2+a")).toBe(false);
+        expect(restoresRelease("0.8.0-alpha.10", "0.8.0-alpha.2")).toBe(false);
+        expect(restoresRelease("0.8.0-alpha.2", "0.8.0-alpha.10")).toBe(true);
+        expect(restoresRelease("0.8.0-alpha.2", "0.8.0")).toBe(true);
+        expect(restoresRelease("0.8.0-alpha", "0.8.0-alpha.1")).toBe(true);
+        expect(
+            snapshotMismatch({ ...CELLS, release: "0.2.0+abc" }, cells),
+        ).toBe("otherRelease");
+        expect(
+            snapshotMismatch({ ...CELLS, release: "1.1.0+abc" }, cells),
+        ).toBe("otherRelease");
+        expect(snapshotMismatch({ ...CELLS, release: "custom" }, cells)).toBe(
+            "otherRelease",
+        );
         expect(
             snapshotMismatch({ ...JS, data_format_version: "0.7.0" }, js),
         ).toBe("otherFormat");

@@ -116,10 +116,10 @@ fn a_sampler_excludes_every_entry_of_a_long_list() {
     assert_eq!(common::text(&doc, "r"), "41, 41");
     assert_eq!(common::text(&doc, "m"), "41");
     let tick = common::type_into(&mut doc, "ex", &format!("{}, 50", to(40)));
-    assert!(tick.rebuild_failure.is_none());
+    assert!(tick.rebuild_error.is_none());
     assert_eq!(common::text(&doc, "m"), "41");
     let tick = common::type_into(&mut doc, "ex", &to(300));
-    assert_eq!(tick.rebuild_failure.unwrap().code, "cells-too-large");
+    assert_eq!(tick.refused_rebuild().unwrap().code, "cells-too-large");
     common::type_into(&mut doc, "ex", &to(39));
     assert_eq!(common::text(&doc, "m"), "40.5");
 }
@@ -171,7 +171,14 @@ fn a_multivariate_sampler_reads_a_list_of_categories_by_reference_as_its_entries
 fn a_sampler_holds_as_many_as_a_reader_asks_for() {
     let src = r#"<mathInput name="n" prefill="3"><label>n</label></mathInput><setup><sampleRandomNumbers name="s" numSamples="$n" type="discreteUniform" from="1" to="1"/></setup><p name="p">$s.numItems <sum>$s</sum> <mean>$s</mean></p>"#;
     let mut doc = load(src).unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // The count a reader enters is DIAGNOSTICS-2.9's info, and the mean of
+    // a sample it can leave empty an info at load (#4235); the sum, 0 with
+    // none, says nothing.
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(
+        codes,
+        ["cells-parameter-may-empty", "cells-items-may-be-none"]
+    );
     assert_eq!(text(&doc, "p"), "3 3 1");
     for (typed, shown) in [
         ("100", "100 100 1"),

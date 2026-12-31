@@ -85,6 +85,7 @@ spec! {
     case "its alignment may follow a text" {
         doenet r#"<textInput name="t" prefill="left"><label>t</label></textInput>
                   <image name="i" horizontalAlign="$t" decorative />"#;
+        diagnostics["cells-setting-default"]
         expect { "i.horizontalAlign" = "left" }
         request { "t.value" = "right" }
         expect { "i.horizontalAlign" = "right" }

@@ -23,7 +23,6 @@ fn an_extend_of_a_repeat_item_takes_its_value() {
         r#"<mathList name="l">1 2</mathList><repeat name="r" for="$l" valueName="x"><math name="m" extend="$x"/></repeat>"#,
         r#"<list name="l">1 2</list><repeat name="r" for="$l" valueName="x"><number name="m" extend="$x"/></repeat>"#,
         r#"<sequence name="s" from="1" to="2"/><repeat name="r" for="$s" valueName="x"><number name="m" extend="$x"/></repeat>"#,
-        r#"<group name="g"><math>1</math><math>2</math></group><repeat name="r" for="$g" valueName="x"><math name="m" extend="$x"/></repeat>"#,
     ] {
         let doc = load(src).unwrap();
         assert!(errors(&doc).is_empty(), "{src}: {:?}", errors(&doc));

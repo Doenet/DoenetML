@@ -1133,8 +1133,11 @@ expectedFailures:
         ref: "#5390"
         reason: "a function of one input is evaluated at letters that aren't there, with no warning"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'no warning at "$$g()"'
+            - 'after the load: no warning at "$$f()"'
+            - 'after the load: unexpected error doenet-e0072 at "$$f()"'
+            - 'after the load: unexpected error doenet-e0072 at "$$g()"'
 ```
 
 ```yaml case
@@ -1262,11 +1265,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "domain=\"[0,$b]\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"[0,$b]\""'
 ```
@@ -1482,11 +1480,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'no info at "domain=\"$i\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"$i\""'
 ```
@@ -2521,11 +2514,6 @@ expectedFailures:
         reason: "no info at load, only one at the function while the coordinate isn't a number"
         fails:
             - 'no info at "through=\"($a,1) (2,3)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"($a,1) (2,3)\""'
 ```
 
 ### function.same-x: two of its points at one `x` make it no function, a blank everywhere
@@ -2583,16 +2571,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0042 at "<function name=\"b\" through=\"(3,4) (3,4)\"/>"'
             - 'after the load: unexpected warning doenet-w0042 at "<function name=\"c\" minima=\"(1,2) (1,3)\"/>"'
             - 'after the load: unexpected warning doenet-w0042 at "$a"'
-    cells:
-        ref: "#5193, #5198"
-        reason: "NaN, or nothing for a global extremum, not a blank, with no warning"
-        fails:
-            - "after the load: p shows"
-            - "after the load: r shows"
-            - 'after the load: no warning at "through=\"(0,2) (3,4) (3,5)\""'
-            - 'after the load: no warning at "through=\"(3,4) (3,4)\""'
-            - 'after the load: no warning at "minima=\"(1,2) (1,3)\""'
-            - 'after the load: no warning at "<function name=\"d\" through=\"(3,4)\" maxima=\"(3,5)\"/>"'
 ```
 
 ```yaml case
@@ -2618,13 +2596,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no info at "through=\"$P $Q\""'
             - 'after the load: unexpected info doenet-w0042 at "<function name=\"f\" through=\"$P $Q\"/>"'
-            - 'after step 1 (drag): no info at "through=\"$P $Q\""'
-    cells:
-        ref: "#5193"
-        reason: "NaN, not a blank, with no info"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "through=\"$P $Q\""'
             - 'after step 1 (drag): no info at "through=\"$P $Q\""'
 ```
 
@@ -2668,18 +2639,6 @@ expectedFailures:
             - 'after step 2 (click): no info at "through=\"(3,4) ($n,5)\""'
             - 'after step 2 (click): unexpected info doenet-w0042 at "<function name=\"f\" through=\"(3,4) ($s,5)\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0042 at "<function name=\"h\" through=\"(3,4) ($n,5)\"/>"'
-    cells:
-        ref: "#5193"
-        reason: "NaN, not a blank, with no info"
-        fails:
-            - 'after the load: no info at "through=\"(3,4) ($s,5)\""'
-            - 'after the load: no info at "through=\"(3,4) ($n,5)\""'
-            - "after step 1 (slide): p shows"
-            - 'after step 1 (slide): no info at "through=\"(3,4) ($s,5)\""'
-            - 'after step 1 (slide): no info at "through=\"(3,4) ($n,5)\""'
-            - "after step 2 (click): p shows"
-            - 'after step 2 (click): no info at "through=\"(3,4) ($s,5)\""'
-            - 'after step 2 (click): no info at "through=\"(3,4) ($n,5)\""'
 ```
 
 ```yaml case
@@ -2718,15 +2677,6 @@ expectedFailures:
             - 'after step 2 (drag): no info at "through=\"(3,2) $R\""'
             - 'after step 2 (drag): unexpected info doenet-w0042 at "<function name=\"f\" through=\"$P $Q\"/>"'
             - 'after step 2 (drag): unexpected info doenet-w0042 at "<function name=\"g\" through=\"(3,2) $R\"/>"'
-    cells:
-        ref: "#5193"
-        reason: "NaN, not a blank, with no info"
-        fails:
-            - 'after the load: no info at "through=\"(3,2) $R\""'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): no info at "through=\"(3,2) $R\""'
-            - "after step 2 (drag): p shows"
-            - 'after step 2 (drag): no info at "through=\"(3,2) $R\""'
 ```
 
 ### function.extrema: `minima` and `maxima` are its local extrema, as points
@@ -2807,11 +2757,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"($a,$b)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "domain=\"($a,$b)\""'
 ```
 
 ```yaml case
@@ -2882,11 +2827,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "domain=\"[$a,$b)\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"[$a,$b)\""'
@@ -3108,12 +3048,6 @@ expectedFailures:
         fails:
             - 'no info at "domain=\"[$a,$b)\""'
             - 'no info at "domain=\"($a,$b]\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "domain=\"[$a,$b)\""'
-            - 'no info at "domain=\"($a,$b]\""'
 ```
 
 ```yaml case
@@ -3131,14 +3065,6 @@ expect:
         - { name: pg, shows: '(2, -8)|(\infty, \infty)' }
 expectedFailures:
     js:
-        ref: "#5269"
-        reason: "numbers from a search over a range"
-        fails:
-            - "after the load: pa shows"
-            - "after the load: pb shows"
-            - "after the load: pd shows"
-            - "after the load: pg shows"
-    cells:
         ref: "#5269"
         reason: "numbers from a search over a range"
         fails:
@@ -3166,13 +3092,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: q shows"
             - "after the load: r shows"
-    cells:
-        ref: "#5269"
-        reason: "large numbers near the pole"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -3185,28 +3104,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "4 -6|1 3|4 -6|1 3" }, { name: q, shows: "＿ ＿|2 4" }, { name: r, shows: "false ＿" }]
     references: [{ ref: $f.globalMinimumLocation, value: 4 }, { ref: $f.globalMinimumValue, value: -6 }]
-expectedFailures:
-    cells:
-        ref: "#5269"
-        reason: "each is an error"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - "after the load: $f.globalMinimumLocation is"
-            - "after the load: $f.globalMinimumValue is"
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalInfimumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalInfimumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalSupremumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalSupremumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$g.globalMaximumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$g.globalMaximumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$g.globalSupremumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$g.globalSupremumValue"'
 ```
 
 ```yaml case
@@ -3228,26 +3125,6 @@ expect: { showsOf: [{ name: p, shows: "0 0|＿ ＿" }] }
 steps:
     - { do: typeMath, name: a, value: "-1", expect: { showsOf: [{ name: p, shows: "＿ ＿|0 0" }] } }
     - { do: typeMath, name: a, value: "2", expect: { showsOf: [{ name: p, shows: "0 0|＿ ＿" }] } }
-expectedFailures:
-    cells:
-        ref: "#5269"
-        reason: "each is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumValue"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumValue"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumValue"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumValue"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumValue"'
 ```
 
 ```yaml case

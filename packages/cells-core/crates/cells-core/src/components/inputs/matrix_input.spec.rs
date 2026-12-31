@@ -35,6 +35,8 @@ spec! {
     case "its rows and columns follow what is typed" {
         doenet r#"<matrixInput name="mi" numRows="2" numColumns="2" defaultEntry="0"/>
                   <math name="r" extend="$mi.rows[2]"/><math name="c" extend="$mi.columns[1]"/>"#;
+        // A reader can resize it: an info at load (DIAGNOSTICS-2.9, #5180).
+        diagnostics["doenet-i0054"]
         expect { "r.expr" = "[[0, 0]]", "c.expr" = "[[0], [0]]" }
         request { "mi[2][1][1].expr" = "b" }
         expect { "r.expr" = "[[b, 0]]", "c.expr" = "[[0], [b]]" }

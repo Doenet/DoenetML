@@ -16,6 +16,51 @@ spec! {
         expect { "n.value" = 3 }
     }
 
+    // `()` is a blank, as in a list's content (#3988): an entry blanked,
+    // a list of one blank entry.
+    case "a newValue of () blanks a math list's entry, and makes the list one blank" {
+        doenet r#"<list name="l">1 2 3</list>
+                  <updateValue name="v" target="$l[2]" newValue="()"><label>Clear 2</label></updateValue>
+                  <updateValue name="u" target="$l" newValue="()"><label>Reset</label></updateValue>
+                  <text name="t">$l</text>"#;
+        diagnostics[]
+        act("v", "updateValue")
+        expect { "t.value" = "1, ＿, 3" }
+        act("u", "updateValue")
+        expect { "t.value" = "＿" }
+    }
+
+    // A target's `hidden` is set through its `hide` (#4771): what an
+    // ancestor hides stays hidden.
+    case "a press sets a graph object's hidden through its hide" {
+        doenet r#"<graph decorative><polygon name="pg" vertices="(0,0) (1,0) (0,1)"/></graph>
+                  <group hide><point name="P" hide>(1,1)</point></group>
+                  <updateValue name="u" target="$pg.hidden" newValue="true"><label>hide</label></updateValue>
+                  <updateValue name="v" target="$P.hidden" newValue="false"><label>show</label></updateValue>
+                  <boolean name="a">$pg.hidden</boolean><boolean name="b">$P.hidden</boolean><boolean name="c">$P.hide</boolean>"#;
+        diagnostics[]
+        expect { "a.value" = 0 }
+        act("u", "updateValue")
+        expect { "a.value" = 1 }
+        act("v", "updateValue")
+        expect { "c.value" = 0, "b.value" = 1 }
+    }
+
+    // Where nothing names its `hide`, only its `hidden` (#4771): an
+    // input's, hidden and shown again.
+    case "a press sets an input's hidden where only hidden is named" {
+        doenet r#"<textInput name="ti" prefill="a"><label>t</label></textInput>
+                  <updateValue name="h" type="boolean" target="$ti.hidden" newValue="true"><label>hide</label></updateValue>
+                  <updateValue name="s" type="boolean" target="$ti.hidden" newValue="false"><label>show</label></updateValue>
+                  <boolean name="b">$ti.hidden</boolean>"#;
+        diagnostics[]
+        expect { "b.value" = 0 }
+        act("h", "updateValue")
+        expect { "b.value" = 1 }
+        act("s", "updateValue")
+        expect { "b.value" = 0 }
+    }
+
     // #4106: a bare extend of a list passes the write to the list it
     // extends, a new count included; the two stay one list.
     case "an extend of a list passes the write to the list" {
@@ -51,11 +96,13 @@ spec! {
         expect { "a.value" = 1 }
     }
 
-    case "past a maxNumber written, a fixed count can never act, and a live one is left to the click" {
+    // A live count is an info at load: a click past the maxNumber changes
+    // nothing (#5179).
+    case "past a maxNumber written, a fixed count can never act, and a live one is an info at load" {
         doenet r#"<list name="m" type="number" maxNumber="2">5 6</list>
                   <updateValue name="three" target="$m" newValue="7 8 9"/>
                   <updateValue name="more" target="$m" newValue="$m 9"/><updateValue name="one" target="$m" newValue="7"/>"#;
-        diagnostics["cells-action-never-acts"]
+        diagnostics["cells-action-never-acts", "doenet-w0223"]
         act("one", "updateValue")
         expect { "m.numItems" = 1 }
         act("more", "updateValue")
@@ -373,10 +420,20 @@ spec! {
     // A target the DoenetML never shows, a conditionalContent whose
     // conditions are all written false, can never act: an error at load
     // (#4120, ACTIONS-1.6); one a value decides is no error.
+    // A conditional that always shows a case, by its else, has no info
+    // (#5179).
+    case "a target a value decides the case of, with an else, has no info" {
+        doenet r#"<booleanInput name="bi" prefill="true"/>
+                  <conditionalContent name="cc"><case condition="$bi"><boolean>false</boolean></case><else><boolean>false</boolean></else></conditionalContent>
+                  <updateValue name="u1" target="$cc" newValue="true"/>"#;
+        diagnostics[]
+    }
+
     case "a target never shown as written is an error at load" {
         doenet r#"<conditionalContent name="cc"><case condition="false"><number>1</number></case></conditionalContent><updateValue name="uc" target="$cc" newValue="5"/>
                   <booleanInput name="b"/><conditionalContent name="dd"><case condition="$b"><number>1</number></case></conditionalContent><updateValue name="ud" target="$dd" newValue="5"/>"#;
-        diagnostics["cells-action-never-acts"]
+        // One a value decides is an info at load (#5179).
+        diagnostics["cells-action-never-acts", "doenet-i0060"]
     }
 
     // A wrapper of several, a group, a repeat or a repeatForSequence, names
@@ -469,6 +526,8 @@ spec! {
                   <graph decorative="true"><point name="P">(1,2)</point></graph>
                   <updateValue name="u" target="$n" newValue="$t"/><updateValue name="v" target="$m" newValue="$t"/>
                   <updateValue name="w" target="$P.x" newValue="$t"/><p>$m</p>"#;
+        // A text may be no number: an info at the number's (#5179).
+        diagnostics["doenet-w0223"]
         act("u", "updateValue")
         expect { "n.value" = 1.0 }
         act_text("t", "updateImmediateValue", "4")

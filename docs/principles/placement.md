@@ -156,13 +156,6 @@ name: a repeat of rows in a matrix makes its rows, each read with the row's spli
 doenetML: |
     <p name="p"><matrix name="B"><repeat for="1 2" valueName="v"><row splitSymbols="false">$v xy</row></repeat></matrix></p>
 expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & \operatorname{xy} \ 2 & \operatorname{xy} \end{bmatrix}' }] }
-expectedFailures:
-    cells:
-        ref: "#5093"
-        reason: "the matrix is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<matrix name=\"B\"><repeat for=\"1 2\" valueName=\"v\"><row splitSymbols=\"false\">$v xy</row></repeat></matrix>"'
 ```
 
 ```yaml case
@@ -294,13 +287,6 @@ expectedFailures:
             - 'no info at "from=\"$from\""'
             - 'no info at "to=\"$to\""'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$from\""'
-            - 'no info at "to=\"$to\""'
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -339,13 +325,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "from=\"$from\""'
-            - 'no info at "to=\"$to\""'
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "from=\"$from\""'
             - 'no info at "to=\"$to\""'
@@ -690,6 +669,11 @@ expect:
         - { level: error, marks: '<module extend="$m" name="g" Item="c"/>', quotes: ["$m"], code: doenet-e0060 }
         - { level: error, marks: displayDigits="3", code: doenet-e0004 }
 expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "an undeclared attribute has no error box"
+        fails:
+            - 'after the load: sh shows'
     cells:
         ref: "#4991, #4730"
         reason: "the attribute in another letter case is undeclared, the undeclared one is no error, and the message has the name without its $"
@@ -699,11 +683,6 @@ expectedFailures:
             - 'after the load: no error at "<module extend=\"$m\" name=\"g\" Item=\"c\"/>"'
             - 'after the load: unexpected error doenet-e0060 at "<module extend=\"$m\" name=\"f\" item=\"b\"/>"'
             - 'after the load: unexpected error doenet-e0004 at "Item=\"c\""'
-    js:
-        ref: "#2825"
-        reason: "an undeclared attribute has no error box"
-        fails:
-            - 'after the load: sh shows'
 ```
 
 ```yaml case

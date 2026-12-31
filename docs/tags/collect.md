@@ -324,12 +324,6 @@ expectedFailures:
         fails:
             - 'no info at "to=\"$length\""'
             - 'no info at "<point>($x, $mult$x)</point>"'
-    cells:
-        ref: "#3798, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$length\""'
-            - 'no info at "<point>($x, $mult$x)</point>"'
 ```
 
 ```yaml case
@@ -376,12 +370,6 @@ expectedFailures:
         fails:
             - 'no info at "to=\"$length\""'
             - 'no info at "<point>($x, $mult$x)</point>"'
-    cells:
-        ref: "#3798, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$length\""'
-            - 'no info at "<point>($x, $mult$x)</point>"'
 ```
 
 ```yaml case
@@ -408,11 +396,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -453,12 +436,6 @@ expectedFailures:
     js:
         ref: "#1499"
         reason: "no info: an index past an end that can change is silent"
-        fails:
-            - 'no info at "$c[3]"'
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$c[3]"'
             - 'no info at "to=\"$n\""'
@@ -552,11 +529,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$mi\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$mi\""'
 ```
 
 ```yaml case
@@ -586,12 +558,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$mi\""'
-            - 'no info at "$cn[6]"'
-    cells:
-        ref: "#3798, #5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$mi\""'
             - 'no info at "$cn[6]"'
@@ -767,9 +733,9 @@ expectedFailures:
         ref: "#5799, #5828"
         reason: "a value read by a reference has no anchor"
         fails:
-            - 'after the load: renders g/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders i/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
             - 'after the load: renders h/text[1]: anchor is [null,null], expected [1,3]'
+            - 'after the load: renders g/math[2]: anchor is [0,0], expected [5,5]'
+            - 'after the load: renders i/math[2]: anchor is [0,0], expected [5,5]'
 ```
 
 ```yaml case
@@ -805,12 +771,6 @@ steps:
     - { do: drag, name: E, to: [0, 0], expect: { renders: { F: { coords: [5, 6] } } } }
     - { do: drag, name: V, part: whole, to: [[1, 1], [2, 3]], expect: { renders: { v: { tail: [0, 0], head: [1, 2] } } } }
     - { do: drag, name: free, to: [-3, 0], expect: { renders: { B: { coords: [-3, 0] } } } }
-expectedFailures:
-    cells:
-        ref: "#5308"
-        reason: "an entry written as text doesn't have the list's fixLocation"
-        fails:
-            - 'after the load: renders K1: movable is true, expected false'
 ```
 
 ### collect.max-number: `maxNumber` keeps the first that many
@@ -887,7 +847,6 @@ expectedFailures:
             - 'after step 3 (typeMath): shows'
             - 'after step 4 (typeMath): shows'
             - 'after step 5 (typeMath): shows'
-            - 'no info at "length=\"$n\""'
             - 'no info at "maxNumber=\"$m\""'
             - 'no info at "maxNumber=\"2$m\""'
             - 'unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
@@ -1209,13 +1168,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "maxNumber=\"0\""'
-    cells:
-        ref: "#5234"
-        reason: "the collect gathers nothing, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "maxNumber=\"0\""'
-            - 'after the load: unexpected warning cells-collect-gathers-nothing at "maxNumber=\"0\""'
 ```
 
 ```yaml case
@@ -1254,11 +1206,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```

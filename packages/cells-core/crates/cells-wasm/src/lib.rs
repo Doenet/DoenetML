@@ -98,12 +98,11 @@ pub struct Core {
     timings: cells_core::LoadTimings,
     last_rebuilt: bool,
     last_rebuild_error: Option<String>,
-    /// The last tick's failed rebuild as a diagnostic, as JSON.
-    last_rebuild_diagnostic: Option<String>,
-    /// Where the last tick's failed rebuild shows its error box, as JSON.
-    last_rebuild_failure_box: Option<String>,
-    /// The last tick's warnings as it ran (`doenet-w0223`), as JSON.
-    last_warnings: String,
+    /// The last tick's failure of the core, as JSON.
+    last_failure: Option<String>,
+    /// What the last tick refused (`doenet-w0223`, `cells-action-refused`,
+    /// `cells-too-large`), as JSON: said once, never kept (step D).
+    last_refusals: String,
     /// The ids of the load's `words` that were refused, as JSON.
     refused_words: String,
     /// The flat DAST a viewer is sent (ADR 0120, step 5), once
@@ -203,9 +202,8 @@ impl Core {
             timings,
             last_rebuilt: false,
             last_rebuild_error: None,
-            last_rebuild_diagnostic: None,
-            last_rebuild_failure_box: None,
-            last_warnings: "[]".into(),
+            last_failure: None,
+            last_refusals: "[]".into(),
             refused_words,
             view: None,
             last_view_diff: None,
@@ -246,8 +244,9 @@ impl Core {
             .map_or_else(|| "null".into(), |v| v.to_string())
     }
 
-    /// This core's release id: saved state records it, and only a core with
-    /// the same id restores it.
+    /// This core's release id: saved state records it in full, and a core
+    /// of the same minor release and no earlier patch restores it (ADR
+    /// 0148).
     pub fn release_id() -> String {
         cells_core::RELEASE.to_string()
     }
@@ -258,8 +257,10 @@ impl Core {
         cells_core::program::SAMPLES
     }
 
-    /// The session's state as JSON: every essential cell that differs from
-    /// its default, by essential key.
+    /// The session's state as JSON: every essential cell a student
+    /// touched, whether or not it equals its default, by its stable key,
+    /// with the copies a student made and what they changed in a scope the
+    /// document no longer holds (ADR 0017, ADR 0148).
     pub fn save_state(&self) -> String {
         self.doc.save_state()
     }
@@ -538,6 +539,14 @@ impl Core {
             })
             .collect();
         self.apply(&reqs, &[])
+    }
+
+    /// Holds every `<sort>`'s order where it is (`on`), as a reader's drag
+    /// opens, or lets it follow its operands again, as it ends (ADR 0120's
+    /// drag identity, #4314). Returns the changed cell indices, as
+    /// `request` does.
+    pub fn pin_sorts(&mut self, on: bool) -> Vec<u32> {
+        self.act(|doc| doc.pin_sorts(on))
     }
 
     /// `request`, made by a reader of component `comp`, an input: refused
@@ -859,13 +868,10 @@ impl Core {
         }
         self.last_rebuilt = tick.rebuilt;
         self.last_rebuild_error = tick.rebuild_error;
-        self.last_rebuild_diagnostic = tick
-            .rebuild_failure
-            .map(|d| serde_json::to_string(&d).unwrap_or_default());
-        self.last_rebuild_failure_box = tick
-            .rebuild_failure_box
-            .map(|b| serde_json::to_string(&b).unwrap_or_default());
-        self.last_warnings = serde_json::to_string(&tick.warnings).unwrap_or_else(|_| "[]".into());
+        self.last_failure = tick
+            .failure
+            .map(|f| serde_json::to_string(&f).unwrap_or_default());
+        self.last_refusals = serde_json::to_string(&tick.refusals).unwrap_or_else(|_| "[]".into());
         raw_cells(tick.changed)
     }
 
@@ -1112,30 +1118,22 @@ impl Core {
         self.last_rebuild_error.clone()
     }
 
-    /// The last tick's failed rebuild as a diagnostic, in JSON as
-    /// `diagnostics_json` writes each (`kind`, `code`, `message`, `node`):
-    /// a warning at the input whose change was refused when it asked for
-    /// more than the core builds (`cells-too-large`), an error otherwise
-    /// (a core bug). `None` when the last tick's rebuild did not fail. The
-    /// document is as it was before the tick.
-    pub fn last_rebuild_diagnostic_json(&self) -> Option<String> {
-        self.last_rebuild_diagnostic.clone()
+    /// The last tick's failure of the core, as JSON `{code, message,
+    /// node?}`: a rebuild that failed for a reason other than its size, a
+    /// core bug. `None` without one. The document is as it was before the
+    /// tick.
+    pub fn last_failure_json(&self) -> Option<String> {
+        self.last_failure.clone()
     }
 
-    /// Where the last tick's failed rebuild shows its error box, as JSON
-    /// `{"at": component, "place": "before" | "after"}`: at the input whose
-    /// change was refused, in the build the document kept (DIAGNOSTICS-1.2
-    /// places it as an error's box). None when the last tick's rebuild did
-    /// not fail, or the failure has no input to show it at.
-    pub fn last_rebuild_failure_box_json(&self) -> Option<String> {
-        self.last_rebuild_failure_box.clone()
-    }
-
-    /// The last tick's warnings as the document ran, a JSON array of
-    /// diagnostics: an `<updateValue>` whose write changed nothing
-    /// (`doenet-w0223`, ACTIONS-1.4).
-    pub fn last_warnings(&self) -> String {
-        self.last_warnings.clone()
+    /// What the last tick refused, a JSON array of `{component?, node?,
+    /// reason, code, message, args?}`, `reason` one of `changedNothing`
+    /// (an `<updateValue>` whose write changed nothing, `doenet-w0223`),
+    /// `notAllowedNow` (an action its target doesn't allow now) and
+    /// `tooLarge` (a change past the size budget, #3042). Said once, in the
+    /// call's result: no refusal is kept (ADR 0013, step D).
+    pub fn last_refusals_json(&self) -> String {
+        self.last_refusals.clone()
     }
 
     /// The text a component shows (the current core's `text`), through the

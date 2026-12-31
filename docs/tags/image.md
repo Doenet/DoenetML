@@ -89,12 +89,6 @@ expectedFailures:
             - "after the load: renders i: width"
             - 'after the load: no error at "width=\"150%\""'
             - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
-    cells:
-        ref: "#5234"
-        reason: "read as 100%, with no diagnostic"
-        fails:
-            - "after the load: renders i: width"
-            - 'after the load: no error at "width=\"150%\""'
 ```
 
 ```yaml case

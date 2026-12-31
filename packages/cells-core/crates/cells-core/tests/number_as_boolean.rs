@@ -1,6 +1,7 @@
 //! A number, or a word, written where a boolean is read is a type mix
-//! (VALUES-1.4, #4485): false, with a warning at the tag or the attribute
-//! that holds it.
+//! (VALUES-1.4, #4485): false, with a warning at the tag that holds it; in
+//! an attribute, an error at it, read as not written (DIAGNOSTICS-2.8,
+//! #5234).
 
 mod common;
 
@@ -33,7 +34,7 @@ fn a_number_in_a_hide_is_false_and_warned_of() {
            <p name="d" hide="1 or true">d</p><p name="e" hide="1 or false">e</p>"#,
         &["a", "b", "c", "d", "e"],
     );
-    assert_eq!(hidden, [false, false, true, true, false]);
+    assert_eq!(hidden, [false; 5]);
     let at = ("p".to_string(), Some("hide".to_string()));
     assert_eq!(told, vec![at; 5]);
 }
@@ -48,7 +49,7 @@ fn whatever_the_type_and_whoever_reads_it() {
            <p name="p" hide="1">p</p><boolean name="b">$p.hide</boolean>"#,
         &["r", "k", "p"],
     );
-    assert_eq!(hidden, [false, true, false]);
+    assert_eq!(hidden, [false; 3]);
     assert_eq!(told.len(), 3);
 }
 

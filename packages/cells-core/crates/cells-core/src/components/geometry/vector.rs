@@ -91,6 +91,9 @@ component! {
         x1: x,
         x2: y,
         x3: z,
+        // Its value is its displacement, as the current core's alias
+        // (#5253).
+        value: displacement,
     }
     // A point constrained to it is moved onto the segment from its tail
     // to its head (ADR 0080).
@@ -185,6 +188,19 @@ fn drag_one_end(
 /// its `(a, b)` children); given all three, `head` is ignored, as in the
 /// current core.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("head"));
+    super::info_if_position_from_input(ctx, Some("tail"));
+    // Where `x` and `y` are written they give its components: neither
+    // `displacement` nor the content does (values.md).
+    for attr in [Some("displacement"), None] {
+        if ctx.position_reads_an_input(attr)
+            && !(ctx.written_attr_nodes("x").is_some() && ctx.written_attr_nodes("y").is_some())
+        {
+            super::info_position_from_input(ctx, attr);
+        }
+    }
+
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     // Each piece's coordinates as given, one to three of them (#2989).
@@ -455,8 +471,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
-    // A `tail` or `head` written as an array (`tail="[1,2]"`) isn't
-    // coordinates: it gives nothing, with `doenet-i0053` at it (#3327).
+    // A `tail` or `head` written as an array or a set (`tail="[1,2]"`)
+    // isn't coordinates: it gives nothing, and the record's error at it is
+    // the one diagnostic (#5234); an interval, `doenet-i0053` at it (#3327).
     let mut piece =
         |name: &'static str, p: Option<PointAttr>, a: Attr| -> Result<Option<Vec<Wire>>> {
             if let Some(text) = ctx
@@ -464,14 +481,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 .and_then(|n| ctx.written_text(&n))
                 && let Some((kind, suggestion)) = super::point::not_coordinates(&text)
             {
-                super::point::warn_not_coordinates(
-                    ctx,
-                    ComponentType::Vector,
-                    Some(name),
-                    &text,
-                    kind,
-                    suggestion,
-                );
+                if !matches!(kind, "array" | "set") {
+                    super::point::warn_not_coordinates(
+                        ctx,
+                        ComponentType::Vector,
+                        Some(name),
+                        &text,
+                        kind,
+                        suggestion,
+                    );
+                }
                 not_coords = true;
                 return Ok(None);
             }
@@ -899,7 +918,8 @@ enum Named {
     Coordinates,
 }
 
-/// `doenet-w0008`: two pieces of the vector have different numbers of
+/// `doenet-w0008`, an error (a warning where one is the content): two
+/// pieces of the vector have different numbers of
 /// coordinates, the first named as written; with coordinate attributes
 /// that give fewer than the second, the ones to add (#2737).
 fn warn_mismatch(
@@ -977,7 +997,14 @@ fn warn_mismatch(
     } else {
         lists.push(("add", add_list));
     }
-    ctx.warn_listing(None, "doenet-w0008", &message, &args, lists);
+    // Pieces written as attributes are an error at the vector; one that is
+    // its content, a warning (DIAGNOSTICS-2.8, #5234).
+    match first {
+        Named::Content => {
+            ctx.warn_listing(None, "doenet-w0008", &message, &args, lists);
+        }
+        _ => ctx.error_listing("doenet-w0008", &message, &args, lists),
+    }
 }
 
 /// Plans a vector of `n` coordinates, one or three (#2989), as `plan_pair`
@@ -1306,8 +1333,13 @@ fn lone_blank(
     let Some(p) = lone_cell(ctx, nodes) else {
         return Ok(None);
     };
+    // A math input's value too, beside a coordinate attribute: one
+    // coordinate while it is one (#4608).
     if ctx.ref_kind(p) != Some(ValueKind::Math)
-        || ctx.reference_type(p)?.is_some()
+        || !matches!(
+            ctx.reference_type(p)?,
+            None | Some(ComponentType::MathInput)
+        )
         || ctx.referent_dims(p, ComponentType::Vector).is_some()
     {
         return Ok(None);

@@ -519,7 +519,7 @@ impl Document {
         self.loaded
             .site_diagnostics
             .get(site as usize)
-            .map_or(&[], Vec::as_slice)
+            .map_or(&[], |d| d)
     }
 
     /// The warnings among `diagnostics`, as sentences.

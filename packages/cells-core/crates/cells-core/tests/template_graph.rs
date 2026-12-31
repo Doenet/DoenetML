@@ -103,7 +103,9 @@ const PREFILLS: &[Findings] = &[
         <graph><repeatForSequence name="r" length="$k"><point name="p">(1,2)</point></repeatForSequence></graph>
         <collect name="c" from="$r" componentType="point"/>
         <mathInput name="mi" prefill="$c.count"/>"#,
-        &[],
+        &[
+            "`length` is read from what a reader enters. While that is no value it takes, this `<repeatForSequence>` has no values.",
+        ],
     ),
     (
         "prefill-given",
@@ -146,12 +148,12 @@ const RESOLVE_FAILURES: &[Findings] = &[
     (
         "list-copy-loop",
         r#"<graph><polygon name="a" extend="$b"/><polygon name="b" extend="$a"/></graph>"#,
-        // An error at each extend on the ring (DIAGNOSTICS-2.5, names.md "a
-        // math extending itself, and two, three and four extending each
-        // other in a ring…", #5013).
+        // An error at each extend's reference on the ring (DIAGNOSTICS-2.5,
+        // names.md "a math extending itself, and two, three and four
+        // extending each other in a ring…", #5013, #5233).
         &[
-            "Circular dependency involving component 'a'.",
-            "Circular dependency involving component 'a'.",
+            "Circular dependency involving component 'a'. (at `$b`)",
+            "Circular dependency involving component 'a'. (at `$a`)",
         ],
     ),
     (
@@ -212,7 +214,7 @@ const RESOLVE_FAILURES: &[Findings] = &[
         <collect name="c" from="$g" componentType="number"/>
         <number name="y">$c[1][1]</number>"#,
         &[
-            "'$c' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed",
+            "'$c' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed (at `$c[1][1]`)",
         ],
     ),
     (
@@ -269,7 +271,9 @@ fn the_check_over_the_template_graph_finds_what_it_found() {
         let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
         let found: Vec<String> = cells_core::diagnose(&dast)
             .into_iter()
-            .filter(|d| !d.code.starts_with("doenet-a"))
+            // A position read from an input is an info of its own
+            // (DIAGNOSTICS-2.9), not the check's.
+            .filter(|d| !d.code.starts_with("doenet-a") && d.code != "cells-position-from-input")
             .map(|d| d.message)
             .collect();
         (found != expected).then(|| format!("{name}: found {found:?}, expected {expected:?}"))

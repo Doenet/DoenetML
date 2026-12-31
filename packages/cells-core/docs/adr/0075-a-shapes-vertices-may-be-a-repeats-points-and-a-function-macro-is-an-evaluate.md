@@ -164,3 +164,31 @@ over a collect whose count changes reads the list of what it gathers
 (`SymKind::FitPoints`), however many, with any other points beside it. Such
 a collect among a polygon's other points, or in another shape, is refused.
 Tested by `tests/collect_points.rs`.
+
+2026-12-29 (#4852): a `<polygon>`'s or `<polyline>`'s `vertices` may hold one
+repeat of points whose count a value gives beside other points, which come
+before and after its (`vertices="(2,5) (0,6) $r $A"`). It is the same shape
+over the repeat's points (`Reader::repeat_among_points` finds that
+reference, not inside a tuple). Its count is the repeat's count plus the
+points beside it. Each of those points is held after the shape's props, as
+written (a literal is a given cell a request moves) or as the point it
+names. The item picks its coordinates by its iteration with a `Choose`:
+1. the points before, by position;
+2. then the repeat's iteration `i - before` (an `Iter` step with a
+   constant term);
+3. then the points after.
+
+A request writes through the pick to the branch it shows: the literal's
+cell, the named point, or the repeat's point. The vertices share one
+template. So a request a coordinate of one vertex can't take is refused
+for that coordinate of every vertex: when a vertex reads the count
+(`($n,5)`), a request on any vertex's `x` reaches `n` twice
+(`cells-request-reaches-its-source-twice`). Still not done:
+- `rigid` and the other attributes such a shape lacks;
+- a collect, a list a value sizes, or a math of points beside other
+  points;
+- such a repeat beside points elsewhere (a curve's `through`), which
+  stays refused at the element.
+
+Tested by the `polyline.spec.rs` cases on points beside a repeat's and
+`tests/polygon_with_a_repeat.rs`.

@@ -691,6 +691,8 @@ const LAYERED_GRAPHICAL: &[ComponentType] = &[
 pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::Number,
     ComponentType::Math,
+    // A numeric operator's result, number-like (#4176).
+    ComponentType::MathValue,
     ComponentType::ElectronConfiguration,
     ComponentType::Evaluate,
     ComponentType::Text,
@@ -876,6 +878,46 @@ pub(crate) const DERIVED: &[Derived] = &[
     },
     Derived {
         of: &[ComponentType::Integer],
+        name: "math",
+        spec: OpSpec::Sym(SymKind::NumberAsMath {
+            writes: false,
+            symbolic: false,
+        }),
+        args: &["value"],
+        echo: None,
+        up: None,
+    },
+    // A `<selectFromSequence>` that picks one stands for what it shows, a
+    // number: its text, LaTeX and math are that number's (CHOICES-1.8,
+    // #5224). One of several picks has none (a collection's).
+    Derived {
+        of: &[ComponentType::SelectFromSequence],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: true,
+            rounded: false,
+            plain: false,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::SelectFromSequence],
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: true,
+            rounded: false,
+            plain: false,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::SelectFromSequence],
         name: "math",
         spec: OpSpec::Sym(SymKind::NumberAsMath {
             writes: false,
@@ -1664,12 +1706,9 @@ pub(crate) const DERIVED: &[Derived] = &[
     // A function's variables as a list (`$f.variables[2]`), as the current
     // core's `variables`: its variable, or the entries of the tuple of them
     // a function of several takes.
+    // A function's and a derivative's are a sequence of their own (#5184).
     shape_row(
-        &[
-            ComponentType::Function,
-            ComponentType::Derivative,
-            ComponentType::PiecewiseFunction,
-        ],
+        &[ComponentType::PiecewiseFunction],
         "variables",
         SymKind::EntriesList,
         &["variablesExpr"],
@@ -1765,6 +1804,9 @@ pub(crate) const DERIVED: &[Derived] = &[
         "10",
     ),
     echo(&[ComponentType::LooseOption], "selectWeight", "1"),
+    // The variants it is picked for, as the current core shows its text
+    // list (#2866).
+    echo_words(&[ComponentType::LooseOption], "selectForVariants", ""),
     echo(
         &[ComponentType::SlopeField, ComponentType::VectorField],
         "xOffset",

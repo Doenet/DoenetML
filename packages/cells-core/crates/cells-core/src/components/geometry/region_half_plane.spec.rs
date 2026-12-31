@@ -35,6 +35,8 @@ spec! {
                     <point name="P" x="3" y="4"><constrainTo>$r</constrainTo></point>
                   </graph>
                   <mathInput name="mi" bindValueTo="$v"/>"#;
+        // A reader can make `$v` no number (DIAGNOSTICS-2.9, #5180).
+        diagnostics["cells-setting-default"]
         expect { "P.coords" = (3, -1) }
         request { "P.coords" = (0, -5) }
         expect { "P.coords" = (0, -5) }

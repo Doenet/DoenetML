@@ -181,6 +181,16 @@ pub enum PairBy {
     /// and center): a request on one end alone keeps the other, the
     /// midpoint following (#3369).
     CornerMirror,
+    /// [`PairBy::Corner`] of a square, over a corner and its side twice
+    /// (`[px, py, s, s]`), where one size reads the other
+    /// (`height="$R.width"`, or both read `$l`): the width's write wins,
+    /// and the corner opposite the one asked stays (rectangle.drag,
+    /// #5285).
+    Square,
+    /// [`PairBy::Center`] of a square, over its center and its side
+    /// twice: as [`PairBy::Square`], the width's write wins and the
+    /// corner opposite the one asked stays (#5285).
+    SquareCenter,
 }
 
 /// Which of the two angles at a vertex a [`VecOp::AngleAt`] gives, as
@@ -387,6 +397,10 @@ pub enum VecOp {
     /// onto. A request writes `(x, y)`, and the point is attracted again
     /// where it lands.
     Attract,
+    /// As `Attract`, a point held in a region (`region_between_curves.rs`),
+    /// whose coordinate that is no number, which nothing holds, is kept as
+    /// it is, a symbolic number too (ADR 0139, #5247).
+    HeldIn,
     /// Inputs (px, py, m, L, t); outputs a segment's two ends, `P - t L
     /// dir(m)` and `P + (1 - t) L dir(m)`: `P` the point at `t` along it
     /// (an end, or a midpoint), `m` its slope and `L` its signed length
@@ -1531,7 +1545,7 @@ impl Statistic {
 
 /// The `p` quantile of sorted `xs`, interpolated linearly between the two
 /// values around position `p (n - 1)`, as math.js's `quantileSeq` does.
-fn quantile(xs: &[f64], p: f64) -> f64 {
+pub(crate) fn quantile(xs: &[f64], p: f64) -> f64 {
     let index = p * (xs.len() - 1) as f64;
     let frac = index.fract();
     let k = index.floor() as usize;
@@ -2635,7 +2649,7 @@ impl VecOp {
             VecOp::AngleAt { .. } => 6,
             VecOp::PolygonMeasures { n } => 2 * n as usize,
             VecOp::Turn => 5,
-            VecOp::Attract => 5,
+            VecOp::Attract | VecOp::HeldIn => 5,
             VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => 5,
             VecOp::SegmentMeasures => 4,
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } => n as usize,
@@ -2678,7 +2692,7 @@ impl VecOp {
             VecOp::PolarSlope => 0b1100,
             VecOp::PolarDirection { .. } => 0b11100,
             VecOp::LinePointsFromCoeffs => 0b111,
-            VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 0b11,
+            VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract | VecOp::HeldIn => 0b11,
             VecOp::Constrain { axis, .. } => match axis {
                 1 => 0b01,
                 2 => 0b10,
@@ -2740,7 +2754,8 @@ impl VecOp {
                         | PairBy::Mirror
                         | PairBy::Points
                         | PairBy::Corner
-                        | PairBy::CornerMirror,
+                        | PairBy::CornerMirror
+                        | PairBy::Square,
                         false,
                     ) => p,
                     (PairBy::Back, true) => p,
@@ -2751,7 +2766,7 @@ impl VecOp {
             // A request lands on P as asked, whatever its attraction: Q,
             // computed from P (a point held in a region, as
             // `region_between_curves.rs` plans it), is no second path.
-            VecOp::Attract => 0b11,
+            VecOp::Attract | VecOp::HeldIn => 0b11,
             _ => u64::MAX,
         }
     }
@@ -2846,7 +2861,7 @@ impl VecOp {
             VecOp::CircleTwoPointsRadius => 2,
             VecOp::PolarSlope | VecOp::PolarDirection { .. } => 2,
             VecOp::LinePointsFromCoeffs => 4,
-            VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 2,
+            VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract | VecOp::HeldIn => 2,
             VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => 4,
             VecOp::SegmentMeasures => 2,
             VecOp::PolygonMeasures { .. } => 2,
@@ -2904,6 +2919,14 @@ impl VecOp {
         matches!(self, VecOp::Constrain { .. })
     }
 
+    /// Whether a coordinate that is no number, which nothing holds, is its
+    /// input as it is, a symbolic number too (ADR 0139): a point's
+    /// constraints, and a point held in a region
+    /// (regionBetweenCurveXAxis.constraint, #5247).
+    pub fn keeps_unheld(&self) -> bool {
+        matches!(self, VecOp::Constrain { .. } | VecOp::HeldIn)
+    }
+
     /// The input a `Choose` picks while its choice cell holds `choice`, by
     /// position among its inputs; none for any other operator, or a
     /// choice that picks no branch.
@@ -2952,7 +2975,7 @@ impl VecOp {
             // A point left where it is when what attracts it is missing,
             // a coordinate missing of its own kept (a point held in a
             // region, `region_between_curves.rs`).
-            VecOp::Attract => false,
+            VecOp::Attract | VecOp::HeldIn => false,
             // A blank in one coordinate is that one's, of both points
             // (VALUES-2.3, #4478).
             VecOp::Pair { .. } => false,
@@ -2992,6 +3015,7 @@ impl VecOp {
                         | PairBy::Corner
                         | PairBy::Mirror
                         | PairBy::CornerMirror
+                        | PairBy::Square
                         | PairBy::Points,
                         false,
                     )
@@ -3190,7 +3214,7 @@ impl VecOp {
                 };
                 out[1] = fmath::hypot(dx, dy);
             }
-            VecOp::Attract => {
+            VecOp::Attract | VecOp::HeldIn => {
                 let (dx, dy) = (inp[0] - inp[2], inp[1] - inp[3]);
                 let near = dx * dx + dy * dy <= inp[4] * inp[4];
                 out[0] = if near { inp[2] } else { inp[0] };
@@ -3560,7 +3584,7 @@ impl VecOp {
                 out.write(inputs[1], y);
                 true
             }
-            VecOp::Attract => {
+            VecOp::Attract | VecOp::HeldIn => {
                 out.write(inputs[0], want(0));
                 out.write(inputs[1], want(1));
                 true
@@ -3753,6 +3777,38 @@ impl VecOp {
                 );
                 true
             }
+            VecOp::Pair {
+                by: by @ (PairBy::Square | PairBy::SquareCenter),
+                dim: 2,
+            } => {
+                // The width as the x axis asks it, the corner not asked
+                // kept; the y axis keeps its end not asked, the side
+                // following the width (#5285). Over the corner
+                // (`Square`) or the center (`SquareCenter`).
+                let asked =
+                    |k: usize| desired[k].is_some_and(|v| super::symbolic_handle(v).is_none());
+                let end = |k: usize| if asked(k) { want(k) } else { cur[k] };
+                let side = end(2) - end(0);
+                // The y axis's low end.
+                let low = match (asked(1), asked(3)) {
+                    (true, false) => cur[3] - side,
+                    (true, true) => want(1),
+                    (false, _) => cur[1],
+                };
+                let (x, y) = match by {
+                    PairBy::Square => (end(0), low),
+                    _ => ((end(0) + end(2)) / 2.0, low + side / 2.0),
+                };
+                if ![x, y, side].iter().all(|v| v.is_finite()) {
+                    return false;
+                }
+                for (i, v) in [(0, x), (1, y), (2, side)] {
+                    if v != inp[i] {
+                        out.write(inputs[i], v);
+                    }
+                }
+                true
+            }
             VecOp::Pair { by, dim } => {
                 let d = dim as usize;
                 let mut next = [0.0; 6];
@@ -3770,10 +3826,10 @@ impl VecOp {
                         PairBy::Offset => (a, if asked_b { b - a } else { q }),
                         PairBy::Back => (b, if asked_a { b - a } else { q }),
                         PairBy::Mirror => (a, if asked_b { (a + b) / 2.0 } else { q }),
-                        PairBy::Center => ((a + b) / 2.0, b - a),
+                        PairBy::Center | PairBy::SquareCenter => ((a + b) / 2.0, b - a),
                         PairBy::Points => (a, b),
                         // `want` of an end not asked is where it is.
-                        PairBy::Corner => (a, b - a),
+                        PairBy::Corner | PairBy::Square => (a, b - a),
                         PairBy::CornerMirror => (a, (a + b) / 2.0),
                     };
                     next[j] = np;
@@ -3982,7 +4038,7 @@ pub(crate) fn pair_math(
     let neg = |e: Expr| Expr::Neg(Box::new(e));
     let half = |e: Expr| Expr::Div(Box::new(e), Box::new(crate::sym::engine::number(2.0)));
     match by {
-        PairBy::Offset | PairBy::Corner => (p.clone(), Expr::Add(vec![p, q])),
+        PairBy::Offset | PairBy::Corner | PairBy::Square => (p.clone(), Expr::Add(vec![p, q])),
         PairBy::Back => (Expr::Add(vec![p.clone(), neg(q)]), p),
         PairBy::Mirror | PairBy::CornerMirror => (
             p.clone(),
@@ -3991,7 +4047,7 @@ pub(crate) fn pair_math(
                 neg(p),
             ]),
         ),
-        PairBy::Center => (
+        PairBy::Center | PairBy::SquareCenter => (
             Expr::Add(vec![p.clone(), neg(half(q.clone()))]),
             Expr::Add(vec![p, half(q)]),
         ),
@@ -4001,10 +4057,10 @@ pub(crate) fn pair_math(
 
 fn pair(by: PairBy, p: f64, q: f64) -> (f64, f64) {
     match by {
-        PairBy::Offset | PairBy::Corner => (p, p + q),
+        PairBy::Offset | PairBy::Corner | PairBy::Square => (p, p + q),
         PairBy::Back => (p - q, p),
         PairBy::Mirror | PairBy::CornerMirror => (p, 2.0 * q - p),
-        PairBy::Center => (p - q / 2.0, p + q / 2.0),
+        PairBy::Center | PairBy::SquareCenter => (p - q / 2.0, p + q / 2.0),
         PairBy::Points => (p, q),
     }
 }
@@ -4113,9 +4169,16 @@ fn bezier_control(first: bool, last: bool, uniform: bool, inp: &[f64]) -> [[f64;
 /// x2, y2, ...`) whose coordinates are finite, as `[m, k]`: the current
 /// core's normal equations, which give slope 0 through the mean when the
 /// points share one x. NaN with no such point; the blank where one is
-/// missing (VALUES-2.3).
+/// missing, both its coordinates blank (VALUES-2.3). A point that is there
+/// with one blank coordinate (`(,4)`) is left out, as one with a symbol is
+/// (bestFitLine.not-points, #5463).
 pub(super) fn best_fit_line(p: &[f64]) -> [f64; 2] {
-    if p.iter().any(|&v| crate::program::is_blank_number(v)) {
+    let blank = crate::program::is_blank_number;
+    if p.as_chunks::<2>()
+        .0
+        .iter()
+        .any(|xy| blank(xy[0]) && blank(xy[1]))
+    {
         return [crate::program::MISSING; 2];
     }
     let points = || {
@@ -5084,6 +5147,7 @@ mod writes {
             VecOp::PolygonMeasures { n: 3 },
             VecOp::Turn,
             VecOp::Attract,
+            VecOp::HeldIn,
             VecOp::SegmentPolar {
                 slope_written: true,
             },
@@ -5344,7 +5408,8 @@ mod writes {
             | VecOp::PolarDirection { .. }
             | VecOp::ProjectCircle
             | VecOp::ProjectLine
-            | VecOp::Attract => points(1).collect(),
+            | VecOp::Attract
+            | VecOp::HeldIn => points(1).collect(),
             VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => points(2).collect(),
             VecOp::SegmentMeasures => vec![vec![0], vec![1]],
             VecOp::LinePointsFromCoeffs | VecOp::Pair { dim: 2, .. } => points(2).collect(),

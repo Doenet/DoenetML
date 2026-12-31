@@ -136,11 +136,4 @@ expectedFailures:
             - 'after the load: no info at "length=\"$n\""'
             - 'after step 1 (typeMath): no info at "length=\"$n\""'
             - 'after step 2 (typeMath): no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "length=\"$n\""'
-            - 'after step 1 (typeMath): no info at "length=\"$n\""'
-            - 'after step 2 (typeMath): no info at "length=\"$n\""'
 ```

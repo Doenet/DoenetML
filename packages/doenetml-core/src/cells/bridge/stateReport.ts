@@ -2,7 +2,8 @@
  * The cells core's state as a host keeps it: a report, sent after the ticks
  * that change it and on demand, which a host stores opaquely and hands back
  * as `initialState` (ADR 0017). It names its core and release, because only
- * the release that wrote a state can restore it (ADR 0017 §6), and a state
+ * a patch of the minor release that wrote a state can restore it (ADR 0148,
+ * superseding ADR 0017 §6), and a state
  * the JavaScript core wrote cannot be read by the cells core, nor the
  * reverse.
  */
@@ -94,7 +95,7 @@ export function stateReport(
 export type StateRefusal =
     /** Another core wrote it (the JavaScript core's has no `coreKind`). */
     | "otherCore"
-    /** Another release of the cells core wrote it (ADR 0017 §6). */
+    /** Another minor release of the cells core wrote it (ADR 0148). */
     | "otherRelease"
     /** It is not a state report at all. */
     | "malformed"

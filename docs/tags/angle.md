@@ -242,11 +242,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "radians=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "radians=\"$mi\""'
 ```
 
 ```yaml case
@@ -906,11 +901,6 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "$pts[3]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ## From points and lines
@@ -1009,11 +999,12 @@ expectedFailures:
         ref: "#5456, #5180"
         reason: "no angle, with an error at it, and no info at load where a reader could cause it"
         fails:
-            - "after the load: p shows"
-            - 'no info at "length=\"$n\""'
+            - 'after the load: p shows'
             - 'no info at "through=\"$pts\""'
-            - 'unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
-            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): p shows'
+            - 'after the load: unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
 ```
 
 ```yaml case
@@ -1465,12 +1456,6 @@ expectedFailures:
         fails:
             - 'no info at "radians=\"$mi\""'
             - 'no info at "degrees=\"$md\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "radians=\"$mi\""'
-            - 'no info at "degrees=\"$md\""'
 ```
 
 ```yaml case
@@ -1508,11 +1493,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "radians=\"$mi\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "radians=\"$mi\""'
@@ -1785,13 +1765,6 @@ expectedFailures:
             - 'after the load: no error at "through=\"(0,1) (0,0) [5,6]\""'
             - 'after the load: unexpected warning doenet-i0053 at "through=\"(0,1) (0,0) [5,6]\""'
             - 'after the load: unexpected warning doenet-w0048 at "through=\"(0,1) (0,0) [5,6]\""'
-    cells:
-        ref: "#5234"
-        reason: "an array is read as a point, with no error"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders b: arc"
-            - 'after the load: no error at "through=\"(0,1) (0,0) [5,6]\""'
 ```
 
 ```yaml case
@@ -2204,15 +2177,6 @@ expectedFailures:
             - "after step 3 (typeMath): renders b: arc"
             - "after step 4 (reload): renders a: arc"
             - "after step 4 (reload): renders b: arc"
-    cells:
-        ref: "#5432"
-        reason: "a change to a measure written with math, or in degrees, is refused"
-        fails:
-            - "after step 1 (typeMath): renders a: arc"
-            - "after step 2 (typeMath): renders a: arc"
-            - "after step 3 (typeMath): renders b: arc"
-            - "after step 4 (reload): renders a: arc"
-            - "after step 4 (reload): renders b: arc"
 ```
 
 ```yaml case
@@ -2336,7 +2300,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it, and the angle is drawn with radius 1 when its radius is no positive number"
         fails:
             - "after the load: renders a: radius"
-            - 'no info at "radius=\"$r\""'
             - "after step 2 (typeMath): renders a: radius"
             - "after step 3 (typeMath): renders a: radius"
 ```

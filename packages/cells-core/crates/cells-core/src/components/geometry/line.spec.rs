@@ -244,6 +244,8 @@ spec! {
                     <point name="a">(1,2)</point>
                     <line name="l" through="$a" slope="$m"/>
                   </graph>"#;
+        // A value a reader clears is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect {
             "l.point2" = (1.0 + 0.5f64.sqrt(), 2.0 + 0.5f64.sqrt()),
             "l.basedOnDirection" = 1,
@@ -263,6 +265,8 @@ spec! {
     case "a point and a slope, the second point dragged onto the first: the slope undefined" {
         doenet r#"<graph><line name="l" through="$p" slope="$m"/></graph>
                   <point name="p">(1,7)</point><mathInput name="m" prefill="1"/>"#;
+        // A value a reader clears is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         request { "l.point2" = (1, 12) }
         expect { "l.slope" = f64::INFINITY }
         // The points coincide, as the current core has them, not missing.
@@ -313,6 +317,8 @@ spec! {
         // Its points are (-0.8, -0.6) and (-0.6, -0.2).
         doenet r#"<mathInput name="m" prefill="2"/><mathInput name="b" prefill="1"/>
                   <graph><line name="l">y = $m x + $b</line></graph>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input"]
         expect { "l.slope" = 2, "l.yIntercept" = 1 }
         request { "l.point1" = (-0.8, 2.4), "l.point2" = (-0.6, 2.8) }
         expect { "b.value" = 4, "m.value" = 2 }
@@ -335,6 +341,8 @@ spec! {
     case "an equation typed into a math input" {
         doenet r#"<mathInput name="equation" prefill="y=2x+1"/>
                   <graph><line name="l">$equation</line></graph>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input"]
         expect { "l.slope" = 2, "l.yIntercept" = 1 }
         request { "equation.expr" = "y=-1/2x+3" }
         expect { "l.slope" = -0.5, "l.yIntercept" = 3 }
@@ -348,6 +356,8 @@ spec! {
     case "an equation attribute from an input, in the line's own variables" {
         doenet r#"<mathInput name="equation">5u-2v=3</mathInput>
                   <graph><line name="l" variables="u v" equation="$equation"/></graph>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input"]
         expect { "l.coeffvar1" = 5, "l.coeffvar2" = -2, "l.coeff0" = -3 }
         request { "equation.expr" = "u = 4" }
         expect { "l.coeffvar1" = 1, "l.coeffvar2" = 0, "l.coeff0" = -4 }
@@ -357,6 +367,8 @@ spec! {
     case "a drag of a line of a math value writes the math" {
         doenet r#"<mathInput name="equation">5x-2y=3</mathInput>
                   <graph><line name="l" equation="$equation"/></graph>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input"]
         request {
             "l.point1" = (11.0 / 29.0 + 1.0, -16.0 / 29.0),
             "l.point2" = (13.0 / 29.0 + 1.0, -11.0 / 29.0),

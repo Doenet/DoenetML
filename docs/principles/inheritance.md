@@ -2177,17 +2177,6 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "" }, { name: r, shows: true|b }] } }
     - { do: click, name: s, expect: { showsOf: [{ name: p, shows: "[b]" }, { name: r, shows: false|b }] } }
     - { do: typeText, name: ti, value: c, expect: { showsOf: [{ name: p, shows: "[c]" }, { name: r, shows: false|c }] } }
-expectedFailures:
-    cells:
-        ref: "#4771"
-        reason: "the button \"can never act\", an error"
-        fails:
-            - 'unexpected error cells-action-never-acts at "<updateValue name=\"h\" type=\"boolean\" target=\"$ti.hidden\" newValue=\"true\"><label>hide</label></updateValue>"'
-            - 'unexpected error cells-action-never-acts at "<updateValue name=\"s\" type=\"boolean\" target=\"$ti.hidden\" newValue=\"false\"><label>show</label></updateValue>"'
-            - 'after step 2 (click): p shows'
-            - 'after step 2 (click): r shows'
-            - 'after step 3 (reload): p shows'
-            - 'after step 3 (reload): r shows'
 ```
 
 ## How they are inherited
@@ -2440,12 +2429,6 @@ doenetML: |
     <graph><function name="f">x^2</function><legend name="g" boxed><label forObject="$f">a</label></legend><legend name="h" styleNumber="2"><label forObject="$f">a</label></legend></graph>
     <graph styleNumber="3"><function name="k">x^2</function><legend name="i"><label forObject="$k">a</label></legend></graph><p name="p">$g.styleNumber $h.styleNumber $i.styleNumber</p>
 expect: { showsOf: [{ name: p, shows: "0 2 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5477"
-        reason: "a legend with no styleNumber is style 1"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -2463,11 +2446,6 @@ expect:
         - { level: error, marks: styleNumber="0", code: doenet-e0107 }
 expectedFailures:
     js:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#2825"
         reason: "no error box after a tag with an attribute in error"
         fails:
@@ -2531,11 +2509,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2567,11 +2540,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'no info at "styleNumber=\"$n\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "styleNumber=\"$n\""'
 ```
@@ -2629,11 +2597,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "styleNumber=\"$n\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -2649,11 +2612,6 @@ expectedFailures:
         reason: "the copy takes style 1, the tag's default, not its source's 4"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
 
 ```yaml case
@@ -2762,11 +2720,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (typeMath): no info at "styleNumber=\"$n\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -2824,11 +2777,6 @@ expectedFailures:
             - "after the load: renders C: style.markerColor"
             - "after the load: renders C: style.markerColorDarkMode"
             - "after the load: renders C: style.markerStyle"
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
 
 ```yaml case
@@ -2968,11 +2916,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -3072,11 +3015,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -3134,11 +3072,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -3194,11 +3127,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -3339,12 +3267,6 @@ expectedFailures:
             - 'no info at "<updateValue name=\"v\" target=\"$P.styleNumber\" newValue=\"$mi\"/>"'
             - 'after step 4 (click): p shows'
             - 'after step 4 (click): unexpected warning doenet-i0048 at "styleNumber=\"2\""'
-    cells:
-        ref: "#4120, #5179"
-        reason: "no error at the button that writes 0, and no info at load at the one a reader can make write it"
-        fails:
-            - 'no error at "<updateValue name=\"u\" target=\"$P.styleNumber\" newValue=\"0\"/>"'
-            - 'no info at "<updateValue name=\"v\" target=\"$P.styleNumber\" newValue=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -3444,11 +3366,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something unusable, and nothing says so at load"
-        fails:
-            - 'no info at "styleNumber=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "styleNumber=\"$mi\""'
 ```
@@ -3638,11 +3555,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -3682,11 +3594,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "styleNumber=\"$g\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "styleNumber=\"$g\""'
 ```
@@ -4131,12 +4038,6 @@ expect:
         - { level: info, marks: styleNumber="2" }
         - { level: info, marks: styleNumber="2" }
         - { level: info, marks: styleNumber="2" }
-expectedFailures:
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a point drawn as text"
-        fails:
-            - 'after the load: renders D: textColor'
 ```
 
 ```yaml case
@@ -4169,13 +4070,6 @@ expectedFailures:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#4227, #2983"
-        reason: "no text color is sent for a <text>, or a <function> or a <point> drawn as text (#4227); no info at a styleNumber outside a graph (#2983)"
-        fails:
-            - 'after the load: renders P: textColor'
-            - 'after step 1 (typeMath): renders P: textColor'
             - 'no info at "styleNumber=\"$sn\""'
 ```
 
@@ -4489,11 +4383,6 @@ expectedFailures:
         reason: "no info: a reader could leave the style number unusable, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ### INHERITANCE-2.3: generated values are fixed by default
@@ -4601,12 +4490,6 @@ expectedFailures:
             - 'no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'no info at "$s[1]"'
             - 'no info at "$s[4]"'
-            - 'no info at "from=\"$from\""'
-            - 'no info at "step=\"$step\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "from=\"$from\""'
             - 'no info at "step=\"$step\""'
 ```
@@ -4954,13 +4837,6 @@ steps:
               - { name: p, shows: "1, 2, 3; 1, 7, 3" }
           renders:
               e[2].P: { coords: [2, 8] }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 1 (drag): renders a[2].P: coords is'
-            - 'after step 2 (drag): renders b[2].P: coords is'
 ```
 
 ```yaml case
@@ -5214,15 +5090,6 @@ steps:
       expect:
           renders:
               P7: { coords: [7, 8] }
-expectedFailures:
-    cells:
-        ref: "#4849, #3892, #3799"
-        reason: "a point written as `($a)` of two picks is an arity error; fixed=\"false\" is ignored"
-        fails:
-            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
-            - "after step 1 (drag): unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
-            - "after step 2 (drag): unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
-            - 'after step 3 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -5253,12 +5120,6 @@ doenetML: |
     <p name="q">$ce.fixed</p>
     <p name="t">$r[1].ei.fixed</p>
 expect: { showsOf: [{ name: p, shows: "true false false|false" }, { name: q, shows: "false" }, { name: t, shows: "true" }] }
-expectedFailures:
-    cells:
-        ref: "#4999, #3803"
-        reason: "an extend of a repeat's value isn't fixed"
-        fails:
-            - 'after the load: t shows'
 ```
 
 ```yaml case
@@ -6941,12 +6802,6 @@ steps:
       references:
         - { ref: $UK, value: "(9,9)" }
         - { ref: $K, value: "(9,9)" }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a copy of a vector's entry doesn't take the headDraggable written on its source"
-        fails:
-            - "after the load: renders UV: headMovable"
 ```
 
 ```yaml case
@@ -7456,11 +7311,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after step 1 (typeMath): shows'
             - 'no info at "displayDigits=\"$dd\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$dd\""'
 ```
 
 ```yaml case
@@ -7808,12 +7658,6 @@ name: a copy of a property, and the entries of a property, have no label
 principle: LISTS-1.4
 doenetML: <graph><line name="l" labelIsName through="(0,0) (1,1)"/><point name="P" copy="$l.points[1]"/><list name="ps" extend="$l.points"/></graph><p name="p">[$P.label] [$ps[1].label]</p>
 expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { l: { label: l }, P: { label: "" } } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "a point's label isn't a property of an entry of a list"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -7919,14 +7763,11 @@ expectedFailures:
         reason: "the change is refused"
         fails:
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"ub\" target=\"$b.label\" newValue=''\"Ho\"'' type=\"text\"/>"'
-            - "after step 1 (click): p shows"
-            - "after step 1 (click): renders a: label"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"ua\" target=\"$a.label\" newValue=\"Bye\" type=\"text\"/>"'
-            - "after step 2 (typeText): p shows"
-            - 'after step 2 (typeText): unexpected info doenet-w0223 at "<updateValue name=\"ua\" target=\"$a.label\" newValue=\"Bye\" type=\"text\"/>"'
-            - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"ua\" target=\"$a.label\" newValue=\"Bye\" type=\"text\"/>"'
-            - "after step 4 (reload): p shows"
+            - 'after step 1 (click): p shows'
+            - 'after step 1 (click): renders a: label'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (click): p shows'
+            - 'after step 4 (reload): p shows'
 ```
 
 ```yaml case

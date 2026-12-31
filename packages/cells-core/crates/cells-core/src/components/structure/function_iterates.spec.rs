@@ -17,6 +17,8 @@ spec! {
                     <number name="v">$x[1]</number>
                     <number name="t">$i - 1</number>
                   </repeat>"#;
+        // A count a reader enters is an info at load (#5180).
+        diagnostics ["cells-setting-default"]
         expect {
             "fi.numItems" = 4, "fi.numItemsWithInitial" = 5, "rp.count" = 5,
             "rp[1].v.value" = 0.5, "rp[2].v.value" = 0.625, "rp[3].v.value" = 0.5859375,
@@ -69,6 +71,7 @@ spec! {
         doenet r#"<function name="f">2x</function>
                   <numberInput name="n" value="3"/>
                   <functionIterates name="fi" function="$f" initialValue="1" numIterates="$n"/>"#;
+        diagnostics ["cells-setting-default"]
         expect {
             "fi.iterates" = "2, 4, 8",
             "fi.allIteratesWithInitial" = "1, 2, 4, 8",

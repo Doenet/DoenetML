@@ -190,7 +190,7 @@ spec! {
 
     case "more vertices from an input than a regular polygon holds" {
         doenet r#"<graph><regularPolygon name="p" numVertices="$n"/></graph><mathInput name="n" prefill="130"/>"#;
-        diagnostics["cells-limit-reached"]
+        diagnostics["cells-limit-reached", "cells-setting-default"]
         expect { "p.numVertices" = 100 }
         request { "n.value" = 4 }
         expect { "p.numVertices" = 4 }

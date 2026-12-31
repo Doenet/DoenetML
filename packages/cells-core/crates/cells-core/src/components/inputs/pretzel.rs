@@ -58,9 +58,13 @@ component! {
     sequence: [problemOrder, answerProblems, currentResponses, submittedResponses]
         written [submittedResponses]
         // One entry per problem (#4908).
-        live [problemOrder: numProblems, answerProblems: numProblems, currentResponses: numProblems],
+        // Those submitted, none before the first submission (#5561, #5502).
+        live [problemOrder: numProblems, answerProblems: numProblems, currentResponses: numProblems, submittedResponses: numSubmittedResponses],
     props {
         numProblems: by_planner,
+        // How many responses the last submission recorded: none before
+        // the first, then one per problem, as a matching's.
+        numSubmittedResponses: by_planner,
         mode: by_planner { text, rendered },
         maxNumColumns: by_planner { rendered },
         creditAchievedIfSubmit: by_planner { read_by_action },
@@ -196,9 +200,14 @@ pub(crate) mod problem {
     /// response is 1.
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
-        let circuit = ctx
-            .parent_record()
-            .is_some_and(|r| super::arranger::Attrs::of(r).mode == Some("circuit"));
+        // The mode written on its pretzel, or on the one it is a copy of,
+        // or else the one its arranger has (#5501).
+        let circuit = match ctx.enclosing_copied_attr("mode") {
+            Some(mode) => mode.as_deref() == Some("circuit"),
+            None => ctx
+                .parent_record()
+                .is_some_and(|r| super::arranger::Attrs::of(r).mode == Some("circuit")),
+        };
         let first = ctx.place_among(Role::PretzelProblem) == Some(1);
         let fixed = circuit && first;
         let id = ctx.intern(if fixed { "1" } else { "" });
@@ -266,7 +275,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Each problem, and what it holds: the children looked through are
     // numbered in document order, the arranger first.
     let mut problems: Vec<(usize, ProblemInfo)> = Vec::new();
-    let mut parts: Vec<(usize, ComponentType)> = Vec::new();
+    let mut parts: Vec<(usize, ComponentType, Inner)> = Vec::new();
     let mut wrappers = 0;
     for r in &reached {
         if through(r.ty) {
@@ -288,13 +297,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         } else if r.depth == 2
             && let Some(w) = r.within
         {
-            parts.push((w, r.ty));
+            parts.push((w, r.ty, r.inner));
         }
     }
     let problems: Vec<ProblemInfo> = problems
         .into_iter()
         .map(|(w, mut p)| {
-            let has = |ty| parts.iter().any(|&(pw, pt)| pw == w && pt == ty);
+            let has = |ty| parts.iter().any(|&(pw, pt, _)| pw == w && pt == ty);
             p.whole = has(ComponentType::Statement) && has(ComponentType::GivenAnswer);
             p
         })
@@ -305,14 +314,44 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "<pretzel> of more than {MAX_PROBLEMS} problems"
         )));
     }
-    if problems.iter().any(|p| !p.whole) {
-        ctx.warn(
-            "doenet-w0076",
-            "Invalid pretzel: each `<problem>` must contain one `<statement>` and one `<answer>`.",
+    // What a problem holds beside its statement and its answer isn't
+    // shown: a warning at each (#5558).
+    for (_, ty, inner) in &parts {
+        if matches!(
+            ty,
+            ComponentType::Statement | ComponentType::GivenAnswer | ComponentType::PretzelResponse
+        ) {
+            continue;
+        }
+        let child = format!("`<{}>`", ty.tag());
+        ctx.warn_at_child(
+            inner,
+            "doenet-w0107",
+            |_| format!("Invalid children for `<problem>`: Found invalid children: {child}"),
+            &[
+                ("componentType", "problem".to_string()),
+                ("children", child.clone()),
+                ("rowOfTabular", "false".to_string()),
+            ],
         );
     }
-    if circuit && problems.first().is_some_and(|p| p.distractor) {
-        ctx.warn(
+    // At each problem without its statement or its answer (#5497).
+    for p in problems.iter().filter(|p| !p.whole) {
+        ctx.warn_at_child(
+            &p.inner,
+            "doenet-w0076",
+            |_| {
+                "Invalid pretzel: each `<problem>` must contain one `<statement>` and one `<answer>`."
+                    .to_string()
+            },
+            &[],
+        );
+    }
+    // At the first problem's `isDistractor` (#5497).
+    if circuit && let Some(first) = problems.first().filter(|p| p.distractor) {
+        ctx.error_at_child_attribute(
+            &first.inner,
+            "isDistractor",
             "doenet-e0001",
             "Invalid pretzel: in mode=\"circuit\", the first `<problem>` cannot be a distractor.",
         );
@@ -406,9 +445,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .iter()
         .map(|&place| at_place(place, &responses))
         .collect();
-    let blank = ctx.intern("");
+    // None submitted is a blank, until a submission writes them
+    // (SAVING-2.1, #5502).
     let submitted: Vec<Wire> = (0..n)
-        .map(|_| Source::Leaf(Leaf::GivenText(Some(blank))).into())
+        .map(|_| Source::Leaf(Leaf::missing_text()).into())
         .collect();
 
     // At most four columns, and at least one.
@@ -478,9 +518,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         out_of_attempts,
         at.credit,
     )?;
+    let submitted_once = wiring.hidden(Source::computed_k(OpSpec::Min, at.numSubmissions, 1.0));
     wiring.set_planned(Planned {
         submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
         numProblems: Wire::constant(n as f64),
+        numSubmittedResponses: Source::computed_k(OpSpec::Mul, submitted_once, n as f64).into(),
         mode: Source::Leaf(Leaf::GivenText(Some(mode))).into(),
         maxNumColumns: max_columns,
         creditAchievedIfSubmit: credit_if_submit,

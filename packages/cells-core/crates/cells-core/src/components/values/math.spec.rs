@@ -211,6 +211,9 @@ spec! {
         doenet r#"<number name="n">2</number><sequence name="l" length="$n"/>
                   <math name="r">($l, x)</math>
                   <mathInput name="ri" bindValueTo="$r"><label>r</label></mathInput><mathInput name="ni" bindValueTo="$n"><label>n</label></mathInput>"#;
+        // The length is a number an input sets, which a reader may leave
+        // no value it takes: an info at load (DIAGNOSTICS-2.9, #5180).
+        diagnostics["cells-parameter-may-empty"]
         expect { "r.expr" = "(1, 2, x)" }
         request { "ri.expr" = "(1,2,y)" }
         request { "ni.value" = 3 }
@@ -336,6 +339,8 @@ spec! {
                   <math name="m" displayDigits="$k" padZeros="$pz">3.123456x</math>
                   <math name="lit" displayDigits="5" displayDecimals="1" padZeros avoidScientificNotation="false">2</math>
                   <math name="none">2</math>"#;
+        // Read from an input: an info at load (#3494).
+        diagnostics["cells-setting-default"]
         expect {
             "m.displayDigits" = 3, "m.padZeros" = 0,
             "lit.displayDigits" = 5, "lit.displayDecimals" = 1, "lit.padZeros" = 1,

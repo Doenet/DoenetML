@@ -201,14 +201,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "3 0" }] }
 steps:
     - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "3 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#5245"
-        reason: "no property numSubmittedResponses"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (submit): p shows"
-            - 'unexpected error doenet-e0106 at "$c.numSubmittedResponses"'
 ```
 
 ## Warnings
@@ -266,11 +258,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<pile><card>r</card><card>s</card></pile>"'
             - 'after the load: unexpected warning doenet-w0247 at "<pile><card>p</card><card>q</card><pile><card>r</card><card>s</card></pile></pile>"'
-    cells:
-        ref: "#5243"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<pile><card>r</card><card>s</card></pile>"'
 ```
 
 ```yaml case
@@ -289,13 +276,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0246 at "<pile><card>p</card><card>q</card><p>x</p><response>y</response></pile>"'
             - 'after the load: unexpected info doenet-i0007 at "<cardSort name=\"c\"><label>a</label><pile><card>p</card><card>q</card><p>x</p><response>y</response></pile></cardSort>"'
             - 'after the load: unexpected warning doenet-w0107 at "<cardSort name=\"c\"><label>a</label><pile><card>p</card><card>q</card><p>x</p><response>y</response></pile></cardSort>"'
-    cells:
-        ref: "#5243"
-        reason: "no warning at the paragraph, and a <response> there is an unknown tag"
-        fails:
-            - 'after the load: no warning at "<p>x</p>"'
-            - 'after the load: no warning at "<response>y</response>"'
-            - 'after the load: unexpected error doenet-e0002 at "<response>y</response>"'
 ```
 
 ```yaml case

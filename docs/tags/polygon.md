@@ -167,11 +167,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -350,11 +345,6 @@ expectedFailures:
             - "after the load: renders g1.pg: vertices"
             - "after the load: renders g2.pg: vertices"
             - "after the load: renders g3.pg: vertices"
-            - 'no info at "vertices=\"(1,2) ($mi,7) (3,-5)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "vertices=\"(1,2) ($mi,7) (3,-5)\""'
 ```
 
@@ -578,13 +568,6 @@ doenetML: |
     <p name="p">$pg.numVertices|$pg.area|$pg.perimeter|$pg.center</p>
 expect:
     showsOf: [{ name: p, shows: "40|76|80|(19, 1)" }]
-expectedFailures:
-    cells:
-        ref: "#3016"
-        reason: "past a limit on the number of vertices"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning cells-limit-reached at "<polygon name=\"pg\" vertices=\"$r $s\"/>'
 ```
 
 ### polygon.attribute-properties: `filled`, `rigid`, `preserveSimilarity`, `draggable` and `verticesDraggable` are properties
@@ -1504,11 +1487,5 @@ expectedFailures:
         reason: "a click refused while allowReflection is false gives no info"
         fails:
             - 'no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
-            - 'no info at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
             - 'no info at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
 ```

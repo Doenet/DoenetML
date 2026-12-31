@@ -38,7 +38,7 @@ export async function loadCellsDocument(dast: DastRoot): Promise<any> {
         },
         dispatch(action: any) {
             const result = doc._rendererAction(action);
-            return { payload: flatDastUpdates(result.changes) };
+            return { payload: flatDastUpdates(result.tree) };
         },
     });
 }

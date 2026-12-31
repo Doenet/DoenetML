@@ -356,10 +356,14 @@ pub(crate) fn too_long() -> Handle {
     Handle::from_index(0)
 }
 
-/// Whether `e` has fewer nodes than `left`.
-fn nodes_under(e: &Expr, left: &mut usize) -> bool {
+/// Whether `e` has fewer nodes than `left` and fewer levels than `depth`.
+fn nodes_under(e: &Expr, depth: usize, left: &mut usize) -> bool {
     *left = left.saturating_sub(1);
-    *left > 0 && e.children().into_iter().all(|k| nodes_under(k, left))
+    *left > 0
+        && depth > 0
+        && e.children()
+            .into_iter()
+            .all(|k| nodes_under(k, depth - 1, left))
 }
 
 /// The operator a list in brackets among other entries is while the math
@@ -1286,6 +1290,23 @@ impl Engine {
         self.push(out)
     }
 
+    /// A subset `h` as a `<subsetOfReals>` writes it: an open interval a
+    /// pair and a closed one brackets, as its math is read
+    /// ([`me::to_intervals`]), so a change solves for what it is written
+    /// from (`($m, 5)`, #5493); else `h`.
+    pub fn subset_as_written(&mut self, h: Handle) -> Handle {
+        let Expr::Interval { endpoints, closed } = &self.exprs[h.index()] else {
+            return h;
+        };
+        let kind = match closed {
+            (false, false) => me::expr::SeqKind::Tuple,
+            (true, true) => me::expr::SeqKind::Array,
+            _ => return h,
+        };
+        let (a, b) = (**endpoints).clone();
+        self.push(Expr::Seq(kind, vec![a, b]))
+    }
+
     /// The matrix of `rows` by `cols` whose entries, by row, are `h`'s:
     /// the entries of a list, or `h` alone for one entry; none for no
     /// entry. The blank expression when they do not fill it.
@@ -1460,27 +1481,31 @@ impl Engine {
     /// for, a transposed one while one row is; anything else becomes a
     /// matrix, as the current core's matrix input resizes a bound value.
     pub fn resize_matrix(&mut self, h: Handle, rows: u32, cols: u32) -> Handle {
-        self.resize_matrix_from(h, rows, cols, None)
+        self.resize_matrix_from(h, rows, cols, None, None)
     }
 
     /// `h` made `rows` by `cols` as [`Engine::resize_matrix`] makes it, an
     /// entry the resize adds taken from `memory` at its row and column
-    /// where it has one (a bound matrix input's largest grid, ADR 0094),
-    /// else blank.
+    /// where it has one that isn't blank (a bound matrix input's largest
+    /// grid, ADR 0094), else `default` (its `defaultEntry`, #5249), else
+    /// blank.
     pub fn resize_matrix_from(
         &mut self,
         h: Handle,
         rows: u32,
         cols: u32,
         memory: Option<Handle>,
+        default: Option<Handle>,
     ) -> Handle {
         let e = self.exprs[h.index()].clone();
         let memory = memory.map(|m| self.exprs[m.index()].clone());
+        let default = default.map_or(Expr::Blank, |d| self.exprs[d.index()].clone());
         let fill = |r: u32, c: u32| {
             memory
                 .as_ref()
                 .and_then(|m| grid_entry(m, r, c))
-                .unwrap_or(Expr::Blank)
+                .filter(|e| !matches!(e, Expr::Blank))
+                .unwrap_or_else(|| default.clone())
         };
         let resized = |xs: Vec<Expr>, n: u32, at: &dyn Fn(u32) -> Expr| -> Vec<Expr> {
             let mut xs = xs;
@@ -1873,6 +1898,22 @@ impl Engine {
         Some(xs.into_iter().map(|e| self.push(e)).collect())
     }
 
+    /// The entries of `h`, by row, when it is a `rows` by `cols` matrix, or
+    /// a tuple or vector read as a column, or one transposed as a row, as a
+    /// matrix input reads a value written whole to it (#5249).
+    pub fn grid_entries(&mut self, h: Handle, rows: u32, cols: u32) -> Option<Vec<Handle>> {
+        let e = &self.exprs[h.index()];
+        if matches!(grid_of(e), Grid::One(_)) || self.matrix_size(h) != (rows, cols) {
+            return None;
+        }
+        let e = e.clone();
+        let xs: Option<Vec<Expr>> = (0..rows)
+            .flat_map(|r| (0..cols).map(move |c| (r, c)))
+            .map(|(r, c)| grid_entry(&e, r, c))
+            .collect();
+        Some(xs?.into_iter().map(|e| self.push(e)).collect())
+    }
+
     /// The `rows` by `cols` matrix whose entries, by row, are the
     /// expressions `entries` hold (a math cell's handle each; NaN the
     /// blank): a matrix input's value (ADR 0045). The blank expression when
@@ -1966,30 +2007,19 @@ impl Engine {
     /// tuples of different counts, which have no sum (INTERACTION-1.6,
     /// #4857).
     pub fn tuple_arithmetic(&mut self, h: Handle, n: usize) -> Option<Handle> {
+        let e = tuple_arithmetic(&self.exprs[h.index()], n)?;
+        Some(self.push(e))
+    }
+
+    /// Whether `h` is a tuple, or arithmetic on tuples that gives one: no
+    /// one coordinate (INTERACTION-1.6, #4857).
+    pub fn gives_entries(&self, h: Handle) -> bool {
         use me::expr::SeqKind;
         let e = &self.exprs[h.index()];
-        if !matches!(e, Expr::Add(..) | Expr::Mul(..) | Expr::Neg(_)) {
-            return None;
-        }
-        // A negation, `-(1,0)`, as the multiple it is.
-        fn negations(e: &Expr) -> Expr {
-            match e {
-                Expr::Neg(x) => Expr::Mul(vec![Expr::Num(Number::Int(-1)), negations(x)]),
-                Expr::Add(xs) => Expr::Add(xs.iter().map(negations).collect()),
-                Expr::Mul(xs) => Expr::Mul(xs.iter().map(negations).collect()),
-                other => other.clone(),
-            }
-        }
-        let out = me::perform_vector_matrix_additions_scalar_multiplications(&negations(e));
-        let Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), xs) = out
-        else {
-            return None;
-        };
-        if xs.len() != n {
-            return None;
-        }
-        let xs = xs.iter().map(me::evaluate_numbers).collect();
-        Some(self.push(Expr::Seq(kind, xs)))
+        matches!(
+            e,
+            Expr::Seq(SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector, _)
+        ) || tuple_arithmetic_of_any(e).is_some()
     }
 
     /// `d` as [`Self::tuple_arithmetic`] gives it where `like` is a tuple
@@ -2183,6 +2213,40 @@ impl Engine {
             }
             None => Self::entry_at(k, 1).map(|_| h),
         }
+    }
+
+    /// Row `k`'s anchor (1-based) in `anchors`, the list of `(x, y)`
+    /// tuples a sort or a shuffle keeps for the rows it makes (#4378):
+    /// `(0, 0)` where it holds none, or none there.
+    pub fn row_anchor(&mut self, anchors: Option<Handle>, k: usize) -> (f64, f64) {
+        let item = anchors
+            .and_then(|h| Self::list_items(&self.exprs[h.index()]).map(<[Expr]>::to_vec))
+            .and_then(|xs| xs.get(k.checked_sub(1)?).cloned());
+        match item {
+            Some(Expr::Seq(_, xy)) if xy.len() == 2 => {
+                let v = self.values_of(&xy);
+                let or_zero = |v: f64| if v.is_nan() { 0.0 } else { v };
+                (or_zero(v[0]), or_zero(v[1]))
+            }
+            _ => (0.0, 0.0),
+        }
+    }
+
+    /// `anchors` with row `k`'s anchor `(x, y)`, as [`Engine::row_anchor`]
+    /// reads it: the list grown with `(0, 0)`s to hold it.
+    pub fn with_row_anchor(&mut self, anchors: Option<Handle>, k: usize, x: f64, y: f64) -> Handle {
+        let mut xs = anchors
+            .and_then(|h| Self::list_items(&self.exprs[h.index()]).map(<[Expr]>::to_vec))
+            .unwrap_or_default();
+        let tuple =
+            |x: f64, y: f64| Expr::Seq(me::expr::SeqKind::Tuple, vec![number(x), number(y)]);
+        while xs.len() < k {
+            xs.push(tuple(0.0, 0.0));
+        }
+        if k >= 1 {
+            xs[k - 1] = tuple(x, y);
+        }
+        self.push(Expr::Seq(me::expr::SeqKind::List, xs))
     }
 
     /// `h` with entry `k` (1-based), read as a list's, replaced by `d`:
@@ -2661,11 +2725,14 @@ impl Engine {
         v.is_finite().then(|| self.num(v))
     }
 
-    /// Whether `h` has at most [`crate::limits::MAX_INPUT_NODES`] nodes.
+    /// Whether `h` has at most [`crate::limits::MAX_INPUT_NODES`] nodes
+    /// and is at most [`crate::limits::MAX_INPUT_DEPTH`] deep.
     pub(crate) fn is_bounded(&self, h: Handle) -> bool {
-        nodes_under(&self.exprs[h.index()], &mut {
-            crate::limits::MAX_INPUT_NODES
-        })
+        nodes_under(
+            &self.exprs[h.index()],
+            crate::limits::MAX_INPUT_DEPTH,
+            &mut { crate::limits::MAX_INPUT_NODES },
+        )
     }
 
     /// `h` evaluated with each symbol of `names` bound to the number at
@@ -4259,6 +4326,74 @@ fn exact_decimal(v: f64) -> Expr {
     }
 }
 
+/// Arithmetic on tuples as the tuple it gives (`2(3,4)`, `(1,1)+(2,2)`,
+/// `x(1,2)`): the sums and scalar multiples moved inside, each entry's
+/// numbers evaluated, a tuple of `n` entries. None for anything else, a
+/// tuple written as one among it, and for tuples of different counts,
+/// which have no sum (INTERACTION-1.6, #4857).
+pub(crate) fn tuple_arithmetic(e: &Expr, n: usize) -> Option<Expr> {
+    tuple_arithmetic_of_any(e).filter(|t| matches!(t, Expr::Seq(_, xs) if xs.len() == n))
+}
+
+/// [`tuple_arithmetic`], of any count.
+fn tuple_arithmetic_of_any(e: &Expr) -> Option<Expr> {
+    use me::expr::SeqKind;
+    if !matches!(e, Expr::Add(..) | Expr::Mul(..) | Expr::Neg(_)) {
+        return None;
+    }
+    // A negation, `-(1,0)`, as the multiple it is.
+    fn negations(e: &Expr) -> Expr {
+        match e {
+            Expr::Neg(x) => Expr::Mul(vec![Expr::Num(Number::Int(-1)), negations(x)]),
+            Expr::Add(xs) => Expr::Add(xs.iter().map(negations).collect()),
+            Expr::Mul(xs) => Expr::Mul(xs.iter().map(negations).collect()),
+            other => other.clone(),
+        }
+    }
+    let out = me::perform_vector_matrix_additions_scalar_multiplications(&negations(e));
+    let Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), xs) = out else {
+        return None;
+    };
+    Some(Expr::Seq(
+        kind,
+        xs.iter().map(me::evaluate_numbers).collect(),
+    ))
+}
+
+/// The entries of list `new` each as [`tuple_arithmetic`] gives it where
+/// the entry of `like`, a list, in its place is a tuple or a vector, of
+/// as many entries: a list of points written whole (#4857). None where
+/// neither is a list, or no entry changes.
+pub(crate) fn list_tuple_arithmetic(new: &Expr, like: &Expr) -> Option<Expr> {
+    use me::expr::SeqKind;
+    let (Expr::Seq(SeqKind::List, xs), Expr::Seq(SeqKind::List, ys)) = (new, like) else {
+        return None;
+    };
+    let mut changed = false;
+    let out = xs
+        .iter()
+        .enumerate()
+        .map(|(k, x)| match ys.get(k) {
+            Some(Expr::Seq(SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector, w)) => {
+                match tuple_arithmetic(x, w.len()) {
+                    Some(t) => {
+                        changed = true;
+                        t
+                    }
+                    None => x.clone(),
+                }
+            }
+            _ => x.clone(),
+        })
+        .collect();
+    changed.then_some(Expr::Seq(SeqKind::List, out))
+}
+
+/// The blank expression, `＿`, as a value written (#3988).
+pub(crate) fn blank_expr() -> Expr {
+    Expr::Blank
+}
+
 pub(crate) fn number(v: f64) -> Expr {
     if v == f64::INFINITY {
         Expr::Const(me::MathConst::Inf)
@@ -4382,8 +4517,11 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
         Expr::And(xs) => Tree::Shape(Shape::And, all(xs)?),
         Expr::Or(xs) => Tree::Shape(Shape::Or, all(xs)?),
         Expr::Not(x) => Tree::Shape(Shape::Not, vec![to_tree(x)?]),
+        // An operator's notation (`dy/dx`, `\pm x`) is held whole, a part
+        // of a math with references beside it (#5215, #5216).
         Expr::OtherOp(name, args)
-            if Connective::named(&name.name()).is_some() && !cell_leaves(e).is_empty() =>
+            if Connective::named(&name.name())
+                .is_some_and(|c| c.held_whole() || !cell_leaves(e).is_empty()) =>
         {
             Tree::Shape(
                 Shape::Connective(Connective::named(&name.name())?),
@@ -4530,6 +4668,9 @@ fn spelling(e: &Expr) -> u64 {
 fn derivative_of(e: &Expr, var: &str) -> Expr {
     use me::expr::SeqKind;
     match e {
+        // A blank function's derivative is a blank, not 0 (a function
+        // through two points at one x, #5193).
+        Expr::Blank => Expr::Blank,
         Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), entries) => {
             Expr::Seq(
                 *kind,

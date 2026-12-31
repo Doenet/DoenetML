@@ -163,11 +163,6 @@ expectedFailures:
         reason: "a warning at the label"
         fails:
             - 'after the load: unexpected warning doenet-w0026 at "<label for=\"$q1\">Carbon</label>"'
-    cells:
-        ref: "#5743"
-        reason: "a warning at the label"
-        fails:
-            - 'after the load: unexpected warning doenet-w0026 at "<label for=\"$q1\">Carbon</label>"'
 ```
 
 ### orbitalDiagramInput.properties: its diagram, its rows in reverse, and what is selected

@@ -865,11 +865,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point name=\"P\">$mi</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">$mi</point>"'
 ```
 
 ```yaml case
@@ -934,11 +929,6 @@ expectedFailures:
         reason: "an index past an end that can change has no info; no info at load where a reader could cause it"
         fails:
             - 'no info at "$l[$i]"'
-            - 'no info at "length=\"$m\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "length=\"$m\""'
 ```
 
@@ -1142,12 +1132,6 @@ expect:
     showsOf: [{ name: p, shows: "[][][][]" }, { name: q, shows: "1, 2" }, { name: n, shows: "2" }, { name: f, shows: "[1], [2]" }]
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[][][][5]" }, { name: q, shows: "1, 5, 2" }, { name: n, shows: "3" }, { name: f, shows: "[1], [5], [2]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5253"
-        reason: "a conditional with no case shown is a blank item of a for"
-        fails:
-            - "after the load: f shows"
 ```
 
 ```yaml case
@@ -1551,15 +1535,6 @@ expectedFailures:
         reason: "the responses are NaN"
         fails:
             - "after step 1 (submit): q shows"
-    cells:
-        ref: "#5269"
-        reason: "a function has no globalMinimumLocation"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
-            - 'unexpected error doenet-e0106 at "$g.globalMinimumLocation"'
-            - "after step 1 (submit): p shows"
-            - "after step 1 (submit): q shows"
 ```
 
 ### VALUES-2.3: what is computed from a blank: the result's type decides
@@ -1733,13 +1708,6 @@ expectedFailures:
             - 'no info at "$cc.P"'
             - 'no info at "$cc.m"'
             - 'no info at "$cc.t"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$cc.P"'
-            - 'no info at "$cc.m"'
-            - 'no info at "$cc.t"'
 ```
 
 ```yaml case
@@ -1756,14 +1724,6 @@ expectedFailures:
         reason: "the area of a polygon with a blank vertex is NaN; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: p shows"
-            - 'no info at "vertices=\"(1,0) (0,0) $M\""'
-            - 'no info at "<point name=\"M\">$l[1]</point>"'
-            - 'no info at "<point name=\"Q\">$l[1]</point>"'
-            - 'no info at "<vector name=\"w\">$l[1]</vector>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "vertices=\"(1,0) (0,0) $M\""'
             - 'no info at "<point name=\"M\">$l[1]</point>"'
             - 'no info at "<point name=\"Q\">$l[1]</point>"'
@@ -1793,11 +1753,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$cc.P"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$cc.P"'
 ```
@@ -1842,11 +1797,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$cc.V"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$cc.V"'
 ```
@@ -1952,11 +1902,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$cc.B"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$cc.B"'
 ```
 
 ```yaml case
@@ -2027,17 +1972,6 @@ expectedFailures:
             - 'no info at "center=\"$M\""'
             - 'no info at "center=\"$c.center\""'
             - 'no info at "<point name=\"M\">$l[1]</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "tail=\"$M\""'
-            - 'no info at "head=\"$M\""'
-            - 'no info at "coords=\"$M\""'
-            - 'no info at "displacement=\"$M\""'
-            - 'no info at "center=\"$M\""'
-            - 'no info at "center=\"$c.center\""'
-            - 'no info at "<point name=\"M\">$l[1]</point>"'
 ```
 
 ```yaml case
@@ -2053,11 +1987,6 @@ expectedFailures:
         reason: "a point beside a blank it uses has only the coordinates written; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: r[2].q shows"
-            - 'after the load: no info at "<point name=\"S\">($v, $mi)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'after the load: no info at "<point name=\"S\">($v, $mi)</point>"'
 ```
 
@@ -2177,6 +2106,10 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$cc.P"'
+            - 'after the load: unexpected info cells-setting-default at "through=\"$cc.P\""'
+            - 'after the load: unexpected info cells-setting-default at "direction=\"$cc.P\""'
+            - 'after step 1 (setBoolean): unexpected info cells-setting-default at "through=\"$cc.P\""'
+            - 'after step 1 (setBoolean): unexpected info cells-setting-default at "direction=\"$cc.P\""'
 ```
 
 ```yaml case
@@ -2384,15 +2317,6 @@ expectedFailures:
         reason: "no info at load, and the number made from $P.z is NaN"
         fails:
             - "after the load: p shows"
-            - 'no info at "$P.z"'
-            - 'no info at "$P[3]"'
-            - 'no info at "$P.xs[3]"'
-            - 'no info at "<number extend=\"$P.z\"/>"'
-            - 'no info at "coords=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$P.z"'
             - 'no info at "$P[3]"'
             - 'no info at "$P.xs[3]"'
@@ -2913,12 +2837,6 @@ expectedFailures:
         fails:
             - 'no error at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
             - 'unexpected warning doenet-w0008 at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the vector, with no error box"
-        fails:
-            - 'no error at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
-            - 'unexpected warning doenet-w0008 at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
 ```
 
 ```yaml case
@@ -2935,11 +2853,10 @@ expectedFailures:
             - "after the load: q shows"
             - "after the load: r shows"
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#5492 (decided 2026-12-29)"
+        reason: "the case omits point.attribute-order's info at a coords a changeable value decides, which x and y override entirely"
         fails:
-            - 'no info at "<point name=\"B\" x=\"3\">$l[1]</point>"'
-            - 'no info at "<point name=\"C\" x=\"3\" z=\"5\">$l[1]</point>"'
+            - 'unexpected info cells-coords-overridden-now at "coords=\"$l[1]\""'
 ```
 
 ```yaml case
@@ -2960,9 +2877,6 @@ expectedFailures:
         ref: "#5180, #4071"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "<vector name=\"B\" x=\"3\">$l[1]</vector>"'
-            - 'no info at "<vector name=\"C\" x=\"3\" z=\"5\">$l[1]</vector>"'
-            - 'no info at "<vector name=\"H\" head=\"(1,2)\" tail=\"(3,4)\">$l[1]</vector>"'
             - 'no info at "displacement=\"$l[1]\""'
 ```
 
@@ -2976,14 +2890,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'after the load: no info at "coords=\"($mi, 2)\""'
-            - 'after the load: no info at "displacement=\"(1, $mi)\""'
-            - 'after the load: no info at "<point name=\"C\">($mi, 2)</point>"'
-            - 'after the load: no info at "<point name=\"D\">(1, $mi + 2)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "coords=\"($mi, 2)\""'
             - 'after the load: no info at "displacement=\"(1, $mi)\""'
@@ -3279,16 +3185,6 @@ expectedFailures:
             - 'no info at "$ml[$i]"'
             - 'after step 1 (typeMath): no info at "<point name=\"P\" x=\"3\">$ml[$i]</point>"'
             - 'after step 1 (typeMath): no info at "<point name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</point>"'
-    cells:
-        ref: "#4608"
-        reason: "no info at load for a list's entry an input picks, which may be one coordinate"
-        fails:
-            - "after the load: no info at \"<point name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</point>\""
-            - "after the load: no info at \"<point name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</point>\""
-            - "after step 1 (typeMath): no info at \"<point name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</point>\""
-            - "after step 1 (typeMath): no info at \"<point name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</point>\""
-            - "after step 2 (typeMath): no info at \"<point name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</point>\""
-            - "after step 2 (typeMath): no info at \"<point name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</point>\""
 ```
 
 ```yaml case
@@ -3361,16 +3257,6 @@ expectedFailures:
             - 'no info at "$ml[$i]"'
             - 'after step 1 (typeMath): no info at "<vector name=\"P\" x=\"3\">$ml[$i]</vector>"'
             - 'after step 1 (typeMath): no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</vector>"'
-    cells:
-        ref: "#4608"
-        reason: "no info at load for a list's entry an input picks, which may be one coordinate"
-        fails:
-            - "after the load: no info at \"<vector name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</vector>\""
-            - "after the load: no info at \"<vector name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</vector>\""
-            - "after step 1 (typeMath): no info at \"<vector name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</vector>\""
-            - "after step 1 (typeMath): no info at \"<vector name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</vector>\""
-            - "after step 2 (typeMath): no info at \"<vector name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</vector>\""
-            - "after step 2 (typeMath): no info at \"<vector name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</vector>\""
 ```
 
 ```yaml case
@@ -3405,12 +3291,6 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
             - 'after step 1 (typeMath): no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$m</vector>"'
-    cells:
-        ref: "#4608"
-        reason: "a vector with x written reads a math input as two components, so it shows a blank y, not one component"
-        fails:
-            - "after the load: p shows \"[( 3, ＿ )] [( 3, 0, 7 )]\", expected \"[3] [(3, 0, 7)]\""
-            - "after step 2 (typeMath): p shows \"[( 3, ＿ )] [( 3, 0, 7 )]\", expected \"[3] [(3, 0, 7)]\""
 ```
 
 ```yaml case
@@ -3858,7 +3738,6 @@ expectedFailures:
         reason: "the point is refused for its count of coordinates, with no error at the reference; there is no info at the other"
         fails:
             - 'after the load: renders Q: it'
-            - 'no info at "coords=\"$mi\""'
             - 'no error at "$b"'
             - 'unexpected error cells-arity-mismatch at "<point name=\"Q\" coords=\"$b\"/>"'
 ```
@@ -4753,18 +4632,12 @@ expectedFailures:
             - 'no error at "<boolean>1 or true</boolean>"'
             - 'no error at "<boolean>1 and true</boolean>"'
             - 'no error at "<boolean>2</boolean>"'
-            - 'no error at "hide=\"not 1\""'
-            - 'no error at "hide=\"1\""'
-            - 'no error at "condition=\"1\""'
             - 'no error at "<when>not 1</when>"'
             - 'unexpected warning doenet-w0203 at "<boolean>not 1</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>not 0</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>1 or true</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>1 and true</boolean>"'
             - 'unexpected warning doenet-w0203 at "<boolean>2</boolean>"'
-            - 'unexpected warning doenet-w0203 at "hide=\"not 1\""'
-            - 'unexpected warning doenet-w0203 at "hide=\"1\""'
-            - 'unexpected warning doenet-w0203 at "condition=\"1\""'
             - 'unexpected warning doenet-w0203 at "<when>not 1</when>"'
 ```
 
@@ -5635,12 +5508,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $t is"
-    cells:
-        ref: "#21"
-        reason: "the value keeps every space, and numCharacters is 3, that of the trimmed text"
-        fails:
-            - "after the load: shows"
-            - "after the load: $t is"
 ```
 
 ```yaml case
@@ -5652,11 +5519,6 @@ expect:
     references: [{ ref: $t, value: "Total: " }]
 expectedFailures:
     js:
-        ref: "#21"
-        reason: "the value keeps every space written"
-        fails:
-            - "after the load: $t is"
-    cells:
         ref: "#21"
         reason: "the value keeps every space written"
         fails:
@@ -5684,11 +5546,6 @@ expectedFailures:
         reason: "the value keeps every space and line break written"
         fails:
             - "after the load: $t is"
-    cells:
-        ref: "#21"
-        reason: "the value keeps every space and line break written"
-        fails:
-            - "after the load: $t is"
 ```
 
 ```yaml case
@@ -5698,11 +5555,6 @@ doenetML: |
 expect: { references: [{ ref: $u, value: "hello there" }] }
 expectedFailures:
     js:
-        ref: "#21"
-        reason: "both spaces are kept"
-        fails:
-            - 'after the load: $u is'
-    cells:
         ref: "#21"
         reason: "both spaces are kept"
         fails:
@@ -5719,14 +5571,6 @@ expectedFailures:
     js:
         ref: "#21"
         reason: "every space is kept"
-        fails:
-            - 'after the load: $s is'
-            - 'after the load: $l[1] is'
-            - 'after the load: $ti is'
-            - 'after the load: $tj is'
-    cells:
-        ref: "#21"
-        reason: "every space is kept, and a text of only spaces is empty"
         fails:
             - 'after the load: $s is'
             - 'after the load: $l[1] is'

@@ -346,16 +346,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0072 at "<list type>1 2</list>"'
             - 'after the load: unexpected error doenet-e0072 at "<matchesPattern pattern=\"x\" parameters>x</matchesPattern>"'
             - 'after the load: unexpected error doenet-e0072 at "<sideBySide name=\"sbs\" widths><p>a</p><p>b</p></sideBySide>"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty, with no diagnostic"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: s shows'
-            - 'after the load: no error at "prefill"'
-            - 'after the load: no error at "parameters"'
-            - 'after the load: ti shows "[true]", expected "[]"'
-            - 'after the load: p shows "[true]", expected "[]"'
 ```
 
 ```yaml case
@@ -596,9 +586,6 @@ expectedFailures:
         ref: "#5412, #5180"
         reason: "the list keeps its first count; no info at load where a reader could cause it"
         fails:
-            - 'no info at "numIterates=\"$n\""'
-            - 'no info at "numSides=\"$n\""'
-            - 'no info at "numVertices=\"$n\""'
             - 'no info at "numRows=\"$n\""'
             - 'no info at "maxNumber=\"$n\""'
             - "after step 1 (typeMath): q shows"
@@ -650,11 +637,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$n\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$n\""'
 ```
@@ -1139,13 +1121,6 @@ expectedFailures:
             - 'no info at "size=\"$z\""'
             - 'no info at "labelPosition=\"$q\""'
             - 'no info at "simplify=\"$s\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "size=\"$z\""'
-            - 'no info at "labelPosition=\"$q\""'
-            - 'no info at "simplify=\"$s\""'
 ```
 
 ```yaml case
@@ -1255,14 +1230,11 @@ expectedFailures:
         ref: "#5180, #5711, #5714"
         reason: "no info at load where a reader could cause it, a text of true is read as true, and an empty one simplifies in full"
         fails:
-            - "after the load: p shows"
-            - "after the load: $P.addControls is"
-            - 'no info at "size=\"$z\""'
-            - 'no info at "addControls=\"$t\""'
-            - 'no info at "simplify=\"$t\""'
-            - "after step 2 (typeText): p shows"
-            - "after step 2 (typeText): renders g: grid"
-            - "after step 2 (typeText): $P.addControls is"
+            - 'after the load: p shows'
+            - 'after the load: $P.addControls is'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 2 (typeText): renders g: grid'
+            - 'after step 2 (typeText): $P.addControls is'
 ```
 
 ```yaml case
@@ -1655,11 +1627,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point>($a, 2$a)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point>($a, 2$a)</point>"'
 ```
 
 ```yaml case
@@ -1686,11 +1653,6 @@ expectedFailures:
             - 'no info at "$r[1].P"'
             - 'no info at "$r[2].P"'
             - 'no info at "$r[3].P"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$mi\""'
 ```
 
 ```yaml case
@@ -1736,13 +1698,6 @@ expectedFailures:
             - 'no info at "equation=\"y = $a x + 1\""'
             - 'no info at "parMin=\"$a - 4\""'
             - 'no info at "parMax=\"2 $a\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "equation=\"y = $a x + 1\""'
-            - 'no info at "parMin=\"$a - 4\""'
-            - 'no info at "parMax=\"2 $a\""'
 ```
 
 ```yaml case
@@ -1757,12 +1712,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "anchor=\"($P.x/2, $a)\""'
-            - 'no info at "<vector name=\"v\">($a, $P.y)</vector>"'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "anchor=\"($P.x/2, $a)\""'

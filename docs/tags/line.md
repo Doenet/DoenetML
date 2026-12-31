@@ -153,16 +153,13 @@ expectedFailures:
         ref: "#5777, #3798"
         reason: "an arity error in place of the line, and no info at load where a reader could cause it"
         fails:
-            - "after the load: renders l: it is not drawn"
-            - 'after the load: no info at "length=\"$n\""'
+            - 'after the load: renders l: it is not drawn'
             - 'after the load: unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - "after step 1 (typeMath): renders l: it is not drawn"
-            - 'after step 1 (typeMath): no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): renders l: it is not drawn'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - "after step 2 (typeMath): renders l: it is not drawn"
-            - 'after step 2 (typeMath): no info at "length=\"$n\""'
+            - 'after step 2 (typeMath): renders l: it is not drawn'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - "after step 3 (drag): Error: no drag for a <_error>"
+            - 'after step 3 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -265,11 +262,6 @@ expectedFailures:
             - "after the load: $i.slope is"
             - 'no info at "slope=\"$mi\""'
             - "after step 1 (typeMath): $l.slope is"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "slope=\"$mi\""'
 ```
 
 ```yaml case
@@ -343,12 +335,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "slope=\"$s\""'
-            - 'no info at "slope=\"$t\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "slope=\"$s\""'
             - 'no info at "slope=\"$t\""'
@@ -649,12 +635,6 @@ expectedFailures:
             - 'after step 3 (typeMath): p shows'
             - 'no info at "through=\"$a $b\""'
             - 'no info at "through=\"($c,1) (2,3)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$a $b\""'
-            - 'no info at "through=\"($c,1) (2,3)\""'
 ```
 
 ### line.dimensions: a line's points may have three coordinates
@@ -770,13 +750,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<line name=\"a\">/2</line>"'
             - 'after the load: no error at "equation=\"/2\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "equation=\"/2\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"/2\""'
 ```
 
 ```yaml case
@@ -819,17 +792,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0004 at "<line name=\"a\" equation=\"y=x^2\"/>"'
             - 'after the load: unexpected warning doenet-w0004 at "<line name=\"b\" equation=\"1=2\"/>"'
             - 'after the load: unexpected warning doenet-w0004 at "<line name=\"c\" equation=\"0=0\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "equation=\"y=x^2\""'
-            - 'after the load: no error at "equation=\"1=2\""'
-            - 'after the load: no error at "equation=\"0=0\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"y=x^2\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"1=2\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"0=0\""'
 ```
 
 ```yaml case
@@ -854,11 +816,6 @@ expectedFailures:
             - 'no info at "equation=\"y=$a x\""'
             - 'after the load: unexpected info doenet-w0004 at "<line name=\"l\" equation=\"y=$a x\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-w0004 at "<line name=\"l\" equation=\"y=$a x\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "equation=\"y=$a x\""'
 ```
 
 ### line.empty-attribute: an empty `slope` or `equation` is as if not written; an empty `through` is no points
@@ -948,12 +905,6 @@ expectedFailures:
         fails:
             - 'no info at "slope=\"$ms\""'
             - 'no info at "equation=\"$me\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "slope=\"$ms\""'
-            - 'no info at "equation=\"$me\""'
 ```
 
 ### line.degenerate: a line through one point twice is no line, with a warning or an info
@@ -1027,11 +978,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after step 2 (drag): p shows'
             - 'no info at "through=\"$A $B\""'
-    cells:
-        ref: "#4168"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$A $B\""'
 ```
 
 ```yaml case
@@ -1064,12 +1010,6 @@ expectedFailures:
             - 'no info at "through=\"$A $C\""'
             - 'no info at "<point name=\"C\">($x,2)</point>"'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#4168, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$A $C\""'
-            - 'no info at "<point name=\"C\">($x,2)</point>"'
 ```
 
 ```yaml case
@@ -1097,11 +1037,6 @@ expectedFailures:
         fails:
             - 'no info at "through=\"$A $B\""'
             - 'after step 1 (drag): p shows'
-    cells:
-        ref: "#4168"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$A $B\""'
 ```
 
 ## Properties
@@ -1470,11 +1405,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "labelPosition=\"$pos\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$pos\""'
 ```
 
 ```yaml case
@@ -1656,11 +1586,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "slope=\"$m\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "slope=\"$m\""'
 ```
 
 ```yaml case
@@ -1749,12 +1674,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "equation=\"$mi\""'
-            - 'no info at "<line name=\"k\" variables=\"u v\">$mu</line>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "equation=\"$mi\""'
             - 'no info at "<line name=\"k\" variables=\"u v\">$mu</line>"'
@@ -1908,11 +1827,6 @@ expectedFailures:
             - "after step 2 (drag): p shows"
             - "after step 3 (reload): p shows"
             - "after step 4 (typeMath): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<line name=\"l\">y = $a x</line>"'
 ```
 
 ```yaml case
@@ -2127,7 +2041,6 @@ expectedFailures:
         ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "slope=\"$s\""'
             - 'no info at "parallelTo=\"$d\""'
             - 'no info at "perpendicularTo=\"$e\""'
 ```

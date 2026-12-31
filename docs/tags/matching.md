@@ -241,14 +241,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "0" }] }
 steps:
     - { do: submit, name: m, expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5245"
-        reason: "no property numSubmittedResponses"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (submit): p shows"
-            - 'unexpected error doenet-e0106 at "$m.numSubmittedResponses"'
 ```
 
 ## Warnings
@@ -307,14 +299,6 @@ expectedFailures:
             - 'after the load: no warning at "matches=\"$r1 $r2\""'
             - 'after the load: unexpected warning doenet-w0229 at "<premise matches=\"$x\">p</premise>"'
             - 'after the load: unexpected warning doenet-w0230 at "<premise matches=\"$r1 $r2\">q</premise>"'
-    cells:
-        ref: "#4909, #5234"
-        reason: "each is a warning, at the whole matching"
-        fails:
-            - 'after the load: no error at "matches=\"$x\""'
-            - 'after the load: no warning at "matches=\"$r1 $r2\""'
-            - 'after the load: unexpected warning doenet-w0229 at "<matching name=\"m\"><label>a</label><premise matches=\"$x\">p</premise><premise matches=\"$r1 $r2\">q</premise><response name=\"r1\">r</response><response name=\"r2\">s</response></matching>"'
-            - 'after the load: unexpected warning doenet-w0230 at "<matching name=\"m\"><label>a</label><premise matches=\"$x\">p</premise><premise matches=\"$r1 $r2\">q</premise><response name=\"r1\">r</response><response name=\"r2\">s</response></matching>"'
 ```
 
 ```yaml case

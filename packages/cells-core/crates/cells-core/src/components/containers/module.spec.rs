@@ -217,6 +217,7 @@ spec! {
                   </module>
                   <mathInput name="px" prefill="7" />
                   <module copy="$m" x="$px" y="2y" name="m2" />"#;
+        diagnostics["cells-setting-default"]
         expect {
             "m.P.x" = 3, "m.P.y" = 5,
             "m2.x.value" = 7, "m2.y.expr" = "2 y", "m2.P.x" = 7,

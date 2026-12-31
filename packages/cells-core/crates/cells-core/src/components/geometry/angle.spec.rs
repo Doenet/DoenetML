@@ -97,6 +97,7 @@ spec! {
     case "a reference to an expression: one, following it" {
         doenet r#"<mathInput name="mi" prefill="theta"><label>m</label></mathInput>
                   <angle name="a" radians="$mi"/>"#;
+        diagnostics["cells-setting-default"]
         expect { "a.radiansExpr" = "θ", "a.degreesExpr" = "180 θ/π" }
         request { "mi.value" = 1 }
         expect { "a.radians" = 1, "a.degrees" = 180.0 / PI }
@@ -119,6 +120,8 @@ spec! {
                     <line name="l">$equation</line>
                     <angle name="a" betweenLines="$l"/>
                   </graph>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input"]
         expect { "a.x2" = -0.4, "a.y2" = 0.2 }
         request { "equation.expr" = "y=-1/2x+3" }
         expect { "a.x2" = 1.2, "a.y2" = 2.4 }
@@ -143,6 +146,9 @@ spec! {
     case "one made from an input is missing while its value is a tuple" {
         doenet r#"<mathInput name="mi" prefill="pi"><label>m</label></mathInput><angle name="a" extend="$mi"/>
                   <mathInput name="ma" bindValueTo="$a"><label>a</label></mathInput>"#;
+        // What a reader types may be no angle: an info at load
+        // (REFERENCES-1.4, DIAGNOSTICS-2.9, #5180).
+        diagnostics["doenet-i0053"]
         expect { "a.radiansExpr" = "π" }
         request { "mi.expr" = "(1,2)" }
         expect { "a.radiansExpr" = "＿", "a.degreesExpr" = "＿" }

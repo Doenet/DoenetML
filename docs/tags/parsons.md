@@ -269,12 +269,10 @@ expectedFailures:
         fails:
             - "after step 1 (submit): p shows"
     cells:
-        ref: "#5244"
-        reason: "a parsons inside an answer is refused"
+        ref: "#4330"
+        reason: "before the first submission, a blank, as ANSWERS-1.2 says of every response"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><parsons name=\"a\"><label>a</label><block>o</block><block>q</block></parsons><award><when>$a.correct</when></award></answer>"'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ### parsons.partial-credit: the longest run of blocks in a right order, over the blocks needed
@@ -353,12 +351,6 @@ expectedFailures:
     js:
         ref: "#5244, #5234"
         reason: "a maxIndent of 0 is 1, and there is no error at a negative one"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "maxIndent=\"-1\""'
-    cells:
-        ref: "#5244, #5234"
-        reason: "a maxIndent of 0 or 2.5 is 1, and there is no error at a negative one"
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "maxIndent=\"-1\""'
@@ -452,18 +444,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0262 at "<parsons><shortDescription>b</shortDescription><block>c</block><block>d</block><anyOrder><block>e</block></anyOrder></parsons>"'
             - 'after the load: unexpected warning doenet-w0256 at "<parsons><shortDescription>d</shortDescription><block>k</block><anyOrder><block>l</block><block>m</block><block distractor>n</block></anyOrder></parsons>"'
             - 'after the load: unexpected warning doenet-w0107 at "<parsons><shortDescription>e</shortDescription><block>o</block><p>x</p><block>p</block></parsons>"'
-    cells:
-        ref: "#5243, #4928"
-        reason: "the warnings are at the problem, and there is none for a child a parsons doesn't take"
-        fails:
-            - 'after the load: no warning at "<anyOrder><block>e</block></anyOrder>"'
-            - 'after the load: no warning at "<anyOrder><block>i</block><block>j</block></anyOrder>"'
-            - 'after the load: no warning at "<block distractor>n</block>"'
-            - 'after the load: no warning at "<p>x</p>"'
-            - 'after the load: unexpected warning doenet-w0262 at "<parsons><shortDescription>b</shortDescription><block>c</block><block>d</block><anyOrder><block>e</block></anyOrder></parsons>"'
-            - 'after the load: unexpected warning doenet-w0258 at "<parsons><shortDescription>c</shortDescription><block>f</block><anyOrder><block>g</block><block>h</block><anyOrder><block>i</block><block>j</block></anyOrder></anyOrder></parsons>"'
-            - 'after the load: unexpected warning doenet-w0256 at "<parsons><shortDescription>d</shortDescription><block>k</block><anyOrder><block>l</block><block>m</block><block distractor>n</block></anyOrder></parsons>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<parsons><shortDescription>e</shortDescription><block>o</block><p>x</p><block>p</block></parsons>"'
 ```
 
 ```yaml case
@@ -502,12 +482,6 @@ expectedFailures:
             - 'after the load: no warning at "<block name=\"b2\">o</block>"'
             - 'after the load: unexpected warning doenet-w0261 at "<parsons layout=\"horizontal\"><shortDescription>f</shortDescription><block>o</block><block>a block of more than forty characters, this one</block></parsons>"'
             - 'after the load: unexpected warning doenet-w0265 at "<parsons><shortDescription>g</shortDescription><block>o</block><block name=\"b2\">o</block><block>q</block></parsons>"'
-    cells:
-        ref: "#4928"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<block>a block of more than forty characters, this one</block>"'
-            - 'after the load: no warning at "<block name=\"b2\">o</block>"'
 ```
 
 ```yaml case
@@ -526,12 +500,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: no error at "indent=\"2\""'
             - 'after the load: unexpected warning doenet-w0257 at "<parsons name=\"p\" maxIndent=\"1\"><shortDescription>f</shortDescription><block>o</block><block name=\"b\" indent=\"2\">q</block></parsons>"'
-    cells:
-        ref: "#5234, #4928"
-        reason: "no diagnostic"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "indent=\"2\""'
 ```
 
 ## Open items

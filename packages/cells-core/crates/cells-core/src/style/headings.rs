@@ -11,7 +11,7 @@ use super::color::{self, CANVAS_DARK, CANVAS_LIGHT, TEXT_THRESHOLD};
 use super::literal;
 use crate::components::Role;
 use crate::dast::{Dast, NodeId, NodeKind};
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::Sink;
 
 /// The completion states, in the order of the colors' arrays.
 pub(crate) const STATES: [&str; 3] = ["completed", "inProgress", "notStarted"];
@@ -152,7 +152,7 @@ impl HeadingColors {
     }
 
     /// `addSectionTitleColorContrastDiagnostic` for each state and mode.
-    fn findings(&self, n: NodeId, out: &mut Vec<Diagnostic>) {
+    fn findings(&self, n: NodeId, out: &mut Sink) {
         for k in 0..3 {
             for dark in [false, true] {
                 let (colors, sources) = if dark {
@@ -182,7 +182,7 @@ impl HeadingColors {
                 args.push(("ratio", ratio.to_string()));
                 args.push(("threshold", TEXT_THRESHOLD.to_string()));
                 args.push(("mode", if dark { "dark" } else { "light" }.to_string()));
-                out.push(Diagnostic::accessibility(
+                out.accessibility(
                     1,
                     "doenet-a0006",
                     n,
@@ -191,7 +191,7 @@ impl HeadingColors {
                         s.name
                     ),
                     args,
-                ));
+                );
             }
         }
     }
@@ -199,17 +199,13 @@ impl HeadingColors {
 
 /// The heading colors of every section, by its node, and their
 /// diagnostics. A section reads its parent's when its parent is one.
-pub(crate) fn settle(
-    d: &Dast,
-    out: &mut BTreeMap<NodeId, HeadingColors>,
-    diags: &mut Vec<Diagnostic>,
-) {
+pub(crate) fn settle(d: &Dast, out: &mut BTreeMap<NodeId, HeadingColors>, diags: &mut Sink) {
     fn visit(
         d: &Dast,
         n: NodeId,
         parent: Option<(&HeadingColors, bool)>,
         out: &mut BTreeMap<NodeId, HeadingColors>,
-        diags: &mut Vec<Diagnostic>,
+        diags: &mut Sink,
     ) {
         for &c in d.children(n) {
             if d.kind(c) != NodeKind::Element {

@@ -206,10 +206,11 @@ fn a_check_work_is_told_before_the_answers_it_submits() {
     }
 }
 
-/// An answer and its extends submitted by one check work are submitted in
-/// turn: each counts, and takes an attempt, while one is left.
+/// An answer and its extends are one answer, sharing its state, so one
+/// check work submits it once: one submission, one attempt
+/// (REFERENCES-1.9, #5154).
 #[test]
-fn a_check_work_submits_an_answer_and_its_extends_in_turn() {
+fn a_check_work_submits_an_answer_and_its_extends_once() {
     let of = |max: &str, wide: &str| {
         format!(
             r#"<document name="d"{wide}><answer name="a"{max}><mathInput/><award>1</award></answer>
@@ -217,28 +218,22 @@ fn a_check_work_submits_an_answer_and_its_extends_in_turn() {
         )
     };
     let nan = f64::NAN;
-    for (max, wide, left, count) in [
-        (r#" maxNumAttempts="5""#, "", &[4.0, 3.0, 2.0][..], 3.0),
-        (r#" maxNumAttempts="2""#, "", &[1.0, 0.0], 2.0),
-        // The container's presses take its attempts.
-        (
-            "",
-            r#" sectionWideCheckWork maxNumAttempts="2""#,
-            &[nan, nan, nan],
-            3.0,
-        ),
+    for (max, wide, left) in [
+        (r#" maxNumAttempts="5""#, "", 4.0),
+        (r#" maxNumAttempts="2""#, "", 1.0),
+        // The container's press takes its attempt.
+        ("", r#" sectionWideCheckWork maxNumAttempts="2""#, nan),
     ] {
+        let count = 1.0;
         let src = of(max, wide);
         for mut doc in [load(&src).unwrap(), load_unpruned(&src).unwrap()] {
             let root = doc.resolve_path("d").unwrap();
-            let [a, b, c] = ["a", "b", "c"].map(|n| doc.resolve_path(n).unwrap());
+            let a = doc.resolve_path("a").unwrap();
             doc.act(root, "submitAllAnswers", &[]);
             let told: Vec<_> = (doc.take_submitters().iter().skip(1))
                 .map(|s| (s.comp, s.number, s.left.to_string()))
                 .collect();
-            let expected: Vec<_> = (left.iter().zip([a, b, c]).zip([1.0, 2.0, 3.0]))
-                .map(|((left, comp), number)| (comp, number, left.to_string()))
-                .collect();
+            let expected = vec![(a, 1.0, left.to_string())];
             assert_eq!(told, expected, "{src}");
             for n in ["a", "b", "c"] {
                 assert_eq!(doc.value(n, "numSubmissions"), Some(count), "{src}");

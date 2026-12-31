@@ -1,6 +1,0 @@
-{
-    "reference/option.mdx#420db51526": {
-        "ref": "#3163",
-        "reason": "doenet-w0213: `$s[1]` can't be used: its type isn't known when the document loads, as one option holds a `<number>` and another a `<text>`. Hold one type in each."
-    }
-}

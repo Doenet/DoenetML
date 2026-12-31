@@ -799,7 +799,101 @@ pub(crate) fn check_choices(
     picks.order_by_key(|p| p.0);
     picks.dedup_by_key(|p| p.0);
     check_draw_indexes(g, k, c, &picks)?;
+    warn_value_indexes(g, k, c);
     Ok(picks)
+}
+
+/// The fewest a count `n` can be, as far as its definition shows: a
+/// constant's least, a sum's the sum of its terms', and 0 for a value a
+/// reader can change (entries written beside a list of a live length are
+/// there whatever its length).
+fn least_count(k: &mut Constants<'_, '_>, n: GraphNode, depth: u32) -> f64 {
+    if depth > 64 {
+        return 0.0;
+    }
+    if k.is_constant(n) {
+        return match k.range(n) {
+            Range::Span(lo, _) if lo.is_finite() => lo.max(0.0),
+            _ => 0.0,
+        };
+    }
+    let g = k.g;
+    match &g.defs[n.index()] {
+        Def::Alias(v) => least_count(k, *v, depth + 1),
+        Def::Op(op) if **op == GraphOp::Spec(OpSpec::Add) => {
+            let inputs = op.inputs().to_vec();
+            inputs
+                .into_iter()
+                .map(|i| least_count(k, i, depth + 1))
+                .sum()
+        }
+        _ => 0.0,
+    }
+}
+
+/// A warning at a reference whose index a value gives (`$l[$k]`), where
+/// the load fixes that value and the list's count, and the index is past
+/// the end: it names nothing, but where the load can't tell, a reference
+/// stays a warning, as one a tag between the brackets fixes (DIAGNOSTICS-2.2,
+/// DIAGNOSTICS-2.7, #4187, #5214).
+fn warn_value_indexes(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledRef<'_>) {
+    // A reference read in several places warns once.
+    let mut warned: Vec<NodeId> = Vec::new();
+    for &(index, n, live, p) in &g.value_indexes {
+        if !k.is_constant(index) {
+            continue;
+        }
+        let count = match live {
+            None => n as f64,
+            Some(live) if k.is_constant(live) => match k.range(live).as_point() {
+                Some(count) => count.min(n as f64),
+                None => continue,
+            },
+            Some(_) => continue,
+        };
+        let Some(at) = k.range(index).as_point() else {
+            continue;
+        };
+        if !at.is_finite() || at.fract() != 0.0 || (1.0..=count).contains(&at) {
+            continue;
+        }
+        let node = c.plans.refs[p.index()].node;
+        if node.is_none()
+            || c.dast.kind(node) != crate::dast::NodeKind::Macro
+            || warned.contains(&node)
+        {
+            continue;
+        }
+        warned.push(node);
+        let error = Error::IndexPastEnd(c.dast.macro_written(node));
+        let mut w = Diagnostic::warning(error.code(), Some(node), error.to_string());
+        w.args = crate::compile::diagnostics::texts(error.args());
+        k.warnings.push(w);
+    }
+}
+
+/// The macro nodes of reference `p` and of every other reference planned
+/// the same and written the same: a reference written twice in one
+/// expression is walked once, by the first.
+fn same_written(c: CompiledRef<'_>, p: RefId) -> Vec<NodeId> {
+    let plan = &c.plans.refs[p.index()];
+    let written = c.dast.macro_written(plan.node);
+    let mut out = vec![plan.node];
+    for q in &c.plans.refs {
+        if q.node != plan.node
+            && !q.node.is_none()
+            && c.dast.is_macro(q.node)
+            && q.hops == plan.hops
+            && q.steps == plan.steps
+            && q.prop == plan.prop
+            && q.entries == plan.entries
+            && c.dast.macro_written(q.node) == written
+            && !out.contains(&q.node)
+        {
+            out.push(q.node);
+        }
+    }
+    out
 }
 
 /// A literal index past the most picks a select makes, or the most values
@@ -815,12 +909,30 @@ fn check_draw_indexes(
     let mut past: Vec<(RefId, i64, NodeId, Holds)> = Vec::new();
     for &(cid, at, p) in &g.pick_indexes {
         let def = &c.plans.choices[cid.index()];
-        if let Some(&(_, count)) = picks.iter().find(|p| p.0 == cid)
-            && def.num_to_select.is_none()
-            && at > i64::from(count.most)
-        {
+        let Some(&(_, count)) = picks.iter().find(|p| p.0 == cid) else {
+            continue;
+        };
+        if def.num_to_select.is_none() && at > i64::from(count.most) {
             let node = c.plans.templates[def.at.0.index()].row(def.at.1).node;
             past.push((p, at, node, Holds::Picks(count.most as usize)));
+        } else if count.varies && at > i64::from(count.least) && at <= i64::from(count.most) {
+            // Past the picks of some variants or iterations: an info in
+            // every one, as the DoenetML decides it (DIAGNOSTICS-1.1,
+            // #3906).
+            let m = c.plans.refs[p.index()].node;
+            if !m.is_none() && c.dast.is_macro(m) && c.dast.macro_has_index(m) {
+                let written = c.dast.macro_written(m);
+                let info = Diagnostic::info(
+                    "doenet-i0054",
+                    Some(m),
+                    format!(
+                        "'${written}' names nothing where fewer than {at} are picked: it shows a blank there"
+                    ),
+                );
+                if !k.warnings.contains(&info) {
+                    k.warnings.push(info);
+                }
+            }
         }
     }
     for &(list, live, at, p) in &g.list_indexes {
@@ -830,27 +942,55 @@ fn check_draw_indexes(
             && ["numToSelect", "numSamples"]
                 .iter()
                 .any(|a| c.dast.attr_peek(node, a).is_some());
+        // A count a reader can change (an input's, a value a button
+        // writes, or what reads one) may be below the index: an info at
+        // load, whatever the count is then (DIAGNOSTICS-2.9, #5180).
+        if !k.is_constant(live) && at as f64 > least_count(k, live, 0) {
+            let m = c.plans.refs[p.index()].node;
+            // An index the author wrote, not an entry a planner splices.
+            if !m.is_none() && c.dast.is_macro(m) && c.dast.macro_has_index(m) {
+                let written = c.dast.macro_written(m);
+                let message = format!(
+                    "'${written}' names nothing while what it indexes has fewer than {at}, and a reader can change how many it has: it shows a blank then"
+                );
+                // At each place the reference is written: one written
+                // twice in an expression is walked once (#5180).
+                for m in same_written(c, p) {
+                    let info = Diagnostic::info("doenet-i0054", Some(m), message.clone());
+                    if !k.warnings.contains(&info) {
+                        k.warnings.push(info);
+                    }
+                }
+            }
+            continue;
+        }
         if drawn
             && k.is_constant(live)
             && let Range::Span(least, most) = k.range(live)
         {
             if at as f64 > most {
                 past.push((p, at, node, Holds::Items(most.max(0.0) as usize)));
-            } else if at as f64 > least
-                && matches!(
-                    g.scope_leaves.get(&k.named(live)),
-                    Some(ScopeLeaf::IterIndex(_))
-                )
-            {
+            } else if at as f64 > least {
                 // As many as the iteration's index: past the count of the
-                // first ones, for any seed (DIAGNOSTICS-2.2).
+                // first ones, for any seed (DIAGNOSTICS-2.2). As many as
+                // another selection draws: past the count of some
+                // variants, an info in every one (DIAGNOSTICS-1.1, #3906).
                 let m = c.plans.refs[p.index()].node;
+                if m.is_none() || !c.dast.is_macro(m) {
+                    continue;
+                }
                 let written = c.dast.macro_written(m);
+                let of = match g.scope_leaves.get(&k.named(live)) {
+                    Some(ScopeLeaf::IterIndex(_)) => "iterations",
+                    _ => "variants",
+                };
                 let message = format!(
-                    "'${written}' names nothing in the iterations whose count is less than {at}: it shows a blank there"
+                    "'${written}' names nothing in the {of} whose count is less than {at}: it shows a blank there"
                 );
-                k.warnings
-                    .push(Diagnostic::info("doenet-i0054", Some(m), message));
+                let info = Diagnostic::info("doenet-i0054", Some(m), message);
+                if !k.warnings.contains(&info) {
+                    k.warnings.push(info);
+                }
             }
         }
     }
@@ -1013,6 +1153,11 @@ fn unbounded(
 /// the load can't analyse: `doenet-e0074` at the attribute where written,
 /// quoting the part it can't analyse (CHOICES-2.6, #3163).
 fn not_analysable(c: CompiledRef<'_>, node: NodeId, tag: &str, attr: &str) -> Error {
+    // A reference there that names nothing is the mistake: its error, at
+    // it, says so (DIAGNOSTICS-2.7, #5398).
+    if let Some(error) = names_nothing_in(c, node, attr) {
+        return error;
+    }
     let text = attr_text(c, node, attr);
     let error = Error::ChoiceNotAnalysable {
         tag: tag.into(),
@@ -1021,6 +1166,58 @@ fn not_analysable(c: CompiledRef<'_>, node: NodeId, tag: &str, attr: &str) -> Er
     };
     let written = !node.is_none() && c.dast.attr(node, attr).is_some();
     if written { error.at_attr(attr) } else { error }
+}
+
+/// The error of the first reference in attribute `attr` of `node` that
+/// names nothing, marked at it; where `attr` isn't written (a `from` a
+/// `length` gives), in any attribute of `node`.
+fn names_nothing_in(c: CompiledRef<'_>, node: NodeId, attr: &str) -> Option<Error> {
+    if node.is_none() {
+        return None;
+    }
+    let mut stack: Vec<NodeId> = match c.dast.attr(node, attr) {
+        Some(a) => c.dast.attr_children(a).to_vec(),
+        None => c
+            .dast
+            .attrs(node)
+            .flat_map(|a| c.dast.attr_children(a).iter().copied())
+            .collect(),
+    };
+    let mut macros = Vec::new();
+    while let Some(n) = stack.pop() {
+        if c.dast.kind(n) == crate::dast::NodeKind::Macro {
+            macros.push(n);
+        }
+        stack.extend(c.dast.children(n).iter().copied());
+    }
+    macros.order_by_key(|&m| m.index());
+    let d = c.dast;
+    // A name no attribute in the document gives (`name`, `valueName`, ...):
+    // one made to name nothing for another reason (a boolean read as a
+    // number) has its own diagnostic.
+    let given = |name: &str| {
+        crate::dast::NodeId::below(d.len()).any(|n| {
+            d.kind(n) == crate::dast::NodeKind::Element
+                && d.attrs(n).any(|a| {
+                    let kids = d.attr_children(a);
+                    kids.len() == 1
+                        && d.kind(kids[0]) == crate::dast::NodeKind::Text
+                        && d.str(kids[0]).trim() == name
+                })
+        })
+    };
+    macros.into_iter().find_map(|m| {
+        let name = d.macro_path(m).first().map(|&s| d.strings.get(s))?;
+        (!given(name)
+            && c.plans
+                .refs
+                .iter()
+                .any(|p| p.node == m && p.names_nothing()))
+        .then(|| Error::AtNode {
+            mark: m,
+            error: Box::new(Error::UnknownName(c.dast.macro_written(m).to_string())),
+        })
+    })
 }
 
 /// The term of a parameter written as `text` that the load can't analyse:
@@ -1362,6 +1559,64 @@ fn check_sequence(
             ));
         }
     }
+    // A gaussian's parameters another selection gives: one value that
+    // describes no distribution is an error at its attribute in every
+    // variant, as a literal one is, boxing nothing (DIAGNOSTICS-2.6,
+    // #5296).
+    let literal = |i: usize| match args.get(i) {
+        Some(Arg::Own(p)) => matches!(
+            tpl.plan(e).props.get(p.index()),
+            Some(Source::Leaf(Leaf::Given(..) | Leaf::Const(_)))
+        ),
+        _ => false,
+    };
+    if let VecOp::Draws {
+        dist: Dist::Gaussian,
+        ..
+    } = op
+        && !(literal(1) && literal(2))
+    {
+        let (mean, sd) = (k.range(ports[1]), k.range(ports[2]));
+        // Only where the load knows every value it can take: a bounded
+        // span, some value of which describes nothing.
+        let mean_fails = matches!(mean, Range::Span(lo, hi) if lo == hi && !lo.is_finite());
+        let sd_fails =
+            matches!(sd, Range::Span(lo, hi) if lo.is_finite() && hi.is_finite() && lo < 0.0);
+        let spread = if !node.is_none() && c.dast.attr_peek(node, "variance").is_some() {
+            "variance"
+        } else {
+            "standardDeviation"
+        };
+        let at = if mean_fails {
+            Some("mean")
+        } else if sd_fails {
+            Some(spread)
+        } else {
+            None
+        };
+        if let Some(at) = at {
+            let written = |name: &str, otherwise: &str| {
+                Some(attr_text(c, node, name))
+                    .filter(|t| !t.trim().is_empty())
+                    .unwrap_or_else(|| otherwise.to_string())
+            };
+            let (m, d) = (written("mean", "0"), written(spread, "1"));
+            let writes = !node.is_none() && c.dast.attr_peek(node, at).is_some();
+            // What it draws is already a blank then: an error boxing
+            // nothing, as a literal's is.
+            let error = Error::UnusableParameters {
+                code: "doenet-w0126",
+                attr: writes.then(|| at.to_string()),
+                message: format!(
+                    "Invalid mean ({m}) or standardDeviation ({d}) for a gaussian random variable. The mean must be a finite number, and the standardDeviation (or the variance it is derived from) must be finite and non-negative. No numbers can be sampled."
+                ),
+                args: vec![("mean", m), ("standardDeviation", d)],
+            };
+            if !node.is_none() {
+                k.warnings.push(Diagnostic::error(Some(node), &error));
+            }
+        }
+    }
     if need == 0.0 {
         return Ok(());
     }
@@ -1652,5 +1907,13 @@ fn check_select(
             ));
         }
     }
-    Ok(PickCount { most: num, varies })
+    let least = match r {
+        Range::Span(lo, _) if varies => lo.max(0.0).ceil().min(f64::from(num)) as u32,
+        _ => num,
+    };
+    Ok(PickCount {
+        most: num,
+        least,
+        varies,
+    })
 }

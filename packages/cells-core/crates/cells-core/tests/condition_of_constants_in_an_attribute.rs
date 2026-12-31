@@ -1,6 +1,7 @@
 //! A boolean attribute written with no reference is a condition as any
 //! other (ATTRIBUTES-1.3): what it says holds, and a number in it is a type
-//! mix, false, with a warning at the attribute (VALUES-1.4, #4485).
+//! mix, an error at the attribute, which is read as not written (VALUES-1.4,
+//! DIAGNOSTICS-2.8, #4485, #5234).
 
 use cells_core::testing::test_utils::{load, load_unpruned};
 mod common;
@@ -13,7 +14,7 @@ fn a_hide_of_constants_says_what_its_condition_does() {
         ("not true", false, false),
         ("not false", true, false),
         ("TRUE and 1 = 1", true, false),
-        ("not 1", true, true),
+        ("not 1", false, true),
         ("1", false, true),
         ("0", false, true),
         ("1 or false", false, true),
@@ -40,7 +41,8 @@ fn other_boolean_attributes_read_one_too() {
            <point name="Q" draggable="1">(1,2)</point><p name="z">$t.draggable $P.fixed $Q.draggable</p>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "z"), "true true false");
+    // `draggable="1"` is read as not written: a point's own, true.
+    assert_eq!(text(&doc, "z"), "true true true");
 }
 
 /// The whole tag, or the attribute, is where a number written as true or

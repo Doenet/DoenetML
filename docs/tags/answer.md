@@ -524,14 +524,6 @@ steps:
     - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
     - { do: setBoolean, name: b, value: true, expect: {} }
     - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5218"
-        reason: "a conditional there is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ### answer.text-response: a text answer compares the response trimmed, its runs of spaces one space
@@ -940,14 +932,6 @@ expect:
 steps:
     - { do: choose, name: a, text: p, expect: { showsOf: [{ name: p, shows: "p false" }] } }
     - { do: setBoolean, name: z, value: true, expect: { showsOf: [{ name: p, shows: "p true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4874"
-        reason: "a reference or a comparison in a choice's `disabled` is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0090 at "<answer name=\"a\">'
-            - 'after step 1 (choose): Error: "a" is a <_error>: a choose step chooses in a choice input'
 ```
 
 ### answer.when-condition: a `<when>` written in an answer, or in an award alone, is the award's condition
@@ -3264,14 +3248,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { showsOf: [{ name: p, shows: "0 1 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#5219"
-        reason: "the setting on the answer is an error, as one the core does not read"
-        fails:
-            - 'unexpected error cells-unsupported-attribute at "matchPartial"'
-            - 'unexpected error cells-unsupported-attribute at "symbolicEquality"'
-            - 'unexpected error cells-unsupported-attribute at "allowedErrorInNumbers=\"0.5\""'
 ```
 
 ```yaml case
@@ -3316,12 +3292,6 @@ expect: {}
 steps:
     - { do: typeMath, name: i, value: "x*2", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5220"
-        reason: "a false warning at `simplifyOnCompare`"
-        fails:
-            - 'unexpected warning doenet-w0071 at "simplifyOnCompare=\"normalizeOrder\""'
 ```
 
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
@@ -4441,11 +4411,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -4485,12 +4450,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$n\""'
-            - 'no info at "to=\"$m\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
             - 'no info at "to=\"$m\""'
@@ -4690,12 +4649,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0" }] } }
     - { do: typeMath, name: y, value: "3", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4885"
-        reason: "each reference is an entry of its own"
-        fails:
-            - "after step 2 (submit): p shows"
 ```
 
 ### answer.reading-settings: `splitSymbols` and `parseScientificNotation` say how an answer reads its text
@@ -5063,16 +5016,6 @@ steps:
           shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 1 0"
 expectedFailures:
     js:
-        ref: "#5234, #5284"
-        reason: "a warning at the credit that is no number, none at those out of range, and no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 3 (submit): shows"
-            - 'no error at "credit=\"y\""'
-            - 'no error at "credit=\"2\""'
-            - 'no error at "credit=\"-1\""'
-            - 'unexpected warning doenet-w0271 at "credit=\"y\""'
-    cells:
         ref: "#5234, #5284"
         reason: "a warning at the credit that is no number, none at those out of range, and no error box"
         fails:
@@ -5562,10 +5505,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#5323"
-        reason: "the answer is refused"
+        reason: "the responses read whole in a graph are drawn as a text, not as their points and vectors"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"$pl $vl\"><when>$pl = (1,2), (3,4) and $vl = (5,6)</when></award></answer>"'
 ```
 
 ```yaml case
@@ -5782,11 +5724,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$m2"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$m2"'
 ```
 
 ```yaml case
@@ -5800,11 +5737,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'after the load: no info at "$mi[$v]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "$mi[$v]"'
 ```
@@ -5822,12 +5754,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$ml"'
-            - 'no info at "$cl"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$ml"'
             - 'no info at "$cl"'
@@ -5936,12 +5862,6 @@ expectedFailures:
         fails:
             - 'no info at "$b.currentResponses.c2[1]"'
             - 'no info at "$c.currentResponses.c2[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$b.currentResponses.c2[1]"'
-            - 'no info at "$c.currentResponses.c2[1]"'
 ```
 
 ```yaml case
@@ -5977,15 +5897,6 @@ steps:
     - { do: submit, name: b, expect: { showsOf: [{ name: q, shows: "(1, 2), (3, 4) | 1" }] } }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { showsOf: [{ name: r, shows: "true, false | x, y" }] } }
-expectedFailures:
-    cells:
-        ref: "#3412"
-        reason: "a list of texts or of booleans is refused as a response"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\">'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -6149,14 +6060,6 @@ steps:
               - { level: error, marks: 'forAnswer="$m"' }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 3 (submit): shows"
-            - 'no error at "forAnswer=\"$m\""'
-            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
-    cells:
         ref: "#5234"
         reason: "a warning, with no error box"
         fails:
@@ -6478,12 +6381,6 @@ expectedFailures:
             - 'no info at "$s[1]"'
             - 'no info at "from=\"$f\""'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$f\""'
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -6497,12 +6394,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true 3" }] } }
     - { do: typeMath, name: mi, value: "4", expect: { showsOf: [{ name: p, shows: "false 3" }] } }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true 4" }] } }
-expectedFailures:
-    cells:
-        ref: "#4824"
-        reason: "justSubmitted stays true once the response changes"
-        fails:
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -6872,15 +6763,6 @@ expect:
         - { level: error, marks: 'credit="-1"' }
 expectedFailures:
     js:
-        ref: "#5234, #5284"
-        reason: "a warning at the credit that is no number, none at those out of range, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "credit=\"abc\""'
-            - 'after the load: no error at "credit=\"2\""'
-            - 'after the load: no error at "credit=\"-1\""'
-            - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
-    cells:
         ref: "#5234, #5284"
         reason: "a warning at the credit that is no number, none at those out of range, and no error box"
         fails:
@@ -7341,18 +7223,6 @@ expectedFailures:
             - "after step 10 (submit): shows"
             - 'no error at "credit=\"2\""'
             - 'no error at "credit=\"-1\""'
-    cells:
-        ref: "#5284"
-        reason: "no error at a credit out of range"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after step 8 (submit): shows"
-            - "after step 10 (submit): shows"
-            - 'no error at "credit=\"2\""'
-            - 'no error at "credit=\"-1\""'
 ```
 
 ```yaml case
@@ -7586,14 +7456,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0" }] } }
     - { do: choose, name: c, text: far, expect: {} }
     - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5223"
-        reason: "a false warning at each `<=` and `>=`"
-        fails:
-            - 'unexpected warning cells-bad-math at "<choice credit=\"$d <= 0.25\">'
-            - 'unexpected warning cells-bad-math at "<choice credit=\"$d >= 0.25\">'
-            - 'unexpected warning cells-bad-math at "<choice credit=\"$d &lt;= 0.25\">'
 ```
 
 ### answer.choice-response: a choice answer's response is the text of the choice chosen
@@ -7664,17 +7526,6 @@ expect:
 steps:
     - { do: choose, name: a, text: red, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true true true" }, { name: q, shows: "yes" }] } }
-expectedFailures:
-    cells:
-        ref: "#4487"
-        reason: "comparing the response with a text is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'unexpected error cells-unsupported at "<boolean>'
-            - 'unexpected error cells-unsupported at "<conditionalContent>'
-            - "after step 2 (submit): p shows"
-            - "after step 2 (submit): q shows"
 ```
 
 ### answer.credit-by-attempt: `creditByAttempt` lowers the credit after incorrect submissions
@@ -7811,14 +7662,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 2 (submit): shows"
             - 'no error at "credit=\"abc\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - 'no error at "credit=\"abc\""'
-            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
@@ -7949,11 +7792,6 @@ expectedFailures:
         reason: "no error at a credit out of range"
         fails:
             - 'no error at "credit=\"2\""'
-    cells:
-        ref: "#5284"
-        reason: "no error at a credit out of range"
-        fails:
-            - 'no error at "credit=\"2\""'
 ```
 
 ```yaml case
@@ -7983,12 +7821,6 @@ steps:
               - { level: error, marks: 'credit="abc"' }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "credit=\"abc\""'
-            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
-    cells:
         ref: "#5234"
         reason: "a warning, with no error box"
         fails:
@@ -10000,11 +9832,6 @@ expectedFailures:
         reason: "the answer and its extend are each submitted, so the click uses two attempts"
         fails:
             - "after step 2 (submit): p shows"
-    cells:
-        ref: "#5154"
-        reason: "the answer and its extend are each submitted, so the click uses two attempts"
-        fails:
-            - "after step 2 (submit): p shows"
 ```
 
 ```yaml case
@@ -10213,11 +10040,6 @@ expectedFailures:
             - 'no info at "weight=\"$n\""'
             - "after step 3 (submit): p shows"
             - "after step 4 (typeMath): p shows"
-    cells:
-        ref: "#4813"
-        reason: "no info at a weight that isn't a number"
-        fails:
-            - 'no info at "weight=\"$n\""'
 ```
 
 ```yaml case
@@ -10242,11 +10064,6 @@ expectedFailures:
         reason: "no warning at a weight below 0, which isn't counted as 0"
         fails:
             - 'after step 4 (submit): p shows'
-            - 'no warning at "weight=\"$w\""'
-    cells:
-        ref: "#4813"
-        reason: "no warning at a weight below 0"
-        fails:
             - 'no warning at "weight=\"$w\""'
 ```
 
@@ -10279,12 +10096,6 @@ expectedFailures:
             - 'after step 4 (submit): p shows'
             - 'no info at "weight=\"$n\""'
             - 'no warning at "weight=\"$w\""'
-    cells:
-        ref: "#4813"
-        reason: "no info at a weight that may hold no number, and no warning at one below 0"
-        fails:
-            - 'no info at "weight=\"$n\""'
-            - 'no warning at "weight=\"$w\""'
 ```
 
 ```yaml case
@@ -10312,12 +10123,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'no error at "weight=\"-1\""'
             - 'no error at "weight=\"-2\""'
-    cells:
-        ref: "#4813"
-        reason: "a weight below 0 is no error"
-        fails:
-            - 'no error at "weight=\"-1\""'
-            - 'no error at "weight=\"-2\""'
 ```
 
 ```yaml case
@@ -10341,11 +10146,6 @@ steps:
 expectedFailures:
     js:
         ref: "#4813, #3949"
-        reason: "no info at load at a weight a reader could make negative"
-        fails:
-            - 'no info at "weight=\"$s\""'
-    cells:
-        ref: "#4813"
         reason: "no info at load at a weight a reader could make negative"
         fails:
             - 'no info at "weight=\"$s\""'

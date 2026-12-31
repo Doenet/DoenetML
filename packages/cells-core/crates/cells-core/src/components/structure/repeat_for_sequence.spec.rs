@@ -34,6 +34,7 @@ spec! {
     case "from, to and length give the step" {
         doenet r#"<numberInput name="n" value="3"/>
                   <repeatForSequence name="r" from="3" to="5" length="$n" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "r.count" = 3, "r[1].m.value" = 3, "r[2].m.value" = 4, "r[3].m.value" = 5 }
         request { "n.value" = 1 }
         expect { "r.count" = 1, "r[1].m.value" = 3 }
@@ -44,6 +45,7 @@ spec! {
         doenet r#"<numberInput name="n" value="3"/>
                   <repeatForSequence name="r" to="10" length="$n" valueName="v"><number name="m">$v</number></repeatForSequence>
                   <repeatForSequence name="s" to="10" step="2" length="$n" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
+        diagnostics["cells-parameter-may-empty", "cells-parameter-may-empty"]
         expect { "r.count" = 3, "r[1].m.value" = 8, "r[3].m.value" = 10, "s[1].m.value" = 6, "s[3].m.value" = 10 }
         request { "n.value" = 2 }
         expect { "r.count" = 2, "r[1].m.value" = 9, "r[2].m.value" = 10, "s[1].m.value" = 8 }
@@ -53,6 +55,7 @@ spec! {
         doenet r#"<numberInput name="n" value="3"/>
                   <repeatForSequence name="r" from="2" length="$n" valueName="v"><number name="m">$v</number></repeatForSequence>
                   <repeatForSequence extend="$r" name="e"/>"#;
+        diagnostics["cells-parameter-may-empty"]
         // Its length is the referent's, not its own `to`'s count, NaN
         // (REFERENCES-1.9, ADR 0032).
         expect { "e.length" = 3, "e.count" = 3, "e[3].m.value" = 4 }
@@ -64,6 +67,7 @@ spec! {
         doenet r#"<numberInput name="n" value="2"/>
                   <repeatForSequence name="r"><number name="m">1</number></repeatForSequence>
                   <repeatForSequence name="s" from="$n" step="3" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "r.count" = 10, "s.count" = 10, "s[10].m.value" = 29 }
         request { "n.value" = 5 }
         expect { "s.count" = 10, "s[1].m.value" = 5 }
@@ -90,6 +94,7 @@ spec! {
     case "the length is a whole number, rounded, and none below zero" {
         doenet r#"<numberInput name="n" value="2.9"/>
                   <repeatForSequence name="r" length="$n"><point/></repeatForSequence>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "r.count" = 3 }
         request { "n.value" = -3 }
         expect { "r.count" = 0 }
@@ -114,6 +119,7 @@ spec! {
                   <graph><repeatForSequence name="r" length="$n" valueName="v">
                     <point name="p" x="$v" y="1"/>
                   </repeatForSequence></graph>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "r.count" = 3, "r[3].p.x" = 3, "r[2].p.y" = 1 }
         request { "n.value" = 5 }
         expect { "r.count" = 5, "r[5].p.x" = 5, "r[5].p.y" = 1 }
@@ -147,6 +153,7 @@ spec! {
     // #3793.
     case "a sequence of letters whose parameter follows a value is followed" {
         doenet r#"<textInput name="f" prefill="c"/><repeatForSequence type="letters" from="$f" to="e" exclude="d" valueName="l" name="r"><text name="t">$l!</text></repeatForSequence>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "r.count" = 2, "r[1].t.value" = "c!", "r[2].t.value" = "e!" }
         request { "f.value" = "e" }
         expect { "r.count" = 1, "r[1].t.value" = "e!" }
@@ -162,6 +169,7 @@ spec! {
     case "a copy that writes another parameter goes over the values it makes" {
         doenet r#"<textInput name="f" prefill="b"/><repeatForSequence type="letters" from="a" length="2" valueName="v" name="r"><text name="t">$v</text></repeatForSequence>
                   <repeatForSequence copy="$r" name="q" from="$f"/>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "r.count" = 2, "q.count" = 2, "q[2].t.value" = "c" }
     }
 

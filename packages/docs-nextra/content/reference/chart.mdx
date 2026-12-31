@@ -359,7 +359,7 @@ described in a sentence and asked about without being written out three times.
 ### Attribute Example: type
 
 
-```doenet-editor-horiz
+```doenet-editor-horiz expect-error
 <chart type="bar" categories="A B C" size="small">
   <shortDescription>Three values as bars</shortDescription>
   4 9 2
@@ -383,7 +383,7 @@ hold the same three values. Two of them are the same numbers under different mar
 is the whole of what this attribute does — everything else about a chart is written the
 same way whichever type is named.
 
-There is no default, so the third draws nothing and says so.
+There is no default, so the third is an error, with an error box in its place.
 
 Every type is listed under [Chart types](#chart-types), with what a series holds for each.
 

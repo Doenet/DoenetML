@@ -6,9 +6,10 @@
 //! vector from the origin; an authored `<vector>` is its own entry, with
 //! its tail and head.
 //!
-//! Not here: a drag of an entry made from text (the current core moves
-//! its tail and head; here it is drawn as not draggable); a reference to
-//! one entry (`$vl[2]`) is a copy of its displacement.
+//! An entry made from text is drawn from a tail of its own, the origin
+//! until a drag moves it, which the list keeps (`rowTails`, saved): a
+//! drag of its head writes the entry, one of its tail moves the tail
+//! alone, and one of the whole moves the tail (#4856).
 
 use crate::compile::api::*;
 use crate::components::ComponentType;
@@ -39,6 +40,10 @@ component! {
         padZeros: display { unnamed },
         avoidScientificNotation: display { unnamed },
         displayBlanks: display { unnamed },
+        // Where the tail of each entry made from text was dragged to
+        // (#4856): a list of `(x, y)`, entry `k`'s its `k`-th, saved, so a
+        // reload keeps it; no prop an author names.
+        rowTails: by_planner { private, written_by_action, expr_of: rowTails },
     }
     list {
         names: [vectors],
@@ -56,6 +61,7 @@ component! {
     attributes {
         maxNumber: Literal(f64::INFINITY),
     }
+    params { ROW_TAILS }
     children: List,
     planner: Plan(plan),
 }
@@ -82,15 +88,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 };
                 if let Some(inner) = inner('⟨', '⟩') {
                     ListPiece::Text(format!("({inner})"))
-                } else if inner('[', ']').is_some() || inner('{', '}').is_some() {
-                    ctx.warn(
-                        "doenet-i0053",
-                        &format!(
-                            "An entry of this list, {trimmed}, is an array, which isn't coordinates, so the vector it gives is blank. For coordinates, write a tuple in parentheses."
-                        ),
-                    );
-                    entries.push(None);
-                    continue;
                 } else {
                     piece.clone()
                 }
@@ -98,7 +95,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             other => other.clone(),
         };
         entries.extend(
-            ctx.point_entries(vec![piece], f64::INFINITY)?
+            super::list_points(ctx, vec![piece], f64::INFINITY)?
                 .into_iter()
                 .map(Some),
         );
@@ -120,7 +117,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         })
         .collect();
     wiring.set_list(list);
-    wiring.set_planned(Planned {});
+    // Saved state, drawn or not: a change to an entry's tail or head
+    // through a reference moves it as a drag does (#5313).
+    wiring.set_planned(Planned {
+        rowTails: Wire::given_math(GivenId::Param(param::ROW_TAILS), None),
+    });
     Ok(wiring)
 }
 

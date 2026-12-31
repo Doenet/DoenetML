@@ -102,9 +102,32 @@ impl Planning<'_> {
             return Ok(None);
         }
         crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+        self.refuse_group_of_several(rt, g)?;
         let mut refs = Vec::new();
         self.group_item_refs(t, e, fp, rt, g, &mut refs)?;
         Ok(Some(refs))
+    }
+
+    /// A `<group>` in a `for` holding several components is one item
+    /// (REPEATS-2.1), its components shown together, which this core
+    /// doesn't make of values yet: refused at the repeat, never iterated
+    /// component by component (#3825). One holding one component stands
+    /// for it.
+    fn refuse_group_of_several(&self, rt: TemplateId, g: ElemId) -> Result<()> {
+        let held = (self.rd.referent_row(rt, g).children.iter())
+            .filter(|c| match **c {
+                Child::Text(_) => false,
+                Child::Elem(x) => self.rd.referent_row(rt, x).component_type.tag() != "setup",
+                Child::Macro(_) => true,
+            })
+            .count();
+        if held > 1 {
+            return Err(Error::Unsupported(
+                "<repeat for> of a <group> holding several values: it is one item, which this core doesn't make yet (#3825)"
+                    .into(),
+            ));
+        }
+        Ok(())
     }
 
     /// The kind of value the item outlining settled for repeat `e` of
@@ -132,6 +155,7 @@ impl Planning<'_> {
         rt: TemplateId,
         g: ElemId,
     ) -> Result<()> {
+        self.refuse_group_of_several(rt, g)?;
         let mut refs = Vec::new();
         self.group_item_refs(t, e, fp, rt, g, &mut refs)?;
         // Nothing among its children names anything (`$nothing`): no

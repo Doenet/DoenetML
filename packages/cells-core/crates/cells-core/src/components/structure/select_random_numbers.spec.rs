@@ -50,9 +50,11 @@ spec! {
         diagnostics["cells-choice-domain"]
     }
 
-    case "an unknown type is refused" {
-        doenet r#"<selectRandomNumbers name="s" type="cauchy"/>"#;
-        diagnostics["cells-unsupported"]
+    // An error at it, and the draw a uniform's, as with no type (#5293).
+    case "an unknown type is an error at it, read as not written" {
+        doenet r#"<selectRandomNumbers name="s" type="cauchy" from="3" to="3"/>"#;
+        diagnostics["cells-bad-keyword"]
+        expect { "s.mean" = 3 }
     }
 
     case "a binomial's moments, and its parameters (ADR 0079)" {

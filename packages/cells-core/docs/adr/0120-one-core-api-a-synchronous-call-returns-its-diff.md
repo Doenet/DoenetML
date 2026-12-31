@@ -580,13 +580,13 @@ refuses snaps back, as Enter does. A math input's `value` is a plain write
 of its `expr`, as the bridge writes what is entered with its text. Which
 request runs which actions is the core's (`Built::write_actions`).
 
-**A drag is plain requests.** Mid-drag, the dragged position is the
-position, and each move is an ordinary request. Skipping saves and events
+**A drag is requests that name it** (amended by A20). Mid-drag, the
+dragged position is the position, and each move is an ordinary request
+that carries the drag's id; its end says so. Skipping saves and events
 during a drag is the wrapper's job: it debounces saves on `stateChanged` and
-records one event for a drag, at its end. Nothing in the cells core depends
-on a drag being in progress: the prototype's number line sends a
-`transient` argument that the bridge drops, and superseding stale moves is
-already the worker's (`session.ts`), not the core's.
+records one event for a drag, at its end. Superseding stale moves is the
+worker's (`session.ts`), not the core's. The one thing the core does with a
+drag is keep a `<sort>`'s order while it is open (A20).
 
 The core decides each requested change the way its tick already does:
 carried out exactly, projected onto what is allowed (a point attracted to a
@@ -964,7 +964,8 @@ these change:
 
 - A call returns its diff and everything else it produced. There is no
   callback and no subscription.
-- There are no renderer action names and no `transient` flag. A consumer
+- There are no renderer action names and no `transient` flag (a drag's
+  moves name the drag instead, A20). A consumer
   requests property values and uses three verbs, a closed set; the cells core's named widget actions become writes
   of whole values.
 - A consumer passes DoenetML source, never a DAST, and fetches external
@@ -1168,10 +1169,10 @@ None remain open.
 
 Status: accepted 2026-12-28 for implementation, with the maintainer's
 decisions on its questions (A6–A15, A17, A18; A16 is proposed). Migration
-step 1 (A1–A4) is implemented, and so are A11 (`LoadInput` and
-`CallResult` carry `seed` and `anchorSalt`), A14's names (with
-`editableProperties` still a list, until A8) and A18's; the rest is not
-yet. It changes the
+step 1 (A1–A4) is implemented, and so are A11 (`LoadInput` and the
+load's update carry `seed` and `anchorSalt`), A14's names (with
+`editableProperties` still a list, until A8), A17 (with step D: `Update`,
+except `doc.call`, which is A13's) and A18's; the rest is not yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.
@@ -1750,7 +1751,12 @@ student enters or drags to", by type, by path.
 #### A17. What a call returns is an update to what the consumer holds
 
 Decided by the maintainer, 2026-12-29, for implementation with the
-diagnostics change (step D). It renames and reshapes `CallResult`;
+diagnostics change (step D). Implemented with step D (ADR 0013's
+amendment of 2026-12-29): an update's `refusedRequests` entries carry an
+optional `property` (absent for a verb's), `code`, `message` and
+`position`, with the reasons `changedNothing`, `notAllowedNow` and
+`tooLarge`; a failed call (`ok: false`) carries `failure` (`code`,
+`message`, `position?`); `doc.call` waits for A13. It renames and reshapes `CallResult`;
 everything it carries is as before unless said here.
 
 **Context.** "CallResult" named the API's mechanics, not what a consumer
@@ -1839,6 +1845,146 @@ The envelope (`dataFormatVersion`, `coreKind`, `release`, `attempt`,
 `variantIndex`, around a `state` only its core reads) is unchanged; its
 inner `state` is the core's own field. A mechanical rename.
 
+A snapshot restores under any patch of the minor release that made it,
+and is refused by another minor release (ADR 0148, 2026-12-30). What an
+answer's submit wrote is in it; a grade is not, and is the host's to
+record from the submitting call's `Update`.
+
+#### A19 (proposed). A document is compiled once; a session runs it
+
+Proposed 2026-12-29 for the maintainer's decision. Decided so far (the
+maintainer, 2026-12-29): the name `Session`, and dropping the attempt's
+ids (point 6). It builds on step D
+(diagnostics only from a compile) and on A17 and A18.
+
+**Context.** The core already works in two stages. `Document::load`
+(`cells-core/src/document/load.rs`) first runs `compile(dast, options)
+→ Arc<Compiled>`, which makes the diagnostics (ADR 0015) and reads the
+DAST, the reference sites, `prune`, the locale's words, three display
+flags and `maxNumAttempts`. It does not read the variant, the seed or a
+snapshot. Then `settle_load` builds that compile for one variant, seed
+and state. The API hides the split. `createDocument({ render })` makes a
+document that has no document yet. `load` compiles and starts a
+student's attempt in one call, and is called again for an externals
+round. `setVariant`, `restore`, `setFlags` and `setLocale` each quietly
+redo the whole load. Diagnostics come out of the call that also starts
+an attempt. A host that grades many students compiles the same source
+once per student, and cannot keep a compiled document to start later.
+The load input also carries knobs a consumer has no reason to know
+about:
+
+- `anchorSalt` beside `seed`;
+- `attempt.activityId`, `docId` and `attemptNumber`, which the core
+  only copies into the snapshot and back (`document.ts`, `_attempt`);
+- four force flags beside the flags (`forceDisable`,
+  `forceShowCorrectness`, `forceShowSolution`,
+  `forceUnsuppressCheckWork`, `bridge.ts` `ForceFlags`).
+
+**Proposal.**
+
+1. **Compile time and run time are two objects.** `core.compile(source,
+   options) → Document` is what the source determines: its
+   `diagnostics`, `unresolvedExternals` and `variants`. A `Document`
+   starts sessions: `document.start(options) → Session`. A session is
+   one reader in one variant from one point: requests, verbs, `setTime`,
+   `setFlags`, `setLocale`, and the reads. Every call returns an
+   `Update` (A17).
+2. **One call for the common case.** `core.start(source, options)` is
+   exactly `core.compile(source, options).start(options)`. The viewer,
+   PreTeXt export, the docs site and tests use it and never meet the
+   split. A host that caches (headless grading keeping one `Document`
+   and starting a session per student, or compiling ahead and starting
+   later) uses the two calls.
+3. **Diagnostics live on the `Document`, and only there.** They are
+   `document.diagnostics`, and from a session `session.document.diagnostics`.
+   An `Update` never carries them, not even a session's first. This
+   carries step D's rule ("the diagnostics type exists only in compile")
+   into the API's types: `Session` and `Update` have no field that can
+   hold one. It replaces step D's `diagnostics` on a load's result.
+4. **Starting again replaces the reloading calls.** `setVariant` and
+   `restore` are removed: another variant, or resuming from a snapshot,
+   is a new session from the same document. A snapshot that does not fit
+   (`snapshotMismatch`) is a refusal from `start`. `setFlags` and
+   `setLocale` stay on the session, return an `Update`, and change no
+   diagnostics. The core may still rebuild under them.
+5. **What each step takes.**
+
+   | Step | Options |
+   | --- | --- |
+   | `loadCore` (the only asynchronous step) | `wasm` |
+   | `compile` | `externals` (the sources of external references; with any unresolved, compile again with them), `references` (what `showReference`, or A16's `preview`, will be asked about: the core needs them before compiling; only the editor sets it) |
+   | `start` | `variant`, `snapshot`, `flags`, `locale`, `render` (default `true`), `seed`, `autoSubmit`, `maxNumAttempts` |
+
+   The core keeps compiles keyed by the start options a compile reads
+   today (the locale's words, the three display flags,
+   `maxNumAttempts`, `prune` from `render`), so a consumer never learns
+   which options those are.
+6. **Knobs the consumer loses.**
+   - `anchorSalt` is derived from `seed`. One number, reported back as
+     `session.seed`, reproduces a session.
+   - `attempt.activityId`, `docId` and `attemptNumber` are removed
+     (decided). The core never reads them: no Rust code does, and the
+     API only copies them into the snapshot and back (`document.ts`,
+     `stateReport.ts`). The layers above the API that use them (the
+     cells worker's event payloads and local-state key, the prototype's
+     SPLICE messages, doenet.org's viewer) hold their own copy, given by
+     whoever starts the document. The host stores each snapshot and each
+     event under its own ids. Showing a student's attempts is the host's
+     records, and showing an earlier one is a read-only session started
+     from its snapshot, which keeps its variant. A snapshot is no longer
+     self-describing. An opaque host `label` stored in it was set aside.
+     The nested `attempt` option goes, and its two fields that change
+     behavior become start options.
+   - The force flags fold into `flags`. Each says "override what the
+     document or another flag withholds", which can be a flag's value.
+   - `createDocument` is removed. `variantIndex` is `variant`.
+7. **Caching across processes is left room, not added.** A `Document`
+   is a value a host may keep in memory. Saving one to bytes and opening
+   it elsewhere (`document.save()`, `core.openDocument(bytes)`, opaque and
+   tied to one release, like a snapshot) can be added later without
+   changing the rest.
+
+```ts
+const core = await loadCore();
+
+// most consumers
+const session = core.start(source, { variant, snapshot, flags, locale });
+
+// caching
+const document = core.compile(source, { externals });
+// document.diagnostics, document.unresolvedExternals, document.variants
+const later = document.start({ variant, snapshot, flags, locale });
+```
+
+What a consumer learns is five nouns: **core, document, session,
+update, snapshot**.
+
+**Renames:**
+
+| Was | Is |
+| --- | --- |
+| `DoenetCore.createDocument(...)` then `doc.load(input)` | `core.start(source, options)`, or `core.compile` then `document.start` |
+| `DoenetDocument` (the running object) | `Session`; `Document` is now the compiled one |
+| `LoadInput` | `CompileOptions` and `StartOptions` |
+| `setVariant`, `restore` | `document.start({ variant })`, `document.start({ snapshot })` |
+| `Update.diagnostics` (step D) | `Document.diagnostics` |
+| `variantIndex`, `attempt`, `anchorSalt`, the force flags | `variant`; `autoSubmit` and `maxNumAttempts`; derived from `seed`; `flags` |
+
+**Checks before acceptance.**
+- Diagnostics do not depend on the start options a compile reads (the
+  locale's words, the display flags, `maxNumAttempts`, `prune`). If one
+  does, it moves out of the compile, or the diagnostic is made without
+  it.
+- The compiles after a load add no diagnostics. These are the compiles
+  when a collection grows beyond what was compiled for (#3847, in
+  `settle_load`) and those of a rebuild during a call (ADR 0004). Either
+  the first compile is shown to cover them, or what they would report
+  becomes a refusal or a failure of the call, as step D treats a failed
+  rebuild.
+- The four force flags can be flag values without changing what a host
+  can express.
+- The language server's `analyze` and `compile` agree on diagnostics.
+
 ### Migration
 
 1. **Rename (mechanical). Change the types in
@@ -1886,3 +2032,32 @@ inner `state` is the core's own field. A mechanical rename.
    cells worker and its events, the prototype's answer-response counts)
    moved onto it (A12); the `Call`
    type, `doc.call` and `core.release` (A13).
+
+#### A20. A drag's moves name it
+
+Decided 2026-12-29 (P1, the orchestrator; #3346, #4314). `request` takes a
+second argument, `request(changes, { drag: { id, end? } })`, the one call
+path for a reader's drag: each move of one drag carries the same `id` (the
+press's timestamp, say), and the release carries `end: true`, with its last
+changes or with none.
+
+- While a drag is open, every `<sort>` keeps the order it had as the drag
+  opened, so a drag of a sorted point past its neighbor keeps moving the
+  point it started on (`lists.md`, #4314). A `<shuffle>` is drawn at load
+  and needs none, nor does a sort of literal text alone. The order is held
+  in state of the sort's own: `dragPin`, a private prop, and
+  `pinnedOrder`, a named sequence, which `Document::pin_sorts` sets as the
+  drag opens and clears as it ends, one tick each, whose changes the
+  update reports as a request's. Each such sort costs one essential cell
+  and one choice per entry more.
+- A new id, a request with no drag, and any verb end an open drag first.
+  An `end` with no changes, of a drag that isn't open, changes nothing:
+  a renderer that missed the press or sent the end twice does no harm.
+- The held order is saved with the state, but a load or `restore` opens
+  no drag: a state saved mid-drag comes back with every sort following
+  its operands.
+- Nothing else in the core depends on a drag. A host skips saves and
+  events until the end, as before; the end is now named rather than
+  guessed from a pause.
+- The prototype's renderer actions carry the same object as `args.drag`
+  (`_rendererAction`), until they become requests (migration step 9).

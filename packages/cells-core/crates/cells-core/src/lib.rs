@@ -113,7 +113,6 @@ pub mod build;
 mod compile;
 pub mod components;
 pub mod dast;
-pub(crate) mod diagnostics;
 mod document;
 mod error;
 pub mod fmath;
@@ -156,18 +155,89 @@ pub use compile::compare::{
 pub use compile::lint::lint;
 pub use compile::variants::ChosenVariant;
 pub use compile::{Compiled, diagnose, lint};
-pub use diagnostics::{Arg as DiagnosticArg, Diagnostic, Kind as DiagnosticKind};
+// Diagnostics are made only in the compile (ADR 0013, step D): outside
+// it they are read, never made.
+pub(crate) use compile::diagnostics;
+pub use compile::diagnostics::{Arg as DiagnosticArg, Diagnostic, Kind as DiagnosticKind};
 pub use document::{
     ActionView, BoxPlace, Built, CellIdx, Child, CompIdx, ComponentTable, Document, ErrorBox,
-    LeadChild, LoadOptions, LoadTimings, NONE, RebuildBox, Revealed, RootPath, Submitted, TEXT_BIT,
+    LeadChild, LoadOptions, LoadTimings, NONE, Revealed, RootPath, Submitted, TEXT_BIT,
 };
 pub use error::{Error, Result};
 pub use program::ValueType;
 pub use tick::eval::{DirtyClosure, Recompute};
 pub use tick::invert::PointRequest;
-pub use tick::{Request, TickOutcome};
+pub use tick::{Failure, Refusal, RefusalReason, Request, TickOutcome};
 pub use words::Words;
 
 /// This build's release id: the crate version and the source revision.
-/// Saved state records it, and only a core with the same id restores it.
+/// Saved state records it in full, and a core of the same minor release
+/// and no earlier patch restores it (ADR 0148).
 pub const RELEASE: &str = env!("CELLS_CORE_RELEASE");
+
+/// The major and minor version of release id `release` (`0.1.0+rev`:
+/// `(0, 1)`), or None where it starts with no version.
+pub fn release_minor(release: &str) -> Option<(u64, u64)> {
+    let (major, minor, _, _) = release_version(release)?;
+    Some((major, minor))
+}
+
+/// Release id `release`'s version: major, minor, patch and its prerelease
+/// part (`0.8.0-alpha.1+rev`: `(0, 8, 0, "alpha.1")`, empty for none); the
+/// build after `+` is left out. None where it starts with no version.
+fn release_version(release: &str) -> Option<(u64, u64, u64, &str)> {
+    let version = release.split('+').next()?;
+    let (core, pre) = version.split_once('-').unwrap_or((version, ""));
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch = parts.next().map_or(Some(0), |p| p.parse().ok())?;
+    Some((major, minor, patch, pre))
+}
+
+/// Semver's precedence of two prerelease parts: none ranks above any, and
+/// identifiers compare numerically where both are numbers.
+fn prerelease_order(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    match (a.is_empty(), b.is_empty()) {
+        (true, true) => return Ordering::Equal,
+        (true, false) => return Ordering::Greater,
+        (false, true) => return Ordering::Less,
+        _ => {}
+    }
+    let (mut x, mut y) = (a.split('.'), b.split('.'));
+    loop {
+        match (x.next(), y.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(p), Some(q)) => {
+                let o = match (p.parse::<u64>(), q.parse::<u64>()) {
+                    (Ok(m), Ok(n)) => m.cmp(&n),
+                    (Ok(_), Err(_)) => Ordering::Less,
+                    (Err(_), Ok(_)) => Ordering::Greater,
+                    _ => p.cmp(q),
+                };
+                if o != Ordering::Equal {
+                    return o;
+                }
+            }
+        }
+    }
+}
+
+/// Whether a core of release `core` restores state that release `saved`
+/// wrote: the same major and minor version, and no later patch than its
+/// own, a build apart or none (ADR 0148, step 4). Rollback is not
+/// supported: a later patch's state is refused as another release's. An id
+/// with no version restores only under the same id.
+pub fn restores_release(saved: &str, core: &str) -> bool {
+    match (release_version(saved), release_version(core)) {
+        (Some((a0, a1, ap, apre)), Some((b0, b1, bp, bpre))) => {
+            (a0, a1) == (b0, b1)
+                && (ap < bp
+                    || ap == bp && prerelease_order(apre, bpre) != std::cmp::Ordering::Greater)
+        }
+        _ => saved == core,
+    }
+}

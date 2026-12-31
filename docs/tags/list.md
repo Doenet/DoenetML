@@ -96,12 +96,6 @@ expectedFailures:
         fails:
             - 'no info at "$l[2]"'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l[2]"'
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -801,12 +795,12 @@ expectedFailures:
         ref: "#5799"
         reason: "an entry not written in the list as a component has no anchor"
         fails:
-            - 'after the load: renders g/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders g/math[3]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders g/math[4]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders h/math[1]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after step 1 (drag): renders g/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after step 1 (drag): renders h/math[1]: it is drawn as a math, which has no description yet: no anchor to check'
+            - 'after the load: renders g/math[2]: anchor is [null,null], expected [4,5]'
+            - 'after the load: renders g/math[3]: anchor is [null,null], expected [0,0]'
+            - 'after the load: renders g/math[4]: anchor is [null,null], expected [6,7]'
+            - 'after the load: renders h/math[1]: anchor is [null,null], expected [4,5]'
+            - 'after step 1 (drag): renders g/math[2]: anchor is [null,null], expected [1,2]'
+            - 'after step 1 (drag): renders h/math[1]: anchor is [null,null], expected [1,2]'
 ```
 
 ```yaml case
@@ -827,15 +821,14 @@ expectedFailures:
         ref: "#5799"
         reason: "an entry not written in the list as a component has no anchor, and a drag of it does nothing"
         fails:
-            - 'after the load: renders g/math[3]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders g/math[4]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders g/math[5]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders g/math[5]: it is drawn as a math, which has no description yet: no movable to check'
-            - 'after the load: renders g/math[6]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders g/math[6]: it is drawn as a math, which has no description yet: no movable to check'
-            - 'after the load: renders g/math[7]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders g/math[7]: it is drawn as a math, which has no description yet: no movable to check'
             - 'after step 5 (drag): $free.anchor is'
+            - 'after the load: renders g/math[3]: anchor is [null,null], expected [0,0]'
+            - 'after the load: renders g/math[4]: anchor is [null,null], expected [0,0]'
+            - 'after the load: renders g/math[5]: anchor is [null,null], expected [5,5]'
+            - 'after the load: renders g/math[5]: movable is true, expected false'
+            - 'after the load: renders g/math[6]: anchor is [null,null], expected [6,6]'
+            - 'after the load: renders g/math[6]: movable is true, expected false'
+            - 'after the load: renders g/math[7]: anchor is [null,null], expected [7,7]'
 ```
 
 ```yaml case
@@ -861,20 +854,19 @@ expectedFailures:
         ref: "#5799"
         reason: "an entry read by a reference, or from a component of another type, has no anchor, and a drag of it does nothing"
         fails:
-            - 'after the load: renders g/math[1]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders g/math[2]: it is drawn as a math, which has no description yet: no anchor to check'
-            - 'after the load: renders t/math[1]: it is drawn as a math, which has no description yet: no anchor to check'
             - 'after the load: renders t/text[1]: anchor is [null,null], expected [3,4]'
             - 'after the load: renders t/text[1]: movable is true, expected false'
-            - 'after the load: renders o/number[1]: anchor is [null,null], expected [2,2]'
-            - 'after the load: renders f/number[1]: anchor is [null,null], expected [1,1]'
             - 'after step 1 (drag): $m.anchor is'
             - 'after step 2 (drag): $n.anchor is'
             - 'after step 3 (drag): $n.anchor is'
             - 'after step 4 (drag): $p.anchor is'
-            - 'after step 7 (drag): renders o/number[1]: anchor is [null,null], expected [-6,7]'
             - 'after step 7 (drag): $b.anchor is'
             - 'after step 8 (drag): $a.anchor is'
+            - 'after the load: renders g/math[1]: anchor is [null,null], expected [1,2]'
+            - 'after the load: renders g/math[2]: anchor is [null,null], expected [3,4]'
+            - 'after the load: renders t/math[1]: anchor is [null,null], expected [1,2]'
+            - 'after the load: renders o/number[1]: anchor is [0,0], expected [2,2]'
+            - 'after the load: renders f/number[1]: anchor is [0,0], expected [1,1]'
 ```
 
 ```yaml case

@@ -901,7 +901,15 @@ fn a_conditional_whose_cases_hold_different_numbers_of_values_is_those_of_the_ca
             r#"{F}<conditionalContent name="cc">{cases}</conditionalContent><p name="p">{READ}</p>"#
         ))
         .unwrap();
-        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        // How many inputs an evaluation gets is what a reader decides: an
+        // info at load, nothing more (DIAGNOSTICS-2.9, #5180).
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code == "doenet-w0249" && d.kind == cells_core::DiagnosticKind::Info),
+            "{:?}",
+            doc.diagnostics()
+        );
         assert_eq!(text(&doc, "p"), shown[0], "{cases}");
         set(&mut doc, "c", "value", 1.0);
         assert_eq!(text(&doc, "p"), shown[1], "{cases}, c");
@@ -2702,7 +2710,9 @@ fn a_name_in_a_conditional_in_a_case_is_seen_outside_both() {
         r#"<conditionalContent name="cc" condition="$b"><section name="s"><conditionalContent condition="$d"><text>t</text><point name="w">(3,4)</point></conditionalContent></section></conditionalContent><p name="p">$cc.s.w.x|$s.w.y|$cc.w</p>"#,
     );
     assert_eq!(shown, ["＿|＿|＿", "＿|＿|＿", "3|4|(3, 4)"]);
-    assert_eq!(codes, [""; 0]);
+    // With no `<else>`, each is a blank while no case is shown, as a
+    // reader decides: an info at load at each (DIAGNOSTICS-2.9, #5180).
+    assert_eq!(codes, ["doenet-i0055"; 3]);
 }
 
 /// A case of either conditional without the name, or giving it another
@@ -3937,8 +3947,9 @@ fn a_collect_in_an_extended_container_in_a_case_shows_as_its_source() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A collect that gathers what shows it, through a reference, is a cycle at
-/// it: the compile walked the copies of its copies without end.
+/// A collect that gathers what shows it, through a reference, is a cycle:
+/// the compile walked the copies of its copies without end. An error at
+/// each reference on it (DIAGNOSTICS-2.5, #5130).
 #[test]
 fn a_collect_of_what_shows_it_is_a_cycle() {
     for src in [
@@ -3947,7 +3958,12 @@ fn a_collect_of_what_shows_it_is_a_cycle() {
         r#"<p name="x">b $y</p><group name="g">$x</group><collect name="y" from="$g" componentType="p"/>"#,
     ] {
         let doc = load(&format!(r#"{src}<p name="q">a</p>"#)).unwrap();
-        assert_eq!(codes_of(&doc), ["doenet-e0005"], "{src}");
+        let codes = codes_of(&doc);
+        assert!(!codes.is_empty(), "{src}");
+        assert!(
+            codes.iter().all(|c| *c == "doenet-e0005"),
+            "{src}: {codes:?}"
+        );
         assert_eq!(text(&doc, "q"), "a", "{src}");
     }
 }

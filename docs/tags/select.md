@@ -55,14 +55,6 @@ principle: CHOICES-2.5
 name: a numToSelect of 0 or below with no options picks nothing, with no diagnostic
 doenetML: <p>|<select numToSelect="0"/>|<select numToSelect="-1"></select>|</p>
 expect: { shows: "|||" }
-expectedFailures:
-    cells:
-        ref: "#5475"
-        reason: "an error at each"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<select numToSelect=\"0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<select numToSelect=\"-1\"></select>"'
 ```
 
 ```yaml case
@@ -295,11 +287,6 @@ expectedFailures:
         reason: "no info at an index past a variant's count"
         fails:
             - 'after the load: no info at "$s[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$s[2]"'
 ```
 
 ### select.pick-paths: a pick, and what is in it, is reached by a path through the select

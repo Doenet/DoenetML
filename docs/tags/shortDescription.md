@@ -229,12 +229,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "a site" }]
     renders: { g: { shortDescription: "The graph of a" } }
-expectedFailures:
-    cells:
-        ref: "#4870"
-        reason: "a false warning at the link"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "<ref to=\"https://example.org\">'
 ```
 
 ### shortDescription.math: math in a short description reads as plain text, with an advisory
@@ -615,12 +609,6 @@ expect:
         - { level: warning, marks: <shortDescription>stray</shortDescription> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<shortDescription>stray</shortDescription>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>And <shortDescription>stray</shortDescription> here.</p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:

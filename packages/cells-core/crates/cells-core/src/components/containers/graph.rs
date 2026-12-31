@@ -133,6 +133,9 @@ component! {
 /// no `aspectRatio`. With both, a range not given follows from the
 /// others, `Graph.js`' `xMin` to `yMax`, until a request writes a value
 /// of its own.
+/// An `aspectRatio` written as a number that isn't above 0.
+const ASPECT_RATIO_NOT_POSITIVE: &str = "doenet-e0112";
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let mut a = Attrs::of(ctx.record());
@@ -141,8 +144,64 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if ctx.literal_not_a_number("aspectRatio") {
         a.aspectRatio = None;
     }
+    // One written as a number that isn't above 0, too (DIAGNOSTICS-2.8,
+    // #5234).
+    if let Some(text) = ctx.written_attr_text("aspectRatio")
+        && let Ok(r) = text.trim().parse::<f64>()
+        && !(r.is_finite() && r > 0.0)
+    {
+        ctx.error_at_attribute(
+            "aspectRatio",
+            ASPECT_RATIO_NOT_POSITIVE,
+            &format!(
+                "`aspectRatio` is {}, which isn't above 0, so it is read as not written.",
+                text.trim()
+            ),
+            &[("value", text.trim().to_string())],
+        );
+        a.aspectRatio = None;
+    }
     prefigure_warnings(ctx);
+    // A size, a width or a ratio read from what a reader enters can be
+    // none it reads: an info at it, at load, the graph drawn as if it
+    // weren't written meanwhile (graph.size, DIAGNOSTICS-2.9, #5180).
+    use crate::diagnostics::Meanwhile;
+    ctx.info_if_reader_decides(
+        "size",
+        Meanwhile::Default("medium"),
+        "`size` is read from what a reader enters: while that is no size, the graph is drawn medium",
+    );
+    ctx.info_if_reader_decides(
+        "width",
+        Meanwhile::Unwritten,
+        "`width` is read from what a reader enters: while that is no width, the graph is drawn as if it weren't written",
+    );
+    let reader_decides = a.aspectRatio.as_ref().is_some_and(|ratio| {
+        ctx.input_may_leave_invalid(ratio, |r| r.is_finite() && r > 0.0)
+            .is_some()
+    });
+    if reader_decides {
+        ctx.info_at_attribute(
+            Some("aspectRatio"),
+            "cells-setting-default",
+            "`aspectRatio` is read from what a reader enters: while that is no positive number, the graph is drawn as if it weren't written",
+            &crate::diagnostics::meanwhile_args("aspectRatio", Meanwhile::Unwritten),
+        );
+    }
     let mut wiring = ElemWiring::of(ComponentType::Graph);
+    // One a reader's value decides is read as not written while it isn't a
+    // positive number (DIAGNOSTICS-2.9).
+    if reader_decides && let Some(ratio) = a.aspectRatio.take() {
+        let x = wiring.hidden(ratio);
+        let zero = wiring.hidden(Source::constant(0.0));
+        let positive = wiring.hidden(Source::computed(OpSpec::Lt, vec![zero, x]));
+        let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![x]));
+        let ok = wiring.hidden(Source::computed(OpSpec::Mul, vec![positive, finite]));
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, ok, 1.0));
+        let one = wiring.hidden(Source::constant(1.0));
+        let chosen = wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, vec![pick, one, x]));
+        a.aspectRatio = Some(Source::own(chosen));
+    }
     let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM, true)?;
     // A setting given, else shown: a value of its own where the document
     // reads a property of its name, which an input bound to it writes
@@ -195,6 +254,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         x_tick_scale: tick_scale(ctx, &mut wiring, a.xTickScaleFactor.as_deref())?,
         y_tick_scale: tick_scale(ctx, &mut wiring, a.yTickScaleFactor.as_deref())?,
     };
+    // Bounds a reader sets can come to be reversed or equal: an info at
+    // the graph, at load (graph.crossed-bounds, DIAGNOSTICS-2.9, #5180).
+    let reads = |ctx: &mut PlanCtx<'_, '_>, b: &Option<Source>| {
+        b.as_ref().is_some_and(|s| ctx.input_read_by(s).is_some())
+    };
+    let x_read = reads(ctx, &a.xmin) || reads(ctx, &a.xmax);
+    let y_read = reads(ctx, &a.ymin) || reads(ctx, &a.ymax);
+    if x_read || y_read {
+        let axes = match (x_read, y_read) {
+            (true, true) => "both",
+            (true, false) => "x",
+            _ => "y",
+        };
+        ctx.info_at_attribute(
+            None,
+            "cells-graph-bounds-may-cross",
+            "A reader can set this `<graph>`'s bounds: while a minimum is greater than its maximum, that axis is drawn reversed, and while they are equal, the graph can't be drawn.",
+            &[("axes", axes.to_string())],
+        );
+    }
     let given = [
         a.xmin.is_some(),
         a.xmax.is_some(),
@@ -235,6 +314,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     ];
     let identical = matches!(a.identicalAxisScales, Some(Some(true)));
     let ratio = Wire::attr(attr::aspectRatio, a.aspectRatio.clone());
+    // Bounds written equal, or one equal to the other's default, leave no
+    // range to draw: an error at the graph, a box in its place
+    // (graph.crossed-bounds, DIAGNOSTICS-2.1, #4079). A graph in a graph
+    // draws its parent's ranges, so it is checked below.
+    let equal = |lo: &Option<Source>, hi: &Option<Source>, (d0, d1): (f64, f64)| {
+        let of = |b: &Option<Source>, d| match b {
+            None => Some(d),
+            Some(s) => s.literal(),
+        };
+        of(lo, d0).zip(of(hi, d1)).is_some_and(|(lo, hi)| lo == hi)
+    };
+    let equal_bounds = match (
+        equal(&a.xmin, &a.xmax, (-10.0, 10.0)),
+        equal(&a.ymin, &a.ymax, (-10.0, 10.0)),
+    ) {
+        (true, true) => Some("both"),
+        (true, false) => Some("x"),
+        (false, true) => Some("y"),
+        (false, false) => None,
+    };
     // A graph inside a graph is drawn in it: its ranges are its parent's,
     // and a request on one is a request on the parent's (`graphParentXmin`).
     let mut parent = |name| {
@@ -275,6 +374,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             yGridSpacing: Wire::absent(),
         });
         return Ok(wiring);
+    }
+    if let Some(axes) = equal_bounds {
+        return Err(crate::Error::GraphBoundsEqual(axes));
     }
     let Some(ratio) = ratio.filter(|_| identical) else {
         let [xmin, xmax, ymin, ymax] = prelim;

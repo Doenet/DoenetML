@@ -51,9 +51,10 @@ component! {
         showFormatter: echo("false"),
         readOnly: echo("false"),
         // Its sizes, as written (the current core's defaults, a width of
-        // 100% and a height of 400px), as a slider's.
-        width: echo("100%"),
-        height: echo("400px"),
+        // 100% and a height of 400px), as a slider's. Presentation its
+        // renderer reads, no property (codeEditor.properties, #5238).
+        width: echo("100%") { unnamed },
+        height: echo("400px") { unnamed },
         // The text it starts with, as written (`prefill`, empty without).
         prefill: by_planner { text },
     }

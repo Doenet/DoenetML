@@ -432,6 +432,10 @@ pub enum Sep {
     /// The record separator (U+001E): a spreadsheet's rows, each joined by
     /// [`Sep::Unit`].
     Record,
+    /// Nothing, as [`Sep::Empty`], each run of whitespace in the joined
+    /// text one space: a `<text>`'s content, where spaces that meet are
+    /// one (VALUES-2.10).
+    Spaced,
 }
 
 impl Sep {
@@ -440,7 +444,7 @@ impl Sep {
         match self {
             Sep::Dot => ".",
             Sep::Space => " ",
-            Sep::Empty | Sep::Run => "",
+            Sep::Empty | Sep::Run | Sep::Spaced => "",
             Sep::Words => " ",
             Sep::Commas | Sep::Items | Sep::Listed | Sep::Live { .. } => ", ",
             Sep::Rows => "\\\\",

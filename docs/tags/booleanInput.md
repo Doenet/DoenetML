@@ -255,11 +255,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "labelPosition=\"$ti\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -313,11 +308,6 @@ expectedFailures:
         fails:
             - 'no info at "labelPosition=\"$ti\""'
             - 'unexpected info doenet-i0048 at "<booleanInput name=\"bi\" labelPosition=\"$ti\"><label>L</label></booleanInput>"'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case

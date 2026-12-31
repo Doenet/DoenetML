@@ -277,10 +277,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#5184"
-        reason: "a function's variables and a derivative's derivVariables, read whole, are one math, not a list"
+        reason: "a derivative's derivVariables, read whole, are one math, not a list"
         fails:
-            - "after the load: $d1.variables is"
-            - "after the load: $d2.variables is"
             - "after the load: $d3.derivVariables is"
 ```
 

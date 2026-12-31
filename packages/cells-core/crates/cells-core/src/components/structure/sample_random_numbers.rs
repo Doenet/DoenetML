@@ -114,6 +114,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A count read from a value is a capped list's live length (ADR 0129).
     let n = std::mem::replace(&mut attrs.numSamples, Ok(1.0));
     let (n, live) = picks(ctx, "numSamples", n, true, MAX_SAMPLES)?;
+    // A count read from what a reader enters may draw nothing: an info at
+    // it, at the load and kept (DIAGNOSTICS-2.9, #5180), as a prime
+    // sampler's.
+    let count = |v: f64| v.is_finite() && v >= 0.0 && v.fract() == 0.0;
+    if let Some(source) = live.as_ref()
+        && ctx.written_attr_nodes("numSamples").is_some()
+        && ctx.input_may_leave_invalid(source, count).is_some()
+    {
+        crate::components::values::structural_sequence::may_empty(
+            ctx,
+            "numSamples",
+            "sampleRandomNumbers",
+        );
+    }
     plan_random_sampler!(ctx, attrs, n, live, numSamples, Some(Props::PORTS.resampleCount), resampleCount: Wire::param(param::RESAMPLES, 0.0))
 }
 

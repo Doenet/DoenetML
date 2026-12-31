@@ -158,7 +158,8 @@ fn a_line_in_text_reads_its_points() {
 
 /// An anchor written as a reference to a math (a math input's) is its
 /// tuple's first and second entries as numbers, for a math, a text and a
-/// label alike, with no error (#3488).
+/// label alike, with no error, and the info at load that a reader may make
+/// it no point (DIAGNOSTICS-2.9, #3488).
 #[test]
 fn an_anchor_from_a_math_input_is_its_tuple() {
     let doc = cells_core::testing::test_utils::load(
@@ -169,7 +170,7 @@ fn an_anchor_from_a_math_input_is_its_tuple() {
     assert!(
         doc.diagnostics()
             .iter()
-            .all(|d| !d.code.starts_with("cells")),
+            .all(|d| !d.code.starts_with("cells") || d.code == "cells-anchor-may-be-no-point"),
         "{:?}",
         doc.diagnostics()
     );

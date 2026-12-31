@@ -218,7 +218,10 @@ fn a_vector_has_as_many_coordinates_as_a_live_list_gives() {
         assert!(
             doc.diagnostics()
                 .iter()
-                .all(|d| d.kind == cells_core::DiagnosticKind::Accessibility),
+                // A position read from an input is an info at load
+                // (DIAGNOSTICS-2.9).
+                .all(|d| d.kind == cells_core::DiagnosticKind::Accessibility
+                    || d.code == "cells-position-from-input"),
             "{vector}"
         );
         doc.rendered_text(doc.resolve_path("p").unwrap())
@@ -268,7 +271,11 @@ fn coordinates_past_a_points_most_are_refused_beside_a_live_list() {
         let entered = format!(
             r#"<mathInput name="n" prefill="2"><label>n</label></mathInput><sequence name="s" length="$n"/><{tag}>($s, 7)</{tag}>"#
         );
-        assert_eq!(codes(&entered), ["cells-unsupported"], "{tag}");
+        assert_eq!(
+            codes(&entered),
+            ["cells-parameter-may-empty", "cells-unsupported"],
+            "{tag}"
+        );
     }
 }
 

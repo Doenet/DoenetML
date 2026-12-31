@@ -109,6 +109,46 @@ pub(crate) trait Graph {
     /// Whether a constant flag holds `cell`, so no request reaches it and
     /// its inverse writes nothing.
     fn held_always(&self, cell: Self::Cell) -> bool;
+    /// Whether a flag that can change holds `cell` (`fixed="$b"`): while
+    /// it does, a request on it lands nowhere (#5179).
+    fn held_sometimes(&self, _cell: Self::Cell) -> bool {
+        false
+    }
+}
+
+/// Whether a request on `cell` may reach a cell a flag that can change
+/// holds, along what the inverses write (#5179): a write that is refused
+/// while a reader's value holds it. A cell a constant flag holds ends the
+/// walk there: that is the refusal `analyze` finds.
+pub(crate) fn may_be_held<G: Graph>(graph: &G, cell: G::Cell) -> bool {
+    let mut seen = vec![false; graph.n_cells()];
+    let mut stack = vec![cell];
+    while let Some(c) = stack.pop() {
+        if std::mem::replace(&mut seen[c.index()], true) {
+            continue;
+        }
+        if graph.held_always(c) {
+            continue;
+        }
+        if graph.held_sometimes(c) {
+            return true;
+        }
+        if graph.is_essential(c) {
+            continue;
+        }
+        let Some(node) = graph.producer(c) else {
+            continue;
+        };
+        let mask = graph.writes(node);
+        stack.extend(
+            graph
+                .inputs(node)
+                .enumerate()
+                .filter(|&(k, _)| crate::program::writes_input(mask, k))
+                .map(|(_, b)| b),
+        );
+    }
+    false
 }
 
 /// A program as a graph: its instructions over its cells.
@@ -840,6 +880,15 @@ impl<G: Graph> Walker<'_, G> {
                     }
                 }
             }
+            // A joint node (a point's constraint program) passes a request
+            // back only to the inputs its inverse writes, the point: what
+            // else it reads (an attraction's threshold, a target) is no
+            // path for it, however many ways that reads `e` (#5221).
+            let passes = if vector && graph.joint(node) {
+                graph.writes(node)
+            } else {
+                u64::MAX
+            };
             for (out, reads) in graph.output_reads(node) {
                 // A vector node's output takes the largest count of the
                 // inputs it reads; another node's, their sum.
@@ -847,7 +896,7 @@ impl<G: Graph> Walker<'_, G> {
                     counts
                         .iter()
                         .enumerate()
-                        .filter(|&(i, _)| i >= 64 || reads & (1 << i) != 0)
+                        .filter(|&(i, _)| i >= 64 || reads & passes & (1 << i) != 0)
                         .map(|(_, &c)| c)
                         .max()
                         .unwrap_or(0)

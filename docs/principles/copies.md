@@ -310,15 +310,6 @@ expectedFailures:
             - 'no info at "$sec2.r[1].ans.creditAchieved"'
             - 'no info at "$sec3.r[1].ans.creditAchieved"'
             - 'no info at "$sec4.r[1].ans.creditAchieved"'
-    cells:
-        ref: "#3798, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
-            - 'no info at "$sec1.r[1].ans.creditAchieved"'
-            - 'no info at "$sec2.r[1].ans.creditAchieved"'
-            - 'no info at "$sec3.r[1].ans.creditAchieved"'
-            - 'no info at "$sec4.r[1].ans.creditAchieved"'
 ```
 
 ```yaml case
@@ -370,11 +361,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -411,15 +397,6 @@ expectedFailures:
         reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it; no info at load where a reader could cause it"
         fails:
             - 'after step 12 (reload): $sec4.r[1].ans.submittedResponse is'
-            - 'no info at "length=\"$n\""'
-            - 'no info at "$sec1.r[1].ans.creditAchieved"'
-            - 'no info at "$sec2.r[1].ans.creditAchieved"'
-            - 'no info at "$sec3.r[1].ans.creditAchieved"'
-            - 'no info at "$sec4.r[1].ans.creditAchieved"'
-    cells:
-        ref: "#3798, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "$sec1.r[1].ans.creditAchieved"'
             - 'no info at "$sec2.r[1].ans.creditAchieved"'
@@ -691,46 +668,6 @@ steps:
     - { do: setBoolean, name: b2, value: true, expect: { shows: "[5][true][5][true][false]" } }
     - { do: setBoolean, name: show, value: true, expect: { shows: "[5][true][5][true][true] [5], [1]2|[1]1|[1]1, [1]2 [5], [1]2|[1]1|[1]1, [1]2" } }
     - { do: reload, expect: { shows: "[5][true][5][true][true] [5], [1]2|[1]1|[1]1, [1]2 [5], [1]2|[1]1|[1]1, [1]2" } }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences); so is a copy of one, and what is copied from it is missing"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
-            - 'after step 6 (reload): shows'
-            - 'after step 6 (reload): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 6 (reload): unexpected error cells-banned at "<repeatForSequence copy=\"$rw\"/>"'
-            - 'after step 6 (reload): unexpected error cells-banned at "<repeat name=\"qw\" copyWithState=\"$q\"/>"'
-            - 'after step 6 (reload): unexpected error cells-banned at "<repeat copy=\"$qw\"/>"'
 ```
 
 ```yaml case
@@ -762,26 +699,6 @@ steps:
     - { do: typeMath, name: "t[1].mi", value: "6", expect: { shows: "[5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0) [false]" } }
     - { do: setBoolean, name: show, value: true, expect: { shows: "[5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0) [true] [1] «≠a» (1,0) [1] «≠b» (2,0) [1] «≠c» (1,0) [1] «≠d» (2,0) [5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0)" } }
     - { do: reload, expect: { shows: "[5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0) [true] [1] «≠a» (1,0) [1] «≠b» (2,0) [1] «≠c» (1,0) [1] «≠d» (2,0) [5] «a» (1,0) [1] «b» (2,0) [6] «c» (1,0) [1] «d» (2,0)" } }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
-            - 'after step 4 (reload): shows'
-            - 'after step 4 (reload): unexpected error cells-banned at "<repeatForSequence name=\"rw\" copyWithState=\"$r\"/>"'
-            - 'after step 4 (reload): unexpected error cells-banned at "<repeat name=\"tw\" copyWithState=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -934,7 +851,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840"
-        reason: "a copy of a name every case of a conditional writes, itself written in a case of another conditional, is refused, so nothing in it can be typed in"
+        reason: "a copy of a name in a case of a conditional's extend shares its inputs with the conditional it extends, so what is typed in one shows in all"
         fails:
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
@@ -1387,19 +1304,6 @@ steps:
     - { do: typeMath, name: "r[2].mi", value: "7", expect: { shows: "[false] [], [7]" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [], [7] [], [7]" } }
     - { do: typeMath, name: "r[2].mi", value: "8", expect: { shows: "[true] [], [8] [], [7]" } }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
 ```
 
 ```yaml case
@@ -1429,18 +1333,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "ADR 0128, #3798"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences); no info at load where a reader could cause it"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (drag): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): $outer[1].r2[1].P is'
-            - 'after step 2 (typeMath): $outer[1].r2[2].P is'
-            - 'after step 2 (typeMath): $outer[1].r2[1].Q is'
-            - 'no info at "length=\"$n\""'
-            - 'unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\" name=\"r2\"><point name=\"Q\">(5,5)</point></repeatForSequence>"'
 ```
 
 ```yaml case
@@ -1471,11 +1363,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1660,20 +1547,6 @@ expectedFailures:
         reason: "the graph's bound starts again as written"
         fails:
             - "after step 4 (setBoolean): renders $cc.rc[1].g: xMin"
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
-        fails:
-            - 'after step 4 (setBoolean): renders $cc.rc[1].g: it does not resolve (notFound)'
-            - 'after step 4 (setBoolean): renders $cc.rc[1].n: it does not resolve (notFound)'
-            - 'after step 4 (setBoolean): renders $cc.rc[2].n: it does not resolve (notFound)'
-            - 'after step 4 (setBoolean): $cc.rc[1].t.hide is'
-            - 'after step 4 (setBoolean): $cc.rc[2].t.hide is'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
-            - 'after step 2 (click): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
-            - 'after step 3 (drag): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
 ```
 
 ```yaml case
@@ -1714,29 +1587,6 @@ steps:
               - { ref: "$cc.r2[1].w.through", value: "(4,0)" }
               - { ref: "$cc.r2[2].v.head", value: "(1,0)" }
               - { ref: "$cc.r2[2].w.through", value: "(3,5)" }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
-            - 'after step 1 (drag): shows'
-            - 'after step 1 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
-            - 'after step 2 (drag): shows'
-            - 'after step 2 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
-            - 'after step 3 (drag): shows'
-            - 'after step 3 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
-            - 'after step 4 (drag): shows'
-            - 'after step 4 (drag): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 5 (setBoolean): $cc.r2[1].v.tail is'
-            - 'after step 5 (setBoolean): $cc.r2[1].v.head is'
-            - 'after step 5 (setBoolean): $cc.r2[1].w.endpoint is'
-            - 'after step 5 (setBoolean): $cc.r2[1].w.through is'
-            - 'after step 5 (setBoolean): $cc.r2[2].v.head is'
-            - 'after step 5 (setBoolean): $cc.r2[2].w.through is'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\"/>"'
 ```
 
 ```yaml case
@@ -1900,18 +1750,6 @@ steps:
     - { do: drag, name: "c[1]", to: [5, 7], expect: { shows: "1 more 1 2 [graph: number, number, number] [graph: text, text, text]", references: [{ ref: "$c[1].anchor", value: "(5,7)" }] } }
     - { do: click, name: u, expect: &m { shows: "4 more 1 2, 1 2, 1 2, 1 2 [graph: number, number, number] [graph: text, text, text]", references: [{ ref: "$c[1]", value: "1" }, { ref: "$c[2]", value: "2" }, { ref: "$c[3]", value: "3" }, { ref: "$c[1].anchor", value: "(5,7)" }, { ref: "$c[2].anchor", value: "(0,0)" }, { ref: "$c[3].anchor", value: "(0,0)" }] } }
     - { do: reload, expect: *m }
-expectedFailures:
-    cells:
-        ref: "#4378"
-        reason: "a property after an index into a list is refused, so an entry's anchor can't be read"
-        fails:
-            - 'after step 1 (drag): $c[1].anchor is'
-            - 'after step 2 (click): $c[1].anchor is'
-            - 'after step 2 (click): $c[2].anchor is'
-            - 'after step 2 (click): $c[3].anchor is'
-            - 'after step 3 (reload): $c[1].anchor is'
-            - 'after step 3 (reload): $c[2].anchor is'
-            - 'after step 3 (reload): $c[3].anchor is'
 ```
 
 ```yaml case
@@ -1948,61 +1786,6 @@ steps:
     - { do: drag, name: "Q", to: [1, 8], expect: { shows: "[graph: point, point] (2,-9) (1,8) [graph: point, point] [graph: point, point] (-1,7) (5,3) [graph: point, point] [true]", renders: { "cc.c[1].A": { coords: [-1, 7] }, "cc.c[2].A": { coords: [5, 3] }, "cc2.c[1].g.A": { coords: [-1, 7] }, "cc2.c[2].g.A": { coords: [5, 3] } } } }
     - { do: drag, name: "P2", to: [2, -9], expect: { shows: "[graph: point, point] (2,-9) (1,8) [graph: point, point] [graph: point, point] (2,-9) (5,3) [graph: point, point] [true]", renders: { "cc.c[1].A": { coords: [-1, 7] }, "cc.c[2].A": { coords: [5, 3] }, "cc2.c[1].g.A": { coords: [-1, 7] }, "cc2.c[2].g.A": { coords: [5, 3] } } } }
     - { do: drag, name: "Q2", to: [1, 8], expect: { shows: "[graph: point, point] (2,-9) (1,8) [graph: point, point] [graph: point, point] (2,-9) (1,8) [graph: point, point] [true]", renders: { "cc.c[1].A": { coords: [-1, 7] }, "cc.c[2].A": { coords: [5, 3] }, "cc2.c[1].g.A": { coords: [-1, 7] }, "cc2.c[2].g.A": { coords: [5, 3] } } } }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences), so the copy isn't shown"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 1 (drag): shows'
-            - 'after step 1 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 1 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 2 (drag): shows'
-            - 'after step 2 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 2 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 3 (drag): shows'
-            - 'after step 3 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 3 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 4 (drag): shows'
-            - 'after step 4 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 4 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 5 (setBoolean): renders cc.c[1].A: it does not resolve (notFound)'
-            - 'after step 5 (setBoolean): renders cc.c[2].A: it does not resolve (notFound)'
-            - 'after step 5 (setBoolean): renders cc2.c[1].g.A: it does not resolve (notFound)'
-            - 'after step 5 (setBoolean): renders cc2.c[2].g.A: it does not resolve (notFound)'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 5 (setBoolean): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 6 (drag): shows'
-            - 'after step 6 (drag): renders cc.c[1].A: it does not resolve (notFound)'
-            - 'after step 6 (drag): renders cc.c[2].A: it does not resolve (notFound)'
-            - 'after step 6 (drag): renders cc2.c[1].g.A: it does not resolve (notFound)'
-            - 'after step 6 (drag): renders cc2.c[2].g.A: it does not resolve (notFound)'
-            - 'after step 6 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 6 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 7 (drag): shows'
-            - 'after step 7 (drag): renders cc.c[1].A: it does not resolve (notFound)'
-            - 'after step 7 (drag): renders cc.c[2].A: it does not resolve (notFound)'
-            - 'after step 7 (drag): renders cc2.c[1].g.A: it does not resolve (notFound)'
-            - 'after step 7 (drag): renders cc2.c[2].g.A: it does not resolve (notFound)'
-            - 'after step 7 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 7 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 8 (drag): shows'
-            - 'after step 8 (drag): renders cc.c[1].A: it does not resolve (notFound)'
-            - 'after step 8 (drag): renders cc.c[2].A: it does not resolve (notFound)'
-            - 'after step 8 (drag): renders cc2.c[1].g.A: it does not resolve (notFound)'
-            - 'after step 8 (drag): renders cc2.c[2].g.A: it does not resolve (notFound)'
-            - 'after step 8 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 8 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
-            - 'after step 9 (drag): shows'
-            - 'after step 9 (drag): renders cc.c[1].A: it does not resolve (notFound)'
-            - 'after step 9 (drag): renders cc.c[2].A: it does not resolve (notFound)'
-            - 'after step 9 (drag): renders cc2.c[1].g.A: it does not resolve (notFound)'
-            - 'after step 9 (drag): renders cc2.c[2].g.A: it does not resolve (notFound)'
-            - 'after step 9 (drag): unexpected error cells-banned at "<repeat name=\"c\" copyWithState=\"$r\"/>"'
-            - 'after step 9 (drag): unexpected error cells-banned at "<repeatForSequence name=\"c\" copyWithState=\"$r2\"/>"'
 ```
 
 ```yaml case
@@ -2018,17 +1801,6 @@ steps:
     - { do: setBoolean, name: show, value: true, expect: { shows: "[graph: point, point] (-1,7) (5,3) [graph: point, point] [true]", renders: { "cc.c.r[1].A": { coords: [-1, 7] }, "cc.c.r[2].A": { coords: [5, 3] } } } }
     - { do: drag, name: "gr.P", to: [2, -9], expect: { shows: "[graph: point, point] (2,-9) (5,3) [graph: point, point] [true]", renders: { "cc.c.r[1].A": { coords: [-1, 7] }, "cc.c.r[2].A": { coords: [5, 3] } } } }
     - { do: drag, name: "gr.Q", to: [1, 8], expect: { shows: "[graph: point, point] (2,-9) (1,8) [graph: point, point] [true]", renders: { "cc.c.r[1].A": { coords: [-1, 7] }, "cc.c.r[2].A": { coords: [5, 3] } } } }
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "in a copyWithState of a group, the repeat starts from its source as written, not from what the reader did"
-        fails:
-            - 'after step 3 (setBoolean): renders cc.c.r[1].A: coords is'
-            - 'after step 3 (setBoolean): renders cc.c.r[2].A: coords is'
-            - 'after step 4 (drag): renders cc.c.r[1].A: coords is'
-            - 'after step 4 (drag): renders cc.c.r[2].A: coords is'
-            - 'after step 5 (drag): renders cc.c.r[1].A: coords is'
-            - 'after step 5 (drag): renders cc.c.r[2].A: coords is'
 ```
 
 ```yaml case
@@ -2047,20 +1819,6 @@ expectedFailures:
         reason: "after the reload the copy is made again from where its source is then"
         fails:
             - 'after step 4 (reload): shows'
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences), so the copy isn't shown"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 4 (reload): shows'
-            - 'after step 4 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
 ```
 
 ```yaml case
@@ -2078,13 +1836,6 @@ expectedFailures:
         ref: "#5028"
         reason: "after the reload the copy is made again from where its source is then"
         fails:
-            - 'after step 4 (reload): shows'
-    cells:
-        ref: "#4433"
-        reason: "in a copyWithState of a group, the repeat starts from its source as written, not from what the reader did"
-        fails:
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 3 (typeMath): shows'
             - 'after step 4 (reload): shows'
 ```
 
@@ -2318,8 +2069,7 @@ expectedFailures:
         ref: "#4943, #3075"
         reason: "only the input is an error where the choice is an extend, with one box"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choice extend=\"$c\"/>"'
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -2430,12 +2180,6 @@ expect: &left
         - { level: warning, marks: '<module name="bw" copyWithState="$b1" ex="5 7 11 13 17"/>', quotes: ["`ex`"] }
 steps:
     - { do: reload, expect: *left }
-expectedFailures:
-    cells:
-        ref: "#4944"
-        reason: "the document doesn't load: a list given to a copied module as what a selection excludes is refused with an error about the number of cells"
-        fails:
-            - 'does not load: Error: prop ''args'' of <selectPrimeNumbers> expects 1 cell(s) but the reference supplies'
 ```
 
 ```yaml case
@@ -2467,25 +2211,6 @@ expect: &left
         - { level: warning, marks: '<module name="ew" copyWithState="$e1" ex="c"/>', quotes: ["`ex`"] }
 steps:
     - { do: reload, expect: *left }
-expectedFailures:
-    cells:
-        ref: "#4944"
-        reason: "an exclude read from a list of texts or maths is refused, so the choice is an error box, its picks can't be read, and the copyWithState has no warning"
-        fails:
-            - 'after the load: t shows'
-            - 'after the load: no warning at "<module name=\"cw\" copyWithState=\"$c1\" ex=\"d e f g h\"/>"'
-            - 'after the load: no warning at "<module name=\"dw\" copyWithState=\"$d1\" ex=\"3x\"/>"'
-            - 'after the load: no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" step=\"x\" length=\"5\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): t shows'
-            - 'after step 1 (reload): no warning at "<module name=\"cw\" copyWithState=\"$c1\" ex=\"d e f g h\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"dw\" copyWithState=\"$d1\" ex=\"3x\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" step=\"x\" length=\"5\" numToSelect=\"4\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
 ```
 
 ```yaml case
@@ -2595,19 +2320,6 @@ expect: &rep
         - { level: warning, marks: '<module name="fw" copyWithState="$f1" ex="c"/>', quotes: ["`ex`"] }
 steps:
     - { do: reload, expect: *rep }
-expectedFailures:
-    cells:
-        ref: "#4944"
-        reason: "an exclude read from a list of texts is refused, so the count of what is chosen is a blank, and the copyWithState has no warning"
-        fails:
-            - 'after the load: t shows'
-            - 'after the load: no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after the load: no warning at "<module name=\"fw\" copyWithState=\"$f1\" ex=\"c\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
-            - 'after step 1 (reload): t shows'
-            - 'after step 1 (reload): no warning at "<module name=\"ew\" copyWithState=\"$e1\" ex=\"c\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"fw\" copyWithState=\"$f1\" ex=\"c\"/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<selectFromSequence name=\"s\" type=\"letters\" from=\"a\" to=\"e\" numToSelect=\"5\" exclude=\"$ex\"/>"'
 ```
 
 ```yaml case
@@ -2771,15 +2483,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: v, shows: "«b»|«c»|«b»|«c»" }
-expectedFailures:
-    cells:
-        ref: "#5035"
-        reason: "a copyWithState of a <pretzel> with nothing added is refused as adding options to choose among, so v shows nothing for it"
-        fails:
-            - "after the load (variant 1): v shows"
-            - 'after the load (variant 1): unexpected error doenet-e0069 at "<pretzel name=\"q\" copyWithState=\"$p\"/>"'
-            - "after the load (variant 2): v shows"
-            - 'after the load (variant 2): unexpected error doenet-e0069 at "<pretzel name=\"q\" copyWithState=\"$p\"/>"'
 ```
 
 ```yaml case
@@ -2964,23 +2667,6 @@ expect:
         - { name: e, shows: "«≠c»" }
         - { name: c, shows: "«e»;, «f»;, «g»;" }
         - { name: c2, shows: "«e»;, «f»;, «g»;" }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, so a2, b2 and c2 show an error"
-        fails:
-            - "after the load (variant 1): a2 shows"
-            - "after the load (variant 1): b2 shows"
-            - "after the load (variant 1): c2 shows"
-            - 'after the load (variant 1): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
-            - "after the load (variant 2): a2 shows"
-            - "after the load (variant 2): b2 shows"
-            - "after the load (variant 2): c2 shows"
-            - 'after the load (variant 2): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after the load (variant 2): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
-            - 'after the load (variant 2): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -3032,55 +2718,6 @@ steps:
               - { name: bm, shows: "«≠bm»" }
               - { name: cm, shows: "«≠cm»" }
               - { name: dm, shows: "«≠dm»" }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, so a2, b2, c2 and d2 show an error, and am to dn, read from it, show nothing"
-        fails:
-            - "after the load: a2 shows"
-            - "after the load: an shows"
-            - "after the load: b2 shows"
-            - "after the load: bn shows"
-            - "after the load: c2 shows"
-            - "after the load: cn shows"
-            - "after the load: d2 shows"
-            - "after the load: dn shows"
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
-            - "after step 1 (reload): a2 shows"
-            - "after step 1 (reload): an shows"
-            - "after step 1 (reload): b2 shows"
-            - "after step 1 (reload): bn shows"
-            - "after step 1 (reload): c2 shows"
-            - "after step 1 (reload): cn shows"
-            - "after step 1 (reload): d2 shows"
-            - "after step 1 (reload): dn shows"
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
-            - "after step 2 (load): a2 shows"
-            - "after step 2 (load): an shows"
-            - "after step 2 (load): b2 shows"
-            - "after step 2 (load): bn shows"
-            - "after step 2 (load): c2 shows"
-            - "after step 2 (load): cn shows"
-            - "after step 2 (load): d2 shows"
-            - "after step 2 (load): dn shows"
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
-            - "after step 3 (load): am shows"
-            - "after step 3 (load): bm shows"
-            - "after step 3 (load): cm shows"
-            - "after step 3 (load): dm shows"
-            - 'after step 3 (load): unexpected error cells-banned at "<repeat name=\"r2\" copyWithState=\"$r\">'
-            - 'after step 3 (load): unexpected error cells-banned at "<repeat name=\"s2\" copyWithState=\"$s\">'
-            - 'after step 3 (load): unexpected error cells-banned at "<repeatForSequence name=\"t2\" copyWithState=\"$t\">'
-            - 'after step 3 (load): unexpected error cells-banned at "<repeatForSequence name=\"u2\" copyWithState=\"$u\">'
 ```
 
 ```yaml case
@@ -3130,47 +2767,6 @@ steps:
               - { name: f, shows: "«≠f»" }
               - { name: f, shows: "«f3»" }
               - { name: f2, shows: "«f3»" }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, so a2 to f2 show an error"
-        fails:
-            - "after the load: a2 shows"
-            - "after the load: b2 shows"
-            - "after the load: c2 shows"
-            - "after the load: d2 shows"
-            - "after the load: e2 shows"
-            - "after the load: f2 shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$u\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$v\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$w\"/>"'
-            - "after step 1 (reload): a2 shows"
-            - "after step 1 (reload): b2 shows"
-            - "after step 1 (reload): c2 shows"
-            - "after step 1 (reload): d2 shows"
-            - "after step 1 (reload): e2 shows"
-            - "after step 1 (reload): f2 shows"
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$u\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$v\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$w\"/>"'
-            - "after step 2 (load): a2 shows"
-            - "after step 2 (load): b2 shows"
-            - "after step 2 (load): c2 shows"
-            - "after step 2 (load): d2 shows"
-            - "after step 2 (load): e2 shows"
-            - "after step 2 (load): f2 shows"
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$r\"/>"'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$s\"/>"'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$t\"/>"'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$u\"/>"'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$v\"/>"'
-            - 'after step 2 (load): unexpected error cells-banned at "<repeat copyWithState=\"$w\"/>"'
 ```
 
 ```yaml case
@@ -3258,19 +2854,6 @@ expect:
         - { name: n, shows: "2 3" }
 steps:
     - { do: reload, expect: { showsOf: *conditional } }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a copyWithState of a sampler whose numSamples comes from what a <conditionalContent> shows is refused, though its source draws, so aw and bw show an error"
-        fails:
-            - "after the load: aw shows"
-            - "after the load: bw shows"
-            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$s\"/>"'
-            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$t\"/>"'
-            - "after step 1 (reload): aw shows"
-            - "after step 1 (reload): bw shows"
-            - 'after step 1 (reload): unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$s\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -3421,11 +3004,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$k\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -3489,11 +3067,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "simplify=\"$sim\""'
-    cells:
-        ref: "#3010, #5180"
-        reason: "simplify written as a reference is an error on a math, so those maths show an error box; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "simplify=\"$sim\""'
 ```
 
 ```yaml case
@@ -3506,20 +3079,6 @@ expect: { showsOf: [{ name: p, shows: "hello|hello|hello" }, { name: q, shows: "
 steps:
     - { do: typeText, name: g.ti, value: "one", expect: { showsOf: [{ name: p, shows: "one|one|one" }, { name: q, shows: "hello|hello|hello" }] } }
     - { do: typeText, name: c.ti, value: "two", expect: { showsOf: [{ name: p, shows: "one|one|one" }, { name: q, shows: "two|two|two" }] } }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a repeat over one text input is refused, and in a copy of a group that holds it the document stops at load"
-        fails:
-            - "after the load: p shows \"＿|＿|＿\", expected \"hello|hello|hello\""
-            - "after the load: q shows \"＿|＿|＿\", expected \"hello|hello|hello\""
-            - "after the load: unexpected error cells-unsupported at \"<repeat name=\\\"a\\\" for=\\\"$ti\\\" valueName=\\\"x\\\""
-            - "after the load: unexpected error cells-unsupported at \"<group name=\\\"c\\\" copy=\\\"$g\\\"/>\""
-            - "after step 1 (typeText): p shows \"＿|＿|＿\", expected \"one|one|one\""
-            - "after step 1 (typeText): q shows \"＿|＿|＿\", expected \"hello|hello|hello\""
-            - "after step 1 (typeText): unexpected error cells-unsupported at \"<repeat name=\\\"a\\\" for=\\\"$ti\\\" valueName=\\\"x\\\""
-            - "after step 1 (typeText): unexpected error cells-unsupported at \"<group name=\\\"c\\\" copy=\\\"$g\\\"/>\""
-            - "after step 2 (typeText): Error: \"c.ti\" does not resolve: notFound"
 ```
 
 ```yaml case
@@ -3606,11 +3165,6 @@ expectedFailures:
             - "after step 1 (typeMath): r shows"
             - "after step 2 (reload): r shows"
             - 'no info at "<point name=\"P\">($mi,2)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($mi,2)</point>"'
 ```
 
 ```yaml case
@@ -3630,11 +3184,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$k\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$k\""'
 ```
@@ -4063,14 +3612,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0004 at "initialValue=\"$x0\""'
             - "after step 1 (drag): shows"
             - 'after step 1 (drag): unexpected error doenet-e0004 at "initialValue=\"$x0\""'
-    cells:
-        ref: "#3244"
-        reason: "no `initialValue`: an unsupported attribute, and `x` is NaN"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
 ```
 
 ```yaml case
@@ -4088,13 +3629,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<number initialValue=\"$x0\">5</number>'
             - 'after the load: unexpected error doenet-e0004 at "initialValue=\"$x0\""'
-    cells:
-        ref: "#3244"
-        reason: "no `initialValue`: an unsupported-attribute error, and the number shows its content and a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<number initialValue=\"$x0\">5</number>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
 ```
 
 ## What a copy makes
@@ -4192,12 +3726,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "from=\"$from\""'
-    cells:
-        ref: "#3949, #3798"
-        reason: "an info at a copy, which holds the value it was made with, so no reader can make it missing; and none at a from a reader can make invalid"
-        fails:
-            - 'no info at "from=\"$from\""'
-            - 'unexpected info doenet-i0054 at "<number copy=\"$s[1]\"/>"'
 ```
 
 ```yaml case
@@ -4242,11 +3770,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$k\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -4264,11 +3787,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$k\""'
-    cells:
-        ref: "#5241, #3494"
-        reason: "the copy of the collected number has the default rounding; no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$k\""'
 ```
@@ -4290,11 +3808,8 @@ expectedFailures:
         reason: "a math's expand takes no change"
         fails:
             - 'after step 1 (click): q shows'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
             - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
             - 'after step 3 (click): p shows'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
 ```
 
 ```yaml case
@@ -4304,13 +3819,6 @@ doenetML: |
     <setup><sort name="s" sortByProp="x">$u $v</sort></setup><graph><vector name="c" copy="$s[1]"/></graph>
     <p name="q">$c.tail $c.head</p>
 expect: { showsOf: [{ name: q, shows: "(0,2) (1,3)" }] }
-expectedFailures:
-    cells:
-        ref: "#4917"
-        reason: "the copy is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unsupported at "<vector name=\"c\" copy=\"$s[1]\"/>"'
 ```
 
 ```yaml case
@@ -4559,12 +4067,6 @@ expectedFailures:
         fails:
             - 'no info at "simplify=\"$s1\""'
             - 'no info at "simplify=\"$s2\""'
-    cells:
-        ref: "#3010, #5180"
-        reason: "simplify written as a reference is an error on a math, so the three show an error box; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "simplify=\"$s1\""'
-            - 'no info at "simplify=\"$s2\""'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
@@ -4638,12 +4140,6 @@ expect:
         - { level: warning, marks: '<point>(1,2)</point>' }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<point>(1,2)</point>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><point>(1,2)</point></number>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -4744,11 +4240,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<point name=\"P\">(1,$mi)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">(1,$mi)</point>"'
 ```
@@ -5041,25 +4532,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
             - 'unexpected warning doenet-w0107 at "<text copy=\"$t\">$lab</text>"'
             - 'unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
-    cells:
-        ref: "#4968, #5232"
-        reason: "what the tag doesn't take replaces its value or is an error, a label in a number is dropped, and the warning about a point is at the copy"
-        fails:
-            - 'after the load: r shows'
-            - 'after step 1 (reload): r shows'
-            - 'no warning at "<point/>"'
-            - 'no warning at "<label>L</label>"'
-            - 'no warning at "$lab"'
-            - 'no warning at "<circle/>"'
-            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><point/></number>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><label>L</label></number>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<number copy=\"$n\"><label>L</label></number>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
 ```
 
 ```yaml case
@@ -5070,14 +4542,6 @@ doenetML: |
     <p name="q"><point copy="$P"><number>3</number></point>|<point copy="$P"><text>(5,6)</text></point></p>
     <p name="r"><m copy="$mm"><point>(3,4)</point></m></p>
 expect: { showsOf: [{ name: p, shows: "(5, 4)|y = 2 x|5 x" }, { name: q, shows: "3|(5, 6)" }, { name: r, shows: "( 3, 4 )" }] }
-expectedFailures:
-    cells:
-        ref: "#4969"
-        reason: "a point holding a number or a text is refused, written alone too"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-bad-math at "<point copy=\"$P\"><number>3</number></point>"'
-            - 'after the load: unexpected error cells-bad-math at "<point copy=\"$P\"><text>(5,6)</text></point>"'
 ```
 
 ```yaml case
@@ -5087,13 +4551,6 @@ doenetML: |
     <textInput name="ti" prefill="hi"/>
     <p name="p"><text copy="$t">$P</text></p><p name="q"><textInput name="ti2" copy="$ti">$P</textInput></p>
 expect: { showsOf: [{ name: p, shows: "(8, 9)" }, { name: q, shows: "[(8, 9)]" }] }
-expectedFailures:
-    cells:
-        ref: "#4979"
-        reason: "a point in a text input is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti2\" copy=\"$ti\">$P</textInput>"'
 ```
 
 ```yaml case
@@ -5301,11 +4758,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "from=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$n\""'
 ```
 
 ```yaml case
@@ -5337,12 +4789,6 @@ doenetML: |
     </module>
     <module copy="$m" b="false"/>
 expect: { shows: "door true door x false" }
-expectedFailures:
-    cells:
-        ref: "#4881"
-        reason: "`hide` follows the source's attribute, not the copy's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5356,12 +4802,6 @@ doenetML: |
     </module>
     <module copy="$m" b="false" k="2"/>
 expect: { shows: "a [graph:] a c d [graph: point]" }
-expectedFailures:
-    cells:
-        ref: "#4881"
-        reason: "`hide` follows the source's attributes, not the copy's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5378,12 +4818,6 @@ doenetML: |
     </module></setup>
     <module copy="$t" s="1"/>
 expect: { shows: "1g 2c" }
-expectedFailures:
-    cells:
-        ref: "#4881"
-        reason: "both texts are shown in both copies"
-        fails:
-            - "after the load: shows"
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
@@ -5469,11 +4903,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "equation=\"y=$a x\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "equation=\"y=$a x\""'
 ```
 
 ```yaml case
@@ -5522,11 +4951,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a math's inverse writes a part only where the new value has its shape, so 2$v asked for 50 solves nothing (the current core gives v = 25): both inputs snap back"
+        reason: "refused loudly (cells-unsupported): the copy would alias the repeat's entries, linked to them; the real fix is the copy pasting its own repeat (COPIES-1.9)"
         fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
             - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
             - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
             - 'after step 3 (reload): shows'
+            - 'after step 3 (reload): unexpected error cells-unsupported at "<list name=\"c\" copyWithState=\"$e\"/>"'
 ```
 
 ```yaml case
@@ -5617,11 +5051,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point name=\"P\">($a, 0)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($a, 0)</point>"'
 ```
 
 ```yaml case
@@ -5665,11 +5094,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<vector name=\"V\">($a, 2)</vector>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<vector name=\"V\">($a, 2)</vector>"'
 ```
@@ -5889,14 +5313,6 @@ doenetML: |
     <p name="p"><number>$w</number> <number extend="$w"/> <number copy="$w"/> <number copyWithState="$w"/></p>
 expect:
     showsOf: [{ name: p, shows: "4 4 4 4" }]
-expectedFailures:
-    cells:
-        ref: "#4876"
-        reason: "a `copy` and a `copyWithState` are refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0065 at "<number copy=\"$w\"/>'
-            - 'after the load: unexpected error doenet-e0065 at "<number copyWithState=\"$w\"/>'
 ```
 
 ### COPIES-2.3: writing either spelling of an attribute that has two replaces both of the source's
@@ -5945,12 +5361,6 @@ principle: [COPIES-2.1, REFERENCES-2.5]
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="g" extend="$f" variable="t"/><function name="h" copy="$g"/></setup><p>$f.variables|$g.variables|$h.variables</p>
 expect: { shows: "x, y|t|t" }
-expectedFailures:
-    cells:
-        ref: "#5031"
-        reason: "the source's variables are kept where the copy or the extend writes the other spelling"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5960,12 +5370,6 @@ doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="fe" extend="$f" variable="t"/><function name="fc" copy="$f" variable="t"/><function name="g" variable="t">t^2</function><function name="gc" copy="$g" variables="u v"/></setup>
     <p name="p">$f.variables|$fe.variables|$fc.variables|$g.variables|$gc.variables</p>
 expect: { showsOf: [{ name: p, shows: "x, y|t|t|t|u, v" }] }
-expectedFailures:
-    cells:
-        ref: "#5031"
-        reason: "the source's variables are kept where the copy or the extend writes the other spelling"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -5975,13 +5379,6 @@ doenetML: |
     <setup><function name="f" variables="x y">x^2y^3</function></setup>
     <p name="p"><derivative name="d" derivVariables="x y">$f</derivative>|<derivative name="de" extend="$d" derivVariable="y"/>|<derivative name="dc" copy="$d" derivVariable="y"/></p><p name="q">$d.derivVariables|$de.derivVariables|$dc.derivVariables</p>
 expect: { showsOf: [{ name: p, shows: "6xy^{2}|3x^{2}y^{2}|3x^{2}y^{2}" }, { name: q, shows: "x, y|y|y" }] }
-expectedFailures:
-    cells:
-        ref: "#5031"
-        reason: "the source's variables are kept where the copy or the extend writes the other spelling"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -5990,12 +5387,6 @@ principle: REFERENCES-2.5
 doenetML: |
     <p name="p"><derivative name="d" variables="x y">x^2y</derivative>|<derivative name="de" extend="$d" variable="x"/>|<derivative name="dc" copy="$d" variable="x"/></p><p name="q">$d.variables|$de.variables|$dc.variables</p>
 expect: { showsOf: [{ name: q, shows: "x, y|x|x" }] }
-expectedFailures:
-    cells:
-        ref: "#5031"
-        reason: "the source's variables are kept where the copy or the extend writes the other spelling"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -6197,11 +5588,6 @@ expect:
     showsOf: [{ name: p, shows: "＿⟦⟧|after" }]
     diagnostics: [{ level: error, marks: $s.value }]
 expectedFailures:
-    cells:
-        ref: "#4900"
-        reason: "the sequence of the default values is made"
-        fails:
-            - 'after the load: p shows'
     js:
         ref: "#2674"
         reason: "it is a warning, with no error box"

@@ -113,6 +113,16 @@ fn sites_change_nothing_the_document_shows_saves_or_reports() {
         &[("$n", None), ("$v", Some("$r[2]")), ("$nope", None)],
         None,
     );
+    // Nor does one reading an anchor the document never reads.
+    same_with_sites(
+        r#"<number name="n" anchor="(3,4)">5</number><list name="nl" type="number"><number anchor="(1,2)">5</number> 3</list><graph><point name="P" anchor="(1,1)">(2,2)</point></graph>"#,
+        &[
+            ("$n.anchor", None),
+            ("$nl[1].anchor", None),
+            ("$P.anchor", None),
+        ],
+        None,
+    );
 }
 
 /// What site `site` makes where it stands in `at` (a path from the root;
@@ -165,4 +175,28 @@ fn a_site_reports_what_it_causes_and_the_document_does_not() {
     assert_eq!(codes(1).len(), 1, "{:?}", codes(1));
     assert!(codes(2).is_empty());
     assert!(doc.diagnostics().iter().all(|d| d.code != "doenet-e0104"));
+}
+
+/// A site reading an anchor the document never reads has it: an entry's
+/// its source's, and a whole component's as written (LISTS, #3508).
+#[test]
+fn a_site_reads_an_anchor_the_document_never_reads() {
+    let doc = load(
+        r#"<list name="nl" type="number"><number anchor="(1,2)" draggable="false" fixed>5</number> 3</list>
+<number name="n" anchor="(3,4)">5</number>
+<list name="nlFixed" type="number" fixed>$n 3</list>"#,
+        &[
+            ("$nl[1].anchor", None),
+            ("$nlFixed[1].anchor", None),
+            ("$n.anchor", None),
+        ],
+        None,
+    );
+    let shown = |site| {
+        let c = doc.site_component(site, doc.root).unwrap();
+        doc.rendered_text(c)
+    };
+    assert_eq!(shown(0), "(1, 2)");
+    assert_eq!(shown(1), "(3, 4)");
+    assert_eq!(shown(2), "(3, 4)");
 }

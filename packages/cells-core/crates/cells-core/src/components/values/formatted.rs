@@ -49,6 +49,9 @@ mod integer {
             // Its value before rounding when it isn't a number, `＿` too,
             // as a `<number>`'s (#2987, #2866).
             valueOnNaN: Scalar,
+            // Its first value, read once when it is made and then its own
+            // (COPIES-1.7, #3244): parsed as its content would be.
+            initialValue: Written,
         }
         children: Value,
         planner: Props,

@@ -240,20 +240,22 @@ pub(super) fn round_to_digits(a: f64, digits: f64) -> f64 {
 }
 
 /// `a mod b`, as the math library's `mod`: `a - b * floor(a / b)`, the
-/// quotient taken as the integer it is within a relative 1e-12 of, and `a`
-/// when `b` is 0.
+/// remainder taking the sign of `b`, and `a` when `b` is 0. The quotient
+/// is taken as the integer it is within a relative 1e-15 of, as `<floor>`
+/// takes a value (#4720), and a remainder roundoff leaves of the other
+/// sign is 0: by 1, `3 - 10^(-12)` is `0.999999999999`, never negative
+/// (math.md, #4889).
 pub(crate) fn modulo(a: f64, b: f64) -> f64 {
     if b == 0.0 {
         return a;
     }
     let q = a / b;
-    let r = q.round();
-    let q = if q == r || (q - r).abs() <= 1e-12 * q.abs().max(r.abs()) {
-        r
+    let r = a - b * snap_to_integer(q, f64::floor);
+    if r != 0.0 && r.is_sign_negative() != b.is_sign_negative() {
+        0.0
     } else {
-        q.floor()
-    };
-    a - b * q
+        r
+    }
 }
 
 /// `a` to the power `b`, as the current core evaluates math text
@@ -497,6 +499,14 @@ scalar_ops! {
         missing: reads,
         eval: if a.is_nan() { b } else { a },
         exact |d| (!d.is_nan()).then_some((A, d)),
+        range: a.hull(b),
+    }
+    /// `a` unless it is negative, then `b`: a circle's radius, read as not
+    /// written while it is negative (circle.definition, #5486); a blank or
+    /// a NaN stays. A negative ask has no inverse: it is refused.
+    NonNegTo(a, b) {
+        eval: if a < 0.0 { b } else { a },
+        exact |d| (d.is_nan() || d >= 0.0).then_some((A, d)),
         range: a.hull(b),
     }
     /// `a` while it is a finite number, else `b`: a weight (#4813). An ask
@@ -915,7 +925,7 @@ impl Op {
                 Some(i) => cells[operands[i].index()],
                 None if v.picks() => *x,
                 // A coordinate no constraint holds, as it is.
-                None if x.is_nan() && k < 2 && v.constrains() => cells[operands[k].index()],
+                None if x.is_nan() && k < 2 && v.keeps_unheld() => cells[operands[k].index()],
                 None => unsymbolic(*x),
             };
         }

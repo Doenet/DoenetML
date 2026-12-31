@@ -731,6 +731,8 @@ export type MessageKey =
     | "component-size-em-is-percentage"
     | "component-size-past-all-the-space"
     | "component-size-percentage-does-nothing"
+    | "component-size-past-all-the-space-unusable"
+    | "component-size-percentage-height-unusable"
     | "attribute-value-invalid-using-default"
     | "attribute-value-invalid-ignoring"
     | "doenetml-version-not-found"
@@ -866,6 +868,9 @@ export type MessageKey =
     | "award-list-compared-with-one-value"
     | "award-content-several-inputs"
     | "for-answer-not-an-answer"
+    | "references-are-responses-names-nothing"
+    | "graph-aspect-ratio-not-positive"
+    | "credit-out-of-range"
     | "credit-not-a-number"
     | "aggregate-scores-false-with-check-work"
     | "award-content-for-answer-input"
@@ -883,6 +888,8 @@ export type MessageKey =
     | "reference-property-not-on-component"
     | "reference-index-into-branches"
     | "weight-ignored-without-aggregate-scores"
+    | "weight-below-zero"
+    | "weight-below-zero-counts-zero"
     | "parsons-no-solution-blocks"
     | "parsons-distractor-in-any-order"
     | "parsons-indent-out-of-range"
@@ -900,6 +907,7 @@ export type MessageKey =
     | "circle-through-points-in-a-line"
     | "line-through-one-point-twice"
     | "parabola-through-points-above-one-another"
+    | "parabola-through-points-may-stand-above-one-another"
     | "cobweb-polyline-point-invalid"
     | "label-labels-nothing"
     | "ref-no-text"
@@ -937,7 +945,17 @@ export type MessageKey =
     | "random-numbers-range-empty"
     | "choice-parameter-may-change"
     | "graph-bounds-cross"
+    | "position-from-input"
+    | "shape-reader-can-unmake"
+    | "radius-follows-drag"
+    | "coords-overridden-now"
+    | "chart-value-from-input"
+    | "graph-bounds-may-cross"
+    | "anchor-may-be-no-point"
+    | "constraint-may-have-no-object"
+    | "parameter-empty-while-unusable"
     | "attribute-default-while-unusable"
+    | "pattern-parameter-may-be-lacking"
     | "choice-input-preselect-names-none"
     | "math-operand-missing"
     | "number-holds-blank"
@@ -954,13 +972,25 @@ export type MessageKey =
     | "search-sorted-target-not-a-number"
     | "change-can-never-land"
     | "change-reaches-source-twice"
+    | "matrix-default-entry-from-input"
+    | "best-fit-line-data-point-left-out"
+    | "matrix-input-size-from-input"
     | "coordinate-third-dropped"
     | "coordinate-third-zero"
     | "legend-label-not-drawn"
+    | "legend-label-may-not-be-drawn"
     | "cascade-message-not-shown"
     | "not-supported-yet"
     | "not-allowed-here"
     | "larger-than-can-be-built"
+    | "attribute-needed-missing"
+    | "region-between-curves-needs-two-functions"
+    | "operator-items-may-be-none"
+    | "region-boundary-values-written-empty"
+    | "parabola-given-too-many-points"
+    | "region-between-curves-function-ignored"
+    | "function-points-share-x"
+    | "function-points-may-share-x"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1773,6 +1803,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "component-size-em-is-percentage",
     "component-size-past-all-the-space",
     "component-size-percentage-does-nothing",
+    "component-size-past-all-the-space-unusable",
+    "component-size-percentage-height-unusable",
     "attribute-value-invalid-using-default",
     "attribute-value-invalid-ignoring",
     "doenetml-version-not-found",
@@ -1908,6 +1940,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "award-list-compared-with-one-value",
     "award-content-several-inputs",
     "for-answer-not-an-answer",
+    "references-are-responses-names-nothing",
+    "graph-aspect-ratio-not-positive",
+    "credit-out-of-range",
     "credit-not-a-number",
     "aggregate-scores-false-with-check-work",
     "award-content-for-answer-input",
@@ -1925,6 +1960,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "reference-property-not-on-component",
     "reference-index-into-branches",
     "weight-ignored-without-aggregate-scores",
+    "weight-below-zero",
+    "weight-below-zero-counts-zero",
     "parsons-no-solution-blocks",
     "parsons-distractor-in-any-order",
     "parsons-indent-out-of-range",
@@ -1942,6 +1979,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "circle-through-points-in-a-line",
     "line-through-one-point-twice",
     "parabola-through-points-above-one-another",
+    "parabola-through-points-may-stand-above-one-another",
     "cobweb-polyline-point-invalid",
     "label-labels-nothing",
     "ref-no-text",
@@ -1979,7 +2017,17 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "random-numbers-range-empty",
     "choice-parameter-may-change",
     "graph-bounds-cross",
+    "position-from-input",
+    "shape-reader-can-unmake",
+    "radius-follows-drag",
+    "coords-overridden-now",
+    "chart-value-from-input",
+    "graph-bounds-may-cross",
+    "anchor-may-be-no-point",
+    "constraint-may-have-no-object",
+    "parameter-empty-while-unusable",
     "attribute-default-while-unusable",
+    "pattern-parameter-may-be-lacking",
     "choice-input-preselect-names-none",
     "math-operand-missing",
     "number-holds-blank",
@@ -1996,13 +2044,25 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "search-sorted-target-not-a-number",
     "change-can-never-land",
     "change-reaches-source-twice",
+    "matrix-default-entry-from-input",
+    "best-fit-line-data-point-left-out",
+    "matrix-input-size-from-input",
     "coordinate-third-dropped",
     "coordinate-third-zero",
     "legend-label-not-drawn",
+    "legend-label-may-not-be-drawn",
     "cascade-message-not-shown",
     "not-supported-yet",
     "not-allowed-here",
     "larger-than-can-be-built",
+    "attribute-needed-missing",
+    "region-between-curves-needs-two-functions",
+    "operator-items-may-be-none",
+    "region-boundary-values-written-empty",
+    "parabola-given-too-many-points",
+    "region-between-curves-function-ignored",
+    "function-points-share-x",
+    "function-points-may-share-x",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

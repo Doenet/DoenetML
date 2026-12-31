@@ -64,6 +64,27 @@ fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
         return false;
     }
     let ty = doc.component_type(owner);
+    // A prop of its own that is no part of a point (`$q.a` of a
+    // parabola) is no coordinate, though its cell may be one a point of
+    // the owner shares (a constant, as NaN where the parabola has none).
+    if let Some(name) = doc.components.prop_of.get(&c)
+        && owner_of(c).is_some()
+        // A prop the type declares: not a coordinate of an entry of its
+        // list (`x1`, a polygon's first vertex's).
+        && ty.prop_index(name).is_some()
+        // Nor one named for a coordinate of an entry by rule (`y2` of a
+        // line, its second point's).
+        && !ty
+            .table_points()
+            .is_some_and(|pts| pts.iter().flatten().any(|&n| n == &**name))
+        && matches!(ty.prop_type(name), Some(PropType::Is(T::Number | T::Math)))
+        && !ty.combined_names().any(|n| {
+            ty.combined_prop(n)
+                .is_some_and(|parts| parts.contains(&&**name))
+        })
+    {
+        return false;
+    }
     let Some(cell) = prop_cell(doc, c, "value") else {
         return false;
     };

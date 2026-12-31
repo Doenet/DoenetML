@@ -15,7 +15,7 @@ component! {
     /// 0043). A request on a number writes the asked value rounded to the
     /// children (the current core writes it unrounded).
     tags: ["round"],
-    flags: [copyable, shows_rounded_digits],
+    flags: [copyable, shows_rounded_digits, keeps_entries],
     value: Math(expr),
     props {
         operand: by_planner,
@@ -89,6 +89,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             *value = None;
         }
     }
+    // Read from what a reader enters: an info at load (#5180).
+    ctx.info_if_reader_decides(
+        "numDecimals",
+        crate::diagnostics::Meanwhile::Default("0"),
+        "`numDecimals` is read from what a reader enters: while that is no number, it rounds to 0 decimal places",
+    );
     // Over math, the places or digits as written, to a whole number.
     let whole = |s: &Source| s.literal().map(|v| crate::program::js_round(v) as i32);
     let (op, by, post) = match &attrs.numDigits {

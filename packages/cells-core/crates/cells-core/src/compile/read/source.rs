@@ -457,6 +457,56 @@ impl SourceReader<'_> {
         }
     }
 
+    /// The type list of components `e` of template `t` writes for its
+    /// items (`type="polygon"`), where it writes one this core knows.
+    pub(in crate::compile) fn written_items_type(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
+        let node = self.outlined(t).elems[e.index()].node;
+        if node == NodeId::NONE || self.dast.kind(node) != NodeKind::Element {
+            return None;
+        }
+        let a = self.dast.attr_peek(node, "type")?;
+        ComponentType::from_tag(self.attr_text(a)?.trim())
+    }
+
+    /// The type list of components `e` of template `t` holds its items as
+    /// (LISTS-2.8, TYPES-2.1, #4719): the `type` it writes, else the
+    /// nearest type every item is. An item has only that type's props. None
+    /// where it can't tell.
+    pub(in crate::compile) fn items_type(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
+        if let Some(ty) = self.written_items_type(t, e) {
+            return Some(ty);
+        }
+        let mut types = Vec::new();
+        for c in self.list_items(t, e) {
+            let ty = match c {
+                Child::Elem(x) => self.outlined(t).elems[x.index()].component_type,
+                Child::Macro(id) => {
+                    let node = self.outlined(t).ref_children[id.index()].node;
+                    let p = self.plan_ref_naming(ar, t, e, node).ok()?;
+                    let (rt, x) = self.static_target(ar, t, p)?;
+                    let ty = self.outlined(rt).elems[x.index()].component_type;
+                    if ty.plays(Role::ItemList) {
+                        self.items_type(ar, rt, x)?
+                    } else {
+                        ty
+                    }
+                }
+                Child::Text(_) => return None,
+            };
+            types.push(ty);
+        }
+        crate::components::types::join(&types)
+    }
+
     /// The text and `$ref` nodes of an element, blanks left out.
     pub(in crate::compile) fn content_nodes(&self, el: NodeId) -> Vec<NodeId> {
         let d = self.dast;

@@ -1,5 +1,6 @@
 a linear pattern of blanks, by each setting: cells 41 · essential 7 · constant 16 · instrs 12 · components 10
 named parameters: cells 34 · essential 7 · constant 21 · instrs 5 · components 4
+parameters written empty: no placeholders, its blanks matched as written (#5246): cells 16 · essential 0 · constant 16 · instrs 0 · components 4
 no pattern, a math with a blank: cells 20 · essential 0 · constant 20 · instrs 0 · components 5
 the most excluded matches, and one more: cells 76 · essential 0 · constant 76 · instrs 0 · components 3
 its excludeMatches reads back, and the compare attributes change nothing: cells 31 · essential 0 · constant 31 · instrs 0 · components 4

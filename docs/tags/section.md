@@ -179,11 +179,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -406,8 +401,6 @@ expectedFailures:
         ref: "#4091, #4092"
         reason: "an item has no number, and asList is a warning"
         fails:
-            - 'after the load: renders x: heading is "", expected "1."'
-            - 'after the load: renders y: heading is "", expected "2."'
             - 'after the load: unexpected warning doenet-w0108 at "asList=\"false\""'
 ```
 
@@ -525,7 +518,6 @@ expectedFailures:
         fails:
             - 's shows'
             - 'renders w'
-            - 'renders z: heading'
             - 'step 1'
 ```
 
@@ -561,7 +553,6 @@ expectedFailures:
             - 's shows'
             - 'p shows'
             - 'renders w'
-            - 'renders z: heading'
             - 'step 1'
 ```
 
@@ -708,7 +699,6 @@ expectedFailures:
         reason: "only the problem written in the list is shown"
         fails:
             - 's shows'
-            - 'renders p: heading'
 ```
 
 ```yaml case
@@ -726,8 +716,6 @@ expectedFailures:
         reason: "a deprecation warning meant for displayWithCommas; and its sections are drawn as divisions headed Section 1. A, not as numbered items (#4091)"
         fails:
             - "after the load: unexpected warning doenet-w0108"
-            - "after the load: renders a: heading"
-            - "after the load: renders b: heading"
 ```
 
 ```yaml case
@@ -735,14 +723,6 @@ name: problems in a cascade in a list are its items, counted with those after it
 principle: PROPERTIES-2.2
 doenetML: <problems><cascade><problem name="a"/><problem name="b"/></cascade><problem name="c"/></problems><section><cascade><problem name="d"/></cascade></section>
 expect: { renders: { a: { heading: "1." }, b: { heading: "2." }, c: { heading: "3." }, d: { heading: Problem 1 } } }
-expectedFailures:
-    cells:
-        ref: "#4091"
-        reason: "an item has no number"
-        fails:
-            - "after the load: renders a: heading"
-            - "after the load: renders b: heading"
-            - "after the load: renders c: heading"
 ```
 
 ## Box and collapsing
@@ -1092,12 +1072,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<section><p>x</p></section>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p><section><p>x</p></section></p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<section><p>x</p></section>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p><section><p>x</p></section></p>"'
 ```
 
 ```yaml case
@@ -1109,12 +1083,6 @@ expect:
         - { level: warning, marks: <shortDescription>sd</shortDescription> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<shortDescription>sd</shortDescription>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<section><shortDescription>sd</shortDescription><p>x</p></section>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:

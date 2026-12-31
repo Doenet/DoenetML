@@ -36,6 +36,9 @@ component! {
     // is its one child, its formula (ADR 0118).
     extend_value: Children,
     default_prop: expr,
+    // Its variables, one entry each, as the current core's `variables`
+    // (#5184).
+    sequence: [variables],
     props {
         // Rendered: a renderer writes it in math notation (`<me>$f</me>`).
         expr: children { expr_of: expr, rendered },
@@ -62,6 +65,12 @@ component! {
         // `samples` is the first of `SAMPLES` consecutive cells, outputs
         // with it when `curve` is 1 (`sampled`).
         samples: by_planner { rendered, sampled: curve },
+        // 1 for one of one variable returning a pair, drawn as the
+        // parametric curve of its two entries (#5257): their x-coordinates
+        // from `samplesX` on, and their y-coordinates from `samples` on.
+        // The view's alone, as the current core has none.
+        parametric: by_planner { rendered, private },
+        samplesX: by_planner { rendered, private, sampled: parametric },
         // Its extrema (ADR 0061), as the current core searches them: the
         // grid's width is 200 `xscale` where the domain is unbounded.
         // Read by its search, no property (a reference to it is unknown, as
@@ -79,6 +88,16 @@ component! {
         globalInfimum: by_planner { expr_when: globalInfimum },
         globalMaximum: by_planner { expr_when: globalMaximum },
         globalSupremum: by_planner { expr_when: globalSupremum },
+        // Each global extremum's location and value, a number, a blank
+        // where there is none (function.global-extrema, #5269).
+        globalMinimumLocation: by_planner { infinite },
+        globalMinimumValue: by_planner { infinite },
+        globalInfimumLocation: by_planner { infinite },
+        globalInfimumValue: by_planner { infinite },
+        globalMaximumLocation: by_planner { infinite },
+        globalMaximumValue: by_planner { infinite },
+        globalSupremumLocation: by_planner { infinite },
+        globalSupremumValue: by_planner { infinite },
         // An interpolated function's (ADR 0061): the height an extremum
         // stands out by, and its pieces as one value, for a reader.
         yscale: by_planner { private },
@@ -146,6 +165,8 @@ component! {
     // takes its style, as a `<piecewiseFunction>`'s.
     presentation { lineStyle, lineWidth, applyStyleToLabel }
     constrain_target { function: expr }
+    // One returning a pair is drawn as a parametric curve, and ridden so.
+    refine_target: function_target,
     attributes {
         variables: Entries,
         variable: Entries,
@@ -213,8 +234,11 @@ impl Variable {
 /// The variables `vars` as one math cell: the one's port `one`, or a
 /// tuple of them.
 fn variables_expr(ctx: &mut PlanCtx<'_, '_>, vars: &[Variable], one: Port) -> Wire {
-    if vars.len() <= 1 {
-        return Wire::own(one);
+    match vars {
+        [] => return Wire::own(one),
+        // The one written (`derivVariable="y"`), not the first variable.
+        [v] => return v.wire.clone(),
+        _ => {}
     }
     let ids: Vec<ExprId> = vars.iter().map(|v| v.id).collect();
     let id = ctx.operator_expr(&ids, |texts| format!("({})", texts.join(", ")));
@@ -341,6 +365,8 @@ fn variables_reading(
     input: &mut Option<String>,
 ) -> Result<Vec<Option<Variable>>> {
     let mut out = Vec::new();
+    // The entries that are no variable, named in one error (#5253).
+    let mut bad: Vec<String> = Vec::new();
     for entry in ctx.list_entries(pieces, f64::INFINITY)? {
         match entry {
             // A comma separates variables as a space does (`x, y`, `x,y`),
@@ -351,10 +377,7 @@ fn variables_reading(
                     if is_variable_name(&text) {
                         out.push(Some(Variable::symbol(ctx, &text)));
                     } else {
-                        ctx.error_not_boxing(&Error::BadVariable {
-                            attr: name.to_string(),
-                            text,
-                        });
+                        bad.push(text);
                         out.push(None);
                     }
                 }
@@ -378,6 +401,12 @@ fn variables_reading(
                 }));
             }
         }
+    }
+    if !bad.is_empty() {
+        ctx.error_not_boxing(&Error::BadVariable {
+            attr: name.to_string(),
+            text: bad.join("`, `"),
+        });
     }
     Ok(out)
 }
@@ -530,6 +559,17 @@ pub(crate) fn plan_domains(
     let Some(nodes) = nodes else {
         return Ok((whole(), false));
     };
+    // One a reader changes (`[0, $b]`, `$i` of an interval from an input)
+    // is an info at load, there for good: while it is no interval, the
+    // function is defined on the whole line (DIAGNOSTICS-2.9, #5180).
+    let line = "(-infinity, infinity)";
+    ctx.info_if_reader_decides(
+        "domain",
+        crate::diagnostics::Meanwhile::Default(line),
+        &format!(
+            "`domain` is read from what a reader enters: while that is no interval, the function is defined on {line}"
+        ),
+    );
     if let Some(domains) = referenced_domains(ctx, wiring, nodes, n)? {
         return Ok((domains, true));
     }
@@ -896,6 +936,14 @@ pub(crate) struct Extrema {
     pub(crate) global_infimum: Wire,
     pub(crate) global_maximum: Wire,
     pub(crate) global_supremum: Wire,
+    pub(crate) global_minimum_location: Wire,
+    pub(crate) global_minimum_value: Wire,
+    pub(crate) global_infimum_location: Wire,
+    pub(crate) global_infimum_value: Wire,
+    pub(crate) global_maximum_location: Wire,
+    pub(crate) global_maximum_value: Wire,
+    pub(crate) global_supremum_location: Wire,
+    pub(crate) global_supremum_value: Wire,
 }
 
 /// The [`Extrema`] of the function `f`, whose pieces are `of`.
@@ -918,13 +966,53 @@ pub(crate) fn plan_extrema(
         let k = wiring.hidden_wire(Wire::constant(k));
         Wire::computed(OpSpec::Sym(SymKind::Entry), vec![of, k])
     };
+    // A global one's location or value, a number: entry `k` of the
+    // point, a blank where there is none.
+    let (gmin, ginf) = (entry(min, 2.0), entry(min, 3.0));
+    let (gmax, gsup) = (entry(max, 2.0), entry(max, 3.0));
+    let minima = entry(min, 1.0);
+    let maxima = entry(max, 1.0);
+    let mut part = |of: &Wire, k: f64| {
+        let of = wiring.hidden_wire(of.clone());
+        let k = wiring.hidden_wire(Wire::constant(k));
+        let at = wiring.hidden_wire(Wire::computed(OpSpec::Sym(SymKind::Entry), vec![of, k]));
+        Wire::computed(OpSpec::Sym(SymKind::EntryNumber), vec![at])
+    };
+    let parts = [
+        part(&gmin, 1.0),
+        part(&gmin, 2.0),
+        part(&ginf, 1.0),
+        part(&ginf, 2.0),
+        part(&gmax, 1.0),
+        part(&gmax, 2.0),
+        part(&gsup, 1.0),
+        part(&gsup, 2.0),
+    ];
+    let [
+        global_minimum_location,
+        global_minimum_value,
+        global_infimum_location,
+        global_infimum_value,
+        global_maximum_location,
+        global_maximum_value,
+        global_supremum_location,
+        global_supremum_value,
+    ] = parts;
     Extrema {
-        minima: entry(min, 1.0),
-        global_minimum: entry(min, 2.0),
-        global_infimum: entry(min, 3.0),
-        maxima: entry(max, 1.0),
-        global_maximum: entry(max, 2.0),
-        global_supremum: entry(max, 3.0),
+        global_minimum_location,
+        global_minimum_value,
+        global_infimum_location,
+        global_infimum_value,
+        global_maximum_location,
+        global_maximum_value,
+        global_supremum_location,
+        global_supremum_value,
+        minima,
+        global_minimum: gmin,
+        global_infimum: ginf,
+        maxima,
+        global_maximum: gmax,
+        global_supremum: gsup,
     }
 }
 
@@ -976,6 +1064,11 @@ fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, mt: &MathText) -> Resul
 /// they would capture (ADR 0088).
 fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    // A point it goes through read from what a reader enters
+    // (DIAGNOSTICS-2.9, #5180).
+    crate::components::geometry::info_if_position_from_input(ctx, Some("through"));
+    // Points at one x make no function (function.same-x, #5193).
+    diagnose_one_x(ctx, None, &attrs)?;
     // A derivative's attributes are no `<function>`'s: made without them,
     // as ones nothing reads (`types::ONE_TAGS_ATTRS`, which keeps them
     // out of its export).
@@ -1090,7 +1183,6 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     let attrs = Attrs::of(ctx.record());
     let nodes = attrs.children.clone().unwrap_or_default();
     let at = Props::PORTS;
-    let mut wiring = ElemWiring::of(component_type);
     let mt = ctx.math_text(&nodes)?;
     let is_function = differentiated == Differentiated::No;
     let xscale =
@@ -1100,6 +1192,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     // Given by points it passes through, maxima, minima or extrema: a
     // spline (ADR 0061).
     if is_function && is_interpolated(&attrs) {
+        let wiring = ElemWiring::with_list(component_type, 1);
         return plan_interpolated(ctx, wiring, attrs, xscale, yscale);
     }
     let domain_ports = [
@@ -1146,13 +1239,6 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         at.expr
     };
-    let f = one_piece(&mut wiring, eval_port, at.variable, domain_ports);
-    let search = if numerically {
-        Pieces::Piecewise
-    } else {
-        Pieces::One
-    };
-    let extrema = plan_extrema(&mut wiring, at.xscale, f, search);
     // A derivative's variables of differentiation as written, and the
     // function it is of, if any (else of its formula).
     let deriv = if is_function {
@@ -1178,6 +1264,17 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         1
     };
+    // Its `variables`, one entry each (#5184): as many as it takes where
+    // it is no curve, below, else its one variable.
+    let several = (is_function || of_formula) && (n > 1 || m > 1);
+    let mut wiring = ElemWiring::with_list(component_type, if several { n } else { 1 });
+    let f = one_piece(&mut wiring, eval_port, at.variable, domain_ports);
+    let search = if numerically {
+        Pieces::Piecewise
+    } else {
+        Pieces::One
+    };
+    let extrema = plan_extrema(&mut wiring, at.xscale, f, search);
     // What a derivative differentiates by, as its `derivVariables` reads.
     let mut deriv_expr = if is_function {
         Wire::absent()
@@ -1214,7 +1311,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         None
     };
-    if (is_function || formula_derivative.is_some()) && (n > 1 || m > 1) {
+    if several {
         // Not a curve: a function of several variables, or one returning
         // a tuple, is its formula in its variables, evaluated symbolically
         // or numerically by the one instruction its evaluations read
@@ -1238,6 +1335,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         all.extend(ports);
         let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, n, m);
         ev.symbolic_expr = Wire::own(at.expr);
+        let applies = applying.is_some();
         let (expr, mut vars) = match (formula_derivative, applying) {
             (Some((expr, vars)), _) => (expr, vars),
             (None, Some(applying)) => {
@@ -1250,7 +1348,46 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
                 (Source::sym_expr(id, Post::None).into(), vars)
             }
         };
+        // One variable and a pair, written as one (`(t^2, t)`): drawn as
+        // the parametric curve of its entries, over -10 to 10 on its
+        // domain, as the current core's (#5257).
+        let pair = match is_function && n == 1 && m == 2 && !applies {
+            true if !is_interpolated(&attrs) => {
+                let (toks, _) = ctx.math_tokens(&nodes)?;
+                match tuple_entries(&toks).filter(|e| e.len() == 2) {
+                    Some(entries) => {
+                        let mut samples = Vec::with_capacity(2);
+                        for entry in entries {
+                            let expr = ctx.sym_tokens(&entry)?;
+                            let expr = wiring.hidden(expr);
+                            let mut inputs = vec![
+                                wiring.hidden(Source::constant(-10.0)),
+                                wiring.hidden(Source::constant(10.0)),
+                            ];
+                            for w in whole_line() {
+                                inputs.push(wiring.hidden_wire(w));
+                            }
+                            inputs.extend([
+                                expr,
+                                at.variable,
+                                at.domainMin,
+                                at.domainMax,
+                                at.domainMinClosed,
+                                at.domainMaxClosed,
+                            ]);
+                            samples
+                                .push(Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs));
+                        }
+                        let ys = samples.pop();
+                        samples.pop().zip(ys)
+                    }
+                    None => None,
+                }
+            }
+            _ => None,
+        };
         let variables = variables_expr(ctx, &vars, at.variable);
+        wiring.set_sequence("variables", vars.iter().map(|v| v.wire.clone()).collect());
         wiring.set_planned(Planned {
             expr,
             variable: vars.remove(0).wire,
@@ -1261,7 +1398,11 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             xmin: Wire::constant(-10.0),
             xmax: Wire::constant(10.0),
             curve: Wire::constant(0.0),
-            samples: Wire::absent(),
+            parametric: Wire::constant(if pair.is_some() { 1.0 } else { 0.0 }),
+            samplesX: pair
+                .as_ref()
+                .map_or_else(Wire::absent, |(xs, _)| xs.clone()),
+            samples: pair.map_or_else(Wire::absent, |(_, ys)| ys),
             xscale,
             minima: extrema.minima,
             maxima: extrema.maxima,
@@ -1269,6 +1410,14 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             globalInfimum: extrema.global_infimum,
             globalMaximum: extrema.global_maximum,
             globalSupremum: extrema.global_supremum,
+            globalMinimumLocation: extrema.global_minimum_location,
+            globalMinimumValue: extrema.global_minimum_value,
+            globalInfimumLocation: extrema.global_infimum_location,
+            globalInfimumValue: extrema.global_infimum_value,
+            globalMaximumLocation: extrema.global_maximum_location,
+            globalMaximumValue: extrema.global_maximum_value,
+            globalSupremumLocation: extrema.global_supremum_location,
+            globalSupremumValue: extrema.global_supremum_value,
             yscale,
             pieces: Wire::absent(),
             splineKnots: Wire::absent(),
@@ -1291,7 +1440,10 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         let wrote_variable = written.iter().any(Option::is_some);
         // Its children one function (`<function>$f</function>`): in that
         // function's variable and on its domain, unless it writes its own.
-        let of = referenced_function(ctx, &nodes)?.map(|(_, parts)| parts);
+        let (of_expr, of) = match referenced_function(ctx, &nodes)? {
+            Some((expr, parts)) => (Some(expr), Some(parts)),
+            None => (None, None),
+        };
         let var = n_variables(ctx, written, 1).remove(0);
         let (domain, has_domain) = plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
         let parts = match of {
@@ -1315,8 +1467,13 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         let expr = if nodes.is_empty() {
             Wire::given_math(GivenId::Children(0), Some(crate::sym::Tree::Num(0.0)))
         } else if numerically {
-            // Of a function evaluated numerically: no formula either.
-            Wire::missing()
+            // Of a function evaluated numerically: its formula, in its own
+            // variable, which for a piecewise function is its cases and for
+            // an interpolated one none (#5209).
+            match of_expr {
+                Some(expr) if !wrote_variable => Wire::from(expr),
+                _ => Wire::missing(),
+            }
         } else if applying.is_some() {
             unapplied()
         } else {
@@ -1417,6 +1574,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         };
     }
     let [knots, coefficients] = spline;
+    wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
     wiring.set_planned(Planned {
         expr,
         variable: parts.variable,
@@ -1427,6 +1585,8 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         xmin,
         xmax,
         curve: Wire::constant(1.0),
+        parametric: Wire::constant(0.0),
+        samplesX: Wire::absent(),
         samples,
         xscale,
         minima: extrema.minima,
@@ -1435,6 +1595,14 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         globalInfimum: extrema.global_infimum,
         globalMaximum: extrema.global_maximum,
         globalSupremum: extrema.global_supremum,
+        globalMinimumLocation: extrema.global_minimum_location,
+        globalMinimumValue: extrema.global_minimum_value,
+        globalInfimumLocation: extrema.global_infimum_location,
+        globalInfimumValue: extrema.global_infimum_value,
+        globalMaximumLocation: extrema.global_maximum_location,
+        globalMaximumValue: extrema.global_maximum_value,
+        globalSupremumLocation: extrema.global_supremum_location,
+        globalSupremumValue: extrema.global_supremum_value,
         yscale,
         pieces: Wire::absent(),
         splineKnots: knots,
@@ -1457,6 +1625,147 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         domainsExpr: Wire::absent(),
     });
     Ok(wiring)
+}
+
+/// How the `x` of a point a function is given is set.
+#[derive(Clone, Copy)]
+enum GivenX {
+    /// Written, for good.
+    Fixed(f64),
+    /// A coordinate read from reference `p`.
+    Coord(RefId),
+    /// A point named whole, as a reader can set its `x`.
+    Point(crate::components::XSet),
+    /// Not known at compile.
+    Unknown,
+}
+
+/// The `x` of each point attribute nodes `nodes` give, as written.
+fn given_xs(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Result<Vec<GivenX>> {
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < toks.len() {
+        match &toks[i] {
+            Token::Cell(p) => {
+                let p = *p;
+                out.push(GivenX::Point(ctx.reader_sets_x(p, true, |_| true)));
+                i += 1;
+            }
+            Token::LParen => {
+                // Its first coordinate, up to the comma at its own depth.
+                let mut depth = 0;
+                let mut first = Vec::new();
+                let mut in_first = true;
+                while i < toks.len() {
+                    match &toks[i] {
+                        Token::LParen => depth += 1,
+                        Token::RParen => depth -= 1,
+                        Token::Comma if depth == 1 => in_first = false,
+                        t if in_first && depth == 1 => first.push(t.clone()),
+                        _ => {}
+                    }
+                    i += 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                out.push(match first[..] {
+                    [Token::Num(v)] => GivenX::Fixed(v),
+                    [Token::Op('-'), Token::Num(v)] => GivenX::Fixed(-v),
+                    [Token::Cell(p)] => GivenX::Coord(p),
+                    _ => GivenX::Unknown,
+                });
+            }
+            _ => i += 1,
+        }
+    }
+    Ok(out)
+}
+
+/// Points a function is given at one `x` make no function: it is a blank
+/// everywhere (function.interpolated). Written so, for good, a warning, at
+/// the attribute that holds both, else at the function; where a reader
+/// can bring them to one `x`, by typing, a slider, a button or a grid, or
+/// they are at one `x` at load and a drag can part them, an info at load
+/// (function.same-x, DIAGNOSTICS-2.9, #5193). Points only free drags could
+/// bring together have none.
+pub(crate) fn diagnose_one_x(
+    ctx: &mut PlanCtx<'_, '_>,
+    member: Option<crate::dast::NodeId>,
+    attrs: &Attrs,
+) -> Result<()> {
+    use crate::components::XSet;
+    let mut points: Vec<(&'static str, GivenX)> = Vec::new();
+    for (nodes, kind) in given_kinds(attrs) {
+        let Some(nodes) = nodes else { continue };
+        let name = match kind {
+            Kind::Maximum => "maxima",
+            Kind::Minimum => "minima",
+            Kind::Extremum => "extrema",
+            Kind::Point => "through",
+        };
+        for x in given_xs(ctx, nodes)? {
+            points.push((name, x));
+        }
+    }
+    // Where each pair is decided: a warning, an info, or none.
+    let mut warned: Option<Option<&str>> = None;
+    let mut told: Option<Option<&str>> = None;
+    let place = |a: &'static str, b: &'static str| (a == b).then_some(a);
+    for i in 0..points.len() {
+        for j in i + 1..points.len() {
+            let ((a, x), (b, y)) = (points[i], points[j]);
+            let at = place(a, b);
+            let load = |x: GivenX| match x {
+                GivenX::Fixed(v) | GivenX::Point(XSet::Drag(v)) => Some(v),
+                _ => None,
+            };
+            let exact = |ctx: &mut PlanCtx<'_, '_>, x: GivenX, other: Option<f64>| match x {
+                GivenX::Point(XSet::Exact) => true,
+                GivenX::Coord(p) => {
+                    let set = ctx.reader_sets_x(p, false, |v| Some(v) != other);
+                    set == XSet::Exact
+                }
+                _ => false,
+            };
+            match (x, y) {
+                (GivenX::Fixed(u), GivenX::Fixed(v)) if u == v => {
+                    warned.get_or_insert(at);
+                }
+                _ if load(x).is_some() && load(x) == load(y) => {
+                    told.get_or_insert(at);
+                }
+                _ if exact(ctx, x, load(y)) || exact(ctx, y, load(x)) => {
+                    told.get_or_insert(at);
+                }
+                _ => {}
+            }
+        }
+    }
+    if let Some(at) = warned {
+        const CODE: &str = "cells-function-points-one-x";
+        let message = "Two points this `<function>` is given have the same x, so no function passes through them: it is a blank.";
+        match (member, at) {
+            (Some(node), _) => {
+                ctx.warn_at_attribute_of(node, at, CODE, message, &[]);
+            }
+            (None, Some(name)) => {
+                ctx.warn_at_attribute(name, CODE, message, &[]);
+            }
+            (None, None) => {
+                ctx.warn(CODE, message);
+            }
+        }
+    } else if let Some(at) = told {
+        let message = "A reader can bring two points this `<function>` is given to the same x: while they are there, no function passes through them, and it is a blank.";
+        let code = "cells-function-points-may-meet";
+        match member {
+            Some(node) => ctx.info_at_attribute_of(node, at, code, message, &[]),
+            None => ctx.info_at_attribute(at, code, message, &[]),
+        }
+    }
+    Ok(())
 }
 
 /// The kinds of point an interpolated function is given, each by the
@@ -1621,6 +1930,46 @@ fn named_points(
         });
     }
     Ok(())
+}
+
+/// What a point constrained to the `<function>` of record `record` rides:
+/// its graph, or, where it returns a pair, the parametric curve it is
+/// drawn as (#5258).
+fn function_target(
+    ctx: &mut PlanCtx<'_, '_>,
+    record: &crate::compile::ir::record::Record,
+) -> Result<ConstrainTarget> {
+    match tuple_coordinates(ctx, record)? {
+        None => Ok(ConstrainTarget::Graph {
+            expr: "expr",
+            function: true,
+            flipped: false,
+        }),
+        Some(entries) if entries.len() == 2 => Ok(ConstrainTarget::Parametric),
+        Some(entries) => Err(Error::Unsupported(format!(
+            "constrainTo a <function> returning {} values",
+            entries.len()
+        ))),
+    }
+}
+
+/// The entries of the tuple a `<function>` of record `record` returns, its
+/// formula written as `(a, b)`: each a coordinate of the curve its graph
+/// draws (#5258). None for one returning one value, or given by points
+/// (a spline).
+pub(crate) fn tuple_coordinates(
+    ctx: &mut PlanCtx<'_, '_>,
+    record: &crate::compile::ir::record::Record,
+) -> Result<Option<Vec<Vec<Token>>>> {
+    let f = Attrs::of(record);
+    if is_interpolated(&f) {
+        return Ok(None);
+    }
+    let Some(nodes) = f.children.as_deref() else {
+        return Ok(None);
+    };
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    Ok(tuple_entries(&toks).filter(|e| e.len() > 1))
 }
 
 /// Whether a `<function>` is given by points it passes through, maxima,
@@ -1831,6 +2180,7 @@ fn plan_interpolated(
     // its pieces, whatever its `symbolic` says.
     let mut ev = Evaluates::of(&attrs, false, at.pieces, 1, 1);
     ev.symbolic = Wire::constant(if attrs.symbolic { 1.0 } else { 0.0 });
+    wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
     wiring.set_planned(Planned {
         expr: Source::constant(crate::program::MISSING).into(),
         variable: var.wire,
@@ -1841,6 +2191,8 @@ fn plan_interpolated(
         xmin: Wire::own(range[0]),
         xmax: Wire::own(range[1]),
         curve: Wire::constant(1.0),
+        parametric: Wire::constant(0.0),
+        samplesX: Wire::absent(),
         samples: Wire::computed(OpSpec::Sym(SymKind::SampleFunction), sampled),
         xscale,
         minima: extrema.minima,
@@ -1849,6 +2201,14 @@ fn plan_interpolated(
         globalInfimum: extrema.global_infimum,
         globalMaximum: extrema.global_maximum,
         globalSupremum: extrema.global_supremum,
+        globalMinimumLocation: extrema.global_minimum_location,
+        globalMinimumValue: extrema.global_minimum_value,
+        globalInfimumLocation: extrema.global_infimum_location,
+        globalInfimumValue: extrema.global_infimum_value,
+        globalMaximumLocation: extrema.global_maximum_location,
+        globalMaximumValue: extrema.global_maximum_value,
+        globalSupremumLocation: extrema.global_supremum_location,
+        globalSupremumValue: extrema.global_supremum_value,
         yscale,
         pieces: Wire::own(head),
         splineKnots: Wire::own(knots),

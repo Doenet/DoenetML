@@ -779,11 +779,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"abc\""'
             - 'after the load: unexpected warning doenet-w0218 at "height=\"abc\""'
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -803,13 +798,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "width=\"150%\""'
             - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
-    cells:
-        ref: "#5234"
-        reason: "read as 100% or ignored, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "width=\"150%\""'
-            - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
 ```
 
 ```yaml case
@@ -823,13 +811,6 @@ expect:
         - { level: error, marks: 'height="50%"' }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "read as 100% or ignored, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "height=\"50%\""'
-            - 'after the load: unexpected warning doenet-w0269 at "height=\"50%\""'
-    cells:
         ref: "#5234"
         reason: "read as 100% or ignored, with a warning"
         fails:
@@ -925,13 +906,6 @@ expectedFailures:
             - "after the load: renders t1: width"
             - 'after the load: no error at "width=\"150%\""'
             - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
-    cells:
-        ref: "#5234"
-        reason: "read as 100% or ignored, with a warning"
-        fails:
-            - "after the load: renders t1: width"
-            - 'after the load: no error at "width=\"150%\""'
-            - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
 ```
 
 ```yaml case
@@ -994,11 +968,6 @@ expectedFailures:
             - 'after the load: no warning at "width=\"$neg px\""'
             - 'after the load: no error at "width=\"-20px\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
-    cells:
-        ref: "#5253"
-        reason: "no warning for the size from a reference"
-        fails:
-            - 'after the load: no warning at "width=\"$neg px\""'
 ```
 
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default
@@ -1059,11 +1028,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "labelPosition=\"$ti\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -1117,9 +1081,4 @@ expectedFailures:
         fails:
             - 'no info at "labelPosition=\"$ti\""'
             - 'unexpected info doenet-i0048 at "<textInput name=\"tb\" labelPosition=\"$ti\"><label>L</label></textInput>"'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```

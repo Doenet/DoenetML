@@ -8,12 +8,12 @@ and, for what an element is, ADR 0146
 (`packages/cells-core/docs/adr/0146-renderers-draw-a-vocabulary-of-what-is-shown-not-the-authors-components.md`).
 
 > **Names.** This page uses the names of ADR 0120's amendment of
-> 2026-12-28. Its rows A1–A4, A11, A14 and A18 are implemented. The
+> 2026-12-28. Its rows A1–A4, A11, A14, A17 and A18 are implemented. The
 > others are not yet: until they are, an element carries `htmlId` for
 > `anchor`, its `editableProperties` are a list of
-> `{ property, items?, whole? }` entries (A8 keys them), a call returns a
-> `CallResult` with `changes` and `score` (A17), and the node and key
-> names are as before; the amendment's table maps one to the other.
+> `{ property, items?, whole? }` entries (A8 keys them), there is no
+> `doc.call` (A13), and the node and key names are as before; the
+> amendment's table maps one to the other.
 > What an element is follows ADR 0146, also accepted and not implemented:
 > today an element's `type` is mostly the author's tag and its properties
 > are an untyped map, and the vocabulary replaces them family by family.
@@ -27,10 +27,10 @@ reference for every field. The calls are declared in
 
 You get a core once, create a document, and load DoenetML source into
 it. After that, **nothing in the document changes except in response to
-a call you make**, and every call is synchronous and returns a
-`CallResult`: what changed in the tree you render, plus everything else
-the call produced (credit, diagnostics, refused requests, questions for
-the host). The core runs no timers, pushes nothing, and does no I/O.
+a call you make**, and every call is synchronous and returns an
+`Update`: what changed in the tree you render, plus everything else the
+call produced (credit, refused requests, questions for the host, and a
+load's diagnostics). The core runs no timers, pushes nothing, and does no I/O.
 
 ```ts
 import { loadCore } from "@doenet/doenetml-core";
@@ -38,7 +38,7 @@ import { loadCore } from "@doenet/doenetml-core";
 const core = await loadCore(); // the only asynchronous step
 const doc = core.createDocument({ render: true });
 const first = doc.load({ source: "<p>Hello <math>x+1</math></p>" });
-// first.changes holds the whole tree, as a change from an empty document
+// first.tree holds the whole tree, as a change from an empty document
 ```
 
 ## Loading
@@ -70,20 +70,31 @@ them. Fetch them however you like and call `load` again with them in
 
 ## What a call returns
 
-Every call that changes the document returns a `CallResult`.
+Every call that changes the document returns an `Update` (ADR 0120,
+A17): what changed since your last call, plus what this call caused.
+Small state is sent whole every time; large state is a delta, absent when
+unchanged; the events are about this call alone.
 
 | Field | For | What it is |
 | --- | --- | --- |
-| `ok` | everyone | False when the call was refused or failed; `diagnostics` says why. |
-| `changes` | the viewer | What changed in the tree. Absent for a document made with `render: false`. |
-| `questions` | the viewer | Questions for the host, answered by a later call. |
+| `ok` | everyone | False when the call failed; `failure` says why, and the document is as it was. |
+| `failure` | everyone | When `ok` is false: `{ code, message, position? }`. |
+| `credit` | the host | The document's credit as last submitted, every time. |
+| `nextWakeAt` | the host | When to call `setTime` next, in ms; `null` for never. Every time. |
 | `snapshotChanged` | the host | `snapshot()` would now return something new. When to store it is yours. |
-| `nextWakeAt` | the host | When to call `setTime` next, in ms. Absent: never. |
-| `score` | the host | The document's credit, when it changed. |
-| `answers` | the host | Each answer whose credit or submissions changed, and what it submitted. |
-| `diagnostics` | the host | The whole list, when it changed. |
-| `refusedRequests` | the host | The requests the document refused, and why. |
+| `tree` | the viewer | What changed in the tree; absent when nothing did, and always for a document made with `render: false`. |
+| `answers` | the host | Each answer whose credit or submissions changed, whole, and what it submitted. |
+| `questions` | the viewer | Questions for the host, answered by a later call. Always present. |
+| `refusedRequests` | the viewer and the host | What this call refused, and why. Always present. |
+| `diagnostics` | the host | The document's diagnostics, from a call that compiles it (a load, a new variant or locale) only. |
 | `unresolvedExternals` | the host | After a load: the external references to fetch. |
+
+**Diagnostics come from the compile alone** (ADR 0013): a fact about the
+source, the same at every seed and after any sequence of calls. No click,
+drag or tick makes one, so no message appears or disappears as values
+change. What a call could not do is said in that call's
+`refusedRequests` and nowhere else: the next update does not repeat it,
+and `getDiagnostics()` never lists it.
 
 The core produces no events. If you want xAPI-style statements
 (`submitted`, `interacted`, `viewed`), build them from the call you made
@@ -381,10 +392,27 @@ holds: on a `<mathInput>`'s `value` it is typed and entered, as Enter
 enters it.
 
 A request the core will not carry out is not an error: it is in the
-result's `refusedRequests`, with a reason (`notEditable`, `fixed`,
-`fixLocation`, `readOnly`, `invalidValue`). The tree then shows where
+update's `refusedRequests`, with a reason (`notEditable`, `fixed`,
+`fixLocation`, `readOnly`, `invalidValue`). A verb can be refused too,
+with a `code`, a `message` and a `position` to show it by: an
+`<updateValue>` whose write its target can't take (`changedNothing`,
+`doenet-w0223`), an action its target doesn't allow now
+(`notAllowedNow`, `cells-action-refused`), a change past the size the
+core builds (`tooLarge`, `cells-too-large`; the document stays as it
+was). Such an entry names its `component` and no `property`. A renderer
+may show its message at the component for as long as it likes; the core
+keeps none of it. The tree then shows where
 the value actually landed: a point dragged against a constraint is sent
 where the constraint put it.
+
+A reader's drag names itself: each move is a request with
+`{ drag: { id } }` as its second argument, the same `id` for every move of
+the drag, and the release adds `end: true`, with its last changes or none
+(`doc.request([], { drag: { id, end: true } })`). While a drag is open, a
+`<sort>` keeps the order it had as the drag opened, so the point a drag
+started on stays the one it moves. A new id, a request with no drag, or
+any verb ends an open drag; an end of a drag that isn't open changes
+nothing. Save and record events once a drag ends.
 
 ### The verbs
 
@@ -422,7 +450,7 @@ the `attempt` that `load` takes.
 
 ## Reading
 
-Reads change nothing and return no `CallResult`.
+Reads change nothing and return no `Update`.
 
 | Read | What it gives |
 | --- | --- |
@@ -460,7 +488,7 @@ submissions, a record of what a student did), key it by the
 component's **key**: a stable name that is the same in every load of
 the same source, in every variant, and across ordinary edits of the
 source (ADR 0017). `keyOf(id)` gives a component's key and
-`componentByKey(key)` goes back. Each answer in `CallResult.answers` and
+`componentByKey(key)` goes back. Each answer in `Update.answers` and
 `getAnswers()` carries its `key`; record its submissions under it. Keys
 are for the host: they are never in the tree.
 
@@ -487,7 +515,7 @@ release, so anything recorded can say which release produced it.
 ## Consumers that do not render
 
 Create the document with `render: false`. It builds no tree and returns
-no `changes`, and it computes every property, so `readProperties` can
+no `tree`, and it computes every property, so `readProperties` can
 read any of them. A document that renders computes only what its
 renderers and graders read, and `readProperties` refuses a property it
 did not compute rather than return a stale value. `render` is fixed for
@@ -499,16 +527,27 @@ The core saves nothing: storing is yours. `snapshot()` returns what to
 store so a student can resume, an envelope (`dataFormatVersion`,
 `coreKind`, `release`, `attempt`, `variantIndex`) around a `state` that
 only the core that made it reads. Resume from it with
-`load({ ..., snapshot })` or `restore(snapshot)`. A document refuses a
-snapshot made by another core or another release, and says why
-(`snapshotMismatch`).
+`load({ ..., snapshot })` or `restore(snapshot)`. A snapshot restores
+under any patch of the minor release that made it: a patch keeps every
+key a snapshot can hold, and restores every value into a usable
+document, though what a student sees may differ slightly (ADR 0148). A
+document refuses a snapshot made by another core or another minor
+release, and says why (`snapshotMismatch`).
+
+A snapshot holds what the student did, including what their submits
+wrote (the button's state, attempts used). It does not hold grades: the
+call that submits reports them (`answers`), and they are yours to record.
+A core never reloads or replays them, and after a patch the document's
+own memory of them may differ from your record.
 
 ## Failures
 
-A failure is the result of the call that met it, never a later event:
-`ok: false`, with diagnostics. A document that cannot go on (a core
-panic, a cycle found after load) returns that fatal result to every
-later call until it is loaded again.
+A failure is the update of the call that met it, never a later event:
+`ok: false`, with its `failure` (`code`, `message`, `position?`), and the
+document as it was. A call refused before it reaches the core (a verb on
+a read-only document, a bad argument) is `cells-refused`. A document that
+cannot go on (a core panic, `cells-fatal`) returns that fatal update to
+every later call until it is loaded again.
 
 ## Workers and servers
 
@@ -516,7 +555,8 @@ The API runs in your thread. A web worker, a server that holds the
 document while a browser renders it, drag coalescing: each is a wrapper
 you write around the API, which is easy because every call is plain
 data in and plain data out. A remote wrapper forwards only the
-viewer-facing part of a result (`changes` and `questions`) to the viewer.
+viewer-facing part of an update (`tree`, `questions` and
+`refusedRequests`) to the viewer.
 
 ## The language server
 

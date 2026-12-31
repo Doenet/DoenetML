@@ -167,7 +167,14 @@ pub(super) fn picks(
                     Ok((held, Some(ctx.scalar_of(&nodes)?)))
                 }
                 Some(nodes) => Ok((MAX_PICKS, Some(ctx.scalar_of(&nodes)?))),
-                None => Err(error),
+                // A copy writing none follows its referent's count.
+                None => match ctx.copied_live_count(attr) {
+                    Some(count) if sampler => {
+                        Ok((ctx.live_cap_up_to(MAX_LIVE_ITEMS, most), Some(count)))
+                    }
+                    Some(count) => Ok((MAX_PICKS, Some(count))),
+                    None => Err(error),
+                },
             }
         }
         n => Ok((draw_count(attr, n, most)?, None)),
@@ -288,6 +295,18 @@ fn warn_unread(ctx: &mut PlanCtx<'_, '_>, kind: &str, written: bool) {
     }
 }
 
+/// The distributions a `type` names, lower case.
+const TYPES: &[&str] = &[
+    "uniform",
+    "discreteuniform",
+    "gaussian",
+    "lognormal",
+    "normalmixture",
+    "hypergeometric",
+    "binomial",
+    "poisson",
+];
+
 /// A random-number sampler's list of `n` values ([`plan_draws`]), from
 /// the distribution `p` names, and what it reports of it.
 pub(super) fn plan_random(
@@ -295,9 +314,21 @@ pub(super) fn plan_random(
     n: usize,
     p: RandomParams,
 ) -> Result<(ElemWiring, RandomProps)> {
-    let kind = p.kind.as_deref().map(|t| t.trim().to_ascii_lowercase());
+    let mut kind = p.kind.as_deref().map(|t| t.trim().to_ascii_lowercase());
     let tag = ctx.component_type().tag();
-    let written = p.kind.is_some();
+    // A type naming no distribution: an error at it, read as not written,
+    // a uniform (DIAGNOSTICS-2.8, #5293).
+    if let Some(k) = kind.as_deref()
+        && !TYPES.contains(&k)
+    {
+        ctx.error_not_boxing(&Error::BadKeyword {
+            attr: "type".into(),
+            text: p.kind.as_deref().unwrap_or_default().trim().into(),
+            allowed: "uniform, discreteUniform, gaussian, logNormal, normalMixture, hypergeometric, binomial, poisson".into(),
+        });
+        kind = None;
+    }
+    let written = kind.is_some();
     warn_unread(ctx, kind.as_deref().unwrap_or("uniform"), written);
     // A default `to` is one past a literal `from`: by 1 for a uniform, by
     // the step for a discrete one.
@@ -426,7 +457,18 @@ pub(super) fn plan_random(
                     &[("mean", m.to_string()), ("standardDeviation", d.to_string())],
                 );
             }
-            (Dist::Gaussian, vec![mean, sd], Vec::new())
+            let params = vec![mean, sd];
+            distributions::info_if_reader_decides(ctx, &params, "doenet-w0126", |ctx| {
+                let m = distributions::as_written(ctx, "mean", "0");
+                let d = distributions::as_written(ctx, spread, "1");
+                (
+                    format!(
+                        "Invalid mean ({m}) or standardDeviation ({d}) for a gaussian random variable. The mean must be a finite number, and the standardDeviation (or the variance it is derived from) must be finite and non-negative. No numbers can be sampled."
+                    ),
+                    vec![("mean", m), ("standardDeviation", d)],
+                )
+            });
+            (Dist::Gaussian, params, Vec::new())
         }
         other => {
             let Some(planned) = distributions::plan(ctx, other, p.more, p.mean)? else {
@@ -758,6 +800,18 @@ fn list_excludes(
             out.push(s);
             continue;
         };
+        // A list a module attribute gives, fixed at the load, each entry
+        // a number (#4944).
+        if let Some(texts) = ctx.known_list_texts(p) {
+            for text in texts {
+                let v = text.trim().parse::<f64>().map_err(|_| Error::BadValue {
+                    attr: "exclude".into(),
+                    text: text.trim().into(),
+                })?;
+                out.push(Source::given(v));
+            }
+            continue;
+        }
         let entries = ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
         match entries.as_slice() {
             [ListEntry::Ref(q)] if ctx.ref_kind(*q) == Some(ValueKind::Math) => {
@@ -822,6 +876,18 @@ pub(super) fn spliced_numbers(
             out.push(s);
             continue;
         };
+        // A list a module attribute gives, fixed at the load, each entry
+        // a number (#4944).
+        if let Some(texts) = ctx.known_list_texts(p) {
+            for text in texts {
+                let v = text.trim().parse::<f64>().map_err(|_| Error::BadValue {
+                    attr: "exclude".into(),
+                    text: text.trim().into(),
+                })?;
+                out.push(Source::given(v));
+            }
+            continue;
+        }
         let entries = ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
         if entries.len() != 1 && entries.iter().all(|e| matches!(e, ListEntry::Ref(_))) {
             out.extend(entries.iter().map(|e| match e {

@@ -469,29 +469,11 @@ fn check_counts(
     }
     let mut memo = vec![0u32; n];
     let mut findings = CycleFindings::default();
-    for (ri, &(rt, re)) in g.repeats.iter().enumerate() {
+    // The depth bounds the build's passes, and is no author's concern: a
+    // count read from another repeat's iterations has no warning (#4875).
+    for ri in 0..g.repeats.len() {
         let d = depth(ri, &adj, &nests, &mut memo);
         findings.structural_depth = findings.structural_depth.max(d);
-        // A repeat a copy made is written nowhere, so there is no place to
-        // warn at: what it copies is warned at itself.
-        // Nor is a list over a value one its author wrote.
-        let row = tpls[rt.index()].row(re);
-        let node = match row.component_type.is_over_value() {
-            true => NodeId::NONE,
-            false => row.node,
-        };
-        if !adj[ri].is_empty() && node != NodeId::NONE {
-            let name = comp_label(c, g, Comp::Elem(rt, re));
-            let mut warning = Diagnostic::warning(
-                "cells-repeat-count-reads-iterations",
-                Some(node),
-                format!(
-                    "repeat '{name}' has structural depth {d}: its count reads a cell inside another repeat's iterations, so a change there costs {d} build passes instead of one"
-                ),
-            );
-            warning.args = crate::diagnostics::texts(vec![("depth", d.to_string())]);
-            findings.warnings.push(warning);
-        }
     }
     Ok(findings)
 }
@@ -518,6 +500,8 @@ fn check_loops(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(),
     let mut local = vec![none; n];
     // One buffer for every component's members: most are single nodes.
     let mut members: Vec<GraphNode> = Vec::new();
+    // Each loop's failure.
+    let mut found: Vec<Failure> = Vec::new();
     for root in GraphNode::below(n) {
         if index[root.index()] != none {
             continue;
@@ -559,14 +543,70 @@ fn check_loops(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(),
                     }
                 }
                 let self_loop = members.len() == 1 && g.reads(v).contains(&v);
-                if members.len() > 1 || self_loop {
-                    check_scc(g, c, &members, &scc_of, &depth, &mut local)?;
+                if (members.len() > 1 || self_loop)
+                    && let Err(f) = check_scc(g, c, &members, &scc_of, &depth, &mut local)
+                {
+                    found.push(f);
                 }
                 n_sccs += 1;
             }
         }
     }
-    Ok(())
+    match found_first(c, found) {
+        Some(f) => Err(f),
+        None => Ok(()),
+    }
+}
+
+/// The failure of the first of the loops `found`, with the references of
+/// each other loop written inside what it boxes marked too: once it is
+/// boxed, they are compiled no more, and each is an error of its own
+/// (`$h.fixed` on a number in a group whose `fixed` reads its own,
+/// DIAGNOSTICS-2.4, #5130).
+fn found_first(c: CompiledRef<'_>, found: Vec<Failure>) -> Option<Failure> {
+    let mut found = found.into_iter();
+    let first = found.next()?;
+    let Some(node) = first.node else {
+        return Some(first);
+    };
+    let d = c.dast;
+    let mut inside: crate::fx::HashSet<NodeId> = Default::default();
+    let mut todo = vec![node];
+    while let Some(k) = todo.pop() {
+        if inside.len() > 65536 || !inside.insert(k) {
+            continue;
+        }
+        if d.kind(k) == crate::dast::NodeKind::Element {
+            todo.extend(d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied()));
+            todo.extend(d.children(k).iter().copied());
+        }
+    }
+    if !matches!(first.error, Error::CycleAt { .. }) {
+        return Some(first);
+    }
+    let mut several = Vec::new();
+    for f in found {
+        if let Error::CycleAt { label, marks, .. } = f.error
+            && f.node.is_some_and(|n| n != node && inside.contains(&n))
+        {
+            let marks: Vec<NodeId> = marks.into_iter().filter(|m| inside.contains(m)).collect();
+            if !marks.is_empty() {
+                several.push(Error::CycleAt {
+                    label,
+                    marks,
+                    boxes: Vec::new(),
+                });
+            }
+        }
+    }
+    if several.is_empty() {
+        return Some(first);
+    }
+    several.insert(0, first.error);
+    Some(Failure {
+        error: Error::Several(several),
+        node: Some(node),
+    })
 }
 
 /// Whether a strongly connected component holds a loop that closes at
@@ -677,6 +717,28 @@ fn marked(
     failure
 }
 
+/// What is written in the element children of `node` that have no row of
+/// their own, sugar it was made from (a conditional content's `condition`,
+/// a point's `<constrainTo>`, #5137): their attributes and content, and
+/// so on down through such children.
+fn sugar_written(
+    d: &crate::dast::Dast,
+    rows: &crate::fx::HashSet<NodeId>,
+    node: NodeId,
+) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    let mut todo: Vec<NodeId> = d.children(node).to_vec();
+    while let Some(k) = todo.pop() {
+        if d.kind(k) != crate::dast::NodeKind::Element || rows.contains(&k) {
+            continue;
+        }
+        out.extend(d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied()));
+        out.extend(d.children(k).iter().copied());
+        todo.extend(d.children(k).iter().copied());
+    }
+    out
+}
+
 /// The references written on the loop of `members` (NAMES-1.7,
 /// DIAGNOSTICS-2.4): those written directly in a member element's
 /// attributes or content whose path names another member element, in
@@ -712,6 +774,11 @@ fn loop_references(
         .filter(|p| p.node != NodeId::NONE)
         .map(|p| (p.node, p))
         .collect();
+    // Each macro node's plans, all of them.
+    let mut plans_of: FxMap<NodeId, Vec<&RefPlan>> = FxMap::default();
+    for p in c.plans.refs.iter().filter(|p| p.node != NodeId::NONE) {
+        plans_of.entry(p.node).or_default().push(p);
+    }
     // Whether template `t` has element `x`. A macro planned in several
     // templates (an option of a select, each copy of it) has one plan
     // here, which may be another's: none where it names past its rows.
@@ -754,6 +821,8 @@ fn loop_references(
     // Each declared module attribute's node, with its module's node.
     let mut declared_nodes: FxMap<NodeId, NodeId> = FxMap::default();
     let mut module_of: FxMap<NodeId, NodeId> = FxMap::default();
+    // Each element's parent, for the attributes of what holds a member.
+    let mut parent_of: FxMap<NodeId, NodeId> = FxMap::default();
     let mut todo = vec![crate::dast::Dast::ROOT];
     while let Some(n) = todo.pop() {
         order.insert(n, order.len());
@@ -766,6 +835,7 @@ fn loop_references(
         }
         for &k in d.children(n) {
             module_of.insert(k, n);
+            parent_of.insert(k, n);
         }
         let below: Vec<NodeId> = d
             .attrs(n)
@@ -817,6 +887,17 @@ fn loop_references(
     let mut marks: Vec<(bool, NodeId)> = Vec::new();
     let mut by_index: Vec<(bool, NodeId, NodeId)> = Vec::new();
     let mut by_holder: Vec<(bool, NodeId, NodeId)> = Vec::new();
+    // References deeper in a member's content, inside an element off the
+    // loop (`<text name="t"><em>$t</em></text>`, #5130): marked where no
+    // nearer one is found.
+    let mut deep: Vec<(bool, NodeId, NodeId)> = Vec::new();
+    // References in an attribute of what holds a member, naming one
+    // (`<p fixed="$b.fixed"><number name="b"/></p>`, #5130): a container's
+    // setting that what it holds takes, marked where no other is found.
+    let mut outer: Vec<(bool, NodeId, NodeId)> = Vec::new();
+    // References in a member's own attribute naming what it holds, which
+    // takes the setting back (`<group hide="$f.hidden">` around `f`).
+    let mut inner: Vec<(bool, NodeId, NodeId)> = Vec::new();
     // The member elements each mark is written on.
     let mut holders: Vec<(bool, NodeId)> = Vec::new();
     let mut boxes = Vec::new();
@@ -848,18 +929,24 @@ fn loop_references(
             })
             .map(|a| d.attr_children(a).to_vec())
             .unwrap_or_default();
-        let written: Vec<NodeId> = d
+        let mut written: Vec<NodeId> = d
             .attrs(node)
             .flat_map(|a| d.attr_children(a).iter().copied())
             .chain(d.children(node).iter().copied())
             .chain(given)
-            .chain(
-                d.children(node)
-                    .iter()
-                    .filter(|&&k| d.kind(k) == crate::dast::NodeKind::Element && !rows.contains(&k))
-                    .flat_map(|&k| d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied())),
-            )
+            .chain(sugar_written(d, &rows, node))
             .collect();
+        // One made of what its source holds deeper (a math of a case's
+        // text in a `<number>`, #3796): the references written there too.
+        if row.node == NodeId::NONE {
+            let mut todo: Vec<NodeId> = d.children(node).to_vec();
+            while let Some(k) = todo.pop() {
+                if d.kind(k) == crate::dast::NodeKind::Element {
+                    written.extend(d.children(k).iter().copied());
+                    todo.extend(d.children(k).iter().copied());
+                }
+            }
+        }
         // A reference that makes the element (`extend`, `copy`) is
         // marked at the element, the tag it makes (DIAGNOSTICS-2.5, #5013).
         let makes: Vec<NodeId> = ["extend", "copy"]
@@ -867,24 +954,100 @@ fn loop_references(
             .filter_map(|name| d.attr_peek(node, name))
             .flat_map(|a| d.attr_children(a).iter().copied())
             .collect();
+        for m in d
+            .attrs(node)
+            .flat_map(|at| d.attr_children(at).iter().copied())
+        {
+            if d.kind(m) == crate::dast::NodeKind::Macro
+                && let Some(p) = plan_of.get(&m)
+                && let Some((xt, x)) = target(t, p)
+                && let held = tpls[xt.index()].row(x).node
+                && held != node
+                && std::iter::successors(parent_of.get(&held).copied(), |n| {
+                    parent_of.get(n).copied()
+                })
+                .take(64)
+                .any(|n| n == node)
+            {
+                inner.push((false, m, node));
+            }
+        }
+        let mut up = parent_of.get(&node).copied();
+        let mut hops = 0;
+        while let Some(a) = up
+            && hops < 64
+        {
+            hops += 1;
+            if d.kind(a) == crate::dast::NodeKind::Element {
+                // The settings what a container holds takes from it
+                // (INHERITANCE-1.5).
+                let taken = ["fixed", "fixLocation", "hide", "disabled"]
+                    .into_iter()
+                    .filter_map(|name| d.attr_peek(a, name));
+                for m in taken.flat_map(|at| d.attr_children(at).iter().copied()) {
+                    if d.kind(m) == crate::dast::NodeKind::Macro
+                        && let Some(p) = plan_of.get(&m)
+                        && let Some(x) = target(t, p)
+                        && elems.binary_search(&x).is_ok()
+                    {
+                        outer.push((declared(x), m, a));
+                    }
+                }
+            }
+            up = parent_of.get(&a).copied();
+        }
+        // Only inside its element children: what is written directly in
+        // it is read above.
+        let mut below: Vec<NodeId> = d
+            .children(node)
+            .iter()
+            .copied()
+            .filter(|&k| d.kind(k) == crate::dast::NodeKind::Element)
+            .collect();
+        let mut steps = 0;
+        while let Some(k) = below.pop() {
+            steps += 1;
+            if steps > 4096 {
+                break;
+            }
+            match d.kind(k) {
+                crate::dast::NodeKind::Element => {
+                    below.extend(d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied()));
+                    below.extend(d.children(k).iter().copied());
+                }
+                crate::dast::NodeKind::Macro => {
+                    if let Some(p) = plan_of.get(&k)
+                        && let Some(x) = target(t, p)
+                        && elems.binary_search(&x).is_ok()
+                    {
+                        deep.push((declared(x), k, node));
+                    }
+                }
+                _ => {}
+            }
+        }
         for m in written {
             if d.kind(m) != crate::dast::NodeKind::Macro {
                 continue;
             }
-            let Some(p) = plan_of.get(&m) else { continue };
-            if let Some(x) = target(t, p)
-                && elems.binary_search(&x).is_ok()
-            {
+            // Every plan of the macro: one planned in several templates
+            // (a repeat's in a case, #5130) has a plan for each, and only
+            // the one of `t` reads it rightly.
+            let Some(plans) = plans_of.get(&m) else {
+                continue;
+            };
+            let on_loop = |x: &(TemplateId, ElemId)| elems.binary_search(x).is_ok();
+            if let Some(x) = plans.iter().find_map(|p| target(t, p).filter(on_loop)) {
                 let at = if makes.contains(&m) { node } else { m };
                 marks.push((declared(x), at));
                 holders.push((declared(x), node));
-            } else if let Some(x) = indexed(t, p)
-                && elems.binary_search(&x).is_ok()
-            {
+            } else if let Some(x) = plans.iter().find_map(|p| indexed(t, p).filter(on_loop)) {
                 by_index.push((declared(x), m, node));
-            } else if let Some(x) = target(t, p).or_else(|| indexed(t, p))
-                && holds_member(x.0, x.1)
-            {
+            } else if let Some(x) = plans.iter().find_map(|p| {
+                target(t, p)
+                    .or_else(|| indexed(t, p))
+                    .filter(|x| holds_member(x.0, x.1))
+            }) {
                 // Through a conditional's case too (`<math extend="$c2"/>`
                 // of one whose case holds the next on the loop, #5013).
                 let at = if makes.contains(&m) { node } else { m };
@@ -914,6 +1077,24 @@ fn loop_references(
     }
     if marks.is_empty() {
         for (declared, m, node) in by_holder {
+            marks.push((declared, m));
+            holders.push((declared, node));
+        }
+    }
+    if marks.is_empty() {
+        for (declared, m, node) in deep {
+            marks.push((declared, m));
+            holders.push((declared, node));
+        }
+    }
+    if marks.is_empty() {
+        for (declared, m, node) in outer {
+            marks.push((declared, m));
+            holders.push((declared, node));
+        }
+    }
+    if marks.is_empty() {
+        for (declared, m, node) in inner {
             marks.push((declared, m));
             holders.push((declared, node));
         }

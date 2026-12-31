@@ -12,12 +12,16 @@ spec! {
         doenet r#"<graph>
                     <function name="f">4</function>
                     <regionBetweenCurveXAxis name="r" function="$f" boundaryValues="1 3"/>
-                    <regionBetweenCurveXAxis name="s"/>
                   </graph>"#;
         expect { "r.boundaryValues" = (1, 3), "r.haveFunction" = 1,
-                 "s.boundaryValues" = (0, 1), "s.haveFunction" = 0,
                  // Its function sampled from the lesser end on.
                  "r.samples1" = 4 }
+    }
+
+    // No function is an error at it, boxing it (DIAGNOSTICS-2.1, #5235).
+    case "no function is an error" {
+        doenet r#"<graph><regionBetweenCurveXAxis name="s"/></graph>"#;
+        diagnostics["cells-missing-attribute"]
     }
 
     case "a point held in it, or left alone" {

@@ -136,10 +136,21 @@ spec! {
         expect { "t2.values" = [0, 5, 7, -3, -2, 6] }
     }
 
+    // The tail of the vector written for each entry, which the list's
+    // entry, a displacement, doesn't keep (#5315).
+    case "a list of vectors sorts by the tails of the vectors written in it" {
+        doenet r#"<list name="vl" type="vector"><vector tail="(5,6)" head="(7,9)"/><vector tail="(1,1)" head="(2,0)"/><vector tail="(3,0)" head="(3,5)"/></list>
+                  <sort name="t" sortVectorsBy="tail">$vl</sort>
+                  <sort name="u" sortVectorsBy="tail" sortByComponent="2">$vl</sort>"#;
+        expect { "t.values" = [1, -1, 0, 5, 2, 3], "u.values" = [0, 5, 1, -1, 2, 3] }
+    }
+
     case "points sort by a prop they have, any spelling" {
         doenet r#"<graph><point name="A">(0,5)</point><point name="B">(-2,6)</point>
                   <point name="C">(7,-3)</point></graph>
                   <sort name="s" sortByProp="Y">$A $B $C</sort>"#;
+        // Applied, with a warning that names are case-sensitive (#5344).
+        diagnostics["doenet-w0197"]
         expect { "s.values" = [7, -3, 0, 5, -2, 6] }
     }
 

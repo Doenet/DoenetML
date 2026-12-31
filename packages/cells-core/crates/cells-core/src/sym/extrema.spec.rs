@@ -35,10 +35,10 @@ fn a_double_well_has_two_minima_and_a_maximum() {
     assert_eq!(min.infimum, Some((-2.0, -8.0)));
     let max = of("x^4-8x^2+8", LINE, true);
     assert_eq!(max.local, vec![(0.0, 8.0)]);
-    // Unbounded: no maximum, a supremum at the open end the line is cut to.
+    // Unbounded: no maximum, an infinite supremum at an infinite end, not
+    // the value where the grid stops (function.global-extrema, #5269).
     assert_eq!(max.global, None);
-    let f100 = 100f64.powi(4) - 8.0 * 100f64.powi(2) + 8.0;
-    assert_eq!(max.infimum, Some((-100.0, f100)));
+    assert_eq!(max.infimum, Some((-INF, INF)));
 }
 
 #[test]
@@ -59,7 +59,8 @@ fn a_pole_at_an_open_end_is_an_infinite_supremum() {
     assert_eq!(max.infimum, Some((0.0, INF)));
     let min = of("1/x", [0.0, INF, 0.0, 0.0], false);
     assert_eq!(min.global, None);
-    assert_eq!(min.infimum, Some((200.0, 1.0 / 200.0)));
+    // Its limit at the infinite end, not where the grid stops (#5269).
+    assert_eq!(min.infimum, Some((INF, 0.0)));
 }
 
 #[test]
@@ -108,7 +109,8 @@ fn where_a_value_is_complex_no_extremum_is_found() {
     let max = of(t, LINE, true);
     assert_eq!(max.local.len(), 1);
     close(max.local[0], (2.614, 3.82));
-    assert_eq!(max.infimum.unwrap().0, -100.0);
+    // It grows without bound toward -∞ (#5269).
+    assert_eq!(max.infimum, Some((-INF, INF)));
 }
 
 #[test]

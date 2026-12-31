@@ -25,6 +25,9 @@ enum LiveItems {
     Counted(RefProp, u8, EntryKind),
     /// The entries of a list of this type, named by an index or not.
     Listed(ComponentType, bool),
+    /// What a conditional of one case shows, one value or nothing: its
+    /// `choice`, 1 while it shows it and 0 while nothing (VALUES-2.5).
+    Shown(RefId),
 }
 
 /// A collection among the items of a `for` whose own items only the run
@@ -70,6 +73,50 @@ pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, row: &Elem) -> Opti
             None => kind(written.as_deref().unwrap_or("math").trim()),
         },
     )
+}
+
+/// Whether the parser says the brackets in the `for` of the `<repeat>` at
+/// `row` don't all match (`doenet-i0058`), so it split it ignoring them.
+/// The parser's node for it is written inside the repeat; nodes are
+/// written after what they hold, so it is among the repeat's nodes and not
+/// among those of a repeat inside it.
+pub(in crate::compile) fn for_brackets_unmatched(d: &crate::dast::Dast, row: &Elem) -> bool {
+    let n = row.node;
+    if n == NodeId::NONE || d.kind(n) != NodeKind::Element {
+        return false;
+    }
+    let holds = |m: NodeId, e: NodeId| first_node(d, m) <= e && e < m;
+    let Some(said) = d
+        .parse_errors()
+        .iter()
+        .find(|e| repeat_for_brackets_warning(e) && holds(n, e.node))
+    else {
+        return false;
+    };
+    let inner = |m: NodeId| {
+        d.kind(m) == NodeKind::Element
+            && d.str(m).eq_ignore_ascii_case("repeat")
+            && holds(m, said.node)
+    };
+    !(said.node.index() + 1..n.index()).any(|k| inner(NodeId::new(k as u32)))
+}
+
+/// Whether parser's node `e` says the brackets in the `for` of a
+/// `<repeat>` of maths don't all match: a warning, which the error at
+/// that `for` replaces ([`for_brackets_unmatched`]).
+pub(in crate::compile) fn repeat_for_brackets_warning(e: &crate::dast::ParseError) -> bool {
+    e.code.as_deref() == Some("doenet-i0058")
+        && e.severity == crate::dast::Severity::Warning
+        && e.args
+            .iter()
+            .any(|(k, v)| k == "componentType" && v.eq_ignore_ascii_case("repeat"))
+}
+
+/// The first node of the subtree at `n`, its attributes' included.
+fn first_node(d: &crate::dast::Dast, n: NodeId) -> NodeId {
+    let attrs = d.attrs(n).flat_map(|a| d.attr_children(a).iter().copied());
+    let kids = d.children(n).iter().copied().chain(attrs);
+    kids.min().map_or(n, |k| first_node(d, k).min(k))
 }
 
 /// The references of a `<repeat>`'s `for` when it is references and
@@ -215,6 +262,21 @@ impl Planning<'_> {
                         pieces.push(Source::absent());
                         continue;
                     }
+                    // A conditional of one case that shows one value: it,
+                    // or no item while it shows nothing (VALUES-2.5,
+                    // #5253).
+                    if let Some(Ok((choice, counts))) = self.count_shown(t, p)
+                        && counts == [1]
+                    {
+                        crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
+                        let span = LiveSpan {
+                            p,
+                            items: LiveItems::Shown(choice),
+                        };
+                        spans.push((pieces.len(), span));
+                        pieces.push(Source::absent());
+                        continue;
+                    }
                     // A group is its items, in its place (REPEATS-2.1).
                     if let Some(refs) = self.group_items_of(t, e, p)? {
                         for q in refs {
@@ -331,6 +393,17 @@ impl Planning<'_> {
     fn live_len(&mut self, span: &LiveSpan, inside: bool) -> Option<LiveCount> {
         let gathered = crate::components::Collection::Gathered;
         let at = |k| PropSel::At(PropAt::Position(k));
+        if let LiveItems::Shown(choice) = span.items {
+            let mut counted = self.ar.refs[choice.index()].clone();
+            if inside {
+                counted = self.ar.one_down(&counted);
+                counted.node = NodeId::NONE;
+            }
+            return Some(LiveCount {
+                of: self.ar.push_ref(counted),
+                by_index: false,
+            });
+        }
         let (ty, count, by_index) = match span.items {
             LiveItems::Iterations(ty, ..) => (ty, at(ty.count_prop()?), false),
             LiveItems::Gathered(ty, _) => {
@@ -339,6 +412,7 @@ impl Planning<'_> {
             }
             LiveItems::Counted(count, ..) => (count.of, count.sel, false),
             LiveItems::Listed(ty, by_index) => (ty, at(ty.live_len()?), by_index),
+            LiveItems::Shown(_) => unreachable!("counted above"),
         };
         let mut counted = self.ar.refs[span.p.index()].clone();
         if inside {
@@ -365,6 +439,12 @@ impl Planning<'_> {
             ))
         };
         let item = match span.items {
+            // What it shows, read whole, from the body.
+            LiveItems::Shown(_) => {
+                plan.node = NodeId::NONE;
+                let q = self.ar.push_ref(plan);
+                return Ok(self.piece_ref(kind, q));
+            }
             LiveItems::Iterations(_, x, item) => {
                 plan.steps.push(Step::Iter(index));
                 plan.steps.push(Step::Elem(x));

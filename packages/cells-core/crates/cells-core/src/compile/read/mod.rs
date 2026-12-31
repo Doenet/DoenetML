@@ -30,11 +30,13 @@ mod maths;
 mod module_attrs;
 mod points;
 pub(in crate::compile) use points::{
-    CollectPoints, PointDims, collect_as_points, goes_by_index, live_points, points_in_a_math,
+    CollectPoints, PointDims, collect_as_points, goes_by_index, live_points, not_coordinates_error,
+    points_in_a_math, repeat_beside_points,
 };
 mod reader;
 mod rebase;
 mod refs;
+pub(in crate::compile) use answer::IterationRecord;
 pub(crate) use refs::names_responses;
 pub(in crate::compile) use refs::{
     ItemMade, Written, is_names_nothing, response_names, same_index,
@@ -48,13 +50,15 @@ mod vector_math;
 mod written;
 
 pub(in crate::compile) use super::ir::expr::spelled;
-pub(in crate::compile) use answer::{AnswerType, AwardForm, TEXT_READS, ValueKey};
+pub(in crate::compile) use answer::{
+    AnswerType, AwardForm, TEXT_READS, ValueKey, records_on_submit,
+};
 pub(in crate::compile) use flat_path::Place;
 pub(crate) use maths::Numbers;
 pub(in crate::compile) use maths::{
     boolean_as_number, list_as_one_value, list_in_math, not_a_boolean, note_brackets,
 };
-pub(in crate::compile) use reader::{Arenas, Reader, SourceReader, WrittenAt};
+pub(in crate::compile) use reader::{Arenas, Reader, SourceReader, StyleFallback, WrittenAt};
 pub(in crate::compile) use rebase::{Rewriter, enters_template, respelled};
 pub(in crate::compile) use refs::{
     GridLines, is_index_expr, names_an_entry, names_whole_grid, record_read,

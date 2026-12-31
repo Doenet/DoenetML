@@ -10,3 +10,4 @@ omitting bins gives no counts: cells 6 · essential 0 · constant 6 · instrs 0 
 fewer than two cut points gives no counts: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
 written cut points that decrease, or are no number, give no counts: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 texts are no numbers to count: every count is 0: cells 14 · essential 0 · constant 14 · instrs 0 · components 7
+its cut points: cells 43 · essential 0 · constant 43 · instrs 0 · components 13

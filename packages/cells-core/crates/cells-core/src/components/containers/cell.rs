@@ -138,8 +138,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     // A cell holding an input beside other content draws it
     // (REFERENCES-1.11): its content is no math, and the input is no value
-    // read there. An input alone is the cell's value.
-    let math = if nodes.len() > 1 && ctx.holds_input(&nodes) {
+    // read there. An input alone is the cell's value. So is one holding
+    // content with no value (`April 1<ndash/>April 9`, `Amount<br/>due`):
+    // it is drawn, and nothing it shows is read as math (#4871).
+    let valueless = crate::components::values::boolean::valueless_in_math;
+    let math = if nodes.len() > 1
+        && ctx.holds_any_of(&nodes, crate::components::ComponentType::is_input)
+        || ctx.holds_any_of(&nodes, valueless)
+    {
         None
     } else {
         ctx.content_math(&nodes)

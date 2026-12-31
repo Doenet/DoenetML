@@ -13,6 +13,8 @@ spec! {
                     <shortDescription>A point at x = <number name="d">2$k</number></shortDescription>
                     <point name="P" x="$d" y="0"/>
                   </graph>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input"]
         expect { "d.value" = 4, "P.x" = 4, "g.xmin" = -4 }
         request { "k.value" = 3 }
         expect { "d.value" = 6, "P.x" = 6 }

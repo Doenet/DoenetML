@@ -70,6 +70,15 @@ component! {
         // are its operands themselves, drawn in `componentOrder`.
         numItems: by_planner { rendered },
         inOrderOfComponents: by_planner { rendered },
+        // Where each row it makes was dragged to (#4378): a list of
+        // `(x, y)`, row `k`'s anchor its `k`-th, saved, so a reload keeps
+        // it; no prop an author names.
+        rowAnchors: by_planner { private, written_by_action, expr_of: rowAnchors },
+        // 1 while a reader's drag holds its order where it was as the drag
+        // opened (#4314, ADR 0120 A20); `pinnedOrder` is that order. The
+        // document sets both (`Document::pin_sorts`); no prop an author
+        // names.
+        dragPin: by_planner { private, written_by_action },
     }
     list {
         names: [values],
@@ -77,7 +86,10 @@ component! {
         values: value of Any, entries: children,
         rendered: true,
         live: numComponents,
-        sequences: [componentOrder],
+        // The order shown, and the order a reader's drag holds it at
+        // (`dragPin`).
+        sequences: [componentOrder, pinnedOrder],
+        written: [pinnedOrder],
         own_hides: true,
     }
     // Whether a renderer shows the entries separated by commas, and
@@ -90,8 +102,19 @@ component! {
         sortVectorsBy: Text,
         sortByProp: Text,
     }
+    params { ROW_ANCHORS, DRAG_PIN, PINNED_ORDER }
     children: List,
     planner: Plan(plan),
+}
+
+/// Where the sort keeps where its made rows were dragged (#4378): saved
+/// state where a graph draws them, else the blank, which costs none.
+fn row_anchors(ctx: &PlanCtx<'_, '_>) -> Wire {
+    if ctx.draws_in_graph() {
+        Wire::given_math(GivenId::Param(param::ROW_ANCHORS), None)
+    } else {
+        Wire::absent()
+    }
 }
 
 /// The order a type of this table puts its operands in.
@@ -184,6 +207,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         children: attrs.children,
     };
     let drawn = order == Order::Drawn;
+    let holds = holds_through_drags(drawn, &how.children);
     // Its operands components, objects or content, with no value (LISTS-2.5):
     // they themselves, drawn in its order.
     let by_prop = how
@@ -198,6 +222,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
             asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
             numItems: Wire::constant(n as f64),
             inOrderOfComponents: Wire::constant(1.0),
+            rowAnchors: row_anchors(ctx),
+            dragPin: drag_pin(!drawn),
         });
         return Ok(wiring);
     }
@@ -207,6 +233,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
         numItems: Source::own(Props::PORTS.numComponents).into(),
         inOrderOfComponents: Wire::constant(0.0),
+        rowAnchors: row_anchors(ctx),
+        dragPin: drag_pin(holds),
     });
     Ok(wiring)
 }
@@ -415,6 +443,7 @@ fn wire_components(
         )));
     }
     let order = order_ports(&mut wiring, drawn, &keys);
+    let order = held_while_dragged(&mut wiring, order, !drawn);
     // Its entries are the positions shown, as a `<sortIndices>`'s, which
     // no request changes; its rows are the components themselves, which
     // it draws in that order.
@@ -605,6 +634,7 @@ pub(crate) fn wire_order(
     {
         how.children.clear();
     }
+    let holds = holds_through_drags(out != Out::Sorted, &how.children);
     let by_component = how.sortByComponent;
     let by_tail = how
         .sortVectorsBy
@@ -679,14 +709,22 @@ pub(crate) fn wire_order(
         }
     }
     let mut ops = operands_of(ctx, entries, pieces)?;
-    // The entries of lists by `value` are what they sort by anyway.
-    let by_prop = by_prop.filter(|name| {
+    // The entries of lists by `value` are what they sort by anyway; one
+    // written in another case is told (#5344).
+    let kept = by_prop.clone().filter(|name| {
         !name.eq_ignore_ascii_case("value")
             || ops.iter().any(|o| match o.entry {
                 ListEntry::Ref(p) => ctx.ref_of_elem(p).is_some(),
                 _ => false,
             })
     });
+    if kept.is_none()
+        && let Some(name) = by_prop.as_deref()
+        && name != "value"
+    {
+        value_in_another_case(ctx, name);
+    }
+    let by_prop = kept;
     let converted = how
         .r#type
         .as_deref()
@@ -753,6 +791,7 @@ pub(crate) fn wire_order(
     };
     if let Some(name) = &by_prop {
         prop_names_nothing(ctx, &ops, name);
+        prop_in_another_case(ctx, &ops, name);
     }
     let mut live_len = Wire::constant(n as f64);
     if n > 0 {
@@ -865,6 +904,10 @@ pub(crate) fn wire_order(
             order_ports(&mut wiring, false, &keys)
         } else {
             order_ports(&mut wiring, drawn, &keys)
+        };
+        let order = match out {
+            Out::Indices => order,
+            _ => held_while_dragged(&mut wiring, order, holds),
         };
         if !counts.is_empty() {
             let live = {
@@ -1267,8 +1310,13 @@ fn point_key(
 ) -> Option<Port> {
     // The reference names the vector's displacement; its tail is the
     // vector's `tail`.
+    // An entry of a list of vectors written in it: that vector's.
     let tail_of = tail
-        .then(|| ctx.ref_of_elem(p?))
+        .then(|| {
+            let p = p?;
+            ctx.ref_of_elem(p)
+                .or_else(|| ctx.entry_element(p, ComponentType::Vector))
+        })
         .flatten()
         .and_then(|v| ctx.ref_prop(v, "tail"));
     let mut coord = |j: usize| match tail_of {
@@ -1354,6 +1402,62 @@ fn component_of(kind: ValueKind) -> Option<ComponentType> {
         ValueKind::Point => ComponentType::Point,
         _ => return None,
     })
+}
+
+/// `doenet-w0197` for `sortByProp="name"` naming `value` in another
+/// letter case, of entries sorted by their values anyway (#5344).
+fn value_in_another_case(ctx: &mut PlanCtx<'_, '_>, name: &str) {
+    case_warning(ctx, "value", name);
+}
+
+/// `doenet-w0197`, a warning at `sortByProp="name"`, when it names a prop
+/// of an operand only in another letter case (`X` for `x`): applied for
+/// now, as a `type` written so is (TYPES-2.5, #5344).
+fn prop_in_another_case(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
+    let mut found = None;
+    for o in ops {
+        let elem = match o.entry {
+            ListEntry::Ref(p) => ctx.ref_of_elem(p),
+            _ => None,
+        };
+        let ty = match (elem, o.kind) {
+            (Some(q), _) => ctx.ref_elem_type(q),
+            (None, kind) => component_of(kind),
+        };
+        let Some(ty) = ty else { continue };
+        let defs = ty.prop_defs();
+        if defs.iter().any(|d| d.name == name) {
+            return;
+        }
+        if found.is_none() {
+            found = defs
+                .iter()
+                .find(|d| d.name.eq_ignore_ascii_case(name))
+                .map(|d| d.name);
+        }
+    }
+    let Some(canon) = found else { return };
+    case_warning(ctx, canon, name);
+}
+
+/// The warning that `sortByProp="name"` is `canon` written in another
+/// letter case, applied for now (`doenet-w0197`, TYPES-2.5).
+fn case_warning(ctx: &mut PlanCtx<'_, '_>, canon: &str, name: &str) {
+    let tag = ctx.component_type().tag();
+    ctx.warn_at_attribute(
+        "sortByProp",
+        "doenet-w0197",
+        &format!(
+            "Names are case-sensitive: write `sortByProp=\"{canon}\"`, not `sortByProp=\"{name}\"`, on a `<{tag}>`. It is applied for now, but will be an error in a later release."
+        ),
+        &[
+            ("kind", "value".to_string()),
+            ("attribute", "sortByProp".to_string()),
+            ("suggestion", canon.to_string()),
+            ("value", name.to_string()),
+            ("componentType", tag.to_string()),
+        ],
+    );
 }
 
 /// `doenet-w0198`, an error at `sortByProp="name"` (DIAGNOSTICS-2.7), when
@@ -1598,6 +1702,56 @@ fn order_ports(wiring: &mut ElemWiring, drawn: bool, keys: &[Port]) -> Vec<Port>
     };
     let head = wiring.hidden(Source::computed(spec, keys.to_vec()));
     wiring.outputs(head, n)
+}
+
+/// A sort's order, held where it was while a reader drags (#4314): each
+/// position shows its `pinnedOrder` while `dragPin` is set, else the order
+/// the operands compare to. The document sets the pin as a drag opens,
+/// with the order shown then, and clears it as the drag ends
+/// (`Document::pin_sorts`), so one drag of a sorted point past its
+/// neighbor keeps moving the point it started on. One that never `holds`
+/// needs none: a shuffle's, drawn at load, and a sort's of literals alone.
+fn held_while_dragged(wiring: &mut ElemWiring, order: Vec<Port>, holds: bool) -> Vec<Port> {
+    if !holds {
+        let positions = (1..=order.len())
+            .map(|k| Wire::constant(k as f64))
+            .collect();
+        wiring.set_sequence("pinnedOrder", positions);
+        return order;
+    }
+    let n = order.len() as u32;
+    wiring.set_sequence(
+        "pinnedOrder",
+        (0..n)
+            .map(|k| Wire::given(GivenId::ParamAt(param::PINNED_ORDER, k), f64::from(k + 1)))
+            .collect(),
+    );
+    let pinned = wiring.sequence_ports("pinnedOrder");
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, Props::PORTS.dragPin, 1.0));
+    (order.iter().zip(pinned))
+        .map(|(&computed, held)| {
+            wiring.hidden(Source::computed(
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![pick, computed, held],
+            ))
+        })
+        .collect()
+}
+
+/// A sort's `dragPin`, which the document sets while a reader drags, where
+/// its order `holds`; else 0 always.
+fn drag_pin(holds: bool) -> Wire {
+    if holds {
+        Wire::given(GivenId::Param(param::DRAG_PIN), 0.0)
+    } else {
+        Wire::constant(0.0)
+    }
+}
+
+/// Whether a sort's order can change while a reader drags, so a drag holds
+/// it: a shuffle's never does, nor a sort's of literal text alone.
+fn holds_through_drags(drawn: bool, children: &[ListPiece]) -> bool {
+    !drawn && children.iter().any(|p| !matches!(p, ListPiece::Text(_)))
 }
 
 /// Whether `text` is a number written as a decimal (`3`, `-0.5`), which a

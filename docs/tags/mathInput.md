@@ -827,11 +827,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$mi[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi[2]"'
 ```
 
 ```yaml case
@@ -853,12 +848,6 @@ expectedFailures:
         reason: "`.x` of a scalar is the whole scalar; no info at load where a reader could cause it"
         fails:
             - 'after step 2 (typeMath): shows'
-            - 'no info at "$mi.x"'
-            - 'no info at "$mi.y"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$mi.x"'
             - 'no info at "$mi.y"'
 ```
@@ -893,11 +882,6 @@ expectedFailures:
         fails:
             - 'no info at "$mi.vector[$i]"'
             - 'no info at "$mi.matrix[$i]"'
-            - 'no info at "$mi.z"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$mi.z"'
 ```
 
@@ -1271,11 +1255,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point name=\"P\">($b2, 1)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($b2, 1)</point>"'
 ```
 
 ```yaml case
@@ -1289,11 +1268,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<point name=\"P\">($a, 1)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($a, 1)</point>"'
 ```
@@ -1422,11 +1396,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<point name=\"P\">($a, 1)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($a, 1)</point>"'
 ```
@@ -1768,12 +1737,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$mi[1]"'
-            - 'no info at "$mi[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$mi[1]"'
             - 'no info at "$mi[2]"'
@@ -2200,11 +2163,6 @@ expectedFailures:
             - "after the load: renders b: minWidth"
             - 'after the load: no error at "minWidth=\"abc\""'
             - 'after the load: no error at "minWidth=\"-5\""'
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ### mathInput.label-position: `labelPosition` places the label before or after the box, before it by default
@@ -2265,11 +2223,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "labelPosition=\"$ti\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -2323,9 +2276,4 @@ expectedFailures:
         fails:
             - 'no info at "labelPosition=\"$ti\""'
             - 'unexpected info doenet-i0048 at "<mathInput name=\"mi\" labelPosition=\"$ti\"><label>L</label></mathInput>"'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```

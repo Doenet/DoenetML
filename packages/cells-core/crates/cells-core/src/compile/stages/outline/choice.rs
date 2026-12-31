@@ -318,6 +318,23 @@ impl Outlining<'_> {
         for n in no_options {
             self.warn_no_option(n);
         }
+        // A select whose `numToSelect` is 0 or below picks nothing,
+        // silently, with no options too (CHOICES-2.5, #5475): it is given
+        // one empty option it never picks.
+        if !reactive
+            && branches.is_empty()
+            && d.attr(el, "numToSelect").is_some_and(|a| {
+                self.rd()
+                    .attr_text(a)
+                    .and_then(|t| t.trim().parse::<f64>().ok())
+                    .is_some_and(|n| n <= 0.0)
+            })
+        {
+            branches.push((None, Vec::new(), 1.0));
+            branch_keys.push("option#0".into());
+            keeps_blank.push(self.blank_receiver);
+            for_variants.push(Vec::new());
+        }
         if branches.is_empty() {
             return Err(if reactive {
                 Error::Unsupported(format!("<{tag}> with no branches"))
@@ -1540,9 +1557,13 @@ impl Outlining<'_> {
                         _ => true,
                     })
                 {
-                    return Err(Error::CopyWithStateAddsOptions {
-                        referent: self.ar.ref_display(d, p).to_string(),
-                    });
+                    return Err(crate::compile::stages::plan::with_choices_by_reference(
+                        d,
+                        own,
+                        Error::CopyWithStateAddsOptions {
+                            referent: self.ar.ref_display(d, p).to_string(),
+                        },
+                    ));
                 }
             }
             // An extend of a feedback extending a prop (`$f1` of `<feedback
@@ -2008,26 +2029,7 @@ impl Outlining<'_> {
         };
         let referent = format!("${}", self.ar.ref_display(d, p));
         let tag = d.str(own).to_string();
-        if let Some(attribute) = d
-            .attrs(own)
-            .map(|a| d.attr_name(a))
-            .find(|n| deciding.iter().any(|k| k.eq_ignore_ascii_case(n)))
-        {
-            return Err(Error::ExtendAttributeChangesContent {
-                attribute: attribute.to_string(),
-                referent,
-                tag,
-                source_is_list: None,
-            });
-        }
-        if d.children(own).iter().any(|&k| match d.kind(k) {
-            NodeKind::Text => !d.str(k).trim().is_empty(),
-            NodeKind::Other => false,
-            _ => true,
-        }) {
-            return Err(Error::ExtendChildrenChangeContent { referent, tag });
-        }
-        Ok(())
+        super::repeat_copies::extend_changes_content(d, own, deciding, referent, tag)
     }
 
     /// The branches of choice `own`, rebuilt from choice `src`, which
@@ -2068,7 +2070,7 @@ impl Outlining<'_> {
             at.steps
                 .push(Step::Item(crate::components::Collection::Picks, pick));
             at.steps.push(Step::InOption(xs));
-            self.link_body(&at, ys, xs, "(the choice's branch)");
+            self.link_body(&at, ys, xs, "(the choice's branch)", false);
         }
     }
 
@@ -2101,13 +2103,17 @@ impl Outlining<'_> {
 
     /// Links body `ys`, shown again from body `xs`, which `at` names from
     /// `ys`: each plain component to its counterpart, and what a repeat or
-    /// a choice in it holds the same way, one level down.
+    /// a choice in it holds the same way, one level down. With `seed` (the
+    /// iterations of a repeat rebuilt in a `copyWithState`), each stays
+    /// planned as written and is seeded from its counterpart after
+    /// planning (`Clones::seeded`, #4433).
     pub(super) fn link_body(
         &mut self,
         at: &RefPlan,
         ys: TemplateId,
         xs: TemplateId,
         label: &'static str,
+        seed: bool,
     ) {
         let by_node: HashMap<NodeId, ElemId> = self
             .outlined(xs)
@@ -2117,7 +2123,11 @@ impl Outlining<'_> {
             .filter(|(_, x)| x.node != NodeId::NONE)
             .map(|(i, x)| (x.node, ElemId::from_index(i)))
             .collect();
-        self.link_ref_children(at, ys, xs, label);
+        // Seeded, what is planned as written stays so: its `$ref`
+        // children name what they name where it stands.
+        if !seed {
+            self.link_ref_children(at, ys, xs, label);
+        }
         for y in ElemId::below(self.outlined(ys).elems.len()) {
             let row = &self.outlined(ys).elems[y.index()];
             if row.cloned {
@@ -2136,16 +2146,28 @@ impl Outlining<'_> {
                     inner.steps.push(Step::Iter(IndexPlan {
                         terms: vec![IndexTerm::Iter(0)],
                     }));
-                    self.link_body(&inner, yb, xb, label);
+                    self.link_body(&inner, yb, xb, label, seed);
                     continue;
                 }
+                // A choice in a seeded iteration is made anew, as before.
+                (Body::Choice(_), Body::Choice(_)) if seed => continue,
                 (&Body::Choice(yc), &Body::Choice(xc)) => {
                     self.link_branches(&plan, yc, xc);
                     continue;
                 }
                 _ => continue,
             }
+            if seed && row.component_type != self.outlined(xs).elems[x.index()].component_type {
+                continue;
+            }
             let link = self.ar.push_ref(plan);
+            if seed {
+                // Made again when first shown, as a copy with state is.
+                self.outlined_mut(ys).elems[y.index()].copy = CopyKind::CopyWithState;
+                self.work.clones.seeded.insert((ys, y), link);
+                crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
+                continue;
+            }
             let row = &mut self.outlined_mut(ys).elems[y.index()];
             row.extend = Some(link);
             row.cloned = true;

@@ -136,16 +136,6 @@ doenetML: |
     <p name="p">$s.value|$s.text|$s.latex|$s.math|$l.value|$l.text</p>
 expect:
     showsOf: [{ name: p, shows: "4|4|4|4|c|c" }]
-expectedFailures:
-    cells:
-        ref: "#5224"
-        reason: "the properties name nothing"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0106 at "$s.text"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.latex"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.math"'
-            - 'after the load: unexpected error doenet-e0106 at "$l.text"'
 ```
 
 ## How many
@@ -238,11 +228,6 @@ expectedFailures:
         reason: "no info at an index past this variant's count, and one info in a document that variants may repeat, at the first selection"
         fails:
             - 'no info at "<selectFromSequence name=\"s\" from=\"5\" to=\"5\" withReplacement numToSelect=\"$n\"/>"'
-            - 'no info at "$s[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at an index past this variant's count"
-        fails:
             - 'no info at "$s[2]"'
 ```
 

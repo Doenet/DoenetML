@@ -113,8 +113,7 @@ expectedFailures:
         ref: "#5841, #5180"
         reason: "blanks, not NaN; no info at load where a reader could cause it"
         fails:
-            - "after the load: q shows"
-            - 'no info at "function=\"$f\""'
+            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -228,11 +227,6 @@ expectedFailures:
         fails:
             - 'no info at "$fi[4]"'
             - 'no info at "numIterates=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numIterates=\"$n\""'
 ```
 
 ```yaml case
@@ -316,12 +310,6 @@ expectedFailures:
         fails:
             - 'no info at "numIterates=\"$n\""'
             - 'no info at "function=\"$f\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numIterates=\"$n\""'
-            - 'no info at "function=\"$f\""'
 ```
 
 ```yaml case
@@ -347,12 +335,6 @@ expectedFailures:
             - 'no info at "numIterates=\"$n\""'
             - 'no info at "function=\"$f\""'
             - 'no info at "variables=\"$x $y\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numIterates=\"$n\""'
-            - 'no info at "function=\"$f\""'
 ```
 
 ## Read as numbers
@@ -605,12 +587,6 @@ expectedFailures:
         fails:
             - 'no info at "numIterates=\"$n\""'
             - 'no info at "function=\"$f\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numIterates=\"$n\""'
-            - 'no info at "function=\"$f\""'
 ```
 
 ## Attributes
@@ -762,11 +738,6 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): p shows'
             - 'no info at "numIterates=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numIterates=\"$n\""'
 ```
 
 ### functionIterates.function: with no `function` there are no iterates, and an error
@@ -901,11 +872,10 @@ expectedFailures:
         fails:
             - 'no info at "function=\"$f\""'
     cells:
-        ref: "#4299, #5180"
-        reason: "an initial value of another size gives iterates of blank pairs, not blanks, and has no info"
+        ref: "#4299"
+        reason: "an initial value of another size gives iterates of blank pairs, not blanks"
         fails:
             - 'after step 1 (typeMath): p shows'
-            - 'no info at "function=\"$f\""'
 ```
 
 ```yaml case
@@ -930,12 +900,11 @@ expectedFailures:
             - 'no info at "function=\"$f\""'
             - 'no info at "variables=\"$vars\""'
     cells:
-        ref: "#4404, #4299, #5180"
-        reason: "one variable is read from the reference, and the iterates are blank; no info at load where a reader could cause it"
+        ref: "#4404, #4299"
+        reason: "one variable is read from the reference, and the iterates are blank"
         fails:
             - 'after the load: p shows'
             - 'after step 3 (typeMath): p shows'
-            - 'no info at "function=\"$f\""'
 ```
 
 ## Open items

@@ -286,6 +286,14 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("globalInfimum", Is(C::Math)),
     ("globalMaximum", Is(C::Math)),
     ("globalSupremum", Is(C::Math)),
+    ("globalMinimumLocation", Is(C::Number)),
+    ("globalMinimumValue", Is(C::Number)),
+    ("globalInfimumLocation", Is(C::Number)),
+    ("globalInfimumValue", Is(C::Number)),
+    ("globalMaximumLocation", Is(C::Number)),
+    ("globalMaximumValue", Is(C::Number)),
+    ("globalSupremumLocation", Is(C::Number)),
+    ("globalSupremumValue", Is(C::Number)),
     // A renderer's run of sampled values, read together.
     ("curve", Code),
     ("samples", Code),
@@ -577,6 +585,7 @@ impl ComponentType {
             AnyOrder => &[],
             Pretzel => &[
                 ("numProblems", Is(Integer)),
+                ("numSubmittedResponses", Is(Integer)),
                 ("mode", Is(Text)),
                 ("maxNumColumns", Is(Integer)),
                 ("creditAchievedIfSubmit", Is(Number)),
@@ -593,6 +602,7 @@ impl ComponentType {
             Legend => &[("position", Is(Text))],
             Matching => &[
                 ("numPremises", Is(Integer)),
+                ("numSubmittedResponses", Is(Integer)),
                 ("numResponses", Is(Integer)),
                 ("activePremises", Is(Integer)),
                 ("activeResponses", Is(Integer)),
@@ -617,6 +627,7 @@ impl ComponentType {
             ],
             CardSort => &[
                 ("numPremises", Is(Integer)),
+                ("numSubmittedResponses", Is(Integer)),
                 ("responseOrder", Is(Math)),
                 ("activeCards", Is(Integer)),
                 ("numResponses", Is(Integer)),
@@ -932,6 +943,8 @@ impl ComponentType {
                 ("median", Is(Number)),
                 ("quartile3", Is(Number)),
                 ("maximum", Is(Number)),
+                // Held as one math, a list of its outliers (#2960).
+                ("outliers", Is(Math)),
             ],
             Evaluate => &[
                 ("applied", Code),
@@ -993,7 +1006,8 @@ impl ComponentType {
                 ("value", Is(Math)),
             ],
             MathValue => &[("value", Is(Math))],
-            OverValueMathList | OverValueNumberList | OverValuePointList | OverValueVectorList => &[("value", Is(Math))],
+            // `tails`: a vector list's entries' tails, unnamed (#4850).
+            OverValueMathList | OverValueNumberList | OverValuePointList | OverValueVectorList => &[("value", Is(Math)), ("tails", Is(Math))],
             OverValueTextList => &[("written", Is(Text))],
             OverValueBooleanList => &[("written", Is(Text)), ("trueWord", Is(Text))],
 
@@ -1068,12 +1082,12 @@ impl ComponentType {
                 ("numerator", Is(Math)),
                 ("denominator", Is(Math)),
                 ("valueChanged", Is(Boolean)),
-                ("minComponentWidth", Is(Integer)),
+                ("minComponentWidth", Is(Text)),
             ],
             MatrixInput | BoundMatrixInput => &[
                 ("value", Is(Math)),
                 ("valueChanged", Is(Boolean)),
-                ("minComponentWidth", Is(Integer)),
+                ("minComponentWidth", Is(Text)),
             ],
             MatrixInputRow | SpreadsheetGrid => &[],
             // Its places' texts, as the grid's formulas read them (#2970).
@@ -1383,6 +1397,8 @@ impl ComponentType {
                 ("normalize", Is(Boolean)),
             ],
             Function | Derivative => &[
+                // Its variables, one math each (#5184).
+                ("variables", ListOf(Math)),
                 // An interpolated function's pieces as one value, for a
                 // reader.
                 ("pieces", Code),
@@ -1459,9 +1475,11 @@ impl ComponentType {
                 ("products", Is(Math)),
             ],
             SelectFromSequence => &[("value", ByElement)],
-            // The order its items are shown in (ADR 0053).
+            // The order its items are shown in (ADR 0053), and the order a
+            // reader's drag holds a sort's at (ADR 0120 A20).
             Sort | Shuffle => &[
                 ("componentOrder", ListOf(Integer)),
+                ("pinnedOrder", ListOf(Integer)),
                 ("inOrderOfComponents", Is(Boolean)),
             ],
             Intersection | CappedPointList => &[],
@@ -1475,7 +1493,10 @@ impl ComponentType {
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],
-            SortIndices | BinCounts => &[],
+            SortIndices => &[],
+            // The cut points `bins` lists, held as one math, a list
+            // (#2960).
+            BinCounts => &[("binEdges", Is(Math))],
             // Its number among the document's equations, as text (ADR
             // 0044, amended), and whether a row is numbered.
             NumberedEquation => &[("equationNumber", Is(Integer)), ("equationTag", Is(Text))],
@@ -1752,6 +1773,15 @@ impl ComponentType {
                 // Its `closed` attribute read back (ADR 0124): which end
                 // of its bins is closed, not COMMON's boolean.
                 ("closed", Is(Text)),
+                // What its drawing chooses (#2960): the extents of its
+                // axes, and a histogram's cut points and counts, each
+                // held as one math, a list.
+                ("xMin", Is(Number)),
+                ("yMin", Is(Number)),
+                ("xMax", Is(Number)),
+                ("yMax", Is(Number)),
+                ("binEdges", Is(Math)),
+                ("binCounts", Is(Math)),
             ],
             CobwebPolyline => &[
                 ("vertices", ListOf(Point)),

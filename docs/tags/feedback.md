@@ -372,12 +372,6 @@ expectedFailures:
         fails:
             - 'no warning at "<graph />"'
             - 'unexpected warning doenet-w0107 at "<p><graph /><ul><li>x: <answer name=\"ans\"><mathInput name=\"mi\" />x</answer> <feedback condition=\"$ans.numSubmissions > 1\">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'no warning at "<graph />"'
-            - 'unexpected warning doenet-w0107 at "<p><graph /><ul><li>x: <answer name=\"ans\"><mathInput name=\"mi\" />x</answer> <feedback condition=\"$ans.numSubmissions > 1\">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>"'
 ```
 
 ### feedback.award-condition: a condition reading an award changes with what the award was awarded
@@ -963,11 +957,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$ans.feedbacks[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$ans.feedbacks[1]"'
 ```
 
 ```yaml case
@@ -1105,14 +1094,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 2 (submit): shows"
             - 'no error at "feedbackCodes=\"lostpiBAD goodJob\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - 'no error at "feedbackCodes=\"lostpiBAD goodJob\""'
-            - 'unexpected warning cells-unknown-feedback-code at "feedbackCodes=\"lostpiBAD goodJob\""'
 ```
 
 ```yaml case
@@ -1133,14 +1114,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 2 (submit): shows"
             - 'no error at "feedbackCodes=\"noSuchCode\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - 'no error at "feedbackCodes=\"noSuchCode\""'
-            - 'unexpected warning cells-unknown-feedback-code at "feedbackCodes=\"noSuchCode\""'
 ```
 
 
@@ -1212,14 +1185,6 @@ expectedFailures:
             - "after step 2 (submit): shows"
             - "after step 4 (submit): shows"
             - 'no error at "credit=\"-1\""'
-    cells:
-        ref: "#5284"
-        reason: "no error at a credit out of range"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - 'no error at "credit=\"-1\""'
 ```
 
 ```yaml case
@@ -1240,11 +1205,4 @@ expectedFailures:
         reason: "the document doesn't load"
         fails:
             - "does not load: Error: Cannot read properties of undefined (reading 'createAttributesObject')"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$c1.feedbacks[1]"'
-            - 'no info at "$c1.feedbacks[2]"'
-            - 'no info at "$c2.feedbacks[1]"'
 ```

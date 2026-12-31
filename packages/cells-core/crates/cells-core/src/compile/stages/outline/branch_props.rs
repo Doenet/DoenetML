@@ -948,7 +948,7 @@ impl Outlining<'_> {
                             .contains(&(cid, id));
                     let path: Box<[NameId]> = if own { Box::new([]) } else { Box::new([id]) };
                     self.make_member_clones(cid, &path);
-                    if self.rd().iface_indexable(cid, &path) {
+                    if self.rd().iface_indexable_by(cid, &path, !rest.is_empty()) {
                         self.make_branch_item(cid, path, scope, m, i, expr, &rest);
                     }
                 }

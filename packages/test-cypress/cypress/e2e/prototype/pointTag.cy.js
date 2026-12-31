@@ -10,7 +10,12 @@
  * Not ported here: "skip actions when drag slow point", `it.skip` in the
  * original.
  */
-import { dragInGraph, loadPrototype, setRunnerFlag } from "./prototype";
+import {
+    dragInGraph,
+    loadPrototype,
+    releaseInGraph,
+    setRunnerFlag,
+} from "./prototype";
 
 describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
     beforeEach(() => {
@@ -262,5 +267,46 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
         loadPrototype(doenetML);
 
         cy.get("#p").should("contain.text", "(3,5)");
+    });
+
+    it("a point's coordinates show while it is dragged unless showCoordsWhenDragging is false (#3346)", () => {
+        loadPrototype(`
+    <graph name="g">
+        <point name="A" showCoordsWhenDragging="false">(-5,0)</point>
+        <point name="B">(5,0)</point>
+    </graph>
+    <p name="p">$A $B</p>
+    `);
+        cy.get("#p").should("contain.text", "(5,0)");
+
+        // JSXGraph's box of coordinates, shown while a point is dragged.
+        const infobox = () =>
+            cy.get("#g").then(($g) => {
+                const box = $g[0].querySelector(".JXGinfobox");
+                return box && Cypress.dom.isVisible(box) ? "shown" : "hidden";
+            });
+
+        dragInGraph("#g", [-5, 0], [-6, 2], undefined, { release: false });
+        infobox().should("equal", "hidden");
+        releaseInGraph("#g", [-6, 2]);
+        cy.get("#p").should("contain.text", "(−6,2)");
+        dragInGraph("#g", [5, 0], [6, 2], undefined, { release: false });
+        infobox().should("equal", "shown");
+        releaseInGraph("#g", [6, 2]);
+        cy.get("#p").should("contain.text", "(6,2)");
+    });
+
+    it("one drag of a sorted point past its neighbor keeps moving the point it started on (#3346, #4314)", () => {
+        loadPrototype(`
+    <setup><point name="A">(1,1)</point><point name="B">(3,1)</point><sort name="s" sortByComponent="1">$A $B</sort></setup>
+    <graph name="g"><point name="P" extend="$s[1]"/></graph>
+    <p name="p">$A $B</p>
+    `);
+        cy.get("#p").should("contain.text", "(1,1) (3,1)");
+
+        // One drag, press to release, whose middle passes B: its moves name
+        // the drag, so the sort keeps P on A until it is let go.
+        dragInGraph("#g", [1, 1], [6, 5]);
+        cy.get("#p").should("contain.text", "(6,5) (3,1)");
     });
 });

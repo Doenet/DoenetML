@@ -673,12 +673,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<cell>X</cell>"'
             - 'after the load: unexpected warning doenet-w0266 at "<column hAlign=\"end\"><cell>X</cell></column>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<cell>X</cell>"'
-            - 'after the load: unexpected warning doenet-w0266 at "<column hAlign=\"end\"><cell>X</cell></column>"'
 ```
 
 ```yaml case
@@ -1395,13 +1389,6 @@ doenetML: |
     </tabular>
 expect:
     showsOf: [{ name: t, shows: "April 1–April 9 3 Amount due 4" }]
-expectedFailures:
-    cells:
-        ref: "#4871"
-        reason: "a false warning at what is written in the cell"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "<ndash/>'
-            - 'after the load: unexpected warning doenet-w0203 at "<br/>'
 ```
 
 ### tabular.cell-prefill: a cell that holds nothing holds its `prefill`

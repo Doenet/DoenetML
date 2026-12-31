@@ -7,7 +7,7 @@ use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::{Error, Result};
-use crate::limits::{MAX_VEC_IN, byte};
+use crate::limits::{MAX_VEC_IN, MAX_WIDE_VEC_IN, byte};
 use crate::program::{Pivot, Post, RigidOpts, SymKind, VecOp};
 use crate::tick::snap::Shape;
 
@@ -62,6 +62,11 @@ component! {
         // 0137, amended); read by a reference to one whole or to its
         // third coordinate, never planned in the plane.
         inSpace: by_planner { unnamed },
+        // What an answer records of it, written in a
+        // `<considerAsResponses>`: the empty text, or the blank while a
+        // vertex is missing (TYPES-2.2, as the current core records a
+        // component with no value, #3680); absent anywhere else.
+        responseText: by_planner { private, text },
     }
     combined_props {
         center: [cx, cy],
@@ -134,6 +139,9 @@ pub const AREA: usize = Props::AT.area;
 /// Plans a polygon from its `vertices` and, when it is `rigid` or
 /// `preserveSimilarity`, how a drag may move it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("vertices"));
+
     let mut wiring = plan_vertices(ctx, ComponentType::Polygon, &[])?;
     let allowed = Attrs::of(ctx.record()).allowReflection;
     wiring.set_planned([(
@@ -261,7 +269,7 @@ pub(super) fn plan_vertices(
     };
     // The center, and the perimeter and area: one `Centroid` and one
     // `PolygonMeasures` over the vertices, each reading at most
-    // `MAX_VEC_IN` inputs.
+    // `MAX_WIDE_VEC_IN` inputs, which `MAX_VERTICES` fits (#3016).
     // With no vertices it has no center, and encloses nothing: a perimeter
     // and an area of 0, the current core's (#4140).
     let [cx, cy, perimeter, area] = if n == 0 {
@@ -271,14 +279,14 @@ pub(super) fn plan_vertices(
             Wire::constant(0.0),
             Wire::constant(0.0),
         ]
-    } else if 2 * n > MAX_VEC_IN {
+    } else if 2 * n > MAX_WIDE_VEC_IN {
         let w = ctx.warn_with(
             LIMIT,
             &format!(
                 "the center, perimeter and area of a polygon of more than {} vertices are not supported",
-                MAX_VEC_IN / 2
+                MAX_WIDE_VEC_IN / 2
             ),
-            &limit_args(ctx.component_type().tag(), Some(MAX_VEC_IN / 2)),
+            &limit_args(ctx.component_type().tag(), Some(MAX_WIDE_VEC_IN / 2)),
         );
         [(); 4].map(|_| Wire::undefined(w))
     } else {
@@ -376,10 +384,50 @@ pub(super) fn plan_vertices(
         };
         wiring.set_planned([(ports.perimeter, perimeter), (ports.area, area)]);
     }
+    if component_type == ComponentType::Polygon {
+        let text = if ctx.within(|ty| ty == ComponentType::ConsiderAsResponses) {
+            response_text(ctx, &mut wiring, &vertex_ports)
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned([(ports.responseText, text)]);
+    }
     let (num_dimensions, points_in_space) = Space::wires(space);
     wiring.set_planned([(dims.0, num_dimensions), (dims.1, points_in_space)]);
     wiring.set_list(points);
     Ok(wiring)
+}
+
+/// A polygon's `responseText`: the empty text, or the missing text while
+/// any of `vertices` is blank (a coordinate NaN).
+fn response_text(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    vertices: &[[Port; 2]],
+) -> Wire {
+    let empty = Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))).into();
+    let mut any: Option<Port> = None;
+    for &[x, _] in vertices {
+        let zero = wiring.hidden(Source::constant(0.0));
+        let one = wiring.hidden(Source::constant(1.0));
+        let none = wiring.hidden(Source::computed(OpSpec::Mul, vec![x, zero]));
+        let blank = wiring.hidden(Source::computed(OpSpec::NanTo, vec![none, one]));
+        any = Some(match any {
+            None => blank,
+            Some(a) => wiring.hidden(Source::computed(OpSpec::Max, vec![a, blank])),
+        });
+    }
+    let Some(any) = any else {
+        return empty;
+    };
+    let one = wiring.hidden(Source::constant(1.0));
+    let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![any, one]));
+    let empty = wiring.hidden_wire(empty);
+    let missing = wiring.hidden(Source::Leaf(Leaf::missing_text()));
+    Wire::computed(
+        OpSpec::Vec(VecOp::Choose { n: 2 }),
+        vec![pick, empty, missing],
+    )
 }
 
 /// Whether `rotateAround` names a point: as a flag (bare, or `true`) or as

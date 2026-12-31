@@ -87,6 +87,11 @@ pub(crate) enum Rejected {
     Boolean,
     /// Said by the attributes written beside it.
     Overspecified,
+    /// Written with no value, where it takes a text or a list (#5065).
+    NoValue,
+    /// A boolean written as a condition of constants that mixes a number
+    /// with true and false (`hide="not 1"`, VALUES-1.4, #5234).
+    Mixed,
 }
 
 /// What an element is made from its referent as (ADR 0056).
@@ -278,8 +283,6 @@ struct Rare {
     /// or `false`, each with what it was written as
     /// ([`Dast::settle_conditions`]).
     settled: Vec<(NodeId, StrId)>,
-    /// Those attributes that hold a type mix, each with its element.
-    mixed: Vec<(NodeId, AttrId)>,
     /// The attributes the parser's external expansion writes for its own
     /// bookkeeping (`source-1:name`, `source:sequence`, NAMES-1.6), each
     /// with its element, in node order: taken out of what the element
@@ -767,6 +770,13 @@ impl Dast {
         self.path[..end].iter().any(|&p| self.is_named(p, name))
     }
 
+    /// [`Self::mentions_part`], a site's reference too: for a part whose
+    /// value is planned only where a reference may read it, and whose
+    /// planning changes nothing the document shows or saves (`anchor`).
+    pub fn mentions_part_or_site(&self, name: &str) -> bool {
+        self.path.iter().any(|&p| self.is_named(p, name))
+    }
+
     /// A macro's path parts joined by `.`, without the `$` or indices: for
     /// messages. An element written where a value is read (ADR 0113) is
     /// shown as its tag, `<boolean>`.
@@ -1076,6 +1086,27 @@ impl Dast {
     /// whose own readers judge one written with nothing, nor the parser's
     /// bookkeeping.
     fn write_bare_true(&mut self) {
+        // A text or a list written with no value is an error at it, read
+        // as not written (ATTRIBUTES-1.1, #5065).
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element {
+                continue;
+            }
+            let bare: Vec<AttrId> = self
+                .attrs(n)
+                .filter(|&a| {
+                    self.attr_children(a).is_empty()
+                        && crate::components::attr_takes_text_or_list(
+                            self.str(n),
+                            self.attr_name(a),
+                        )
+                })
+                .collect();
+            // Last first, so each one's id stays where it is.
+            for a in bare.into_iter().rev() {
+                self.take_out(n, a, Rejected::NoValue);
+            }
+        }
         let names = ["name", "extend", "copy", "copyWithState"];
         let found: Vec<AttrId> = NodeId::below(self.len())
             .filter(|&n| self.kind(n) == NodeKind::Element)
@@ -1201,11 +1232,13 @@ impl Dast {
         self.rare_mut().conditions = made;
     }
 
-    /// Each boolean attribute written as a condition of constants (`hide="2
-    /// > 1"`, `hide="not 1"`) is read as the `true` or `false` it says, by
-    /// every reader (ATTRIBUTES-1.3). One holding a type mix is listed for
-    /// the lint to warn at ([`Dast::mixed`], VALUES-1.4, #4485).
+    /// Each boolean attribute written as a condition of constants
+    /// (`hide="2 > 1"`) is read as the `true` or `false` it says, by every
+    /// reader (ATTRIBUTES-1.3). One holding a type mix (`hide="not 1"`) is
+    /// taken out, read as not written, with the lint's error at it
+    /// (VALUES-1.4, DIAGNOSTICS-2.8, #4485, #5234).
     fn settle_conditions(&mut self) {
+        let mut mixed = Vec::new();
         for n in NodeId::below(self.len()) {
             if self.kind(n) != NodeKind::Element {
                 continue;
@@ -1233,17 +1266,25 @@ impl Dast {
                     self.intern_late(if says.holds { "true" } else { "false" });
                 let rare = self.rare_mut();
                 rare.settled.push((text, was));
-                if says.mixed {
-                    rare.mixed.push((n, a));
+                // One the element doesn't accept is refused as such, not
+                // taken out.
+                let accepted = || {
+                    crate::components::ComponentType::from_tag(self.str(n)).is_some_and(|ty| {
+                        crate::components::accepted_attributes(ty)
+                            .iter()
+                            .any(|(name, _)| name.eq_ignore_ascii_case(self.attr_name(a)))
+                    })
+                };
+                if says.mixed && accepted() {
+                    mixed.push((n, a));
                 }
             }
         }
-    }
-
-    /// The boolean attributes written as a condition of constants that
-    /// holds a type mix, each with its element.
-    pub(crate) fn mixed(&self) -> &[(NodeId, AttrId)] {
-        self.rare.as_ref().map_or(&[], |r| &r.mixed)
+        // The last of an element's first, so each earlier one stands where
+        // it did.
+        for (n, a) in mixed.into_iter().rev() {
+            self.take_out(n, a, Rejected::Mixed);
+        }
     }
 
     /// The text node `n` as written, where loading settled it
@@ -1448,6 +1489,81 @@ impl Dast {
             self.attr_c_start.push(self.children.len() as u32);
             self.attr_c_count.push(1);
             self.children.push(m);
+        }
+    }
+
+    /// Writes the one reference a `<matrixInput>` holds as its child, with
+    /// no `bindValueTo` written, as its `bindValueTo`: a child binds the
+    /// input as that attribute does (INTERACTION-1.1, #4937). The version
+    /// hash stays the document's.
+    pub(crate) fn write_matrix_input_children(&mut self) {
+        let found = self.matrix_input_children();
+        if found.is_empty() {
+            return;
+        }
+        self.bind_matrix_input_children(found);
+    }
+
+    /// Each `<matrixInput>` with no `bindValueTo` whose one child is a
+    /// reference, with that reference.
+    pub(crate) fn matrix_input_children(&self) -> Vec<(NodeId, NodeId)> {
+        NodeId::below(self.len())
+            .filter(|&n| {
+                self.kind(n) == NodeKind::Element
+                    && self.str(n) == "matrixInput"
+                    && self.attr(n, "bindValueTo").is_none()
+            })
+            .filter_map(|n| {
+                // Its label and descriptions aside.
+                let mut refs = self.children(n).iter().copied().filter(|&c| {
+                    !(self.kind(c) == NodeKind::Text && self.str(c).trim().is_empty())
+                        && !(self.kind(c) == NodeKind::Element
+                            && matches!(self.str(c), "label" | "shortDescription" | "description"))
+                });
+                let m = refs.next()?;
+                (refs.next().is_none() && self.kind(m) == NodeKind::Macro).then_some((n, m))
+            })
+            .collect()
+    }
+
+    fn bind_matrix_input_children(&mut self, found: Vec<(NodeId, NodeId)>) {
+        if self.document.is_none() {
+            self.document = Some(DocumentPart {
+                nodes: self.len(),
+                path: self.path.len(),
+                hash: self.hash_all(),
+            });
+        }
+        let bind = self.intern_late("bindValueTo");
+        for (n, m) in found {
+            let i = n.index();
+            let (s, c) = (self.a_start[i] as usize, self.a_count[i] as usize);
+            self.a_start[i] = self.attr_name.len() as u32;
+            self.a_count[i] = (c + 1) as u32;
+            for a in s..s + c {
+                self.attr_name.push(self.attr_name[a]);
+                self.attr_c_start.push(self.attr_c_start[a]);
+                self.attr_c_count.push(self.attr_c_count[a]);
+                self.attr_read.push();
+                if self.attr_read.get(a) {
+                    self.attr_read.mark(self.attr_name.len() - 1);
+                }
+            }
+            self.attr_name.push(bind);
+            self.attr_read.push();
+            self.attr_c_start.push(self.children.len() as u32);
+            self.attr_c_count.push(1);
+            self.children.push(m);
+            // Its other children, the reference left out.
+            let kept: Vec<NodeId> = self
+                .children(n)
+                .iter()
+                .copied()
+                .filter(|&c| c != m)
+                .collect();
+            self.c_start[i] = self.children.len() as u32;
+            self.c_count[i] = kept.len() as u32;
+            self.children.extend(kept);
         }
     }
 

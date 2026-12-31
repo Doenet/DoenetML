@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use crate::components::ComponentType;
 use crate::dast::{Dast, NodeId, NodeKind};
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::Sink;
 
 pub(crate) mod color;
 pub(crate) mod describe;
@@ -168,40 +168,21 @@ pub(crate) fn is_live_setting(d: &Dast, n: NodeId, name: &str) -> bool {
     matches!(literal_or_text(d, n, name), Some(Err(())))
 }
 
-/// Settle the styles of `dast`: every scope's table, and the diagnostics
-/// reading them made (contrast, a second palette, an unknown palette). A
+/// Settle the styles of `dast`: every scope's table, telling `diags` what
+/// reading them finds (contrast, a second palette, an unknown palette). A
 /// value written as a reference is its text in `live`; one with none
-/// there, or that its key can't take, is read as not written.
-pub(crate) fn settle(dast: &Dast, live: &LiveSettings) -> (StyleTables, Vec<Diagnostic>) {
+/// there, or that its key can't take, is read as not written. The compile
+/// keeps what it finds, a run discards it ([`Sink::discarding`]): the
+/// tables made anew from a reader's values say nothing (step D).
+pub(crate) fn settle(dast: &Dast, live: &LiveSettings, diags: &mut Sink) -> StyleTables {
     let mut tables = StyleTables::default();
-    let mut diags = Vec::new();
     let root = Arc::new(Scope::root());
     let names = names(dast);
-    let scope = scope_of(
-        dast,
-        live,
-        &names,
-        Dast::ROOT,
-        &root,
-        &mut tables,
-        &mut diags,
-    );
+    let scope = scope_of(dast, live, &names, Dast::ROOT, &root, &mut tables, diags);
     tables.scopes.insert(Dast::ROOT, scope.clone());
-    visit(
-        dast,
-        live,
-        &names,
-        Dast::ROOT,
-        &scope,
-        &mut tables,
-        &mut diags,
-    );
-    headings::settle(dast, &mut tables.headings, &mut diags);
-    // The same finding read off a table and the tables inheriting it is
-    // one diagnostic.
-    let mut seen = crate::fx::HashSet::default();
-    diags.retain(|d| seen.insert((d.code, d.node, d.message.clone())));
-    (tables, diags)
+    visit(dast, live, &names, Dast::ROOT, &scope, &mut tables, diags);
+    headings::settle(dast, &mut tables.headings, diags);
+    tables
 }
 
 pub(super) fn element_type(d: &Dast, n: NodeId) -> Option<ComponentType> {
@@ -217,7 +198,7 @@ fn visit(
     n: NodeId,
     inherited: &Arc<Scope>,
     tables: &mut StyleTables,
-    diags: &mut Vec<Diagnostic>,
+    diags: &mut Sink,
 ) {
     for &c in d.children(n) {
         if d.kind(c) != NodeKind::Element {
@@ -403,7 +384,7 @@ fn scope_of(
     n: NodeId,
     parent: &Arc<Scope>,
     tables: &mut StyleTables,
-    diags: &mut Vec<Diagnostic>,
+    diags: &mut Sink,
 ) -> Arc<Scope> {
     let mut definitions = Vec::new();
     let mut palettes = Vec::new();
@@ -501,11 +482,11 @@ fn scope_of(
     for (i, &p) in palettes.iter().enumerate() {
         let index = palette_of(d, live, p, diags);
         if i + 1 < palettes.len() {
-            diags.push(Diagnostic::warning(
+            diags.warning(
                 "doenet-w0083",
                 Some(p),
                 "A section can select only one <stylePalette>; using the last one.".into(),
-            ));
+            );
         }
         local = Some(index);
     }
@@ -549,12 +530,10 @@ fn scope_of(
                     Some(((node, attr), key))
                 })
                 .max_by_key(|&(at, _)| at);
-            let mut d = Diagnostic::accessibility(1, f.code, f.at, f.message, args);
+            let said = diags.accessibility(1, f.code, f.at, f.message, args);
             if let Some(((node, _), key)) = mark {
-                d.node = Some(node);
-                d.attribute = Some(key.name().to_string());
+                said.at(node).attribute(key.name());
             }
-            diags.push(d);
         }
     }
     Arc::new(Scope { styles, palette })
@@ -562,7 +541,7 @@ fn scope_of(
 
 /// The place in [`palettes::PALETTES`] of the palette `<stylePalette>` `p`
 /// selects: the default for one that is none.
-fn palette_of(d: &Dast, live: &LiveSettings, p: NodeId, diags: &mut Vec<Diagnostic>) -> usize {
+fn palette_of(d: &Dast, live: &LiveSettings, p: NodeId, diags: &mut Sink) -> usize {
     let name = match literal_or_text(d, p, "palette") {
         None => "default".to_string(),
         Some(Ok(t)) => t,
@@ -588,18 +567,17 @@ fn palette_of(d: &Dast, live: &LiveSettings, p: NodeId, diags: &mut Vec<Diagnost
     found.unwrap_or_else(|| {
         // Written empty, it is read as not written (#4199).
         if lower.is_empty() {
-            diags.push(Diagnostic {
-                attribute: Some("palette".to_string()),
-                args: crate::diagnostics::texts(vec![("attribute", "palette".to_string())]),
-                ..Diagnostic::warning(
+            diags
+                .warning(
                     "doenet-e0072",
                     Some(p),
                     "the `palette` attribute is empty, so it is read as not written".into(),
                 )
-            });
+                .attribute("palette")
+                .args(vec![("attribute", "palette".to_string())]);
             return 0;
         }
-        let mut e = Diagnostic::error(
+        let said = diags.error(
             Some(p),
             &crate::Error::BadKeyword {
                 attr: "palette".into(),
@@ -612,9 +590,8 @@ fn palette_of(d: &Dast, live: &LiveSettings, p: NodeId, diags: &mut Vec<Diagnost
             },
         );
         if let Some(a) = d.attr_peek(p, "palette") {
-            e.attribute = Some(d.attr_name(a).to_string());
+            said.attribute(d.attr_name(a));
         }
-        diags.push(e);
         0
     })
 }
@@ -627,7 +604,7 @@ fn definition(
     live: &LiveSettings,
     def: NodeId,
     copies: &[NodeId],
-    diags: &mut Vec<Diagnostic>,
+    diags: &mut Sink,
 ) -> Option<(u32, Style)> {
     let number = match literal(d, def, "styleNumber") {
         Some(Ok(t)) => match t.trim().parse::<f64>() {
@@ -636,19 +613,17 @@ fn definition(
             // attribute, and the definition changes no style.
             Ok(v) if v.is_finite() && v.round() <= 0.0 => {
                 let shown = t.trim();
-                let mut e = Diagnostic {
-                    kind: crate::diagnostics::Kind::Error,
-                    ..Diagnostic::warning(
+                diags
+                    .warning(
                         "doenet-e0107",
                         Some(def),
                         format!(
                             "Style {shown} can't be redefined: style 0 is the page's text. A <styleDefinition> sets style numbers 1 and up."
                         ),
                     )
-                };
-                e.args = crate::diagnostics::texts(Vec::from([("styleNumber", shown.to_string())]));
-                e.attribute = Some("styleNumber".into());
-                diags.push(e);
+                    .raised_to_error()
+                    .args(Vec::from([("styleNumber", shown.to_string())]))
+                    .attribute("styleNumber");
                 return None;
             }
             Ok(v) => v.round().max(1.0),
@@ -657,12 +632,12 @@ fn definition(
         // Read at load, before references are: an error at the
         // attribute, and the definition changes no style.
         Some(Err(())) => {
-            diags.push(Diagnostic::error(
+            diags.error(
                 Some(def),
                 &crate::Error::AttributeWrittenAsReference {
                     attr: "styleNumber".into(),
                 },
-            ));
+            );
             return None;
         }
         None => 1.0,
@@ -678,14 +653,16 @@ fn definition(
         match given.or_else(|| literal_or_text(d, def, &name)) {
             Some(Ok(text)) => match checked_value(key, &text, true) {
                 Ok(v) => new.set(key, v, Some(def)),
-                Err(takes) => diags.push(Diagnostic::error(
-                    Some(def),
-                    &crate::Error::BadStyleValue {
-                        attr: name.clone(),
-                        text: text.trim().to_string(),
-                        takes: takes.to_string(),
-                    },
-                )),
+                Err(takes) => {
+                    diags.error(
+                        Some(def),
+                        &crate::Error::BadStyleValue {
+                            attr: name.clone(),
+                            text: text.trim().to_string(),
+                            takes: takes.to_string(),
+                        },
+                    );
+                }
             },
             // Its value now, where the key takes it (#4203).
             Some(Err(())) => {
@@ -870,7 +847,7 @@ pub(crate) fn parse_value(key: Key, text: &str, lower: bool) -> Val {
 /// warning at the field. Every other marker, line and fill style
 /// a style takes is one PreFigure draws (`doenet-w0091`, `w0092`,
 /// `w0094` reach none).
-pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Diagnostic> {
+pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables, out: &mut Sink) {
     struct At<'a> {
         scope: &'a Scope,
         /// The style number around, `None` once one is given by reference.
@@ -883,7 +860,7 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
     fn flag(d: &Dast, n: NodeId, name: &str) -> bool {
         matches!(literal(d, n, name), Some(Ok(t)) if matches!(t.trim().to_ascii_lowercase().as_str(), "" | "true"))
     }
-    fn walk(d: &Dast, n: NodeId, tables: &StyleTables, at: &At<'_>, out: &mut Vec<Diagnostic>) {
+    fn walk(d: &Dast, n: NodeId, tables: &StyleTables, at: &At<'_>, out: &mut Sink) {
         for &c in d.children(n) {
             if d.kind(c) != NodeKind::Element {
                 continue;
@@ -934,18 +911,11 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
                         Some(Ok(name)) => format!("<{tag}> ({})", name.trim()),
                         _ => format!("<{tag}>"),
                     };
-                    let mut w = Diagnostic::warning(
-                        "doenet-w0093",
-                        Some(c),
-                        format!(
-                            "{subject}: marker style '{marker}' mapped to PreFigure style 'diamond'."
-                        ),
+                    let message = format!(
+                        "{subject}: marker style '{marker}' mapped to PreFigure style 'diamond'."
                     );
-                    w.args = crate::diagnostics::texts(vec![
-                        ("subject", subject),
-                        ("markerStyle", marker),
-                    ]);
-                    out.push(w);
+                    out.warning("doenet-w0093", Some(c), message)
+                        .args(vec![("subject", subject), ("markerStyle", marker)]);
                 }
             }
             // A field's marks are drawn solid (`doenet-w0175`).
@@ -970,16 +940,11 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
                         Some(Ok(name)) => format!("<{tag}> ({})", name.trim()),
                         _ => format!("<{tag}>"),
                     };
-                    let mut w = Diagnostic::warning(
-                        "doenet-w0175",
-                        Some(c),
-                        format!(
-                            "{subject}: PreFigure draws a field's marks as solid lines; `lineStyle` '{line}' is ignored."
-                        ),
+                    let message = format!(
+                        "{subject}: PreFigure draws a field's marks as solid lines; `lineStyle` '{line}' is ignored."
                     );
-                    w.args =
-                        crate::diagnostics::texts(vec![("subject", subject), ("lineStyle", line)]);
-                    out.push(w);
+                    out.warning("doenet-w0175", Some(c), message)
+                        .args(vec![("subject", subject), ("lineStyle", line)]);
                 }
             }
             walk(d, c, tables, &inner, out);
@@ -994,7 +959,6 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
             &fallback
         }
     };
-    let mut out = Vec::new();
     let at = At {
         scope: root,
         number: Some(None),
@@ -1002,8 +966,7 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
         drawn: false,
         graph: false,
     };
-    walk(d, Dast::ROOT, tables, &at, &mut out);
-    out
+    walk(d, Dast::ROOT, tables, &at, out);
 }
 
 /// Whether `attr` is a style's setting of one value (`markerSize`,

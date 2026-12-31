@@ -247,13 +247,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "$ce.width"'
             - 'after the load: no error at "$ce.height"'
-    cells:
-        ref: "#5238"
-        reason: "a code editor's width and height are properties, and no error is at the reference"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "$ce.width"'
-            - 'no error at "$ce.height"'
 ```
 
 ### codeEditor.initial-open-tab: `initialOpenTab` names the tab first shown, `first` by default, in any letter case

@@ -3,6 +3,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::structure::added_children::Props as AddedProps;
 use crate::document::ActionView;
 use crate::error::{Error, Result};
 use crate::tick::Request;
@@ -28,6 +29,8 @@ component! {
         // target's `_addedChildren`'s (ADR 0138): what its `addChildren`
         // writes.
         added: by_planner { private, written_by_action },
+        // Its digit in the log of its target's additions (#5416).
+        addedDigit: by_planner { private, read_by_action },
         // Attributes read back as the current core shows them (ADR 0124).
         actionName: echo(""),
         labelIsName: echo("false"),
@@ -73,6 +76,33 @@ const CHANGES_COMPONENTS: &[&str] = &["addChildren", "deleteChildren"];
 /// DoenetML decides the target's type (ACTIONS-1.5).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    // A target whose type a value decides (one of several components of
+    // its name, as the cases of a conditional write them), some of which
+    // have the action and some not: an info at load at `actionName`, as a
+    // click does nothing while the one without it is there (#5179,
+    // ACTIONS-1.5).
+    if let (Some(target), Some(name)) = (attrs.target, &attrs.actionName)
+        && ctx.reference_type(target)?.is_none()
+    {
+        let name = name.trim();
+        let has = |ty: ComponentType| {
+            (ty.def().actions.iter()).any(|a| a.name.eq_ignore_ascii_case(name))
+        };
+        let types: Vec<ComponentType> = (ctx.ref_named_tags(target).iter())
+            .filter_map(|tag| ComponentType::from_tag(tag))
+            .collect();
+        if types.len() > 1 && types.iter().any(|&t| has(t)) && types.iter().any(|&t| !has(t)) {
+            let reference = ctx.ref_shown(target);
+            ctx.info_at_attribute(
+                Some("actionName"),
+                NO_SUCH_ACTION,
+                &format!(
+                    "`{reference}` may be a component with no action {name}, as a value that can change decides which it is: a click then does nothing"
+                ),
+                &[("action", name.to_string()), ("reference", reference.clone())],
+            );
+        }
+    }
     if let (Some(target), Some(name)) = (attrs.target, &attrs.actionName)
         && let Some(ty) = ctx.reference_type(target)?
     {
@@ -91,6 +121,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 reason: "refused",
                 args: vec![("target", target), ("attribute", allows.to_string())],
             });
+        }
+        // One a value that can change decides (`allowReflection="$b"`): an
+        // info at load, as a click does nothing while it is false (#5179,
+        // DIAGNOSTICS-2.9).
+        if let Some(action) = (ty.def().actions.iter()).find(|a| a.name.eq_ignore_ascii_case(name))
+            && let Some(prop) = action.only_if
+            && let allows = ty.prop_defs()[prop].name
+            && ctx.ref_written_tag(target).is_some()
+            && ctx.ref_attr_written(target, allows).is_none()
+        {
+            let shown = ctx.ref_shown(target);
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0223",
+                &format!(
+                    "this <callAction> may change nothing: a value that can change decides the {allows} of `{shown}`, and while it is false a click does nothing"
+                ),
+                &[("target", shown.clone()), ("attribute", allows.to_string())],
+            );
         }
         // An adder with a static target, and a deleter of a target the
         // DoenetML names, act (ADR 0138); any other is a gap.
@@ -168,7 +217,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         number: Wire::attr(attr::number, attrs.number).unwrap_or(Wire::absent()),
         added: ctx
             .added_count_ref()
-            .map_or_else(Wire::absent, |p| Wire::from(Source::reference(p))),
+            .map_or_else(Wire::absent, |(p, _)| Wire::from(Source::reference(p))),
+        addedDigit: ctx
+            .added_count_ref()
+            .map_or_else(Wire::absent, |(_, d)| Wire::constant(f64::from(d))),
     });
     Ok(wiring)
 }
@@ -181,16 +233,28 @@ fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let args: &[f64] = if number.is_nan() { &[] } else { &[number] };
     let name = view.attr_through_of(view.comp(), "actionName");
     let name = name.as_deref().map(str::trim).unwrap_or_default();
-    // One more of its children after its target's (ADR 0138).
+    // One more of its children after its target's, its digit put in
+    // the log at the addition's place (ADR 0138, #5416); refused once the
+    // log would pass what a number holds exactly.
     if name.eq_ignore_ascii_case("addChildren") {
-        return match view.owner_of(Props::AT.added, ComponentType::AddedChildren, 0) {
-            Some(_) => {
-                let n = view.value(Props::AT.added);
-                let n = if n.is_nan() { 0.0 } else { n };
-                vec![view.request(Props::AT.added, n + 1.0)]
-            }
-            None => Vec::new(),
+        let Some(k) = view.owner_of(Props::AT.added, ComponentType::AddedChildren, 0) else {
+            return Vec::new();
         };
+        let n = finite_or_zero(view.value_of(k, 0));
+        let base = view.value_of(k, AddedProps::AT.addedBase).max(1.0);
+        if base == 1.0 {
+            return vec![view.request_of(k, 0, n + 1.0)];
+        }
+        let unit = crate::fmath::powf(base, n);
+        if unit * base > 2f64.powi(53) {
+            return vec![view.refused()];
+        }
+        let log = finite_or_zero(view.value_of(k, AddedProps::AT.addedLog));
+        let digit = view.value(Props::AT.addedDigit);
+        return vec![
+            view.request_of(k, 0, n + 1.0),
+            view.request_of(k, AddedProps::AT.addedLog, log + digit * unit),
+        ];
     }
     // The last `number` (1 by default) of the children added to its
     // target, the last added first, never one written there (ADR 0138).
@@ -212,11 +276,17 @@ fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
             if left <= 0.0 {
                 break;
             }
-            let n = view.value_of(k, 0);
-            let n = if n.is_nan() { 0.0 } else { n };
+            let n = finite_or_zero(view.value_of(k, 0));
             let take = n.min(left);
             if take > 0.0 {
                 out.push(view.request_of(k, 0, n - take));
+                // The log keeps the digits of the additions left.
+                let base = view.value_of(k, AddedProps::AT.addedBase);
+                if base > 1.0 {
+                    let log = finite_or_zero(view.value_of(k, AddedProps::AT.addedLog));
+                    let kept = log % crate::fmath::powf(base, n - take);
+                    out.push(view.request_of(k, AddedProps::AT.addedLog, kept));
+                }
                 left -= take;
             }
         }
@@ -229,6 +299,11 @@ fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         (Some(target), Some(name)) => view.act_with(target, name.trim(), args),
         _ => Vec::new(),
     }
+}
+
+/// `v`, or 0 for a value that is not a finite number.
+fn finite_or_zero(v: f64) -> f64 {
+    if v.is_finite() { v } else { 0.0 }
 }
 
 #[cfg(all(test, feature = "testing"))]

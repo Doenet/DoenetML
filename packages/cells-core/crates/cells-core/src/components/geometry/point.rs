@@ -182,6 +182,57 @@ pub(super) fn warn_valueless_content(
 }
 
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180),
+    // unless a `<constrainTo>` places it: a blank coordinate is then where
+    // the point is on what it is constrained to (function.md).
+    // Most points read no input: only then are the attributes looked at.
+    let reading: Vec<Option<&str>> = [Some("coords"), Some("x"), Some("y"), Some("z"), None]
+        .into_iter()
+        .filter(|&a| ctx.position_reads_an_input(a))
+        .collect();
+    if !reading.is_empty() {
+        let attrs = Attrs::of(ctx.record());
+        let placed = attrs
+            .constraints
+            .iter()
+            .any(|c| c.component_type == ComponentType::ConstrainTo);
+        // Where `x` and `y` are written they place it: `coords` or the
+        // content gives no coordinate it is drawn by (values.md). A
+        // `coords` they override entirely now is an info at it instead,
+        // since a value that can change decides it (point.attribute-order,
+        // DIAGNOSTICS-2.2).
+        let xy_written = attrs.x.is_some() && attrs.y.is_some();
+        let overridden = |attr: Option<&str>| xy_written && matches!(attr, Some("coords") | None);
+        if xy_written && !placed && reading.contains(&Some("coords")) {
+            let tag = ctx.component_type().tag();
+            ctx.info_at_attribute(
+                Some("coords"),
+                "cells-coords-overridden-now",
+                &format!(
+                    "`x` and `y` give every coordinate of this `<{tag}>` now, so `coords`, which is read from what a reader enters, isn't used unless it gives more coordinates."
+                ),
+                &[("componentType", tag.to_string())],
+            );
+        }
+        for attr in reading.into_iter().filter(|&a| !placed && !overridden(a)) {
+            // A coordinate read whole from a slider that gives only
+            // numbers is always one.
+            let source = match attr {
+                Some("x") => attrs.x.as_ref(),
+                Some("y") => attrs.y.as_ref(),
+                Some("z") => attrs.z.as_ref(),
+                _ => None,
+            };
+            let always_a_number = source.is_some_and(|s| {
+                ctx.input_read_by(s).is_some()
+                    && ctx.input_may_leave_invalid(s, f64::is_finite).is_none()
+            });
+            if !always_a_number {
+                super::info_position_from_input(ctx, attr);
+            }
+        }
+    }
+
     plan_as(ctx, ComponentType::Point, Vec::new())
 }
 
@@ -341,6 +392,15 @@ pub(super) fn plan_as(
                     && ctx.ref_elem_type(p) == Some(ComponentType::Math)
                     && !ctx.names_live_math(p)
                     && ctx.ref_content_one_number(p, Numbers::Lowered) =>
+            {
+                Some((p, 0))
+            }
+            // A number, written there or named whole: one coordinate, the
+            // number, as on the tag written alone (COPIES-1.10, #4969).
+            Some(p)
+                if any_dims
+                    && ctx.ref_kind(p) == Some(ValueKind::Number)
+                    && ctx.ref_prop_name(p).is_none() =>
             {
                 Some((p, 0))
             }
@@ -673,7 +733,7 @@ fn as_coordinate(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) 
 /// What written text isn't coordinates (LISTS-2.9: `( )` make a tuple):
 /// an array (`[5,6]`), a set (`{5,6}`) or an interval (`[5,6)`). Its
 /// kind, and the tuple of its entries to write instead, when it has any.
-pub(super) fn not_coordinates(text: &str) -> Option<(&'static str, Option<String>)> {
+pub(crate) fn not_coordinates(text: &str) -> Option<(&'static str, Option<String>)> {
     let t = text.trim();
     let (first, last) = (t.chars().next()?, t.chars().last()?);
     let kind = match (first, last) {
@@ -715,7 +775,7 @@ pub(super) fn warn_not_coordinates(
 }
 
 /// What `doenet-i0053` says, and its arguments.
-fn says_not_coordinates(
+pub(crate) fn says_not_coordinates(
     component_type: ComponentType,
     attribute: Option<&str>,
     text: &str,
@@ -791,10 +851,27 @@ pub(super) fn referent_not_coordinates(
 /// and from a choice input with nothing chosen, `doenet-i0061`. Said at the
 /// load, of what is written there (ADR 0013, #4480).
 pub(super) fn info_no_tuple(ctx: &mut PlanCtx<'_, '_>, component_type: ComponentType) {
+    let tag = component_type.tag();
     let Some((p, source, source_type)) = ctx.extended_value() else {
+        // A conditional, whichever case is shown: missing where no case
+        // may be a tuple (#4957).
+        if let Some((source, starts)) = ctx.extended_case_starts()
+            && !starts.iter().any(|text| may_be_tuple(text))
+        {
+            let mut values: Vec<&str> = Vec::new();
+            for text in &starts {
+                let value = match text.trim() {
+                    "" => "\u{ff3f}",
+                    written => written,
+                };
+                if !values.contains(&value) {
+                    values.push(value);
+                }
+            }
+            say_no_tuple(ctx, tag, source, ComponentType::Math, &values.join(" or "));
+        }
         return;
     };
-    let tag = component_type.tag();
     if crate::components::is_choice_input(source_type) && ctx.nothing_chosen(p) {
         let message = format!(
             "`{source}` holds no value now, so this `<{tag}>` is missing until it holds one."
@@ -808,8 +885,6 @@ pub(super) fn info_no_tuple(ctx: &mut PlanCtx<'_, '_>, component_type: Component
         ctx.info_at_attribute(None, "doenet-i0061", &message, &args);
         return;
     }
-    // Nothing is said of what may be a tuple once it is read: one in
-    // brackets of any kind, or LaTeX.
     let starts = match crate::components::is_choice_input(source_type) {
         true => ctx.chosen_at_load(p),
         false => ctx.starts_as(p),
@@ -817,8 +892,36 @@ pub(super) fn info_no_tuple(ctx: &mut PlanCtx<'_, '_>, component_type: Component
     let Some(text) = starts else {
         return;
     };
+    say_no_tuple(ctx, tag, source, source_type, &text);
+}
+
+/// [`info_no_tuple`] of a point or a vector made from an entry of a list
+/// whose pieces are each a math input or a math (`extend="$l[1]"`), which
+/// is planned from the entry (#4480).
+pub(crate) fn info_no_tuple_entry(ctx: &mut PlanCtx<'_, '_>, component_type: ComponentType) {
+    if let Some((source, source_type, text)) = ctx.extended_entry_start() {
+        say_no_tuple(ctx, component_type.tag(), source, source_type, &text);
+    }
+}
+
+/// Whether a value that starts as `text` may be a tuple once read: one in
+/// brackets of any kind, or LaTeX.
+fn may_be_tuple(text: &str) -> bool {
     let brackets = |c| matches!(c, '(' | '[' | '{' | '⟨' | '\\' | ',');
-    if text.contains(brackets) && crate::compile::tuple_dims(&text) != Some(1) {
+    text.contains(brackets) && crate::compile::tuple_dims(text) != Some(1)
+}
+
+/// `doenet-i0053` at a point or a vector made from `source`, which starts
+/// as `text`, unless that may be a tuple once read: one in brackets of
+/// any kind, or LaTeX.
+fn say_no_tuple(
+    ctx: &mut PlanCtx<'_, '_>,
+    tag: &str,
+    source: String,
+    source_type: ComponentType,
+    text: &str,
+) {
+    if may_be_tuple(text) {
         return;
     }
     let value = match text.trim() {
@@ -905,6 +1008,8 @@ fn in_space(ctx: &mut PlanCtx<'_, '_>, constraints: Vec<Member>) -> Result<Vec<M
                                 plane &= matches!(
                                     ctx.constrain_target(p),
                                     Ok(ConstrainTarget::Graph { .. }
+                                        | ConstrainTarget::Parametric
+                                        | ConstrainTarget::Spline { .. }
                                         | ConstrainTarget::Polygon { .. })
                                 ) || matches!(
                                     ctx.constrain_target(p),
@@ -1043,8 +1148,11 @@ fn constrain_near(
     // A constraint with nothing it can use (no object, or one that is no
     // object) is an error at it, and the point is made without it
     // (DIAGNOSTICS-2.5, #4240).
+    // One whose object is in error of its own is made without it, the
+    // error reported once, at its cause (DIAGNOSTICS-2.5, #5077).
     let dropped = |ctx: &mut PlanCtx<'_, '_>, c: &Member, error: Error| match error {
         Error::Internal(_) => Err(error),
+        Error::BoxedReferent(_) => Ok(()),
         error => {
             ctx.error_at_member(c, &error);
             Ok(())
@@ -1234,6 +1342,16 @@ impl Program {
             }
             ComponentType::ConstrainToGrid => {
                 let g = super::constrain_to_grid::Attrs::of(&c.record);
+                grid_infos(
+                    ctx,
+                    c.node,
+                    &[
+                        ("dx", &g.dx),
+                        ("dy", &g.dy),
+                        ("xOffset", &g.xoffset),
+                        ("yOffset", &g.yoffset),
+                    ],
+                );
                 self.code(code::GRID);
                 self.scalar(wiring, g.dx, 1.0);
                 self.scalar(wiring, g.dy, 1.0);
@@ -1242,6 +1360,18 @@ impl Program {
             }
             ComponentType::AttractToGrid => {
                 let g = super::attract_to_grid::Attrs::of(&c.record);
+                grid_infos(
+                    ctx,
+                    c.node,
+                    &[
+                        ("dx", &g.dx),
+                        ("dy", &g.dy),
+                        ("xOffset", &g.xoffset),
+                        ("yOffset", &g.yoffset),
+                        ("xThreshold", &g.xthreshold),
+                        ("yThreshold", &g.ythreshold),
+                    ],
+                );
                 self.code(code::ATTRACT_GRID);
                 self.scalar(wiring, g.dx, 1.0);
                 self.scalar(wiring, g.dy, 1.0);
@@ -1275,6 +1405,21 @@ impl Program {
                     }
                     _ => super::attract_to::Attrs::of(&c.record).children,
                 };
+                // Objects a repeat makes as many of as a reader enters: an
+                // info at load, there for good, as the constraint holds
+                // nothing while there are none (DIAGNOSTICS-2.2, #3798).
+                if ctx.content_count_read(c.node) {
+                    let tag = c.component_type.tag();
+                    ctx.info_at_attribute_of(
+                        c.node,
+                        None,
+                        "cells-constraint-may-have-no-object",
+                        &format!(
+                            "What this `<{tag}>` constrains to is made as many times as a reader enters. While that makes none, it does nothing."
+                        ),
+                        &[("componentType", tag.into())],
+                    );
+                }
                 let Targets { fixed, cases } = targets(ctx, &children, c.component_type.tag())?;
                 let Some((shown, cases)) = cases else {
                     return self.objects(ctx, wiring, c, &fixed);
@@ -1589,6 +1734,34 @@ impl Program {
                     self.code(code::POINT);
                     let scales = nearest_as_curve(ctx, p)?.then_some(self.scales);
                     for at in on_graph(ctx, wiring, point, p, target, scales)? {
+                        self.args.push(Arg::Own(wiring.hidden_wire(at)));
+                    }
+                }
+                // Its point nearest the point, in the graph's scales where
+                // the constraint says so (#5258).
+                ConstrainTarget::Parametric => {
+                    let Some(point) = self.point else {
+                        self.split = true;
+                        return Err(Error::Unsupported(
+                            "a constraint to a curve after another in one <case>".into(),
+                        ));
+                    };
+                    self.follows = true;
+                    self.code(code::POINT);
+                    for at in on_parametric(ctx, wiring, point, p, self.scales)? {
+                        self.args.push(Arg::Own(wiring.hidden_wire(at)));
+                    }
+                }
+                ConstrainTarget::Spline { n, uniform } => {
+                    let Some(point) = self.point else {
+                        self.split = true;
+                        return Err(Error::Unsupported(
+                            "a constraint to a curve after another in one <case>".into(),
+                        ));
+                    };
+                    self.follows = true;
+                    self.code(code::POINT);
+                    for at in on_spline(ctx, wiring, point, p, self.scales, n, uniform)? {
                         self.args.push(Arg::Own(wiring.hidden_wire(at)));
                     }
                 }
@@ -1929,6 +2102,168 @@ fn on_graph(
     })
 }
 
+/// The point of the parametric curve `p` names nearest the point asked,
+/// `[raw_x, raw_y]`, distances in `scales` (#5258): its x and y, over its
+/// parameter from `parMin` to `parMax`, each coordinate its function's
+/// value there (ADR 0092).
+fn on_parametric(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    [raw_x, raw_y]: [Port; 2],
+    p: RefId,
+    scales: [Arg; 2],
+) -> Result<[Wire; 2]> {
+    let port = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &'static str| {
+        Ok::<_, Error>(wiring.hidden(Source::reference(ctx.with_prop(p, name)?)))
+    };
+    let mut args = vec![Arg::Own(raw_x), Arg::Own(raw_y)];
+    args.extend(scales);
+    // A function returning a pair: its graph a curve from -10 to 10, as a
+    // curve's parameter runs where none is written, each coordinate an
+    // entry of its formula in its variable and over its domain.
+    if ctx.reference_type(p)? == Some(ComponentType::Function) {
+        let entries = match ctx.target_record(p)? {
+            Some((_, record)) => crate::components::values::curve::tuple_coordinates(ctx, &record)?,
+            None => None,
+        };
+        let Some(entries) = entries.filter(|e| e.len() == 2) else {
+            return Err(Error::Unsupported("constrainTo this <function>".into()));
+        };
+        args.extend([Arg::Const(-10.0), Arg::Const(10.0)]);
+        let var = wiring.hidden(Source::reference(ctx.with_prop(p, "variable")?));
+        let mut domain = Vec::with_capacity(4);
+        for name in &crate::components::FUNCTION_PROPS[1..] {
+            domain.push(wiring.hidden(Source::reference(ctx.with_prop(p, name)?)));
+        }
+        let domain: [Port; 4] = domain.try_into().expect("four domain props");
+        for entry in entries {
+            // Its formula read here: a reference in it would be read from
+            // where the point is, so one is refused.
+            if entry.iter().any(|t| matches!(t, Token::Cell(_))) {
+                return Err(Error::Unsupported(
+                    "constrainTo a <function> of a pair whose formula holds a reference".into(),
+                ));
+            }
+            let expr = ctx.sym_tokens(&entry)?;
+            let expr = wiring.hidden(expr);
+            let of = crate::components::values::curve::one_piece(wiring, expr, var, domain);
+            args.extend(of.into_iter().map(Arg::Own));
+        }
+        let at = wiring.hidden(Source::op(OpSpec::Sym(SymKind::NearestOnCurve), args));
+        return Ok([
+            Wire::own(at),
+            Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(at, 1)))),
+        ]);
+    }
+    for name in ["parMin", "parMax"] {
+        args.push(Arg::Own(port(ctx, wiring, name)?));
+    }
+    // Each coordinate's function: its expression, variable and domain.
+    const FUNCTIONS: [[&str; 6]; 2] = [
+        [
+            "functionExpr",
+            "variable",
+            "domainMin",
+            "domainMax",
+            "domainMinClosed",
+            "domainMaxClosed",
+        ],
+        [
+            "functionExpr2",
+            "variable2",
+            "domainMin2",
+            "domainMax2",
+            "domainMinClosed2",
+            "domainMaxClosed2",
+        ],
+    ];
+    for [expr, var, lo, hi, lo_closed, hi_closed] in FUNCTIONS {
+        let (expr, var) = (port(ctx, wiring, expr)?, port(ctx, wiring, var)?);
+        let domain = [
+            port(ctx, wiring, lo)?,
+            port(ctx, wiring, hi)?,
+            port(ctx, wiring, lo_closed)?,
+            port(ctx, wiring, hi_closed)?,
+        ];
+        let of = crate::components::values::curve::one_piece(wiring, expr, var, domain);
+        args.extend(of.into_iter().map(Arg::Own));
+    }
+    let at = wiring.hidden(Source::op(OpSpec::Sym(SymKind::NearestOnCurve), args));
+    Ok([
+        Wire::own(at),
+        Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(at, 1)))),
+    ])
+}
+
+/// The point of the spline of the `<curve>` `p` names, of `n` through
+/// points, nearest the point asked, `[raw_x, raw_y]`, distances in
+/// `scales` (#5258): its x and y, over its parameter from `parMin` to
+/// `parMax`, past an end where it is extrapolated, as it is drawn
+/// ([`SymKind::SampleBezier`]).
+fn on_spline(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    [raw_x, raw_y]: [Port; 2],
+    p: RefId,
+    scales: [Arg; 2],
+    n: usize,
+    uniform: bool,
+) -> Result<[Wire; 2]> {
+    let mut port = |ctx: &mut PlanCtx<'_, '_>, name: &'static str| -> Result<Port> {
+        Ok(wiring.hidden(Source::reference(ctx.with_prop(p, name)?)))
+    };
+    let mut args = vec![Arg::Own(raw_x), Arg::Own(raw_y)];
+    args.extend(scales);
+    for name in ["parMin", "parMax", "splineTension"] {
+        args.push(Arg::Own(port(ctx, name)?));
+    }
+    // Each through point, then its control vectors, toward the previous
+    // point and toward the next (ADR 0091).
+    let through = ctx.with_prop(p, "throughPoints")?;
+    let ty = ctx.reference_type(p)?.unwrap_or(ComponentType::Curve);
+    let mut sides = Vec::with_capacity(2);
+    for name in ["previousControls", "nextControls"] {
+        let Some(side) = ctx.with_sequence(p, ty, name) else {
+            return Err(Error::Unsupported(format!(
+                "a constraint to a <{}>",
+                ty.tag()
+            )));
+        };
+        sides.push(side);
+    }
+    for k in 0..n {
+        let points = [
+            GivenPoint::Item(through, k),
+            GivenPoint::Item(sides[0], k),
+            GivenPoint::Item(sides[1], k),
+        ];
+        for at in points {
+            for j in 0..2 {
+                args.push(Arg::Own(wiring.hidden(at.coord(j))));
+            }
+        }
+        args.push(Arg::Const(crate::program::bezier_controls::BOTH));
+    }
+    let flags = ["extrapolateBackward", "extrapolateForward"];
+    for name in flags {
+        let r = ctx.with_prop(p, name)?;
+        args.push(Arg::Own(wiring.hidden(Source::reference(r))));
+    }
+    // The graph's edges, where a parabola past an end turns back.
+    match graph_props(ctx, ["xmin", "xmax", "ymin", "ymax"]) {
+        Some(bounds) => args.extend(bounds.map(|b| Arg::Own(wiring.hidden(b)))),
+        None => args.extend([Arg::Const(NO_VALUE); 4]),
+    }
+    let at = wiring.hidden(Source::op(
+        OpSpec::Sym(SymKind::NearestOnSpline { uniform }),
+        args,
+    ));
+    Ok([
+        Wire::own(at),
+        Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(at, 1)))),
+    ])
+}
+
 #[cfg(all(test, feature = "testing"))]
 #[path = "point.spec.rs"]
 mod spec;
@@ -1955,10 +2290,35 @@ fn written_coordinates<T>(overrides: &[Option<T>]) -> Vec<&'static str> {
 }
 
 /// Whether `p` names a math input whose starting value, as written, is one
-/// coordinate: not blank, and no tuple or vector (`5`, not `(4,5)`).
+/// coordinate: not blank, and no tuple or vector (`5`, not `(4,5)`); or an
+/// entry an input picks of a list of maths, one of which is one.
 pub(super) fn input_starts_one_coordinate(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
     matches!(ctx.reference_type(p), Ok(Some(ComponentType::MathInput)))
         && ctx
             .input_start_text(p)
             .is_some_and(|t| !t.trim().is_empty() && !t.contains(','))
+        // An entry of a list an input picks, which may be one (#4608).
+        || ctx.entry_may_be_one_coordinate(p)
+}
+
+/// An info at each of a grid's settings a reader can clear, at the
+/// constraint `node`: the point isn't held to the grid meanwhile
+/// (point.md, DIAGNOSTICS-2.9, #5180).
+fn grid_infos(
+    ctx: &mut PlanCtx<'_, '_>,
+    node: crate::dast::NodeId,
+    named: &[(&str, &Option<Source>)],
+) {
+    for &(name, source) in named {
+        if let Some(source) = source {
+            super::info_at_if_reader_clears(
+                ctx,
+                node,
+                name,
+                source,
+                f64::is_finite,
+                "the point isn't held to the grid",
+            );
+        }
+    }
 }

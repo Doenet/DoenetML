@@ -258,12 +258,19 @@ impl Graph for Cells<'_> {
             .iter()
             .any(|&f| self.constant(self.d.cell_of(f)).is_some_and(|v| v != 0.0))
     }
+
+    fn held_sometimes(&self, cell: GraphNode) -> bool {
+        self.d
+            .flags(cell)
+            .iter()
+            .any(|&f| self.constant(self.d.cell_of(f)).is_none())
+    }
 }
 
 /// Requests the program cannot land (ADR 0026), once per template
 /// element: each interactive prop's cell once, with the first component
 /// that names it, in the order the graph lists components ([`TemplateGraph::comps`]).
-pub(crate) fn refuse_warnings(
+pub(in crate::compile) fn refuse_warnings(
     g: &TemplateGraph,
     d: &Defined,
     c: CompiledRef<'_>,
@@ -843,6 +850,39 @@ pub(crate) fn refuse_warnings(
             // Nothing written and nothing dropped: no inverse to report.
             Finding::Unwritable { drops: false } => continue,
         });
+    }
+    // An action whose write reaches what a flag that can change holds
+    // (`fixed="$b"`, on the target, around it or on what it is made of):
+    // refused while it holds, which a reader decides. An info at load,
+    // there for good (#5179, ACTIONS-1.4).
+    for comp in &g.comps {
+        let (ty, np) = (comp.component_type, comp.n_public as usize);
+        if !ty.def().flags.warns_when_dropped || comp.base.is_none() {
+            continue;
+        }
+        let Some(node) = comp.elem.and_then(|(t, e)| {
+            Some(c.plans.templates[t.index()].row(e).node).filter(|n| !n.is_none())
+        }) else {
+            continue;
+        };
+        let said = |w: &Diagnostic| w.node == Some(node);
+        if warnings.iter().any(said) {
+            continue;
+        }
+        let held = (0..np).any(|pi| {
+            ty.is_action_prop(np, pi)
+                && refuse::may_be_held(&cells, d.cell_of(comp.base.offset(pi)))
+        });
+        if held {
+            warnings.push(Diagnostic::info(
+                "doenet-w0223",
+                Some(node),
+                format!(
+                    "this <{}> changes nothing while what its target is made of is fixed, which a value that can change decides",
+                    ty.tag()
+                ),
+            ));
+        }
     }
     Ok(warnings)
 }

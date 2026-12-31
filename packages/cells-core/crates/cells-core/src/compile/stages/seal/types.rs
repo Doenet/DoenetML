@@ -29,9 +29,10 @@ enum Walk {
     Scope(Vec<TemplateId>),
     /// At elements, one per branch or candidate.
     Elems(Vec<(TemplateId, ElemId)>),
-    /// At the points a point list synthesizes: a `<point>` with every port
-    /// numeric.
-    Points,
+    /// At the rows a point list synthesizes, each of the list's row type
+    /// (a `<point>`, a `<vector>` for a list of vectors, #5313), with every
+    /// port numeric.
+    Points(ComponentType),
     /// Nothing the compile can see: a box, an index on nothing indexable.
     /// The build reads it as the missing value.
     Missing,
@@ -745,14 +746,16 @@ impl<'s, 'a> Types<'s, 'a> {
             }
             // A list's points are numbers; so is a count of coordinates.
             Arg::Ref(_, Sel::Item(..) | Sel::Dims) => PortType::Num,
+            // The cells' texts, joined.
+            Arg::Ref(_, Sel::Joined) => PortType::Text,
             // Port `k` of the element the path names: its type there.
             Arg::Ref(p, Sel::Port(k)) => {
                 let Target { at, .. } = self.walk(t, p);
-                let points = matches!(at, Walk::Points);
+                let points = matches!(at, Walk::Points(_));
                 let cands = match at {
                     Walk::Elems(cands) => cands,
                     Walk::Scope(templates) => self.single_components(&templates),
-                    Walk::Points | Walk::Missing => Vec::new(),
+                    Walk::Points(_) | Walk::Missing => Vec::new(),
                 };
                 // Through a choice's interface, port `k` is the reader's
                 // own prop, read from a member of another type by its name
@@ -1143,6 +1146,15 @@ impl<'s, 'a> Types<'s, 'a> {
         if ok || !cells.lands || !cells.known {
             return Ok(());
         }
+        // An index into a repeat, written in its own template, names an
+        // iteration holding the reference too: a cycle, an error at the
+        // reference (DIAGNOSTICS-2.4, #5130).
+        if let Some(error) = self.reads_own_iteration(t, cells.plan) {
+            return Err(Failure {
+                error,
+                node: Some(self.row(t, e).node).filter(|&n| n != NodeId::NONE),
+            });
+        }
         let component_type = self.row(t, e).component_type;
         let check = match of {
             ArityOf::MathLeaf => {
@@ -1183,7 +1195,7 @@ impl<'s, 'a> Types<'s, 'a> {
             if !cells.types.is_empty() {
                 cells.types = vec![if then.number {
                     PortType::Math
-                } else if then.hide || then.entry_hide.is_some() {
+                } else if then.hide || then.entry_hide.is_some() || then.is_number {
                     // An entry's hide: true or false, as 1 or 0.
                     PortType::Num
                 } else {
@@ -1335,13 +1347,13 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 singles
             }
-            Walk::Points => {
-                // A synthesized point: numbers, as many as the prop has.
+            Walk::Points(row) => {
+                // A synthesized row: numbers, as many as the prop has.
                 let sel = match plan.prop {
-                    Some(rp) => rp.sel_on(Role::ListPoint.ty()),
-                    None => Role::ListPoint.ty().default_sel(),
+                    Some(rp) => rp.sel_on(row),
+                    None => row.default_sel(),
                 };
-                let point = Role::ListPoint.ty().shape();
+                let point = row.shape();
                 let n = sel.map_or(0, |sel| sel_len(sel, 2, point, Some(0)).unwrap_or(0));
                 cells.types = vec![PortType::Num; n];
                 cells.shape = sel.and_then(|sel| sel_shape(sel, 2, point));
@@ -1586,7 +1598,7 @@ impl<'s, 'a> Types<'s, 'a> {
         let cands = match self.walk(t, p).at {
             Walk::Elems(cands) => cands,
             Walk::Scope(templates) => self.single_components(&templates),
-            Walk::Points | Walk::Missing => return Vec::new(),
+            Walk::Points(_) | Walk::Missing => return Vec::new(),
         };
         let mut out: Vec<PortType> = Vec::new();
         for (ct, ce) in cands {
@@ -1699,6 +1711,39 @@ impl<'s, 'a> Types<'s, 'a> {
         target
     }
 
+    /// The cycle reference `p`, read in template `t`, closes when it is an
+    /// index alone into a repeat that `t` is made inside: each iteration
+    /// holds the reference itself.
+    fn reads_own_iteration(&self, t: TemplateId, p: RefId) -> Option<Error> {
+        let plan = &self.seal.ar.refs[p.index()];
+        let [Step::Elem(x), Step::Iter(_)] = plan.steps[..] else {
+            return None;
+        };
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return None;
+        }
+        let mut at = t;
+        for _ in 0..plan.hops {
+            at = self.seal.templates[at.index()].parent?.0;
+        }
+        let mut up = t;
+        let mut steps = 0;
+        while let Some(parent) = self.seal.templates[up.index()].parent
+            && steps < 64
+        {
+            if parent == (at, x) {
+                return Some(Error::CycleAt {
+                    label: self.seal.ar.ref_display(self.seal.dast, p),
+                    marks: vec![plan.node],
+                    boxes: Vec::new(),
+                });
+            }
+            up = parent.0;
+            steps += 1;
+        }
+        None
+    }
+
     fn walk_uncached(&mut self, t: TemplateId, p: RefId) -> Target {
         let plan = &self.seal.ar.refs[p.index()];
         let from = t;
@@ -1733,7 +1778,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     let cands: Vec<(TemplateId, ElemId)> = match cur {
                         Walk::Scope(ts) => ts.into_iter().map(|t| (t, *e)).collect(),
                         Walk::Elems(es) => es.into_iter().map(|(t, _)| (t, *e)).collect(),
-                        Walk::Points | Walk::Missing => Vec::new(),
+                        Walk::Points(_) | Walk::Missing => Vec::new(),
                     };
                     // A box, and what is under one, reads as undefined.
                     let cands: Vec<_> = cands
@@ -1774,7 +1819,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     };
                     let mut scopes = Vec::new();
                     let mut elems = Vec::new();
-                    let mut points = false;
+                    let mut points = None;
                     // The step's kind says what the index walks (ADR
                     // 0032, decision 5); planning made it from the row.
                     for (ct, ce) in es {
@@ -1795,10 +1840,37 @@ impl<'s, 'a> Types<'s, 'a> {
                                     self.to_math_rows.insert((from, p), *component_type);
                                 }
                                 lands &= varies;
-                                elems.extend(items);
+                                // Gathered where none comes and goes, in
+                                // order: a constant index names one of them
+                                // (#4120, #4850).
+                                let one = match step {
+                                    Step::Item(_, index) if !varies => index
+                                        .constant_value()
+                                        .and_then(|k| usize::try_from(k).ok())
+                                        .filter(|&k| k >= 1)
+                                        .and_then(|k| items.get(k - 1).copied()),
+                                    _ => None,
+                                };
+                                match one {
+                                    Some(item) => elems.push(item),
+                                    None => elems.extend(items),
+                                }
+                            }
+                            // An entry, by a constant index, written in the
+                            // list as an element: that element, which the
+                            // list's row there is (#5313).
+                            (Step::Item(Collection::ListPoints, index), _)
+                                if let Some(x) = self.written_entry(ct, ce, index) =>
+                            {
+                                elems.push((ct, x));
                             }
                             (Step::Item(Collection::ListPoints, _), _) => {
-                                points = true;
+                                let ty = row.component_type;
+                                points = points.or(Some(
+                                    ty.entry_row()
+                                        .filter(|&r| !ty.row_as_math(r))
+                                        .unwrap_or(Role::ListPoint.ty()),
+                                ));
                                 lands = false;
                             }
                             // A list of components' items: its element
@@ -1820,8 +1892,8 @@ impl<'s, 'a> Types<'s, 'a> {
                         Walk::Scope(scopes)
                     } else if !elems.is_empty() {
                         Walk::Elems(elems)
-                    } else if points {
-                        Walk::Points
+                    } else if let Some(row) = points {
+                        Walk::Points(row)
                     } else {
                         Walk::Missing
                     }
@@ -1847,6 +1919,29 @@ impl<'s, 'a> Types<'s, 'a> {
             };
         }
         Target { at: cur, lands }
+    }
+
+    /// The element written as the entry a constant `index` names in list
+    /// `e` of template `t`, where its rows are its own and the planner
+    /// counts them: the row the build and the graph put there (#5313).
+    fn written_entry(&self, t: TemplateId, e: ElemId, index: &IndexPlan) -> Option<ElemId> {
+        let k = u32::try_from(index.constant_value()?)
+            .ok()?
+            .checked_sub(1)?;
+        let (tpl, row) = (self.seal.view(t), self.row(t, e));
+        let plan = tpl.plan(e);
+        if !row.component_type.holds_list_points()
+            || row.component_type.entry_row().is_none()
+            || plan.points_from_elsewhere(row.copy)
+            || plan.keeps_children
+            || plan.list.count().is_none()
+        {
+            return None;
+        }
+        plan.entry_elems.iter().find_map(|&(j, x)| match x {
+            EntryOf::Elem(x) if j == k => Some(x),
+            _ => None,
+        })
     }
 
     /// The elements collect `e` of template `t` gathers, as far as the
@@ -1889,7 +1984,7 @@ impl<'s, 'a> Types<'s, 'a> {
         let roots: Vec<(TemplateId, Option<ElemId>, bool)> = match at {
             Walk::Elems(es) => es.into_iter().map(|(t, e)| (t, Some(e), false)).collect(),
             Walk::Scope(ts) => ts.into_iter().map(|t| (t, None, true)).collect(),
-            Walk::Points | Walk::Missing => Vec::new(),
+            Walk::Points(_) | Walk::Missing => Vec::new(),
         };
         let mut rows = false;
         for (rt, re, in_repeat) in roots {

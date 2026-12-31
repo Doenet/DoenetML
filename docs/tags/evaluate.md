@@ -146,18 +146,16 @@ expectedFailures:
         ref: "#5234, #5423"
         reason: "a warning or an info at the tag, with no error box, and an info at the reference"
         fails:
-            - "after the load: q shows"
+            - 'after the load: q shows'
             - 'no warning at "<evaluate function=\"$f\" input=\"$t\"/>"'
             - 'no warning at "$$f($t)"'
             - 'no error at "input=\"($a, $b)\""'
             - 'no warning at "$$f(($a, $b))"'
-            - 'no error at "input=\"(2, 3)\""'
             - 'unexpected info doenet-w0249 at "<evaluate function=\"$f\" input=\"$t\"/>"'
             - 'unexpected info doenet-w0249 at "$$f($t)"'
             - 'unexpected info doenet-w0249 at "<evaluate function=\"$f\" input=\"($a, $b)\"/>"'
             - 'unexpected info doenet-w0249 at "$$f(($a, $b))"'
-            - 'unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
-            - "after step 1 (typeMath): q shows"
+            - 'after step 1 (typeMath): q shows'
 ```
 
 ```yaml case
@@ -190,15 +188,6 @@ expect:
         - { level: warning, marks: "$$f(pi, pi/2, 3, 3)", code: doenet-w0249 }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning at the tag, with no error box"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "input=\"pi pi/2\""'
-            - 'after the load: no error at "input=\"pi pi/2 3 3\""'
-            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2\"/>"'
-            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2 3 3\"/>"'
-    cells:
         ref: "#5234"
         reason: "a warning at the tag, with no error box"
         fails:
@@ -319,11 +308,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<point name=\"P\">$$fn(3)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">$$fn(3)</point>"'
 ```

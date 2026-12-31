@@ -35,6 +35,29 @@ pub use containers::SECTION_TAGS;
 pub use decl::*;
 pub use shape::{ListShape, Live};
 pub(crate) use shape::{SameCell, entry_item_type, entry_row_type};
+
+/// How a reader can set the `x` of a point a function goes through
+/// (`PlanCtx::reader_sets_x`, DIAGNOSTICS-2.9, #5193).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum XSet {
+    /// By typing, a slider, a button or a grid: exactly.
+    Exact,
+    /// By free drags alone, from its `x` at load.
+    Drag(f64),
+    /// Not at all, to a value that matters.
+    Never,
+    /// Not known at compile.
+    Unknown,
+}
+
+/// What a made row's prop is ([`ComponentType::made_row_prop`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum MadeRowProp {
+    /// Its list's prop at this position.
+    Of(usize),
+    /// A constant.
+    Const(f64),
+}
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
@@ -92,11 +115,13 @@ impl SentIfGiven {
 /// What a point a list of points gives takes, beside its style, from the
 /// point its reference names (`<list>$B</list>`), with what it is where the
 /// entry is written as coordinates; none for one left the missing value.
+/// Its label is none, as a point's with none written: an entry of a list
+/// has no label (LISTS-1.4, #2984).
 pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 5] = [
     ("draggable", Some(1.0)),
     ("fixed", Some(0.0)),
     ("fixLocation", Some(0.0)),
-    ("label", None),
+    ("label", Some(crate::compile::ir::NO_VALUE)),
     ("labelPosition", None),
 ];
 
@@ -2198,8 +2223,11 @@ impl ComponentType {
     /// Whether it draws in a style's colors (INHERITANCE-1.5): a graphical
     /// object, or a button. Its default style is 1, and style 0, the
     /// page's text, which draws no graphics, is read on it as not written.
+    /// A `<legend>` is text: its labels are the page's, style 0, as the
+    /// current core's (CORE-REQUESTS row 256, spec question #5306); its
+    /// swatches are in the styles of what they label.
     pub fn draws_in_style_colors(self) -> bool {
-        self.is_graphical() || self.is_button()
+        (self.is_graphical() && self != ComponentType::Legend) || self.is_button()
     }
 
     /// Whether the type is a button: a reader presses it, and it acts.
@@ -2241,6 +2269,52 @@ impl ComponentType {
         let name = self.prop_defs()[pi].name;
         let of = POINT_ROW_SETTINGS.iter().find(|(n, _)| *n == name);
         of.filter(|_| self.is_point_row())?.1
+    }
+
+    /// What a row of this type made for an entry of list `list`, a numeric
+    /// operator's results, has for prop `pi`, past its entry, hide and
+    /// point settings: its operator's display setting or style of that
+    /// name, fixed, else the type's default, never the missing value
+    /// (#4176). None for another list, or a prop no default stands for.
+    pub(crate) fn made_row_prop(self, list: ComponentType, pi: usize) -> Option<MadeRowProp> {
+        if !list.computes_entries() {
+            return None;
+        }
+        let def = &self.prop_defs()[pi];
+        let name = def.name;
+        if crate::components::values::DISPLAY_SETTINGS.contains(&name) {
+            return Some(match list.prop_index(name) {
+                Some(of) => MadeRowProp::Of(of),
+                None => MadeRowProp::Const(def.default),
+            });
+        }
+        if Some(pi) == self.style_prop() {
+            return Some(match list.style_prop() {
+                Some(of) => MadeRowProp::Of(of),
+                None => MadeRowProp::Const(0.0),
+            });
+        }
+        if name == "fixed" {
+            return Some(MadeRowProp::Const(1.0));
+        }
+        match def.from {
+            PropFrom::Hold | PropFrom::Anchor { .. } => Some(MadeRowProp::Const(def.default)),
+            _ => None,
+        }
+    }
+
+    /// Whether the entries of a list of this type are an operator's
+    /// results over its operands (a `<cumulativeSum>`'s), each fixed as the
+    /// current core makes them.
+    pub(crate) fn computes_entries(self) -> bool {
+        matches!(
+            self,
+            ComponentType::CumulativeSum
+                | ComponentType::CumulativeProduct
+                | ComponentType::CumulativeMin
+                | ComponentType::CumulativeMax
+                | ComponentType::Differences
+        )
     }
 
     /// The props a row takes from the component of its type its reference
@@ -2807,6 +2881,33 @@ pub(crate) fn attr_is_flag(tag: &str, attr: &str) -> bool {
         })
 }
 
+/// Whether attribute `attr` of a `<tag>` takes a text or a list, which
+/// written with no value is an error at it, read as not written
+/// (ATTRIBUTES-1.1, #5065): a value as content (an input's `prefill`) or
+/// a list of entries or scalars. A literal text attribute is a keyword (a
+/// `simplify`, a `format`), where written alone it is `true`.
+pub(crate) fn attr_takes_text_or_list(tag: &str, attr: &str) -> bool {
+    use crate::compile::api::ValueKind as K;
+    ComponentType::from_tag(tag).is_some_and(|ty| {
+        // One a boolean prop takes is `true` (a `hideInitialCondition`).
+        let boolean = ty
+            .prop_defs()
+            .iter()
+            .find(|d| d.attr_name().eq_ignore_ascii_case(attr))
+            .is_some_and(|d| {
+                matches!(ty.prop_type(d.name), Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean))
+            });
+        !boolean
+            && ty.def().attributes.iter().any(|a| {
+                crate::dast::same_attr(attr, a.name)
+                    && matches!(
+                        a.kind,
+                        AttrKind::Content | AttrKind::Entries | AttrKind::Scalars
+                    )
+            })
+    })
+}
+
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:
 /// written empty, it is read as not written, with a warning at it
 /// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, but
@@ -2837,6 +2938,17 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
                 .iter()
                 .find(|d| d.attr_name().eq_ignore_ascii_case(attr))
                 .is_some_and(|d| boolean(ty.prop_type(d.name))))
+    {
+        return true;
+    }
+    // One of a list of keywords, written empty: read as not written, with
+    // a warning at it, not an error for a keyword it isn't (`<chart
+    // type="">`, DIAGNOSTICS-2.8, #5250).
+    if quoted
+        && ty.def().attributes.iter().any(|a| {
+            a.name.eq_ignore_ascii_case(attr)
+                && matches!(a.kind, AttrKind::Choice(_) | AttrKind::ChoiceOrRef(_))
+        })
     {
         return true;
     }
@@ -3608,7 +3720,94 @@ mod tests {
         // starts invalid is an info at load (#3798).
         // `writes_these`: a copy of a point or a vector doesn't say again
         // what its source's content says (#4855).
-        const PLAN_CTX_METHODS: usize = 319;
+        // `names_a_whole_sequence`: a text joins a sequence named whole
+        // whose count only its referent's plan tells (#5184).
+        // `counts_vary`: an evaluation given a conditional whose cases a
+        // reader decides give different counts is an info at load (#5180).
+        // `attr_reads_an_input`, `info_if_reader_decides`: an attribute a
+        // reader decides is an info at load (#5180).
+        // `input_may_leave_invalid`: no info at a parameter read from a
+        // slider whose range keeps it valid (DIAGNOSTICS-2.9).
+        // `ref_may_be_hidden`, `ref_entry_past_end`, `attr_ref_written`: an
+        // action a value can make change nothing is an info at load (#5179).
+        // `ref_may_show_no_case`: and one on a conditional whose case a
+        // value decides (#5179). `entry_dims_set_elsewhere`: and a write
+        // to a list's entry another action may give another dimension.
+        // `ref_dims_at_load`: and one to an entry an input's dimension
+        // decides, refused at load. `ref_is_fixed_size_matrix`: and one,
+        // or an input bound, to a matrix input that keeps its size.
+        // `error_at_attribute`: an attribute value that can't be used is an
+        // error at it, read as not written (#5234).
+        // `info_at_attribute_of`: an info at a member's attribute, a
+        // point's grid settings (#5180).
+        // `error_listing`: a vector's pieces of different dimensions are an
+        // error at it (#5234).
+        // `written_as_call`: an evaluate's miscount is an error at its
+        // `input` when written as a tag, a warning in a call (#5234).
+        // `ref_prop_is_none`, `dims_from_a_value`: a new value a reader
+        // decides that its target may not hold (#5179).
+        // `content_joined_by`, `writes_only_spaces`: a `<text>`'s runs of
+        // spaces are one space, where its pieces meet and when it is only
+        // spaces (VALUES-2.10, #21).
+        // `content_reads_an_input`: an operator over items a reader can
+        // leave none is an info at load (#4235).
+        // `attr_fixed_text`: a size fixed through references (#5253).
+        // `ref_count_may_change`: a count a value decides, given to a list
+        // that takes a fixed count, is an info at load (#5179).
+        // `position_reads_an_input`: a position in an element's content a
+        // reader enters is an info at load (DIAGNOSTICS-2.9, #5180).
+        // `with_sequence`: a point constrained to a curve through points
+        // reads its control vectors, which no reference names (#5258).
+        // `copied_live_count`: a copy of a sampler counted by a case follows
+        // its referent's count (#3011).
+        // `prop_refuses_zero`: a 0 written to a style number that a 0 gives
+        // way on is an error at load (ACTIONS-1.2, #4120).
+        // `draws_in_graph`: a sort keeps where its made rows were dragged
+        // only where a graph draws them (#4378).
+        // `content_count_read`: a constraint whose objects a repeat a
+        // reader counts makes is an info at load (#3798).
+        // `entry_element`: a sort of a list of vectors by tail reads the
+        // vector written for each entry (#5315).
+        // `reader_sets_x`: how a reader can set the x of a point a function
+        // goes through (#5193).
+        // `written_attr_source`: an attribute's references as written,
+        // for a square's sizes (#5285).
+        // `warn_at_attribute_of`: a warning at a member's attribute (#5193).
+        // `error_at_child_attribute`: a premise's `matches` naming no response
+        // is an error at it (#5234).
+        // `ref_named_tags`: a target whose type a value decides may lack the
+        // action, an info at load (#5179).
+        // `extended_entry_start`: a point made from a list's entry of a
+        // math input is missing, with an info, while it is no tuple (#4480).
+        // `content_refs_reading_an_input`: a chart's value a reader
+        // decides is an info at its reference (#5180).
+        // `added_part`: what an `_addedChildren` is, a target's or one gate
+        // of its iteration, with its log's base (#5416).
+        // `written_list_text`: a copy of a list of its own text is that text
+        // written again (#5551, a2c9ee8b).
+        // `piece_written`: a chart's value beside its series, or one that
+        // isn't a number, is a warning at it (#5250).
+        // `attr_emptied`: a chart's `type` written empty is the one
+        // warning at it (#5250).
+        // `own_port_leaf`: a matrix's filled entry, its own port, is a leaf
+        // of its expression a change writes through (#5363).
+        // `ancestor_entry`: a `<controlVectors>`'s direction is its
+        // curve's at its point (#5266).
+        // `entry_row_type`: an input bound to a coordinate of an entry of
+        // a list of vectors takes it as a vector's (#5313).
+        // `writes_other_than`: a `<matrixInput>` holding what it doesn't
+        // take is refused, not left out (#4937).
+        // `entry_may_be_one_coordinate`: a point's content an input picks
+        // from a list, beside `x`, is an info at load (#4608).
+        // `known_list_texts`: a select's exclude read from a list a
+        // module's attribute gives is the instance's (#4944).
+        // `warn_held_module_attrs`: a select in an iteration in a
+        // `copyWithState` that a module attribute reaches (#4944).
+        // `extended_case_starts`: a point made from a conditional none of
+        // whose cases may be a tuple is an info at load (#4957).
+        // `enclosing_copied_attr`: a pretzel problem reads its pretzel's
+        // mode, in a copy too (#5501).
+        const PLAN_CTX_METHODS: usize = 369;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

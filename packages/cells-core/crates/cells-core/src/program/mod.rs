@@ -7,6 +7,7 @@ use crate::sym::{Bracketed, Engine, Handle};
 
 use crate::index::CellIdx;
 pub mod card_sort;
+pub(crate) mod chart_scale;
 pub mod constrain;
 pub(crate) mod dists;
 pub(crate) mod formula;
@@ -25,10 +26,10 @@ mod vector;
 
 pub use constrain::Target;
 pub use instr::{
-    BEZIER_POINT_CELLS, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
-    ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry,
-    SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, sample_at, simplify_level,
-    substitute_post,
+    BEZIER_POINT_CELLS, ChartDatum, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr,
+    InstrIdx, MemoIdx, ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify,
+    SimplifyLevel, SymEntry, SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, sample_at,
+    simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -1179,9 +1180,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 let x = engine.evaluate(h, None);
                 if x.is_nan() && !engine.is_the_blank(h) {
                     // Simplified, as the current core simplifies each
-                    // coordinate (`Point.js`).
+                    // coordinate (`Point.js`): `1/3 + 0y` is 1/3 (#4846).
                     let h = engine.simplify(h);
-                    engine.symbolic_number(h)
+                    let x = engine.evaluate(h, None);
+                    if x.is_nan() {
+                        engine.symbolic_number(h)
+                    } else {
+                        x
+                    }
                 } else {
                     x
                 }
@@ -1424,6 +1430,61 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => v(0),
             }
         }
+        SymKind::ChartData { datum } => {
+            // Each entry's number, a number alone the one; none for the
+            // missing value.
+            let mut numbers = |x: f64| -> Vec<f64> {
+                match handle(x) {
+                    Some(h) => match engine.entries(h) {
+                        Some(es) => es.into_iter().map(|e| engine.evaluate(e, None)).collect(),
+                        None => vec![engine.evaluate(h, None)],
+                    },
+                    None if is_missing(x) => Vec::new(),
+                    None => vec![x],
+                }
+            };
+            let values = numbers(v(0));
+            let list = match datum {
+                ChartDatum::Outliers => chart_scale::outliers(&values),
+                ChartDatum::BinEdges { right } | ChartDatum::BinCounts { right } => {
+                    let bins = numbers(v(1));
+                    let (edges, counts) = chart_scale::histogram(&values, &bins, right);
+                    if matches!(datum, ChartDatum::BinEdges { .. }) {
+                        edges
+                    } else {
+                        counts
+                    }
+                }
+            };
+            let hs: Vec<Handle> = list.into_iter().map(|x| engine.num(x)).collect();
+            out[0] = engine.list(&hs).to_value();
+        }
+        SymKind::ChartBound { kind, which } => {
+            let mut numbers = |x: f64| -> Vec<f64> {
+                match handle(x) {
+                    Some(h) => match engine.entries(h) {
+                        Some(es) => es.into_iter().map(|e| engine.evaluate(e, None)).collect(),
+                        None => vec![engine.evaluate(h, None)],
+                    },
+                    None if is_missing(x) => Vec::new(),
+                    None => vec![x],
+                }
+            };
+            let written =
+                [v(0), v(1), v(2), v(3)].map(|x| if is_missing(x) { f64::NAN } else { x });
+            let bins = numbers(v(4));
+            // A series gives `x` where it writes one: none the missing
+            // value.
+            let series: Vec<chart_scale::Series> = (5..inputs.len())
+                .step_by(2)
+                .map(|i| chart_scale::Series {
+                    values: numbers(v(i)),
+                    x: (!is_missing(v(i + 1))).then(|| numbers(v(i + 1))),
+                })
+                .collect();
+            let bound = chart_scale::bounds(kind, &series, written, &bins)[usize::from(which)];
+            out[0] = if bound.is_nan() { MISSING } else { bound };
+        }
         SymKind::ListCount => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.list_count(h) as f64,
@@ -1462,7 +1523,21 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             // piece is that function's pieces, searched as they are.
             let mut of = of;
             let one = 1 + DOMAIN_CELLS;
-            if of != Pieces::Numeric
+            if of == Pieces::Nested {
+                // A piece that is a piecewise function: its pieces, each
+                // cut to that piece's domain (#5209).
+                let mut flat = vals[..one].to_vec();
+                for p in vals[one..].as_chunks::<{ PIECE_CELLS + 1 }>().0 {
+                    let (piece, nested) = p.split_at(PIECE_CELLS);
+                    if nested[0] != 0.0 {
+                        flat_pieces(engine, piece, &mut flat);
+                    } else {
+                        flat.extend_from_slice(piece);
+                    }
+                }
+                vals = flat;
+                of = Pieces::Piecewise;
+            } else if of != Pieces::Numeric
                 && vals.len() == one + PIECE_CELLS
                 && let Some(h) = handle(vals[one])
                 && let Some(pieces) = spline_pieces(engine, h, vals[one + 1])
@@ -1472,6 +1547,26 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 if of == Pieces::One {
                     of = Pieces::Spline;
                 }
+            }
+            // A blank function (through two points at one x, #5193) has
+            // no local extrema, and its global ones are blanks.
+            let blank = vals.len() > one
+                && vals[one..].chunks(PIECE_CELLS).all(|p| {
+                    handle(p[0])
+                        .is_none_or(|h| matches!(engine.expr(h), math_expressions::Expr::Blank))
+                });
+            if blank {
+                use math_expressions::{Expr, expr::SeqKind};
+                let e = Expr::Seq(
+                    SeqKind::Tuple,
+                    vec![
+                        Expr::Seq(SeqKind::List, Vec::new()),
+                        Expr::Blank,
+                        Expr::Blank,
+                    ],
+                );
+                out[0] = engine.store(e).to_value();
+                return;
             }
             let found = crate::sym::extrema::search(engine, &vals[1..], vals[0], max, of);
             out[0] = engine.extrema_value(&found).to_value();
@@ -1514,6 +1609,15 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None if opts.match_blanks && x.is_nan() => Some(engine.blank()),
                 h => h,
             };
+            // An allowed error read from a value (#5580): one that is no
+            // number, or below 0, is read as not written, exact.
+            let mut opts = opts;
+            if opts.error_from_arg {
+                let e = v(2);
+                let e = if e.is_finite() && e >= 0.0 { e } else { 0.0 };
+                opts.allowed_error_bits = e.to_bits();
+                opts.error_from_arg = false;
+            }
             out[0] = match (side(engine, v(0)), side(engine, v(1))) {
                 (Some(a), Some(b)) => engine.compare(a, b, opts),
                 _ => 0.0,
@@ -1597,6 +1701,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 false => engine.columned_size(h),
             });
             out[0] = f64::from(if cols { c } else { r });
+        }
+        SymKind::RowAnchor => {
+            let k = v(1);
+            let k = if k.is_finite() && k >= 1.0 {
+                k as usize
+            } else {
+                0
+            };
+            let (x, y) = engine.row_anchor(handle(v(0)), k);
+            out[0] = x;
+            out[1] = y;
         }
         // The blank (a NaN math cell) has blank parts.
         SymKind::FractionPart { den } => {
@@ -1851,6 +1966,22 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             }
             out[along] = t;
             out[across] = y;
+        }
+        SymKind::NearestOnSpline { uniform } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let f = &vals[6..];
+            let [x, y] = nearest_by(&vals[..6], |ts, xs, ys| {
+                bezier_at(f, 0, uniform, true, ts, xs);
+                bezier_at(f, 1, uniform, true, ts, ys);
+            });
+            out[0] = x;
+            out[1] = y;
+        }
+        SymKind::NearestOnCurve => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let [x, y] = nearest_on_curve(engine, &vals);
+            out[0] = x;
+            out[1] = y;
         }
         SymKind::PackLists { lists, cap, .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
@@ -2252,6 +2383,14 @@ fn run_text(
                     }),
                     _ => joined.push_str(&format_number(x)),
                 }
+            }
+            if let SymKind::JoinWith {
+                sep: texts::Sep::Spaced,
+                ..
+            } = kind
+                && let Some(spaced) = crate::components::values::text::one_space_each(&joined)
+            {
+                joined = spaced;
             }
             out[0] = match texts.as_deref_mut() {
                 Some(t) => t.intern(&joined),
@@ -2967,13 +3106,13 @@ fn run_text(
             };
         }
         SymKind::TextLength => {
-            // Of the value a reader sees: trimmed, each run of spaces and
-            // line breaks one space (VALUES-2.10), none for a missing text.
-            // Counted as characters a reader sees (graphemes, an emoji with
-            // its skin tone one), as a text's `characters` are.
+            // Of the value a reader sees: each run of spaces and line breaks
+            // one space, a run at an end included (VALUES-2.10), none for a
+            // missing text. Counted as characters a reader sees (graphemes,
+            // an emoji with its skin tone one), as a text's `characters` are.
             let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-            let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-            out[0] = text_ops::graphemes(&collapsed).len() as f64;
+            let collapsed = crate::components::values::text::one_space_each(text);
+            out[0] = text_ops::graphemes(collapsed.as_deref().unwrap_or(text)).len() as f64;
         }
         SymKind::MathText {
             latex,
@@ -3139,6 +3278,57 @@ fn nearest_along(engine: &mut Engine, vals: &[f64], flipped: bool) -> f64 {
     t
 }
 
+/// The point of a parametric curve nearest a point, `vals` as
+/// [`SymKind::NearestOnCurve`] reads them ([`nearest_by`]).
+fn nearest_on_curve(engine: &mut Engine, vals: &[f64]) -> [f64; 2] {
+    let (fx, fy) = vals[6..].split_at(DOMAIN_CELLS + PIECE_CELLS);
+    nearest_by(&vals[..6], |ts, xs, ys| {
+        eval_function(engine, fx, ts, xs);
+        eval_function(engine, fy, ts, ys);
+    })
+}
+
+/// The point of a curve nearest a point, `head` the point, the scales
+/// distances are measured in and the range of the curve's parameter, and
+/// `at` the curve's x and y at given parameters: the best of evenly
+/// spaced parameters over the range, refined between its neighbors, as
+/// [`nearest_along`] refines; where it was asked to be where the curve
+/// has no point there.
+fn nearest_by(head: &[f64], mut at: impl FnMut(&[f64], &mut [f64], &mut [f64])) -> [f64; 2] {
+    const STEPS: usize = 1000;
+    const FINER: usize = 32;
+    let [u, v, su, sv, lo, hi] = [head[0], head[1], head[2], head[3], head[4], head[5]];
+    let asked = [u, v];
+    if !(u.is_finite() && v.is_finite() && lo.is_finite() && hi.is_finite()) || lo > hi {
+        return asked;
+    }
+    let mut nearest = |lo: f64, hi: f64, steps: usize| -> Option<(f64, f64, [f64; 2])> {
+        let step = (hi - lo) / steps as f64;
+        let mut ts: Vec<f64> = (0..steps).map(|i| lo + step * i as f64).collect();
+        ts.push(hi);
+        let mut xs = vec![f64::NAN; ts.len()];
+        let mut ys = vec![f64::NAN; ts.len()];
+        at(&ts, &mut xs, &mut ys);
+        let d2 = |x: f64, y: f64| ((x - u) / su).powi(2) + ((y - v) / sv).powi(2);
+        let best = (0..ts.len())
+            .map(|i| (ts[i], d2(xs[i], ys[i]), [xs[i], ys[i]]))
+            .filter(|(_, d, _)| d.is_finite())
+            .min_by(|a, b| a.1.total_cmp(&b.1))?;
+        Some((best.0, step, best.2))
+    };
+    let Some((mut t, mut step, mut point)) = nearest(lo, hi, STEPS) else {
+        return asked;
+    };
+    // Each round a sixteenth as wide, to the precision a least distance has.
+    for _ in 0..6 {
+        match nearest((t - step).max(lo), (t + step).min(hi), FINER) {
+            Some(finer) => (t, step, point) = finer,
+            None => break,
+        }
+    }
+    point
+}
+
 /// A function given as its domain and pieces (`f`: [`DOMAIN_CELLS`] cells,
 /// then [`PIECE_CELLS`] per piece; [`SymKind::EvalFunction`]) at each of
 /// `xs`, into `out`: NaN outside its domain, else the first piece whose
@@ -3181,6 +3371,42 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
             out[i] = y;
         }
     }
+}
+
+/// The piece `p` ([`PIECE_CELLS`]) of a piecewise function onto `out`:
+/// where its expression is pieces (it is a piecewise function, or one made
+/// from one), those, each cut to its domain, and so on down.
+fn flat_pieces(engine: &mut Engine, p: &[f64], out: &mut Vec<f64>) {
+    match handle(p[0]).and_then(|h| spline_pieces(engine, h, p[1])) {
+        Some(sub) => {
+            for q in sub.as_chunks::<PIECE_CELLS>().0 {
+                let mut cut = [0.0; PIECE_CELLS];
+                cut[..2].copy_from_slice(&q[..2]);
+                cut[2..].copy_from_slice(&domain_within(&q[2..], &p[2..]));
+                flat_pieces(engine, &cut, out);
+            }
+        }
+        None => out.extend_from_slice(p),
+    }
+}
+
+/// The part of the piece domain `d` within the piece domain `within`
+/// ([`in_domain`]'s cells): no domain where either is none.
+fn domain_within(d: &[f64], within: &[f64]) -> [f64; DOMAIN_CELLS] {
+    if d[..2].iter().chain(&within[..2]).any(|v| v.is_nan()) {
+        return [f64::NAN; DOMAIN_CELLS];
+    }
+    let end = |a: (f64, f64), b: (f64, f64), lo: bool| {
+        let first = if lo { a.0 > b.0 } else { a.0 < b.0 };
+        match (first, a.0 == b.0) {
+            (_, true) => (a.0, if a.1 != 0.0 && b.1 != 0.0 { 1.0 } else { 0.0 }),
+            (true, false) => a,
+            (false, false) => b,
+        }
+    };
+    let (lo, lo_closed) = end((d[0], d[2]), (within[0], within[2]), true);
+    let (hi, hi_closed) = end((d[1], d[3]), (within[1], within[3]), false);
+    [lo, hi, lo_closed, hi_closed]
 }
 
 /// The pieces an interpolated function's `pieces` value `h` holds (ADR
@@ -3656,6 +3882,29 @@ fn extrapolates(flag: f64) -> bool {
 /// control vector toward the other; past an end, its quadratic
 /// ([`bezier_extrapolation`]).
 fn sample_bezier(f: &[f64], coord: usize, uniform: bool, ends: bool, out: &mut [f64]) {
+    let pts = (f.len() - 1 - if ends { 6 } else { 0 }) / BEZIER_POINT_CELLS;
+    let len = pts.saturating_sub(1) as f64;
+    let flag = |k: usize| ends && extrapolates(f[f.len() - 6 + k]);
+    let (lo, hi) = (
+        if flag(0) { -len } else { 0.0 },
+        if flag(1) { 2.0 * len } else { len },
+    );
+    let last = out.len().saturating_sub(1);
+    let ts: Vec<f64> = (0..out.len())
+        .map(|k| {
+            if last == 0 {
+                lo
+            } else {
+                lo + (hi - lo) * k as f64 / last as f64
+            }
+        })
+        .collect();
+    bezier_at(f, coord, uniform, ends, &ts, out);
+}
+
+/// Coordinate `coord` of a Bézier spline ([`SymKind::SampleBezier`]'s
+/// inputs `f`) at the parameters `ts`, as [`sample_bezier`] reads them.
+fn bezier_at(f: &[f64], coord: usize, uniform: bool, ends: bool, ts: &[f64], out: &mut [f64]) {
     let (f, bounds, ends) = match ends {
         false => (f, &[][..], 0),
         true => {
@@ -3684,17 +3933,7 @@ fn sample_bezier(f: &[f64], coord: usize, uniform: bool, ends: bool, out: &mut [
     let forward = (ends & 2 != 0)
         .then(|| bezier_extrapolation(&coeffs, true, bounds))
         .flatten();
-    let (lo, hi) = (
-        if ends & 1 != 0 { -len } else { 0.0 },
-        if ends & 2 != 0 { 2.0 * len } else { len },
-    );
-    let last = out.len() - 1;
-    for (k, o) in out.iter_mut().enumerate() {
-        let t = if last == 0 {
-            lo
-        } else {
-            lo + (hi - lo) * k as f64 / last as f64
-        };
+    for (&t, o) in ts.iter().zip(out.iter_mut()) {
         if t < 0.0 {
             *o = match backward {
                 Some((_, c)) => (c[coord][2] * t + c[coord][1]) * t + c[coord][0],

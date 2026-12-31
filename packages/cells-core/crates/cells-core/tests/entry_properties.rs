@@ -137,3 +137,48 @@ fn a_sequences_entry_in_a_list_is_hidden_with_it() {
         "1 false true false"
     );
 }
+
+/// An entry of a numeric list operator's results is number-like: its
+/// operator's display settings, fixed, a number, style 0 and anchored at
+/// the origin, never the missing value (#4176). Read beside a text of one,
+/// the anchor is one point.
+#[test]
+fn an_operators_result_has_number_like_properties() {
+    assert_eq!(
+        shows(
+            r#"<mathInput name="ddi" prefill="3"/><setup><number name="dd">$ddi</number><sequence name="src" length="3" from="1.23456" step="1.23456"/><cumulativeSum name="c" displayDigits="$dd">$src</cumulativeSum></setup>
+            <p name="t">$c[2].displayDigits $c[2].fixed $c[2].hidden $c[2].isNumber $c[2].styleNumber $c[2].anchor|$c[1].text|<number>$c[2].displayDigits</number></p>"#
+        ),
+        "3 true false true 0 (0, 0)|1.23|3"
+    );
+}
+
+/// A vector made from an entry of a sort of vectors is the operand that
+/// entry is: its tail chosen by the sort's `componentOrder`, beside the
+/// entry as its displacement, not that displacement from the origin
+/// (#4917). One that writes where it is reads the displacement alone.
+#[test]
+fn a_vector_from_an_entry_of_a_sort_of_vectors_has_its_operands_tail() {
+    let vectors = r#"<vector name="a" tail="(1,1)" head="(4,1)"/><vector name="b" tail="(2,3)" head="(3,4)"/><sort name="s">$a $b</sort>"#;
+    let doc = load(&format!(
+        r#"{vectors}<vector extend="$s[1]" name="v"/><p name="t">$s[1] $v.tail $v.head</p>"#
+    ))
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("t").unwrap()),
+        "(1, 1) (2, 3) (3, 4)"
+    );
+    assert_eq!(
+        shows(&format!(
+            r#"{vectors}<vector extend="$s[1]" name="w" tail="(5,5)"/><p name="t">$w.head</p>"#
+        )),
+        "(6, 6)"
+    );
+}

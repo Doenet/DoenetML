@@ -133,7 +133,11 @@ fn a_function_of_one_with_no_formula_is_evaluated_through_its_pieces() {
     assert_eq!(shown(pieces, "$$d(2)"), "NaN");
     let formulas = "$e.formula $d.formula $c.formula";
     assert_eq!(shown(spline, formulas), "＿ ＿ ＿");
-    assert_eq!(shown(pieces, formulas), "＿ ＿ ＿");
+    // A function of a piecewise function is that function, what it
+    // shows included (piecewiseFunction.nested, #5209): its formula reads
+    // as the piecewise function's (ADR 0104).
+    assert_eq!(shown(pieces, "$e.formula"), shown(pieces, "$h.formula"));
+    assert_eq!(shown(pieces, "$d.formula $c.formula"), "＿ ＿");
     let told = "$h.symbolic $e.symbolic $e.maxima";
     assert_eq!(shown(spline, told), "true true (3, 4)");
     assert_eq!(shown(pieces, told), "false false (3, 4)");
@@ -495,5 +499,69 @@ fn a_derivative_takes_its_function_s_variables_in_their_order() {
     assert_eq!(
         common::text(&doc, "q"),
         "x, y, z|3|z, y, x|sin(y² + x)|x, x, y|0|sin(x₂² + x₁)"
+    );
+}
+
+/// A function's `variables`, read whole, are a list of its variables, one
+/// math each, as the current core's (#5184): a reference to them holds
+/// one component per variable, a derivative's that it takes from its
+/// function too.
+#[test]
+fn a_function_s_variables_are_one_math_each() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<function name="f" variables="x y z">sin(x+y^2)z</function>
+        <derivative name="d">$f</derivative>
+        <function name="g" variable="t">t^2</function>
+        <setup><span name="a">$f.variables</span><span name="b">$d.variables</span><span name="c">$g.variables</span></setup>
+        <p name="p">$f.variables|$d.variables|$g.variables|$f.variables[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "x, y, z|x, y, z|t|y");
+    let entries = |name: &str| {
+        let span = doc.resolve_path(name).unwrap();
+        let held: Vec<_> = doc
+            .children(span)
+            .filter_map(|c| match c {
+                cells_core::Child::Component(k) => Some(k),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(held.len(), 1, "{name}");
+        doc.children(held[0])
+            .filter(|c| matches!(c, cells_core::Child::Component(_)))
+            .count()
+    };
+    assert_eq!([entries("a"), entries("b"), entries("c")], [3, 3, 1]);
+}
+
+/// A text joins a sequence named whole with `, ` (LISTS-1.1, #5184),
+/// whether its count is known from what is written or only from its
+/// referent's plan: alone or among other text, a function's `variables`, a
+/// math's `entries`, an ODE system's `variables`. A math's entries that
+/// only the run counts (from an input) are refused, not a blank.
+#[test]
+fn a_text_joins_a_sequence_named_whole() {
+    let doc = load(
+        r#"<function name="f" variables="x y">x+y</function><math name="m">(1,2)</math>
+        <odeSystem name="o" variables="u v"><rightHandSide>v</rightHandSide><rightHandSide>u</rightHandSide></odeSystem>
+        <text name="a">$f.variables</text><text name="b">vars $f.variables</text>
+        <text name="c">$m.entries</text><text name="d">$o.variables</text>"#,
+    )
+    .unwrap();
+    let shown: Vec<_> = ["a", "b", "c", "d"].map(|n| common::text(&doc, n)).into();
+    assert_eq!(shown, ["x, y", "vars x, y", "1, 2", "u, v"]);
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| format!("{:?}", d.kind) != "Error")
+    );
+    let doc = load(
+        r#"<mathInput name="mi" prefill="(1,2,3)"/><math name="m">$mi</math><text name="t">$m.entries</text>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("known only as the document runs"))
     );
 }

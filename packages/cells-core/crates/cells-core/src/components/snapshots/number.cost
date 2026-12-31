@@ -1,5 +1,5 @@
 a list of one where a number, an index or an attribute reads one value: cells 23 · essential 0 · constant 21 · instrs 2 · components 14
-a conditional in a number is the case it shows: cells 43 · essential 7 · constant 17 · instrs 19 · components 13
+a conditional in a number is the case it shows: cells 47 · essential 7 · constant 17 · instrs 23 · components 16
 a number reading a text that is no number is NaN, a blank one blank: cells 24 · essential 6 · constant 13 · instrs 5 · components 7
 powers and products of i that are real are their number: cells 42 · essential 7 · constant 29 · instrs 6 · components 15
 a display setting written as math text is read as math (ATTRIBUTES-1.1): cells 8 · essential 0 · constant 8 · instrs 0 · components 2
@@ -8,7 +8,7 @@ a function of a literal is its value: cells 15 · essential 0 · constant 15 · 
 a function of a number follows it: cells 25 · essential 7 · constant 12 · instrs 6 · components 6
 named constants and division by zero are numbers: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
 an indeterminate form is NaN: cells 8 · essential 0 · constant 8 · instrs 0 · components 7
-a number reading a math cell holds the number its expression is: cells 54 · essential 14 · constant 29 · instrs 11 · components 16
+a number reading a math cell holds the number its expression is: cells 55 · essential 14 · constant 30 · instrs 11 · components 16
 an input bound to a literal number writes it: cells 23 · essential 7 · constant 12 · instrs 4 · components 5
 an updateValue targeting a literal number sets it: cells 11 · essential 1 · constant 10 · instrs 0 · components 5
 dragging a point whose coordinate is a literal number writes it: cells 25 · essential 6 · constant 19 · instrs 0 · components 4

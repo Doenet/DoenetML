@@ -542,6 +542,22 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         return Props::new();
     }
     if !r.bool(c, "curve") {
+        // A function of one variable returning a pair: the parametric
+        // curve of its entries (#5257).
+        if prop_cell(r.doc, c, "parametric").is_some() && r.bool(c, "parametric") {
+            let ys = run(r, c, "samples", SAMPLES);
+            let vertices: Vec<Value> = run(r, c, "samplesX", SAMPLES)
+                .into_iter()
+                .zip(ys)
+                .map(|(x, y)| json!([x, y]))
+                .collect();
+            let mut out = props([
+                ("numericalVertices", vertices.into()),
+                ("curveType", "parameterization".into()),
+            ]);
+            out.insert("componentType".into(), r.doc.component_type(c).tag().into());
+            return out;
+        }
         return props([("numericalVertices", json!([]))]);
     }
     let n = SAMPLES;
@@ -735,6 +751,21 @@ struct Interval {
     closed: [bool; 2],
 }
 
+/// Interval `on` cut to `within`: the nearer end of the two, held where
+/// both hold it.
+fn cut(mut on: Interval, within: Option<Interval>) -> Interval {
+    if let Some(within) = within {
+        for (k, nearer) in [(0, f64::gt as fn(&f64, &f64) -> bool), (1, f64::lt)] {
+            if nearer(&within.ends[k], &on.ends[k]) {
+                (on.ends[k], on.closed[k]) = (within.ends[k], within.closed[k]);
+            } else if within.ends[k] == on.ends[k] {
+                on.closed[k] &= within.closed[k];
+            }
+        }
+    }
+    on
+}
+
 /// The pieces of a function evaluated by them (a list, a tuple per piece:
 /// its formula in `variable`, or its own pieces; its domain's ends; and
 /// whether it holds each) as the current core's `fDefinition` of a
@@ -767,20 +798,13 @@ fn piecewise_definition(
         let [formula, lo, hi, lo_closed, hi_closed] = &parts[..] else {
             return None;
         };
-        let mut on = Interval {
-            ends: [number(lo), number(hi)],
-            closed: [number(lo_closed) == 1.0, number(hi_closed) == 1.0],
-        };
-        if let Some(within) = within {
-            // The nearer end of the two, held where both hold it.
-            for (k, nearer) in [(0, f64::gt as fn(&f64, &f64) -> bool), (1, f64::lt)] {
-                if nearer(&within.ends[k], &on.ends[k]) {
-                    (on.ends[k], on.closed[k]) = (within.ends[k], within.closed[k]);
-                } else if within.ends[k] == on.ends[k] {
-                    on.closed[k] &= within.closed[k];
-                }
-            }
-        }
+        let on = cut(
+            Interval {
+                ends: [number(lo), number(hi)],
+                closed: [number(lo_closed) == 1.0, number(hi_closed) == 1.0],
+            },
+            within,
+        );
         let [lo, hi] = on.ends;
         // An end that is NaN compares as neither.
         if !(lo < hi || lo == hi && on.closed == [true, true]) {
@@ -797,6 +821,24 @@ fn piecewise_definition(
             }),
         });
         domains.push(json!([[end(lo), end(hi)], on.closed]));
+    }
+    // One piece that is itself piecewise (what a reference to a piecewise
+    // function makes of it, one piece over its own domain) is its pieces,
+    // each cut to that piece's domain, as the current core sends a copy's.
+    if let [one] = &entries(pieces, "list")?[..]
+        && let Some(parts) = entries(one, "tuple")
+        && let [formula, lo, hi, lo_closed, hi_closed] = &parts[..]
+        && entries(formula, "list").is_some()
+        && definitions.len() == 1
+    {
+        let own = cut(
+            Interval {
+                ends: [number(lo), number(hi)],
+                closed: [number(lo_closed) == 1.0, number(hi_closed) == 1.0],
+            },
+            within,
+        );
+        return piecewise_definition(formula, variable, Some(own));
     }
     Some(json!({
         "functionType": "piecewise",
@@ -1195,6 +1237,13 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 // the curves it describes at layer 0, its box covering them.
                 layer_prop(r.doc, c, &mut out);
                 out.entry("layer".to_string()).or_insert_with(|| 1.0.into());
+                // Its style, which a boxed one fills its box and colors its
+                // labels from, as other graphicals' (CORE-REQUESTS row 254).
+                // One outside a graph isn't drawn, and the load keeps no
+                // style of it.
+                if r.in_graph {
+                    out.insert("selectedStyle".into(), Value::Object(style_of(r, c)));
+                }
                 out
             }),
         ),
@@ -1202,7 +1251,23 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ("derivative", curve()),
         ("clampFunction", curve()),
         ("wrapFunctionPeriodic", curve()),
-        ("parabola", curve()),
+        (
+            "parabola",
+            // Drawn in a graph as a curve through points; elsewhere its
+            // equation, as a line's is (REFERENCES-1.3, #5247).
+            Contract {
+                name_of: Some(|_, _, in_graph| Some(if in_graph { "polyline" } else { "line" })),
+                props: Some(|r, c| {
+                    if r.in_graph {
+                        curve_props(r, c)
+                    } else {
+                        line_props(r, c)
+                    }
+                }),
+                no_children: true,
+                ..Contract::default()
+            },
+        ),
         ("piecewiseFunction", curve()),
         (
             "curve",

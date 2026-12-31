@@ -274,17 +274,19 @@ impl Outlining<'_> {
             // A choice input's `forAnswer` makes it an input of the answer
             // as any other's does, so the award reading it colors it (#2995,
             // #3879); its response is the text of the choice chosen (#4604).
+            let recorder = crate::compile::read::records_on_submit(el.component_type);
             if node == NodeId::NONE
                 || el.cloned
-                || !matches!(
-                    el.component_type.response(),
-                    Some(
-                        ResponseKind::Math(_)
-                            | ResponseKind::Boolean(_)
-                            | ResponseKind::Text(_)
-                            | ResponseKind::Index(_)
+                || !recorder
+                    && !matches!(
+                        el.component_type.response(),
+                        Some(
+                            ResponseKind::Math(_)
+                                | ResponseKind::Boolean(_)
+                                | ResponseKind::Text(_)
+                                | ResponseKind::Index(_)
+                        )
                     )
-                )
             {
                 continue;
             }
@@ -324,8 +326,8 @@ impl Outlining<'_> {
                 }
                 found
             };
-            // One naming what isn't an answer is for no answer: a warning
-            // at the attribute (#3686).
+            // One naming what isn't an answer is for no answer: an error
+            // at the attribute (#3686, #5234).
             if !is_answer {
                 let tag = self.outlined(at).elems[answer.index()]
                     .component_type
@@ -338,6 +340,8 @@ impl Outlining<'_> {
                         "`forAnswer` names a `<{tag}>`, not an `<answer>`, so this input is for no answer. Name the `<answer>` it is for."
                     ),
                 );
+                // An error at it (DIAGNOSTICS-2.8, #5234).
+                warning.kind = crate::diagnostics::Kind::Error;
                 warning.attribute = Some("forAnswer".to_string());
                 warning.args = crate::diagnostics::texts(vec![("componentType", tag)]);
                 self.ar.warnings.push(warning);
@@ -348,6 +352,14 @@ impl Outlining<'_> {
             }
             let answer_node = self.outlined(at).elems[answer.index()].written();
             self.ar.for_answers.push((node, answer_node));
+            if recorder {
+                self.settled
+                    .for_answer_recorders
+                    .entry((t, answer))
+                    .or_default()
+                    .push(x);
+                continue;
+            }
             let name = d.str(node).to_string();
             let r = self.ar.push_ref(RefPlan::made(
                 0,
@@ -699,6 +711,7 @@ impl Outlining<'_> {
         let mut awards = Vec::new();
         let mut boxed_awards = false;
         let mut considered = Vec::new();
+        let mut recorders = Vec::new();
         for k in self.rd().elem_children(t, e) {
             if self
                 .rd()
@@ -726,6 +739,10 @@ impl Outlining<'_> {
                     }
                 }
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
+                // An input whose response is a value it records at a
+                // submission (a `<parsons>`'s `valueToRecordOnSubmit`, its
+                // solution order, #5244): a response of that value.
+                ty if crate::compile::read::records_on_submit(ty) => recorders.push(k),
                 // A child boxed as an error (an unknown tag, NAMES-1.1): the
                 // error is at it, as at an award boxed for how it is made.
                 ty if ty.plays(Role::Refused) => boxed_awards = true,
@@ -740,6 +757,11 @@ impl Outlining<'_> {
         }
         if choice_inputs > 0 && inputs.len() == choice_inputs {
             return Ok(());
+        }
+        // Those outside it naming it with `forAnswer`, first, in document
+        // order, as its other `forAnswer` inputs are (ADR 0094).
+        if let Some(outside) = self.settled.for_answer_recorders.get(&(t, e)) {
+            recorders.splice(0..0, outside.iter().copied());
         }
         let mut forms = Vec::with_capacity(awards.len());
         for &a in &awards {
@@ -1155,10 +1177,15 @@ impl Outlining<'_> {
                     }
                     continue;
                 }
+                // One with no value that says what an answer records of
+                // it (a polygon's `responseText`, #3680).
+                let response_text = el.component_type.prop_index("responseText");
+                let polygon = response_text.is_some();
                 if el.written() == NodeId::NONE
                     || el.component_type.structure_kind().is_some()
                     || (el.component_type.default_prop().is_none()
-                        && !el.component_type.shows_equation())
+                        && !el.component_type.shows_equation()
+                        && !polygon)
                 {
                     continue;
                 }
@@ -1167,12 +1194,36 @@ impl Outlining<'_> {
                 let p = self.ar.push_ref(RefPlan::made(
                     0,
                     vec![Step::Elem(x)],
-                    None,
+                    response_text.map(|at| {
+                        RefProp::of(
+                            el.component_type,
+                            crate::components::PropSel::At(crate::components::PropAt::Position(at)),
+                        )
+                    }),
                     RefDisplay::Spelled(format!("(the <{tag}> it considers a response)").into()),
                 ));
-                if let Some(key) = self.rd().considered_key(&self.ar, t, p) {
+                if let Some(key) = (self.rd().considered_key(&self.ar, t, p))
+                    .or_else(|| self.rd().entries_key(&self.ar, t, p))
+                {
                     held.push((node, Held::Value(key, p)));
                 }
+            }
+        }
+        for &x in &recorders {
+            let el = &self.outlined(t).elems[x.index()];
+            let ty = el.component_type;
+            let tag = d.str(el.written()).to_string();
+            let node = el.written();
+            let p = self.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(x)],
+                RefProp::named(ty, ty.canonical_prop("valueToRecordOnSubmit")),
+                RefDisplay::Spelled(format!("(the <{tag}> it records)").into()),
+            ));
+            if let Some(key) = (self.rd().considered_key(&self.ar, t, p))
+                .or_else(|| self.rd().entries_key(&self.ar, t, p))
+            {
+                held.push((node, Held::Value(key, p)));
             }
         }
         if placeless && types.iter().any(|&ty| ty != types[0]) {
@@ -1203,10 +1254,18 @@ impl Outlining<'_> {
             } else {
                 p
             };
+            // A list of texts or booleans one response holding it, entry by
+            // entry, as a list of maths is (answer.consider-as-responses,
+            // #3412).
             let key = if considering(&scope) {
-                self.rd().considered_key(&self.ar, t, p)
+                (self.rd().considered_key(&self.ar, t, p))
+                    .or_else(|| self.rd().entries_key(&self.ar, t, p))
             } else {
-                self.value_key(t, p)
+                // A list one response holding it, as a considered one is
+                // (ANSWERS-1.2, #5323).
+                (self.value_key(t, p))
+                    .or_else(|| self.rd().considered_key(&self.ar, t, p))
+                    .or_else(|| self.rd().entries_key(&self.ar, t, p))
             };
             if let Some(key) = key {
                 if considering(&scope) {
@@ -1253,6 +1312,7 @@ impl Outlining<'_> {
         let has_own = needs_input
             || !inputs.is_empty()
             || !considered.is_empty()
+            || !recorders.is_empty()
             || iteration_read
             || self.rd().elem_children(t, e).into_iter().any(|k| {
                 let Body::Repeat { template: tb } = self.outlined(t).elems[k.index()].body else {
@@ -1267,6 +1327,7 @@ impl Outlining<'_> {
         // (ANSWERS-2.1).
         let any_response = selects
             || !inputs.is_empty()
+            || !recorders.is_empty()
             || iteration_read
             || !for_answer.is_empty()
             || d.attr_peek(el, "response").is_some()
@@ -1354,7 +1415,20 @@ impl Outlining<'_> {
                     }
                     continue;
                 }
-                None => continue,
+                // A list `referencesAreResponses` names: one response
+                // holding it (ANSWERS-1.2, #5323).
+                None => {
+                    let key = (self.rd().considered_key(&self.ar, t, p))
+                        .or_else(|| self.rd().entries_key(&self.ar, t, p));
+                    if let Some(key) = key
+                        && named.iter().any(|(k, _)| *k == key)
+                        && !values.iter().any(|(k, _)| *k == key)
+                    {
+                        let r = self.add_value_response(t, e, p);
+                        values.push((key, r));
+                    }
+                    continue;
+                }
             };
             if any_response
                 && !named.iter().any(|(k, _)| *k == key)

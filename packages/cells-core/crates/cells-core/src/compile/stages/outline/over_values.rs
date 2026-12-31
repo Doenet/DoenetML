@@ -129,6 +129,19 @@ impl Outlining<'_> {
                 break;
             }
         }
+        // A row linked to a list settled so (a linked rebuild's, ADR
+        // 0128) is that list again: of its type, over its value (#5178).
+        let mut linked: Vec<_> = (self.work.clones.linked.iter())
+            .filter(|&(_, x)| settled.contains(x))
+            .map(|(&y, &x)| (y, x))
+            .collect();
+        linked.order_by_key(|&((t, e), _)| (t.index(), e.index()));
+        for ((t, e), (xt, x)) in linked {
+            let over = self.outlined(xt).elems[x.index()].component_type;
+            if self.outlined(t).elems[e.index()].component_type != over {
+                self.make_list_over(t, e, over);
+            }
+        }
         if !settled.is_empty() {
             self.retype_extended_props();
             self.restep_extended_entries();
@@ -272,6 +285,25 @@ impl Outlining<'_> {
                         el.component_type = positions;
                         el.planned_as = positions;
                     }
+                    continue;
+                }
+                // Text and references, of other than one piece
+                // (`target="y $e"`): a list, a reference one piece, joined
+                // to text written against it (#1965).
+                let pieces = d
+                    .attr_children(a)
+                    .iter()
+                    .map(|&n| match d.kind(n) {
+                        NodeKind::Text => d.str(n).to_string(),
+                        _ => "@".to_string(),
+                    })
+                    .collect::<String>()
+                    .split_whitespace()
+                    .count();
+                if pieces > 1 {
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.component_type = positions;
+                    el.planned_as = positions;
                     continue;
                 }
                 let Some(m) = self.rd().single_macro(a) else {
@@ -429,12 +461,17 @@ impl Outlining<'_> {
                 let Some(over) = el.component_type.over_value() else {
                     continue;
                 };
+                // A copy (unlinked) holds its source's entries before the
+                // pieces written in it (LISTS-2.10, #4971).
                 if !el.component_type.lists_points()
-                    || el.extend.is_some()
+                    || (el.extend.is_some() && !el.copy.unlinked())
                     || el.node == NodeId::NONE
-                    || !d
-                        .attrs(el.node)
-                        .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList" | "maxNumber"))
+                    || !d.attrs(el.node).all(|a| {
+                        matches!(
+                            d.attr_name(a),
+                            "name" | "type" | "asList" | "maxNumber" | "copy"
+                        )
+                    })
                 {
                     continue;
                 }
@@ -466,11 +503,13 @@ impl Outlining<'_> {
                     .count();
                 if elems.len() != written
                     || elems.iter().any(|&k| {
+                        // A group of one component is that one (LISTS-2.4).
+                        let k = self.rd().stands_in_element(t, k).unwrap_or(k);
                         let ty = self.outlined(t).elems[k.index()].component_type;
                         !matches!(
                             ty.text_kind(),
                             Some(crate::components::TextKind::Coords(..))
-                        ) && !one_coordinate(ty)
+                        ) && !piece_coordinate(ty)
                     })
                 {
                     continue;
@@ -664,9 +703,24 @@ impl Outlining<'_> {
         use crate::components::TextKind;
         let el = &self.outlined(rt).elems[e.index()];
         let (node, scope, extend, ty) = (el.node, el.name_scope, el.extend, el.component_type);
-        // One value, a math or a number: a point of one coordinate (#4971).
-        if one_coordinate(ty) && !self.tables[rt.index()].is_box(e) {
+        // One value: a point of one coordinate (#4971); as a piece, a text
+        // or an input too.
+        if (one_coordinate(ty) || depth == 0 && piece_coordinate(ty))
+            && !self.tables[rt.index()].is_box(e)
+        {
             return Some(true);
+        }
+        // A group of one component is that one (LISTS-2.4).
+        if let Some(only) = self.rd().stands_in_element(rt, e)
+            && only != e
+        {
+            // As a piece of its own still.
+            return self.elem_other_dims(rt, only, depth);
+        }
+        // A list of points, each an entry, whose dimensions another piece
+        // decides (#4971).
+        if ty.lists_points() && !self.tables[rt.index()].is_box(e) {
+            return Some(false);
         }
         if !matches!(ty.text_kind(), Some(TextKind::Coords(..)))
             || self.tables[rt.index()].is_box(e)
@@ -1190,7 +1244,10 @@ impl Outlining<'_> {
     /// Settle element `e` of template `t` ([`settle_over_values`](
     /// Self::settle_over_values)): whether it is a list over a math value.
     fn settle_over_value(&mut self, t: TemplateId, e: ElemId) -> bool {
-        if self.tables[t.index()].is_box(e) {
+        // One linked to its counterpart in the repeat it is rebuilt from
+        // is that list, which settles itself (ADR 0128): read again from
+        // its DoenetML, it lost its link (#5178).
+        if self.tables[t.index()].is_box(e) || self.work.clones.linked.contains_key(&(t, e)) {
             return false;
         }
         let node = self.source_node(t, e);
@@ -2189,13 +2246,16 @@ fn one_content_macro(d: &crate::dast::Dast, n: NodeId) -> Option<NodeId> {
     found
 }
 
-/// Whether an element of type `ty` in a list of points or vectors is one
-/// value, a math or a number, which is an entry of one coordinate
-/// (LISTS-1.2, #4971).
+/// Whether an element of type `ty` is one value, a math or a number: a
+/// point of one coordinate (#4971).
 fn one_coordinate(ty: crate::components::ComponentType) -> bool {
-    use crate::compile::api::ValueKind;
-    matches!(
-        crate::components::PropType::Is(ty).value_kind(),
-        Some(ValueKind::Math | ValueKind::Number)
-    )
+    crate::components::values::list::one_coordinate(ty, false)
+}
+
+/// Whether an element of type `ty`, a piece of a list of points or vectors,
+/// is an entry of one coordinate: also a text, a boolean, or an input
+/// ([`crate::components::values::list::one_coordinate`]). Not what gives a
+/// point its coordinates, where an input gives them all.
+fn piece_coordinate(ty: crate::components::ComponentType) -> bool {
+    crate::components::values::list::one_coordinate(ty, true)
 }

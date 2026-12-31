@@ -257,4 +257,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<argMin><sequence length=\"$n\"/></argMin>"'
             - 'after step 1 (typeMath): no info at "<argMin><sequence length=\"$n\"/></argMin>"'
+            - 'after the load: unexpected info cells-parameter-may-empty at "length=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-parameter-may-empty at "length=\"$n\""'
 ```

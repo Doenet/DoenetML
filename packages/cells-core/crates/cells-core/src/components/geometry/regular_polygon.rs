@@ -143,6 +143,26 @@ const SIZES: [(Attr, u8); 5] = [
 /// keeps it; its vertices are its iterations' ([`vertex`]).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
+    // A count or a measure read from what a reader enters can be no
+    // number, which leaves the polygon blank: an info at it, at load
+    // (DIAGNOSTICS-2.9, #5180).
+    for name in [
+        "numVertices",
+        "numSides",
+        "circumRadius",
+        "radius",
+        "inRadius",
+        "apothem",
+        "sideLength",
+        "perimeter",
+        "area",
+    ] {
+        ctx.info_if_reader_decides(
+            name,
+            crate::diagnostics::Meanwhile::Blank,
+            &format!("`{name}` is read from what a reader enters: while that is no number, the polygon is blank"),
+        );
+    }
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::RegularPolygon);
     // The count: what `numVertices` (else `numSides`) gives, else 3, a

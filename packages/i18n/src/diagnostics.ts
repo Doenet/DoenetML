@@ -368,6 +368,7 @@ const DOENET_DIAGNOSTIC_CODES = {
     "doenet-w0275": "variant-seeds-no-effect",
     "doenet-w0276": "variant-seeds-too-few",
     "doenet-w0277": "attribute-empty-ignored",
+    "doenet-w0278": "weight-below-zero-counts-zero",
     "doenet-w0279": "attribute-text-not-a-word",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
@@ -478,6 +479,12 @@ const DOENET_DIAGNOSTIC_CODES = {
     "doenet-e0106": "reference-property-not-on-component",
     "doenet-e0107": "style-definition-style-zero",
     "doenet-e0108": "graphical-style-number-zero",
+    "doenet-e0109": "component-size-past-all-the-space-unusable",
+    "doenet-e0110": "component-size-percentage-height-unusable",
+    "doenet-e0111": "credit-out-of-range",
+    "doenet-e0112": "graph-aspect-ratio-not-positive",
+    "doenet-e0113": "references-are-responses-names-nothing",
+    "doenet-e0114": "weight-below-zero",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",
@@ -501,6 +508,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-action-refused": "action-refused-now",
     "cells-action-unsupported": "action-changes-components",
     "cells-ambiguous-iteration": "reference-iteration-of-several",
+    "cells-anchor-may-be-no-point": "anchor-may-be-no-point",
     "cells-answer-in-math": "answer-inside-math",
     "cells-arity-mismatch": "reference-value-count",
     "cells-attribute-ignored": "attribute-does-nothing",
@@ -511,6 +519,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-bad-size": "attribute-value-not-a-size",
     "cells-bad-style-value": "style-value-not-taken",
     "cells-banned": "not-allowed-here",
+    "cells-boundary-values-empty": "region-boundary-values-written-empty",
     "cells-boxed-referent": "reference-to-component-in-error",
     "cells-choice-domain": "random-numbers-range-empty",
     "cells-choice-not-constant": "choice-parameter-may-change",
@@ -518,21 +527,30 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-clamp-empty-range": "clamp-number-range-empty",
     "cells-cobweb-point": "cobweb-polyline-point-invalid",
     "cells-collect-gathers-nothing": "collect-gathers-nothing",
+    "cells-constraint-may-have-no-object": "constraint-may-have-no-object",
     "cells-coprime-one": "select-from-sequence-coprime-ignored-for-one",
+    "cells-data-point-left-out": "best-fit-line-data-point-left-out",
+    "cells-default-entry-from-a-reader": "matrix-default-entry-from-input",
+    "cells-matrix-size-from-a-reader": "matrix-input-size-from-input",
     "cells-dropped-coordinate": "coordinate-third-dropped",
     "cells-dynamic-index": "reference-index-form-unsupported",
     "cells-entry-name": "reference-entry-by-made-name",
     "cells-evaluates-nothing": "reference-evaluates-nothing",
-    "cells-renamed-prop": "reference-renamed-property",
+    "cells-function-points-may-meet": "function-points-may-share-x",
+    "cells-function-points-one-x": "function-points-share-x",
     "cells-graph-bounds-cross": "graph-bounds-cross",
+    "cells-graph-bounds-may-cross": "graph-bounds-may-cross",
     "cells-is-response-outside-award": "is-response-outside-award",
+    "cells-items-may-be-none": "operator-items-may-be-none",
     "cells-iterates-cannot": "function-iterates-none",
     "cells-label-labels-nothing": "label-labels-nothing",
+    "cells-legend-label-may-be-unpaired": "legend-label-may-not-be-drawn",
     "cells-legend-label-unpaired": "legend-label-not-drawn",
     "cells-limit-reached": "cells-limit-reached",
     "cells-line-one-point": "line-through-one-point-twice",
     "cells-list-of-lists": "list-of-lists-unsupported",
     "cells-misplaced-cascade-message": "cascade-message-not-shown",
+    "cells-missing-attribute": "attribute-needed-missing",
     "cells-missing-operand": "math-operand-missing",
     "cells-no-constraint-object": "constraint-has-no-object",
     "cells-no-default-prop": "reference-has-no-value",
@@ -541,13 +559,28 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-number-of-blank": "number-holds-blank",
     "cells-padded-coordinate": "coordinate-third-zero",
     "cells-parabola-above": "parabola-through-points-above-one-another",
+    "cells-parabola-may-be-above":
+        "parabola-through-points-may-stand-above-one-another",
+    "cells-pattern-parameter-may-be-lacking":
+        "pattern-parameter-may-be-lacking",
+    "cells-parabola-too-many-points": "parabola-given-too-many-points",
     "cells-path-too-deep": "reference-goes-too-far",
+    "cells-position-from-input": "position-from-input",
+    "cells-coords-overridden-now": "coords-overridden-now",
+    "cells-chart-value-from-input": "chart-value-from-input",
     "cells-preselect-no-choice": "choice-input-preselect-names-none",
     "cells-quotes-compared": "text-compared-with-quotes",
     "cells-ref-no-text": "ref-no-text",
+    "cells-reader-unmakes-shape": "shape-reader-can-unmake",
+    "cells-region-extra-function": "region-between-curves-function-ignored",
+    "cells-region-needs-two-functions":
+        "region-between-curves-needs-two-functions",
+    "cells-renamed-prop": "reference-renamed-property",
+    "cells-radius-follows-drag": "radius-follows-drag",
     "cells-repeat-count-reads-iterations": "repeat-count-reads-iterations",
     "cells-request-lands-nowhere": "change-can-never-land",
     "cells-request-reaches-its-source-twice": "change-reaches-source-twice",
+    "cells-parameter-may-empty": "parameter-empty-while-unusable",
     "cells-setting-default": "attribute-default-while-unusable",
     "cells-side-by-side-not-a-block": "side-by-side-child-not-a-block",
     "cells-slider-empty-range": "slider-range-empty",
@@ -641,6 +674,9 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         // An attribute a tag doesn't have is the error `e0004` on a `copy`,
         // `copyWithState` or `extend` too, as written plainly (DIAGNOSTICS-2.8, #2675).
         "doenet-w0187",
+        // How many build passes a repeat costs is the core's own work, which
+        // no author can change, so it is no diagnostic (#4875).
+        "cells-repeat-count-reads-iterations",
     ]);
 
 /**
@@ -679,6 +715,10 @@ export const CORE_MESSAGE_ONLY_CODES: ReadonlySet<DiagnosticCode> =
         // A write to a target that can never take one, a fixed list among
         // them; the entry names only entries computed from other values.
         "doenet-w0223",
+        // An interval whose endpoints include a list a reader counts, as an
+        // info at load; the entry is about one written with a count of
+        // endpoints, which it names (#3798).
+        "doenet-w0225",
     ]);
 
 /**

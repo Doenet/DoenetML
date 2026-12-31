@@ -67,7 +67,7 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: Anterior|Siguiente|Página|Anterior|Next|Hoja }] }
 expectedFailures:
     cells:
-        ref: "#5573"
+        ref: "#2983"
         reason: "the labels not written are in English"
         fails:
             - 'q shows'

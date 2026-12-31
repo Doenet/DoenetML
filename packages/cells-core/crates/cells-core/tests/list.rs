@@ -115,9 +115,9 @@ fn a_whole_write_of_another_count_warns() {
         let u = doc.resolve_path(name).unwrap();
         let out = doc.trigger(u);
         assert!(
-            out.warnings.iter().any(|w| w.code == "doenet-w0223"),
+            out.refusals.iter().any(|w| w.code == "doenet-w0223"),
             "{name}: {:?}",
-            out.warnings
+            out.refusals
         );
     }
     assert_eq!(v(&doc, "a", "value"), 1.0);
@@ -144,9 +144,9 @@ fn a_click_of_an_update_value_whose_target_is_an_error_adds_nothing() {
         let u = doc.resolve_path(name).unwrap();
         let out = doc.trigger(u);
         assert!(
-            !out.warnings.iter().any(|w| w.code == "doenet-w0223"),
+            !out.refusals.iter().any(|w| w.code == "doenet-w0223"),
             "{name}: {:?}",
-            out.warnings
+            out.refusals
         );
     }
     assert_eq!(v(&doc, "n", "value"), 1.0);
@@ -344,13 +344,14 @@ fn a_value_typed_into_a_maths_vector_goes_to_the_math() {
     }
 }
 
-/// A reference to a list property of a sample with no categories is an
-/// empty list, and the document loads (#3913): it stopped the core.
+/// A reference to a list property of a sample with no categories (written
+/// empty: none written is an error, #5284) is an empty list, and the
+/// document loads (#3913): it stopped the core.
 #[test]
 fn an_empty_list_property_loads_as_nothing() {
     for prop in ["means", "variances"] {
         let src = format!(
-            r#"<p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric"/>b</p><p name="p">$s.{prop}</p>"#
+            r#"<p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories=""/>b</p><p name="p">$s.{prop}</p>"#
         );
         let doc = load(&src).unwrap();
         assert_eq!(text(&doc, "p"), "", "{prop}");
@@ -590,11 +591,12 @@ fn a_list_of_points_keeps_every_coordinate_of_a_point_named_in_it() {
     ] {
         let doc = load(&format!(r#"{setup}<p name="p">{read}</p>"#)).unwrap();
         assert_eq!(text(&doc, "p"), shown, "{read}");
-        // The input's missing label aside.
+        // The input's missing label aside, and a position read from it
+        // (DIAGNOSTICS-2.9).
         let others = doc
             .diagnostics()
             .iter()
-            .filter(|d| d.code != "doenet-a0003");
+            .filter(|d| d.code != "doenet-a0003" && d.code != "cells-position-from-input");
         assert_eq!(others.count(), 0, "{read}: {:?}", doc.diagnostics());
     }
 
@@ -767,8 +769,9 @@ fn a_list_of_pairs_warns_of_a_third_coordinate_it_drops() {
 }
 
 /// A `<regularPolygon>`'s vertices are points in a list, by content or by
-/// `extend`, typed or not (CORE-REQUESTS row 230); beside another point,
-/// where the count can't be followed, they are reported.
+/// `extend`, typed or not (CORE-REQUESTS row 230); beside another point
+/// in a polygon's vertices, vertices before it; read whole as a list's one
+/// point, reported.
 #[test]
 fn a_regular_polygons_vertices_are_points_of_a_list() {
     let polygon = r#"<graph decorative><regularPolygon name="s" numSides="4" vertices="(0,0) (3,1)"/></graph>"#;
@@ -796,9 +799,14 @@ fn a_regular_polygons_vertices_are_points_of_a_list() {
             .diagnostics()
             .is_empty()
     };
-    assert!(reported(
-        r#"<graph decorative><polygon vertices="$s.vertices (9,9)"/></graph>"#
-    ));
+    // Beside another point in a polygon's vertices, they are vertices
+    // before it, as many as it has (#4852, ADR 0075).
+    let doc = load(&format!(
+        r#"{polygon}<graph decorative><polygon name="pg" vertices="$s.vertices (9,9)"/></graph><p name="p">$pg.numVertices: $pg.vertices[1] $pg.vertices[4] $pg.vertices[5]</p>"#
+    ))
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "5: (0, 0) (-1, 3) (9, 9)");
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert!(reported(r#"<list type="point">$s</list>"#));
 }
 
@@ -1092,7 +1100,14 @@ fn a_list_of_a_shapes_points_or_of_an_input_keeps_every_coordinate() {
         <mathInput name="z" bindValueTo="$j[1].x"><label>z</label></mathInput>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // The polygon whose vertex is read from an input is an info at load
+    // (DIAGNOSTICS-2.9), and nothing else is told.
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert!(
+        codes.iter().all(|&c| c == "cells-position-from-input"),
+        "{:?}",
+        doc.diagnostics()
+    );
     assert_eq!(
         common::text(&doc, "p"),
         "(4, 5)|(4, 5), (1, 1), (3, 3)|3|(4, 5), (1, 2), (0, 0)|(4, 5), (7, 8)"

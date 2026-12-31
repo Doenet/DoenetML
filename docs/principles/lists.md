@@ -799,11 +799,6 @@ expectedFailures:
             - 'after step 3 (typeMath): p shows'
             - 'no info at "length=\"$n\""'
             - 'unexpected error doenet-e0004 at "displayWithCommas"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries
@@ -912,12 +907,6 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "<mathInput name=\"e\" extend=\"$col[1]\"/>"'
-    cells:
-        ref: "#3798, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
-            - 'no info at "<mathInput name=\"e\" extend=\"$col[1]\"/>"'
 ```
 
 ```yaml case
@@ -945,11 +934,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -983,11 +967,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1136,11 +1115,6 @@ expectedFailures:
   js:
     ref: "#4314"
     reason: "once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
-    fails:
-      - "after step 1 (drag): shows"
-  cells:
-    ref: "#4314"
-    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
       - "after step 1 (drag): shows"
 ```
@@ -1356,9 +1330,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no error at "$which"'
-            - 'no info at "$which[2]"'
-            - 'no info at "$which"'
-            - 'no info at "length=\"$n\""'
             - 'unexpected warning doenet-w0203 at "$which"'
             - 'after step 1 (typeMath): shows'
             - 'after step 2 (typeMath): shows'
@@ -1388,11 +1359,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1419,11 +1385,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1506,16 +1467,6 @@ expectedFailures:
         reason: "the case runner can't name an entry of a list on this core"
         fails:
             - 'after step 1 (drag): Error: "vl[3]" does not resolve: notFound'
-    cells:
-        ref: "#4856"
-        reason: "a drag of an entry written as text does nothing"
-        fails:
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): p shows"
-            - "after step 3 (drag): t shows"
-            - "after step 3 (drag): h shows"
-            - "after step 4 (reload): p shows"
-            - "after step 4 (reload): t shows"
 ```
 
 ```yaml case
@@ -1547,26 +1498,6 @@ steps:
       expect: { showsOf: [{ name: h, shows: "(1, 1), (3, 3), (5, 5)" }, { name: q, shows: "(2, 1) (5, 5)" }] }
     - do: reload
       expect: { renders: { w1: { tail: [0, -1], head: [1, 1] } }, showsOf: [{ name: t, shows: "(0, -1), (0, 0), (2, 1)" }, { name: h, shows: "(1, 1), (3, 3), (5, 5)" }, { name: q, shows: "(2, 1) (5, 5)" }] }
-expectedFailures:
-    cells:
-        ref: "#4856, #4920"
-        reason: "an entry given by reference has no tail, and a drag of one, or of an entry written as text, does nothing"
-        fails:
-            - "after the load: t shows"
-            - "after the load: h shows"
-            - "after the load: renders w3: tail"
-            - "after the load: renders w3: head"
-            - "after step 1 (drag): t shows"
-            - "after step 1 (drag): h shows"
-            - "after step 2 (drag): t shows"
-            - "after step 2 (drag): h shows"
-            - "after step 3 (drag): h shows"
-            - "after step 3 (drag): q shows"
-            - "after step 4 (reload): t shows"
-            - "after step 4 (reload): h shows"
-            - "after step 4 (reload): q shows"
-            - "after step 4 (reload): renders w1: tail"
-            - "after step 4 (reload): renders w1: head"
 ```
 
 ```yaml case
@@ -1604,12 +1535,10 @@ steps:
     - { do: typeMath, name: mg, value: "10", expect: { showsOf: [{ name: q, shows: "(0, 7) (6, 15) | (0, 0) (7, 8)" }] } }
 expectedFailures:
     cells:
-        ref: "#5313"
-        reason: "only a change to the displacement is taken"
+        ref: "#5307"
+        reason: "an entry written as text has no magnitude, so a change to it is not taken"
         fails:
-            - "after step 2 (typeMath): q shows"
-            - "after step 4 (typeMath): q shows"
-            - "after step 5 (typeMath): q shows"
+            - 'after step 5 (typeMath): q shows'
 ```
 
 ```yaml case
@@ -1632,13 +1561,6 @@ expectedFailures:
         reason: "a change to the tail moves the vector whole"
         fails:
             - "after step 6 (typeMath): q shows"
-    cells:
-        ref: "#5313"
-        reason: "only a change to the displacement is taken"
-        fails:
-            - "after step 2 (typeMath): q shows"
-            - "after step 3 (typeMath): q shows"
-            - "after step 6 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -1658,17 +1580,6 @@ steps:
     - { do: typeMath, name: i2, value: "(7,8)", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6) | (1, 2), (3, 4)" }, { name: t, shows: "(1, 1) (7, 8) | (1, 1) (7, 8) | (1, 1) (4, 5)" }] } }
     - { do: typeMath, name: i3, value: "9", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6) | (9, 2), (3, 4)" }] } }
     - { do: typeMath, name: i4, value: "10", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6) | (9, 2), (6, 8)" }, { name: t, shows: "(1, 1) (7, 8) | (1, 1) (7, 8) | (1, 1) (7, 9)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4920, #5313"
-        reason: "an entry given by reference has no tail, and takes no change to its head, nor does a copy's entry"
-        fails:
-            - "after the load: t shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): t shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 4 (typeMath): p shows"
-            - "after step 4 (typeMath): t shows"
 ```
 
 ```yaml case
@@ -1683,16 +1594,6 @@ steps:
     - { do: typeMath, name: i1, value: "(7,8)", expect: { showsOf: [{ name: p, shows: "(7, 8), (3, 4) | (7, 8), (3, 4), (5, 6)" }] } }
     - { do: typeMath, name: i2, value: "(7,8)", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6)" }, { name: t, shows: "(1, 1) (7, 8) | (1, 1) (7, 8)" }] } }
     - { do: typeMath, name: i3, value: "8", expect: { showsOf: [{ name: p, shows: "(7, 8), (7, 7) | (7, 8), (7, 7), (5, 6)" }, { name: t, shows: "(1, 1) (8, 8) | (1, 1) (8, 8)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4920, #5313"
-        reason: "an entry that comes from another list has no tail, and takes no change to its head"
-        fails:
-            - "after the load: t shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): t shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): t shows"
 ```
 
 ```yaml case
@@ -1701,13 +1602,6 @@ name: an entry of a list of vectors is drawn from its new tail when an input cha
 doenetML: <graph><list name="vl" type="vector">(1,2)</list></graph><graph><vector name="X" extend="$vl[1]"/></graph><mathInput name="t" bindValueTo="$vl[1].tail"/>
 expect: { renders: { X: { tail: [0, 0], head: [1, 2] } } }
 steps: [{ do: typeMath, name: t, value: "(2,2)", expect: { renders: { X: { tail: [2, 2], head: [3, 4] } } } }]
-expectedFailures:
-    cells:
-        ref: "#5313"
-        reason: "a change to the tail does nothing"
-        fails:
-            - "after step 1 (typeMath): renders X: tail"
-            - "after step 1 (typeMath): renders X: head"
 ```
 
 ```yaml case
@@ -1719,13 +1613,6 @@ doenetML: |
     <p name="p">$l.numItems; $l[1]; $l[2]; $l[3]</p>
 expect:
     showsOf: [{ name: p, shows: "3; 1; 2; 3" }]
-expectedFailures:
-    cells:
-        ref: "#4872"
-        reason: "the round's list is one entry"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-entry at "$l[3]"'
 ```
 
 ```yaml case
@@ -1788,12 +1675,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-            - 'no info at "$l[1]"'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "$l[1]"'
@@ -1904,11 +1785,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1993,8 +1869,10 @@ expectedFailures:
         ref: "#5357"
         reason: "$t.vertices, of points of three coordinates from a list, names nothing"
         fails:
-            - "after the load: q shows"
-            - 'unexpected error doenet-w0200 at "$t.vertices"'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-unsupported at "$t.vertices"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "$t.vertices"'
+            - 'after step 2 (drag): unexpected error cells-unsupported at "$t.vertices"'
 ```
 
 ```yaml case
@@ -2019,12 +1897,14 @@ expectedFailures:
         ref: "#5357, #5180"
         reason: "$pl.vertices names nothing; no info at load where a reader could cause it"
         fails:
-            - "after the load: p shows"
-            - 'no info at "to=\"$mi\""'
-            - 'unexpected error doenet-w0200 at "$pl.vertices"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (drag): p shows"
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 3 (drag): p shows'
+            - 'after the load: unexpected error cells-unsupported at "$pl.vertices"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$pl.vertices"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$pl.vertices"'
+            - 'after step 3 (drag): unexpected error cells-unsupported at "$pl.vertices"'
 ```
 
 ```yaml case
@@ -2681,11 +2561,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -3262,37 +3137,19 @@ expectedFailures:
         ref: "#4176, #4378, #3822, #5180, #3798, #3494"
         reason: "a property after an index other than value, text, latex, number, hide or hidden is refused (displayDigits, fixed, anchor, and math on sortIndices), a repeat over the operator's results has no number on its values, a property of the operator itself is not an error, and an index past an end that can change has no info; no info at load where a reader could cause it"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 4 (typeMath): shows'
-            - 'no info at "$c[5].text"'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
             - 'no error at "$c.displayDigits"'
             - 'no error at "$c.styleNumber"'
-            - 'no info at "$c[2].value"'
-            - 'no info at "$c[2].text"'
-            - 'no info at "$c[2].latex"'
-            - 'no info at "$c[2].number"'
-            - 'no info at "$c[$i].value"'
             - 'no info at "$c[2].displayDigits"'
             - 'no info at "$c[2].fixed"'
             - 'no info at "$c[2].hidden"'
-            - 'no info at "$c[2].isNumber"'
             - 'no info at "$c[2].styleNumber"'
             - 'no info at "$c[2].anchor"'
-            - 'no info at "$s[2].math"'
-            - 'no info at "$s[2].text"'
-            - 'no info at "$s[$i].text"'
             - 'no info at "$c[1].fixed"'
-            - 'no info at "length=\"$n\""'
-            - 'no info at "displayDigits=\"$dd\""'
-            - 'unexpected error cells-path-too-deep at "$c[2].displayDigits"'
-            - 'unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'unexpected error cells-path-too-deep at "$c[2].isNumber"'
-            - 'unexpected error cells-path-too-deep at "$c[2].styleNumber"'
-            - 'unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'unexpected error cells-path-too-deep at "$c[1].fixed"'
 ```
 
 ```yaml case
@@ -3495,11 +3352,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no error at "$c.Q" quoting ["$c.Q","$c[1].Q"]'
             - 'after the load: unexpected warning doenet-w0200 at "$c.Q"'
-    cells:
-        ref: "#4716"
-        reason: "a collect of groups is refused"
-        fails:
-            - 'after the load: unexpected error doenet-w0073 at "componentType=\"group\""'
 ```
 
 ```yaml case
@@ -3828,19 +3680,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5256"
-        reason: "each gives the count, but `numComponents`, whose error doesn't suggest `numItems`"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$n.numValues"'
-            - 'after the load: no error at "$pp.numPoints"'
-            - 'after the load: no error at "$pp.numValues"'
-            - 'after the load: no error at "$v.numVectors"'
-            - 'after the load: no error at "$n.numComponents"'
-            - 'after the load: no error at "$pp.numComponents"'
-            - 'after the load: unexpected error doenet-e0106 at "$n.numComponents"'
-            - 'after the load: unexpected error doenet-e0106 at "$pp.numComponents"'
 ```
 
 ```yaml case
@@ -4258,11 +4097,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0188 at "$h[4]"'
             - 'unexpected warning doenet-w0188 at "$h[5]"'
             - 'unexpected warning doenet-w0188 at "$h[6]"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -5176,11 +5010,6 @@ expectedFailures:
             - 'after step 9 (load): p shows'
             - 'after step 9 (load): no error at "$g[$i]"'
             - 'after step 9 (load): unexpected warning doenet-w0188 at "$g[$i]"'
-    cells:
-        ref: "#4716, #4714"
-        reason: "a collect of groups is refused"
-        fails:
-            - 'after step 3 (load): unexpected error doenet-w0073 at "componentType=\"group\""'
 ```
 
 ```yaml case
@@ -5331,14 +5160,6 @@ expectedFailures:
             - 'after step 9 (load): no error at "$g[5]"'
             - 'after step 9 (load): no error at "$h[5]"'
             - 'after step 9 (load): unexpected warning doenet-w0181 at "$h[5]"'
-    cells:
-        ref: "#3853"
-        reason: "a collect of groups is refused"
-        fails:
-            - "after step 4 (load): p shows"
-            - 'after step 4 (load): unexpected error doenet-w0073 at "componentType=\"group\""'
-            - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
-            - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
 ```
 
 ```yaml case
@@ -5471,11 +5292,6 @@ expectedFailures:
             - 'no error at "$g[3]"'
             - 'no info at "length=\"$n\""'
             - 'unexpected warning doenet-w0188 at "$g[3]"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -5697,8 +5513,8 @@ expectedFailures:
             - 'after the load: no error at "for=\"\""'
             - 'after the load: unexpected error doenet-e0072 at "<repeat for=\"\"><math>3</math></repeat>"'
     cells:
-        ref: "#5009, #5234"
-        reason: "a component in error is counted, so the point is an error too, and the error is at the whole repeat"
+        ref: "#5009"
+        reason: "a component in error is counted, so the point is an error too"
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
@@ -5742,19 +5558,6 @@ steps:
       name: ci
       text: b
       expect: { showsOf: [{ name: p, shows: "2" }] }
-expectedFailures:
-    cells:
-        ref: "#5276"
-        reason: "a property isn't read from what a module holds"
-        fails:
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - 'unexpected error doenet-e0106 at "$M.selectedIndex"'
-            - 'unexpected error doenet-e0106 at "$Q.x"'
-            - 'unexpected error doenet-e0106 at "$Q.y"'
-            - 'unexpected error doenet-e0106 at "$D.y"'
-            - 'unexpected error doenet-e0106 at "$E.y"'
-            - "after step 1 (choose): p shows"
 ```
 
 ```yaml case
@@ -6727,14 +6530,6 @@ expectedFailures:
             - 'after the load: po2 shows'
             - 'after step 1 (reload): ps1 shows'
             - 'after step 1 (reload): po2 shows'
-    cells:
-        ref: "#1965"
-        reason: "a target of a value and a blank is refused"
-        fails:
-            - 'after the load: pi shows'
-            - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
-            - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
 ```
 
 ```yaml case
@@ -6993,14 +6788,6 @@ expectedFailures:
         fails:
             - 'after the load: p2 shows'
             - 'after the load: no error at "<list name=\"k\"><math>1</math> $l[1]</list>"'
-    cells:
-        ref: "#4618"
-        reason: "neither list is an error"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: no error at "<list name=\"l\"><text>a</text> $k[1]</list>"'
-            - 'after the load: no error at "<list name=\"k\"><math>1</math> $l[1]</list>"'
 ```
 
 ```yaml case
@@ -7130,11 +6917,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
     cells:
-        ref: "#4719, #4717"
-        reason: "$l[1].width reads the rectangle's width; a sort of a list of polygons is refused"
+        ref: "#4717"
+        reason: "a sort of a list of polygons is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
             - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
@@ -7167,11 +6953,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
     cells:
-        ref: "#4719, #4717"
-        reason: "$l[1].width reads the rectangle's width; a sort of a list of polygons is refused"
+        ref: "#4717"
+        reason: "a sort of a list of polygons is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
             - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
@@ -7773,13 +7558,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "for=\"(1, 2\"" quoting ["<repeat>"]'
             - 'after the load: unexpected warning doenet-i0058 at "for=\"(1, 2\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the for, and the repeat is made"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "for=\"(1, 2\"" quoting ["<repeat>"]'
-            - 'after the load: unexpected warning doenet-i0058 at "for=\"(1, 2\""'
 ```
 
 ```yaml case
@@ -8024,7 +7802,6 @@ expectedFailures:
         ref: "#4885, #5686, #5718"
         reason: "each reference is an entry of its own"
         fails:
-            - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: r shows'
 ```
@@ -8150,12 +7927,6 @@ doenetML: |
     <p name="p">$l; $l.numItems</p>
 expect:
     showsOf: [{ name: p, shows: "30, 7; 2" }]
-expectedFailures:
-    cells:
-        ref: "#4885"
-        reason: "each reference is an entry of its own"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -8166,12 +7937,6 @@ doenetML: |
     <p name="p">$l; $l.numItems</p>
 expect:
     showsOf: [{ name: p, shows: "x y, 7; 2" }]
-expectedFailures:
-    cells:
-        ref: "#4885"
-        reason: "each reference is an entry of its own"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -8653,7 +8418,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
-            - 'no info at "length=\"$n\""'
             - 'after step 1 (typeMath): p shows'
 ```
 
@@ -8697,7 +8461,6 @@ expectedFailures:
             - 'no error at "<list>7 8</list>"'
             - 'no error at "<list/>"'
             - 'no error at "<list>1 2 <sequence length=\"$n\"/></list>"'
-            - 'no info at "length=\"$n\""'
             - 'no error at "<list>9 10</list>"'
             - 'after step 1 (typeMath): p shows'
 ```
@@ -8727,7 +8490,6 @@ expectedFailures:
         reason: "no info at the list, and one value isn't ordered against a sequence of one whose length comes from a value; and no info that a reader can make `$n` no count"
         fails:
             - 'no info at "$s"'
-            - 'no info at "length=\"$n\""'
             - 'after step 1 (typeMath): p shows'
 ```
 
@@ -8836,7 +8598,6 @@ expectedFailures:
         fails:
             - 'no info at "$s"'
             - 'no info at "$t"'
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -8906,11 +8667,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$mi[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$mi[2]"'
 ```
@@ -9856,8 +9612,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'no error at "$mi"'
-            - 'no info at "$mi"'
-            - 'no info at "$mi[2]"'
             - 'unexpected warning doenet-w0203 at "$mi"'
             - 'after step 1 (typeMath): p shows'
             - 'after step 2 (typeMath): p shows'
@@ -10051,11 +9805,6 @@ expectedFailures:
             - 'no info at "center=\"$mc\""'
             - 'no warning at "$$f($d.center)"'
             - 'unexpected info doenet-w0249 at "$$f($d.center)"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "center=\"$mc\""'
 ```
 
 ```yaml case
@@ -10214,14 +9963,6 @@ expect: { showsOf: [{ name: t, shows: "a, b|[a, b]" }, { name: p, shows: "2 4 2 
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l1[2]"'
-            - 'no info at "$l2[2]"'
-            - 'no info at "$l3[2]"'
-            - 'no info at "$l5[2]"'
-    cells:
-        ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$l1[2]"'
@@ -10877,11 +10618,8 @@ expectedFailures:
         ref: "#5320"
         reason: "an entry of a list of objects or content is refused in another list, or a property of it is"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: t shows"
+            - 'after the load: q shows'
             - 'after the load: unexpected error cells-path-too-deep at "$l2[1].name"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l8\">$c[2] $c[1]</list>"'
 ```
 
 ```yaml case
@@ -10911,13 +10649,6 @@ expect:
     diagnostics:
         - { level: error, marks: "<list>$a[2] 5</list>" }
         - { level: error, marks: "<sort>$a[2] $a[1]</sort>" }
-expectedFailures:
-    cells:
-        ref: "#5388"
-        reason: "the text beside the item is taken, with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<list>$a[2] 5</list>"'
 ```
 
 ```yaml case
@@ -11028,15 +10759,6 @@ doenetML: |
     <p name="p">$l $l[2].y|$v|$m</p>
 expect:
     showsOf: [{ name: p, shows: "(1, 1), (3, 9) 9|(1, 1)|(9, 1), 2" }]
-expectedFailures:
-    cells:
-        ref: "#5225"
-        reason: "an evaluation in a coordinate is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"point\" name=\"l\">'
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\" name=\"v\">'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"m\">'
 ```
 
 ```yaml case
@@ -11992,14 +11714,12 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
     cells:
-        ref: "#4719, #4717"
-        reason: "$l[1].width reads the rectangle's width; a sort of a list of rectangles is refused"
+        ref: "#4717"
+        reason: "a sort of a list of rectangles is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: no error at "$v.width'
             - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
             - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
@@ -12492,15 +12212,6 @@ expect:
         - { name: w2, shows: "a, b, Sodium" }
         - { name: cr2, shows: "a, b, Sodium" }
         - { name: wr2, shows: "a, b, Sodium" }
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "an m written there is still refused, so the list is an error"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\" copy=\"$l\"><m>8</m></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\">$l <m>8</m></list>"'
 ```
 
 ```yaml case
@@ -12527,14 +12238,6 @@ expect:
         - { level: info, marks: '<list type="text" copy="$l">$rVector</list>', code: doenet-i0065 }
         - { level: info, marks: '<list type="text">$l $rVector</list>', code: doenet-i0065 }
 expectedFailures:
-    cells:
-        ref: "#4653"
-        reason: "an info at the list for an entry holding a comma is missing"
-        fails:
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
-            - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
     js:
         ref: "#3254, #4977"
         reason: "an angle written there is an error at the list, and a point or a vector is an empty entry with a warning"
@@ -12553,6 +12256,14 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<vector>(5,6)</vector>"'
             - 'after the load: unexpected warning doenet-w0107 at "$rVector"'
+    cells:
+        ref: "#4653"
+        reason: "an info at the list for an entry holding a comma is missing"
+        fails:
+            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
+            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
+            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
+            - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
 ```
 
 ```yaml case
@@ -12785,10 +12496,10 @@ expectedFailures:
             - 'no error at "<label>L</label>"'
             - 'no error at "$rFunction"'
             - 'no error at "$rLabel"'
-            - 'unexpected error doenet-e0076 at "<list type=\"boolean\" copy=\"$l\"><function>x</function> <label>L</label></list>"'
-            - 'unexpected error doenet-e0076 at "<list type=\"boolean\">$l <function>x</function> <label>L</label></list>"'
             - 'unexpected warning doenet-w0203 at "$rFunction"'
             - 'unexpected warning doenet-w0203 at "$rLabel"'
+            - 'after the load: unexpected warning doenet-w0203 at "<function>x</function>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<label>L</label>"'
 ```
 
 ```yaml case
@@ -12926,10 +12637,9 @@ expectedFailures:
             - 'no error at "<boolean>true</boolean>"'
             - 'no error at "$rBoolean"'
             - 'no error at "$rBooleanInput"'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer>'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"point\">$l <math>3</math> <number>4</number> <integer>5</integer> <text'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"point\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"point\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'after the load: unexpected warning doenet-w0203 at "$rBooleanInput"'
 ```
 
 ```yaml case
@@ -12976,6 +12686,10 @@ expectedFailures:
             - 'after the load: wr shows'
             - 'no error at "<interval>(7,8)</interval>"'
             - 'no error at "$rInterval"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\" copy=\"$l\"><interval>(7,8)</interval></list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\">$l <interval>(7,8)</interval></list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\" copy=\"$l\">$rInterval</list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"point\">$l $rInterval</list>"'
 ```
 
 ```yaml case
@@ -13111,10 +12825,9 @@ expectedFailures:
             - 'no error at "<boolean>true</boolean>"'
             - 'no error at "$rBoolean"'
             - 'no error at "$rBooleanInput"'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer>'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\">$l <math>3</math> <number>4</number> <integer>5</integer> <text'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rAngle'
-            - 'unexpected error cells-arity-mismatch at "<list type=\"vector\">$l $rMath $rNumber $rInteger $rText $rBoolean $rAngle $rGroup'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>true</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$rBoolean"'
+            - 'after the load: unexpected warning doenet-w0203 at "$rBooleanInput"'
 ```
 
 ```yaml case
@@ -13161,6 +12874,10 @@ expectedFailures:
             - 'after the load: wr shows'
             - 'no error at "<interval>(7,8)</interval>"'
             - 'no error at "$rInterval"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\" copy=\"$l\"><interval>(7,8)</interval></list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\">$l <interval>(7,8)</interval></list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\" copy=\"$l\">$rInterval</list>"'
+            - 'after the load: unexpected warning doenet-i0053 at "<list type=\"vector\">$l $rInterval</list>"'
 ```
 
 ```yaml case
@@ -14098,13 +13815,6 @@ expectedFailures:
             - 'no info at "$l"'
             - 'no info at "length=\"$n\""'
             - 'unexpected warning doenet-w0225 at "<math>[$l, 7)</math>"'
-    cells:
-        ref: "#4176, #5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<math>[$l, 7)</math>"'
-            - 'no info at "$l"'
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -14154,12 +13864,6 @@ expectedFailures:
         fails:
             - 'no info at "<repeatForSequence from=\"2\" length=\"$k\" valueName=\"n\"><point>($n, 2$n)</point></repeatForSequence>"'
             - 'no info at "length=\"$k\""'
-    cells:
-        ref: "#3796, #5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<repeatForSequence from=\"2\" length=\"$k\" valueName=\"n\"><point>($n, 2$n)</point></repeatForSequence>"'
-            - 'no info at "length=\"$k\""'
 ```
 
 ```yaml case
@@ -14204,11 +13908,6 @@ expectedFailures:
             - 'unexpected info doenet-i0013 at "<repeatForSequence from=\"2\" length=\"$k\" step=\"$st\" valueName=\"n\"><point>($n, 2$n)</point></repeatForSequence>"'
             - 'unexpected info doenet-i0064 at "<repeatForSequence from=\"2\" length=\"$k\" step=\"$st\" valueName=\"n\"><point>($n, 2$n)</point></repeatForSequence>"'
             - 'no info at "<repeat for=\"$s\" valueName=\"n\"><point>($n, 2$n)</point></repeat>"'
-    cells:
-        ref: "#3798, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the infos at the sequence's parameters are decided at the load and kept, so they stay while the parameters are valid; the repeats over the sequence give none"
-        fails:
-            - 'no info at'
 ```
 
 ```yaml case
@@ -14351,11 +14050,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (typeMath): no info at "$l"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l"'
 ```
 
 ```yaml case
@@ -14375,12 +14069,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'no info at "length=\"$n\""'
-            - 'no info at "<sequence length=\"$n\"/>"'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "<sequence length=\"$n\"/>"'
@@ -14425,10 +14113,24 @@ expectedFailures:
         ref: "#4315, #5180, #3798"
         reason: "a point of four coordinates is blank, with an info at the sequence; no info for the empty list"
         fails:
-            - 'no info at "length=\"$n\""'
-            - 'no info at "$e"'
             - 'unexpected info cells-unsupported at "$l"'
             - 'unexpected info cells-unsupported at "<sequence length=\"$n\"/>"'
+            - 'after the load: unexpected info doenet-i0064 at "$l"'
+            - 'after the load: unexpected info doenet-i0064 at "<sequence length=\"$n\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0064 at "$l"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0064 at "<sequence length=\"$n\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0064 at "$l"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0064 at "<sequence length=\"$n\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0064 at "$l"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0064 at "<sequence length=\"$n\"/>"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0064 at "$l"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0064 at "<sequence length=\"$n\"/>"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0064 at "$l"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0064 at "<sequence length=\"$n\"/>"'
+            - 'after step 6 (reload): unexpected info doenet-i0064 at "$l"'
+            - 'after step 6 (reload): unexpected info doenet-i0064 at "<sequence length=\"$n\"/>"'
+            - 'after step 7 (typeMath): unexpected info doenet-i0064 at "$l"'
+            - 'after step 7 (typeMath): unexpected info doenet-i0064 at "<sequence length=\"$n\"/>"'
 ```
 
 ```yaml case
@@ -14473,15 +14175,6 @@ doenetML: |
 expect: { shows: "1, 21, 2, 3 [graph: point, point]( (1, 2), 3 ) ( (1, 2), 3 )|( (1, 2), 3, 7 )" }
 steps:
     - { do: drag, name: P, to: [8, 9], expect: { shows: "1, 21, 2, 9 [graph: point, point]( (1, 2), 3 ) ( (1, 2), 9 )|( (1, 2), 9, 7 )" } }
-expectedFailures:
-    cells:
-        ref: "#4534, #4315"
-        reason: "a list holding a math whose value is a list in a point's brackets is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<point name=\"P\">($l)</point>"'
-            - 'unexpected error cells-unsupported at "<point name=\"Q\">($l, 7)</point>"'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
@@ -14534,13 +14227,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'no info at "$l"'
-            - 'no info at "$c"'
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$l"'
             - 'no info at "$c"'
@@ -15237,12 +14923,6 @@ expectedFailures:
         reason: "the abs applies to the list as one value: |-1, 2|"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#1954"
-        reason: "an error: a <list> inside an <abs> is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<abs><list>-1 2</list></abs>"'
 ```
 
 ```yaml case
@@ -15374,13 +15054,6 @@ expect:
         - { ref: "$nlFixed[1].fixed", value: true }
         - { ref: "$nlFixed[2].fixed", value: true }
         - { ref: "$n.fixed", value: false }
-expectedFailures:
-    cells:
-        ref: "#3508"
-        reason: "a number's anchor, read as a point, has no coordinates (`$n.anchor` too)"
-        fails:
-            - 'after the load: $nl[1].anchor is'
-            - 'after the load: $nlFixed[1].anchor is'
 ```
 
 ```yaml case
@@ -15592,12 +15265,6 @@ doenetML: |
     <p name="t">$e6.fixed $m6.fixed</p>
     <p name="q">$e7.fixed $e8.fixed $e9.fixed $e11.fixed $e10.fixed $e13.fixed $e12.fixed</p>
 expect: { showsOf: [{ name: b, shows: "true false true" }, { name: p, shows: "true true" }, { name: r, shows: "false false true true" }, { name: t, shows: "false false" }, { name: q, shows: "true false true false true false true" }] }
-expectedFailures:
-    cells:
-        ref: "#4995"
-        reason: "a copy of an entry is fixed by the group the list sits in"
-        fails:
-            - 'after the load: t shows'
 ```
 
 ```yaml case
@@ -15617,13 +15284,6 @@ doenetML: |
     <p><math name="e1" extend="$l2[1]"/> <math name="e2" extend="$l2[2]"/> <math name="e3" extend="$s[1]"/> <math name="e4" extend="$s[2]"/> <math name="e5" extend="$l3[1]"/> <math name="e6" extend="$l3[2]"/> <math name="e7" extend="$l4[1]"/> <math name="e8" extend="$l4[2]"/> <math name="e9" extend="$s2[1]"/> <math name="e10" extend="$s2[2]"/> <math name="e11" extend="$l5[1]"/> <math name="e12" extend="$l5[2]"/> <math name="e13" extend="$l6[1]"/> <math name="e14" extend="$l6[2]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -15634,13 +15294,6 @@ doenetML: |
     <p><number name="e1" extend="$l2[1]"/> <number name="e2" extend="$l2[2]"/> <number name="e3" extend="$s[1]"/> <number name="e4" extend="$s[2]"/> <number name="e5" extend="$l3[1]"/> <number name="e6" extend="$l3[2]"/> <number name="e7" extend="$l4[1]"/> <number name="e8" extend="$l4[2]"/> <number name="e9" extend="$s2[1]"/> <number name="e10" extend="$s2[2]"/> <number name="e11" extend="$l5[1]"/> <number name="e12" extend="$l5[2]"/> <number name="e13" extend="$l6[1]"/> <number name="e14" extend="$l6[2]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -15651,13 +15304,6 @@ doenetML: |
     <p><text name="e1" extend="$l2[1]"/> <text name="e2" extend="$l2[2]"/> <text name="e3" extend="$s[1]"/> <text name="e4" extend="$s[2]"/> <text name="e5" extend="$l3[1]"/> <text name="e6" extend="$l3[2]"/> <text name="e7" extend="$l4[1]"/> <text name="e8" extend="$l4[2]"/> <text name="e9" extend="$s2[1]"/> <text name="e10" extend="$s2[2]"/> <text name="e11" extend="$l5[1]"/> <text name="e12" extend="$l5[2]"/> <text name="e13" extend="$l6[1]"/> <text name="e14" extend="$l6[2]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -15668,13 +15314,6 @@ doenetML: |
     <p><boolean name="e1" extend="$l2[1]"/> <boolean name="e2" extend="$l2[2]"/> <boolean name="e3" extend="$s[1]"/> <boolean name="e4" extend="$s[2]"/> <boolean name="e5" extend="$l3[1]"/> <boolean name="e6" extend="$l3[2]"/> <boolean name="e7" extend="$l4[1]"/> <boolean name="e8" extend="$l4[2]"/> <boolean name="e9" extend="$s2[1]"/> <boolean name="e10" extend="$s2[2]"/> <boolean name="e11" extend="$l5[1]"/> <boolean name="e12" extend="$l5[2]"/> <boolean name="e13" extend="$l6[1]"/> <boolean name="e14" extend="$l6[2]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false false true true false true false false true true false true false" }, { name: q, shows: "true false false true true false true false false true true false true false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -15718,7 +15357,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after step 2 (setBoolean): p shows'
-            - 'after step 3 (click): p shows'
             - 'after step 4 (click): p shows'
 ```
 
@@ -15730,13 +15368,6 @@ doenetML: |
     <p><math name="e1" extend="$l[1]"/> <math name="e2" extend="$l[2]"/> <math name="e3" extend="$l[3]"/> <math name="e4" extend="$l[4]"/> <math name="e5" extend="$l[5]"/> <math name="e6" extend="$s[1]"/> <math name="e7" extend="$s[2]"/> <math name="e8" extend="$m[1]"/> <math name="e9" extend="$m[2]"/> <math name="e10" extend="$m[3]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false true true true true true false true true" }, { name: q, shows: "false true false false false false false false false false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -15820,11 +15451,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$dd\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$dd\""'
 ```
 
 ```yaml case
@@ -15860,12 +15486,6 @@ expectedFailures:
             - "after the load: renders c[3]"
             - "after the load: renders d[1]"
             - 'after step 1 (drag): Error: "a[2]" does not resolve: notFound'
-    cells:
-        ref: "#5308"
-        reason: "an entry written as text in a list that is fixed is sent as draggable, though a drag of it is refused"
-        fails:
-            - "after the load: renders a[1]: movable"
-            - "after the load: renders b[1]: movable"
 ```
 
 ```yaml case
@@ -15895,12 +15515,6 @@ steps:
     - { do: drag, name: A2, to: [7, 7], expect: { showsOf: [{ name: p, shows: "(5, 6), (1, 2), (3, 4), (7, 8)" }] } }
     - { do: drag, name: B1, to: [7, 7], expect: { showsOf: [{ name: p, shows: "(7, 7), (1, 2), (3, 4), (7, 8)" }] } }
     - { do: drag, name: W2, to: [8, 8], expect: { renders: { V2: { head: [8, 8] } } } }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a copy of what extends an entry doesn't take headDraggable from the entry's source"
-        fails:
-            - "after the load: renders W3: headMovable"
 ```
 
 ```yaml case
@@ -15915,18 +15529,6 @@ doenetML: |
 expect:
     renders: { F1: { movable: false }, F2: { movable: false }, G2: { movable: true }, FV: { movable: false }, V2: { movable: true, headMovable: true, tailMovable: true } }
     showsOf: [{ name: p, shows: "true true true false true true" }, { name: q, shows: "2 3" }, { name: s, shows: "true true" }]
-expectedFailures:
-    cells:
-        ref: "#5308"
-        reason: "it has neither the list's fixed nor its style, and the draggable of the entry beside it"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: s shows"
-            - "after the load: renders F2: movable"
-            - "after the load: renders V2: movable"
-            - "after the load: renders V2: headMovable"
-            - "after the load: renders V2: tailMovable"
 ```
 
 ```yaml case
@@ -16012,22 +15614,6 @@ steps:
     - { do: drag, name: W, part: whole, to: [[1, 0], [4, 4]], expect: { showsOf: [{ name: p, shows: "(1, 2), (5, 6), (3, 4) | (2, 3), (3, 4)" }, { name: q, shows: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (4, 4)" }] } }
     - { do: drag, name: P2, to: [7, 7], expect: { showsOf: [{ name: p, shows: "(1, 2), (7, 7), (3, 4) | (2, 3), (3, 4)" }, { name: q, shows: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (4, 4)" }] } }
     - { do: reload, expect: { renders: { A: { coords: [-1, -2], labelHasLatex: true }, W: { tail: [1, 0], head: [4, 4] } }, showsOf: [{ name: p, shows: "(1, 2), (7, 7), (3, 4) | (2, 3), (3, 4)" }, { name: q, shows: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (4, 4)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5310, #5308"
-        reason: "a copy stays linked to the list, and an entry written as text has another entry's draggable"
-        fails:
-            - "after the load: renders W: headMovable"
-            - "after the load: renders W: tailMovable"
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 2 (drag): q shows"
-            - "after step 3 (drag): p shows"
-            - "after step 3 (drag): q shows"
-            - "after step 4 (reload): p shows"
-            - "after step 4 (reload): q shows"
-            - "after step 4 (reload): renders W: tail"
-            - "after step 4 (reload): renders W: head"
 ```
 
 ```yaml case
@@ -16059,11 +15645,6 @@ expectedFailures:
             - "after the load: renders vl[2]"
             - "after step 1 (typeText): renders pl[2]"
             - "after step 2 (typeMath): renders pl[2]"
-            - 'no info at "styleNumber=\"$n\""'
-    cells:
-        ref: "#2983"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "styleNumber=\"$n\""'
 ```
 
@@ -16226,12 +15807,6 @@ steps:
     - { do: click, name: "g/point[4]", expect: { showsOf: [{ name: p, shows: "0 0 1" }], diagnostics: *e } }
     - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "0 0 1" }], diagnostics: *e } }
     - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "0 0 1" }], diagnostics: *e } }
-expectedFailures:
-    cells:
-        ref: "#5308"
-        reason: "an entry written as text doesn't have the list's fixed"
-        fails:
-            - 'after step 3 (click): p shows'
 ```
 
 ```yaml case
@@ -16438,12 +16013,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no error at "forObject=\"$pl[2]\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the label"
-        fails:
-            - 'after the load: no error at "forObject=\"$pl[2]\""'
-            - 'after the load: unexpected warning cells-legend-label-unpaired at "<label forObject=\"$pl[2]\">elsewhere</label>"'
 ```
 
 ```yaml case
@@ -16477,11 +16046,6 @@ expectedFailures:
     js:
         ref: "#1499"
         reason: "no info: an index past an end that can change is silent"
-        fails:
-            - 'no info at "$pl[3]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$pl[3]"'
 ```
@@ -16618,11 +16182,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -16938,11 +16497,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
 ```
 
 ```yaml case
@@ -17140,15 +16694,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4278, #4502"
-        reason: "hidden content in a typed list is drawn and counts in a choice's text, and an entry's hide and hidden in a sort of a repeat are refused: the sort doesn't read its entries' own hides, as are those of an entry of a collect in a list"
+        reason: "hidden content in a typed list is drawn and counts in a choice's text, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect in a list"
         fails:
-            - 'after the load: shows'
-            - 'after the load: $ch3.text is'
-            - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hidden"'
-            - 'after the load: unexpected error cells-unsupported at "$m3[1]"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -17187,8 +16735,6 @@ expectedFailures:
         reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
         fails:
             - 'after the load (variant 2): shows'
-            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hide"'
-            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hidden"'
 ```
 
 ```yaml case
@@ -17396,6 +16942,8 @@ expectedFailures:
         fails:
             - 'after the load: renders a: values'
             - 'after the load: renders d: values'
+            - 'after the load: unexpected info cells-setting-default at "styleNumber=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "styleNumber=\"$n\""'
 ```
 
 ```yaml case

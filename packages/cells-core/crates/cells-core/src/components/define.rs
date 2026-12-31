@@ -579,6 +579,7 @@ pub(super) const fn definition(
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             shows_rounded_digits: false,
+            keeps_entries: false,
             own_display_settings: false,
             math_in_math: false,
             compares_nothing: false,
@@ -634,6 +635,7 @@ pub(super) const fn definition(
         list_item: None,
         scored: None,
         constrain_target: None,
+        refine_target: None,
         drag: super::DragDecl::NONE,
         read_once: super::DESCRIBING,
         params: &[],
@@ -701,6 +703,10 @@ impl ComponentDef {
     }
     pub(super) const fn constrain_target(mut self, target: super::ConstrainTarget) -> Self {
         self.constrain_target = Some(target);
+        self
+    }
+    pub(super) const fn refine_target(mut self, refine: super::ByElementTarget) -> Self {
+        self.refine_target = Some(refine);
         self
     }
     /// The roles the type plays for the core ([`super::Role`]).
@@ -947,6 +953,12 @@ impl ComponentDef {
     /// ([`super::Flags::warns_at_blank_content`]).
     pub(super) const fn warns_at_blank_content(mut self) -> Self {
         self.flags.warns_at_blank_content = true;
+        self
+    }
+    /// A tuple written as its content tells how many entries it has
+    /// ([`super::Flags::keeps_entries`]).
+    pub(super) const fn keeps_entries(mut self) -> Self {
+        self.flags.keeps_entries = true;
         self
     }
     /// It shows 14 digits by default ([`super::Flags::shows_rounded_digits`]).
@@ -1766,6 +1778,7 @@ macro_rules! component {
                 $(, rendered: $lvrendered:literal)?
                 $(, live: $lvlive:ident)?
                 $(, sequences: [$($lvseq:ident),+ $(,)?])?
+                $(, written: [$($lvwritten:ident),+ $(,)?])?
                 $(, sequence_live: [$($lvslseq:ident : $lvsllive:ident),+ $(,)?])?
                 $(, own_hides: $lvownhides:literal)?
                 $(, named: [$($lvnamed:ident),+ $(,)?])? $(,)?)?
@@ -1801,6 +1814,7 @@ macro_rules! component {
             $(by_element: $ctby:ident)?
             $(polygon: $ctclosed:literal $(, vertices: $ctcount:literal)?)? $(,)?
         })?
+        $(refine_target: $refine:ident,)?
         $(drag {
             $(anchors { $($anfrom:ident : [$($anto:ident),+ $(,)?]),* $(,)? })?
             $(renames { $($rnfrom:ident : $rnto:ident),* $(,)? })?
@@ -1932,7 +1946,7 @@ macro_rules! component {
                         $($($(stringify!($lpseq),)+)?)?
                     ],
                     unnamed: &[$($($(stringify!($lcunnamed)),+)?)?],
-                    written: &[],
+                    written: &[$($($(stringify!($lvwritten)),+)?)?],
                     own_hides: $crate::components::define::component!(@flag $($($lvownhides)?)?),
                     named: &[$($($(stringify!($lvnamed)),+)?)?],
                     sequence_lives: &[
@@ -1951,6 +1965,7 @@ macro_rules! component {
                     $(by_element $ctby)?
                     $(polygon $ctclosed $($ctcount)?)?
                 )))?
+                $(.refine_target($crate::components::ByElementTarget($refine)))?
                 $(.drag($crate::components::DragDecl {
                     anchors: &[$($((stringify!($anfrom), &[$(stringify!($anto)),+])),*)?],
                     renames: &[$($((stringify!($rnfrom), stringify!($rnto))),*)?],

@@ -270,7 +270,8 @@ map, as `Element` above says.
 ## What a change means
 
 `load` sends the whole tree as a change from an empty document. Every later
-call returns only what changed, as `TreeChanges`: for each element that
+call's `Update` holds only what changed, in its `tree` (a `TreeChanges`;
+absent for a document made with `render: false`): for each element that
 changed, either the element whole (`{ element }`) or its parts
 (`properties`, `children`, `editableProperties`).
 
@@ -312,10 +313,13 @@ host passes on in the same way.
   That is also what may be dragged: there are no `draggable` properties.
 - **Verbs.** `submit`, `trigger`, `revealSolution` and
   `grantSolutionView`, by the element's id.
-- **A refused request is not an error.** It is in the result's
+- **A refused request is not an error.** It is in the update's
   `refusedRequests` with its reason, and the tree shows where the value
   landed: a point dragged against a constraint is sent where the
   constraint put it. Draw the tree, never the value asked for.
+- **A call that fails** has `ok: false` and a `failure` (a code and a
+  message): a bug of the core, shown to the reader as the document
+  failing, never as a value.
 
 **Transient and committed.** Some actions say where something is, not
 how far it moved: a drag's `move`, `moveLine`, `moveCircle`,
@@ -335,11 +339,12 @@ they make property requests. Their arguments are not listed: each
 resolver reads its own (many through a shared wrapper such as `draggable`),
 and no declaration names them that a generator could read without guessing.
 They become typed with the step that replaces them, since a property
-request's value is the property's own type. An action not in this table, or for an id
-the document does not have, should be refused where the renderer can see
-it. Today the cells document drops it with a console warning
-(`doenetml-core/src/cells/document.ts`, `action`), which a reader never
-sees. Under ADR 0120's step 9 it becomes a refused request.
+request's value is the property's own type. An action not in this table is refused: a
+`notAllowedNow` refused request with the code `cells-action-unknown`, told
+at its element. One for an id the document does not have (a rebuild
+removed the element) is refused the same way with
+`cells-action-no-element`. With no element to tell it after, the
+prototype shows nothing for it.
 
 <!-- BEGIN GENERATED: renderer-actions -->
 
@@ -447,17 +452,20 @@ export interface PropertyRequest {
 }
 
 /**
- * A requested change the document refused.
+ * What a call refused (step D): a requested change, or an action its
+ * target doesn't allow now, or a change whose rebuild asked for more than
+ * the core builds. Said once, in the update of the call that asked.
  */
 export interface RefusedRequest {
     /**
-     * The component.
+     * The component: the request's, the action's, or the input whose
+     * change was refused.
      */
     component: ComponentIdx;
     /**
-     * The property.
+     * The property a request named; absent for an action's refusal.
      */
-    property: string;
+    property?: string;
     /**
      * The item of a list property the change named, from 1.
      */
@@ -466,30 +474,62 @@ export interface RefusedRequest {
      * Why.
      */
     reason: RefusalReason;
+    /**
+     * The stable name of the situation, as a diagnostic's (`doenet-w0223`,
+     * `cells-action-refused`, `cells-too-large`), where a message goes
+     * with the refusal.
+     */
+    code?: string;
+    /**
+     * That message, an English sentence, for a renderer to show at the
+     * component for as long as it likes.
+     */
+    message?: string;
+    /**
+     * Where in the source the component was written.
+     */
+    position?: Position;
 }
 
 /**
- * Why a requested change was refused.
+ * Why a call refused what it was asked.
  */
 export type RefusalReason =
-    "notEditable" | "fixed" | "fixLocation" | "readOnly" | "invalidValue";
+    | "notEditable"
+    | "fixed"
+    | "fixLocation"
+    | "readOnly"
+    | "invalidValue"
+    | "changedNothing"
+    | "notAllowedNow"
+    | "tooLarge";
 ```
 
 <!-- END GENERATED: request-types -->
 
 ## What goes to the host, not the renderer
 
-A call's result (`CallResult`) carries more than the tree's changes. The
-rest is the host's: `score` and `answers` (credit and what was submitted),
-`diagnostics`, `snapshotChanged` (when to save), `nextWakeAt` (when to call
-`setTime`), `questions` (a solution that needs the host's permission), and
-`unresolvedExternals`. A renderer doesn't read them to draw. A viewer that
-is also the host (the prototype's `DoenetViewer`) routes them to its host
-callbacks.
+A call's `Update` carries more than the tree's changes. The rest is the
+host's: `credit` and `nextWakeAt` (in every update: the document's credit,
+and when to call `setTime` next, or null), `answers` (each answer whose
+credit or submissions changed), `snapshotChanged` (when to save),
+`questions` (a solution that needs the host's permission, always a list),
+`diagnostics` (only from a call that compiled the document: the load, a
+change of source; a run never makes one), and `unresolvedExternals`. A
+renderer doesn't read them to draw. A viewer that is also the host (the
+prototype's `DoenetViewer`) routes them to its host callbacks.
 
-`refusedRequests` is both: the host may log them, and a renderer shows the
-one for its element where the reader acted, as a passing note, not as an
-error box (P2's step D moves click-time messages there).
+`refusedRequests`, always a list, is both the host's and the renderer's.
+A refusal that comes with a `message` (an Enter that changed nothing,
+`changedNothing`, `doenet-w0223`; an action not allowed now,
+`notAllowedNow`; a change whose rebuild would be too large, `tooLarge`,
+`cells-too-large`) is told to the reader at its `component`, for a
+moment, as a note, never as an error box or a diagnostic. It is in that
+one update and kept nowhere: nothing about it is in the tree or in the
+diagnostics, before or after. The prototype receives them with its
+renderer action's response (the cells worker's `refusedRequests`) and
+shows each after its element for a few seconds, announced as a status
+(`refusal-note.tsx`); one in a graph is shown after the graph.
 
 ## What a renderer may assume, and must refuse
 

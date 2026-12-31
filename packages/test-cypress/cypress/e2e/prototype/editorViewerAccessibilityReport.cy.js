@@ -375,7 +375,10 @@ describe(
             cy.focused().type("{rightarrow}");
             cy.focused().should("have.attr", "id", "warnings");
             cy.get("#warnings").should("have.attr", "aria-selected", "true");
-            cy.contains("Warning").should("exist");
+            // A warning's entry in the open panel. Not `cy.contains("Warning")`,
+            // which also finds the empty panel's "No Warnings", and so passed
+            // only when it looked before the diagnostics came.
+            cy.get("[data-test='Warning 0']").should("be.visible");
 
             // Close affordance: pressing Enter on the focused active tab
             // closes the panel (the close-X button was removed in the footer
@@ -466,7 +469,9 @@ describe(
 
             // Open warnings panel to show warning list entry
             cy.get("#warnings").should("exist").click();
-            cy.contains("Warning").should("exist");
+            cy.get("[data-test='Warning 0']")
+                .should("be.visible")
+                .and("contain.text", "<figure>");
 
             // Hover warning marker for <figure> and verify warning tooltip heading
             hoverAccessibilityDiagnostic(".cm-lintRange-warning");

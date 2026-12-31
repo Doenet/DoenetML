@@ -94,6 +94,24 @@ pub(crate) fn layout(
     width: Option<Length>,
     presets: &[&'static str],
 ) -> Layout {
+    // A share of more than all the space can't be used: an error at
+    // `width`, read as not written (DIAGNOSTICS-2.8, #5234).
+    let width = match width {
+        Some(w) if !w.absolute && w.size > 100.0 => {
+            let text = ctx.written_attr_text("width").unwrap_or_default();
+            ctx.error_at_attribute(
+                "width",
+                "doenet-e0109",
+                &format!(
+                    "The `width` attribute is `{}`, more than all the space available, which can't be used: it is read as not written.",
+                    text.trim()
+                ),
+                &[("attribute", "width".into()), ("value", text.trim().into())],
+            );
+            None
+        }
+        w => w,
+    };
     let size = chosen(size, width, presets);
     Layout {
         // A constant: a reader's change to a layout is refused

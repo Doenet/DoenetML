@@ -183,12 +183,6 @@ expectedFailures:
         fails:
             - 'no info at "$ci.selectedIndices[1]"'
             - 'no info at "$ci.selectedIndices[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$ci.selectedIndices[1]"'
-            - 'no info at "$ci.selectedIndices[2]"'
 ```
 
 ```yaml case
@@ -250,16 +244,6 @@ expectedFailures:
             - 'after step 1 (choose): unexpected info doenet-i0061 at "<point extend=\"$c1.selectedValues\"/>"'
             - 'after step 1 (choose): no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
             - 'after step 2 (choose): no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
-    cells:
-        ref: "#5021, #5180"
-        reason: "made from what is chosen, or refused with another error, and no info at load where a reader could cause it"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (choose): p shows'
-            - 'after step 2 (choose): p shows'
-            - 'no error at "<point extend=\"$ci\"/>"'
-            - 'no error at "<math extend=\"$ci\"/>"'
-            - 'no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
 ```
 
 ### choiceInput.inline: `inline` draws a dropdown, which chooses the same way
@@ -767,14 +751,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (choose): shows"
             - 'no error at "preselectChoice=\"5\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
-            - 'no error at "preselectChoice=\"5\""'
-            - 'unexpected warning cells-preselect-no-choice at "preselectChoice=\"5\""'
 ```
 
 ```yaml case
@@ -793,11 +769,6 @@ expectedFailures:
         reason: "selectedIndex is 7 though nothing is chosen, and no info (#3750)"
         fails:
             - "after the load: shows"
-            - 'no info at "preselectChoice=\"$n\"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "preselectChoice=\"$n\"'
 ```
 
@@ -912,14 +883,6 @@ expectedFailures:
         reason: "choosing the disabled choice clears the selection"
         fails:
             - "after step 4 (choose): p shows"
-    cells:
-        ref: "#4874"
-        reason: "a reference or a comparison in a choice's `disabled` is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0090 at "<choiceInput name=\"ci\">'
-            - 'after the load: unexpected error doenet-e0090 at "<choiceInput name=\"cj\">'
-            - 'after step 1 (choose): Error: "ci" is a <_error>: a choose step chooses in a choice input'
 ```
 
 ## Binding and writing
@@ -1047,8 +1010,6 @@ expectedFailures:
             - 'after step 1 (choose) (variant 7): Error: "ci" is a <_error>: a choose step chooses in a choice input'
             - 'after the load (variant 9): o shows'
             - 'after step 1 (choose) (variant 9): Error: "ci" is a <_error>: a choose step chooses in a choice input'
-            - 'no info at "$ci.selectedIndices[1]"'
-            - 'no info at "$ci.selectedIndices[2]"'
             - 'unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder selectMultiple><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>"'
 ```
 
@@ -1225,11 +1186,6 @@ expectedFailures:
             - 'after step 3 (click): shows'
             - 'no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
             - 'unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
 ```
 
 ```yaml case
@@ -1275,13 +1231,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$ci.selectedValues[1]"'
-            - 'no info at "$ci.selectedValues[2]"'
-            - 'no info at "$ci.selectedIndices[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$ci.selectedValues[1]"'
             - 'no info at "$ci.selectedValues[2]"'
@@ -1403,11 +1352,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "labelPosition=\"$ti\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -1461,11 +1405,6 @@ expectedFailures:
         fails:
             - 'no info at "labelPosition=\"$ti\""'
             - 'unexpected info doenet-i0048 at "<choiceInput name=\"ci\" inline labelPosition=\"$ti\"><label>L</label><choice>a</choice></choiceInput>"'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ## The choices

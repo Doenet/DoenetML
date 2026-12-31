@@ -65,13 +65,6 @@ doenetML: |
     <graph>$r</graph>
 expect:
     shows: "[graph: curve, curve, regionBetweenCurves] [graph: regionBetweenCurves]"
-expectedFailures:
-    cells:
-        ref: "#4960"
-        reason: "a bare reference to a region is an error, with an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ## Constraining a point
@@ -146,11 +139,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "boundaryValues=\"$a $b\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "boundaryValues=\"$a $b\""'
 ```
 
 ```yaml case
@@ -196,13 +184,6 @@ doenetML: |
     <graph><function name="f">x^2</function><function name="g">4</function><regionBetweenCurves name="r">$f $g</regionBetweenCurves><regionBetweenCurveXAxis name="s" function="$f"/>
     <point name="A">(a,9)<constrainTo>$r</constrainTo></point><point name="B">(2,b)<constrainTo>$s</constrainTo></point></graph>
 expect: { references: [{ ref: $A, value: "(a,9)" }, { ref: $B, value: "(2,b)" }] }
-expectedFailures:
-    cells:
-        ref: "#5247"
-        reason: "the coordinate is NaN"
-        fails:
-            - "after the load: $A is"
-            - "after the load: $B is"
 ```
 
 ```yaml case
@@ -221,11 +202,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "boundaryValues=\"1 $b\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "boundaryValues=\"1 $b\""'
 ```
@@ -296,12 +272,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<regionBetweenCurves name=\"r\"><function>x^2</function></regionBetweenCurves>"'
             - 'after the load: no warning at "<regionBetweenCurves name=\"s\"/>"'
-    cells:
-        ref: "#5235"
-        reason: "no region, with no diagnostic"
-        fails:
-            - 'after the load: no warning at "<regionBetweenCurves name=\"r\"><function>x^2</function></regionBetweenCurves>"'
-            - 'after the load: no warning at "<regionBetweenCurves name=\"s\"/>"'
 ```
 
 ```yaml case
@@ -312,12 +282,6 @@ doenetML: |
 expect: { renders: { P: { coords: [1, 1] } }, diagnostics: [{ level: warning, marks: '<function name="f3">-10</function>' }, { level: warning, marks: '<function>-20</function>' }] }
 expectedFailures:
     js:
-        ref: "#5247"
-        reason: "no warning at a function that is ignored"
-        fails:
-            - 'after the load: no warning at "<function name=\"f3\">-10</function>"'
-            - 'after the load: no warning at "<function>-20</function>"'
-    cells:
         ref: "#5247"
         reason: "no warning at a function that is ignored"
         fails:
@@ -345,12 +309,6 @@ expectedFailures:
             - 'after the load: no warning at "<regionBetweenCurveXAxis name=\"reg\" function=\"$f\"/>"'
             - 'after the load: no warning at "<regionBetweenCurves>$f <function>1</function></regionBetweenCurves>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <regionBetweenCurveXAxis name=\"reg\" function=\"$f\"/> b <regionBetweenCurves>$f <function>1</function></regionBetweenCurves> c</p>"'
-    cells:
-        ref: "#5247"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<regionBetweenCurveXAxis name=\"reg\" function=\"$f\"/>"'
-            - 'after the load: no warning at "<regionBetweenCurves>$f <function>1</function></regionBetweenCurves>"'
 ```
 
 ## Open items

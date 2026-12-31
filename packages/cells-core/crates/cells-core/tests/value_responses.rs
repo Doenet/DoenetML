@@ -103,8 +103,8 @@ fn a_response_of_one_value_has_no_entry() {
 
 /// A list of points, numbers or maths a `<considerAsResponses>` holds is
 /// one response holding the list, of as many items as it has when
-/// submitted, through a reload (answer.consider-as-responses); a list of
-/// texts, which no math holds, is refused.
+/// submitted, through a reload (answer.consider-as-responses); so is a
+/// list of texts, entry by entry.
 #[test]
 fn a_list_considered_as_a_response_is_one_holding_it() {
     let text = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
@@ -134,14 +134,18 @@ fn a_list_considered_as_a_response_is_one_holding_it() {
         fresh.restore_state(&doc.save_state()).unwrap();
         assert_eq!(text(&fresh), text(&doc), "{considered}, reloaded");
     }
+    // A list of texts, one response holding it, entry by entry (#3412).
     for considered in ["$tl", r#"<list type="text">a b</list>"#] {
-        let doc = load(&source(considered)).unwrap();
+        let mut doc = load(&source(considered)).unwrap();
         assert!(
-            doc.diagnostics()
+            !doc.diagnostics()
                 .iter()
                 .any(|d| d.code == "cells-unsupported"),
             "{considered}"
         );
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(text(&doc), "1|a, b|a, b", "{considered}");
     }
 }
 

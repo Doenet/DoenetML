@@ -169,20 +169,6 @@ expect:
 steps:
     - { do: typeMath, name: i, value: '4\frac{dy}{dx}', expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: r, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5215"
-        reason: "a math with a reference and a derivative is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-bad-math at "<math>'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">'
-            - 'after the load: unexpected error cells-bad-math at "<when>'
-            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<math>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math format=\"latex\">'
-            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<when>'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### math.notation: text notation
@@ -360,14 +346,6 @@ expectedFailures:
             - 'after the load: no error at "format=\"new2\""'
             - 'after the load: unexpected info doenet-i0048 at "<math name=\"m\" format=\"new1\">sin(x)</math>"'
             - 'after the load: unexpected info doenet-i0048 at "<math extend=\"$m\" format=\"new2\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: r shows'
-            - 'after the load: no error at "format=\"new1\""'
-            - 'after the load: no error at "format=\"new2\""'
 ```
 
 ```yaml case
@@ -377,13 +355,6 @@ doenetML: |
     <p name="p"><math format="latex">\pm $k</math>|<math format="latex">\overline{x}_{$k}</math>|<math format="latex">\vec{x}_{$k}</math></p>
 expect:
     showsOf: [{ name: p, shows: '\pm 4|\overline{x}_{4}|\vec{x}_{4}' }]
-expectedFailures:
-    cells:
-        ref: "#5216"
-        reason: "LaTeX with a reference there is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">'
 ```
 
 ### math.split-symbols: a word is the product of its letters, unless `splitSymbols="false"`
@@ -1624,11 +1595,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
 ```
 
 ```yaml case
@@ -1642,11 +1608,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$d\""'
 ```
@@ -1672,11 +1633,6 @@ expectedFailures:
         reason: "every digit is shown, 35203423.02352343201, with no warning; no info at load where a reader could cause it"
         fails:
             - 'after the load: shows'
-            - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "displayDigits=\"$d\""'
 ```
 
@@ -1705,12 +1661,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no info at "displayDigits=\"$d\""'
             - 'no info at "displayDecimals=\"$e\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-            - 'no info at "displayDecimals=\"$e\""'
 ```
 
 ```yaml case
@@ -1729,12 +1679,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-            - 'no info at "displayDecimals=\"$e\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$d\""'
             - 'no info at "displayDecimals=\"$e\""'
@@ -2442,7 +2386,7 @@ expectedFailures:
             - 'no info at "anchor=\"$ai\""'
     cells:
         ref: "#3488, #3293, #4253, #4414"
-        reason: "an anchor that isn't a point has no value (a math's is NaN), with no info; a text's, a label's and an m's anchor from an input has no value; an image refuses anchor, with an error box"
+        reason: "an anchor that isn't a point has no value (a math's is NaN); a text's, a label's and an m's anchor from an input has no value; an image refuses anchor, with an error box"
         fails:
             - 'after the load: $m.anchor is'
             - 'after the load: $t.anchor is'
@@ -2454,7 +2398,6 @@ expectedFailures:
             - 'after step 2 (typeMath): $l.anchor is'
             - 'after step 2 (typeMath): $im.anchor is'
             - 'after step 2 (typeMath): $tm.anchor is'
-            - 'no info at "anchor=\"$ai\""'
 ```
 
 ```yaml case

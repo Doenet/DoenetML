@@ -45,10 +45,4 @@ expectedFailures:
         reason: "`<mod>` is negative"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#4889"
-        reason: "both are negative"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```

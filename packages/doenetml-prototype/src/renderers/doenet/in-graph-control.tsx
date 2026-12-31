@@ -44,6 +44,13 @@ function staysPut(placement: Placement): boolean {
  */
 export function inGraphControl<Data>(
     Component: BasicComponent<Data>,
+    {
+        dragsByPress = false,
+    }: {
+        /** A button: a press on it drags it, as DoenetViewer's JSXGraph
+         * button (`moveButton`), and is its click only if it hardly moved. */
+        dragsByPress?: boolean;
+    } = {},
 ): BasicComponent<Data> {
     function InGraphControl(props: React.ComponentProps<BasicComponent<Data>>) {
         const controls = React.useContext(GraphControlsContext);
@@ -55,7 +62,11 @@ export function inGraphControl<Data>(
         );
         if (placement && isPoints([placement.numericalAnchor])) {
             return (
-                <AtAnchor node={props.node} placement={placement}>
+                <AtAnchor
+                    node={props.node}
+                    placement={placement}
+                    dragsByPress={dragsByPress}
+                >
                     {control}
                 </AtAnchor>
             );
@@ -71,6 +82,10 @@ export function inGraphControl<Data>(
     InGraphControl.displayName = `InGraph(${Component.displayName ?? Component.name})`;
     return InGraphControl;
 }
+
+/** How far a press on a button may move, in pixels, and still be its
+ * click, as DoenetViewer's `POINTER_DRAG_THRESHOLD`. */
+const CLICK_SLOP_PX = 1;
 
 /** What a press types in, or toggles, rather than drags. */
 const FIELDS =
@@ -90,15 +105,20 @@ type AtAnchorMade = {
 function AtAnchor({
     node,
     placement,
+    dragsByPress,
     children,
 }: {
     node: { name: string; data: { id: number } };
     placement: Placement & { numericalAnchor?: [number, number] };
+    dragsByPress: boolean;
     children: React.ReactNode;
 }) {
     const board = React.useContext(GraphContext);
     const send = useCoreAction(node.name, node.data.id);
     const [host, setHost] = React.useState<AtAnchorMade["text"] | null>(null);
+    // Read by the press handler, made once.
+    const draggable = React.useRef(placement.draggable);
+    draggable.current = placement.draggable;
 
     useGraphObjects(board, placement, {
         source: node,
@@ -125,13 +145,55 @@ function AtAnchor({
             // which would start a drag. What is around a field (its label)
             // drags it, as JSXGraph's own inputs do. In the bubbling phase,
             // so the field has the press first.
+            // A button's press, though, reaches the board, which drags it:
+            // only once it has moved further than a click's slop is it
+            // moved, and then its click is not taken.
+            let pressedAt: [number, number] | null = null;
+            let moved = false;
             text.rendNode.addEventListener("pointerdown", (e) => {
-                if (e.target instanceof Element && e.target.closest(FIELDS)) {
+                if (!(e.target instanceof Element)) {
+                    return;
+                }
+                if (
+                    dragsByPress &&
+                    draggable.current !== false &&
+                    e.target.closest("button")
+                ) {
+                    pressedAt = [e.clientX, e.clientY];
+                    moved = false;
+                    return;
+                }
+                pressedAt = null;
+                if (e.target.closest(FIELDS)) {
                     e.stopPropagation();
                 }
             });
-            text.on("drag", () => {
-                send("moveInput", { x: text.X(), y: text.Y() });
+            text.rendNode.addEventListener(
+                "click",
+                (e) => {
+                    if (moved) {
+                        moved = false;
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                },
+                true,
+            );
+            text.on("drag", (e: Event) => {
+                if (pressedAt && !moved) {
+                    // A key moves it at once: only a pointer has a slop.
+                    moved =
+                        !(e instanceof MouseEvent) ||
+                        Math.abs(e.clientX - pressedAt[0]) > CLICK_SLOP_PX ||
+                        Math.abs(e.clientY - pressedAt[1]) > CLICK_SLOP_PX;
+                    if (!moved) {
+                        return;
+                    }
+                }
+                send(dragsByPress ? "moveButton" : "moveInput", {
+                    x: text.X(),
+                    y: text.Y(),
+                });
             });
             text.on("up", resync);
             setHost(text);

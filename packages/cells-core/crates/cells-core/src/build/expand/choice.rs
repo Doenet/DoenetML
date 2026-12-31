@@ -185,6 +185,49 @@ impl<'c> Builder<'c> {
         w
     }
 
+    /// What conditional content `m` shows, read as a value: the stand-in
+    /// choosing by its cases among the one component each shows, all of
+    /// one type, as the template graph's `case_stand_in` makes it
+    /// (CHOICES-1.8, #3822). None for anything else.
+    pub(in crate::build) fn case_stand_in(&mut self, m: CompIdx) -> Option<CompIdx> {
+        let &i = self.comp_choice.get(&m)?;
+        let inst = self.choice_insts[i].clone();
+        let c = self.compiled.plans;
+        let def = &c.choices[inst.cid.index()];
+        // One with no else shows nothing at times, which no value stands
+        // for.
+        if !def.reactive || !def.conditions.contains(&None) {
+            return None;
+        }
+        if let Some(&w) = self.shown_stand_ins.get(&m) {
+            return Some(w);
+        }
+        // A case showing a choice: as the template graph, none.
+        let nested = inst.scopes.iter().zip(&inst.branch_of).any(|(&s, &b)| {
+            c.shown_in_branch(def.branches[b]).is_some_and(|y| {
+                let y = self.scope_comps[s.index()][y.index()];
+                y != CompIdx::NONE && self.comp_choice.contains_key(&y)
+            })
+        });
+        if nested {
+            return None;
+        }
+        let w = self.picked(m);
+        if w == m {
+            return None;
+        }
+        // Made after the choices' sources: its own now.
+        if self.stand_ins_done {
+            let choice = self.components.component_type[m.index()]
+                .choice_prop()
+                .expect("a reactive choice has its choice");
+            let choice = self.slot(m, choice);
+            let members = self.stand_ins[&w].clone();
+            self.stand_in_sources(w, &members, choice, None);
+        }
+        Some(w)
+    }
+
     /// What member `m` of a branch interface stands for, as [`Self::picked`]
     /// made it: a one-pick select's pick, followed down, or the stand-in
     /// already made for a conditional; else `m`.
@@ -479,7 +522,9 @@ impl<'c> Builder<'c> {
         // The number the check evaluated (ADR 0037), or its value in this
         // scope as the build before this one had it (ADR 0129).
         let num_to_select = match self.compiled.plans.num_to_select(cid) {
-            PickCount { varies: true, most } => self.live_picks(scope, t, e).min(most),
+            PickCount {
+                varies: true, most, ..
+            } => self.live_picks(scope, t, e).min(most),
             PickCount { most, .. } => most,
         };
         if num_to_select as usize > crate::limits::MAX_PICKS {

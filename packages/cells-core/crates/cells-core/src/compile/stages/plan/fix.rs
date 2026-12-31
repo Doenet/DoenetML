@@ -917,6 +917,23 @@ impl<'a> Planning<'a> {
             self.ar.ref_mut(own).prop = Some(named);
             return Ok(Some(Source::reference(own)));
         }
+        // An entry of a list an author writes, by a literal index, that is
+        // a reference written in it (`$l[1]` of `<list>$P.x $seq[1]
+        // $ml[2]</list>`): held as that reference holds what it names
+        // (INHERITANCE-1.6, #3844).
+        if !of_prop
+            && self.flag_given(name)
+            && self.entry_flag_depth < 8
+            && let Some((list, k)) = self.entry_by_literal(p)
+            && let Some(q) = self.written_entry_reference(t, list, k, name)
+        {
+            self.entry_flag_depth += 1;
+            let flag = self.referent_flag(t, q, name, graphical);
+            self.entry_flag_depth -= 1;
+            if let Some(flag) = flag? {
+                return Ok(Some(flag));
+            }
+        }
         // An entry of a sort or a shuffle by a literal index (`$s[1]`):
         // held as the operand its order puts there is, which only the run
         // decides, so its row's flag, which the build makes that operand's
@@ -938,6 +955,23 @@ impl<'a> Planning<'a> {
             row.prop = Some(prop);
             row.display = RefDisplay::Prop(Box::new(row.display), name);
             return Ok(Some(Source::reference(self.ar.push_ref(row))));
+        }
+        // An entry of a sort or a shuffle of one list named whole whose
+        // entries are no components of their own (`<sort>$nl</sort>` of
+        // `<list fixed>1 2</list>`): held as that list holds its entries, by
+        // its own flag (INHERITANCE-1.6, #3844).
+        if !of_prop
+            && self.flag_given(name)
+            && let Some((list, _)) = self.entry_by_literal(p)
+            && let Some((lt, le)) = self.rd.static_target(&self.ar, t, list)
+            && (self.rd.own_row(lt, le).component_type)
+                .resolve_prop("componentOrder")
+                .is_some()
+            && let Some(q) = self.sole_list_operand(t, lt, le)
+            && let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, q, name)
+        {
+            self.ar.ref_mut(q).prop = Some(named);
+            return Ok(Some(Source::reference(q)));
         }
         // A collect's entry (`$cv[1]`) is a component of its own, held as
         // its source plans it, not as the collect is, for what a graph
@@ -1031,6 +1065,19 @@ impl<'a> Planning<'a> {
             // on the tag or a container of it (INHERITANCE-2.3), though
             // the tag's own flag is its own (LISTS-2.3).
             if (entry || item.is_some()) && self.generated_entries(rt, re, k) {
+                return Ok(Some(Source::constant(1.0)));
+            }
+            // So is the value of an iteration of a repeat over a sequence it
+            // makes (`<repeatForSequence valueName="i">`): an extend of
+            // `$i` is fixed, unless `fixed` is written on the repeat or
+            // around it (INHERITANCE-2.3, #4999).
+            if k == 0
+                && self.rd.own_row(rt, re).is_iteration_value()
+                && let Some((ot, oe)) = self.rd.outlined_parent(rt)
+                && (self.rd.own_row(ot, oe).component_type.def().tags)
+                    .contains(&"repeatForSequence")
+                && self.rd.nearest_attr(ot, oe, HOLD_PROPS[0], true).is_none()
+            {
                 return Ok(Some(Source::constant(1.0)));
             }
             if let Some(v) = self.static_flag(rt, re, k, 0) {
@@ -1158,6 +1205,143 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The reference written as entry `k` (a literal index) of the list
+    /// `holder` names from template `t`, read from `t`, of a list an author
+    /// writes: a reference written there that is one entry (`$P.x`,
+    /// `$seq[1]` in `<list>$P.x $seq[1]</list>`), or entry `j` of a list it
+    /// names whole (`$ml` in `<list>x $ml</list>`), counting the entries
+    /// before it: a word of text each, a reference's as many as it names.
+    /// None where `k` is a piece of text, or anything before it has a
+    /// count the DoenetML doesn't fix.
+    fn written_entry_reference(
+        &mut self,
+        t: TemplateId,
+        holder: RefId,
+        k: i64,
+        name: &str,
+    ) -> Option<RefId> {
+        let (ht, he) = self.rd.static_target(&self.ar, t, holder)?;
+        if !self.is_authored_list(ht, he) {
+            return None;
+        }
+        let row = self.rd.own_row(ht, he).clone();
+        if row.extend.is_some() || row.node == NodeId::NONE {
+            return None;
+        }
+        // A list that writes the flag, or sits in what does, holds its
+        // entries itself (`<list fixed>$mi</list>`).
+        if self.rd.nearest_attr(ht, he, name, true).is_some() {
+            return None;
+        }
+        let d = self.rd.dast;
+        let mut before = usize::try_from(k).ok()?.checked_sub(1)?;
+        for &n in d.children(row.node) {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    let words: Vec<&str> = d.str(n).split_whitespace().collect();
+                    // A word of text an entry: one with no operator or
+                    // bracket that might join it to another.
+                    if words.iter().any(|w| {
+                        !w.chars()
+                            .all(|c| c.is_alphanumeric() || c == '.' || c == '_')
+                    }) {
+                        return None;
+                    }
+                    if before < words.len() {
+                        return None;
+                    }
+                    before -= words.len();
+                }
+                NodeKind::Macro => {
+                    let q = self
+                        .rd
+                        .plan_ref_naming(&mut self.ar, ht, row.name_scope, n)
+                        .ok()?;
+                    let kind = self.rd.ref_value_kind(&self.ar, ht, q)?;
+                    let one = {
+                        let plan = &self.ar.refs[q.index()];
+                        plan.prop.is_some()
+                            || !plan.entries.is_empty()
+                            || plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
+                    };
+                    let count = match kind {
+                        ValueKind::List => self.static_entries(ht, q)?,
+                        // A property or an entry is one; a whole component
+                        // (`$mi`) may hold several, which only the run tells.
+                        _ if one => 1,
+                        _ => return None,
+                    };
+                    if before < count {
+                        let mut plan = self.ar.refs[q.index()].clone();
+                        if kind == ValueKind::List {
+                            let whole = plan.prop.is_none()
+                                && plan.entries.is_empty()
+                                && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
+                            if !whole {
+                                return None;
+                            }
+                            plan.steps.push(Step::Item(
+                                Collection::Items,
+                                IndexPlan::constant(i64::try_from(before).ok()? + 1),
+                            ));
+                        }
+                        let q = self.ar.push_ref(plan);
+                        return self.rehome(q, t, ht);
+                    }
+                    before -= count;
+                }
+                _ => return None,
+            }
+        }
+        None
+    }
+
+    /// The one reference sort or shuffle `e` of template `lt` orders, read
+    /// from template `t`, where it names a list whole, an author's, whose
+    /// content is text alone (its entries values, no components): None
+    /// otherwise.
+    fn sole_list_operand(&mut self, t: TemplateId, lt: TemplateId, le: ElemId) -> Option<RefId> {
+        let row = self.rd.own_row(lt, le).clone();
+        if row.extend.is_some() || row.node == NodeId::NONE {
+            return None;
+        }
+        let d = self.rd.dast;
+        let mut only = None;
+        for &n in d.children(row.node) {
+            match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                NodeKind::Macro if only.is_none() => only = Some(n),
+                _ => return None,
+            }
+        }
+        let q = self
+            .rd
+            .plan_ref_naming(&mut self.ar, lt, row.name_scope, only?)
+            .ok()?;
+        let plan = &self.ar.refs[q.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let (qt, qe) = self.rd.static_target(&self.ar, lt, q)?;
+        let list = self.rd.own_row(qt, qe).clone();
+        if !self.is_authored_list(qt, qe) || list.extend.is_some() || list.node == NodeId::NONE {
+            return None;
+        }
+        if !d
+            .children(list.node)
+            .iter()
+            .all(|&n| d.kind(n) == NodeKind::Text)
+        {
+            return None;
+        }
+        let q = self.ar.refs[q.index()].clone();
+        let q = self.ar.push_ref(q);
+        self.rehome(q, t, lt)
+    }
+
     /// Reference `p`, planned in template `from`, read from template `t`
     /// instead: `from` is `t` or an ancestor of it, which `p` then climbs
     /// to first. None where `from` is neither (a repeat's body read from
@@ -1180,7 +1364,7 @@ impl<'a> Planning<'a> {
     /// Reference `p` as entry `k`, a literal index, of the list the
     /// returned reference names (`$pl[2]`, by an entry or by an item step
     /// after elements alone); None for any other.
-    fn entry_by_literal(&mut self, p: RefId) -> Option<(RefId, i64)> {
+    pub(super) fn entry_by_literal(&mut self, p: RefId) -> Option<(RefId, i64)> {
         let plan = &self.ar.refs[p.index()];
         let elems = |steps: &[Step]| steps.iter().all(|s| matches!(s, Step::Elem(_)));
         let (k, mut list) = match (&plan.entries[..], plan.steps.split_last()) {
@@ -1218,7 +1402,7 @@ impl<'a> Planning<'a> {
     /// names, where its children are components written in it, beside
     /// blank text, and it has as many entries as them: one each. None for
     /// any other list, or an index past them.
-    fn written_entry(&self, t: TemplateId, holder: RefId, k: i64) -> Option<ElemId> {
+    pub(super) fn written_entry(&self, t: TemplateId, holder: RefId, k: i64) -> Option<ElemId> {
         let (ht, he) = self.rd.static_target(&self.ar, t, holder)?;
         let row = self.rd.own_row(ht, he);
         if row.extend.is_some() || !self.is_authored_list(ht, he) {
@@ -1446,7 +1630,16 @@ impl<'a> Planning<'a> {
             return true;
         }
         // An entry of a list of components written in it (`<list><boolean
-        // fixed>`) is that component, the copy's source.
+        // fixed>`) is that component, the copy's source: by a literal
+        // index, as that one writes the flag, not as the group around
+        // the list sets it (#4995).
+        if let Some((list, k)) = self.entry_by_literal(p)
+            && let Some(x) = self.written_entry(t, list, k)
+            && let Some((ht, _)) = self.rd.static_target(&self.ar, t, list)
+        {
+            let node = self.rd.own_row(ht, x).node;
+            return self.rd.dast.attr_peek(node, name).is_some();
+        }
         if self
             .rd
             .static_target(&self.ar, t, holder)

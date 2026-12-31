@@ -56,6 +56,16 @@ impl SourceReader<'_> {
         if def.children.kind == ChildrenKind::Math && self.is_list_element(n) {
             return true;
         }
+        // In an operator over math of one value (an `<abs>`), a `<list>` is
+        // the list it applies to each entry of, as a reference to one is
+        // (LISTS-1.9, #4934).
+        if def.children.kind == ChildrenKind::Value
+            && crate::components::PropType::Is(owner).value_kind()
+                == Some(crate::compile::api::ValueKind::Math)
+            && self.is_list_element(n)
+        {
+            return true;
+        }
         if (def.flags.shows_evaluations || owner.plays(crate::components::Role::BooleanValue))
             && self.dast.kind(n) == NodeKind::Element
             && self.dast.str(n) == "evaluate"
@@ -750,8 +760,9 @@ impl SourceReader<'_> {
             && !ty.plays(Role::Award)
             && !ty.plays(Role::ConsiderAsResponses)
             && !self.is_presentation_child(el.node)
-            // A conditional is one only in a `<when>`: here it may hold awards.
-            && self.dast.str(el.node) != "conditionalContent"
+            // A conditional holding awards is no value; one holding none
+            // is the value of the case shown (CHOICES-1.8, #5218).
+            && (self.dast.str(el.node) != "conditionalContent" || !self.holds_award(el.node))
             && (self.is_when_value_element(el.node)
                 || shows_notation(ty)
                 // Built, of a plain function too: the value it is.
@@ -763,6 +774,14 @@ impl SourceReader<'_> {
                     && ((ty.plays(Role::Group) && matches!(el.body, Body::Plain))
                         || shows_notation(ty))
             })
+    }
+
+    /// Whether an `<award>` is written anywhere inside node `n`.
+    fn holds_award(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        d.children(n).iter().any(|&c| {
+            d.kind(c) == NodeKind::Element && (d.str(c) == "award" || self.holds_award(c))
+        })
     }
 
     /// The element children of answer `e` written as values in it

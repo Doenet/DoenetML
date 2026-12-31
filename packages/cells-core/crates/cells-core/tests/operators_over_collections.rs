@@ -276,7 +276,7 @@ fn a_count_read_whole_at_load_goes_down_and_back() {
     type_into(&mut doc, "n", "40");
     assert_eq!(shown(&doc), whole);
     let tick = common::set(&mut doc, "n", "value", 41.0);
-    assert!(tick.rebuild_failure.is_none());
+    assert!(tick.rebuild_error.is_none());
     assert_eq!(shown(&doc), format!("{whole}, 41"));
 }
 
@@ -418,13 +418,13 @@ fn a_change_past_what_a_reader_takes_is_refused() {
         let before = shown(&doc);
         let tick = common::set(&mut doc, "n", "value", 400.0);
         let failure = tick
-            .rebuild_failure
+            .refused_rebuild()
             .unwrap_or_else(|| panic!("{body}: {}", shown(&doc)));
         assert_eq!(failure.code, "cells-too-large", "{body}");
         assert!(failure.message.contains("400 items"), "{}", failure.message);
         assert_eq!(shown(&doc), before, "{body}");
         let tick = common::set(&mut doc, "n", "value", 32.0);
-        assert!(tick.rebuild_failure.is_none(), "{body}");
+        assert!(tick.rebuild_error.is_none(), "{body}");
         assert_ne!(shown(&doc), before, "{body}");
     }
 }
@@ -459,7 +459,7 @@ fn the_text_of_a_live_repeat_is_its_items() {
     type_into(&mut doc, "n", "0");
     println!("{}", shown(&doc));
     let tick = common::set(&mut doc, "n", "value", 400.0);
-    assert_eq!(tick.rebuild_failure.unwrap().code, "cells-too-large");
+    assert_eq!(tick.refused_rebuild().unwrap().code, "cells-too-large");
     type_into(&mut doc, "n", "2");
     assert!(
         shown(&doc).starts_with("1, 2|a, b|1, 4|"),

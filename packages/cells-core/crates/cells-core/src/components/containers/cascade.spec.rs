@@ -187,6 +187,7 @@ spec! {
                     <cascade><section name="last"/></cascade>
                   </cascade>
                   <section name="d"/>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "c.numCompleted" = 1 }
         request { "n.expr" = "4" }
         expect { "b.sectionNumber" = "2", "last.sectionNumber" = "7", "d.sectionNumber" = "8", "c.numCompleted" = 1 }

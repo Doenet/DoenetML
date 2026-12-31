@@ -1,4 +1,5 @@
 import * as Comlink from "comlink";
+import { type RefusalNote, refusalNotes } from "../../refusal-notes";
 import { cidFromText } from "@doenet/utils";
 import { createLoggingAsyncThunk } from "../../hooks";
 import type {
@@ -33,6 +34,7 @@ import {
     sendEvent,
 } from "../../../host";
 import { lazyRenderersSettled } from "../../../renderers/lazy-renderers";
+import { isDocumentBuildError } from "../../boot";
 
 /** The attempt a document loads as, and the state saved from it. */
 export type Attempt = {
@@ -89,7 +91,13 @@ export function failLoad(
     if (isStaleLoad(instance, generation)) return;
     enterErrorState(dispatch, instance);
     if (error !== undefined) {
-        dispatch(_coreReducerActions._setLoadError(loadErrorMessage(error)));
+        dispatch(
+            isDocumentBuildError(error)
+                ? _coreReducerActions._setDocumentLoadError(
+                      loadErrorMessage(error),
+                  )
+                : _coreReducerActions._setLoadError(loadErrorMessage(error)),
+        );
     }
     if (instance.startFailureReportedFor === instance.loadGeneration) return;
     instance.startFailureReportedFor = instance.loadGeneration;
@@ -428,6 +436,11 @@ export const coreThunks = {
                         ),
                     );
                 }
+                // What it refused, told at the element for a moment, and
+                // kept nowhere (the cells worker's response; ADR 0120 step D).
+                const refused = (updates as { refusedRequests?: RefusalNote[] })
+                    .refusedRequests;
+                if (refused?.length) refusalNotes(instance).show(refused);
             } catch (e) {
                 enterErrorState(dispatch, instance);
                 console.warn("Error while dispatching action", e);

@@ -55,6 +55,7 @@ spec! {
                   </graph>
                   <graph name="g2"><collect name="c" componentType="point" from="$g"/></graph>
                   <number name="second">$c[2].y</number><number name="cnt">$c.count</number>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "c.count" = 3, "cnt.value" = 3, "second.value" = 1, "c[3].x" = 3 }
         request { "n.value" = 5 }
         expect { "c.count" = 5, "cnt.value" = 5, "c[5].x" = 5 }

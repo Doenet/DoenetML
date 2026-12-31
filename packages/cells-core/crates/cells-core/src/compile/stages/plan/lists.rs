@@ -534,6 +534,15 @@ impl<'a> Planning<'a> {
                 ListPiece::Text(_) | ListPiece::Math(_) => (Some(1), None),
                 ListPiece::Element(q) => match self.splice_within(rt, *q, &mut visiting, false) {
                     Splice::Entries(n) => (Some(n), None),
+                    // A collect whose source says what it gathers: so
+                    // many entries, each a gathered component, hidden
+                    // where the collect is.
+                    _ if let Some((qt, qx)) = self.rd.static_target(&self.ar, rt, *q)
+                        && matches!(self.rd.referent_row(qt, qx).body, Body::Collect { .. })
+                        && let Some(n) = self.rd.gathered_count(&mut self.ar, qt, qx) =>
+                    {
+                        (Some(n), None)
+                    }
                     // One component, unless it lists entries not fixed (a
                     // collect, a repeat).
                     _ => {
@@ -1329,6 +1338,82 @@ impl<'a> Planning<'a> {
         Some(Ok((self.ar.push_ref(plan), counts)))
     }
 
+    /// Whether reference `p`, written bare (`$cc`), names a reactive
+    /// conditional whose cases show different numbers of values, none
+    /// while no case is shown counted too: how many it gives is what the
+    /// document's values decide (#5180). False where a count isn't known.
+    pub(super) fn counts_vary(&mut self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || plan.node == NodeId::NONE
+            || self.rd.dast.macro_path(plan.node).len() != 1
+        {
+            return false;
+        }
+        let cid = match plan.steps.last() {
+            Some(&Step::Iface(cid, _)) => cid,
+            Some(&Step::Elem(_)) => {
+                let Some((rt, x)) = self.choice_named(t, p) else {
+                    return false;
+                };
+                match self.rd.referent_row(rt, x).body {
+                    Body::Choice(cid) => cid,
+                    _ => return false,
+                }
+            }
+            _ => return false,
+        };
+        if !self.rd.choice(cid).reactive {
+            return false;
+        }
+        // Only where a reader decides which case is shown (DIAGNOSTICS-2.9).
+        self.choice_counts(cid, 0)
+            .is_some_and(|(counts, by_reader)| by_reader && counts.windows(2).any(|w| w[0] != w[1]))
+    }
+
+    /// Whether a condition of the choice `cid` reads an input, by any
+    /// chain of references: a reader decides which case is shown.
+    fn conditions_read_an_input(&self, cid: ChoiceId) -> bool {
+        let def = self.rd.choice(cid);
+        let (t, e) = def.at;
+        let scope = self.rd.own_row(t, e).name_scope;
+        def.conditions.iter().flatten().any(|&a| {
+            let nodes = self.rd.dast.attr_children(a).to_vec();
+            self.rd.reads_an_input(t, scope, &nodes)
+        })
+    }
+
+    /// The numbers of values the choice `cid` may show, each case's, a
+    /// conditional alone in a case by its own, and 0 for none shown where
+    /// no `<else>` is; None where one isn't known.
+    fn choice_counts(&self, cid: ChoiceId, depth: usize) -> Option<(Vec<usize>, bool)> {
+        let def = self.rd.choice(cid);
+        if depth > 8 {
+            return None;
+        }
+        let mut by_reader = self.conditions_read_an_input(cid);
+        let mut counts = Vec::new();
+        for &b in &def.branches {
+            match self.count_in_case(b) {
+                Some(n) => counts.push(n),
+                None => {
+                    let x = self.rd.one_elem(b)?;
+                    let Body::Choice(inner) = self.rd.referent_row(b, x).body else {
+                        return None;
+                    };
+                    let (inner, reader) = self.choice_counts(inner, depth + 1)?;
+                    counts.extend(inner);
+                    by_reader |= reader;
+                }
+            }
+        }
+        if !def.conditions.iter().any(Option::is_none) {
+            counts.push(0);
+        }
+        Some((counts, by_reader))
+    }
+
     /// How many case `b` of a conditional shows, whatever the document's
     /// values are ([`Self::count_shown`]): a list its items, another
     /// component or text of one item one. None where that isn't known.
@@ -1488,7 +1573,8 @@ impl<'a> Planning<'a> {
         if let Some(rp) = plan.prop
             && plan.entries.is_empty()
             && is_entries_list(Some(rp))
-            && let Some(n) = self.rd.held_entries(&self.ar, rt, x)
+            && let Some(n) =
+                (self.rd.held_entries(&self.ar, rt, x)).or_else(|| self.rd.kept_entries(rt, x))
         {
             return Splice::Entries(n);
         }
@@ -1722,6 +1808,23 @@ impl<'a> Planning<'a> {
             return Some(1);
         }
         let row = self.rd.own_row(rt, x);
+        // A collect of values whose source alone says what it gathers:
+        // one entry each, as many as it gathers.
+        if let Body::Collect { component_type } = row.body
+            && !row.cloned
+            && row.extend.is_none()
+            && !component_type.lists_entries()
+            && component_type.live_len().is_none()
+            && component_type
+                .typing()
+                .is_some_and(|k| k.kind == crate::components::types::TypeKind::Value)
+        {
+            let mut ar = self.ar.apart();
+            return self
+                .rd
+                .gathered_count(&mut ar, rt, x)
+                .filter(|&n| n < crate::limits::MAX_WIDE_VEC_IN);
+        }
         if row.cloned
             || row.extend.is_some()
             || !matches!(row.body, Body::Repeat { .. })
@@ -1838,6 +1941,10 @@ impl<'a> Planning<'a> {
         let (t, x) = self.rd.linked_member(&self.ar, t, x);
         if visiting.contains(&(t, x)) {
             return None;
+        }
+        // A list of a spreadsheet's places read as points: one each (#5253).
+        if let Some(places) = self.rd.grid_point_list(t, x) {
+            return Some(places.len());
         }
         // A clone in a copied container (a module copy's `$a.binary`) has
         // no record of its own: as many entries as its original.
@@ -4118,7 +4225,13 @@ impl<'a> Planning<'a> {
                 .rd
                 .literal_sequence_count(row)
                 .filter(|n| n.is_finite() && *n >= 0.0 && *n <= cap as f64),
-            _ => None,
+            // One whose iterations DoenetML fixes (`for="1 2"`, #5093).
+            _ => self
+                .rd
+                .static_target(&self.ar, t, p)
+                .and_then(|(st, se)| self.rd.iterations_at_load(st, se))
+                .map(|n| n as f64)
+                .filter(|n| *n >= 0.0 && *n <= cap as f64),
         };
         let Some(n) = n else {
             return Some((ty, None));
@@ -4372,6 +4485,14 @@ impl<'a> Planning<'a> {
             if let Ok(q) = self.rd.plan_entry(&mut self.ar, t, whole, k as i64) {
                 return q;
             }
+            // Of a value it holds in no cells of its own (a `<round>` of a
+            // tuple): that entry inside the value (#4872).
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.entries.push(EntryIndex {
+                index: IndexPlan::constant(k as i64),
+                width: EntryIndex::IN_HANDLE,
+            });
+            return self.ar.push_ref(plan);
         }
         let mut plan = self.ar.refs[p.index()].clone();
         // A `<functionIterates>`' entry `k` is entry `k` inside the list

@@ -95,11 +95,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "match=\"$mi\""'
-    cells:
-        ref: "#5420"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "match=\"$mi\""'
 ```
 
 ### substitute.text: with `type="text"`, every place a text is in a text holds the replacement
@@ -228,8 +223,6 @@ expectedFailures:
         reason: "simplify can't be written with a reference; no info at load where a reader could cause it"
         fails:
             - "after the load: q shows"
-            - 'no info at "match=\"$m\""'
-            - 'no info at "replacement=\"$r\""'
             - 'no info at "simplify=\"$t\""'
             - 'unexpected error doenet-e0090 at "simplify=\"$t\""'
             - "after step 5 (typeText): q shows"
@@ -251,12 +244,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "match=\"$m\""'
-            - 'no info at "replacement=\"$r\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "match=\"$m\""'
@@ -341,12 +328,6 @@ expectedFailures:
         fails:
             - 'no info at "match=\"$m\""'
             - 'no info at "replacement=\"$r\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "match=\"$m\""'
-            - 'no info at "replacement=\"$r\""'
 ```
 
 ```yaml case
@@ -403,8 +384,6 @@ expectedFailures:
         ref: "#5360, #5180"
         reason: "a change to a text substitute isn't made; no info at load where a reader could cause it"
         fails:
-            - 'no info at "match=\"$m\""'
-            - 'no info at "replacement=\"$r\""'
             - "after step 1 (typeText): p shows"
             - "after step 2 (typeText): p shows"
             - "after step 3 (typeText): p shows"
@@ -445,7 +424,6 @@ expectedFailures:
         ref: "#5360, #5180"
         reason: "a change to a text substitute isn't made; no info at load where a reader could cause it"
         fails:
-            - 'no info at "match=\"$m\""'
             - "after step 1 (typeText): p shows"
             - "after step 2 (typeText): p shows"
             - "after step 6 (typeText): p shows"
@@ -491,13 +469,6 @@ expectedFailures:
             - 'no error at "type=\"BANANA\""'
             - 'unexpected warning doenet-i0048 at "<substitute type=\"\" match=\"x\" replacement=\"y\">x+z</substitute>"'
             - 'unexpected warning doenet-i0048 at "<substitute type=\"BANANA\" match=\"x\" replacement=\"y\"><text>x+1</text></substitute>"'
-    cells:
-        ref: "#5376"
-        reason: "an error at the empty type"
-        fails:
-            - "after the load: shows"
-            - 'no warning at "type=\"\""'
-            - 'unexpected error cells-bad-keyword at "type=\"\""'
 ```
 
 ### substitute.missing: with no `match` or no `replacement`, it is an error

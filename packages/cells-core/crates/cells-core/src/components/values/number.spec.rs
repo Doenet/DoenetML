@@ -150,6 +150,9 @@ spec! {
                   <number name="n4">$mi[3]</number>
                   <number name="n5" extend="$n0"/>
                   <mathInput name="w" bindValueTo="$n5"><label>w</label></mathInput>"#;
+        // What a reader types in `mi` may have no entry there: an info at
+        // load (DIAGNOSTICS-2.9, #5180).
+        diagnostics["doenet-i0054", "doenet-i0054"]
         expect { "n1.value" = 2, "n2.value" = 6, "n3.value" = 8, "n4.value" = 3 }
         request { "mi.expr" = "(1, x, 9)" }
         expect { "n1.value" = f64::NAN, "n4.value" = 9 }
@@ -201,6 +204,8 @@ spec! {
     case "display settings are values" {
         doenet r#"<mathInput name="k" prefill="3"><label>k</label></mathInput>
                   <number name="n" displayDecimals="$k" displaySmallAsZero>1.23456</number>"#;
+        // Read from an input: an info at load (#3494).
+        diagnostics["cells-setting-default"]
         expect { "n.displayDecimals" = 3, "n.displaySmallAsZero" = 1e-14 }
         request { "k.expr" = "5" }
         expect { "n.displayDecimals" = 5 }

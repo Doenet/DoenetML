@@ -257,15 +257,6 @@ steps:
     - { do: click, name: del1, expect: { showsOf: [{ name: ps, shows: "(1, 2)" }] } }
     - { do: click, name: addB, expect: { showsOf: [{ name: ps, shows: "(1, 2), (3, 4), (5, 6)" }] } }
     - { do: reload, expect: { showsOf: [{ name: ps, shows: "(1, 2), (3, 4), (5, 6)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5416"
-        reason: "what each callAction adds is kept together, so an earlier time is taken back"
-        fails:
-            - "after step 5 (click): ps shows"
-            - "after step 6 (click): ps shows"
-            - "after step 7 (click): ps shows"
-            - "after step 8 (reload): ps shows"
 ```
 
 ```yaml case
@@ -392,20 +383,6 @@ steps:
     - { do: click, name: take1, expect: { showsOf: [{ name: s1, shows: "(-1,7) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
     - { do: drag, name: "P", to: [2, -9], expect: { showsOf: [{ name: s1, shows: "(2,-9) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
     - { do: drag, name: "Q", to: [1, 8], expect: { showsOf: [{ name: s1, shows: "(2,-9) (1,8)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences), so the copy isn't shown"
-        fails:
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after step 1 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after step 2 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after step 3 (click): t1 shows'
-            - 'after step 3 (click): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after step 4 (drag): t1 shows'
-            - 'after step 4 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after step 5 (drag): t1 shows'
-            - 'after step 5 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
 ```
 
 ```yaml case
@@ -422,14 +399,6 @@ steps:
     - { do: click, name: take1, expect: { showsOf: [{ name: s1, shows: "(-1,7) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
     - { do: drag, name: "gr.P", to: [2, -9], expect: { showsOf: [{ name: s1, shows: "(2,-9) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
     - { do: drag, name: "gr.Q", to: [1, 8], expect: { showsOf: [{ name: s1, shows: "(2,-9) (1,8)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "in a copyWithState of a group, the repeat starts from its source as written, not from what the reader did"
-        fails:
-            - 'after step 3 (click): t1 shows'
-            - 'after step 4 (drag): t1 shows'
-            - 'after step 5 (drag): t1 shows'
 ```
 
 ```yaml case
@@ -649,10 +618,4 @@ steps:
     - do: click
       name: u
       expect: { showsOf: [{ name: g, shows: "a 1, 2" }, { name: h, shows: "a 1, 2" }, { name: l, shows: "3, 4" }] }
-expectedFailures:
-    cells:
-        ref: "#5178"
-        reason: "the core stops at load"
-        fails:
-            - "does not load: RuntimeError: unreachable: The cells core stopped"
 ```

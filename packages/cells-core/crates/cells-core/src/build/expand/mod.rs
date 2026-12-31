@@ -942,6 +942,7 @@ impl<'c> Builder<'c> {
                 operands: Default::default(),
                 operand_around: Default::default(),
                 entry_of: Default::default(),
+                prop_of: Default::default(),
                 row_of_entry: Default::default(),
                 entry_by_cell: Default::default(),
                 settings_by_cell: Default::default(),
@@ -1060,6 +1061,28 @@ impl<'c> Builder<'c> {
     /// when they are not slots (a table list as a whole). A point of the
     /// list past the element's length is the missing value, as an index
     /// past a repeat's count is.
+    /// The plan of point or vector `comp` that counts its coordinates: its
+    /// own, or for a copy of one (a collect's item, #4850) the plan of the
+    /// one it copies. As the template graph finds it
+    /// (`Stamp::coords_plan_props`).
+    pub(in crate::build) fn coords_plan_props(
+        &self,
+        comp: CompIdx,
+    ) -> Option<&[crate::compile::api::Source]> {
+        let ty = self.components.component_type[comp.index()];
+        let mut c = comp;
+        for _ in 0..crate::limits::MAX_POINT_DIMS * 8 {
+            if let Some(props) = crate::aggregate::AggregateTree::plan_props(self, c) {
+                return Some(props);
+            }
+            match self.components.referent[c.index()] {
+                r if r != CompIdx::NONE && self.components.component_type[r.index()] == ty => c = r,
+                _ => return None,
+            }
+        }
+        None
+    }
+
     pub(in crate::build) fn sel_slots(
         &mut self,
         comp: CompIdx,
@@ -1068,10 +1091,7 @@ impl<'c> Builder<'c> {
         let at = match sel {
             PropSel::Parts { .. } => {
                 let ty = self.components.component_type[comp.index()];
-                let used = ty.parts_used(
-                    sel,
-                    crate::aggregate::AggregateTree::plan_props(&*self, comp),
-                );
+                let used = ty.parts_used(sel, self.coords_plan_props(comp));
                 return Some(
                     sel.parts()[..used]
                         .iter()
@@ -1166,19 +1186,22 @@ impl<'c> Builder<'c> {
     /// of type `of` gives, no coordinates while both are missing, so it is
     /// the blank (VALUES-1.3), as a point made of it is
     /// (`Reader::may_have_no_coords`). A shape's point always has two, and
-    /// so has one of a coordinate written.
+    /// so has one of a coordinate written; but not one of a shape an index
+    /// a value decides picks (`$r[$n].l.points[1]`, `chosen`), which names
+    /// nothing while the index names none (LISTS-1.2, #4592).
     fn count_coords(
         &mut self,
         pt: CompIdx,
         [x, y]: [SlotId; 2],
         of: ComponentType,
+        chosen: bool,
         scope: ScopeId,
     ) {
         let written = |s: SlotId| match self.sources[s.index()] {
             BuiltSource::Const(v) | BuiltSource::Given(v) => !crate::program::is_missing(v),
             _ => false,
         };
-        if of.gives_its_own_points() || written(x) || written(y) {
+        if (of.gives_its_own_points() && !chosen) || written(x) || written(y) {
             return;
         }
         let Some(n) = Role::ListPoint.ty().prop_index("numDimensions") else {
@@ -1825,9 +1848,80 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
+        self.number_list_copies()?;
         self.take_targets(&without);
         self.aggregate_sources()?;
         self.hold_all()
+    }
+
+    /// A copy of a numbered equation of a type with a list (an
+    /// `<odeSystem>`), which `place_list_copy` made whole, numbered where
+    /// it is shown (me.number): its flag and tag are its plan's, and what
+    /// its referent computes from the referent's number (the LaTeX it tags)
+    /// is computed again from its own.
+    fn number_list_copies(&mut self) -> Result<()> {
+        for i in 0..self.instances.len() {
+            let inst = self.instances[i];
+            let c = self.compiled.plans;
+            let plan = c.templates[inst.template.index()].plan(inst.elem);
+            let comp = inst.comp;
+            let ty = self.components.component_type[comp.index()];
+            let referent = self.components.referent[comp.index()];
+            if plan.list != ListLen::AsReferent
+                || plan.extend.is_none()
+                || referent == CompIdx::NONE
+                || ty
+                    .aggregate_prop(
+                        crate::components::AggOp::Count,
+                        crate::components::Collection::Equations,
+                    )
+                    .is_none()
+                || self.components.component_type[referent.index()] != ty
+            {
+                continue;
+            }
+            let n = self
+                .slots()
+                .n_public(comp)
+                .min(self.slots().n_public(referent));
+            let (Some(number), Some(tag)) = (
+                ty.prop_index("equationNumber").filter(|&pi| pi < n),
+                ty.prop_index("equationTag").filter(|&pi| pi < n),
+            ) else {
+                continue;
+            };
+            for pi in [ty.prop_index("numbered"), Some(tag)].into_iter().flatten() {
+                if pi < n
+                    && !matches!(
+                        plan.props.get(pi),
+                        None | Some(Source::Flow(Flow::Alias(_)))
+                    )
+                {
+                    let source = self.plan_source(&plan.props[pi], inst, pi)?;
+                    let s = self.slot(comp, pi);
+                    self.set_source(s, source);
+                }
+            }
+            let (theirs, ours) = (self.slot(referent, number), self.slot(comp, number));
+            for pi in (0..n).filter(|&pi| pi != number && pi != tag) {
+                let from = self.slot(referent, pi);
+                let BuiltSource::Op(op, start, len) = &self.sources[from.index()] else {
+                    continue;
+                };
+                let inputs = &self.op_inputs[start.index()..start.index() + usize::from(*len)];
+                if !inputs.contains(&theirs) {
+                    continue;
+                }
+                let inputs: Vec<SlotId> = inputs
+                    .iter()
+                    .map(|&x| if x == theirs { ours } else { x })
+                    .collect();
+                let source = self.planned_source(**op, &inputs);
+                let s = self.slot(comp, pi);
+                self.set_source(s, source);
+            }
+        }
+        Ok(())
     }
 
     /// What each element's `Component` and `After` attributes name
@@ -2254,6 +2348,11 @@ impl<'c> Builder<'c> {
             if !rp.of.prop_is_integer(&rp.name()) {
                 self.components.settings_from.insert(idx, *owner);
             }
+            // One of the owner's own props, not one of a part of it
+            // (`$g.vertices[1].x`).
+            if rp.of == self.components.component_type[owner.index()] {
+                self.components.prop_of.insert(idx, rp.name());
+            }
             self.note_response_copy(idx, *owner, rp.sel);
             self.note_entry(idx, *owner, rp.sel, plan);
             if entries {
@@ -2304,24 +2403,26 @@ impl<'c> Builder<'c> {
                     && matches!(prop.sel, PropSel::At(PropAt::Item(_)))
                     && self.lists_points(&target, prop) =>
             {
+                let chosen = matches!(target, Resolved::Chosen { .. });
                 let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
                 let ty = Role::ListPoint.ty();
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
                 if let &[x, y] = &targets[..] {
-                    self.count_coords(idx, [x, y], prop.of, scope);
+                    self.count_coords(idx, [x, y], prop.of, chosen, scope);
                 }
             }
             // An entry of a sort of points shows as that point (#4313).
             (target, Some(prop)) if point_entry => {
+                let chosen = matches!(target, Resolved::Chosen { .. });
                 let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
                 let ty = Role::ListPoint.ty();
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
                 if let &[x, y] = &targets[..] {
-                    self.count_coords(idx, [x, y], prop.of, scope);
+                    self.count_coords(idx, [x, y], prop.of, chosen, scope);
                 }
             }
             // Two cells that are a point (a circle's `center`) show as one.
@@ -2330,6 +2431,7 @@ impl<'c> Builder<'c> {
                 // (#2989); shown as a point of their first two.
                 let expected = (!prop.is_coords()).then_some(2);
                 // Or as many as a value gives: every one, and that count.
+                let chosen = matches!(target, Resolved::Chosen { .. });
                 let (targets, live) = match self.live_coords(&target, prop, plan, scope)? {
                     Some((parts, live)) => (parts, Some(live)),
                     None => (
@@ -2344,7 +2446,7 @@ impl<'c> Builder<'c> {
                 if live.is_none()
                     && let &[x, y] = &targets[..]
                 {
-                    self.count_coords(idx, [x, y], prop.of, scope);
+                    self.count_coords(idx, [x, y], prop.of, chosen, scope);
                 }
                 if let (Some(live), Some(n)) = (live, ty.prop_index("numDimensions")) {
                     let s = self.slot(idx, n);
@@ -2490,7 +2592,22 @@ impl<'c> Builder<'c> {
                         1 => ValueType::Math,
                         _ => ValueType::Number,
                     },
-                    None => self.value_type(targets[0]),
+                    None => match self.value_type(targets[0]) {
+                        // A text its type declares, held as a constant
+                        // (the label of a point a list makes, which has
+                        // none: LISTS-1.4, #2984), is a text.
+                        ValueType::Number
+                            if prop.sel.parts().is_empty()
+                                && prop
+                                    .of
+                                    .prop_type(&prop.name())
+                                    .and_then(|t| t.held_as_text())
+                                    == Some(true) =>
+                        {
+                            ValueType::Text
+                        }
+                        held => held,
+                    },
                 };
                 // A number its type declares a math (a circle's radius, a
                 // list operator's entry) shows as a math of it, as the
@@ -2924,6 +3041,19 @@ impl<'c> Builder<'c> {
                 .collect();
             return Ok(items);
         }
+        // A sequence of points (a curve's control vectors): each entry's
+        // two cells in turn.
+        if let Some(PropSel::At(PropAt::Sequence(i))) = sel {
+            let shape = self.components.shape(comp);
+            if shape.sequence_width(i) == 2 {
+                let n = self.slots().n_public(comp);
+                let slots: Vec<usize> = shape.sequence_slots(n, i).collect();
+                return Ok(slots
+                    .chunks_exact(2)
+                    .map(|xy| [self.slot(comp, xy[0]), self.slot(comp, xy[1])])
+                    .collect());
+            }
+        }
         if sel != Some(PropSel::TableList) {
             return Err(Error::UnknownProp {
                 name: self.slots().comp_label(comp),
@@ -2954,7 +3084,7 @@ impl<'c> Builder<'c> {
                 for [x, y] in items {
                     let pt = self.listed_point(comp, [x, y], inst.scope);
                     if let Some(of) = of {
-                        self.count_coords(pt, [x, y], of, inst.scope);
+                        self.count_coords(pt, [x, y], of, false, inst.scope);
                     }
                     kids.push(ChildEntry::comp(pt));
                 }
@@ -3198,6 +3328,20 @@ impl<'c> Builder<'c> {
         }
         self.copy_into(inst.comp, referent);
         self.n_public[inst.comp.index()] = self.slots().n_public(referent) as u32;
+        // An aggregate its plan keeps is left to the tree to wire
+        // (`fill_aggregate`), never the referent's alias: a copy of a
+        // numbered `<odeSystem>` takes its own number
+        // (`number_list_copies`).
+        let n = self.slots().n_public(referent).min(n_props);
+        for pi in 0..n {
+            let plan = &self.compiled.plans.templates[inst.template.index()]
+                .plan(inst.elem)
+                .props[pi];
+            if matches!(plan, Source::Flow(Flow::Aggregate(_))) {
+                let s = self.slot(inst.comp, pi);
+                self.set_source(s, BuiltSource::Unset);
+            }
+        }
         if let Some(pi) = component_type.prop_index("expr")
             && pi < self.slots().n_public(referent)
         {
@@ -3338,7 +3482,9 @@ impl<'c> Builder<'c> {
         // the type it names, not the root's that stands in (#3811).
         self.place_early(referent)?;
         let rk = self.components.component_type[referent.index()];
-        if !rk.same_tag_as(component_type) {
+        // A list over a value made from its tag's list holds its entries
+        // (a copy of a list of points with pieces of its own, #4971).
+        if !rk.same_tag_as(component_type) && rk.over_value() != Some(component_type) {
             // What a pick shows, a number where another option holds a math:
             // of the type they join at (CHOICES-1.5).
             if matches!(

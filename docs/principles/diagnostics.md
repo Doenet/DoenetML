@@ -201,11 +201,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -237,11 +232,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -265,11 +255,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -327,11 +312,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -402,11 +382,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -432,11 +407,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -508,11 +478,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -561,11 +526,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -588,11 +548,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1417,12 +1372,6 @@ name: a Parsons problem with no label and no short description is reported
 doenetML: |
     <parsons><block>o</block><block>q</block></parsons><parsons><label>a</label><block>o</block><block>q</block></parsons>
 expect: { accessibility: [{ level: 1, marks: "<parsons" }] }
-expectedFailures:
-    cells:
-        ref: "#5244"
-        reason: "no accessibility diagnostic"
-        fails:
-            - 'after the load: no accessibility level 1 at "<parsons"'
 ```
 
 ---
@@ -1677,12 +1626,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<constrainToGrid/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<section><constrainToGrid/></section>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<constrainToGrid/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<section><constrainToGrid/></section>"'
 ```
 
 ```yaml case
@@ -1694,12 +1637,6 @@ expect:
         - { level: warning, marks: <constrainToGrid/> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<constrainToGrid/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<section><group><constrainToGrid/></group></section>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -1720,12 +1657,6 @@ expect:
         - { level: warning, marks: <math>x</math> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<p>no</p>"'
-            - 'after the load: no warning at "<math>x</math>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -1759,7 +1690,6 @@ expectedFailures:
             - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: no warning at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>"'
-    cells: *pgFails
 ```
 
 ```yaml case
@@ -1778,16 +1708,6 @@ expect:
         - { level: warning, marks: <rectangle/> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<polygon vertices=\"(1,2) (3,4) (5,0)\"/>"'
-            - 'after the load: no warning at "<polyline vertices=\"(1,2) (3,4)\"/>"'
-            - 'after the load: no warning at "<rectangle/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>x <polygon vertices=\"(1,2) (3,4) (5,0)\"/> y</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>u <polyline vertices=\"(1,2) (3,4)\"/> v</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>w <rectangle/> z</p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -1831,14 +1751,6 @@ expectedFailures:
             - 'after the load: no warning at "<cell>C</cell>"'
             - 'after the load: unexpected warning doenet-w0107 at "<row><sequence from=\"1\" to=\"2\"/></row>"'
             - 'after the load: unexpected warning doenet-w0107 at "<tabular><row><cell>B</cell></row><cell>C</cell></tabular>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<sequence from=\"1\" to=\"2\"/>"'
-            - 'after the load: no warning at "<cell>C</cell>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<row><sequence from=\"1\" to=\"2\"/></row>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<tabular><row><cell>B</cell></row><cell>C</cell></tabular>"'
 ```
 
 ```yaml case
@@ -1860,14 +1772,6 @@ expectedFailures:
             - 'after the load: no warning at "<row><cell>C</cell></row>"'
             - 'after the load: no warning at "<row><cell>D</cell></row>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>u <row><cell>C</cell></row> v</p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<cell>A</cell>"'
-            - 'after the load: no warning at "<row><cell>C</cell></row>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>x <cell>A</cell> y</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>u <row><cell>C</cell></row> v</p>"'
 ```
 
 ```yaml case
@@ -1879,14 +1783,6 @@ expect:
         - { level: warning, marks: <tabular><row><cell>2</cell></row></tabular> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<table><tabular><row><cell>1</cell></row></tabular></table>"'
-            - 'after the load: no warning at "<tabular><row><cell>2</cell></row></tabular>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>a <table><tabular><row><cell>1</cell></row></tabular></table> b</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>c <tabular><row><cell>2</cell></row></tabular> d</p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -1921,16 +1817,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<p>x <circle radius=\"1\"/> y</p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>u <triangle/> v</p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>w <regionHalfPlane/> z</p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<circle radius=\"1\"/>"'
-            - 'after the load: no warning at "<triangle/>"'
-            - 'after the load: no warning at "<regionHalfPlane/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>x <circle radius=\"1\"/> y</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>u <triangle/> v</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>w <regionHalfPlane/> z</p>"'
 ```
 
 ```yaml case
@@ -1943,12 +1829,6 @@ expect:
         s: { kind: spreadsheet, numRows: 1, numColumns: 1, rows: [[x]] }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<spreadsheet name=\"s\" minNumRows=\"1\" minNumColumns=\"1\"><cell>x</cell></spreadsheet>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>a <spreadsheet name=\"s\" minNumRows=\"1\" minNumColumns=\"1\"><cell>x</cell></spreadsheet> b</p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -2026,16 +1906,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p1\">a<graph name=\"g\"/></p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p3\" extend=\"$p2\"><graph name=\"h\"/><p>c</p></p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p4\" extend=\"$p1\"><figure name=\"f\"/></p>"'
-    cells:
-        ref: "#5232, #5290"
-        reason: "the warning for a graph is at the tag that holds it, and there is none for a paragraph or a figure"
-        fails:
-            - 'after the load: no warning at "<graph name=\"g\"/>"'
-            - 'after the load: no warning at "<graph name=\"h\"/>"'
-            - 'after the load: no warning at "<p>c</p>"'
-            - 'after the load: no warning at "<figure name=\"f\"/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p1\">a<graph name=\"g\"/></p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p3\" extend=\"$p2\"><graph name=\"h\"/><p>c</p></p>"'
 ```
 
 ```yaml case
@@ -2046,12 +1916,6 @@ expect:
     shows: "2"
     diagnostics:
         - { level: warning, marks: '<selectFromSequence from="2" to="2">string!</selectFromSequence>' }
-expectedFailures:
-    cells:
-        ref: "#5290"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<selectFromSequence from=\"2\" to=\"2\">string!</selectFromSequence>"'
 ```
 
 ```yaml case
@@ -2082,12 +1946,6 @@ doenetML: |
     <p name="p"><repeat for="$t" valueName="c" indexName="i">$t.categories[$i]:$c </repeat></p>
 expect:
     showsOf: [{ name: p, shows: "1:1, 2:1, 3:1" }]
-expectedFailures:
-    cells:
-        ref: "#4875"
-        reason: "a false warning at the repeat"
-        fails:
-            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<repeat for=\"$t\" valueName=\"c\" indexName=\"i\">'
 ```
 
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
@@ -2167,12 +2025,6 @@ expect:
     shows: 1, 2, 3 0 ＿
     diagnostics:
         - { level: warning, marks: "$l[$i]", code: doenet-w0104 }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index the DoenetML fixes out of range reports nothing"
-        fails:
-            - 'after the load: no warning at "$l[$i]"'
 ```
 
 ```yaml case
@@ -2259,11 +2111,6 @@ expectedFailures:
         reason: "shows `NaN`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "ADR 0037"
-        reason: "no info for parameters an input makes invalid"
-        fails:
-            - 'after the load: no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -2327,12 +2174,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"first\" target=\"$scores[1]\" newValue=\"$scores[1] + 1\"/>"'
-            - 'no info at "<updateValue name=\"third\" target=\"$two[3]\" newValue=\"7\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"first\" target=\"$scores[1]\" newValue=\"$scores[1] + 1\"/>"'
             - 'no info at "<updateValue name=\"third\" target=\"$two[3]\" newValue=\"7\"/>"'
@@ -2454,15 +2295,6 @@ expectedFailures:
             - 'no info at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"5 6\"/>"'
             - 'no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"5 6\"/>"'
             - 'no info at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"(5, 6) (7, 8)\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
-            - 'no info at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"5 6\"/>"'
-            - 'no info at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"5 6\"/>"'
-            - 'no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"5 6\"/>"'
-            - 'no info at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"(5, 6) (7, 8)\"/>"'
 ```
 
 ```yaml case
@@ -2556,8 +2388,6 @@ expectedFailures:
         ref: "principles-alignment.md §4.3"
         reason: "no value-driven diagnostic: an index the DoenetML fixes out of range reports nothing"
         fails:
-            - 'after the load: no warning at "$l[$z]" quoting ["$l[$z]"]'
-            - 'after the load: no warning at "$l[$n]" quoting ["$l[$n]"]'
             - 'after the load: no warning at "$P.xs[$z]" quoting ["$P.xs[$z]"]'
 ```
 
@@ -2593,11 +2423,7 @@ expectedFailures:
         ref: "#5250, #5180"
         reason: "no warning, and no info at load where a reader could cause it"
         fails:
-            - 'after the load: no warning at "<math>x</math>"'
-            - 'after the load: no warning at "<math displayDigits=\"$n\">y</math>"'
-            - 'after the load: no info at "displayDigits=\"$n\""'
             - 'after the load: no warning at "<math>z</math>"'
-            - 'after the load: no info at "styleNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -2941,11 +2767,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$m[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$m[2]"'
-    cells:
-        ref: "#5378"
-        reason: "no info at an index into a math made from an input"
-        fails:
-            - 'after the load: no info at "$i[2]"'
 ```
 
 ```yaml case
@@ -3302,13 +3123,14 @@ expectedFailures:
         fails:
             - 'no info at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>" quoting ["$f","fixed"]'
             - 'no info at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>" quoting ["$P"]'
-            - 'no info at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>" quoting ["$l","maxNumber"]'
             - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>"'
+            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
+            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -3384,19 +3206,6 @@ expectedFailures:
             - 'unexpected warning doenet-i0053 at "vertices=\"(1,2) [5, 6] (7,8)\""'
             - 'unexpected warning doenet-i0053 at "center=\"[3, 4]\""'
             - 'unexpected warning doenet-i0053 at "endpoint=\"[3, 4]\""'
-    cells:
-        ref: "#3327, #4868, #5234"
-        reason: "in an attribute and in a list of points, an array is read as a point, with no diagnostic; in a list of vectors it is an info"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (reload): p shows"
-            - 'no error at "endpoints=\"[3, 4] (1,2)\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'no error at "vertices=\"(1,2) [5, 6] (7,8)\"" quoting ["[5, 6]","(5, 6)"]'
-            - 'no warning at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
-            - 'no warning at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
-            - 'no error at "center=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'no error at "endpoint=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'unexpected info doenet-i0053 at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>"'
 ```
 
 ### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote its cause, once
@@ -3844,6 +3653,7 @@ expectedFailures:
         reason: "the reference in error boxes the graph (CHOICES-1.5) before its settings are read, so the grid isn't reported"
         fails:
             - 'after the load: no error at "$P"'
+            - 'after the load: unexpected error doenet-w0106 at "grid=\"$P\""'
 ```
 
 ```yaml case
@@ -4044,15 +3854,6 @@ expect:
     showsOf: [{ name: p1, shows: "[＿]" }, { name: p2, shows: "[＿]" }]
     diagnostics:
         - { level: error, marks: '<repeat name="r2" extend="$r" for="3 4"/>', code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#5079"
-        reason: "the reference and the extend are each an error of their own, with a box"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: unexpected error cells-banned at "$r2"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r2\"/>"'
 ```
 
 ```yaml case
@@ -4184,11 +3985,11 @@ expectedFailures:
             - 'no error at "for=\"\""'
             - 'unexpected error doenet-e0072 at "<repeat name=\"r\" for=\"\" valueName=\"v\">$v</repeat>"'
     cells:
-        ref: "#3840"
-        reason: "a repeat named in a case is refused"
+        ref: "#5079"
+        reason: "a reference to a repeat in error is an error of its own, at what holds the reference"
         fails:
             - "after the load: p shows"
-            - 'unexpected error cells-unsupported at "$cc.r"'
+            - 'after the load: unexpected error doenet-e0072 at "<p name=\"p\">$cc.r</p>"'
 ```
 
 ```yaml case
@@ -4312,13 +4113,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#5398"
-        reason: "the error is at the parameter, and doesn't say that the name is wrong"
+        reason: "a name inside a repeat, which names nothing from outside it, is an error at the parameter"
         fails:
-            - 'no error at "$nothing"'
-            - 'no error at "$nothing.x"'
             - 'no error at "$q"'
-            - 'unexpected error doenet-e0074 at "exclude=\"$nothing\""'
-            - 'unexpected error doenet-e0074 at "exclude=\"$a $nothing.x\""'
             - 'unexpected error doenet-e0074 at "exclude=\"$q\""'
 ```
 
@@ -4707,15 +4504,6 @@ expect:
 steps:
     - { do: drag, name: Q, to: [3.3, 4.4], expect: { renders: { Q: { coords: [3.3, 4.4] } }, diagnostics: *e } }
     - { do: drag, name: R, to: [3.3, 4.4], expect: { renders: { R: { coords: [3, 4] } }, diagnostics: *e } }
-expectedFailures:
-    cells:
-        ref: "#5077"
-        reason: "an attractTo holding an unknown tag makes the whole point the error"
-        fails:
-            - 'after the load: renders R: it'
-            - 'after the load: unexpected error cells-boxed-referent at "<attractTo><foo/></attractTo>"'
-            - 'after step 1 (drag): unexpected error cells-boxed-referent at "<attractTo><foo/></attractTo>"'
-            - 'after step 2 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -5077,12 +4865,6 @@ expectedFailures:
             - 'after the load: p4 shows'
             - 'after the load: p5 shows'
             - 'after the load: unexpected warning doenet-w0203 at "$i"'
-    cells:
-        ref: "#5380"
-        reason: "no error box after the index and the matrix"
-        fails:
-            - 'after the load: p2 shows'
-            - 'after the load: p3 shows'
 ```
 
 ```yaml case
@@ -5194,11 +4976,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -5429,11 +5206,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$r[3]"'
             - 'after the load: no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -5554,11 +5326,6 @@ expectedFailures:
         reason: "no info: an address past an edge that can change is silent; no info at load where a reader could cause it"
         fails:
             - 'no info at "$s.cellC1"'
-            - 'no info at "minNumColumns=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "minNumColumns=\"$n\""'
 ```
 
@@ -6610,6 +6377,10 @@ expectedFailures:
         reason: "no error at the property"
         fails:
             - 'after the load: no error at "$a.bogus"'
+            - 'after the load: no error at "<math name=\"c\" extend=\"$d\"/>"'
+            - 'after the load: no error at "<math name=\"d\" extend=\"$c\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "$d"'
+            - 'after the load: unexpected error doenet-e0005 at "$c"'
 ```
 
 ```yaml case
@@ -7605,12 +7376,6 @@ name: an attribute written twice on an unknown tag gives only the unknown tag's 
 doenetML: |
     <bogus a="1" a="2"/><p>b</p>
 expect: { shows: "⟦⟧ b", diagnostics: [{ level: error, marks: '<bogus a="1" a="2"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5253"
-        reason: "a warning at the second attribute too"
-        fails:
-            - 'after the load: unexpected warning doenet-w0201 at "a=\"2\""'
 ```
 
 ```yaml case
@@ -7710,11 +7475,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($mi, 2)</point>"'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($mi, 2)</point>"'
@@ -8125,7 +7885,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "$cc[1]"'
-            - 'no info at "$e[1]"'
 ```
 
 ---

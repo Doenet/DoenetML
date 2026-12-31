@@ -11,7 +11,7 @@ use super::kinds::{
     BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, UNLISTED, WRAPPED, is,
     shows_items,
 };
-use super::read::{Reader, hidden_by_hide, is_tag, list_cells, prop_cell};
+use super::read::{Reader, hidden_by_hide, is_tag, prop_cell};
 use super::values::stands_as_shown;
 use super::{View, element_ref};
 
@@ -340,10 +340,6 @@ impl View {
         {
             return;
         }
-        if let Some(slot) = self.shown_in.get_mut(k.index()) {
-            *slot = Some(owner);
-        }
-        self.push_rebuild_failure(k, BoxPlace::Before, out);
         match self.boxes.get(&k).cloned() {
             None => {
                 self.child_body(r, k, out, owner);
@@ -360,7 +356,6 @@ impl View {
                 self.push_boxes(r.doc, k, BoxPlace::After, &boxes.after, out);
             }
         }
-        self.push_rebuild_failure(k, BoxPlace::After, out);
     }
 
     /// The error boxes of the components refused inside `k`, an element
@@ -390,43 +385,6 @@ impl View {
         for x in found {
             self.child(r, Child::Component(x), out, k);
         }
-    }
-
-    /// The error box of the last tick's failed rebuild, where the core
-    /// placed it: a warning when the change asked for more than the core
-    /// builds, an error otherwise (#3042).
-    fn push_rebuild_failure(&mut self, at: CompIdx, place: BoxPlace, out: &mut Vec<ApiChild>) {
-        let Some((d, b)) = &self.rebuild_failure else {
-            return;
-        };
-        if b.at != at || b.place != place {
-            return;
-        }
-        let key = format!("rebuild:{}:{}:{}", d.code, node_text(d.node), d.message);
-        let message = d.message.clone();
-        let severity = if d.kind == DiagnosticKind::Warning {
-            Severity::Warning
-        } else {
-            Severity::Error
-        };
-        let node = d.node.map(|n| n.index() as u32);
-        let id = self.id_for_key(key);
-        self.note_before(id);
-        self.sent.insert(
-            id,
-            // A failed rebuild's is no diagnostic of the source.
-            Element::Error {
-                id,
-                message,
-                severity,
-                position: None,
-                node,
-                html_id: None,
-                children: Vec::new(),
-            },
-        );
-        self.set_error_diagnostic(id, None);
-        out.push(element_ref(id));
     }
 
     /// An error box per diagnostic into `out`, by a key that keeps its id
@@ -1166,14 +1124,11 @@ pub(super) fn ordered_items<'d>(
     }
     let mut items = Vec::new();
     flat(doc, children, &mut items);
-    let cells = list_cells(doc, k);
-    // A capped list's hide sequence comes after its named sequences
-    // (ADR 0086), and its own-hide sequence after that (#2982): the
-    // order is before them.
-    let shape = crate::components::ListShape::new(doc.component_type(k), None);
-    let n_cells = doc.comp_cells(k).len();
-    let hides = shape.hide_slots(n_cells).len() + shape.own_hide_slots(n_cells).len();
-    let cells = &cells[..cells.len().saturating_sub(hides)];
+    // Its order, `componentOrder`, after its entries, which are its order
+    // too: the two, by name, since a sort's order a drag holds comes after
+    // them (ADR 0120 A20).
+    let order_cells = doc.prop_cells(k, "componentOrder").unwrap_or_default();
+    let cells: Vec<crate::CellIdx> = order_cells.iter().chain(&order_cells).copied().collect();
     let n = items.len();
     // As JavaScript's `slice(cells.length - n)`.
     let len = cells.len();

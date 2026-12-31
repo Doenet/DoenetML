@@ -85,3 +85,35 @@ fn a_copy_of_a_button_acts_as_it_does() {
         assert_eq!(counts(&doc), shows, "{name}");
     }
 }
+
+/// Two adders of one target: their children keep the order of the presses,
+/// a delete takes the last added whichever added it, and a reload and a
+/// copy of the container keep the order (#5416, ADR 0138).
+#[test]
+fn two_adders_children_keep_the_order_of_the_presses() {
+    let src = r#"<group name="g"><section name="s"><p>a</p></section>
+        <callAction name="add" target="$s" actionName="addChildren"><label>add</label><p>b</p></callAction>
+        <callAction name="add2" target="$s" actionName="addChildren"><label>add2</label><p>c</p></callAction>
+        <callAction name="del" target="$s" actionName="deleteChildren"><label>del</label></callAction></group>
+        <group name="e" extend="$g"/>
+        <p name="n"><collect componentType="p" from="$g.s"/>|<collect componentType="p" from="$e.s"/></p>"#;
+    let mut doc = load(src).unwrap();
+    press(&mut doc, "add");
+    press(&mut doc, "add2");
+    press(&mut doc, "add");
+    assert_eq!(counts(&doc), "abcb|abcb");
+    press(&mut doc, "del");
+    assert_eq!(counts(&doc), "abc|abc");
+    press(&mut doc, "add2");
+    press(&mut doc, "e.add2");
+    assert_eq!(counts(&doc), "abccc|abccc");
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(counts(&fresh), "abccc|abccc");
+    press(&mut fresh, "del");
+    press(&mut fresh, "del");
+    press(&mut fresh, "del");
+    assert_eq!(counts(&fresh), "ab|ab");
+    press(&mut fresh, "add2");
+    assert_eq!(counts(&fresh), "abc|abc");
+}

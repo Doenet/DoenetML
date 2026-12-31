@@ -235,7 +235,8 @@ fn structural_depth_counts_cross_iteration_count_dependencies() {
     assert!(doc.warnings().is_empty());
 
     // A count that reads a cell inside another repeat's iterations is one
-    // link deeper, costs one more pass, and is reported.
+    // link deeper and costs one more pass, which is the core's own work,
+    // nothing an author can change: no warning (#4875).
     let (doc, t) = Document::load(cells_core::testing::test_utils::dast_json(
         r#"<numberInput name="n" value="3"/>
            <repeatForSequence name="a" length="$n" indexName="i"><number name="k">$i</number></repeatForSequence>
@@ -247,9 +248,8 @@ fn structural_depth_counts_cross_iteration_count_dependencies() {
     assert_eq!(doc.loaded.structural_depth, 3);
     assert_eq!(t.passes, 4);
     let w = doc.warnings();
-    assert_eq!(w.len(), 2, "{w:?}");
-    assert!(w[0].contains("'b'") && w[1].contains("'c'"), "{w:?}");
-    // The depth and the warnings are the abstract build's, so a load at a
+    assert!(w.is_empty(), "{w:?}");
+    // The depth is the abstract build's, so a load at a
     // count that stamps nothing reports the same (ADR 0014).
     let empty = load(
         r#"<numberInput name="n" value="0"/>
@@ -452,7 +452,7 @@ fn a_path_names_a_collected_copy_by_its_originals_name() {
 fn a_path_into_a_repeat_built_as_an_error_names_nothing() {
     let doc = load(
         r#"<sequence name="s" length="2"/><point name="P"/>
-        <repeat valueName="v" for="$P" name="r"><p name="p">hi $v</p></repeat>
+        <repeat valueName="v" for="$P 3" name="r"><p name="p">hi $v</p></repeat>
         <repeat valueName="v" for="$s" name="r2"><p name="p">hi $v</p></repeat>"#,
     )
     .unwrap();
@@ -1408,5 +1408,25 @@ fn a_copy_of_a_repeat_names_its_value_and_index_anew() {
             r#"<text name="v">o</text>;<text name="u">p</text>;<repeat for="5 6" valueName="v" name="r"><text>$v$u</text></repeat>;<repeat copy="$r" valueName="u"><text>:$u$v</text></repeat>"#
         ),
         "o;p;5p, 6p;5p:5o, 6p:6o"
+    );
+}
+
+/// One reference to one object in `for` (an input, a point) is one item,
+/// as among several references (REPEATS-2.1, #3825).
+#[test]
+fn a_repeat_over_one_object_has_it_as_its_one_item() {
+    let doc = load(
+        r#"<textInput name="ti" prefill="hello"/><point name="A">(1,2)</point>
+        <p name="p"><repeat for="$ti" valueName="x">[<text extend="$x"/>]</repeat></p>
+        <p name="q"><repeat for="$A" valueName="x">[$x.x]</repeat></p>"#,
+    )
+    .unwrap();
+    let shown = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shown("p"), "[hello]");
+    assert_eq!(shown("q"), "[1]");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a"))
     );
 }

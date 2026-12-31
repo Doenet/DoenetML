@@ -147,11 +147,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -173,11 +168,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -280,11 +270,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<sampleRandomNumbers name=\"a\" type=\"normalMixture\" means=\"0 $ni\" standardDeviations=\"0\" numSamples=\"3\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<sampleRandomNumbers name=\"a\" type=\"normalMixture\" means=\"0 $ni\" standardDeviations=\"0\" numSamples=\"3\"/>"'
 ```
 
 ```yaml case
@@ -327,12 +312,6 @@ expectedFailures:
         fails:
             - 'no info at "<sampleRandomNumbers name=\"a\" type=\"logNormal\" logMean=\"$m\" logStandardDeviation=\"0\" numSamples=\"2\"/>"'
             - 'no info at "<sampleRandomNumbers name=\"b\" type=\"binomial\" numTrials=\"$n\" probability=\"0.5\" numSamples=\"2\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<sampleRandomNumbers name=\"a\" type=\"logNormal\" logMean=\"$m\" logStandardDeviation=\"0\" numSamples=\"2\"/>"'
-            - 'no info at "<sampleRandomNumbers name=\"b\" type=\"binomial\" numTrials=\"$n\" probability=\"0.5\" numSamples=\"2\"/>"'
 ```
 
 ```yaml case
@@ -357,13 +336,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "numSamples=\"$n\""'
-            - 'no info at "<min>$s</min>"'
-            - 'no info at "<max>$s</max>"'
-    cells:
-        ref: "#5180, #4235"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numSamples=\"$n\""'
             - 'no info at "<min>$s</min>"'
@@ -705,7 +677,6 @@ expectedFailures:
         fails:
             - 'no error at "to=\"$l[$n]\""'
             - 'no error at "selectWeight=\"$n\""'
-            - 'no info at "from=\"$n\""'
             - 'unexpected error doenet-e0070 at "to=\"$l[$n]\""'
             - 'unexpected error cells-banned at "<select><option selectWeight=\"$n\">u</option><option>v</option></select>"'
 ```
@@ -762,6 +733,7 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "mean=\"$h.xMax\""'
+            - 'after the load: unexpected info cells-graph-bounds-may-cross at "<graph name=\"f\" fixAxes xMax=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -787,7 +759,6 @@ expectedFailures:
         ref: "#3798, #5348"
         reason: "no info at load where a reader could cause it, and `includeParentNumber` from a value is refused"
         fails:
-            - 'after the load: no info at "length=\"$n\""'
             - 'after the load: unexpected error cells-unsupported at "<subsection name=\"s2\" includeParentNumber=\"$b\"/>"'
 ```
 
@@ -929,7 +900,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
-            - 'after the load: no info at "to=\"$n\""'
             - 'after the load: unexpected error doenet-e0074 at "from=\"$v\""'
 ```
 
@@ -1070,11 +1040,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1092,11 +1057,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
@@ -1153,10 +1113,10 @@ expectedFailures:
         fails:
             - 'no info at "to=\"$n\""'
     cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
+        ref: "#5637"
+        reason: "the document a load step loads reads an input in `to`, which has an info at load, and the step lists none (spec question)"
         fails:
-            - 'no info at "to=\"$n\""'
+            - 'after step 5 (load): unexpected info cells-parameter-may-empty at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1181,11 +1141,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1208,11 +1163,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
 ```
@@ -1240,11 +1190,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1264,11 +1209,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1301,11 +1241,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1325,11 +1260,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
@@ -1356,11 +1286,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1393,11 +1318,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1419,11 +1339,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$mi\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$mi\""'
 ```
@@ -1761,7 +1676,7 @@ expectedFailures:
             - 'after the load: no error at "$f[9995]"'
     cells:
         ref: "#4348"
-        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is, and an index past its end is a silent blank"
+        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is, so $f holds one entry fewer and $f[9995] is a blank with no error"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$f[9995]"'
@@ -1811,13 +1726,6 @@ expectedFailures:
             - 'after step 2 (reload): p shows'
             - 'no error at "standardDeviation=\"$sd\""'
             - 'unexpected error doenet-w0126 at "<selectRandomNumbers type=\"gaussian\" standardDeviation=\"$sd\"/>"'
-    cells:
-        ref: "#5296"
-        reason: "no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 2 (reload): p shows'
-            - 'no error at "standardDeviation=\"$sd\""'
 ```
 
 ```yaml case
@@ -2331,7 +2239,6 @@ expectedFailures:
         ref: "#3798, #5395, #5396"
         reason: "no info at load where a reader could cause it, and errors on selections that can always be made"
         fails:
-            - 'after the load: no info at "to=\"$n\""'
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i3\" to=\"$i3+5\" numToSelect=\"3\"/>"'
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"$i4\" numToSelect=\"$i4\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$i9\" to=\"$i9+3\" numToSelect=\"4\"/>"'
@@ -2493,12 +2400,6 @@ expectedFailures:
             - 'after the load: no error at "<module copy=\"$w\" z=\"b\"/>"'
             - 'after the load: unexpected error doenet-e0073 at "<select numToSelect=\"$k\" type=\"text\">u u u</select>"'
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence type=\"letters\" to=\"$z\" length=\"3\" numToSelect=\"3\" sort/>"'
-    cells:
-        ref: "#5426"
-        reason: "a module's text that a copy writes isn't read"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<module copy=\"$w\" z=\"b\"/>"'
 ```
 
 ```yaml case
@@ -2549,30 +2450,16 @@ expectedFailures:
             - 'unexpected error doenet-e0036 at "<selectFromSequence to=\"$k\"/>"'
     cells:
         ref: "#5398"
-        reason: "the error is at the parameter or the tag, and doesn't say that the name is wrong"
+        reason: "where the selection checks a parameter apart from its range, the error is at the tag or the attribute, and a selection reading a number in error has one of its own"
         fails:
-            - 'no error at "$n1"'
-            - 'no error at "$n2.x"'
-            - 'no error at "$n3"'
-            - 'no error at "$n4"'
-            - 'no error at "$n5"'
             - 'no error at "$n6"'
             - 'no error at "$n7"'
-            - 'no error at "$n8"'
             - 'no error at "$n9"'
             - 'no error at "$n10"'
-            - 'no error at "$n11"'
-            - 'unexpected error doenet-e0074 at "to=\"$n1\""'
-            - 'unexpected error doenet-e0074 at "to=\"$n2.x+1\""'
-            - 'unexpected error doenet-e0074 at "from=\"$n3\""'
-            - 'unexpected error doenet-e0074 at "step=\"$n4\""'
-            - 'unexpected error doenet-e0074 at "<selectFromSequence length=\"$n5\"/>"'
             - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" to=\"$n6\"/>"'
             - 'unexpected error doenet-e0073 at "<selectFromSequence to=\"5\" numToSelect=\"$n7\"/>"'
-            - 'unexpected error doenet-e0074 at "to=\"$n8\""'
             - 'unexpected error doenet-e0073 at "<select numToSelect=\"$n9\">a b</select>"'
             - 'unexpected error doenet-e0090 at "withReplacement=\"$n10\""'
-            - 'unexpected error doenet-e0074 at "to=\"$n11\""'
             - 'unexpected error doenet-e0074 at "to=\"$k\""'
 ```
 
@@ -2912,15 +2799,12 @@ expectedFailures:
         ref: "#5426, #5396"
         reason: "a text another selection picks is refused, a letters sequence's `to` keeps the module's own text, and one whose length reads an index is refused"
         fails:
-            - "after the load (variant 1): ps shows"
-            - "after the load (variant 1): w2.p shows"
+            - 'after the load (variant 1): ps shows'
             - 'unexpected error doenet-e0073 at "<selectFromSequence name=\"s\" to=\"5\" numToSelect=\"$a\" exclude=\"$a\"/>"'
             - 'unexpected error doenet-e0074 at "to=\"$k+$a\""'
             - 'unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
-            - "after the load (variant 2): ps shows"
-            - "after the load (variant 2): w2.p shows"
-            - "after the load (variant 3): ps shows"
-            - "after the load (variant 3): w2.p shows"
+            - 'after the load (variant 2): ps shows'
+            - 'after the load (variant 3): ps shows'
 ```
 
 ```yaml case
@@ -3498,11 +3382,6 @@ expectedFailures:
             - 'after the load: no warning at "<tally categories=\"1 1\">1</tally>"'
             - 'after the load: no warning at "<tally categories=\"2 2\">2</tally>"'
             - 'after step 1 (setBoolean): no warning at "<tally categories=\"2 2\">2</tally>"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -4252,11 +4131,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$x"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$x"'
 ```
 
 ```yaml case
@@ -4386,12 +4260,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$cc.a"'
-            - 'no info at "$cc.b"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$cc.a"'
             - 'no info at "$cc.b"'
@@ -5027,6 +4895,11 @@ expectedFailures:
             - 'after step 6 (typeMath): p shows'
             - 'after step 6 (typeMath): no error at "$cc.x"'
             - 'after step 6 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
+    cells:
+        ref: "#5637"
+        reason: "the document a load step loads reads an input in `length`, which has an info at load, and the steps list none (spec question)"
+        fails:
+            - 'unexpected info cells-parameter-may-empty at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -6368,12 +6241,6 @@ expectedFailures:
         fails:
             - 'no info at "$x"'
             - 'no info at "$cc.x"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$x"'
-            - 'no info at "$cc.x"'
 ```
 
 ```yaml case
@@ -6549,14 +6416,6 @@ expectedFailures:
             - 'after step 5 (setBoolean): no info at "<number extend=\"$s.x\"/>"'
             - 'after step 6 (setBoolean): no info at "<number extend=\"$s.x\"/>"'
             - 'after step 7 (setBoolean): no info at "<number extend=\"$s.x\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "$x"'
-            - 'after step 1 (setBoolean): no info at "$x"'
-            - 'after step 2 (setBoolean): no info at "$x"'
-            - 'after step 3 (setBoolean): no info at "$x"'
 ```
 
 ```yaml case
@@ -8608,11 +8467,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (setBoolean): no info at "$cc[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$cc[2]"'
 ```
 
 ```yaml case
@@ -8869,15 +8723,6 @@ expectedFailures:
             - 'no info at "$$f($cc, 7)"'
             - 'after step 1 (setBoolean): no info at "$$f($cc)"'
             - 'after step 1 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$$f($cc)"'
-            - 'no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'no info at "$$g($cc)"'
-            - 'no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'no info at "$$f($cc, 7)"'
 ```
 
 ```yaml case
@@ -8946,8 +8791,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no error at "$mix"'
-            - 'no info at "$$f2($cc)"'
-            - 'no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
             - 'unexpected warning doenet-w0203 at "$mix"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 2 (setBoolean): shows'
@@ -10727,11 +10570,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```

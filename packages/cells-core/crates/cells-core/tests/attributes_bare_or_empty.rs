@@ -1,5 +1,5 @@
 //! An attribute written with no value is that attribute written `"true"`,
-//! whatever its type; one written empty is read as not written, with a
+//! but a text or a list, an error read as not written; one written empty is read as not written, with a
 //! warning at it (ATTRIBUTES-1.1, DIAGNOSTICS-2.8, #5065, #5099, #5105).
 
 mod common;
@@ -16,11 +16,13 @@ fn told(doc: &cells_core::Document) -> Vec<String> {
         .collect()
 }
 
+/// A text or a list written with no value is an error at it, read as not
+/// written (#5065, as decided on #5267).
 #[test]
-fn a_text_attribute_with_no_value_is_the_text_true() {
+fn a_text_attribute_with_no_value_is_an_error_read_as_not_written() {
     let doc = load(r#"<textInput name="ti" prefill/><p name="p">$ti</p>"#).unwrap();
-    assert_eq!(text(&doc, "p"), "true");
-    assert!(told(&doc).is_empty(), "{:?}", told(&doc));
+    assert_eq!(text(&doc, "p"), "");
+    assert_eq!(told(&doc), ["Error doenet-e0072"]);
 }
 
 #[test]

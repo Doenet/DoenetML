@@ -3,8 +3,9 @@
  * `packages/cells-core/docs/adr/0120-one-core-api-a-synchronous-call-returns-its-diff.md`).
  *
  * A consumer loads a document and changes it only by calls. Every call is
- * synchronous and returns a `CallResult`: the changes to the tree it caused and
- * everything else it produced. Nothing in a document changes except in
+ * synchronous and returns an `Update` (A17): what changed since the consumer's
+ * last call (the tree, the answers), the small state whole (the credit, the
+ * wake time), and what this call caused (its questions, what it refused). Nothing in a document changes except in
  * response to a call.
  *
  * The data types are the contract, and they are declared in Rust, in the
@@ -20,7 +21,7 @@
  */
 import type {
     AnalysisResolution,
-    CallResult,
+    Update,
     ComponentIdx,
     DiagnosticRecord,
     DocumentAnswer,
@@ -35,6 +36,8 @@ import type {
     Position,
     PropertyRequest,
     ReferenceShown,
+    RequestOptions,
+    Drag,
     Snapshot,
     SourceNodeIdx,
     Tree,
@@ -46,7 +49,7 @@ export type {
     AnalysisResolution,
     AnswerChange,
     Attempt,
-    CallResult,
+    Update,
     ComponentIdx,
     DiagnosticBody,
     DiagnosticRecord,
@@ -54,6 +57,7 @@ export type {
     DocumentComponent,
     DocumentCredit,
     DocumentStructure,
+    Failure,
     Child,
     Element,
     ElementChange,
@@ -69,6 +73,8 @@ export type {
     Point,
     Position,
     PropertyRequest,
+    RequestOptions,
+    Drag,
     ReferenceDiagnostic,
     ReferenceShown,
     ReferenceSite,
@@ -88,9 +94,7 @@ export type {
 
 /** The seed and anchor salt a load used (ADR 0120, A11): its result
  * always reports both. */
-export type LoadRandomnessUsed = Required<
-    Pick<CallResult, "seed" | "anchorSalt">
->;
+export type LoadRandomnessUsed = Required<Pick<Update, "seed" | "anchorSalt">>;
 
 /** A path as the language server writes it: names, each with its indices. */
 export type FlatPath = FlatPathPart[];
@@ -119,9 +123,9 @@ export interface DoenetCore {
  * ticks, and returns everything it produced; every read changes nothing.
  */
 export interface DoenetDocument {
-    /** Load `input`; the result's changes are the whole tree, and it
+    /** Load `input`; the update's `tree` is the whole tree, and it
      * reports the seed and anchor salt the load used (A11). */
-    load(input: LoadInput): CallResult & LoadRandomnessUsed;
+    load(input: LoadInput): Update & LoadRandomnessUsed;
     /**
      * Ask for new values of public properties, in one tick. A property
      * not in its element's `editableProperties` is refused, and so is a whole write
@@ -129,27 +133,34 @@ export interface DoenetDocument {
      * leave out. A math may be given as `{ latex }`, the LaTeX a math
      * input's editor holds, read as the input reads it (#3597): on a
      * `<mathInput>`'s `value` it is typed and entered, as Enter enters it.
+     *
+     * The moves of a reader's drag carry `options.drag`: one id for every
+     * move of the drag, and `end` on its last, or on a call of no changes
+     * at the release (A20). While it is open, a `<sort>` keeps the order
+     * it had as the drag opened (#4314); a new id, a request with no drag
+     * and any verb end it, and an end of a drag that isn't open does
+     * nothing. A host saves and records events once a drag ends.
      */
-    request(changes: PropertyRequest[]): CallResult;
+    request(changes: PropertyRequest[], options?: RequestOptions): Update;
     /**
      * Submit one answer, or every answer not just submitted, of the
      * document or of a container with section-wide check work, as its
      * check-work button does.
      */
-    submit(answer?: ComponentIdx): CallResult;
+    submit(answer?: ComponentIdx): Update;
     /**
      * Fire a button, a `<callAction>`, a `<triggerSet>`, an
      * `<updateValue>`, or a point clicked or focused.
      */
-    trigger(componentIdx: ComponentIdx): CallResult;
+    trigger(componentIdx: ComponentIdx): Update;
     /** Open a solution, asking the host first when the flags say so. */
-    revealSolution(componentIdx: ComponentIdx): CallResult;
+    revealSolution(componentIdx: ComponentIdx): Update;
     /** The host's answer to a `solutionView` request. */
-    grantSolutionView(componentIdx: ComponentIdx): CallResult;
+    grantSolutionView(componentIdx: ComponentIdx): Update;
     /** Change flags; a flag left out keeps its value. */
-    setFlags(flags: Flags): CallResult;
+    setFlags(flags: Flags): Update;
     /** Change the document's language. */
-    setLocale(locale: LocaleData): CallResult;
+    setLocale(locale: LocaleData): Update;
     /**
      * Give the reader's style overrides (`ReaderStyleOverrides`: a
      * palette, and values by style number), the last layer of every
@@ -157,13 +168,13 @@ export interface DoenetDocument {
      * clears them. They outlive a load, and are never saved. Given before
      * a load, the load draws with them.
      */
-    setStyleOverrides?(overrides: unknown | null): CallResult;
+    setStyleOverrides?(overrides: unknown | null): Update;
     /** Load again at another variant, from 1. */
-    setVariant(variantIndex: number): CallResult;
+    setVariant(variantIndex: number): Update;
     /** Replace the document's state with a snapshot's (A18). */
-    restore(snapshot: Snapshot): CallResult;
+    restore(snapshot: Snapshot): Update;
     /** Tell the document the time, in ms; call again at `nextWakeAt`. */
-    setTime(now: number): CallResult;
+    setTime(now: number): Update;
 
     /** The variant loaded, and how many there are. */
     readonly variant: Variant;

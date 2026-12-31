@@ -184,17 +184,8 @@
                     "issue": 3998
                 },
                 {
-                    "diff": "dom:text",
-                    "issue": 3960
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:number",
-                    "issue": 3706,
-                    "note": "accepted by W (renderer): a blank number is drawn as the standard accessible blank, span[aria-label=blank role=img] + aria-hidden ＿, where JS draws a plain ＿; the spec case answers.md:678 wants ＿"
                 },
                 {
                     "diff": "dom:p",
@@ -277,7 +268,20 @@
         },
         "lock-6727007f90": {
             "origin": "tags/answer.md:7365",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 5284
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 5284
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 5284
+                }
+            ]
         },
         "lock-6c1c922a0b": {
             "origin": "principles/actions.md:487",

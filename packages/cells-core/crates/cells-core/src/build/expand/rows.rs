@@ -6,6 +6,7 @@
 //! that child.
 
 use super::*;
+use crate::components::MadeRowProp;
 
 /// Expand, rows: the entries of a list as components.
 impl<'c> Builder<'c> {
@@ -206,6 +207,7 @@ impl<'c> Builder<'c> {
             let Some(flags) = ops
                 .iter()
                 .map(|&of| {
+                    let of = self.flag_holder(of, name);
                     let ty = self.components.component_type[of.index()];
                     // One whose slots are not made yet (an iteration's) has
                     // none to read.
@@ -238,6 +240,48 @@ impl<'c> Builder<'c> {
                 self.set_source(s, BuiltSource::Alias(chosen));
             }
         }
+    }
+
+    /// Whose flag `name` operand `of` has: its own, or, for a row a list
+    /// made for a reference (`$l[1]` in `<list>$l[1] $l[2]</list>`), that
+    /// of what the reference names, as a reference to that row's flag
+    /// plans it (`written_entry_ref`, #3844). The template graph finds the
+    /// same (`Stamp::flag_holder`).
+    fn flag_holder(&self, of: CompIdx, name: &str) -> CompIdx {
+        let mut of = of;
+        for _ in 0..8 {
+            if self.components.dast_node[of.index()] != NodeId::NONE
+                || self.components.component_type[of.index()]
+                    .prop_index(name)
+                    .is_none()
+            {
+                return of;
+            }
+            let next = if let Some(&(list, j)) = self.components.row_of_entry.get(&of) {
+                let s = self.components.child_start[list.index()] as usize;
+                let c = self.components.child_count[list.index()] as usize;
+                match self.components.child_list[s..s + c]
+                    .get(j as usize)
+                    .and_then(|e| e.as_comp())
+                {
+                    Some(row) => row,
+                    None => return of,
+                }
+            } else if let Some(&from) = self.components.settings_from.get(&of) {
+                from
+            } else {
+                return of;
+            };
+            if next == of
+                || (self.components.component_type[next.index()])
+                    .prop_index(name)
+                    .is_none()
+            {
+                return of;
+            }
+            of = next;
+        }
+        of
     }
 
     /// Piece `k` (0-based) of capped list `comp` is what reference `p`
@@ -358,6 +402,26 @@ impl<'c> Builder<'c> {
                 self.components.hidden_around.insert(row, choice);
             }
         }
+        // An entry of a list written in it that is a vector written there:
+        // the row is from that vector (#5313).
+        if let Some(x) = self.entry_elem_comp(of, j) {
+            self.row_of_vector(comp, row, x);
+        }
+    }
+
+    /// The element written as entry `j` (0-based) of list `list`, where
+    /// it is one.
+    fn entry_elem_comp(&self, list: CompIdx, j: u32) -> Option<CompIdx> {
+        let i = self.comp_instance[list.index()];
+        if i.is_none() {
+            return None;
+        }
+        let inst = self.instances[i.index()];
+        let plan = self.compiled.plans.templates[inst.template.index()].plan(inst.elem);
+        plan.entry_elems.iter().find_map(|&(k, x)| match x {
+            EntryOf::Elem(x) if k == j => Some(self.scope_comps[inst.scope.index()][x.index()]),
+            _ => None,
+        })
     }
 
     /// Row `k` (0-based) of list `comp`, made, takes the `styleNumber` of
@@ -403,6 +467,66 @@ impl<'c> Builder<'c> {
                 self.set_source(s, BuiltSource::Alias(from));
             }
         }
+        self.row_of_vector(comp, row, of);
+    }
+
+    /// Row `row` of list `comp`, a vector of a list of vectors whose entry
+    /// is vector `of` (one a reference names, or one written in a list
+    /// that gives the entry): from `of`'s tail, which a drag of its tail
+    /// moves, its head that tail and its displacement, and as draggable
+    /// and held as `of` is (#4856, #4920, #5313).
+    fn row_of_vector(&mut self, comp: CompIdx, row: CompIdx, of: CompIdx) {
+        let ty = self.components.component_type[row.index()];
+        let list_ty = self.components.component_type[comp.index()];
+        if list_ty.prop_index("rowTails").is_none()
+            || self.components.component_type[of.index()] != ty
+        {
+            return;
+        }
+        let (Some(tx), Some(tyy), Some(hx), Some(hy), &[x, y]) = (
+            ty.prop_index("tailX"),
+            ty.prop_index("tailY"),
+            ty.prop_index("headX"),
+            ty.prop_index("headY"),
+            &ty.entry_ports()[..],
+        ) else {
+            return;
+        };
+        for (tail, head, offset) in [(tx, hx, x), (tyy, hy, y)] {
+            let (start, offset) = (self.slot(of, tail), self.slot(row, offset));
+            let by = crate::program::PairBy::Offset;
+            let pair = OpSpec::Vec(crate::program::VecOp::Pair { by, dim: 1 });
+            let source = self.op_source(pair, &[start, offset]);
+            let s = self.slot(row, tail);
+            self.set_source(s, source);
+            let h = self.slot(row, head);
+            self.set_source(h, BuiltSource::VecOut(s, 1));
+        }
+        let holds = [0, 1].map(|f| ty.hold_prop(f)).into_iter().flatten();
+        for pi in ["draggable", "headDraggable", "tailDraggable"]
+            .into_iter()
+            .filter_map(|d| ty.prop_index(d))
+            .chain(holds)
+        {
+            if let Some(from) = self.slot_or_const(of, pi) {
+                let s = self.slot(row, pi);
+                self.set_source(s, BuiltSource::Alias(from));
+            }
+        }
+    }
+
+    /// Whether port `pi` of `c` is planned as a constant.
+    fn planned_const(&self, c: CompIdx, pi: usize) -> bool {
+        let i = self.comp_instance[c.index()];
+        if i.is_none() {
+            return false;
+        }
+        let inst = self.instances[i.index()];
+        let tpl = &self.compiled.plans.templates[inst.template.index()];
+        matches!(
+            tpl.plan(inst.elem).props.get(pi),
+            Some(Source::Leaf(Leaf::Const(_)))
+        )
     }
 
     /// Port `pi` of `c`: its slot, or the constant planned for it where a
@@ -438,7 +562,8 @@ impl<'c> Builder<'c> {
         let Some(row) = shape.entry_row() else {
             return;
         };
-        let as_math = self.components.component_type[comp.index()].row_as_math(row);
+        let list_ty = self.components.component_type[comp.index()];
+        let as_math = list_ty.row_as_math(row);
         let row = if as_math { Role::MathValue.ty() } else { row };
         let n = self.slots().n_public(comp);
         let scope = self.components.scope[comp.index()];
@@ -473,6 +598,86 @@ impl<'c> Builder<'c> {
                     BuiltSource::Alias(entry)
                 };
                 self.set_source(s, source);
+            }
+            // Where a sort or a shuffle keeps where its rows were dragged
+            // (#4378): this row's anchor is its `k`-th, and a drag writes it
+            // there.
+            // Where no graph draws them, it keeps none (a constant).
+            if let (Some(list), Some(x), Some(y)) = (
+                list_ty.prop_index("rowAnchors"),
+                row.prop_index("anchorX"),
+                row.prop_index("anchorY"),
+            ) && !self.planned_const(comp, list)
+            {
+                // Keyed by the operand the row shows, its place in
+                // `componentOrder`, so a dragged row's anchor follows its
+                // entry when the order changes, as the current core moves
+                // a replacement with its state.
+                let operand = shape
+                    .sequence_position("componentOrder")
+                    .map(|i| shape.sequence_slots(n, i))
+                    .and_then(|r| r.clone().nth(k - 1).filter(|&s| s < r.end));
+                let list = self.slot(comp, list);
+                let k = match operand {
+                    Some(at) => self.slot(comp, at),
+                    None => self.const_slot(k as f64),
+                };
+                let sx = self.slot(m, x);
+                let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
+                self.set_source(sx, source);
+                let sy = self.slot(m, y);
+                self.set_source(sy, BuiltSource::VecOut(sx, 1));
+            }
+            // A vector of a list of vectors: its tail the `k`-th of the
+            // list's `rowTails`, the origin until a drag moves it, and its
+            // tail and head the pair its tail and its displacement make, so a
+            // drag of its head writes the entry and one of its tail moves it
+            // alone (#4856). Where no graph draws them, the origin.
+            if let (Some(tails), Some(tx), Some(ty), Some(hx), Some(hy), &[x, y]) = (
+                list_ty.prop_index("rowTails"),
+                row.prop_index("tailX"),
+                row.prop_index("tailY"),
+                row.prop_index("headX"),
+                row.prop_index("headY"),
+                &ports[..],
+            ) && !self.planned_const(comp, tails)
+            {
+                let (tails, k) = (self.slot(comp, tails), self.const_slot(k as f64));
+                let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[tails, k]);
+                let ax = self.anon_slot(source, scope);
+                let ay = self.anon_slot(BuiltSource::VecOut(ax, 1), scope);
+                for (start, offset, tail, head) in [(ax, x, tx, hx), (ay, y, ty, hy)] {
+                    let offset = self.slot(m, offset);
+                    let by = crate::program::PairBy::Offset;
+                    let pair = OpSpec::Vec(crate::program::VecOp::Pair { by, dim: 1 });
+                    let source = self.op_source(pair, &[start, offset]);
+                    let tail = self.slot(m, tail);
+                    self.set_source(tail, source);
+                    let head = self.slot(m, head);
+                    self.set_source(head, BuiltSource::VecOut(tail, 1));
+                }
+                for d in ["draggable", "headDraggable", "tailDraggable"] {
+                    if let Some(pi) = row.prop_index(d) {
+                        let s = self.slot(m, pi);
+                        self.set_source(s, BuiltSource::Const(1.0));
+                    }
+                }
+            }
+            // An entry of a list of points or vectors written as text is
+            // held as the list is, and drawn in its style (#5308).
+            if list_ty.entry_row().is_some() && row.entry_ports().len() == 2 {
+                let style = (row.style_prop()).zip(list_ty.style_prop());
+                let holds = (0..2).map(|f| (row.hold_prop(f), list_ty.hold_prop(f)));
+                for pair in holds.chain([style.unzip()]) {
+                    if let (Some(pi), Some(of)) = pair {
+                        let s = self.slot(m, pi);
+                        let source = match self.slot_or_const(comp, of) {
+                            Some(from) => BuiltSource::Alias(from),
+                            None => BuiltSource::Const(0.0),
+                        };
+                        self.set_source(s, source);
+                    }
+                }
             }
             // Not state: a made row has no essential key; what else its
             // type has, it has not.
@@ -520,6 +725,11 @@ impl<'c> Builder<'c> {
                         BuiltSource::Const(0.0)
                     } else if let Some(v) = row.point_row_default(pi) {
                         BuiltSource::Const(v)
+                    } else if let Some(of) = row.made_row_prop(list_ty, pi) {
+                        match of {
+                            MadeRowProp::Of(lp) => BuiltSource::Alias(self.slot(comp, lp)),
+                            MadeRowProp::Const(v) => BuiltSource::Const(v),
+                        }
                     } else {
                         BuiltSource::Alias(self.missing_slot())
                     };

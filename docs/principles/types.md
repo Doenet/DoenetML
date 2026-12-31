@@ -270,7 +270,8 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "<point extend=\"$b.selectedValue\"/>"'
+            - 'after the load: no info at "<point extend=\"$b.selectedValue\"/>"'
+            - 'after step 1 (choose): no info at "<point extend=\"$b.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -326,15 +327,6 @@ expectedFailures:
         reason: "the flat document shows the missing <point> as (0, 0)"
         fails:
             - "after the load: p2 shows"
-    cells:
-        ref: "#3694, #3731"
-        reason: "a repeat among the choices is refused, and a math choice input's value is a text"
-        fails:
-            - "after the load: p2 shows"
-            - 'after the load: no info at "<point extend=\"$maths\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"texts\"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"maths\"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$maths\"/>"'
 ```
 
 ```yaml case
@@ -729,7 +721,6 @@ expectedFailures:
         fails:
             - 'no error at "$tl[2]"'
             - 'no error at "$pl[2]"'
-            - 'no warning at "$ml[$five]"'
             - "after step 5 (submit): shows"
 ```
 
@@ -752,13 +743,10 @@ expectedFailures:
             - 'no warning at "$bl[$five]"'
             - 'no error at "$pl[3]"'
     cells:
-        ref: "#3680, #2674, #1499"
-        reason: "a considerAsResponses holding a polygon is refused (#3680); an index past the end of the list is no error (#2674), and one a number gives has no warning (#1499)"
+        ref: "#2674"
+        reason: "an index past the end of the list is no error (#2674)"
         fails:
-            - 'no warning at "$bl[$five]"'
             - 'no error at "$pl[3]"'
-            - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when></award><considerAsResponses><polygon vertices=\"(0,0) $pl[3] (1,1)\"/></considerAsResponses></answer>"'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -1370,11 +1358,6 @@ expectedFailures:
             - 'after the load: no error at "type=\"$t\""'
             - 'after the load: no error at "type=\"$u\""'
             - 'after the load: no error at "type=\"$o\""'
-    cells:
-        ref: "#4980, #5180"
-        reason: "a chart's type written with a reference is error e0090, not an error at the attribute"
-        fails:
-            - 'no error at "type=\"$t\""'
 ```
 
 ```yaml case
@@ -1695,15 +1678,10 @@ expectedFailures:
         ref: "#4616, #4624, #1965, #5234"
         reason: "no warning at the tag, or none at all, for a piece that doesn't parse, and no error at an attribute"
         fails:
-            - "after the load: i1 shows"
-            - "after step 1 (reload): i1 shows"
-            - "after the load: c4 shows"
-            - "after step 1 (reload): c4 shows"
-            - "after the load: c5 shows"
-            - "after step 1 (reload): c5 shows"
-            - "after the load: s1 shows"
-            - "after step 1 (reload): s1 shows"
-            - 'no error at "target=\"x²\""'
+            - 'after the load: c4 shows'
+            - 'after step 1 (reload): c4 shows'
+            - 'after the load: c5 shows'
+            - 'after step 1 (reload): c5 shows'
             - 'no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
             - 'no warning at "<tally>x² ＿ x</tally>"'
             - 'no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
@@ -1719,9 +1697,6 @@ expectedFailures:
             - 'no info at "<tally categories=\"＿ ＿\">＿</tally>"'
             - 'no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
             - 'no info at "<tally categories=\"x²\">＿ $e</tally>"'
-            - 'unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
-            - 'unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
-            - 'unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
 ```
 
 ---

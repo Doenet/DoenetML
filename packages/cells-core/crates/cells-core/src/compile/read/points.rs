@@ -37,6 +37,16 @@ pub(in crate::compile) fn collect_as_points() -> Error {
     )
 }
 
+/// The error of a repeat of points read beside other points (a polygon's
+/// `through="(1,2) $r"`) where a value gives its count: not read as one
+/// point (#4852). A polygon's or a polyline's vertices take one, alone or
+/// beside other points: the shape is over its points (ADR 0075).
+pub(in crate::compile) fn repeat_beside_points(attr: &str) -> Error {
+    Error::Unsupported(format!(
+        "a repeat whose count a value gives, read as points beside other points in `{attr}`: only a polygon's or a polyline's vertices take one there; write it alone in `{attr}`, or give the repeat a count the DoenetML fixes"
+    ))
+}
+
 /// Whether path `steps` goes by an index into a repeat or into what a
 /// collect gathers, or by a name every branch of a choice declares.
 pub(in crate::compile) fn goes_by_index(steps: &[Step]) -> bool {
@@ -110,6 +120,7 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Vec<GivenPoint>> {
         let d = self.dast;
         let mut dropped = false;
+        let mut arrays = 0;
         let (toks, src) = self.math_tokens(ar, t, scope, d.attr_children(a))?;
         let mut out = Vec::new();
         let mut i = 0;
@@ -198,6 +209,14 @@ impl<'a> SourceReader<'a> {
                                 out.push(GivenPoint::Ref(ar.push_ref(plan)));
                             }
                         }
+                        // A repeat of points a value counts: refused, not
+                        // read as one point (#4852).
+                        None if !live
+                            && toks.len() > 1
+                            && self.names_repeat_of_points(ar, t, p) =>
+                        {
+                            return Err(repeat_beside_points(d.attr_name(a)));
+                        }
                         None => out.push(GivenPoint::Ref(p)),
                     }
                 }
@@ -252,6 +271,19 @@ impl<'a> SourceReader<'a> {
                     ));
                 }
                 Token::Comma => i += 1,
+                // An array or a set (`[3, 4]`) isn't coordinates: a blank
+                // point, with a warning at the attribute naming it and the
+                // tuple to write (DIAGNOSTICS-2.3, #3327, #4868).
+                Token::Open(open @ ('[' | '{'))
+                    if let Some(len) = closed_by(&toks[i..], *open)
+                        && let Some(text) = top_level_groups(&src.text(d), *open).nth(arrays) =>
+                {
+                    arrays += 1;
+                    i += len;
+                    ar.error_at(node, &not_coordinates_error(&text, d.attr_name(a)));
+                    let blank = Source::constant(crate::program::MISSING);
+                    out.push(GivenPoint::Tuple([blank.clone(), blank]));
+                }
                 other => {
                     // Points written as vector arithmetic (ADR 0083).
                     if let Some(points) =
@@ -517,7 +549,15 @@ impl<'a> SourceReader<'a> {
     ) -> bool {
         let plan = &ar.refs[p.index()];
         if let Some(rp) = plan.prop {
-            return !rp.of.gives_its_own_points();
+            // A shape's point, reached through an index a value decides
+            // (`$r[$tn].l.points[1]`), names nothing while the index names
+            // no iteration or item: the blank, as the shape itself is
+            // (LISTS-1.2, #4592).
+            let dynamic = plan.steps.iter().any(|s| match s {
+                Step::Iter(i) | Step::Item(_, i) => i.constant_value().is_none(),
+                _ => false,
+            });
+            return dynamic || !rp.of.gives_its_own_points();
         }
         if !plan.entries.is_empty() {
             return true;
@@ -935,10 +975,33 @@ impl<'a> SourceReader<'a> {
             let (ft, fe) = self.static_target(ar, t, from)?;
             let mut found = Vec::new();
             self.found_under(ar, ft, fe, component_type, &mut found)?;
+            // A list of values written as words (`<list type="number">7 2
+            // 9</list>`) makes its entries of that type, none of them an
+            // element here: what it gathers the load can't name (#5884).
+            if found.is_empty() && self.words_of_type(ft, fe, component_type) {
+                return None;
+            }
             Some(found)
         })?;
         found.truncate(max);
         Some(found).filter(|found| found.len() <= crate::limits::MAX_VEC_IN)
+    }
+
+    /// Whether element `e` of template `t` is a list whose entries are of
+    /// `component_type`, with words written among its content.
+    fn words_of_type(&self, t: TemplateId, e: ElemId, component_type: ComponentType) -> bool {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        el.node != NodeId::NONE
+            && d.kind(el.node) == NodeKind::Element
+            && d.str(el.node) == "list"
+            && match d.attr_peek(el.node, "type").and_then(|a| self.attr_text(a)) {
+                Some(ty) => ty.trim().eq_ignore_ascii_case(component_type.tag()),
+                None => component_type.tag() == "math",
+            }
+            && d.children(el.node)
+                .iter()
+                .any(|&k| d.kind(k) == NodeKind::Text && !d.str(k).trim().is_empty())
     }
 
     /// The capped type of the lists collect `e` of template `t` gathers,
@@ -1765,6 +1828,54 @@ impl<'a> SourceReader<'a> {
             })
     }
 
+    /// The one reference attribute `a` writes beside other points (not
+    /// within a tuple) that names whole a repeat each iteration of which
+    /// is one point and whose count a value gives (#4852): a shape whose
+    /// vertices these are is over that repeat's points, the others before
+    /// and after them (ADR 0075, amended). None where it is the
+    /// attribute's only reference, or there are two.
+    pub(in crate::compile) fn repeat_among_points(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        a: AttrId,
+    ) -> Option<NodeId> {
+        let d = self.dast;
+        if self.single_macro(a).is_some() {
+            return None;
+        }
+        let (mut found, mut depth) = (None, 0i32);
+        for &n in d.attr_children(a) {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    for ch in d.str(n).chars() {
+                        match ch {
+                            '(' | '[' | '{' => depth += 1,
+                            ')' | ']' | '}' => depth -= 1,
+                            _ => {}
+                        }
+                    }
+                }
+                NodeKind::Macro if depth == 0 => {
+                    let Ok(p) = self.plan_ref_naming(ar, t, scope, n) else {
+                        continue;
+                    };
+                    if self.names_repeat_of_points(ar, t, p)
+                        && self.repeat_iteration_points(ar, t, p).is_none()
+                    {
+                        if found.is_some() {
+                            return None;
+                        }
+                        found = Some(n);
+                    }
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+
     /// Whether sort or shuffle `e` of template `t`, of points alone, orders
     /// a list of them of a live length.
     fn orders_live_points(&self, ar: &Arenas, t: TemplateId, e: ElemId, depth: usize) -> bool {
@@ -1890,6 +2001,77 @@ impl<'a> SourceReader<'a> {
 }
 
 /// Point lists against `<testList>`.
+/// The error at attribute `attr` that reads `text`, an array or a set
+/// (`[3, 4]`), as a point: what it is, and the tuple to write (#3327).
+pub(in crate::compile) fn not_coordinates_error(text: &str, attr: &str) -> Error {
+    let reason = match crate::components::geometry::point::not_coordinates(text) {
+        Some((kind, Some(tuple))) => format!(
+            "{} {kind} isn't coordinates; for coordinates, write a tuple in parentheses, such as {tuple}",
+            if kind == "array" { "an" } else { "a" }
+        ),
+        Some((kind, None)) => format!(
+            "{} {kind} isn't coordinates; for coordinates, write a tuple in parentheses",
+            if kind == "array" { "an" } else { "a" }
+        ),
+        None => "it isn't coordinates; for coordinates, write a tuple in parentheses".into(),
+    };
+    Error::BadMath {
+        text: text.to_string(),
+        reason,
+    }
+    .at_attr(attr)
+}
+
+/// The length of the run of `toks` that bracket `open` (`[`, `{`) opens
+/// and its own closing bracket closes (`]`, `}`), at the depth it opens:
+/// an array or a set. None where something else closes it (an interval).
+fn closed_by(toks: &[Token], open: char) -> Option<usize> {
+    let close = if open == '[' { ']' } else { '}' };
+    let mut depth = 0i32;
+    for (k, tok) in toks.iter().enumerate() {
+        match tok {
+            Token::Open(_) | Token::LParen => depth += 1,
+            Token::Close(_) | Token::RParen => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 {
+            return matches!(tok, Token::Close(c) if *c == close).then_some(k + 1);
+        }
+    }
+    None
+}
+
+/// The groups of `text` that bracket `open` opens at the top level and its
+/// own bracket closes, as written: its arrays or sets, as [`closed_by`]
+/// finds them.
+fn top_level_groups(text: &str, open: char) -> impl Iterator<Item = String> + '_ {
+    let mut depth = 0i32;
+    let mut start = None;
+    let mut out = Vec::new();
+    for (k, c) in text.char_indices() {
+        match c {
+            '(' | '[' | '{' | '⟨' => {
+                if depth == 0 && c == open {
+                    start = Some(k);
+                }
+                depth += 1;
+            }
+            ')' | ']' | '}' | '⟩' => {
+                depth -= 1;
+                let own = c == if open == '[' { ']' } else { '}' };
+                if depth == 0
+                    && let Some(s) = start.take()
+                    && own
+                {
+                    out.push(text[s..k + c.len_utf8()].to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    out.into_iter()
+}
+
 #[cfg(test)]
 mod tests {
     use crate::testing::dast::{document, el, load, mac};

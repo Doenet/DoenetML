@@ -102,12 +102,6 @@ expectedFailures:
             - 'no info at "xMin=\"$n\""'
             - 'no info at "xMax=\"2-$n\""'
             - 'no info at "<graph name=\"g\" xMin=\"$n\" xMax=\"2-$n\" yMin=\"-pi\" yMax=\"2pi\"/>"'
-    cells:
-        ref: "#5180, #4079"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "xMax=\"2-$n\""'
-            - 'no info at "<graph name=\"g\" xMin=\"$n\" xMax=\"2-$n\" yMin=\"-pi\" yMax=\"2pi\"/>"'
 ```
 
 ```yaml case
@@ -168,11 +162,6 @@ expectedFailures:
             - 'after step 1 (typeMath): $g.xMin is'
             - 'no info at "xMin=\"$n\""'
             - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
-    cells:
-        ref: "#4079"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
 ```
 
 ### graph.crossed-bounds: reversed bounds draw the axis reversed, with an info, and equal ones are an error
@@ -209,14 +198,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
             - 'after the load: no info at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
-    cells:
-        ref: "#4079"
-        reason: "a warning, not an info"
-        fails:
-            - 'after the load: no info at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
-            - 'after the load: no info at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
 ```
 
 ```yaml case
@@ -238,12 +219,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no info at "<graph name=\"g\" xMin=\"20\"/>"'
-    cells:
-        ref: "#4079"
-        reason: "a warning, not an info"
-        fails:
-            - 'after the load: no info at "<graph name=\"g\" xMin=\"20\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" xMin=\"20\"/>"'
 ```
 
 ```yaml case
@@ -278,11 +253,6 @@ expectedFailures:
         fails:
             - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
             - 'no info at "xMin=\"$n\""'
-    cells:
-        ref: "#4079, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
 ```
 
 ```yaml case
@@ -302,15 +272,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
             - 'after the load: no error at "<graph xMin=\"1\" xMax=\"1\"/>"'
-    cells:
-        ref: "#4079"
-        reason: "a warning, with no error box, and the graph is drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
-            - 'after the load: no error at "<graph xMin=\"1\" xMax=\"1\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph xMin=\"1\" xMax=\"1\"/>"'
 ```
 
 ## Navigation
@@ -2230,12 +2191,6 @@ expectedFailures:
         fails:
             - 'no info at "width=\"$w\""'
             - 'no info at "size=\"$s\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "width=\"$w\""'
-            - 'no info at "size=\"$s\""'
 ```
 
 ```yaml case
@@ -2358,16 +2313,6 @@ expectedFailures:
             - 'no error at "aspectRatio=\"0\""'
             - 'no info at "aspectRatio=\"$a\""'
             - 'after step 1 (typeMath): renders h: aspectRatio'
-    cells:
-        ref: "#5234, #5180"
-        reason: "no diagnostic, and the graph is drawn with that aspect ratio"
-        fails:
-            - 'after the load: renders g: aspectRatio'
-            - 'after the load: renders z: aspectRatio'
-            - 'no error at "aspectRatio=\"-1\""'
-            - 'no error at "aspectRatio=\"0\""'
-            - 'no info at "aspectRatio=\"$a\""'
-            - 'after step 1 (typeMath): renders h: aspectRatio'
 ```
 
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up
@@ -2443,11 +2388,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "aspectRatio=\"$r\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "aspectRatio=\"$r\""'
 ```
@@ -2602,11 +2542,6 @@ expectedFailures:
         fails:
             - 'no info at "xMax=\"$n\""'
             - 'no info at "<graph name=\"g\" identicalAxisScales xMax=\"$n\"/>"'
-    cells:
-        ref: "#4079"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<graph name=\"g\" identicalAxisScales xMax=\"$n\"/>"'
 ```
 
 ### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page
@@ -2750,13 +2685,6 @@ expectedFailures:
             - 'no info at "xLabelPosition=\"$xp\""'
             - 'no info at "yLabelPosition=\"$yp\""'
             - 'no info at "yLabelAlignment=\"$ya\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "xLabelPosition=\"$xp\""'
-            - 'no info at "yLabelPosition=\"$yp\""'
-            - 'no info at "yLabelAlignment=\"$ya\""'
 ```
 
 ```yaml case
@@ -2872,12 +2800,6 @@ expect:
         - { level: warning, marks: <section>sec</section> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<p>para</p>"'
-            - 'after the load: no warning at "<section>sec</section>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -3170,11 +3092,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "anchor=\"(1,$y)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "anchor=\"(1,$y)\""'
 ```
 
 ```yaml case
@@ -3365,12 +3282,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "anchor=\"$a\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -3462,12 +3373,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "anchor=\"$a\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
@@ -3679,14 +3584,6 @@ expectedFailures:
             - 'no info at "positionFromAnchor=\"$pos\""'
             - 'no info at "anchor=\"$ae\""'
             - 'no info at "anchor=\"$ad\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "anchor=\"$am\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
-            - 'no info at "anchor=\"$ae\""'
-            - 'no info at "anchor=\"$ad\""'
 ```
 
 ```yaml case
@@ -3761,12 +3658,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "anchor=\"$a\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
@@ -4055,12 +3946,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a1\""'
             - 'no info at "positionFromAnchor=\"$pos1\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "anchor=\"$a1\""'
-            - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
 ```yaml case
@@ -4121,12 +4006,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "anchor=\"$a1\""'
-            - 'no info at "positionFromAnchor=\"$pos1\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "anchor=\"$a1\""'
             - 'no info at "positionFromAnchor=\"$pos1\""'
@@ -4200,11 +4079,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#4238"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
@@ -4372,12 +4246,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "anchor=\"$a1\""'
-            - 'no info at "positionFromAnchor=\"$pos1\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "anchor=\"$a1\""'
             - 'no info at "positionFromAnchor=\"$pos1\""'
@@ -4603,12 +4471,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "anchor=\"$a\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -4831,12 +4693,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "anchor=\"$a\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -4911,12 +4767,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "anchor=\"$a\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
@@ -5054,12 +4904,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "anchor=\"$a\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -5159,12 +5003,6 @@ expectedFailures:
         fails:
             - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-    cells:
-        ref: "#5180, #4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "anchor=\"$a\""'
-            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -5222,11 +5060,6 @@ expectedFailures:
         fails:
             - 'no info at "positionFromAnchor=\"$w\""'
             - 'unexpected info doenet-i0048 at "<text name=\"t\" anchor=\"(3,4)\" positionFromAnchor=\"$w\">a</text>"'
-    cells:
-        ref: "#4238"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "positionFromAnchor=\"$w\""'
 ```
 
 ```yaml case
@@ -5256,18 +5089,6 @@ expect:
         z2: { kind: text, anchor: [0, 0], text: b }
 steps:
     - { do: drag, name: t2, to: [3, 3], expect: { renders: { t2: { anchor: [3, 3] } }, references: [{ ref: $t.anchor, value: "(3,3)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5828"
-        reason: "its anchor isn't sent, so it isn't drawn"
-        fails:
-            - "after the load: renders t2: anchor"
-            - "after the load: renders l2: anchor"
-            - "after the load: renders m2: anchor"
-            - "after the load: renders n2: anchor"
-            - "after the load: renders z2: anchor"
-            - "after step 1 (drag): renders t2: anchor"
-            - "after step 1 (drag): $t.anchor is"
 ```
 
 ```yaml case
@@ -5389,12 +5210,6 @@ name: each entry of a list of points or vectors has one control, a point written
 doenetML: |
     <graph name="g" addControls><list type="point"><point>(1,2)</point> (3,4) <list type="point">(5,6)</list></list><list type="vector">(1,1)</list><point>(5,5)</point></graph>
 expect: { renders: { g: { controls: [point both, point both, point both, vector displacement, point both] } } }
-expectedFailures:
-    cells:
-        ref: "#5807"
-        reason: "a list's vector has no control"
-        fails:
-            - 'after the load: renders g: controls'
 ```
 
 ### graph.painting-order: objects that overlap are painted by kind and `layer`, with text over everything
@@ -5453,12 +5268,6 @@ expect:
         - { level: warning, marks: '<graph><point>(1,2)</point></graph>' }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<graph><point>(1,2)</point></graph>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -5711,8 +5520,6 @@ expectedFailures:
         reason: "no grid, and a warning, not an info"
         fails:
             - 'after the load: renders g: grid is "none", expected [2,2]'
-            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" renderer=\"prefigure\" grid=\"2 2\" xMin=\"5\" xMax=\"-5\"/>"'
 ```
 
 ```yaml case
@@ -6614,12 +6421,6 @@ expect:
         g: { kind: prefigure, draws: [] }
     diagnostics:
         - { level: warning, marks: '<regionBetweenCurves boundaryValues="0 2"><function>x^2</function></regionBetweenCurves>' }
-expectedFailures:
-    cells:
-        ref: "#5235"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<regionBetweenCurves boundaryValues=\"0 2\"><function>x^2</function></regionBetweenCurves>"'
 ```
 
 ```yaml case
@@ -6699,8 +6500,6 @@ expectedFailures:
         reason: "PreFigure draws no curve, and there is a warning, not an info"
         fails:
             - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 2, expected 4'
-            - 'after the load: no info at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
-            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" renderer=\"prefigure\" yMin=\"10\" yMax=\"-10\"><function>x^2</function></graph>"'
 ```
 
 ```yaml case

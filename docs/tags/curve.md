@@ -270,14 +270,6 @@ expectedFailures:
             - 'after step 1 (slide): no info at "through=\"(3,4) ($s,5)\""'
             - 'after step 1 (slide): unexpected warning doenet-w0042 at "<function through=\"(3,4) (3,5)\"/>"'
             - 'after step 1 (slide): unexpected info doenet-w0042 at "<function through=\"(3,4) ($s,5)\"/>"'
-    cells:
-        ref: "#5193"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no warning at "through=\"(3,4) (3,5)\""'
-            - 'after the load: no info at "through=\"(3,4) ($s,5)\""'
-            - 'after step 1 (slide): no warning at "through=\"(3,4) (3,5)\""'
-            - 'after step 1 (slide): no info at "through=\"(3,4) ($s,5)\""'
 ```
 
 ## A parametrized curve
@@ -320,13 +312,6 @@ expect:
     renders:
         f: { passesThrough: [[4, 2], [4, -2], [-1, null]] }
         c: { passesThrough: [[4, 2], [4, -2], [-1, null]] }
-expectedFailures:
-    cells:
-        ref: "#5257"
-        reason: "drawn nowhere"
-        fails:
-            - "after the load: renders f: passesThrough"
-            - "after the load: renders c: passesThrough"
 ```
 
 ```yaml case
@@ -493,25 +478,6 @@ expectedFailures:
         fails:
             - 'no info at "parMin=\"$lo\""'
             - 'no info at "parMax=\"$hi\""'
-    cells:
-        ref: "#5258, #5180"
-        reason: "a constraint to a parametrized curve is refused, and no info at load"
-        fails:
-            - 'no info at "parMin=\"$lo\""'
-            - 'no info at "parMax=\"$hi\""'
-            - "after the load: p shows"
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 3 (typeMath): p shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
 ```
 
 ```yaml case
@@ -523,15 +489,6 @@ expect:
     showsOf: [{ name: p, shows: "(70.71,0.0707)" }]
 steps:
     - { do: drag, name: P, to: [-2, -0.001], expect: { showsOf: [{ name: p, shows: "(-89.44,-0.0447)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5258"
-        reason: "a constraint to a parametrized curve is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo relativeToGraphScales>$c</constrainTo>"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo relativeToGraphScales>$c</constrainTo>"'
 ```
 
 ```yaml case
@@ -547,23 +504,6 @@ steps:
     - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(4,2) (-6,0) (1,1)" }] } }
     - { do: setBoolean, name: on, value: true, expect: { showsOf: [{ name: p, shows: "(4,2) (-6,0) (7,7)" }] } }
     - { do: drag, name: R, to: [-3, 0.5], expect: { showsOf: [{ name: p, shows: "(4,2) (-6,0) (0,0)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5258"
-        reason: "a constraint to a curve through points is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 2 (setBoolean): p shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
-            - "after step 3 (drag): p shows"
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
 ```
 
 ```yaml case
@@ -573,13 +513,6 @@ doenetML: |
     <p name="p">($P.x,$P.y)</p>
 expect:
     showsOf: [{ name: p, shows: "(5.02,2.42)" }]
-expectedFailures:
-    cells:
-        ref: "#5258"
-        reason: "a curve written in the constraint is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo><curve extend=\"$c\" nearestPointAsCurve/></constrainTo>"'
 ```
 
 ```yaml case
@@ -596,22 +529,6 @@ steps:
     - { do: drag, name: P, to: [-3, 4], expect: { showsOf: [{ name: p, shows: "(-3,4) (3,0) (2,4)" }] } }
     - { do: drag, name: Q, to: [1, 0.3], expect: { showsOf: [{ name: p, shows: "(-3,4) (1,0) (2,4)" }] } }
     - { do: drag, name: Q, to: [1, 3], expect: { showsOf: [{ name: p, shows: "(-3,4) (1,3) (2,4)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5258"
-        reason: "an attraction to a curve that isn't one function's is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
-            - "after step 2 (drag): p shows"
-            - 'after step 2 (drag): unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
-            - 'after step 2 (drag): unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<attractTo>$c</attractTo>"'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<attractTo>$d</attractTo>"'
 ```
 
 ```yaml case
@@ -626,12 +543,6 @@ expectedFailures:
         reason: "the point stays where it is put"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5258"
-        reason: "refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
 ```
 
 ```yaml case
@@ -697,7 +608,6 @@ expectedFailures:
         ref: "#5302, #5180"
         reason: "the point keeps its x past the end drawn, and no info"
         fails:
-            - 'no info at "parMax=\"$b\""'
             - "after step 1 (drag): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
@@ -740,11 +650,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "through=\"(-1,2) (2,$mi)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"(-1,2) (2,$mi)\""'
 ```
@@ -806,11 +711,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "through=\"(-1,2) (2,$mi) (2$mi,-4) (5,6)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"(-1,2) (2,$mi) (2$mi,-4) (5,6)\""'
 ```
 
 ```yaml case
@@ -842,13 +742,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "through=\"$A $B $C $D\""'
-            - 'no info at "<point name=\"B\">(2,$mi)</point>"'
-            - 'no info at "<point name=\"C\">(2$mi,-4)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$A $B $C $D\""'
             - 'no info at "<point name=\"B\">(2,$mi)</point>"'
@@ -895,18 +788,17 @@ expectedFailures:
         ref: "#5262, #3798"
         reason: "the curve is refused, and no info at load"
         fails:
-            - 'no info at "length=\"$n\""'
-            - "after the load: p shows"
-            - "after the load: renders c: it"
+            - 'after the load: p shows'
+            - 'after the load: renders c: it'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): renders c: it'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): renders c: it'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 3 (typeMath): renders c: it'
             - 'after the load: unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): renders c: it"
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): renders c: it"
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): renders c: it"
             - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
 ```
 
@@ -998,11 +890,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "through=\"(0,0) (1,$mi) (2,3)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"(0,0) (1,$mi) (2,3)\""'
 ```
@@ -1900,15 +1787,6 @@ steps:
     - { do: click, name: b, expect: { showsOf: [{ name: p, shows: "both both (-1, 5) (1, 1)" }] } }
     - { do: click, name: n, expect: { showsOf: [{ name: p, shows: "none none (0.163, -0.59) (-0.163, 0.59)" }], renders: { c: { handles: [none, none, none] } } } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "none none (0.163, -0.59) (-0.163, 0.59)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5266"
-        reason: "the curve keeps the direction written"
-        fails:
-            - "after step 1 (click): p shows"
-            - "after step 2 (click): p shows"
-            - "after step 2 (click): renders c: handles"
-            - "after step 3 (reload): p shows"
 ```
 
 ### curve.control-handles: a reader has a handle on each control that is given
@@ -2250,9 +2128,10 @@ expectedFailures:
         ref: "#5278"
         reason: "refused as a cycle"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0005 at "<curve name=\"c\" through=\"(1,2) (3,4) (-5,6)\"><bezierControls><controlVectors>(2,1)</controlVectors><controlVectors>($c.controlVectors[3][1][2],4)</controlVectors><controlVectors>($c.controlVectors[2][1][2],-2)</controlVectors></bezierControls></curve>"'
-            - "after step 1 (drag): Error: a <_error> has no part"
+            - 'after the load: p shows'
+            - 'after step 1 (drag): Error: a <_error> has no part'
+            - 'after the load: unexpected error doenet-e0005 at "$c.controlVectors[3][1][2]"'
+            - 'after the load: unexpected error doenet-e0005 at "$c.controlVectors[2][1][2]"'
 ```
 
 ```yaml case

@@ -2806,11 +2806,31 @@ describe("a drag step with a path", () => {
             },
             { componentIdx: 3, actionName: "movePoint", args: { x: 5, y: 5 } },
         ]);
-        expect(stepActions("cells", step, 3, "point")).toEqual([
-            { componentIdx: 3, actionName: "move", args: { x: 2, y: 5 } },
-            { componentIdx: 3, actionName: "move", args: { x: 4, y: 5 } },
-            { componentIdx: 3, actionName: "move", args: { x: 5, y: 5 } },
+        // The cells core's moves name their drag, one id for all of them,
+        // and the last ends it (ADR 0120 A20).
+        const cells = stepActions("cells", step, 3, "point");
+        const id = (cells[0]?.args?.drag as { id: number } | undefined)?.id;
+        expect(typeof id).toBe("number");
+        expect(cells).toEqual([
+            {
+                componentIdx: 3,
+                actionName: "move",
+                args: { x: 2, y: 5, drag: { id } },
+            },
+            {
+                componentIdx: 3,
+                actionName: "move",
+                args: { x: 4, y: 5, drag: { id } },
+            },
+            {
+                componentIdx: 3,
+                actionName: "move",
+                args: { x: 5, y: 5, drag: { id, end: true } },
+            },
         ]);
+        // Each drag its own.
+        const again = stepActions("cells", step, 3, "point");
+        expect(again[0]?.args?.drag).not.toEqual({ id });
     });
     it("is for a point only", () => {
         for (const core of ["js", "cells"] as CoreName[]) {

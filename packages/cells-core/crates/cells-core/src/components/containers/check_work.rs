@@ -309,20 +309,35 @@ fn warn_unused_weight(ctx: &mut PlanCtx<'_, '_>) {
 /// `submitAllAnswers` of a container whose `numAttemptsLeft` and
 /// `numSubmissions` are at `left` and `count`: with an attempt left, each
 /// answer under it (nested containers' too) that was not just submitted
-/// submits, and the submission is counted, in one tick (ADR 0042).
+/// submits, and the submission is counted, in one tick (ADR 0042). An
+/// answer and an extend of it in the container are one answer, which
+/// submits once (REFERENCES-1.9, #5154).
 pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Vec<Request> {
     if view.value(left) < 1.0 {
         return Vec::new();
     }
     let mut requests = Vec::new();
-    for a in view.descendants_acting("submitAnswer") {
-        // Its `justSubmitted`, where its type scores it: an answer's, a
-        // pretzel's.
-        let just = match view.type_of(a).scored() {
-            Some(crate::components::Scored::Item { just_submitted, .. }) => just_submitted,
-            _ => answer::Props::AT.justSubmitted,
-        };
-        if view.value_of(a, just) == 1.0 {
+    let answers = view.descendants_acting("submitAnswer");
+    // Its `justSubmitted`, where its type scores it: an answer's, a
+    // pretzel's; the cell an extend shares with its source.
+    let just = |a: crate::CompIdx| match view.type_of(a).scored() {
+        Some(crate::components::Scored::Item { just_submitted, .. }) => just_submitted,
+        _ => answer::Props::AT.justSubmitted,
+    };
+    let state = |a: crate::CompIdx| view.cell_of(a, just(a));
+    // Of those sharing one state, the one that submits: the source, which
+    // a host knows the answer by (its number and its name), when it is
+    // among them; else the first.
+    let submits = |a: crate::CompIdx| {
+        let mine = state(a);
+        let sharing = || answers.iter().copied().filter(|&b| state(b) == mine);
+        match sharing().find(|&b| view.referent_of(b).is_none()) {
+            Some(source) => source == a,
+            None => sharing().next() == Some(a),
+        }
+    };
+    for &a in &answers {
+        if view.value_of(a, just(a)) == 1.0 || !submits(a) {
             continue;
         }
         requests.extend(view.act(a, "submitAnswer"));

@@ -53,6 +53,9 @@ component! {
     /// is. `$p` is the problem itself, read through its props (D46).
     tags: ["parsons"],
     flags: [container, worked],
+    // A problem with no label and no short description is reported
+    // (DIAGNOSTICS-1.3, #5244).
+    needs: Label,
     sequence: [initialOrder, solutionOrder, solutionIndents]
         live [initialOrder: numBlocks, solutionOrder: numBlocksInSolution, solutionIndents: numBlocksInSolution],
     props {
@@ -149,12 +152,44 @@ pub(crate) mod block {
                 "A `<block>` has no content, so a student sees an empty block.",
             );
         }
+        // An indent its problem's `maxIndent` doesn't allow, which a
+        // student could never give it: an error at it, read as not written
+        // (DIAGNOSTICS-2.8, #5234).
+        let literal = |text: Option<Option<String>>| {
+            text.flatten()
+                .and_then(|t| t.trim().parse::<f64>().ok())
+                .map(f64::round)
+        };
+        let parsons = |ty| ty == ComponentType::Parsons;
+        let max = literal(ctx.enclosing_attr(parsons, "maxIndent")).filter(|m| *m >= 0.0);
+        let horizontal = ctx
+            .enclosing_attr(parsons, "layout")
+            .flatten()
+            .is_some_and(|l| l.trim().eq_ignore_ascii_case("horizontal"));
+        let given = attrs
+            .indent
+            .as_ref()
+            .and_then(|s| ctx.source_text(s))
+            .and_then(|t| t.trim().parse::<f64>().ok())
+            .map(f64::round);
+        let refused = !attrs.distractor
+            && !horizontal
+            && given.is_some_and(|i| i < 0.0 || max.is_some_and(|m| i > m));
+        if refused && let Some(i) = given {
+            let max = max.map_or_else(|| "?".to_string(), |m| m.to_string());
+            ctx.error_at_attribute(
+                "indent",
+                "doenet-w0257",
+                &format!("A `<block>` has indent {i}, but a student can only indent from 0 to {max}, so this problem cannot be solved. Change the block's `indent` or the `maxIndent` of the `<parsons>`."),
+                &[("indent", i.to_string()), ("maxIndent", max)],
+            );
+        }
         let indent = match attrs.indent {
-            Some(source) => {
+            Some(source) if !refused => {
                 let given = wiring.hidden(source);
                 Wire::computed(OpSpec::Round, vec![given])
             }
-            None => Wire::constant(0.0),
+            _ => Wire::constant(0.0),
         };
         wiring.set_planned(Planned {
             indent,
@@ -199,6 +234,8 @@ struct BlockInfo {
     indent: Option<Option<f64>>,
     /// The `<anyOrder>` it sits in, by place.
     group: Option<usize>,
+    /// Its content, when that is text alone, white space collapsed.
+    text: Option<String>,
 }
 
 /// The blocks among the problem's children and its `<anyOrder>`s', each
@@ -207,40 +244,46 @@ struct BlockInfo {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let reached = ctx.children_through(|ty| ty == ComponentType::AnyOrder);
-    if reached
+    // Each warning about one block or one `<anyOrder>` is at it
+    // (parsons.diagnostics, #5243).
+    for r in reached
         .iter()
-        .any(|r| r.ty == ComponentType::AnyOrder && r.depth > 0)
+        .filter(|r| r.ty == ComponentType::AnyOrder && r.depth > 0)
     {
-        ctx.warn(
+        ctx.warn_at_child(
+            &r.inner,
             "doenet-w0258",
-            "An `<anyOrder>` cannot be nested inside another `<anyOrder>`.",
+            |_| "An `<anyOrder>` cannot be nested inside another `<anyOrder>`.".into(),
+            &[],
         );
     }
+    // The `<anyOrder>`s by place, as a block's `group` counts them.
+    let groups: Vec<Inner> = (reached.iter())
+        .filter(|r| r.ty == ComponentType::AnyOrder)
+        .map(|r| r.inner)
+        .collect();
     // A child it doesn't take does nothing, a warning at it, as the
     // current core gives (DIAGNOSTICS-2.1, #4928).
-    let mut stray: Vec<String> = Vec::new();
     for r in reached.iter().filter(|r| r.depth == 0) {
         let tag = r.ty.tag();
         // What a group or a repeat puts there is its own (#4925).
         let taken = matches!(r.ty, ComponentType::Block | ComponentType::AnyOrder)
             || matches!(tag, "label" | "description" | "shortDescription" | "setup")
             || r.ty.structure_kind().is_some();
-        let name = format!("`<{tag}>`");
-        if !taken && !stray.contains(&name) {
-            stray.push(name);
+        if !taken {
+            // At it, one each (parsons.diagnostics, #5243).
+            let children = format!("`<{tag}>`");
+            ctx.warn_at_child(
+                &r.inner,
+                "doenet-w0107",
+                |_| format!("Invalid children for `<parsons>`: Found invalid children: {children}"),
+                &[
+                    ("componentType", "parsons".into()),
+                    ("children", children.clone()),
+                    ("rowOfTabular", "false".into()),
+                ],
+            );
         }
-    }
-    if !stray.is_empty() {
-        let children = stray.join(", ");
-        ctx.warn_with(
-            "doenet-w0107",
-            &format!("Invalid children for `<parsons>`: Found invalid children: {children}"),
-            &[
-                ("componentType", "parsons".into()),
-                ("children", children.clone()),
-                ("rowOfTabular", "false".into()),
-            ],
-        );
     }
     let blocks: Vec<BlockInfo> = reached
         .iter()
@@ -263,6 +306,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 distractor,
                 indent,
                 group: r.within,
+                text: ctx.child_literal_text(r.inner.elem()),
             }
         })
         .collect();
@@ -275,7 +319,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let horizontal = attrs.layout == Some("horizontal");
     let indent_given = blocks.iter().any(|b| b.indent.is_some());
     let graded = indent_given && !horizontal;
-    diagnose(ctx, &blocks, horizontal, indent_given);
+    diagnose(ctx, &blocks, &groups, horizontal, indent_given);
 
     // Each block's segment: an `<anyOrder>`'s solution blocks one, each
     // other solution block one of its own, a distractor 0.
@@ -426,11 +470,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ))
     };
 
-    // Its largest indent: `maxIndent`, else one more than the largest a
-    // block is given; 1 when that is no integer of at least 1.
-    let max_indent = match attrs.maxIndent {
-        Some(source) => wiring.hidden(source),
-        None => {
+    // Its largest indent: `maxIndent` rounded, 0 for none (#5244), else
+    // one more than the largest a block is given. A negative one is an
+    // error at it, read as not written (DIAGNOSTICS-2.8, #5234); one a
+    // value gives, read so while it is.
+    let written = match attrs.maxIndent {
+        Some(source) if source.literal().is_some_and(|v| v.round() < 0.0) => {
+            let text = ctx.written_attr_text("maxIndent").unwrap_or_default();
+            ctx.error_not_boxing(&Error::BadParameter {
+                attr: "maxIndent".into(),
+                text: text.trim().into(),
+                wanted: crate::error::Wanted::NotNegative,
+            });
+            None
+        }
+        written => written,
+    };
+    let default = {
+        {
             let largest = if n == 0 {
                 wiring.hidden(Source::constant(0.0))
             } else {
@@ -446,18 +503,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             wiring.hidden(Source::computed_k(OpSpec::Add, largest, 1.0))
         }
     };
-    let integer = wiring.hidden(Source::computed(OpSpec::IsInteger, vec![max_indent]));
-    let at_least_one = wiring.hidden(Source::op(
-        OpSpec::Le,
-        vec![Arg::Const(1.0), Arg::Own(max_indent)],
-    ));
-    let valid = wiring.hidden(Source::computed(OpSpec::Mul, vec![integer, at_least_one]));
-    let which = wiring.hidden(Source::computed_k(OpSpec::Add, valid, 1.0));
-    let one = wiring.hidden(Source::constant(1.0));
-    let max_indent = Source::computed(
-        OpSpec::Vec(VecOp::Choose { n: 2 }),
-        vec![which, one, max_indent],
-    );
+    let max_indent = match written {
+        Some(source) => {
+            let given = wiring.hidden(source);
+            let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![given]));
+            let valid = wiring.hidden(Source::op(
+                OpSpec::Le,
+                vec![Arg::Const(0.0), Arg::Own(rounded)],
+            ));
+            let which = wiring.hidden(Source::computed_k(OpSpec::Add, valid, 1.0));
+            Source::computed(
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![which, default, rounded],
+            )
+        }
+        None => Source::Flow(Flow::Alias(Arg::Own(default))),
+    };
 
     let layout = ctx.intern(if horizontal { "horizontal" } else { "vertical" });
     let at = Props::PORTS;
@@ -495,7 +556,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 
 /// The authoring warnings that the structure settles, as the current
 /// core's.
-fn diagnose(ctx: &mut PlanCtx<'_, '_>, blocks: &[BlockInfo], horizontal: bool, indent_given: bool) {
+fn diagnose(
+    ctx: &mut PlanCtx<'_, '_>,
+    blocks: &[BlockInfo],
+    any_orders: &[Inner],
+    horizontal: bool,
+    indent_given: bool,
+) {
     let needed = blocks.iter().filter(|b| !b.distractor).count();
     if needed == 0 {
         ctx.warn(
@@ -503,10 +570,13 @@ fn diagnose(ctx: &mut PlanCtx<'_, '_>, blocks: &[BlockInfo], horizontal: bool, i
             "This `<parsons>` has no `<block>` that belongs in the solution, so it can never be marked correct. Add at least one `<block>` that is not a distractor.",
         );
     }
-    if blocks.iter().any(|b| b.distractor && b.group.is_some()) {
-        ctx.warn(
+    // At the block, or the `<anyOrder>`, each is about (#5243).
+    for b in blocks.iter().filter(|b| b.distractor && b.group.is_some()) {
+        ctx.warn_at_child(
+            &b.inner,
             "doenet-w0256",
-            "A distractor `<block>` inside `<anyOrder>` is treated as an ordinary distractor; `<anyOrder>` only groups blocks that belong in the solution.",
+            |_| "A distractor `<block>` inside `<anyOrder>` is treated as an ordinary distractor; `<anyOrder>` only groups blocks that belong in the solution.".into(),
+            &[],
         );
     }
     if needed == 1 {
@@ -532,11 +602,54 @@ fn diagnose(ctx: &mut PlanCtx<'_, '_>, blocks: &[BlockInfo], horizontal: bool, i
             entry.1.map(|k| k + 1)
         };
     }
-    if groups.iter().any(|&(_, size)| size.is_some_and(|k| k < 2)) {
-        ctx.warn(
+    for &(g, size) in &groups {
+        let Some(at) = any_orders
+            .get(g.wrapping_sub(1))
+            .filter(|_| size.is_some_and(|k| k < 2))
+        else {
+            continue;
+        };
+        ctx.warn_at_child(
+            at,
             "doenet-w0262",
-            "An `<anyOrder>` needs at least two blocks that belong in the solution; with fewer it has no effect.",
+            |_| "An `<anyOrder>` needs at least two blocks that belong in the solution; with fewer it has no effect.".into(),
+            &[],
         );
+    }
+    // A block too long to arrange in a row, and two a student can't tell
+    // apart unless together in one `<anyOrder>`: at the block, the later
+    // of two, once a text (parsons.diagnostics, #4928).
+    const MAX_HORIZONTAL_BLOCK_LENGTH: usize = 40;
+    let mut reported: Vec<&str> = Vec::new();
+    for (i, b) in blocks.iter().enumerate() {
+        let Some(text) = b.text.as_deref().filter(|t| !t.is_empty()) else {
+            continue;
+        };
+        let length = text.chars().count();
+        if horizontal && length > MAX_HORIZONTAL_BLOCK_LENGTH {
+            ctx.warn_at_child(
+                &b.inner,
+                "doenet-w0261",
+                |_| format!("A `<block>` has {length} characters. Blocks longer than {MAX_HORIZONTAL_BLOCK_LENGTH} characters are hard to arrange when `layout` is `horizontal`; shorten it or use the vertical layout."),
+                &[
+                    ("length", length.to_string()),
+                    ("max", MAX_HORIZONTAL_BLOCK_LENGTH.to_string()),
+                ],
+            );
+        }
+        let duplicate = blocks[..i].iter().any(|o| {
+            o.text.as_deref() == Some(text)
+                && (o.group.is_none() || o.group != b.group || o.distractor || b.distractor)
+        });
+        if duplicate && !reported.contains(&text) {
+            reported.push(text);
+            ctx.warn_at_child(
+                &b.inner,
+                "doenet-w0265",
+                |_| format!("Two blocks have the same content ({text}), so a student cannot tell them apart and an answer that looks correct may be marked incorrect. Make them different, or put them next to each other inside an `<anyOrder>`."),
+                &[("text", text.to_string())],
+            );
+        }
     }
     if horizontal && indent_given {
         ctx.warn(

@@ -5796,14 +5796,6 @@ expectedFailures:
             - "after step 1 (drag): s shows"
             - "after step 2 (reload): o shows"
             - "after step 2 (reload): s shows"
-    cells:
-        ref: "#5285"
-        reason: "the opposite corner moves, and the side is neither write"
-        fails:
-            - "after step 1 (drag): o shows"
-            - "after step 1 (drag): s shows"
-            - "after step 2 (reload): o shows"
-            - "after step 2 (reload): s shows"
 ```
 
 ```yaml case
@@ -5824,14 +5816,6 @@ expectedFailures:
             - "after step 1 (drag): s shows"
             - "after step 2 (reload): o shows"
             - "after step 2 (reload): s shows"
-    cells:
-        ref: "#5285"
-        reason: "the opposite corner moves, and the side is neither write"
-        fails:
-            - "after step 1 (drag): o shows"
-            - "after step 1 (drag): s shows"
-            - "after step 2 (reload): o shows"
-            - "after step 2 (reload): s shows"
 ```
 
 ```yaml case
@@ -5843,15 +5827,6 @@ expect: { showsOf: [{ name: o, shows: "(0, 0)" }] }
 steps:
     - { do: drag, name: R, part: 3, to: [5, 4], expect: { showsOf: [{ name: o, shows: "(0, 0)" }, { name: s, shows: "5 5" }] } }
     - { do: reload, expect: { showsOf: [{ name: o, shows: "(0, 0)" }, { name: s, shows: "5 5" }] } }
-expectedFailures:
-    cells:
-        ref: "#5285"
-        reason: "the opposite corner moves, and the side is neither write"
-        fails:
-            - "after step 1 (drag): o shows"
-            - "after step 1 (drag): s shows"
-            - "after step 2 (reload): o shows"
-            - "after step 2 (reload): s shows"
 ```
 
 ```yaml case
@@ -5867,14 +5842,6 @@ expectedFailures:
     js:
         ref: "#5285"
         reason: "the opposite corner moves, and the height's write wins"
-        fails:
-            - "after step 1 (drag): o shows"
-            - "after step 1 (drag): s shows"
-            - "after step 2 (reload): o shows"
-            - "after step 2 (reload): s shows"
-    cells:
-        ref: "#5285"
-        reason: "the opposite corner moves, and the side is neither write"
         fails:
             - "after step 1 (drag): o shows"
             - "after step 1 (drag): s shows"
@@ -5902,18 +5869,6 @@ expectedFailures:
             - "after step 2 (drag): t shows"
             - "after step 3 (reload): o shows"
             - "after step 3 (reload): t shows"
-    cells:
-        ref: "#5285"
-        reason: "the opposite corner moves, and the side is neither write"
-        fails:
-            - "after step 1 (drag): o shows"
-            - "after step 1 (drag): s shows"
-            - "after step 2 (drag): t shows"
-            - "after step 2 (drag): u shows"
-            - "after step 3 (reload): o shows"
-            - "after step 3 (reload): s shows"
-            - "after step 3 (reload): t shows"
-            - "after step 3 (reload): u shows"
 ```
 
 ```yaml case
@@ -5932,14 +5887,6 @@ expectedFailures:
     js:
         ref: "#5285"
         reason: "the opposite corner moves, and at the first and the fourth the height's write wins"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): p shows"
-            - "after step 4 (drag): p shows"
-    cells:
-        ref: "#5285"
-        reason: "the opposite corner moves at the first and the second"
         fails:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"

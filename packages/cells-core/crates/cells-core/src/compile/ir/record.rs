@@ -458,6 +458,33 @@ impl Record {
         })
     }
 
+    /// Every attribute's references, in declaration order: a `Ref`'s, a
+    /// scalar's that is one, and a list's pieces' (#4944).
+    pub(in crate::compile) fn value_references(&self) -> Vec<RefId> {
+        use crate::compile::ir::Sel;
+        use crate::compile::ir::source::{Arg, Flow};
+        let scalar = |s: &Source| match s {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => Some(*p),
+            _ => None,
+        };
+        let mut refs = Vec::new();
+        for v in &self.values {
+            match v {
+                AttrValue::Ref(p) => refs.push(*p),
+                AttrValue::Scalar(s) => refs.extend(scalar(s)),
+                AttrValue::Scalars(xs) => refs.extend(xs.iter().filter_map(scalar)),
+                AttrValue::Entries(pieces) => {
+                    refs.extend(pieces.iter().filter_map(|piece| match piece {
+                        ListPiece::Reference(p) | ListPiece::Element(p) => Some(*p),
+                        _ => None,
+                    }))
+                }
+                _ => {}
+            }
+        }
+        refs
+    }
+
     /// A `Ref` or a `Component`: the reference, none when absent.
     #[allow(dead_code)]
     pub(crate) fn reference(&self, attr: Attr) -> Option<RefId> {
@@ -924,7 +951,9 @@ impl Reader<'_> {
         // A list of a repeat written as its `extend` or `copy` alone: the
         // reference is its content (names.md, #3015).
         if self.settled().extend_as_content.contains(&(t, e))
-            && let Some(a) = self.dast.attr(node, "extend")
+            && let Some(a) = ["extend", "copy", "copyWithState"]
+                .iter()
+                .find_map(|name| self.dast.attr(node, name))
         {
             // Then what is written in it (REFERENCES-1.9), a piece of its
             // own: `$s` and `3` are two, not `$s3`.
@@ -965,6 +994,26 @@ impl Reader<'_> {
         }
         if let Some(a) = given {
             record.children = self.given_children(ar, t, given_scope, a, planned_as)?;
+        }
+        // A value tag's `initialValue` is its content, which planning
+        // holds once made (COPIES-1.7, #3244); with content, `copy` or
+        // `extend`, which give the value too, an error.
+        if let Some(a) = self.dast.attr(node, "initialValue")
+            && planned_as
+                .def()
+                .attributes
+                .iter()
+                .any(|d| d.name == "initialValue")
+        {
+            if !matches!(record.children.content, Content::Absent)
+                || self.dast.extend_attr_count(node) > 0
+            {
+                return Err(Error::Banned(format!(
+                    "a <{}> with initialValue and also content, copy or extend: each gives its value; write one",
+                    self.dast.str(node)
+                )));
+            }
+            record.children = self.given_children(ar, t, scope, a, planned_as)?;
         }
         Ok(record)
     }
@@ -1075,6 +1124,25 @@ impl Reader<'_> {
                     .attr_peek(node, decl.name)
                     .is_some_and(|a| self.attr_text(a).is_none())
         });
+        // Or one reference to a component a module's attribute may give
+        // content (a select's letters to exclude), which the plan may read
+        // as text (#4944).
+        // A repeat's count follows its own way (a structural sequence).
+        // Only a type that draws reads its parameters so: the plans of
+        // others (a circle's radius) are shared, as they read nothing at
+        // the load.
+        let given = || {
+            !matches!(el.body, Body::Repeat { .. })
+                && el.planned_as.creates_variants().is_some()
+                && self.dast.attrs(node).any(|a| {
+                    self.attr_text(a).is_none()
+                        && self
+                            .single_macro(a)
+                            .and_then(|m| self.literal_target(t, el.name_scope, m))
+                            .is_some_and(|(tt, x)| self.declares_module_attr(ar, tt, x))
+                })
+        };
+        let referenced = referenced || given();
         if !referenced {
             return None;
         }
@@ -1240,7 +1308,10 @@ impl Reader<'_> {
             false
         };
         let held_here = match el.copy {
-            CopyKind::CopyWithState => el.cloned || made_again,
+            // Or made in an iteration of a repeat in one (#4944).
+            CopyKind::CopyWithState => {
+                el.cloned || made_again || el.node != NodeId::NONE && in_copy(t)
+            }
             _ => el.node != NodeId::NONE && in_copy(t),
         };
         if !held_here {
@@ -1374,14 +1445,21 @@ impl Reader<'_> {
             let value = self.parse_attr(ar, t, scope, node, decl)?;
             record.values.push(value);
         }
-        record.children = self.parse_children(
+        let joins = matches!(
+            component_type.list_entry(),
+            Some(crate::components::EntryKind::Number | crate::components::EntryKind::Math)
+        );
+        let was = std::mem::replace(&mut ar.refs_join, joins);
+        let children = self.parse_children(
             ar,
             t,
             scope,
             self.dast.children(node),
             &def.children,
             self.dast.str(node),
-        )?;
+        );
+        ar.refs_join = was;
+        record.children = children?;
         Ok(record)
     }
 
@@ -1485,6 +1563,29 @@ impl Reader<'_> {
                 content.push(n);
                 continue;
             }
+            // Among math members, a `<list>` writing no attribute, of text
+            // and references alone, is what it holds (a `<controlVectors>`'s
+            // `<list>$v1 $v2</list>`, #2995). One with attributes is no
+            // member, an error below.
+            if decl.kind == ChildrenKind::Math
+                && tag == "list"
+                && d.attrs(n).next().is_none()
+                && d.children(n)
+                    .iter()
+                    .all(|&c| d.kind(c) != NodeKind::Element)
+                && !decl
+                    .groups
+                    .iter()
+                    .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+            {
+                content.extend(
+                    d.children(n)
+                        .iter()
+                        .copied()
+                        .filter(|&c| !self.is_not_content(c)),
+                );
+                continue;
+            }
             let member = self.parse_member(ar, t, scope, n, decl, None)?;
             // A choice made with `extend` or `copyWithState` is an error at
             // it, boxed before its input, and no choice of it (ANSWERS-2.2).
@@ -1529,8 +1630,11 @@ impl Reader<'_> {
                 ar.whole_select = was;
                 Content::Value(children?)
             }
+            // The blank text between two references is kept too: it
+            // separates them (`$a $b` is two entries, `$a$b` one, #4885).
             ChildrenKind::List => {
-                Content::List(self.parse_list_children(ar, t, scope, tag, &content)?)
+                let spaced = self.with_inner_blanks(kids, &content);
+                Content::List(self.parse_list_children(ar, t, scope, tag, &spaced)?)
             }
         };
         Ok(children)
@@ -2041,7 +2145,15 @@ impl Reader<'_> {
             // content) is no text of its own.
             (1, _) if texts.iter().all(|&n| d.str(n).trim().is_empty()) => {
                 let p = self.plan_value_ref(ar, t, scope, macro_node, "a value")?;
-                ChildValue::Reference(self.shown_by_choice(ar, t, p).unwrap_or(p))
+                match self.shown_by_choice(ar, t, p) {
+                    Some(q) => ChildValue::Reference(q),
+                    // A conditional no stand-in reads, a case holding a
+                    // `$ref`: its content as written, which shows nothing
+                    // while no case is shown, not what a case holds back
+                    // (CHOICES-1.8, #5217).
+                    None if self.names_reactive_choice(ar, t, p) => ChildValue::Math,
+                    None => ChildValue::Reference(p),
+                }
             }
             (0, 1..) => ChildValue::Text {
                 text: texts.iter().map(|&n| d.str(n)).collect(),
@@ -2277,7 +2389,21 @@ impl Reader<'_> {
                 } else {
                     self.plan_scalar(ar, t, scope, d.attr_children(a))
                 };
-                let mut v = blank_on_bad_math(ar, r)?;
+                let mut v = match r {
+                    // What an `<indexOf>` or a `<searchSorted>` looks for,
+                    // written so it doesn't parse: an error at it, and the
+                    // blank (TYPES-2.6, DIAGNOSTICS-2.2).
+                    // One written as the blank, `＿`, is the blank, with none.
+                    Err(error @ Error::BadMath { .. }) if decl.name == "target" => {
+                        let blank = matches!(&error, Error::BadMath { text, .. }
+                            if text.chars().all(|c| c == '＿' || c.is_whitespace()));
+                        if !blank {
+                            ar.error_at_attribute(node, d.attr_name(a), &error);
+                        }
+                        Source::constant(crate::program::MISSING)
+                    }
+                    r => blank_on_bad_math(ar, r)?,
+                };
                 // A coordinate keeps the exact number it is written as
                 // (`x="1/2"`, ADR 0141).
                 // One written as a symbol (`x="2a"`) is its math.
@@ -2375,7 +2501,8 @@ impl Reader<'_> {
                             && decl.name == "credit" =>
                     {
                         let tag = d.str(node).to_string();
-                        let warning = crate::diagnostics::credit_not_a_number(node, tag, text);
+                        let warning =
+                            crate::diagnostics::credit_not_a_number_written(node, tag, text);
                         // The record is read again where its element is
                         // planned: one warning.
                         if !ar
@@ -2402,16 +2529,49 @@ impl Reader<'_> {
                     {
                         AttrValue::Absent
                     }
+                    // A choice's `credit` written as a condition the math
+                    // reader can't read (`$d <= 0.25`): its answer plans it
+                    // as a condition, so nothing is said here (#5223).
+                    Err(Error::BadMath { .. })
+                        if decl.name == "credit"
+                            && d.attr_children(a).iter().any(|&n| {
+                                d.kind(n) == NodeKind::Text
+                                    && crate::compile::stages::plan::reads_as_condition(d.str(n))
+                            }) =>
+                    {
+                        AttrValue::Absent
+                    }
                     // An action's target is what it writes, no number.
                     r if decl.name == "target" => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
                     r => {
                         let v = blank_on_bad_math(ar, r)?;
                         if decl.name == "credit" {
                             self.warn_credit_of_blank(ar, t, node, &v);
+                            crate::compile::diagnostics::credit_out_of_range(ar, d, node);
                         }
                         AttrValue::Scalar(self.number_of_text_ref(ar, t, v))
                     }
                 }
+            }
+            // An array or a set (`center="[3, 4]"`) isn't coordinates: an
+            // error at the attribute, naming it and the tuple to write, and
+            // the point blank (DIAGNOSTICS-2.3, #3327, #4868).
+            AttrKind::Point
+                if let Some(text) = d
+                    .attr_children(a)
+                    .iter()
+                    .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+                    .collect::<Option<String>>()
+                    && matches!(
+                        crate::components::geometry::point::not_coordinates(&text),
+                        Some(("array" | "set", _))
+                    ) =>
+            {
+                let error =
+                    crate::compile::read::not_coordinates_error(text.trim(), d.attr_name(a));
+                ar.error_at(node, &error);
+                let blank = || Source::constant(crate::program::MISSING);
+                AttrValue::Point(PointAttr::Point(GivenPoint::Tuple([blank(), blank()])))
             }
             AttrKind::Point => AttrValue::Point(match self.plan_point_attr(ar, t, scope, a) {
                 Ok(p) => PointAttr::Point(p),
@@ -2454,6 +2614,13 @@ impl Reader<'_> {
                         }) {
                             self.invalid_value(ar, node, a, InvalidKind::Number);
                         }
+                        AttrValue::Absent
+                    }
+                    // So is a region's `boundaryValues` (#5234).
+                    Err(Error::BadValue { .. })
+                        if decl.name == "boundaryValues" && self.attr_text(a).is_some() =>
+                    {
+                        self.invalid_value(ar, node, a, InvalidKind::Number);
                         AttrValue::Absent
                     }
                     list => AttrValue::Scalars(list?),
@@ -2741,6 +2908,10 @@ impl SourceReader<'_> {
         // an empty one in the middle (LISTS-1.6); `filled` is whether an
         // element child was the entry since the last comma.
         let mut filled = false;
+        // A list's references side by side are one entry; an operator's
+        // are operands of their own.
+        let joins = ar.refs_join
+            && ComponentType::from_tag(owner).is_some_and(crate::components::values::list::is_list);
         fn end(
             frags: &mut Vec<PieceFrag>,
             piece: &mut String,
@@ -2796,10 +2967,12 @@ impl SourceReader<'_> {
                 }
                 // Split by spaces, a reference with no space beside it is
                 // part of the entry the text there is (`2$a` is one
-                // entry, `2 $a` two; LISTS-1.6), and right after another
-                // reference an entry of its own (`$a$b` is two).
+                // entry, `2 $a` two; LISTS-1.6), and so is one right after
+                // another in a list (`$a$b` is their product, #4885). In an
+                // operator each is an operand of its own (`<sum>$a$b</sum>`
+                // adds two).
                 NodeKind::Macro if depth <= 0 && !commas => {
-                    if piece.is_empty() && !frags.is_empty() {
+                    if piece.is_empty() && !frags.is_empty() && !joins {
                         end(&mut frags, &mut piece, &mut pieces, false);
                     }
                     if !piece.is_empty() {
@@ -2860,6 +3033,21 @@ impl SourceReader<'_> {
                         _ => pieces.push(piece),
                     }
                     filled = true;
+                }
+                // A function's value (`$$f(1)`) in brackets is a coordinate,
+                // read as math as a reference there is (#5225).
+                NodeKind::Element if d.str(n) == "evaluate" => {
+                    frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    match element(ar, n)? {
+                        ListPiece::Element(p) | ListPiece::Reference(p) => {
+                            frags.push(PieceFrag::Ref(p));
+                        }
+                        _ => {
+                            return Err(Error::Unsupported(format!(
+                                "<evaluate> inside brackets among the children of <{owner}>"
+                            )));
+                        }
+                    }
                 }
                 NodeKind::Element => {
                     return Err(Error::Unsupported(format!(

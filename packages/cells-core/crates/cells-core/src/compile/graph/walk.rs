@@ -846,6 +846,13 @@ impl<'c> Stamp<'c> {
             }
             _ => return (vec![None], label),
         };
+        // Whether a math or a number is a number (#4176).
+        if then.is_number {
+            let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
+            let s = self.op(t, spec, vec![expr, node, nan]);
+            self.label(s, node, &label);
+            return (vec![Some(s)], Label::new());
+        }
         // A math's number, as a math (#3646).
         if then.number {
             let s = self.op(t, OpSpec::Sym(SymKind::MathNumber), vec![expr, node]);
@@ -1095,9 +1102,30 @@ impl<'c> Stamp<'c> {
             let live = self.slot(*c, live);
             self.g.list_indexes.push((*c, live, k, p));
         }
+        // An index a value gives, into a list's entries (#5214).
+        let live = match (&at, prop) {
+            (At::Comp(c @ Comp::Elem(..)), Some(prop))
+                if prop.sel == PropSel::At(PropAt::List)
+                    && entries.first().is_some_and(|e| e.index.is_dynamic()) =>
+            {
+                Some(
+                    self.component_type(*c)
+                        .live_len()
+                        .map(|live| self.slot(*c, live)),
+                )
+            }
+            _ => None,
+        };
         let (mut nodes, mut label) = self.targets_of(at, prop, label, t, None);
-        for entry in entries {
+        for (i, entry) in entries.iter().enumerate() {
+            self.last_index = None;
             (nodes, label) = self.entry_of(&nodes, entry, label, t);
+            if i == 0
+                && let Some(live) = live
+                && let Some((index, n)) = self.last_index.take()
+            {
+                self.g.value_indexes.push((index, n, live, p));
+            }
             self.walking = p;
         }
         (nodes, label)
@@ -1266,6 +1294,7 @@ impl<'c> Stamp<'c> {
             // The index cell's own walk, with its own label.
             let (index, index_label) = self.dynamic_index(&entry.index, t);
             let index = self.or_missing(index);
+            self.last_index = Some((index, n));
             let out = (0..width)
                 .map(|j| {
                     if n == 0 {
@@ -1473,6 +1502,13 @@ impl<'c> Stamp<'c> {
         // its component (ACTIONS-1.6, LISTS-2.4).
         let mut c = c;
         while prop.is_none() && self.component_type(c).stands_for_its_one() {
+            // A conditional is the case it shows, whichever that is: a
+            // stand-in following it, as the build has it (CHOICES-1.8,
+            // #3822), never one case read as though always shown.
+            if let Some(w) = self.case_stand_in(c) {
+                c = w;
+                continue;
+            }
             match self.shown_children(c)[..] {
                 [one] if !self.holds_text_beside(c) => c = one,
                 _ => break,
@@ -1480,7 +1516,14 @@ impl<'c> Stamp<'c> {
         }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
-        let c = match self.shown_children(c)[..] {
+        // Its children listed only when read as a value: a prop read of a
+        // component of many (the document's, by each element) stays linear.
+        let shown = if prop.is_none() {
+            self.shown_children(c)
+        } else {
+            Vec::new()
+        };
+        let c = match shown[..] {
             [one]
                 if prop.is_none()
                     && self.component_type(c).value_sel().is_none()
@@ -1514,6 +1557,8 @@ impl<'c> Stamp<'c> {
                     if ty.default_prop().is_some()
                         || !self.holds_text_beside(c)
                             && (self.shown_children(c).iter().all(|&k| {
+                                // A conditional, as the case it shows.
+                                let k = self.case_stand_in(k).unwrap_or(k);
                                 let kt = self.component_type(k);
                                 kt.math_list_ports().is_some()
                                     || kt.value_typed_by_element()
@@ -1529,6 +1574,25 @@ impl<'c> Stamp<'c> {
                         Some(_) => self.no_value_to_read(c),
                         None => None,
                     };
+                    // A repeat whose iterations each show a conditional
+                    // (`<sum><repeat …><conditionalContent>…` ) that is not
+                    // one value whichever case it shows: one with no else,
+                    // whose cases show values of different types, or text
+                    // read by a reference, not by a math (#3822).
+                    let error = error.or_else(|| {
+                        let repeat = matches!(c, Comp::Elem(t, e)
+                            if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Repeat { .. }));
+                        (repeat
+                            && self.shown_children(c).iter().any(|&k| {
+                                self.component_type(k).def().machinery
+                                    == Some(crate::components::Machinery::Choice)
+                            }))
+                        .then(|| {
+                            Error::Unsupported(
+                                "a repeat whose iterations hold a <conditionalContent>, read as a list of values, that may show no case or whose cases are not each one value of one type: give it an <else>, and write each case's value in a <number>, or each in a <math>".into(),
+                            )
+                        })
+                    });
                     let error = error.unwrap_or_else(|| Error::NoDefaultProp(self.comp_label(c)));
                     self.fail(error);
                     return none(label);
@@ -1753,6 +1817,18 @@ impl<'c> Stamp<'c> {
                     [at(0), at(1)]
                 })
                 .collect();
+        }
+        // A sequence of points (a curve's control vectors): each entry's
+        // two cells in turn.
+        if let Some(PropSel::At(PropAt::Sequence(i))) = sel {
+            let shape = self.shape(c);
+            if shape.sequence_width(i) == 2 {
+                let slots: Vec<usize> = shape.sequence_slots(self.n_public(c), i).collect();
+                return slots
+                    .chunks_exact(2)
+                    .map(|xy| [Some(self.slot(c, xy[0])), Some(self.slot(c, xy[1]))])
+                    .collect();
+            }
         }
         if sel != Some(PropSel::TableList) {
             self.fail(Error::UnknownProp {

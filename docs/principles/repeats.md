@@ -178,11 +178,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -415,11 +410,6 @@ expectedFailures:
             - 'no info at "<group extend=\"$r[2]\"/>"'
             - 'no info at "<group extend=\"$r[2].m\"/>"'
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -599,11 +589,6 @@ expectedFailures:
             - 'no info at "length=\"$n\""'
             - 'no info at "$r[3].g.m"'
             - 'no info at "$r[1].g.q.text"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load at the length a reader enters"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
@@ -661,11 +646,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
 ```
@@ -726,11 +706,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -797,11 +772,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -839,11 +809,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -885,11 +850,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -926,12 +886,6 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n1\""'
             - 'no info at "length=\"$n2\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n1\""'
-            - 'no info at "length=\"$n2\""'
 ```
 
 ```yaml case
@@ -954,11 +908,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
 ```
@@ -985,11 +934,6 @@ expectedFailures:
             - 'no info at "to=\"$n\""'
             - 'no info at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
             - 'no info at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1011,11 +955,6 @@ expectedFailures:
         fails:
             - 'no info at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
             - 'no info at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "to=\"$n\""'
 ```
 
@@ -1084,11 +1023,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$b\""'
-    cells:
-        ref: "#4847, #3798"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change; no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$b\""'
 ```
@@ -1161,12 +1095,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "from=\"$a\""'
-            - 'no info at "step=\"$s\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load, where a reader could leave something missing or unusable"
         fails:
             - 'no info at "from=\"$a\""'
@@ -1264,10 +1192,11 @@ doenetML: '<group name="g"><text>a</text><text>b</text></group><repeat for="$g" 
 expect: { shows: "ab item: ab" }
 expectedFailures:
     cells:
-        ref: "#5160"
-        reason: "a group of several is its children, not one item"
+        ref: "#5160, #3825"
+        reason: "a group of several in for is refused at the repeat, not yet one item"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$g\" valueName=\"v\"><p>item: $v</p></repeat>"'
 ```
 
 ```yaml case
@@ -1426,9 +1355,10 @@ expect: { shows: "[abc] [c], [x] abc" }
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a group of several values in for is iterated child by child ([a], [b], [c]; parked on #4057)"
+        reason: "a group of several values alone in for is refused at the repeat, not yet one item (parked on #4057)"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$h\" valueName=\"d\" name=\"r\">[$d]</repeat>"'
 ```
 
 ```yaml case
@@ -1491,9 +1421,10 @@ expect: { shows: "[1: (1,2)3] [125]" }
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a group holding a group, of values, is iterated child by child ([1], [2], [5]; parked on #4057)"
+        reason: "a group holding a group, of values, is refused at the repeat, not yet one item (parked on #4057)"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$nested\" valueName=\"v\">[$v]</repeat>"'
 ```
 
 ```yaml case

@@ -77,9 +77,16 @@ export function openInlineChoiceMenu() {
  * the document, drops a move that comes too soon after the last one, and
  * keeps nothing of the first move but the start of the drag; so the events
  * are sent there, apart, and the first move is to where the pointer went
- * down.
+ * down. With `release: false` the pointer stays down at `to`, so a case can
+ * look at the board mid-drag, then let go with `releaseInGraph`.
  */
-export function dragInGraph(selector, from, to, bounds = [-10, -10, 10, 10]) {
+export function dragInGraph(
+    selector,
+    from,
+    to,
+    bounds = [-10, -10, 10, 10],
+    { release = true } = {},
+) {
     cy.get(selector).then(($board) => {
         const board = $board[0];
         const rect = board.getBoundingClientRect();
@@ -110,8 +117,35 @@ export function dragInGraph(selector, from, to, bounds = [-10, -10, 10, 10]) {
                 pointer(x0 + t * (x1 - x0), y0 + t * (y1 - y0), 1),
             );
         }
-        cy.wait(50);
-        cy.document().trigger("pointerup", pointer(x1, y1, 0));
+        if (release) {
+            cy.wait(50);
+            cy.document().trigger("pointerup", pointer(x1, y1, 0));
+        }
+    });
+}
+
+/** Let go of a drag `dragInGraph` held (`release: false`) at `to`. */
+export function releaseInGraph(selector, to, bounds = [-10, -10, 10, 10]) {
+    cy.get(selector).then(($board) => {
+        const board = $board[0];
+        const rect = board.getBoundingClientRect();
+        const [xmin, ymin, xmax, ymax] = bounds;
+        cy.document().trigger("pointerup", {
+            pointerId: 1,
+            pointerType: "mouse",
+            isPrimary: true,
+            button: 0,
+            buttons: 0,
+            clientX:
+                rect.left +
+                board.clientLeft +
+                ((to[0] - xmin) / (xmax - xmin)) * board.clientWidth,
+            clientY:
+                rect.top +
+                board.clientTop +
+                ((ymax - to[1]) / (ymax - ymin)) * board.clientHeight,
+            force: true,
+        });
     });
 }
 

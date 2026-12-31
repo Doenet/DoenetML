@@ -41,6 +41,11 @@ pub(in crate::compile) struct Clones {
     /// child itself: the extends between that child and the clone, the one
     /// nearest the clone first.
     pub(in crate::compile) ref_children_through: HashMap<(TemplateId, RefChildId), Vec<ElemId>>,
+    /// `$ref` children of a linked extend's clones that read a part of
+    /// the extend's referent by its name (`$s.title` in section `s`): they
+    /// see the extend's, through the linked copies' maps as well
+    /// (REFERENCES-1.8, #3163).
+    pub(in crate::compile) root_parts: crate::fx::HashSet<(TemplateId, RefChildId)>,
     /// Each repeat rebuilt in a copied container in place of a clone of
     /// it (COPIES-1.10), by (template, element): the container copy it
     /// belongs to.
@@ -50,6 +55,11 @@ pub(in crate::compile) struct Clones {
     /// row): that counterpart, with its template. An answer's made
     /// children are linked through it too (#3015).
     pub(in crate::compile) linked: HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
+    /// Each row of a repeat rebuilt in a container a `copyWithState`
+    /// copies, planned as written, by (template, row): the reference to
+    /// its counterpart in the source's iteration, whose state and draws
+    /// it starts from (COPIES-1.3, #4433).
+    pub(in crate::compile) seeded: HashMap<(TemplateId, ElemId), RefId>,
 }
 
 /// One container copy's clones.
@@ -225,8 +235,13 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) award_sources: HashMap<(TemplateId, ElemId), ElemId>,
     /// By (template, adder), the reference an adder (a `<callAction
     /// actionName="addChildren">` with a static target) has to the count
-    /// of the children it adds, its target's `_addedChildren` (ADR 0138).
-    pub(in crate::compile) added: HashMap<(TemplateId, ElemId), RefId>,
+    /// of the children its target's `_addedChildren` holds (ADR 0138),
+    /// and its digit in that one's log: its place among the target's
+    /// adders, from 0.
+    pub(in crate::compile) added: HashMap<(TemplateId, ElemId), (RefId, u32)>,
+    /// By (template, element), what an `_addedChildren` is (ADR 0138, as
+    /// amended): a target's, or one gate of its iteration.
+    pub(in crate::compile) added_parts: HashMap<(TemplateId, ElemId), AddedPart>,
     /// By (template, list), the node of the list of its own pieces a bare
     /// `copy` copies, which outlining settled as a list of its own of those
     /// pieces, its `extend` dropped (#4106).
@@ -252,6 +267,20 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) order_kinds: HashMap<(TemplateId, ElemId), crate::compile::ValueKind>,
     /// The references in an answer's whens, by [`WhenRef`].
     pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
+    /// Per element reached through a reference, and whether a value a
+    /// repeat or a sequence gives was left unfollowed, whether what it
+    /// holds reads an input by any chain of references
+    /// ([`SourceReader::reads_an_input`](crate::compile::read::SourceReader::reads_an_input)).
+    /// Filled while planning, once names are final: a chain of n elements,
+    /// each reading the one before (`x="$q.x + 1"`), is walked once, not
+    /// once per element (DIAGNOSTICS-2.9). A cache.
+    pub(in crate::compile) input_reads:
+        std::cell::RefCell<HashMap<(TemplateId, ElemId, bool), bool>>,
+    /// The names an input's `bindValueTo` names whole (`bindValueTo="$n"`):
+    /// what they name a reader sets through the input (DIAGNOSTICS-2.9).
+    /// Found the first time it is asked. A cache.
+    pub(in crate::compile) bound_by_input:
+        std::cell::OnceCell<crate::fx::HashSet<crate::dast::StrId>>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the
     /// answer's `response` for that input, which it stands for.
     pub(in crate::compile) submitted: HashMap<WhenRef, ElemId>,
@@ -272,6 +301,10 @@ pub(in crate::compile) struct Settled {
     /// of texts marked isResponse that the response records, one entry
     /// each (#3668).
     pub(in crate::compile) entry_responses: HashMap<(TemplateId, ElemId), Vec<RefId>>,
+    /// By (template, list), the references to the places of a
+    /// spreadsheet read as points that a `<list extend="$s.pointsInCells">`
+    /// holds, an entry each, row by row (#5253).
+    pub(in crate::compile) grid_point_lists: HashMap<(TemplateId, ElemId), Vec<RefId>>,
     /// By (template, answer), each `<collect isResponse>` in its whens
     /// (#3668): one response of what it collects, counted as a response
     /// per component it collects.
@@ -286,6 +319,10 @@ pub(in crate::compile) struct Settled {
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.
     pub(in crate::compile) for_answer: HashMap<(TemplateId, ElemId), Vec<(InputKey, RefId)>>,
+    /// By (template, answer), the inputs outside it that name it with
+    /// `forAnswer` and record a value at a submission (a `<parsons>`,
+    /// #5244), in document order: a value response each.
+    pub(in crate::compile) for_answer_recorders: HashMap<(TemplateId, ElemId), Vec<ElemId>>,
     /// By (template, answer), what the references among its content and
     /// its awards' content give, when they agree on a text or a boolean
     /// and nothing else decides its type: its typed content then does
@@ -357,6 +394,11 @@ pub(in crate::compile) struct Settled {
     /// extend or copy makes reads, whose own `hide` it takes where it
     /// writes none (INHERITANCE-2.4).
     pub(in crate::compile) content_extends: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// Each `copy` or `copyWithState` of a selection's or a sampler's one
+    /// value, read as its content (CHOICES-1.8), with the reference: a
+    /// copy holds what is picked when it is made, a seed of what reads it
+    /// (COPIES-1.5, #4876).
+    pub(in crate::compile) held_picks: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
     /// Each element whose `extend` or `copy` names a group of one, read as
     /// its one component (ADR 0076 §5): the reference to the group, whose
     /// own `hide` hides it too (INHERITANCE-2.4).
@@ -524,3 +566,17 @@ pub(in crate::compile) type ConsideredRepeat = (ElemId, TemplateId, Vec<(RefId, 
 /// An input an answer's when reads, as `input_named` keys it: how many
 /// templates up, and which element.
 pub(in crate::compile) type InputKey = (u32, ElemId);
+
+/// What an `_addedChildren` is (ADR 0138, as amended for #5416).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AddedPart {
+    /// Its target's: a repeat over the additions, as many as its count,
+    /// each by the adder its log's digit names, the log's digits in base
+    /// `base`, the number of its target's adders.
+    Outer { base: u32 },
+    /// In an iteration of the target's, the children of the adder of
+    /// digit `digit`: once where the log of the target's `_addedChildren`
+    /// (`log`, a reference to it) has that digit at the iteration's
+    /// place, else none.
+    Gate { digit: u32, base: u32, log: RefId },
+}

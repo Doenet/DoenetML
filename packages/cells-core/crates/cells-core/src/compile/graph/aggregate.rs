@@ -212,6 +212,8 @@ impl<'c> Stamp<'c> {
                 // The one stamped iteration's components: an entry's worth.
                 let per = crate::limits::byte(items.len());
                 for item in items {
+                    // A conditional, as the case it shows (#3822).
+                    let item = self.case_stand_in(item).unwrap_or(item);
                     let ty = self.component_type(item);
                     // The expression its value stands for, a math's handle,
                     // and the value, a lowered math's or a number's number.

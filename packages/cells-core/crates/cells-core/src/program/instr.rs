@@ -241,6 +241,20 @@ pub enum SymKind {
         /// Whether its parameter is the second coordinate.
         flipped: bool,
     },
+    /// The point of a parametric curve nearest (input 0, input 1),
+    /// distances measured in the scales of inputs 2 and 3, its parameter
+    /// from input 4 to input 5: its x and y. Inputs 6.. are its two
+    /// coordinates' functions (`D`, then one piece, each). Where it has no
+    /// point there, where it was asked to be.
+    NearestOnCurve,
+    /// The point of a `<curve>`'s Bézier spline nearest (input 0, input
+    /// 1), distances measured in the scales of inputs 2 and 3, its
+    /// parameter from input 4 to input 5: its x and y. Inputs 6.. are the
+    /// spline as [`Self::SampleBezier`] with `ends` reads it.
+    NearestOnSpline {
+        /// The uniform spline instead of the centripetal one.
+        uniform: bool,
+    },
     /// Inputs 2.. a function (`D`, then pieces) at `SAMPLES` evenly spaced
     /// x from input 0 to input 1: its curve.
     SampleFunction,
@@ -456,13 +470,20 @@ pub enum SymKind {
     /// with `remembers`, input 1 is the largest grid the value has had
     /// (a bound matrix input's, ADR 0094): an entry the resize adds is
     /// its entry there, and the inverse writes it too, the value merged
-    /// over it ([`Engine::remember_grid`](crate::sym::Engine::remember_grid)).
+    /// over it ([`Engine::remember_grid`](crate::sym::Engine::remember_grid)),
+    /// and input 2 is what an entry it adds holds where the grid has none
+    /// (its `defaultEntry`, or missing; #5249).
     MatrixSize {
         /// Columns rather than rows.
         cols: bool,
         /// Input 1 is the largest grid, which a resize fills from.
         remembers: bool,
     },
+    /// The anchor `(x, y)` of row `k` (input 1) a sort or a shuffle makes,
+    /// from the list of anchors input 0 holds (its private `rowAnchors`,
+    /// #4378), `(0, 0)` where it holds none: two outputs. Its inverse
+    /// writes input 0 with that row's anchor set, the list grown to hold it.
+    RowAnchor,
     /// The numerator (or, with `den`, the denominator) of the value input
     /// 0 holds, as a bound `<fractionInput>`'s box shows it
     /// ([`Engine::fraction_part`](crate::sym::Engine::fraction_part)).
@@ -481,6 +502,26 @@ pub enum SymKind {
     /// How many entries the value input 0 holds, read as a list's: a
     /// list's items, else 1; 0 for the missing value.
     ListCount,
+    /// What a chart's drawing chooses from its data (#2960), as the
+    /// current core's: input 0 its values, as a list (a number alone one
+    /// value); for a histogram's bins input 1 what `bins` lists, the
+    /// missing value for none. A list of numbers.
+    ChartData {
+        /// Which list it is.
+        datum: ChartDatum,
+    },
+    /// One bound of a chart's axes as its drawing chooses them (#2960),
+    /// as the current core's `xMin`, `yMin`, `xMax` or `yMax`: inputs the
+    /// four bounds written (NaN for none), what `bins` lists (the missing
+    /// value for none), then each series' values and its `x`, as lists,
+    /// the missing value for a series that writes no `x`. The missing value
+    /// where it has none ([`crate::program::chart_scale::bounds`]).
+    ChartBound {
+        /// How it is drawn.
+        kind: crate::program::chart_scale::ChartKind,
+        /// Which bound: 0 `xMin`, 1 `yMin`, 2 `xMax`, 3 `yMax`.
+        which: u8,
+    },
     /// The value input 0 holds, read as a list's, its first `max` items
     /// where it has more: a list with `maxNumber` over a value (ACTIONS-1.4).
     /// Its inverse writes a value of at most `max` entries to input 0,
@@ -1847,10 +1888,14 @@ impl SymKind {
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
             SymKind::PackLists { n, .. } => n as usize,
             SymKind::LineCoeffs | SymKind::FitPoints => 3,
+            SymKind::RowAnchor => 2,
             SymKind::IterateFunction { n } => 1 + n as usize,
             SymKind::IntervalEnds { vars, .. } => 4 * vars as usize,
             SymKind::PanelLayout { n } => 2 * n as usize + 3,
-            SymKind::ParseLength | SymKind::OnFunction { .. } => 2,
+            SymKind::ParseLength
+            | SymKind::OnFunction { .. }
+            | SymKind::NearestOnCurve
+            | SymKind::NearestOnSpline { .. } => 2,
             SymKind::MatchPattern => 2,
             SymKind::PeriodicSet { .. } => 3,
             SymKind::Interpolate { pieces, .. } => {
@@ -1946,6 +1991,8 @@ impl SymKind {
                 remembers: true, ..
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
+            // A made row's anchor, the sort's list of them (#4378).
+            SymKind::RowAnchor => 1,
             // A matrix input's boxes, not its size (#4549).
             SymKind::Grid => !0b11,
             SymKind::Substitute { .. }
@@ -2232,6 +2279,7 @@ impl SymKind {
                 | SymKind::MergeExtrema
                 | SymKind::Grid
                 | SymKind::ListOfMath
+                | SymKind::ChartData { .. }
                 | SymKind::ListOfProducts { .. }
                 | SymKind::ListAmong { .. }
                 | SymKind::EmptyIfMissing { text: false }
@@ -2384,6 +2432,25 @@ const _: () = assert!(std::mem::size_of::<SymKind>() == 32);
 // needs more goes in a program table (`Operands`), as `Vec` and `Sym` do.
 const _: () = assert!(std::mem::size_of::<Instr>() == 16);
 
+/// A list a chart's drawing chooses ([`SymKind::ChartData`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChartDatum {
+    /// A histogram's cut points, each bin `[a, b)`, or with `right`
+    /// `(a, b]`.
+    BinEdges {
+        /// Whether a bin holds its upper cut point.
+        right: bool,
+    },
+    /// How many of its values fall in each of those bins.
+    BinCounts {
+        /// Whether a bin holds its upper cut point.
+        right: bool,
+    },
+    /// The values a box plot draws beyond its whiskers: more than one and
+    /// a half interquartile ranges past the nearer quartile, in order.
+    Outliers,
+}
+
 impl OpSpec {
     /// How many inputs the operator reads; `usize::MAX` for one that takes
     /// any number (`accepts`).
@@ -2444,8 +2511,12 @@ impl OpSpec {
                 | SymKind::OnFunction { .. }
                 | SymKind::SampleFunction
                 | SymKind::SampleBezier { .. }
+                | SymKind::NearestOnSpline { .. }
                 | SymKind::BezierEnds { .. },
             ) => usize::MAX,
+            OpSpec::Sym(SymKind::NearestOnCurve) => 6 + 2 * (DOMAIN_CELLS + PIECE_CELLS),
+            // With the allowed error its third operand (#5580).
+            OpSpec::Sym(SymKind::Compare { opts }) if opts.error_from_arg => 3,
             OpSpec::Sym(
                 SymKind::DerivativeBy
                 | SymKind::Subset { .. }
@@ -2460,13 +2531,19 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => usize::MAX,
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
+            OpSpec::Sym(SymKind::ChartData {
+                datum: ChartDatum::Outliers,
+            }) => 1,
+            OpSpec::Sym(SymKind::ChartData { .. }) => 2,
+            OpSpec::Sym(SymKind::ChartBound { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::Interpolate { n, .. }) => {
                 3 + INTERPOLATE_POINT_CELLS * *n as usize
             }
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => usize::MAX,
-            OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
+            OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + 2 * *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
+            OpSpec::Sym(SymKind::RowAnchor) => 2,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextListEquals { typed, n, .. }) => {
                 (if *typed == 0 { 1 } else { *typed as usize }) + *n as usize
@@ -2596,16 +2673,26 @@ impl OpSpec {
             OpSpec::Sym(
                 SymKind::SampleBezier { ends: false, .. } | SymKind::BezierPoints { .. },
             ) => n >= 1 && (n - 1).is_multiple_of(BEZIER_POINT_CELLS),
+            OpSpec::Sym(SymKind::NearestOnSpline { .. }) => {
+                n >= 13 && (n - 13).is_multiple_of(BEZIER_POINT_CELLS)
+            }
             OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierEnds { .. }) => {
                 n >= 7 && (n - 7).is_multiple_of(BEZIER_POINT_CELLS)
             }
-            // The `xscale`, the domain and any number of pieces.
-            OpSpec::Sym(SymKind::Extrema { .. }) => {
-                n > DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
+            // The `xscale`, the domain and any number of pieces, each with
+            // a cell more where it may be nested.
+            OpSpec::Sym(SymKind::Extrema { of, .. }) => {
+                let piece = match of {
+                    crate::sym::extrema::Pieces::Nested => PIECE_CELLS + 1,
+                    _ => PIECE_CELLS,
+                };
+                n > DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(piece)
             }
             OpSpec::Sym(SymKind::Applied) => n == 3 + DOMAIN_CELLS + PIECE_CELLS,
             // Its size, then any number of entries.
             OpSpec::Sym(SymKind::Grid) => n >= 2,
+            // The four bounds and the bins, then two per series.
+            OpSpec::Sym(SymKind::ChartBound { .. }) => n >= 5 && (n - 5).is_multiple_of(2),
             // Any number of entries, none included.
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => true,
             // The variable and any number of pieces.
@@ -2709,6 +2796,7 @@ mod arity {
             OpSpec::Vec(VecOp::PolygonMeasures { n: 3 }),
             OpSpec::Vec(VecOp::Turn),
             OpSpec::Vec(VecOp::Attract),
+            OpSpec::Vec(VecOp::HeldIn),
             OpSpec::Vec(VecOp::SegmentPolar {
                 slope_written: true,
             }),
@@ -2784,6 +2872,8 @@ mod arity {
             OpSpec::Sym(SymKind::EvalFunction),
             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
             OpSpec::Sym(SymKind::OnFunction { flipped: false }),
+            OpSpec::Sym(SymKind::NearestOnCurve),
+            OpSpec::Sym(SymKind::NearestOnSpline { uniform: false }),
             OpSpec::Sym(SymKind::SampleFunction),
             OpSpec::Sym(SymKind::DerivativeBy),
             OpSpec::Sym(SymKind::SampleBezier {
@@ -2844,6 +2934,10 @@ mod arity {
                 max: true,
                 of: crate::sym::extrema::Pieces::One,
             }),
+            OpSpec::Sym(SymKind::Extrema {
+                max: false,
+                of: crate::sym::extrema::Pieces::Nested,
+            }),
             OpSpec::Sym(SymKind::MergeExtrema),
             OpSpec::Sym(SymKind::BezierPoints {
                 kind: 2,
@@ -2872,6 +2966,16 @@ mod arity {
             OpSpec::Sym(SymKind::ListItem),
             OpSpec::Sym(SymKind::PointInSpace),
             OpSpec::Sym(SymKind::ListCount),
+            OpSpec::Sym(SymKind::ChartData {
+                datum: ChartDatum::BinEdges { right: false },
+            }),
+            OpSpec::Sym(SymKind::ChartData {
+                datum: ChartDatum::Outliers,
+            }),
+            OpSpec::Sym(SymKind::ChartBound {
+                kind: crate::program::chart_scale::ChartKind::Point,
+                which: 0,
+            }),
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
                 matching: crate::program::TextMatch::Answer,
@@ -2963,6 +3067,7 @@ mod arity {
             OpSpec::Sym(SymKind::Column { k: 1 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
+            OpSpec::Sym(SymKind::RowAnchor),
             OpSpec::Sym(SymKind::LineCoeffs),
             OpSpec::Sym(SymKind::FitPoints),
             OpSpec::Sym(SymKind::PiecewiseCases),
@@ -3098,6 +3203,7 @@ mod arity {
                 // After the symbolic operators to 66.
                 VecOp::Turn => 67,
                 VecOp::Attract => 68,
+                VecOp::HeldIn => 194,
                 VecOp::SegmentPolar { .. } => 69,
                 VecOp::SegmentMirror => 70,
                 VecOp::SegmentMeasures => 71,
@@ -3164,6 +3270,7 @@ mod arity {
                     SymKind::LineCoeffs => 53,
                     SymKind::Tuple { .. } => 54,
                     SymKind::FractionPart { .. } => 55,
+                    SymKind::RowAnchor => 169,
                     SymKind::TextAsNumber { .. } => 56,
                     SymKind::TextAsMath => 57,
                     SymKind::TextAsMathIn(_) => 160,
@@ -3266,15 +3373,19 @@ mod arity {
                     SymKind::CoordEntry => 161,
                     SymKind::CoordCount => 162,
                     SymKind::NearestAlong { .. } => 150,
+                    SymKind::NearestOnCurve => 167,
+                    SymKind::NearestOnSpline { .. } => 168,
                     SymKind::PackLists { .. } => 151,
                     SymKind::TextListJoin { .. } => 153,
+                    SymKind::ChartData { .. } => 170,
+                    SymKind::ChartBound { .. } => 171,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 194;
+    const N_TAGS: usize = 200;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -3342,6 +3453,8 @@ mod arity {
                 OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
                     6 + DOMAIN_CELLS + PIECE_CELLS
                 }
+                OpSpec::Sym(SymKind::NearestOnCurve) => 6 + 2 * (DOMAIN_CELLS + PIECE_CELLS),
+                OpSpec::Sym(SymKind::NearestOnSpline { .. }) => 13 + 2 * BEZIER_POINT_CELLS,
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(
                     SymKind::SampleBezier { ends: false, .. } | SymKind::BezierPoints { .. },
@@ -3349,9 +3462,15 @@ mod arity {
                 OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierEnds { .. }) => {
                     7 + 2 * BEZIER_POINT_CELLS
                 }
+                OpSpec::Sym(SymKind::Extrema {
+                    of: crate::sym::extrema::Pieces::Nested,
+                    ..
+                }) => 1 + DOMAIN_CELLS + PIECE_CELLS + 1,
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
+                // The bounds and the bins, and one series.
+                OpSpec::Sym(SymKind::ChartBound { .. }) => 7,
                 OpSpec::Sym(
                     SymKind::EntriesList
                     | SymKind::EntriesVector

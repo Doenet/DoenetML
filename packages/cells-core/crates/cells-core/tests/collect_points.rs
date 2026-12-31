@@ -13,7 +13,8 @@ fn clean(src: &str) -> Document {
     let errors: Vec<_> = doc
         .diagnostics()
         .iter()
-        .filter(|d| !d.code.starts_with("doenet-a"))
+        // The info at a parameter a reader enters (DIAGNOSTICS-2.9).
+        .filter(|d| !d.code.starts_with("doenet-a") && d.code != "cells-parameter-may-empty")
         .collect();
     assert!(errors.is_empty(), "{src}: {errors:?}");
     doc

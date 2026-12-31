@@ -29,24 +29,20 @@
 # Every public property and attribute of the shared tags: a name no tag has,
 cobwebPolyline@rotationHandleVertices #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
 *@z                                #2866  accepted: an endpoint and an equilibrium point are points of a two-dimensional graph, their z the blank (endpoint, equilibriumPoint)
-*.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
-*.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
 *.conditionSatisfied               #2866  ADR 0017: a case's name names no component (case only)
-*.creditAchievedIfSubmit           #2866
-*.effectiveRenderer                #2866
-*.f                                #2866
-*.fractionSatisfiedIfSubmit        #2866
-*.fs                               #2866
-*.hasAuthorAnnotations             #2866
+*.effectiveRenderer                #4057  removed in 0.8: removed-in-0.8.md, a reference to it the error doenet-e0106
+*.f                                #4057  removed in 0.8: removed-in-0.8.md, a reference to it the error doenet-e0106
+*.fs                               #4057  removed in 0.8: removed-in-0.8.md, a reference to it the error doenet-e0106
+*.hasAuthorAnnotations             #4057  removed in 0.8: removed-in-0.8.md, a reference to it the error doenet-e0106
 *.maxNumber                        #2866  accepted: a list setting that changes no curve on the current core (controlVectors only, as its @maxNumber)
-*.numSubmittedResponses            #2866
-*.outliers                         #2866  parked: chart geometry, with the PreFigure drawing port (a series drawn as a box plot)
-*.prefigureXML                     #2866
+*.creditAchievedIfSubmit           #2866  an award's compares the responses last submitted, not those entered now: read, it would be another value than the current core's
+*.fractionSatisfiedIfSubmit        #2866  an award's compares the responses last submitted, not those entered now: read, it would be another value than the current core's
+*.prefigureXML                     #4057  removed in 0.8: removed-in-0.8.md, a reference to it the error doenet-e0106
 *.z                                #2866  accepted: LISTS-1.3, a number or a matrix has no coordinates (argMax, argMin, clampNumber, wrapNumberPeriodic, matrix; as their x and y)
 
 # ...and each one some tags have.
-anyOrder@asList                    #2866
-anyOrder@rendered                  #2866
+anyOrder@asList                    #5886
+anyOrder@rendered                  #5886
 argMax@assumptions                 #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
 argMax.assumptions                 #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
 argMax.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
@@ -62,10 +58,6 @@ case.hide                          #2866  ADR 0017: a case's name names no compo
 case.hidden                        #2866  ADR 0017: a case's name names no component
 case.disabled                      #2866  ADR 0017: a case's name names no component
 case.isResponse                    #2866  ADR 0017: a case's name names no component
-chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart.yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 clampFunction@extrema              #2866  accepted: the current core declares it and never gives it a value
 clampFunction@maxima               #2866  accepted: the current core declares it and never gives it a value
 clampFunction@minima               #2866  accepted: the current core declares it and never gives it a value
@@ -106,7 +98,6 @@ evaluate.assumptions               #2866  loud: refused where written; to wire u
 extractMath@assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
 extractMath.assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
 extractMath@parseScientificNotation #2866  accepted: the current core declares it and never reads it: its text is read without scientific notation
-indexOf.numItems                   #4191
 ionicCompound@atomicNumber         #2866  accepted: the current core declares it and never reads it (a compound reads its ions')
 ionicCompound@charge               #2866  accepted: the current core declares it and never reads it (a compound reads its ions')
 ionicCompound@symbol               #2866  accepted: the current core declares it and never reads it (a compound reads its ions')
@@ -115,16 +106,13 @@ matrix.x                           #2866  accepted: LISTS-1.3, a matrix has no c
 matrix.y                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
 option@selectForVariants           #3900  read by the select of an <option copy>
 option@selectWeight                #3900  read by the select of an <option copy>
-option.selectForVariants           #2866
 parabola@flipFunction              #5111  accepted: DIAGNOSTICS-2.8, a parabola has no flipFunction (docs/tags/parabola.md)
 parabola.flipFunction              #5111  accepted: DIAGNOSTICS-2.8, a parabola has no flipFunction (docs/tags/parabola.md)
-parsons@forAnswer                  #2866
 periodicSet@assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
 periodicSet.assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
 periodicSet@format                 #2866  accepted: the current core declares it and never reads it: a periodic set parses no text
 periodicSet@unordered              #2866  accepted: the current core deletes a periodic set's unordered
 piecewiseFunction.text             #2866  accepted: the current core declares it and shows a blank (its formula gives no text); refused where read (C5)
-searchSorted.numItems              #4191
 wrapFunctionPeriodic@extrema       #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@maxima        #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@minima        #2866  accepted: the current core declares it and never gives it a value

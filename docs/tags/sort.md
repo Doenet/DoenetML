@@ -134,11 +134,6 @@ expectedFailures:
         reason: "no warning at an index the DoenetML fixes past the end"
         fails:
             - 'after the load: no warning at "$l[$five]"'
-    cells:
-        ref: "#5214"
-        reason: "no warning at an index the DoenetML fixes past the end"
-        fails:
-            - 'after the load: no warning at "$l[$five]"'
 ```
 
 ```yaml case
@@ -332,14 +327,6 @@ expect:
         - { level: warning, marks: 'sortByProp="Y"', quotes: ['sortByProp="y"'] }
         - { level: warning, marks: 'sortByProp="Value"', quotes: ['sortByProp="value"'] }
         - { level: warning, marks: 'sortByProp="Y"', quotes: ['sortByProp="y"'] }
-expectedFailures:
-    cells:
-        ref: "#5344"
-        reason: "applied, with no warning"
-        fails:
-            - 'after the load: no warning at "sortByProp=\"X\""'
-            - 'after the load: no warning at "sortByProp=\"Y\""'
-            - 'after the load: no warning at "sortByProp=\"Value\""'
 ```
 
 ```yaml case
@@ -364,12 +351,6 @@ expect:
         - { name: a, shows: "(1, 2), (2, 0), (3, 1) | (2, 0), (3, 1), (1, 2) | (2, 0), (3, 1), (1, 2) | (0, 5), (1, 2), (2, 0), (2.5, 1), (3, 1) | 2, 3, 1" }
         - { name: b, shows: "(0, 5), (1, -1), (2, 3)" }
         - { name: c, shows: "(1, -1), (0, 5), (2, 3) | (0, 5), (1, -1), (2, 3)" }
-expectedFailures:
-    cells:
-        ref: "#5315"
-        reason: "a list of vectors is sorted by displacement"
-        fails:
-            - "after the load: c shows"
 ```
 
 ```yaml case
@@ -382,7 +363,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "sortByProp=\"unordered\""'
-            - 'after the load: no warning at "sortByProp=\"UNORDERED\""'
 ```
 
 ## As the document runs
@@ -424,11 +404,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -540,11 +515,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
 ```

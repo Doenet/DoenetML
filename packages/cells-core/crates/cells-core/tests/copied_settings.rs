@@ -246,11 +246,11 @@ fn a_text_setting_follows_the_text_it_names() {
 }
 
 /// The least width of a matrix or fraction input's boxes follows a
-/// reference, as a whole number from 0, and is no prop a reference reads,
-/// as in the current core.
+/// reference, a size, 20px where it reads none (#5192); a prop a reference
+/// reads, in its normal form.
 #[test]
 fn the_least_width_of_a_box_follows_a_reference() {
-    for (written, want) in [("40", 40.0), ("40.4", 40.0), ("-3", 0.0), ("x", 0.0)] {
+    for (written, want) in [("40", 40.0), ("40.4", 40.4), ("-3", 20.0), ("x", 20.0)] {
         for input in [
             r#"<matrixInput name="i" numColumns="2" minComponentWidth="$m"/>"#,
             r#"<math name="v">(1,2)</math><matrixInput bindValueTo="$v" minComponentWidth="$m"/>"#,
@@ -266,8 +266,12 @@ fn the_least_width_of_a_box_follows_a_reference() {
             );
         }
     }
-    let read = r#"<fractionInput name="i"/><p>$i.minComponentWidth</p>"#;
-    assert_eq!(errors(&load(read).unwrap()), ["doenet-e0106"]);
+    let read = load(
+        r#"<fractionInput name="i" minComponentWidth="120"/><p name="p">$i.minComponentWidth</p>"#,
+    )
+    .unwrap();
+    assert!(errors(&read).is_empty(), "{:?}", errors(&read));
+    assert_eq!(read.rendered_text(read.resolve_path("p").unwrap()), "120px");
 }
 
 /// What a renderer alone draws by follows a reference, on the element and

@@ -574,3 +574,19 @@ an else. While no case is shown it is the missing value, with `doenet-i0055` at
 the tag, decided at load, as for a tag made from a name in such a conditional
 (VALUES-1.2). It was refused (`doenet-e0065`, #4457). An empty `<else/>` is
 still refused: a branch that holds nothing has no component to stand for.
+
+## Amendment: a text input bound to a point, 2026-12-29
+
+An exception to §4's refusal of a value given whole to a prop of another
+type (`cells-value-does-not-fit`, `fit.rs`): a `<textInput>` whose value
+is a point (`<textInput>$P</textInput>`, `bindValueTo="$P"`, or `$P`
+written in a copy of a text input) shows the point's text, `(8, 9)`, as
+the spec's case asks (COPIES-1.10, #4979; decided on the spec's side over
+this ADR). Its value is the text of the tuple of the point's coordinates
+inside math (ADR 0089), as a math input bound to the point holds it
+(`text_input.rs`, `point_math`). An entry is written back by reading the
+typed text as math, the conversion a `<point>` uses: a tuple of the
+point's dimension writes each coordinate; any other text (`(1,2,3)` for a
+point in the plane, `x`, words) is a refused request, and the point is
+unchanged. Never a silent write. Every other text prop given a point whole
+is still refused.

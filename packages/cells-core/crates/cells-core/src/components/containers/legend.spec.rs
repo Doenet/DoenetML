@@ -22,6 +22,8 @@ spec! {
                     <line name="l" through="(0,0) (1,$k)"/>
                     <legend><label>slope <number name="s">$k</number></label></legend>
                   </graph>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input"]
         expect { "s.value" = 2 }
         request { "k.value" = 3 }
         expect { "s.value" = 3 }

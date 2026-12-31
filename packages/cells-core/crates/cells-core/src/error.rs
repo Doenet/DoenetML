@@ -877,6 +877,17 @@ pub enum Error {
         /// Its target as written (`$l`), when it writes one.
         target: Option<String>,
     },
+    /// A tag written without an attribute it can't work without
+    /// (DIAGNOSTICS-2.1, #5235): an error at the tag, boxing it.
+    #[error("<{tag}> needs `{attr}`: {why}")]
+    MissingAttribute {
+        /// The tag.
+        tag: String,
+        /// The attribute it needs.
+        attr: String,
+        /// What it can't do without it.
+        why: String,
+    },
     /// An action the DoenetML shows can never act, for the reason given
     /// (#4120, ACTIONS-1.3, ACTIONS-1.6): an error at load, boxing it.
     #[error("this <{tag}> can never act: {why}")]
@@ -926,8 +937,12 @@ pub enum Error {
     /// (`doenet-e0034`, ADR 0085).
     #[error("Variant name {0} that is specified for select is not a possible variant name.")]
     SelectVariantNotPossible(String),
-    /// Saved state handed to the core was written by another core release.
-    #[error("saved state from core release {saved} cannot be restored by release {core}")]
+    /// Saved state handed to the core was written by another minor
+    /// release of the core, or a later patch of its own; an earlier patch's
+    /// or its own restores (ADR 0148).
+    #[error(
+        "saved state from core release {saved}, of another minor release or a later patch, cannot be restored by release {core}"
+    )]
     OtherRelease {
         /// The release that wrote the state.
         saved: String,
@@ -955,6 +970,11 @@ pub enum Error {
     /// size.
     #[error("{0}")]
     TooLarge(String),
+    /// A graph's minimum and maximum written equal, on axis `x`, `y` or
+    /// `both`: no range to draw, an error at the graph, a box in its place
+    /// (graph.crossed-bounds, DIAGNOSTICS-2.1, #4079).
+    #[error("this `<graph>`'s {} equal: there is no range to draw", match *.0 { "x" => "`xMin` and `xMax` are", "y" => "`yMin` and `yMax` are", _ => "`xMin` and `xMax`, and its `yMin` and `yMax`, are" })]
+    GraphBoundsEqual(&'static str),
     /// A build after the load hit an error the load's checks should have caught
     /// (a core bug).
     #[error(

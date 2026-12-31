@@ -4,16 +4,17 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 
 ## Summary
 
-|                                                     | count |   of | share |
-| --------------------------------------------------- | ----: | ---: | ----: |
-| tags probed                                         |   269 |  269 |       |
-| properties missing                                  |    59 | 6263 |    1% |
-| … attribute echo                                    |    11 |      |       |
-| … computed                                          |    48 |      |       |
-| properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   206 | 4860 |    4% |
-| property references failing otherwise               |    16 |      |       |
-| attributes failing at the probe's value             |    64 |      |       |
+|                                                                | count |   of | share |
+| -------------------------------------------------------------- | ----: | ---: | ----: |
+| tags probed                                                    |   269 |  269 |       |
+| properties missing                                             |    52 | 6254 |    1% |
+| … attribute echo                                               |    13 |      |       |
+| … computed                                                     |    39 |      |       |
+| properties deferred, not probed: `doenetML` (#4057)            |   269 |      |       |
+| properties removed in 0.8, each an error (`removed-in-0.8.md`) |     9 |      |       |
+| attributes refused                                             |   206 | 4860 |    4% |
+| property references failing otherwise                          |    16 |      |       |
+| attributes failing at the probe's value                        |    64 |      |       |
 
 Properties counted on the tags that take a name. 1 tags refuse `name`, so none of their 7 properties can be referenced: `constraintUnion`. Their attributes are probed unnamed.
 
@@ -63,14 +64,14 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `ceil`                           |          0/50 |    0 |     0 |    0 |        0 |          1/28 |
 | `cell`                           |          0/18 |    0 |     0 |    0 |        0 |          0/13 |
 | `cellBlock`                      |           0/9 |    0 |     0 |    0 |        0 |           0/8 |
-| `chart`                          |          8/38 |    0 |     0 |    0 |        8 |          1/27 |
+| `chart`                          |          6/36 |    0 |     0 |    0 |        6 |          1/27 |
 | `choice`                         |          0/15 |    0 |     0 |    0 |        0 |          0/10 |
 | `choiceInput`                    |          0/29 |    0 |     0 |    0 |        0 |          0/17 |
 | `circle`                         |          0/43 |    0 |     0 |    0 |        0 |          1/38 |
 | `clampFunction`                  |          2/54 |    0 |     0 |    0 |        2 |          6/35 |
 | `clampNumber`                    |          4/52 |    0 |     0 |    1 |        3 |          2/30 |
 | `cobwebPolyline`                 |          0/46 |    0 |     0 |    0 |        0 |         13/40 |
-| `codeEditor`                     |          0/20 |    0 |     0 |    0 |        0 |          0/18 |
+| `codeEditor`                     |          2/20 |    0 |     0 |    2 |        0 |          0/18 |
 | `collect`                        |           0/6 |    0 |     0 |    0 |        0 |           0/3 |
 | `column`                         |          0/12 |    0 |     0 |    0 |        0 |          0/11 |
 | `conclusion`                     |          0/19 |    0 |     0 |    0 |        0 |          0/15 |
@@ -89,7 +90,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cumulativeMin`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeProduct`              |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeSum`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
-| `curve`                          |          2/47 |    0 |     0 |    0 |        2 |          1/34 |
+| `curve`                          |          0/45 |    0 |     0 |    0 |        0 |          1/34 |
 | `definition`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `delete`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `derivative`                     |          0/54 |    0 |     0 |    0 |        0 |          1/35 |
@@ -103,7 +104,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `ellipsis`                       |           0/8 |    0 |     0 |    0 |        0 |           1/6 |
 | `em`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `endpoint`                       |          0/40 |    0 |     0 |    0 |        0 |          2/30 |
-| `equilibriumCurve`               |          2/49 |    0 |     0 |    0 |        2 |          1/35 |
+| `equilibriumCurve`               |          0/47 |    0 |     0 |    0 |        0 |          1/35 |
 | `equilibriumLine`                |          0/38 |    0 |     0 |    0 |        0 |          1/26 |
 | `equilibriumPoint`               |          0/40 |    0 |     0 |    0 |        0 |          2/30 |
 | `evaluate`                       |          1/53 |    0 |     0 |    1 |        0 |          2/32 |
@@ -122,7 +123,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `functionIterates`               |          0/18 |    0 |     0 |    0 |        0 |          1/14 |
 | `gcd`                            |          0/52 |    0 |     0 |    0 |        0 |          1/30 |
 | `givenAnswer`                    |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `graph`                          |          3/49 |    0 |     0 |    0 |        3 |          0/41 |
+| `graph`                          |          0/46 |    0 |     0 |    0 |        0 |          0/41 |
 | `group`                          |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
 | `hasSameFactoring`               |          0/21 |    0 |     0 |    0 |        0 |          2/22 |
 | `hint`                           |           0/9 |    0 |     0 |    0 |        0 |           0/6 |

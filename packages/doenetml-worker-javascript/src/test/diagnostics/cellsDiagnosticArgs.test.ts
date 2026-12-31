@@ -150,7 +150,6 @@ const KNOWN_GAPS: Record<string, string> = {
     "doenet-w0138": "sends no component (tags/binCounts.md)",
     "doenet-w0139": "sends no count (tags/binCounts.md)",
     "doenet-w0140": "sends no component (tags/binCounts.md)",
-    "doenet-w0143": "sends no barWidth (tags/chart.md)",
     "doenet-w0182":
         "sends no component, property, reference, suggestion (principles/lists.md)",
     "doenet-w0197":

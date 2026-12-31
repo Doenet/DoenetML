@@ -179,6 +179,12 @@ impl ActionView<'_> {
         self.doc.cells[self.doc.comp_cells(comp)[prop].index()]
     }
 
+    /// The cell behind prop `prop` of component `comp`: one an extend
+    /// shares with its source.
+    pub(crate) fn cell_of(&self, comp: CompIdx, prop: usize) -> crate::CellIdx {
+        self.doc.comp_cells(comp)[prop]
+    }
+
     /// A request for `value` on prop `prop` of another component, `comp`,
     /// which must be one an action may write, as [`Self::request`]'s: a
     /// choice input that selects several writes its choices' flags.
@@ -426,6 +432,12 @@ impl ActionView<'_> {
         self.doc.comp_disabled(self.comp)
     }
 
+    /// Whether its prop `prop` is state a request writes, not a value
+    /// computed from others.
+    pub fn is_state(&self, prop: usize) -> bool {
+        self.doc.is_essential(self.doc.comp_cells(self.comp)[prop])
+    }
+
     /// Whether what holds the component (its `fixed`) refuses a request on
     /// its prop `prop` now.
     pub fn holds(&self, prop: usize) -> bool {
@@ -557,23 +569,13 @@ impl Document {
         let warns = self.component_type(comp).def().flags.warns_when_dropped;
         let node = self.components.dast_node[comp.index()];
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
-        out.warnings.extend(refusals);
+        out.refusals.extend(refusals);
         // An `<updateValue>` whose write its target can't take changes
-        // nothing, which it says (ACTIONS-1.4, `doenet-w0223`). A read-only
-        // document drops every write, which is no fault of the target.
-        // One its target can never take was said at load (#3178): once.
-        // One not said at load is decided by a value, which may change,
-        // so it is an info (DIAGNOSTICS-2.2, #4101).
-        let said_at_load = self
-            .diagnostics()
-            .iter()
-            .any(|d| d.code == "doenet-w0223" && d.node == Some(node));
-        if warns
-            && !self.read_only
-            && !out.dropped.is_empty()
-            && !said_at_load
-            && !self.error_within(node)
-        {
+        // nothing, which the call's update says (ACTIONS-1.4,
+        // `doenet-w0223`), each time, whatever the load said: a refusal is
+        // no diagnostic (step D, #5179). A read-only document drops every
+        // write, which is no fault of the target.
+        if warns && !self.read_only && !out.dropped.is_empty() && !self.error_within(node) {
             // A list whose entry has another dimension than the new
             // value's: that entry named (INTERACTION-1.6, #4120).
             let message = match self.entry_of_other_dimension(&out.dropped) {
@@ -583,11 +585,14 @@ impl Document {
                 ),
                 None => "this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)".into(),
             };
-            out.warnings.push(crate::Diagnostic::info(
-                "doenet-w0223",
-                (node != NodeId::NONE).then_some(node),
+            out.refusals.push(crate::tick::Refusal {
+                component: Some(comp),
+                node: (node != NodeId::NONE).then_some(node),
+                reason: crate::tick::RefusalReason::ChangedNothing,
+                code: "doenet-w0223",
                 message,
-            ));
+                args: Default::default(),
+            });
         }
         out
     }
@@ -813,14 +818,13 @@ impl Document {
             let submitted = self.act(a, "submitAnswer", &[]);
             out.changed.extend(submitted.changed);
             out.dropped.extend(submitted.dropped);
-            out.warnings.extend(submitted.warnings);
+            out.refusals.extend(submitted.refusals);
             out.follow_ups += submitted.follow_ups;
             // A submission whose rebuild failed says so, as its own tick
             // would (#3042).
-            if submitted.rebuild_failure.is_some() {
+            if submitted.rebuild_error.is_some() && !submitted.rebuilt {
                 out.rebuild_error = submitted.rebuild_error.clone();
-                out.rebuild_failure = submitted.rebuild_failure.clone();
-                out.rebuild_failure_box = submitted.rebuild_failure_box;
+                out.failure = submitted.failure.clone();
             }
             if submitted.rebuilt {
                 out.rebuilt = true;
@@ -883,7 +887,7 @@ impl Document {
             let Some(requests) = self.run_action(c, "trigger", &[], 0, checked, sinks) else {
                 continue;
             };
-            out.warnings.extend(self.refusals(refused));
+            out.refusals.extend(self.refusals(refused));
             let requests = self.with_math(requests, math);
             if self.read_only && !self.is_navigation(&requests) {
                 continue;
@@ -981,15 +985,17 @@ impl Document {
     }
 
     /// Record on `out` the rebuild that failed with `error`, refusing
-    /// `refused`: its error, its diagnostic, and where its error box goes.
+    /// `refused`: its error, and the refusal or the failure it is.
     pub(crate) fn refuse(
         &self,
         out: &mut crate::TickOutcome,
         error: &crate::Error,
         refused: &[Request],
     ) {
-        out.rebuild_failure = Some(self.rebuild_failure(error, refused));
-        out.rebuild_failure_box = self.refused_input(refused).map(|c| self.rebuild_box(c));
+        match self.rebuild_failure(error, refused) {
+            Ok(refusal) => out.refusals.push(refusal),
+            Err(failure) => out.failure = Some(failure),
+        }
         out.rebuild_error = Some(error.to_string());
     }
 
@@ -998,37 +1004,35 @@ impl Document {
         refused.iter().find_map(|r| self.input_owning(r.cell))
     }
 
-    /// A rebuild that failed with `error` as a diagnostic at the input of
-    /// the first of `refused`, the requests it dropped (#3042): a warning
-    /// when the change asked for more than the core builds (the document
-    /// goes on as it was), else an error, which is a core bug.
+    /// A rebuild that failed with `error`, at the input of the first of
+    /// `refused`, the requests it dropped (#3042): a refusal when the change
+    /// asked for more than the core builds (the document goes on as it
+    /// was), else a failure, which is a core bug.
     pub(crate) fn rebuild_failure(
         &self,
         error: &crate::Error,
         refused: &[Request],
-    ) -> crate::Diagnostic {
+    ) -> Result<crate::tick::Refusal, crate::tick::Failure> {
         let input = self.refused_input(refused);
         let node = input
             .map(|c| self.components.dast_node[c.index()])
             .filter(|n| !n.is_none());
         let message = format!("A change was refused, and the document was left as it was: {error}");
-        // The entry of one of these says that nothing changed.
-        let args = match error.code() {
-            "cells-too-large" | "cells-unsupported" | "cells-banned" => {
-                crate::diagnostics::texts(vec![("reason", "change".to_string())])
-            }
-            _ => crate::diagnostics::texts(error.args()),
-        };
         match error {
-            crate::Error::TooLarge(_) => crate::Diagnostic {
-                args,
-                ..crate::Diagnostic::warning(error.code(), node, message)
-            },
-            _ => crate::Diagnostic {
+            crate::Error::TooLarge(_) => Ok(crate::tick::Refusal {
+                component: input,
+                node,
+                reason: crate::tick::RefusalReason::TooLarge,
+                code: error.code(),
                 message,
-                args,
-                ..crate::Diagnostic::error(node, error)
-            },
+                // Its entry says that nothing changed.
+                args: crate::diagnostics::texts(vec![("reason", "change".to_string())]),
+            }),
+            _ => Err(crate::tick::Failure {
+                code: error.code(),
+                message,
+                node,
+            }),
         }
     }
 
@@ -1261,21 +1265,24 @@ impl Document {
             .is_some_and(|pi| self.cells[self.comp_cells(comp)[pi].index()] != 1.0)
     }
 
-    /// An info at each component whose call was refused: what refuses it
+    /// A refusal at each component whose call was refused: what refuses it
     /// is a value, which may change (DIAGNOSTICS-2.2).
-    fn refusals(&self, refused: RefCell<Vec<(CompIdx, &'static str)>>) -> Vec<crate::Diagnostic> {
+    fn refusals(
+        &self,
+        refused: RefCell<Vec<(CompIdx, &'static str)>>,
+    ) -> Vec<crate::tick::Refusal> {
         refused
             .into_inner()
             .into_iter()
             .map(|(c, action)| {
                 let node = self.components.dast_node[c.index()];
-                crate::Diagnostic {
+                crate::tick::Refusal {
+                    component: Some(c),
+                    node: (node != NodeId::NONE).then_some(node),
+                    reason: crate::tick::RefusalReason::NotAllowedNow,
+                    code: "cells-action-refused",
+                    message: format!("{action} changed nothing: its target doesn't allow it now"),
                     args: crate::diagnostics::texts(vec![("action", action.to_string())]),
-                    ..crate::Diagnostic::info(
-                        "cells-action-refused",
-                        (node != NodeId::NONE).then_some(node),
-                        format!("{action} changed nothing: its target doesn't allow it now"),
-                    )
                 }
             })
             .collect()
@@ -1518,12 +1525,11 @@ impl Document {
 /// changed cell.
 fn fold(out: &mut TickOutcome, tick: TickOutcome) {
     out.dropped.extend(tick.dropped);
-    out.warnings.extend(tick.warnings);
+    out.refusals.extend(tick.refusals);
     out.rebuild_passes += tick.rebuild_passes;
     if tick.rebuild_error.is_some() {
         out.rebuild_error = tick.rebuild_error;
-        out.rebuild_failure = tick.rebuild_failure;
-        out.rebuild_failure_box = tick.rebuild_failure_box;
+        out.failure = tick.failure;
     }
     if out.rebuilt || tick.rebuilt {
         out.rebuilt = true;

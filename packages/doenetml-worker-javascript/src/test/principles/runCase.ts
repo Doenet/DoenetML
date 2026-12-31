@@ -503,6 +503,7 @@ function drag(
     pointAction: string,
     inProgress: (at: number[]) => Record<string, unknown>,
     atRelease: boolean,
+    named = false,
 ): (
     componentIdx: number,
     componentType: string,
@@ -530,7 +531,7 @@ function drag(
                 "a drag's path is a list of the places it passes through, [[x1, y1], [x2, y2], …]",
             );
         }
-        return [
+        const actions: HeadlessAction[] = [
             ...(atRelease ? [...path, to as number[]] : path).map((at) => ({
                 componentIdx,
                 actionName: pointAction,
@@ -538,8 +539,23 @@ function drag(
             })),
             ...released(componentIdx, componentType, to, part),
         ];
+        // The cells core's drag identity (ADR 0120, A20): every move of
+        // the drag names it, and the release ends it.
+        if (named) {
+            const id = ++dragCount;
+            actions.forEach((action, k) => {
+                action.args = {
+                    ...action.args,
+                    drag: k === actions.length - 1 ? { id, end: true } : { id },
+                };
+            });
+        }
+        return actions;
     };
 }
+
+/** How many drags the cells core's actions have named: each its own id. */
+let dragCount = 0;
 
 /** A drag released at `to`, with no path: the one action each core's
  * renderer sends at the end of it (`drag`). */
@@ -1010,7 +1026,7 @@ const DRIVERS: Record<
         click: clickActions,
         submit: submitAnswer,
         typeCell: typeCell,
-        drag: drag("move", ([x, y]) => ({ x, y }), false),
+        drag: drag("move", ([x, y]) => ({ x, y }), false, true),
         navigate: navigate("changeBoundingBox"),
     },
 };

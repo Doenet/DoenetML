@@ -59,6 +59,9 @@ component! {
         // `credit_digits`).
         displayDigitsForCreditAchieved: echo("3"),
         numPremises: by_planner,
+        // How many premises were submitted: none before the first
+        // submission, then one per premise (#5245).
+        numSubmittedResponses: by_planner,
         numResponses: by_planner { read_by_action },
         // The premises and the responses taking part (not hidden): bit `k`
         // for item `k + 1`, in the order written.
@@ -337,16 +340,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 None => unknown = true,
             }
         }
+        // At the premise's `matches`: one naming no response can't be
+        // used, an error (DIAGNOSTICS-2.8, #5234); several without
+        // `allowMultipleMatches`, a warning (#4909).
         if unknown {
-            ctx.warn(
+            ctx.error_at_child_attribute(
+                &p.inner,
+                "matches",
                 "doenet-w0229",
                 "A `<premise>`'s `matches` names something that is no `<response>` of its `<matching>`.",
             );
         }
         if mask.count_ones() > 1 && !attrs.allowMultipleMatches {
-            ctx.warn(
+            let _ = ctx.warn_at_child_attribute(
+                &p.inner,
+                "matches",
                 "doenet-w0230",
                 "A `<premise>` has more than one correct response, but `allowMultipleMatches` is not set: only the first is correct.",
+                &[],
             );
             mask &= mask.wrapping_neg();
         }
@@ -576,8 +587,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         out_of_attempts,
         at.credit,
     )?;
+    let submitted_once = wiring.hidden(Source::computed_k(OpSpec::Min, at.numSubmissions, 1.0));
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
+        numSubmittedResponses: Source::computed_k(OpSpec::Mul, submitted_once, n as f64).into(),
         numResponses: Wire::constant(m as f64),
         activePremises: active_premises,
         activeResponses: active_responses,

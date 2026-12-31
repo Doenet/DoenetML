@@ -1067,6 +1067,20 @@ const PRESSED: Record<string, [string, [string, number][]]> = {
         [],
     ],
 };
+/** Where the current core submits an answer and its extend each, using two
+ * of the answer's submissions, which one answer shown twice is not: one
+ * click submits it once (REFERENCES-1.9; docs/tags/answer.md, "one click
+ * submits an answer and its extend in the container once", its js marker
+ * #5154). The cells core sends one event, the source's (the answer a
+ * host numbers and keys its responses by, wherever its extend is
+ * written), as the current core's first submission: the one submission,
+ * and the attempts it leaves. With one attempt, the current core's second
+ * is refused too. */
+const SUBMITS_ONCE = new Set([
+    "the whole document",
+    "the whole document, with a check work",
+    "the whole document, with attempts of its own",
+]);
 describe("the answer a submission names", () => {
     it.each(Object.keys(PRESSED))("%s pressed", async (name) => {
         const [source, presses] = PRESSED[name];
@@ -1120,7 +1134,13 @@ describe("the answer a submission names", () => {
                     e.result.numAttemptsLeft,
                 ]);
         }
-        expect(sent.cells).toEqual(sent.javascript);
+        if (SUBMITS_ONCE.has(name)) {
+            expect(sent.javascript.length).toBe(2);
+            const [, count, left] = sent.javascript[0];
+            expect(sent.cells).toEqual([["last", count, left]]);
+        } else {
+            expect(sent.cells).toEqual(sent.javascript);
+        }
         if (presses.length > 0) {
             expect(sent.cells).toEqual(
                 presses.map(([name], k) => [name, k + 1, null]),

@@ -194,8 +194,13 @@ impl Outlining<'_> {
         }
         match d.attr_peek(node, "vertices") {
             Some(a) => {
-                let m = self.rd().single_macro(a)?;
                 let rd = Reader::new(self.dast, &self.settled);
+                // Its one reference, or a repeat of points a value counts
+                // beside other points (#4852).
+                let m = match rd.single_macro(a) {
+                    Some(m) => m,
+                    None => rd.repeat_among_points(&mut self.ar, t, name_scope, a)?,
+                };
                 rd.plan_ref_naming(&mut self.ar, t, name_scope, m).ok()
             }
             None => extend,

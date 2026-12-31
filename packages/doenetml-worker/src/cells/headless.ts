@@ -38,8 +38,9 @@ import {
 } from "../../../doenetml-core/src/cells/core";
 import { FATAL_PREFIX } from "../../../doenetml-core/src/cells/document";
 import type {
-    CallResult,
+    Update,
     DoenetDocument,
+    Drag,
     Flags,
     PropertyRequest,
     Snapshot,
@@ -131,13 +132,14 @@ export async function createCellsApiHeadlessCoreFactory({
     };
 }
 
-/** A call's failure as an error: its diagnostics' messages. A fatal
+/** A call's failure as an error: its `failure`'s message. A fatal
  * result, a panic in the core, is a `RuntimeError` with the panic's
  * message, the trap a call into the wasm throws for one. */
-function failed(result: CallResult): Error {
+function failed(result: Update): Error {
     const message =
-        (result.diagnostics ?? []).map((d) => d.message).join("\n") ||
-        "The call failed.";
+        result.failure?.message ??
+        ((result.diagnostics ?? []).map((d) => d.message).join("\n") ||
+            "The call failed.");
     return message.startsWith(FATAL_PREFIX)
         ? new WebAssembly.RuntimeError(`unreachable: ${message}`)
         : Error(message);
@@ -399,7 +401,8 @@ async function createCore(
             return {
                 refusedChanges: (result?.refusedRequests ?? []).flatMap(
                     ({ component, property, reason }) =>
-                        reason === "fixed" || reason === "fixLocation"
+                        property !== undefined &&
+                        (reason === "fixed" || reason === "fixLocation")
                             ? [
                                   {
                                       componentIdx: component,
@@ -576,7 +579,7 @@ async function createCore(
                 const told = doc.setTime(now);
                 if (!told.ok) throw failed(told);
                 if (told.snapshotChanged) onSubmission = false;
-                if (told.nextWakeAt === undefined || told.nextWakeAt > end) {
+                if (told.nextWakeAt === null || told.nextWakeAt > end) {
                     break;
                 }
                 if (steps === MAX_STEPS_PER_ADVANCE) {
@@ -608,9 +611,15 @@ function runAction(
     type: string,
     { componentIdx: c, actionName, args = {} }: HeadlessAction,
     typedLatex: Map<number, TypedLatex>,
-): CallResult | undefined {
+): Update | undefined {
+    // A move of a reader's drag names the drag, and its last move ends it
+    // (ADR 0120 A20): the request carries it.
+    const drag = dragOf(args.drag);
     const request = (...changes: Omit<PropertyRequest, "component">[]) =>
-        doc.request(changes.map((change) => ({ component: c, ...change })));
+        doc.request(
+            changes.map((change) => ({ component: c, ...change })),
+            drag && { drag },
+        );
     /** The edit typed into input `c` entered: a request for `value` of
      * its `immediateValue`, when they differ (an edit made stale by a
      * change of `value` is `value` again). With nothing typed into it, the
@@ -1103,14 +1112,22 @@ function readCoreInfo(coreInfo: unknown): CellsCoreInfo {
     }
 }
 
+/** The drag an action's args name (`{ id, end? }`), or none. */
+function dragOf(arg: unknown): Drag | undefined {
+    if (typeof arg !== "object" || arg === null) return undefined;
+    const { id, end } = arg as { id?: unknown; end?: unknown };
+    if (typeof id !== "number" || !Number.isFinite(id)) return undefined;
+    return end === true ? { id, end: true } : { id };
+}
+
 /** A renderer's action on `doc`, as the viewer sends it: the bridge's
  * translation of it (`RENDERER_ACTIONS`). A document made by the cells
  * core's API has one; none, and the action is refused. */
 function rendererAction(
     doc: DoenetDocument,
     action: { componentIdx: number; actionName: string; args: object },
-): CallResult {
-    const run = (doc as { _rendererAction?: (a: typeof action) => CallResult })
+): Update {
+    const run = (doc as { _rendererAction?: (a: typeof action) => Update })
         ._rendererAction;
     if (!run)
         throw Error(

@@ -11,16 +11,16 @@ use crate::components::ComponentType;
 use crate::components::OrRef;
 use crate::components::containers::media::{MEDIUM, layout_following};
 use crate::components::define::*;
+use crate::dast::NodeId;
 use crate::error::{Error, Result};
 use crate::program::{OpSpec, SymKind, VecOp};
 
 component! {
     /// `<chart type="bar">4 9 2</chart>`: a chart of the values `4`, `9`
     /// and `2`. Its `type` is one of `bar`, `line`, `scatter`, `pie`,
-    /// `box` and `histogram`; without one, or with any other, it has none
-    /// and says so (`doenet-w0146`), as the current core draws
-    /// nothing. Its values are `values` (`value1`, ...), `numValues` how
-    /// many, and `numSeries` the one series they make, or how many
+    /// `box` and `histogram`; with any other it has none, an error at
+    /// `type` (one written empty, a warning there), and draws nothing. Its values are `values` (`value1`, ...), and `numSeries`
+    /// the one series they make, or how many
     /// `<series>` children it has, each a series of its own.
     tags: ["chart"],
     flags: [copyable],
@@ -65,6 +65,20 @@ component! {
         yMaxWritten: by_planner { rendered, private },
         // What `bins` lists: a count, or cut points, as one math.
         binsWritten: by_planner { rendered, private },
+        // The extents its axes are drawn with, as its drawing chooses
+        // them (#2960; unspecified, #5881): `xMin` and `xMax` only on a
+        // numeric horizontal axis (a histogram's, or a line's or
+        // scatter's whose series give `x`), none on a pie or a chart with
+        // no type.
+        xMin: by_planner,
+        yMin: by_planner,
+        xMax: by_planner,
+        yMax: by_planner,
+        // A histogram's cut points and the count in each bin, as its
+        // drawing chooses them (#2960; unspecified, #5881): empty on any
+        // other type.
+        binEdges: by_planner { expr_when: binEdges },
+        binCounts: by_planner { expr_when: binCounts },
         hide: display,
         // Whether it describes nothing, so needs no short description
         // (DIAGNOSTICS-1.3): drawn so, as a graph's.
@@ -196,9 +210,6 @@ const MAX_REPEATED_SERIES: usize = 64;
 /// The current core's warning for values written beside `<series>`.
 const VALUES_OUTSIDE_SERIES: &str = "doenet-w0147";
 
-/// The warning for a chart with no type it knows.
-const NO_TYPE: &str = "doenet-w0146";
-
 /// Its values from its children ([`plan_list`]); its type, lower-cased
 /// and trimmed, when it is one of [`TYPES`], else none with a warning.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -219,7 +230,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut values = Vec::with_capacity(attrs.children.len());
     let mut series = Vec::new();
     let mut hidden_groups = Vec::new();
+    // Axis labels a reference puts among its values: no values, and on a
+    // pie a warning at the reference (#5325).
+    let mut axis_refs = Vec::new();
     for piece in attrs.children {
+        // What says what it is, a reference puts in: no value (#5325).
+        if let ListPiece::Reference(p) = piece
+            && let Ok(Some(ty)) = ctx.reference_type(p)
+            && CHART_TEXTS.contains(&ty)
+        {
+            if ty == ComponentType::AxisLabel {
+                axis_refs.push(p);
+            }
+            continue;
+        }
         if let ListPiece::Element(p) = piece {
             let ty = ctx.reference_type(p)?;
             let hidden = || match ctx.child_hidden_as_written(p) {
@@ -287,20 +311,48 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         values
     } else {
         if !values.is_empty() {
-            ctx.warn(
-                VALUES_OUTSIDE_SERIES,
-                "A chart with `<series>` children draws only the values inside them, so values written beside a series were not drawn. Move them into a series of their own.",
-            );
+            const MESSAGE: &str = "A chart with `<series>` children draws only the values inside them, so values written beside a series were not drawn. Move them into a series of their own.";
+            // At the first one written as a tag or a reference (chart.md,
+            // #5250), else at the chart.
+            let first = values.iter().find_map(|piece| match piece {
+                ListPiece::Element(p) | ListPiece::Reference(p) => {
+                    ctx.piece_written(*p).map(|w| w.0)
+                }
+                _ => None,
+            });
+            match first {
+                Some(node) => {
+                    ctx.warn_at_attribute_of(node, None, VALUES_OUTSIDE_SERIES, MESSAGE, &[])
+                }
+                None => {
+                    ctx.warn(VALUES_OUTSIDE_SERIES, MESSAGE);
+                }
+            }
         }
         series
     };
     // The type written as a keyword; one that names no chart is an error at
-    // the attribute, and none (DIAGNOSTICS-2.8). A reference is the run's.
+    // the attribute, and none (DIAGNOSTICS-2.8); so is one written with a
+    // reference (TYPES-2.5).
     let (written, type_ref) = match attrs.r#type {
         Some(OrRef::Literal(t)) => (Some(t.to_string()), None),
         Some(OrRef::Ref(p)) => (None, Some(p)),
         None => (None, None),
     };
+    // A value a reader decides may be no number, which has no place on
+    // the chart meanwhile: an info at its reference (DIAGNOSTICS-2.9,
+    // #5180).
+    for (node, written) in ctx.content_refs_reading_an_input() {
+        ctx.info_at_attribute_of(
+            node,
+            None,
+            "cells-chart-value-from-input",
+            &format!(
+                "`{written}` is read from what a reader enters: while that isn't a number, it has no place on this chart"
+            ),
+            &[("reference", written.clone())],
+        );
+    }
     prefigure_value_warnings(ctx, written.as_deref(), &pieces);
     // A pie and a histogram draw their first series alone (CORE-REQUESTS
     // row 187).
@@ -332,6 +384,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
         }
     }
+    // Each series drawn, for the extents of its axes and a histogram's
+    // bins; with none, its own values are its one series.
+    let each_series: Vec<ListPiece> = if series_count > 0 {
+        pieces.clone()
+    } else {
+        Vec::new()
+    };
+    let bins_written = attrs.bins.clone();
     let (mut wiring, n) = plan_list(ctx, pieces, f64::INFINITY)?;
     let (r#type, has_type) = match (written.as_deref(), type_ref) {
         (Some(t), _) => {
@@ -341,23 +401,50 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 wiring.hidden(Source::constant(1.0)),
             )
         }
-        (None, Some(p)) => type_of_reference(ctx, &mut wiring, p)?,
-        (None, None) => {
-            ctx.warn(
-                NO_TYPE,
-                &format!(
-                    "<chart> names no type ({}): nothing is drawn",
-                    TYPES.join(", ")
-                ),
-            );
+        // Written with a reference: an error at the attribute, read as not
+        // written, the one diagnostic, and the chart draws nothing (TYPES-2.5,
+        // chart.type). Its data are what they would be with a type.
+        (None, Some(_)) => {
+            ctx.error_not_boxing(&Error::AttributeWrittenAsReference {
+                attr: "type".into(),
+            });
             (
                 Wire::from(Source::Leaf(Leaf::missing_text())),
                 wiring.hidden(Source::constant(0.0)),
             )
         }
+        // None written: an attribute it can't work without, an error at it,
+        // boxing it (DIAGNOSTICS-2.1, #5235).
+        (None, None) if ctx.written_attr_text("type").is_none() && !ctx.attr_emptied("type") => {
+            return Err(Error::MissingAttribute {
+                tag: "chart".into(),
+                attr: "type".into(),
+                why: format!("nothing says how to draw its values ({})", TYPES.join(", ")),
+            });
+        }
+        // One written that names no chart is the error at the attribute,
+        // and one written empty the warning there, the one diagnostic
+        // (DIAGNOSTICS-2.8, chart.md, #5250).
+        (None, None) => (
+            Wire::from(Source::Leaf(Leaf::missing_text())),
+            wiring.hidden(Source::constant(0.0)),
+        ),
     };
     let show_legend = show_legend(ctx, &mut wiring, &label_holders, has_type)?;
     prefigure_warnings(ctx, written.as_deref());
+    if written.as_deref() == Some("pie") {
+        for p in axis_refs {
+            if let Some((node, _)) = ctx.piece_written(p) {
+                ctx.warn_at_attribute_of(
+                    node,
+                    None,
+                    "doenet-w0153",
+                    "A pie chart has no axes, so an `<xLabel>` or `<yLabel>` was not drawn. Put the text in a `<title>` instead, or in prose beside the chart.",
+                    &[],
+                );
+            }
+        }
+    }
     // Positive, and a height at the widest it is drawn (850 pixels) that
     // is finite, as the current core checks it.
     let aspect_ratio = checked(
@@ -385,11 +472,32 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && text.trim().parse::<f64>().is_ok()
         && !in_range(&text)
     {
-        ctx.warn(
+        // An error at it, read as not written (DIAGNOSTICS-2.8, #5234).
+        ctx.error_at_attribute(
+            "barWidth",
             BAR_WIDTH_INVALID,
             &format!(
                 "<chart barWidth=\"{}\"> is no fraction of a slot (greater than 0 and at most 1): the bars are drawn {DEFAULT_BAR_WIDTH} wide",
                 text.trim()
+            ),
+            &[("barWidth", text.trim().to_string())],
+        );
+    }
+    // One a reader may make no fraction of a slot (DIAGNOSTICS-2.9, #5180).
+    if let Some(width) = attrs.barWidth.as_ref()
+        && ctx
+            .input_may_leave_invalid(width, |x| x > 0.0 && x <= 1.0)
+            .is_some()
+    {
+        ctx.info_at_attribute(
+            Some("barWidth"),
+            "cells-setting-default",
+            &format!(
+                "`barWidth` is read from what a reader enters: while that is no fraction of a slot (greater than 0 and at most 1), the bars are drawn {DEFAULT_BAR_WIDTH} wide"
+            ),
+            &crate::diagnostics::meanwhile_args(
+                "barWidth",
+                crate::diagnostics::Meanwhile::Default(&DEFAULT_BAR_WIDTH.to_string()),
             ),
         );
     }
@@ -442,6 +550,28 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let positions = plan_categories(ctx, &mut wiring, attrs.categories, n, named, &lengths)?;
     let layout = layout_following(ctx, &mut wiring, attrs.size, attrs.width, MEDIUM, false)?;
     let bins = numbers_of_attribute(ctx, &mut wiring, attrs.bins)?;
+    // What a histogram bins: its first series, else its own values.
+    let binned = match each_series.first() {
+        Some(first) => numbers_of_attribute(ctx, &mut wiring, vec![first.clone()])?,
+        None => own_values(&mut wiring, n),
+    };
+    let binned = wiring.hidden_wire(binned);
+    let bounds = axis_bounds(
+        ctx,
+        &mut wiring,
+        written.as_deref(),
+        each_series,
+        binned,
+        bins_written.clone(),
+        [
+            attrs.xMin.clone(),
+            attrs.yMin.clone(),
+            attrs.xMax.clone(),
+            attrs.yMax.clone(),
+        ],
+    )?;
+    let (bin_edges, bin_counts) =
+        histogram_bins(ctx, &mut wiring, written.as_deref(), binned, bins_written)?;
     let extent = |source: Option<Source>| source.map_or(Wire::absent(), Wire::from);
     wiring.set_planned(Planned {
         size: layout.size,
@@ -451,6 +581,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         yMinWritten: extent(attrs.yMin),
         yMaxWritten: extent(attrs.yMax),
         binsWritten: bins,
+        xMin: bounds[0].clone(),
+        yMin: bounds[1].clone(),
+        xMax: bounds[2].clone(),
+        yMax: bounds[3].clone(),
+        binEdges: bin_edges,
+        binCounts: bin_counts,
         r#type,
         numSeries: Wire::constant(n_series as f64),
         aspectRatio: aspect_ratio,
@@ -465,47 +601,124 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// Its type read from the text `p` names (ATTRIBUTES-1.2): trimmed and
-/// lower-cased, one of [`TYPES`], else a blank, as the run decides; and
-/// a port that is 1 while it is one, else 0.
-fn type_of_reference(
+/// Its own `n` values as one math, a list of those live
+/// ([`SymKind::LiveList`]).
+fn own_values(wiring: &mut ElemWiring, n: usize) -> Wire {
+    let mut args = vec![Props::PORTS.numValues];
+    args.extend((0..n).map(|k| wiring.entry(k)));
+    Wire::computed(
+        OpSpec::Sym(SymKind::LiveList {
+            n: crate::limits::two_bytes(n),
+            width: 1,
+            bracket: crate::sym::Bracketed::None,
+            kinds: 0,
+        }),
+        args,
+    )
+}
+
+/// The extents its axes are drawn with (#2960), `[xMin, yMin, xMax,
+/// yMax]`, on a chart of `type` of the `<series>` `series` or, with none,
+/// its own values `values` (a list), `bins` written and `written` the extents asked
+/// for ([`SymKind::ChartBound`]); none on a pie or with no type.
+fn axis_bounds(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
-    p: RefId,
-) -> Result<(Wire, Port)> {
-    if ctx.ref_kind(p) != Some(ValueKind::Text) {
-        return Err(Error::Unsupported(
-            "a <chart> type written with a reference to other than a text".into(),
-        ));
+    r#type: Option<&str>,
+    series: Vec<ListPiece>,
+    values: Port,
+    bins: Vec<ListPiece>,
+    written: [Option<Source>; 4],
+) -> Result<[Wire; 4]> {
+    use crate::program::chart_scale::ChartKind;
+    let written_lower = |ctx: &PlanCtx<'_, '_>, name: &str| {
+        ctx.written_attr_text(name)
+            .map(|t| t.trim().to_ascii_lowercase())
+    };
+    let kind = match r#type {
+        Some("bar") => ChartKind::Bar {
+            stacked: written_lower(ctx, "layout").as_deref() == Some("stacked"),
+        },
+        Some("box") => ChartKind::Box,
+        Some("histogram") => ChartKind::Histogram {
+            right: written_lower(ctx, "closed").as_deref() == Some("right"),
+        },
+        Some("line" | "scatter") => ChartKind::Point,
+        _ => {
+            return Ok([
+                Wire::missing(),
+                Wire::missing(),
+                Wire::missing(),
+                Wire::missing(),
+            ]);
+        }
+    };
+    let mut args = Vec::new();
+    for w in written {
+        let w = w.map_or(Wire::missing(), Wire::from);
+        args.push(wiring.hidden_wire(w));
     }
-    let written = wiring.hidden(Source::reference(p));
-    let none = wiring.hidden(Source::Leaf(Leaf::missing_text()));
-    let mut names = vec![written, none];
-    let keys: Vec<Port> = TYPES
-        .iter()
-        .map(|t| {
-            let id = ctx.intern(t);
-            wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
-        })
-        .collect();
-    for &key in &keys {
-        names.extend([key, key]);
+    let bins = numbers_of_attribute(ctx, wiring, bins)?;
+    args.push(wiring.hidden_wire(bins));
+    if series.is_empty() {
+        args.push(values);
+        args.push(wiring.hidden_wire(Wire::missing()));
+    } else {
+        for piece in series {
+            let ListPiece::Element(p) = piece.clone() else {
+                return Err(Error::Unsupported(
+                    "a <chart>'s series that is no <series>".into(),
+                ));
+            };
+            let values = numbers_of_attribute(ctx, wiring, vec![piece])?;
+            args.push(wiring.hidden_wire(values));
+            // Its `x` as one list, the missing value where it writes none.
+            let x = ctx
+                .with_private_prop(p, ComponentType::Series, "xValues")
+                .ok_or_else(|| Error::Unsupported("a <chart>'s series with no x".into()))?;
+            let x = Wire::from(Source::reference(x));
+            args.push(wiring.hidden_wire(x));
+        }
     }
-    let choice = OpSpec::Sym(SymKind::TextChoice {
-        n: TYPES.len() as u8,
-    });
-    let r#type = wiring.hidden(Source::computed(choice, names));
-    let equals = OpSpec::Sym(SymKind::TextEquals {
-        case_insensitive: false,
-        matching: crate::program::TextMatch::Whole,
-        blanks: true,
-    });
-    let mut has = wiring.hidden(Source::constant(0.0));
-    for &key in &keys {
-        let is = wiring.hidden(Source::computed(equals, vec![r#type, key]));
-        has = wiring.hidden(Source::computed(OpSpec::Add, vec![has, is]));
-    }
-    Ok((Wire::own(r#type), has))
+    Ok([0u8, 1, 2, 3].map(|which| {
+        Wire::computed(
+            OpSpec::Sym(SymKind::ChartBound { kind, which }),
+            args.clone(),
+        )
+    }))
+}
+
+/// A histogram's cut points and counts (#2960), of the values `binned`,
+/// a list, with `bins` written, as the current core's drawing chooses them
+/// ([`crate::program::chart_scale::histogram`]); empty lists on a chart of
+/// another type.
+fn histogram_bins(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    r#type: Option<&str>,
+    binned: Port,
+    bins: Vec<ListPiece>,
+) -> Result<(Wire, Wire)> {
+    use crate::program::ChartDatum;
+    let (values, bins) = if r#type == Some("histogram") {
+        (binned, numbers_of_attribute(ctx, wiring, bins)?)
+    } else {
+        (wiring.hidden_wire(Wire::missing()), Wire::missing())
+    };
+    let right = ctx
+        .written_attr_text("closed")
+        .is_some_and(|t| t.trim().eq_ignore_ascii_case("right"));
+    let bins = wiring.hidden_wire(bins);
+    let datum = |datum| {
+        Wire::computed(
+            OpSpec::Sym(SymKind::ChartData { datum }),
+            vec![values, bins],
+        )
+    };
+    Ok((
+        datum(ChartDatum::BinEdges { right }),
+        datum(ChartDatum::BinCounts { right }),
+    ))
 }
 
 /// Whether it draws a legend (chart.legend): it has a type (`has_type`),
@@ -640,13 +853,16 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>) {
         .is_some_and(|t| !t.trim().is_empty());
     match r#type {
         Some("pie") => {
-            if ctx.last_child_written("xLabel").is_some()
-                || ctx.last_child_written("yLabel").is_some()
-            {
-                ctx.warn(
-                    "doenet-w0153",
-                    "A pie chart has no axes, so an `<xLabel>` or `<yLabel>` was not drawn. Put the text in a `<title>` instead, or in prose beside the chart.",
-                );
+            // At the label that isn't drawn (chart.md, #5250).
+            for tag in ["xLabel", "yLabel"] {
+                if let Some(label) = ctx.last_child_written(tag) {
+                    ctx.warn_at_child(
+                        &label,
+                        "doenet-w0153",
+                        |_| "A pie chart has no axes, so an `<xLabel>` or `<yLabel>` was not drawn. Put the text in a `<title>` instead, or in prose beside the chart.".into(),
+                        &[],
+                    );
+                }
             }
         }
         Some("box") if categories => {
@@ -721,16 +937,39 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>) {
 /// a reference gives are the run's (ADR 0013).
 fn prefigure_value_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>, pieces: &[ListPiece]) {
     let Some(r#type) = r#type else { return };
-    let mut texts = Vec::new();
+    // Each value's text, and the tag it is written as, if any: a `<math>`
+    // or a `<number>` of text alone (chart.md, #5250). A title or a label
+    // a reference puts among them is no value.
+    let mut texts: Vec<(String, Option<NodeId>)> = Vec::new();
     for piece in pieces {
-        let ListPiece::Text(text) = piece else { return };
-        texts.extend(text.split(',').map(str::trim).filter(|t| !t.is_empty()));
+        match piece {
+            ListPiece::Text(text) => texts.extend(
+                (text.split(',').map(str::trim))
+                    .filter(|t| !t.is_empty())
+                    .map(|t| (t.to_string(), None)),
+            ),
+            ListPiece::Element(p) | ListPiece::Reference(p) => {
+                let ty = ctx.reference_type(*p).ok().flatten();
+                if ty.is_some_and(|ty| CHART_TEXTS.contains(&ty)) {
+                    continue;
+                }
+                let tag = matches!(piece, ListPiece::Element(_))
+                    && matches!(ty, Some(ComponentType::Math | ComponentType::Number));
+                match ctx.piece_written(*p) {
+                    Some((node, Some(text))) if tag => {
+                        texts.push((text.trim().to_string(), Some(node)))
+                    }
+                    _ => return,
+                }
+            }
+            ListPiece::Math(_) => return,
+        }
     }
     let mut engine = crate::sym::Engine::new();
     // Each value as a number, none for one that is no finite number.
     let values: Vec<Option<f64>> = texts
         .iter()
-        .map(|t| {
+        .map(|(t, _)| {
             t.parse::<f64>()
                 .ok()
                 .or_else(|| engine.parse(t).ok().map(|h| engine.evaluate(h, None)))
@@ -738,6 +977,9 @@ fn prefigure_value_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>, pie
         })
         .collect();
     let undrawn = values.iter().any(Option::is_none);
+    // At the first tag that isn't a number, else at the chart.
+    let undrawn_at = (values.iter().zip(&texts))
+        .find_map(|(v, (_, node))| v.is_none().then_some(*node).flatten());
     let not_drawn: Option<(&'static str, &str)> = match r#type {
         "bar" => Some((
             "doenet-w0144",
@@ -762,7 +1004,12 @@ fn prefigure_value_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>, pie
         _ => None,
     };
     if undrawn && let Some((code, message)) = not_drawn {
-        ctx.warn(code, message);
+        match undrawn_at {
+            Some(node) => ctx.warn_at_attribute_of(node, None, code, message, &[]),
+            None => {
+                ctx.warn(code, message);
+            }
+        }
     }
     if r#type == "pie" {
         let finite: Vec<f64> = values.iter().flatten().copied().collect();

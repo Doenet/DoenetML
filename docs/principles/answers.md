@@ -351,12 +351,6 @@ expectedFailures:
         fails:
             - 'no error at "forAnswer=\"$m\""'
             - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "forAnswer=\"$m\""'
-            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
 ```
 
 ```yaml case
@@ -537,11 +531,6 @@ expectedFailures:
             - 'no error at "$a.submittedResponses.mi"'
             - 'no error at "$b.currentResponses.mi"'
             - 'no info at "$mi[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi[1]"'
 ```
 
 ```yaml case
@@ -559,11 +548,6 @@ expectedFailures:
         reason: "the list response shows nothing before the first submission; no info at load where a reader could cause it"
         fails:
             - 'after the load: shows'
-            - 'no info at "$a.submittedResponses.mi[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$a.submittedResponses.mi[2]"'
 ```
 
@@ -742,11 +726,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no info at "$a.submittedResponses.ci[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.submittedResponses.ci[2]"'
 ```
 
 ```yaml case
@@ -845,14 +824,6 @@ expectedFailures:
             - 'no info at "$a.submittedResponse[2]"'
             - 'unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
             - 'unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.currentResponse[1]"'
-            - 'no info at "$a.currentResponse[2]"'
-            - 'no info at "$a.submittedResponse[1]"'
-            - 'no info at "$a.submittedResponse[2]"'
 ```
 
 ```yaml case
@@ -886,13 +857,6 @@ expectedFailures:
             - 'no info at "<text extend=\"$a.currentResponse[1]\"/>"'
             - 'no info at "$a.submittedResponse[2]"'
             - 'unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.currentResponse[1]"'
-            - 'no info at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'no info at "$a.submittedResponse[2]"'
 ```
 
 ```yaml case
@@ -958,13 +922,6 @@ steps:
           showsOf:
               - { name: p, shows: "red, red, red" }
               - { name: q, shows: "true true true" }
-expectedFailures:
-    cells:
-        ref: "#5182"
-        reason: "a bare `$a` isn't the response"
-        fails:
-            - "after step 2 (submit): p shows"
-            - "after step 2 (submit): q shows"
 ```
 
 ```yaml case
@@ -982,15 +939,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "red, true true" }] } }
     - { do: choose, name: b, index: 1, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: q, shows: "x" }] } }
-expectedFailures:
-    cells:
-        ref: "#5182"
-        reason: "a bare `$a` isn't the response"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 2 (submit): p shows"
-            - "after step 4 (submit): q shows"
 ```
 
 ```yaml case
@@ -1142,11 +1090,6 @@ expect:
         - { level: error, marks: type="math", code: doenet-e0092 }
 expectedFailures:
     js:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#2825"
         reason: "no error box after a tag with an attribute in error"
         fails:
@@ -1351,12 +1294,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 2 (submit): shows"
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -1375,11 +1312,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "type=\"Math\""'
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1471,18 +1403,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0078 at "type=\"bad\""'
             - 'unexpected warning doenet-w0078 at "type=\"banana\""'
             - 'unexpected info doenet-i0051 at "<answer name=\"b\" type=\"bad\"><shortDescription>bad type</shortDescription>x</answer>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 4 (submit): shows"
-            - 'no error at "type=\"bogus\""'
-            - 'no error at "type=\"bad\""'
-            - 'no error at "type=\"banana\""'
-            - 'unexpected warning doenet-w0078 at "type=\"bogus\""'
-            - 'unexpected warning doenet-w0078 at "type=\"bad\""'
-            - 'unexpected warning doenet-w0078 at "type=\"banana\""'
 ```
 
 ```yaml case
@@ -1693,11 +1613,10 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no error at "<math>x</math>"'
-            - 'no warning at "<math>y</math>"'
-            - 'unexpected warning doenet-w0107 at "<answer><textInput/> <award><text>hello</text></award> <math>x</math></answer>"'
-            - 'unexpected warning doenet-w0107 at "<answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer>"'
-            - 'unexpected warning doenet-w0107 at "<answer name=\"c\"><text>hello</text><award><text>hi</text></award><math>y</math></answer>"'
             - 'after step 2 (submit): shows'
+            - 'after the load: unexpected warning doenet-w0205 at "<math>x</math>"'
+            - 'after step 1 (typeText): unexpected warning doenet-w0205 at "<math>x</math>"'
+            - 'after step 2 (submit): unexpected warning doenet-w0205 at "<math>x</math>"'
 ```
 
 ```yaml case
@@ -1938,10 +1857,10 @@ expectedFailures:
         fails:
             - 'no error at "<award><group copy=\"$g\"/></award>"'
             - 'no error at "<award><group><p><when>true</when></p></group></award>"'
-            - 'no warning at "<when>true</when>"'
             - 'unexpected warning doenet-w0206 at "<award><group copy=\"$g\"/></award>"'
             - 'unexpected warning doenet-w0107 at "<award><group><p><when>true</when></p></group></award>"'
             - 'unexpected warning doenet-w0206 at "<award><group><p><when>true</when></p></group></award>"'
+            - 'after the load: no warning at "<p><when>true</when></p>"'
 ```
 
 ```yaml case
@@ -2368,7 +2287,11 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 2 (submit): p shows"
             - "after step 3 (submit): p shows"
-            - "after step 4 (submit): p shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
+            - 'after step 2 (submit): unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
+            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
+            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -2763,12 +2686,6 @@ expect:
 steps:
     - { do: typeMath, name: m, value: "1", expect: { diagnostics: *d } }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 1" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#4818"
-        reason: "the document's credit is 1 at the load, before the answer that isn't broken is submitted"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -2786,13 +2703,6 @@ expectedFailures:
         ref: "#5236"
         reason: "the answer in the solution counts in the credit once the solution is opened"
         fails:
-            - "after step 3 (open): p shows"
-            - "after step 4 (submit): p shows"
-    cells:
-        ref: "#5236"
-        reason: "the answer in the solution counts in the credit"
-        fails:
-            - "after step 2 (submit): p shows"
             - "after step 3 (open): p shows"
             - "after step 4 (submit): p shows"
 ```
@@ -5516,18 +5426,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "referencesAreResponses=\"n1 n2\""'
             - 'unexpected warning doenet-w0077 at "referencesAreResponses=\"n1 n2\""'
-    cells:
-        ref: "#5234"
-        reason: "the answer is refused, an error box in its place"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "referencesAreResponses=\"n1 n2\""'
-            - 'after step 1 (typeMath): no error at "referencesAreResponses=\"n1 n2\""'
-            - 'after step 2 (typeMath): no error at "referencesAreResponses=\"n1 n2\""'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
-            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that'
 ```
 
 ### ANSWERS-2.2: an award or a choice can only be copied

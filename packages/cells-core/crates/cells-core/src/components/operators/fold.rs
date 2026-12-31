@@ -175,6 +175,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         && matches!(attrs.children[..], [ListPiece::Reference(p) | ListPiece::Element(p)]
             if ctx.reference_entries(p).is_some() || ctx.points_count(p).is_some());
     let pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
+    // A reduction that is the blank with no items, which a reader may
+    // leave it (#4235).
+    if let Fold::Reduce(op, _) = fold
+        && !matches!(op, Reduction::Sum | Reduction::Product)
+    {
+        super::info_if_items_may_be_none(ctx, &pieces);
+    }
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
     let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);

@@ -88,6 +88,19 @@ component! {
 /// given all three, `through` is ignored, as in the current core.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
+    // A part read from what a reader enters can be no point, which leaves
+    // the ray blank: an info at it, at load (DIAGNOSTICS-2.9, #5180). An
+    // entry of a list (`$l[1]`) has its own (ADR 0137).
+    for name in ["endpoint", "through", "direction"] {
+        if ctx.attr_ref_written(name).is_some_and(|r| r.contains('[')) {
+            continue;
+        }
+        ctx.info_if_reader_decides(
+            name,
+            crate::diagnostics::Meanwhile::Blank,
+            &format!("`{name}` is read from what a reader enters: while that is no point, the ray is blank"),
+        );
+    }
     let attrs = Attrs::of(ctx.record());
     let points = [attrs.endpoint, attrs.through, attrs.direction].map(|p| {
         p.map(|p| match p {

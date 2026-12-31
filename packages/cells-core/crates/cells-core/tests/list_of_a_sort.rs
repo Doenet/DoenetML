@@ -2,6 +2,7 @@
 //! entries as what they are: points, booleans or texts (LISTS-1.4,
 //! LISTS-2.3), not a point's first coordinate or a boolean's number.
 
+mod common;
 use cells_core::testing::test_utils::load;
 
 #[test]
@@ -36,4 +37,15 @@ fn a_sort_s_entries_keep_their_type() {
             assert_eq!(doc.rendered_text(p), want, "{body} of {source}");
         }
     }
+}
+
+/// A collect from a list written as words gathers its entries, in a sort as
+/// in a list, beside the list itself too (LISTS-1.2, #5884).
+#[test]
+fn a_collect_from_a_list_of_words_in_a_sort_gives_its_entries() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<setup><list name="a" type="number">7 2 9</list></setup><p name="p"><sort>$a <collect componentType="number" from="$a"/></sort>|<sort><collect componentType="number" from="$a"/></sort>|<list><collect componentType="number" from="$a"/></list></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "2, 2, 7, 7, 9, 9|2, 7, 9|7, 2, 9");
 }

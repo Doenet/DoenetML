@@ -444,11 +444,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "coords=\"$mi\""'
-    cells:
-        ref: "#4071"
-        reason: "no info"
-        fails:
-            - 'no info at "coords=\"$mi\""'
 ```
 
 ```yaml case
@@ -712,13 +707,6 @@ expect:
     showsOf: [{ name: p, shows: "5" }]
 steps:
     - { do: drag, name: q, to: [2, 1], expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5221"
-        reason: "the drag is refused, with a warning at the point"
-        fails:
-            - 'unexpected warning cells-request-reaches-its-source-twice at "<point name=\"q\">'
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -734,13 +722,6 @@ expect:
     showsOf: [{ name: p, shows: "5" }]
 steps:
     - { do: drag, name: q, to: [2, 1], expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5221"
-        reason: "the drag is refused, with a warning at the point"
-        fails:
-            - 'unexpected warning cells-request-reaches-its-source-twice at "<point name=\"q\">'
-            - "after step 1 (drag): p shows"
 ```
 
 ### point.fixed: `draggable`, `fixed` and `fixLocation` hold a point as they hold every graphical object
@@ -1313,14 +1294,6 @@ expectedFailures:
             - 'no info at "dy=\"$dy\""'
             - 'no info at "xOffset=\"$xo\""'
             - 'no info at "yOffset=\"$yo\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "dx=\"$dx\""'
-            - 'no info at "dy=\"$dy\""'
-            - 'no info at "xOffset=\"$xo\""'
-            - 'no info at "yOffset=\"$yo\""'
 ```
 
 ```yaml case
@@ -1694,11 +1667,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "dx=\"$d\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "dx=\"$d\""'
 ```
 
 ```yaml case
@@ -1782,12 +1750,6 @@ expectedFailures:
         fails:
             - 'no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#4240, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1815,14 +1777,6 @@ expect:
         - { level: warning, marks: <constrainTo>$P</constrainTo> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<constrainToGrid/>"'
-            - 'after the load: no warning at "<constrainTo>$P</constrainTo>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<graph><constrainToGrid/><point name=\"P\">(1.2,2.9)</point></graph>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a<constrainTo>$P</constrainTo></p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -2185,9 +2139,8 @@ expectedFailures:
         ref: "#5332, #5180"
         reason: "a drag through an extend writes the drop point, not where the constraint puts it; no info at load where a reader could cause it"
         fails:
-            - 'no info at "dx=\"$d\""'
-            - "after step 3 (drag): p shows"
-            - "after step 4 (typeMath): p shows"
+            - 'after step 3 (drag): p shows'
+            - 'after step 4 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -2207,14 +2160,6 @@ steps:
     - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(3, 4) (5, 1)" }] } }
     - { do: setBoolean, name: on, value: false, expect: {} }
     - { do: drag, name: P, to: [5, 5], expect: { showsOf: [{ name: p, shows: "(3, 4) (5, 1)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5222"
-        reason: "the point is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<point>'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
@@ -2580,16 +2525,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "dx=\"$dx\""'
-            - 'no info at "dy=\"$dy\""'
-            - 'no info at "xOffset=\"$xo\""'
-            - 'no info at "yOffset=\"$yo\""'
-            - 'no info at "xThreshold=\"$xt\""'
-            - 'no info at "yThreshold=\"$yt\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "dx=\"$dx\""'
             - 'no info at "dy=\"$dy\""'

@@ -213,11 +213,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "endpoints=\"($x,2) (-2,3)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "endpoints=\"($x,2) (-2,3)\""'
 ```
 
 ### lineSegment.dimensions: a segment's endpoints may have three coordinates
@@ -441,11 +436,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "midpointOffset=\"$o\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "midpointOffset=\"$o\""'
 ```
@@ -873,11 +863,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "endpoints=\"($a,0) (2,0)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "endpoints=\"($a,0) (2,0)\""'
 ```
 
 ```yaml case
@@ -909,11 +894,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
-            - 'no info at "endpoints=\"($mi,1) (3,4)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "endpoints=\"($mi,1) (3,4)\""'
 ```
 
@@ -1104,11 +1084,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "labelPosition=\"$pos\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "labelPosition=\"$pos\""'
 ```
@@ -2234,11 +2209,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "midpointOffset=\"$off\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load, where a reader could leave something missing or unusable"
         fails:
             - 'no info at "midpointOffset=\"$off\""'

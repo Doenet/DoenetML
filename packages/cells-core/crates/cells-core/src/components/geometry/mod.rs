@@ -10,6 +10,87 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::error::Result;
 
+/// An info at load where a position is read from what a reader enters,
+/// at attribute `attr`, or the element's content with none: while that
+/// isn't coordinates, the object isn't drawn (DIAGNOSTICS-2.9, #5180).
+/// A point's `coords`, a line's `equation`, a circle's `center`, a
+/// segment's `endpoints`, vertices, a vector's head, tail and
+/// displacement, points a curve goes through.
+pub(crate) fn info_if_position_from_input(ctx: &mut PlanCtx<'_, '_>, attr: Option<&str>) {
+    if ctx.position_reads_an_input(attr) {
+        info_position_from_input(ctx, attr);
+    }
+}
+
+/// [`info_if_position_from_input`]'s info, where the position at `attr`
+/// is known to read an input.
+pub(crate) fn info_position_from_input(ctx: &mut PlanCtx<'_, '_>, attr: Option<&str>) {
+    let tag = ctx.component_type().tag();
+    let message = match attr {
+        Some(name) => format!(
+            "`{name}` is read from what a reader enters: while that isn't coordinates, this `<{tag}>` isn't drawn"
+        ),
+        None => format!(
+            "This `<{tag}>`'s position is read from what a reader enters: while that isn't coordinates, it isn't drawn"
+        ),
+    };
+    ctx.info_at_attribute(
+        attr,
+        "cells-position-from-input",
+        &message,
+        &[
+            ("attribute", attr.unwrap_or("content").to_string()),
+            ("componentType", tag.to_string()),
+        ],
+    );
+}
+
+/// An info at attribute `name`, at load, where its value `source` is read
+/// from what a reader enters and they can clear it, or make it a value
+/// `valid` refuses, which leaves the shape blank (DIAGNOSTICS-2.9, #5180):
+/// a circle's `radius`, a line's `slope`, a grid's settings. `effect`
+/// says what it does meanwhile. A slider of values `valid` takes gives
+/// none.
+fn info_if_reader_clears(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
+    source: Option<&Source>,
+    valid: impl Fn(f64) -> bool,
+    effect: &str,
+) {
+    let Some(source) = source else { return };
+    if ctx.written_attr_nodes(name).is_some()
+        && ctx.input_may_leave_invalid(source, valid).is_some()
+    {
+        let (message, args) = clears(name, effect);
+        ctx.info_at_attribute(Some(name), "cells-setting-default", &message, &args);
+    }
+}
+
+/// The info's message and arguments: `name` blank meanwhile, `effect`.
+fn clears(name: &str, effect: &str) -> (String, Vec<(&'static str, String)>) {
+    (
+        format!("`{name}` is read from what a reader enters: while it is blank, {effect}"),
+        crate::diagnostics::meanwhile_args(name, crate::diagnostics::Meanwhile::Blank),
+    )
+}
+
+/// [`info_if_reader_clears`] at node `node`'s attribute `name`, written
+/// with `source`: a member the element plans (a point's grid).
+pub(crate) fn info_at_if_reader_clears(
+    ctx: &mut PlanCtx<'_, '_>,
+    node: crate::dast::NodeId,
+    name: &str,
+    source: &Source,
+    valid: impl Fn(f64) -> bool,
+    effect: &str,
+) {
+    if ctx.input_may_leave_invalid(source, valid).is_some() {
+        let (message, args) = clears(name, effect);
+        ctx.info_at_attribute_of(node, Some(name), "cells-setting-default", &message, &args);
+    }
+}
+
 /// The point `given` for attribute `name` of a shape drawn in the plane:
 /// one of three coordinates, written or named by a reference, loses its
 /// third, with a warning at the attribute (#2989, #4072).
@@ -41,11 +122,61 @@ fn in_plane(
     Ok(Some(point))
 }
 
+/// The points `pieces` give, as [`PlanCtx::point_entries`], at most `max`;
+/// an entry written as an array or a set (`[3, 4]`) isn't coordinates: a
+/// blank point, with a warning at the list naming it and the tuple to
+/// write (DIAGNOSTICS-2.3, #3327, #4868).
+fn list_points(
+    ctx: &mut PlanCtx<'_, '_>,
+    pieces: Vec<ListPiece>,
+    max: f64,
+) -> Result<Vec<GivenPoint>> {
+    let mut out = Vec::with_capacity(pieces.len());
+    let mut run = Vec::new();
+    for piece in pieces {
+        if let ListPiece::Text(text) = &piece
+            && let Some((kind @ ("array" | "set"), suggestion)) = point::not_coordinates(text)
+        {
+            out.extend(ctx.point_entries(std::mem::take(&mut run), f64::INFINITY)?);
+            // Named as written: `<list type="point">` a `<list>`.
+            if let Some(ty) = ComponentType::from_tag(ctx.record().tag()) {
+                point::warn_not_coordinates(ctx, ty, None, text, kind, suggestion);
+            }
+            let blank = || Source::constant(crate::program::MISSING);
+            out.push(GivenPoint::Tuple([blank(), blank()]));
+        } else {
+            run.push(piece);
+        }
+    }
+    out.extend(ctx.point_entries(run, f64::INFINITY)?);
+    if max < out.len() as f64 {
+        out.truncate(if max < 1.0 { 0 } else { max.floor() as usize });
+    }
+    Ok(out)
+}
+
 /// Warns, at a list of points or vectors of two coordinates each, that it
 /// drops the third of those of three among `pieces`, elements written in
 /// it or references (#2989): a list of literals and references of any
 /// dimension keeps each its own (`settle_spatial_point_lists`).
 fn warn_of_dropped_entries(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
+    // An interval, written in the list or named whole, is no coordinates:
+    // the entry it gives is blank, a warning at the list as an array's is
+    // (VALUES-1.1, #4971, #4972).
+    let interval = pieces.iter().find_map(|p| match p {
+        ListPiece::Reference(p) | ListPiece::Element(p)
+            if ctx.ref_prop_name(*p).is_none()
+                && ctx.reference_type(*p).ok().flatten() == Some(ComponentType::Interval) =>
+        {
+            Some(*p)
+        }
+        _ => None,
+    });
+    if let Some(p) = interval {
+        let written = ctx.text_written_at(p).unwrap_or_default();
+        let own = ctx.component_type();
+        point::warn_not_coordinates(ctx, own, None, &written, "interval", None);
+    }
     let three = pieces.iter().any(
         |p| matches!(p, ListPiece::Reference(p) | ListPiece::Element(p) if ctx.names_three(*p)),
     );
@@ -490,14 +621,15 @@ pub(crate) mod constraint_union {
 
 impl crate::components::ComponentType {
     /// Whether it is drawn as text outside a graph (a point's coordinates,
-    /// a vector, a line's equation, an angle, a function's formula), in the
+    /// a vector, a line's or a parabola's equation, an angle, a function's
+    /// formula), in the
     /// text color around it, so a `styleNumber` written on it there colors
     /// nothing (INHERITANCE-1.5, `doenet-i0067`).
     pub(crate) fn drawn_as_text_outside_graph(self) -> bool {
         use crate::components::ComponentType as T;
         matches!(
             self,
-            T::Point | T::Vector | T::Line | T::Angle | T::Function
+            T::Point | T::Vector | T::Line | T::Angle | T::Function | T::Parabola
         )
     }
 }

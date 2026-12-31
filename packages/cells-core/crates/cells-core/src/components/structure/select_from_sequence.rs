@@ -78,6 +78,15 @@ component! {
     planner: Plan(plan),
 }
 
+impl crate::components::ComponentType {
+    /// Whether the type has a `text`, `latex` and `math` of the number it
+    /// picks, where it picks one number (CHOICES-1.8, #5224): a
+    /// `<selectFromSequence>`'s.
+    pub(crate) fn shows_its_one_number(self) -> bool {
+        self == crate::components::ComponentType::SelectFromSequence
+    }
+}
+
 /// `coprime` beside one number drawn (#3933).
 pub(crate) const COPRIME_ONE: (&str, &str) = (
     "cells-coprime-one",
@@ -218,6 +227,9 @@ fn worked_out(wiring: &mut ElemWiring, given: [Option<Source>; 4]) -> Vec<Source
 /// arithmetic on a parameter that is no literal: whether the sequence is
 /// ever too short is the check's.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // In an iteration in a `copyWithState`, what a module attribute
+    // written on it passes is not taken (`PlanCtx::known_list_texts`).
+    ctx.warn_held_module_attrs();
     let mut attrs = Attrs::of(ctx.record());
     let kind = SeqKind::of(attrs.r#type.as_deref());
     let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
@@ -517,16 +529,27 @@ fn plan_typed(
         .list_entries(attrs.exclude.clone(), f64::INFINITY)?
         .into_iter()
         .map(|entry| match entry {
-            ListEntry::Text(_, text) => Ok(text),
+            ListEntry::Text(_, text) => Ok(vec![text]),
             ListEntry::Ref(p) if let Some(text) = ctx.known_text(p) => {
                 exclude_reads.push(p);
-                Ok(text)
+                Ok(vec![text])
             }
+            // A list a module attribute gives, fixed at the load (#4944):
+            // of letters, an entry that is none (`a b`) excludes nothing,
+            // as the current core's letters of it are none.
+            ListEntry::Ref(p) if let Some(texts) = ctx.known_list_texts(p) => Ok(texts
+                .into_iter()
+                .filter(|x| {
+                    kind != SeqKind::Letters
+                        || crate::components::values::typed_sequence::letters_to_number(x).is_some()
+                })
+                .collect()),
             _ => Err(Error::Unsupported(format!(
                 "<{tag} type=\"{written}\"> excluding a value that is no literal"
             ))),
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<Result<Vec<_>>>()?
+        .concat();
     let params = TypedParams {
         from: text(ctx, "from", &attrs.from)?,
         to: text(ctx, "to", &attrs.to)?,

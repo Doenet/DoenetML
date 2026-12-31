@@ -52,9 +52,9 @@ component! {
         // `focusChanged`, never saved (`Document::save_state`).
         focused: by_planner { written_by_action, boolean },
         showSizeControls: echo("true"),
-        // The least width of each box, in pixels
+        // The least width of each box, a size
         // (`super::min_component_width`).
-        minComponentWidth: by_planner { rendered, unnamed },
+        minComponentWidth: by_planner { text, rendered },
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
@@ -86,7 +86,7 @@ component! {
     attributes {
         numRows: Value,
         numColumns: Value,
-        minComponentWidth: Value,
+        minComponentWidth: Content,
         prefill: Content,
         defaultEntry: Content,
         format: Text,
@@ -116,9 +116,9 @@ pub(crate) mod bound {
         /// read as a matrix (a tuple or vector a column, a transposed one
         /// a row), and each box its entry there. A request on the size
         /// writes `bound` resized, and typing into a box writes `bound`
-        /// with that entry replaced. `numRows`, `numColumns`, `prefill`
-        /// and `defaultEntry` are read and ignored, as in the current
-        /// core.
+        /// with that entry replaced; an entry a resize adds is
+        /// `defaultEntry` (#5249). `numRows`, `numColumns` and `prefill`
+        /// are read and ignored, as in the current core.
         tags: ["matrixInput"],
         flags: [copyable, internal, worked, derived_items],
         reads_as: Math,
@@ -147,7 +147,7 @@ pub(crate) mod bound {
             focused: by_planner { written_by_action, boolean },
             showSizeControls: echo("true"),
             // As the matrix input's (`super::min_component_width`).
-            minComponentWidth: by_planner { rendered, unnamed },
+            minComponentWidth: by_planner { text, rendered },
             format: echo_choice(&["text", "latex"]),
             splitSymbols: echo("true"),
             parseScientificNotation: echo("false"),
@@ -177,17 +177,19 @@ pub(crate) mod bound {
         presentation { showSizeControls }
         attributes {
             bindValueTo: Ref,
-            minComponentWidth: Value,
+            minComponentWidth: Content,
             numRows: Written,
             numColumns: Written,
             prefill: Written,
-            defaultEntry: Written,
-            format: Written,
+            // As the matrix input's, read for what an entry a resize adds
+            // holds (#5249).
+            defaultEntry: Content,
+            format: Text,
             // As the matrix input's (`Document::parse_math_latex_for`).
             unionFromU: Written,
-            splitSymbols: Written,
-            functionSymbols: Written,
-            parseScientificNotation: Written,
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            parseScientificNotation: Bool(false),
         }
         actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
         params { VALUE_CHANGED, MEMORY, FOCUSED }
@@ -210,17 +212,27 @@ pub(crate) mod bound {
         // a resize fills the entries it adds from, as the current core's
         // boxes keep what was typed into them.
         let memory = wiring.hidden_wire(Wire::given_math(GivenId::Param(param::MEMORY), None));
+        // What an entry a resize adds holds where that grid has none (#5249).
+        let opts = super::super::boxes_reading(
+            attrs.format.as_deref(),
+            attrs.splitSymbols,
+            attrs.functionSymbols.as_deref(),
+            attrs.parseScientificNotation,
+        );
+        let default_entry =
+            super::given_math(ctx, attrs.defaultEntry.as_ref(), &opts, "defaultEntry")?;
+        let default_entry = wiring.hidden(Source::Leaf(Leaf::given_math(default_entry)));
         let size = |cols| {
             Wire::computed(
                 OpSpec::Sym(SymKind::MatrixSize {
                     cols,
                     remembers: true,
                 }),
-                vec![at.bound, memory],
+                vec![at.bound, memory, default_entry],
             )
         };
         let min_width =
-            super::super::min_component_width(&mut wiring, attrs.minComponentWidth.clone());
+            super::super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
         super::super::Defaults::of(ctx).plan(&mut wiring, at.displayDigits, at.displaySmallAsZero);
         wiring.set_planned(Planned {
             minComponentWidth: min_width,
@@ -311,6 +323,15 @@ fn grid(rows: Port, cols: Port) -> Aggregate {
 /// Its size, what its boxes start as, and its matrix, the grid of the
 /// boxes' expressions.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // One reference as its child is its `bindValueTo` (#4937); any other
+    // child, a `<math>` among them, would bind it in the current core, and
+    // is refused rather than left out.
+    if ctx.writes_other_than(&["label", "shortDescription", "description"]) {
+        return Err(Error::Unsupported(
+            "a <matrixInput> holding other than one reference: write the reference, or bindValueTo"
+                .into(),
+        ));
+    }
     let attrs = Attrs::of(ctx.record());
     let opts = super::boxes_reading(
         attrs.format.as_deref(),
@@ -379,7 +400,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     cols,
                     remembers: true,
                 }),
-                vec![Arg::Own(at.prefill), Arg::Const(crate::program::MISSING)],
+                vec![
+                    Arg::Own(at.prefill),
+                    Arg::Const(crate::program::MISSING),
+                    Arg::Const(crate::program::MISSING),
+                ],
             ));
             let held = wiring.hidden_wire(raw);
             Source::vector(VecOp::Follow, vec![entered, of_prefill, held]).into()
@@ -393,7 +418,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let num_rows = size(rows, attr::numRows, prefill_size.0, false);
     let num_columns = size(columns, attr::numColumns, prefill_size.1, true);
-    let min_width = super::min_component_width(&mut wiring, attrs.minComponentWidth);
+    let min_width = super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
     super::Defaults::of(ctx).plan(&mut wiring, at.displayDigits, at.displaySmallAsZero);
     wiring.set_planned(Planned {
         minComponentWidth: min_width,
@@ -435,7 +460,15 @@ fn given_math(
     let read = super::literal_math(&text, opts)
         .map(Some)
         .map_err(|reason| Error::BadMath { text, reason });
-    super::blank_on_bad_math(ctx, name, opts, read, None)
+    // Math it can't read is an error at the attribute, which is read as not
+    // written (DIAGNOSTICS-2.8, #5234).
+    match read {
+        Err(error @ Error::BadMath { .. }) => {
+            ctx.error_at_attribute(name, error.code(), &error.to_string(), &error.args());
+            Ok(None)
+        }
+        read => read,
+    }
 }
 
 /// A row of an unbound grid: its count of columns, and what its boxes

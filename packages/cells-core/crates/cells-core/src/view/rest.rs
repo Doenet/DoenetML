@@ -192,6 +192,16 @@ fn input_with<const N: usize>(r: &mut Reader<'_>, c: CompIdx, more: [(&str, Valu
     out
 }
 
+/// The least width of the boxes of matrix or fraction input `c`, in
+/// pixels, as its renderer takes it: its `minComponentWidth` in pixels,
+/// else 0.
+fn box_width(r: &mut Reader<'_>, c: CompIdx) -> f64 {
+    match crate::components::inputs::text_input::read_size(&r.text(c, "minComponentWidth")) {
+        Some((w, "px")) => w,
+        _ => 0.0,
+    }
+}
+
 /// The least width of box `c` of a matrix or a fraction input, in pixels:
 /// its input's `minComponentWidth` (#2996), as the current core's box, whose
 /// renderer reads its own `minWidth`.
@@ -204,8 +214,13 @@ fn least_box_width(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             Some(p)
         }
     });
-    if let Some(p) = input.filter(|&p| prop_cell(doc, p, "minComponentWidth").is_some()) {
-        out.insert("minWidth".into(), r.num(p, "minComponentWidth").into());
+    // A size in pixels; one in em, which the renderer can't draw, is not
+    // sent (#5192).
+    if let Some(p) = input.filter(|&p| prop_cell(doc, p, "minComponentWidth").is_some())
+        && let Some((w, "px")) =
+            crate::components::inputs::text_input::read_size(&r.text(p, "minComponentWidth"))
+    {
+        out.insert("minWidth".into(), w.into());
     }
 }
 
@@ -1200,7 +1215,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     let (rows, columns) = (r.num(c, "numRows"), r.num(c, "numColumns"));
                     // Shown unless written false: the core's default (`echo("true")`).
                     let show = super::graph::flag_or(r.doc, c, "showSizeControls", true);
-                    let width = r.num(c, "minComponentWidth");
+                    let width = box_width(r, c);
                     let mut out = input_with(
                         r,
                         c,
@@ -1251,7 +1266,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             "fractionInput",
             Contract {
                 props: Some(|r, c| {
-                    let width = r.num(c, "minComponentWidth");
+                    let width = box_width(r, c);
                     let mut out = input_with(r, c, [("minComponentWidth", width.into())]);
                     input_credit(r, c, &mut out);
                     out
@@ -1358,6 +1373,18 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("sectionName", "Answer".into()),
                         ("hide", false.into()),
                     ])
+                }),
+                // A pretzel answer's label and short description describe
+                // an input it has none of: they aren't shown (#5496).
+                exclude_child: Some(|doc, k| {
+                    // Its children are held in the container that
+                    // postpones their rendering.
+                    let mut up = doc.parent(k);
+                    while let Some(g) = up.filter(|&g| is_tag(doc, g, "_postponeRenderContainer")) {
+                        up = doc.parent(g);
+                    }
+                    (is_tag(doc, k, "label") || is_tag(doc, k, "shortDescription"))
+                        && up.is_some_and(|g| in_pretzel(doc, g))
                 }),
                 ..Contract::default()
             },

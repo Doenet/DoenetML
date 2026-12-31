@@ -15,5 +15,16 @@
             "after the load: no error at \"<updateValue name=\\\"uv\\\"",
             "after the load: unexpected warning doenet-w0203 at \"<updateValue name=\\\"uv\\\""
         ]
+    },
+    "reference/updateValue.mdx#366c5148eb": {
+        "ref": "#3949",
+        "reason": "an info comes with the click that does nothing, instead of being there from the load",
+        "fails": [
+            "after the load: no info at \"<updateValue name=\\\"inc\\\" target=\\\"$scores[1]\\\" newValue=\\\"$scores[1] + 1\\\">\\n  <label>Add 1 to the first score</label>\\n</updateValue>\"",
+            "after step 1 (click): no info at \"<updateValue name=\\\"inc\\\" target=\\\"$scores[1]\\\" newValue=\\\"$scores[1] + 1\\\">\\n  <label>Add 1 to the first score</label>\\n</updateValue>\"",
+            "after step 2 (click): no info at \"<updateValue name=\\\"inc\\\" target=\\\"$scores[1]\\\" newValue=\\\"$scores[1] + 1\\\">\\n  <label>Add 1 to the first score</label>\\n</updateValue>\"",
+            "after step 3 (click): no info at \"<updateValue name=\\\"inc\\\" target=\\\"$scores[1]\\\" newValue=\\\"$scores[1] + 1\\\">\\n  <label>Add 1 to the first score</label>\\n</updateValue>\"",
+            "after step 4 (click): no info at \"<updateValue name=\\\"inc\\\" target=\\\"$scores[1]\\\" newValue=\\\"$scores[1] + 1\\\">\\n  <label>Add 1 to the first score</label>\\n</updateValue>\""
+        ]
     }
 }

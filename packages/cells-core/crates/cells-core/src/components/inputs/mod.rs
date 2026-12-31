@@ -23,30 +23,41 @@ pub(crate) fn boxes_reading(
     }
 }
 
-/// The least width of each box of a fraction or a matrix input, in pixels
-/// (`minComponentWidth`): a whole number from 0, as the current core's
-/// integer clamped, 0 where none is written, and what a reference in it
-/// gives now.
+/// The least width of each box of a fraction or a matrix input
+/// (`minComponentWidth`): a size, in its normal form (`120px`), as a math
+/// input's `minWidth` (mathInput.min-width, #5192). Written as text, one
+/// that can't be read, is negative or is a percentage is an error at the
+/// attribute; written with a reference, it is what that reads where the
+/// document runs, as a text input's `width` (textInput.size). `20px` where
+/// none is written, or none is read.
 pub(crate) fn min_component_width(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
     wiring: &mut crate::compile::api::ElemWiring,
-    written: Option<crate::compile::api::Source>,
-) -> crate::compile::api::Wire {
-    use crate::compile::api::{Leaf, Source, Wire};
+    written: Option<&crate::compile::api::ValueChildren>,
+) -> crate::error::Result<crate::compile::api::Wire> {
+    use crate::compile::api::{ChildValue, Leaf, Source};
     use crate::program::OpSpec;
-    match written {
-        None => Wire::constant(0.0),
-        // `max` of a NaN and 0 is 0.
-        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
-            Wire::constant(v.round().max(0.0))
-        }
-        Some(source) => {
-            let raw = wiring.hidden(source);
-            let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![raw]));
-            let zero = wiring.hidden(Source::constant(0.0));
-            let number = wiring.hidden(Source::computed(OpSpec::NanTo, vec![rounded, zero]));
-            Source::computed_k(OpSpec::Max, number, 0.0).into()
-        }
+    const DEFAULT: &str = "20px";
+    let literal = match written.map(|w| &w.value) {
+        None => Some(None),
+        Some(ChildValue::Text { text, .. }) => Some(Some(text.clone())),
+        Some(ChildValue::Blank) => Some(Some(String::new())),
+        Some(_) => None,
+    };
+    if let Some(text) = literal {
+        let size = text_input::length(ctx, "minComponentWidth", text.as_deref(), DEFAULT);
+        return Ok(Source::Leaf(Leaf::GivenText(Some(ctx.intern(&size)))).into());
     }
+    let written = written.expect("a reference is written");
+    let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
+    let text = wiring.hidden_wire(text);
+    let default = ctx.intern(DEFAULT);
+    let default = wiring.hidden(Source::constant(default.to_value()));
+    Ok(Source::computed(
+        OpSpec::Sym(crate::program::SymKind::SizeText { percent: false }),
+        vec![text, default],
+    )
+    .into())
 }
 
 /// Literal math `text`, read as `opts` say, at build time.
@@ -492,6 +503,10 @@ pub mod choice {
             // `disableIfWrong` sets, from that submission on. Its own, not
             // the flag every table ends with.
             disabled: by_planner { written_by_action, read_by_action, boolean },
+            // Of a choice whose `disabled` is written as a reference or an
+            // expression (#4874), what `disableIfWrong` sets, which
+            // `disabled` is true with too; absent for any other.
+            wrongDisabled: by_planner { private, written_by_action, boolean },
             // Of a choice of a `selectMultiple` input in an answer, its
             // `selectedRank` as the answer last submitted it, which the
             // answer's submit copies (`submitChoice`, #3755); else 0.
@@ -508,14 +523,15 @@ pub mod choice {
             // Whether its choice input starts with it chosen (#2995), read
             // by the input.
             preSelect: Bool(false),
-            // Whether it starts disabled: it can't be chosen
-            // (choiceInput.choice-disabled, #3693).
-            disabled: Bool(false),
+            // Whether it is disabled: it can't be chosen
+            // (choiceInput.choice-disabled, #3693), as a reference or an
+            // expression says while it does (ATTRIBUTES-1.2, #4874).
+            disabled: Flag(false),
             feedbackText: Text,
             feedbackCodes: Text,
         }
         actions { disableIfWrong: disable_if_wrong, submitChoice: submit_choice }
-        params { SELECTED_RANK, DISABLED, SUBMITTED_RANK, CHOSEN }
+        params { SELECTED_RANK, DISABLED, SUBMITTED_RANK, CHOSEN, WRONG_DISABLED }
         planner: Plan(plan),
     }
 
@@ -548,7 +564,13 @@ pub mod choice {
     ) -> Vec<crate::tick::Request> {
         let at = Props::AT;
         if view.value(at.selected) == 1.0 && view.value(at.credit) < 1.0 {
-            vec![view.request(at.disabled, 1.0)]
+            // Its `disabled` its own state, or what it is true with too.
+            let prop = if view.is_state(at.disabled) {
+                at.disabled
+            } else {
+                at.wrongDisabled
+            };
+            vec![view.request(prop, 1.0)]
         } else {
             Vec::new()
         }
@@ -775,6 +797,19 @@ pub mod choice {
             false => Wire::absent(),
         };
         let recorded_math = ctx.only_child_math()?.map_or_else(Wire::absent, Wire::from);
+        // Written as text, its own state from there; as a reference or an
+        // expression, true while that is or while `disableIfWrong` set it
+        // (#4874).
+        let (disabled, wrong_disabled) = match attrs.disabled {
+            Source::Leaf(Leaf::Given(v, _)) => (Wire::param(param::DISABLED, v), Wire::absent()),
+            written => {
+                let written = wiring.hidden(written);
+                (
+                    Wire::computed(OpSpec::Max, vec![written, Props::PORTS.wrongDisabled]),
+                    Wire::param(param::WRONG_DISABLED, 0.0),
+                )
+            }
+        };
         wiring.set_planned(Planned {
             credit: credit.into(),
             writtenCredit: written.into(),
@@ -785,7 +820,8 @@ pub mod choice {
             submitted,
             selectedRank: rank,
             liveRank: live_rank,
-            disabled: Wire::param(param::DISABLED, if attrs.disabled { 1.0 } else { 0.0 }),
+            disabled,
+            wrongDisabled: wrong_disabled,
             submittedRank: if multiple {
                 Wire::param(param::SUBMITTED_RANK, 0.0)
             } else {
@@ -802,9 +838,40 @@ pub mod choice {
 
 pub(crate) mod slider {
     use super::*;
+    use crate::components::ComponentType;
 
     /// The most values a slider's `items` lists.
     const MAX_ITEMS: f64 = 1000.0;
+
+    /// The values an input of type `ty` can take, by what its attributes
+    /// are `written` as: a slider's range ([`range_items`]) where it has
+    /// one and nothing else decides its value; None for any other.
+    pub(crate) fn values_taken(
+        ty: ComponentType,
+        written: impl Fn(&str) -> Option<String>,
+    ) -> Option<Vec<f64>> {
+        if ty != ComponentType::Slider
+            || ["bindValueTo", "items", "type"]
+                .iter()
+                .any(|a| written(a).is_some())
+        {
+            return None;
+        }
+        range_items(written)
+    }
+
+    /// The text an input of type `ty` starts at, where it is a slider: its
+    /// `initialValue` as `written`, else its `from`, else 0.
+    pub(crate) fn start_text(
+        ty: ComponentType,
+        written: impl Fn(&str) -> Option<String>,
+    ) -> Option<String> {
+        (ty == ComponentType::Slider).then(|| {
+            written("initialValue")
+                .or_else(|| written("from"))
+                .unwrap_or_else(|| "0".into())
+        })
+    }
 
     /// The values a slider steps through, by what its `from`, `to` and
     /// `step` are `written` as; none where one written is no number (a

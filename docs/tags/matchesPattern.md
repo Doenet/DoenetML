@@ -109,11 +109,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "parameters=\"a\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "parameters=\"a\""'
 ```
 
 ### matchesPattern.matches: `patternMatches` is what each placeholder matched, in order, and `numMatches` how many
@@ -144,11 +139,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$m.patternMatches[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$m.patternMatches[2]"'
 ```
@@ -255,12 +245,28 @@ expectedFailures:
         ref: "#5872"
         reason: "the entry name is an error"
         fails:
-            - "after the load: q shows"
+            - 'after the load: q shows'
             - 'no warning at "$a.patternMatch3"'
             - 'unexpected error doenet-e0106 at "$a.patternMatch3"'
-            - "after step 1 (typeMath): q shows"
-            - "after step 2 (typeMath): q shows"
-            - "after step 3 (typeMath): q shows"
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 2 (typeMath): q shows'
+            - 'after step 3 (typeMath): q shows'
+            - 'after the load: unexpected info doenet-i0054 at "$a.patternMatches[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "$a.patternMatches[2]"'
+            - 'after the load: unexpected info doenet-i0054 at "$b.patternMatches[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "$b.patternMatches[2]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[2]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[2]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[1]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[2]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[1]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[2]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[1]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$a.patternMatches[2]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[1]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$b.patternMatches[2]"'
 ```
 
 ### matchesPattern.parameters: `parameters` names the placeholders, each matching the same math wherever it stands
@@ -325,12 +331,6 @@ steps:
 name: parameters written empty is an empty list, so the pattern has no placeholders
 doenetML: <p><matchesPattern pattern="3x+()" parameters="">3x+5</matchesPattern> <matchesPattern pattern="3x+()">3x+5</matchesPattern> <matchesPattern pattern="3x+5" parameters="">3x+5</matchesPattern></p>
 expect: { shows: "false true true" }
-expectedFailures:
-    cells:
-        ref: "#5246"
-        reason: "an empty parameters is read as not written, so blanks are placeholders"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -417,14 +417,6 @@ expectedFailures:
             - 'no info at "parameters=\"b\""'
             - 'no info at "$m.patternMatches[1]"'
             - 'no info at "$n.patternMatches[1]"'
-    cells:
-        ref: "#4904, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "parameters=\"$par\""'
-            - 'no info at "parameters=\"b\""'
-            - 'no info at "$m.patternMatches[1]"'
-            - 'no info at "$n.patternMatches[1]"'
 ```
 
 ```yaml case
@@ -440,12 +432,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "parameters=\"2 x^2 y\"" quoting ["2","x^2"]'
             - 'after the load: unexpected warning doenet-w0017 at "parameters=\"2 x^2 y\""'
-    cells:
-        ref: "#5253"
-        reason: "two errors, one for each entry"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0017 at "parameters=\"2 x^2 y\""'
 ```
 
 ```yaml case
@@ -466,11 +452,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (typeMath): no info at "parameters=\"$p\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "parameters=\"$p\""'
 ```
 
 ```yaml case
@@ -490,11 +471,6 @@ expectedFailures:
             - 'after the load: no error at "parameters=\"()\""'
             - 'after the load: unexpected warning doenet-w0017 at "parameters=\"f''\""'
             - 'after the load: unexpected warning doenet-w0017 at "parameters=\"()\""'
-    cells:
-        ref: "#4904"
-        reason: "the blank is taken as a parameter"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### matchesPattern.blanks: a math with a blank in it matches only with `matchExpressionWithBlanks`

@@ -16,6 +16,7 @@ spec! {
                   <matchesPattern name="rv" pattern="$pattern" requireVariableMatches>$expr</matchesPattern>
                   <matchesPattern name="ex" pattern="$pattern" excludeMatches="x" requireVariableMatches>$expr</matchesPattern>
                   <math name="ii1">$ii.patternMatches[1]</math>"#;
+        diagnostics["doenet-i0054"]
         expect {
             "d.value" = 0, "np.value" = 0, "ii.value" = 1, "rn.value" = 0, "rv.value" = 0, "ex.value" = 0,
             "ii.patternMatches" = "1, 0", "ii.numMatches" = 2, "d.numMatches" = 0, "ii1.value" = 1
@@ -40,6 +41,13 @@ spec! {
         expect { "m.value" = 1, "m.patternMatches" = "3 t", "two.patternMatches" = "q, 9" }
         request { "expr.expr" = "sin(x)^2+cos(y)^2" }
         expect { "m.value" = 0, "m.numMatches" = 0 }
+    }
+
+    case "parameters written empty: no placeholders, its blanks matched as written (#5246)" {
+        doenet r#"<matchesPattern name="e" pattern="3x+()" parameters="">3x+5</matchesPattern>
+                  <matchesPattern name="n" pattern="3x+()">3x+5</matchesPattern>
+                  <matchesPattern name="s" pattern="3x+5" parameters="">3x+5</matchesPattern>"#;
+        expect { "e.value" = 0, "n.value" = 1, "s.value" = 1, "s.numMatches" = 0 }
     }
 
     case "no pattern, a math with a blank" {

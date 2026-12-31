@@ -292,6 +292,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             });
         }
     }
+    // A count read from what a reader enters can be no number, read as not
+    // written: an info at it, at load (DIAGNOSTICS-2.9, #5180).
+    for name in ["minNumRows", "minNumColumns"] {
+        ctx.info_if_reader_decides(
+            name,
+            crate::diagnostics::Meanwhile::Default("4"),
+            &format!("`{name}` is read from what a reader enters. While that is no value it takes, `4` is used."),
+        );
+    }
     let mut wiring = ElemWiring::of(ctx.component_type());
     // A count: rounded, a half up; `default` when not a number or below 0,
     // as if not written (spreadsheet.size-number).

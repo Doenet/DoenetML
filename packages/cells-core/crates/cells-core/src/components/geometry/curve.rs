@@ -302,11 +302,29 @@ pub(crate) mod control_vectors_tag {
                 Wire::computed(OpSpec::Sym(SymKind::DirectionWord), vec![code])
             }
             given => {
-                let word = match given {
-                    Some(OrRef::Literal(word)) => word,
-                    _ => "symmetric",
+                // Its curve's at the point it names, which a change to it
+                // writes and a reload keeps (#5266).
+                let point =
+                    (a.pointNumber.as_ref().ok().copied()).filter(|k| k.is_finite() && *k >= 1.0);
+                let curve = |ty: ComponentType| {
+                    matches!(ty, ComponentType::Curve | ComponentType::EquilibriumCurve)
                 };
-                Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))))
+                match point
+                    .and_then(|k| ctx.ancestor_entry(curve, "vectorControlDirections", k as i64))
+                {
+                    // Its code, read as its word.
+                    Some(code) => {
+                        let code = wiring.hidden(code);
+                        Wire::computed(OpSpec::Sym(SymKind::DirectionWord), vec![code])
+                    }
+                    None => {
+                        let word = match given {
+                            Some(OrRef::Literal(word)) => word,
+                            _ => "symmetric",
+                        };
+                        Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))))
+                    }
+                }
             }
         };
         wiring.set_planned(Planned {
@@ -354,6 +372,19 @@ type Evaluated = (Wire, [Wire; 2]);
 /// The function `$f` that the math tokens `toks` are, as a coordinate: none
 /// for what is no reference to a function.
 fn named_coordinate(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> Result<Option<Coordinate>> {
+    // A function returning a pair, named or applied, is no one coordinate:
+    // read as one it would draw no curve and hold no point (#5258). One
+    // named alone, written with no reference, is read as its pair
+    // (`pair_coordinates`) before this.
+    for t in toks {
+        if let Token::Cell(p) = t
+            && returns_pair(ctx, *p)?
+        {
+            return Err(Error::Unsupported(
+                "a <curve> of a <function> returning a pair written with a reference, or among other coordinates: write the pair in the curve, `(t^2, t)`, or each coordinate's <function> in it".into(),
+            ));
+        }
+    }
     let [Token::Cell(p)] = toks else {
         return Ok(None);
     };
@@ -361,6 +392,61 @@ fn named_coordinate(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> Result<Option<
         let spline = e.spline.map_or_else(no_spline, |s| s.map(Wire::from));
         (expr, parts, Some((Wire::from(e.eval), spline)))
     }))
+}
+
+/// A pair-valued function's entries, and its variable when it names one.
+type PairCoordinates = (Vec<Vec<Token>>, Option<Wire>);
+
+/// The coordinates of the `<function>` math `toks` names alone, when its
+/// formula is a pair written with no reference (`<curve>$f</curve>` of
+/// `(t^2, t)`): each entry, in the function's first variable, else `x`
+/// (curve.md, #5258). None otherwise.
+fn pair_coordinates(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> Result<Option<PairCoordinates>> {
+    let [Token::Cell(p)] = toks else {
+        return Ok(None);
+    };
+    if ctx.ref_prop_name(*p).is_some() || ctx.reference_type(*p)? != Some(ComponentType::Function) {
+        return Ok(None);
+    }
+    let Some((_, record)) = ctx.target_record(*p)? else {
+        return Ok(None);
+    };
+    let Some(entries) = crate::components::values::curve::tuple_coordinates(ctx, &record)? else {
+        return Ok(None);
+    };
+    if entries.len() < 2
+        || entries
+            .iter()
+            .flatten()
+            .any(|t| matches!(t, Token::Cell(_)))
+    {
+        return Ok(None);
+    }
+    let f = function::Attrs::of(&record);
+    // Its name, a symbol here: the wire is the function's own.
+    let variable = first_variable(ctx, &f)?
+        .and_then(|v| v.name)
+        .map(|name| Wire::from(ctx.symbol(&name)));
+    Ok(Some((entries, variable)))
+}
+
+/// Whether reference `p` names a `<function>` whose formula is a pair.
+fn returns_pair(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
+    // An evaluation of one (`$$g(t)`): the function it applies.
+    if ctx.reference_type(p)? == Some(ComponentType::Evaluate)
+        && let Some((_, record)) = ctx.target_record(p)?
+        && let Some(f) = crate::components::values::evaluate::Attrs::of(&record).function
+    {
+        return returns_pair(ctx, f);
+    }
+    if ctx.reference_type(p)? != Some(ComponentType::Function) {
+        return Ok(false);
+    }
+    Ok(match ctx.target_record(p)? {
+        Some((_, record)) => crate::components::values::curve::tuple_coordinates(ctx, &record)?
+            .is_some_and(|e| e.len() >= 2),
+        None => false,
+    })
 }
 
 /// The variable a curve gives its children (`variableForChild`): `x`,
@@ -436,6 +522,7 @@ fn coordinates(
                 var.clone(),
             ]
             .map(|w| wiring.hidden_wire(w));
+            function::diagnose_one_x(ctx, Some(member.node), &f)?;
             let spline = function::plan_spline(ctx, wiring, &f, given)?;
             written.push((
                 member.node,
@@ -504,7 +591,17 @@ fn children_coordinates(
         // The function each entry names, `$f` alone or in `($f, $g)`, else
         // its formula.
         let (toks, _) = ctx.math_tokens(nodes)?;
-        let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
+        if let Some((entries, var)) = pair_coordinates(ctx, &toks)? {
+            for entry in entries {
+                let mut parts = in_variable(variable);
+                if let Some(var) = &var {
+                    parts.variable = var.clone();
+                }
+                out.push((ctx.sym_tokens(&entry)?, parts, None));
+            }
+            return Ok(out);
+        }
+        let entries = tuple_entries(unwrapped(&toks)).unwrap_or_else(|| vec![toks.clone()]);
         for entry in entries {
             out.push(match named_coordinate(ctx, &entry)? {
                 Some(f) => f,
@@ -516,6 +613,37 @@ fn children_coordinates(
         }
     }
     Ok(out)
+}
+
+/// Math `toks` without parentheses that wrap all of it: an evaluation
+/// inlined is wrapped in its own (`$$g(t)` of a pair is `((t^2, t))`),
+/// and is a pair all the same (#5258).
+fn unwrapped(toks: &[Token]) -> &[Token] {
+    let mut inner = toks;
+    while let [Token::LParen, rest @ .., Token::RParen] = inner
+        && tuple_entries(inner).is_none_or(|e| e.len() == 1)
+        && wraps_all(rest)
+    {
+        inner = rest;
+    }
+    inner
+}
+
+/// Whether `toks` is balanced: the parentheses around it close only at
+/// its end.
+fn wraps_all(toks: &[Token]) -> bool {
+    let mut depth = 0i32;
+    for t in toks {
+        if t.opens() {
+            depth += 1;
+        } else if t.closes() {
+            depth -= 1;
+            if depth < 0 {
+                return false;
+            }
+        }
+    }
+    depth == 0
 }
 
 /// A coordinate's formula `toks`, and what an evaluation of it reads where
@@ -825,25 +953,35 @@ fn vector(toks: &[Token]) -> Result<[Source; 2]> {
 
 /// What a `<constrainTo>` naming a curve of record `record` makes of it
 /// (ADR 0087): its function's graph, ridden, when it is the graph of one
-/// function; a parametric curve or a spline is refused. Told from what the
-/// author wrote, as the planner tells it: through points make a spline,
-/// two coordinates a parametric curve.
+/// function; else its nearest point, of a parametric curve or a spline
+/// (#5258). Told from what the author wrote, as the planner tells it:
+/// through points make a spline, two coordinates a parametric curve.
 pub(crate) fn constrain_target(
     ctx: &mut PlanCtx<'_, '_>,
     record: &Record,
 ) -> Result<ConstrainTarget> {
     let attrs = Attrs::of(record);
     if !attrs.through.is_empty() {
-        return Err(Error::Unsupported(
-            "constrainTo a <curve> through points (a Bézier spline): only a function's graph"
-                .into(),
-        ));
+        let uniform = match attrs.splineForm.as_deref().map(str::trim) {
+            None | Some("centripetal") => false,
+            Some("uniform") => true,
+            Some(other) => return Err(Error::Unsupported(format!("splineForm=\"{other}\""))),
+        };
+        return Ok(ConstrainTarget::Spline {
+            n: attrs.through.len(),
+            uniform,
+        });
     }
     let mut n = 0;
     let mut count = |ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]| -> Result<()> {
-        let text = ctx.math_text(nodes)?;
-        let toks = text.tokens();
-        n += tuple_entries(toks).map_or(usize::from(!toks.is_empty()), |e| e.len());
+        // As the planner reads them (`children_coordinates`).
+        let (toks, _) = ctx.math_tokens(nodes)?;
+        let toks = &toks[..];
+        if let Some((entries, _)) = pair_coordinates(ctx, toks)? {
+            n += entries.len();
+            return Ok(());
+        }
+        n += tuple_entries(unwrapped(toks)).map_or(usize::from(!toks.is_empty()), |e| e.len());
         Ok(())
     };
     match attrs.children.as_deref() {
@@ -862,9 +1000,7 @@ pub(crate) fn constrain_target(
             // Drawn `x = f(y)`, it is ridden so (ADR 0092).
             flipped: attrs.flipFunction == Some(Some(true)),
         }),
-        2 => Err(Error::Unsupported(
-            "constrainTo a parametric <curve>: only a function's graph".into(),
-        )),
+        2 => Ok(ConstrainTarget::Parametric),
         _ => Err(Error::Unsupported(
             "constrainTo a <curve> that is not one function's graph".into(),
         )),
@@ -1376,6 +1512,20 @@ pub(crate) fn plan_curve(
 
 /// Plans a curve.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("through"));
+    // A parameter range a reader may leave no number draws no curve
+    // meanwhile (DIAGNOSTICS-2.9, #5180).
+    for name in ["parMin", "parMax"] {
+        ctx.info_if_reader_decides(
+            name,
+            crate::diagnostics::Meanwhile::Blank,
+            &format!(
+                "`{name}` is read from what a reader enters: while that is no number, the curve isn't drawn"
+            ),
+        );
+    }
+
     let always = match Attrs::of(ctx.record()).controls.first() {
         Some(controls) => match bezier_controls_tag::Attrs::of(&controls.record).alwaysVisible {
             None => false,

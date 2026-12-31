@@ -39,18 +39,24 @@ spec! {
     case "identical scales: no range given" {
         doenet r#"<mathInput name="ar" prefill="2" />
                   <graph name="g" identicalAxisScales aspectRatio="$ar" />"#;
+        // A setting a reader can make unusable is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "g.xmin" = -10, "g.xmax" = 10, "g.ymin" = -5, "g.ymax" = 5 }
     }
 
     case "identical scales: xmin given" {
         doenet r#"<mathInput name="ar" prefill="2" />
                   <graph name="g" identicalAxisScales aspectRatio="$ar" xMin="-5" />"#;
+        // A setting a reader can make unusable is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "g.xmin" = -5, "g.xmax" = 15, "g.ymin" = -5, "g.ymax" = 5 }
     }
 
     case "identical scales: the x range follows from the y range given" {
         doenet r#"<mathInput name="ar" prefill="2" />
                   <graph name="g" identicalAxisScales aspectRatio="$ar" yMin="-20" yMax="40" />"#;
+        // A setting a reader can make unusable is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "g.xmin" = -60, "g.xmax" = 60, "g.ymin" = -20, "g.ymax" = 40 }
         // It follows a new ratio while nothing has written it.
         request { "ar.expr" = "1" }
@@ -67,6 +73,8 @@ spec! {
     case "identical scales: xmin follows from xmax and the y range given" {
         doenet r#"<mathInput name="ar" prefill="2" />
                   <graph name="g" identicalAxisScales aspectRatio="$ar" xMax="30" yMin="-20" yMax="40" />"#;
+        // A setting a reader can make unusable is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "g.xmin" = -90, "g.xmax" = 30, "g.ymin" = -20, "g.ymax" = 40 }
         request { "g.xmin" = -80, "g.xmax" = 40, "g.ymin" = -10, "g.ymax" = 50 }
         expect { "g.xmin" = -80, "g.xmax" = 40, "g.ymin" = -10, "g.ymax" = 50 }
@@ -75,6 +83,8 @@ spec! {
     case "identical scales: every range given, the larger scale wins" {
         doenet r#"<mathInput name="ar" prefill="2" />
                   <graph name="g" identicalAxisScales aspectRatio="$ar" xMin="-50" xMax="30" yMin="-20" yMax="40" />"#;
+        // A setting a reader can make unusable is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "g.xmin" = -50, "g.xmax" = 70, "g.ymin" = -20, "g.ymax" = 40 }
         // A pan moves all four and keeps the scales.
         request { "g.xmin" = -40, "g.xmax" = 80, "g.ymin" = -15, "g.ymax" = 45 }
@@ -149,6 +159,8 @@ spec! {
                   <number name="m">-5</number><number name="ok">300</number>
                   <graph name="a" width="$i"/><graph name="b" width="$n"/><graph name="c" width="$z"/>
                   <graph name="d" width="$m"/><graph name="e" width="$ok"/>"#;
+        // A setting a reader can make unusable is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "a.width" = "425px", "b.width" = "425px", "c.width" = "425px", "d.width" = "425px", "e.width" = "255px" }
     }
 

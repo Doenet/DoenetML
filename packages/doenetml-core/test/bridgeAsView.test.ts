@@ -1034,53 +1034,51 @@ describe("renderer actions", () => {
         });
     });
 
-    // The document warns and changes nothing, as for an action on no
-    // element: a renderer may send one the cells core doesn't carry out.
-    it("warns on a renderer action it does not know, and changes nothing", async () => {
+    // The document refuses it in the call's update and changes nothing, as
+    // for an action on no element: a renderer may send one the cells core
+    // doesn't carry out (step D: a refused request, never a diagnostic).
+    it("refuses a renderer action it does not know, and changes nothing", async () => {
         const bridge = await load(`<text>a</text>`);
         const [text] = byName(bridge.flatDast(), "text");
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        try {
-            expect(
-                bridge.dispatch({
-                    component: "text",
-                    actionName: "explode",
-                    componentIdx: text.data.id,
-                }),
-            ).toMatchObject({
-                ok: true,
-                snapshotChanged: false,
-                payload: {},
-            });
-            expect(warn).toHaveBeenCalledWith(
-                expect.stringMatching(/no renderer action text.explode/),
-            );
-        } finally {
-            warn.mockRestore();
-        }
+        const result = bridge.dispatch({
+            component: "text",
+            actionName: "explode",
+            componentIdx: text.data.id,
+        });
+        expect(result).toMatchObject({
+            ok: true,
+            snapshotChanged: false,
+            payload: {},
+        });
+        expect(result.refusedRequests).toEqual([
+            expect.objectContaining({
+                component: text.data.id,
+                reason: "notAllowedNow",
+                code: "cells-action-unknown",
+            }),
+        ]);
     });
 
-    it("warns on an action for no element (a rebuild removed it), and changes nothing", async () => {
+    it("refuses an action for no element (a rebuild removed it), and changes nothing", async () => {
         const bridge = await load(`<text>a</text>`);
         bridge.flatDast();
-        const action = {
+        const result = bridge.dispatch({
             component: "text",
             actionName: "updateValue",
             componentIdx: 99999,
-        };
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        try {
-            expect(bridge.dispatch(action)).toMatchObject({
-                ok: true,
-                snapshotChanged: false,
-                payload: {},
-            });
-            expect(warn).toHaveBeenCalledWith(
-                expect.stringMatching(/no element 99999/),
-            );
-        } finally {
-            warn.mockRestore();
-        }
+        });
+        expect(result).toMatchObject({
+            ok: true,
+            snapshotChanged: false,
+            payload: {},
+        });
+        expect(result.refusedRequests).toEqual([
+            expect.objectContaining({
+                component: 99999,
+                reason: "notAllowedNow",
+                code: "cells-action-no-element",
+            }),
+        ]);
     });
 
     it("shows a case's children when it becomes active", async () => {
@@ -3569,11 +3567,11 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
             name: string,
             i = 0,
         ) => payload[all(name)[i].data.id]?.changedState as Record<string, any>;
-        return { all, props, send, changed };
+        return { root, all, props, send, changed };
     }
 
     it("draws a region as its outline, along one function and back along the other", async () => {
-        const { all, props } = await open(`<graph>
+        const { root, all, props } = await open(`<graph>
 <function name="f">x</function>
 <function name="g">0</function>
 <mathInput name="b" prefill="2"/>
@@ -3600,10 +3598,18 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
         expect(axis[0]).toEqual([1, 1]);
         expect(axis[199]).toEqual([3, 3]);
         expect(axis[200]).toEqual([3, 0]);
-        expect(props("regionBetweenCurveXAxis", 1)).toMatchObject({
-            ...noLabel(),
-            numericalOutline: [],
-        });
+        // One without a function is an error box in its place (#5235):
+        // with no function there is no region.
+        expect(all("regionBetweenCurveXAxis")).toHaveLength(1);
+        expect(
+            root.elements.filter(
+                (e: any) =>
+                    e?.type === "error" &&
+                    /<regionBetweenCurveXAxis> needs `function`/.test(
+                        e.message,
+                    ),
+            ),
+        ).toHaveLength(1);
         // Outside a graph it is drawn nowhere.
         expect(all("regionBetweenCurves")).toHaveLength(3);
         expect(props("regionBetweenCurves", 2)).toEqual({});
@@ -3870,14 +3876,16 @@ describe("values, chemistry, markup and math operators", () => {
                 displayMode: "block",
                 horizontalAlign: "center",
             },
-            {
-                chartType: null,
-                categories: [],
-                shortDescription: "",
-                decorative: false,
-                values: [4, 9],
-            },
         ]);
+        // A chart of no type is an error box in its place (#5235): nothing
+        // says how to draw its values.
+        expect(
+            root.elements.filter(
+                (e: any) =>
+                    e?.type === "error" &&
+                    /<chart> needs `type`/.test(e.message),
+            ),
+        ).toHaveLength(1);
         expect(shown(root)[0]).toEqual([
             "<chart>",
             "<number>4",

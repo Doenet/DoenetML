@@ -314,11 +314,6 @@ expectedFailures:
             - 'after step 1 (typeMath): shows'
             - 'after step 2 (reload): shows'
             - 'after the load: no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
 ```
 
 ### sampleMultivariateRandomNumber.no-categories: without `numInCategories`, the sampler is an error
@@ -346,14 +341,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
             - 'after the load: no error at "<sampleMultivariateRandomNumber type=\"hypergeometric\"/>"'
-            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
-            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber type=\"hypergeometric\"/>"'
-    cells:
-        ref: "#5284"
-        reason: "a warning, not an error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
             - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
             - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber type=\"hypergeometric\"/>"'
 ```
