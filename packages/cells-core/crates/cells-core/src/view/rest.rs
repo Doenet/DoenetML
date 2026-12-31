@@ -1416,8 +1416,16 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     let index = doc
                         .children(c)
                         .filter_map(|k| match k {
-                            Child::Component(k) => Some(k),
-                            Child::Text(_) => None,
+                            // A `<setup>` is no page (#5555).
+                            Child::Component(k)
+                                if !super::kinds::is(
+                                    doc.component_type(k),
+                                    super::kinds::OMITTED,
+                                ) =>
+                            {
+                                Some(k)
+                            }
+                            _ => None,
                         })
                         .position(|k| k == child);
                     let current = r.num(c, "currentPage");
