@@ -8,13 +8,15 @@ Finish the cells core (`packages/cells-core`, Rust compiled to wasm) so that an 
 
 ## Order of work
 
-A document that renders and behaves correctly matters more than whether a diagnostic is there.
+The maintainer's order, restated on 2026-12-31:
 
-1. A silent wrong value outranks everything, then other wrong or missing output, broken interaction and crashes. Fix a crash; never mark it.
-2. Loud refusals of things that should work.
-3. Last: a missing, extra or misplaced diagnostic in a document that already works.
+1. **Working documents before diagnostics.** First comes anything that makes a document render or behave wrongly: wrong or missing output, broken interaction, crashes, and refusals of things that should work. A missing, extra or misplaced diagnostic in a document that already works comes after all of it.
+2. **Within that, the most common first, by #4019.** Take issues in order of the number of documents #4019 gives: the count out of the 70 priority documents first, then the count in the second set of 299. An issue that #4019 doesn't list yet, but that was found in a real course document, ranks with those that affect 1 document.
+3. **Between issues with the same count** (most have 0), a silent wrong value comes before a loud refusal.
 
-Within your queue, reorder by this rule. Performance comes second to parity (limit: a load no slower than 1.2 times the JavaScript core's). Performance and cost budgets may be raised, with the reason in the commit message.
+Reorder your queue by this rule, whatever order it was given in. Finish the item you are on first, unless it is diagnostic-only and barely started. Fix a crash; never mark it.
+
+Performance comes second to parity (limit: a load no slower than 1.2 times the JavaScript core's). Performance and cost budgets may be raised, with the reason in the commit message.
 
 ## Tests
 
