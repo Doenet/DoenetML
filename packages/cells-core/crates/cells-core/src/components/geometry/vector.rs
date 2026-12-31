@@ -259,8 +259,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .filter(|(_, a)| a.is_some())
         .map(|(n, _)| n)
         .collect();
-    let has_content =
-        attrs.children.as_ref().is_some_and(|n| !n.is_empty()) && !ctx.content_nodes().is_empty();
+    let has_content = attrs.children.as_ref().is_some_and(|n| !n.is_empty())
+        && !ctx.content_nodes_of(None).is_empty();
     let (has_displacement, has_xs) = (attrs.displacement.is_some(), !attrs.xs.is_empty());
     // A piece written as an array, a set or an interval (#3327): its own
     // `doenet-i0053` explains the count it gives, so no `doenet-w0008`

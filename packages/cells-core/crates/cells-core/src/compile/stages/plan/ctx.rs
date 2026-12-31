@@ -2928,7 +2928,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.node();
         // Content that is one reference to a `<math>` is a value, which
         // decides its size (VALUES-2.6); one written in it is a constant.
-        let nodes = self.content_nodes();
+        let nodes = self.content_nodes_of(None);
         let d = self.p.rd.dast;
         let one_ref = matches!(
             nodes
@@ -4303,11 +4303,12 @@ impl<'a> PlanCtx<'_, 'a> {
             })
     }
 
-    /// The element's own children as written, blanks left out: what a
-    /// container's value props read as its content (a `<cell>`'s `text`,
-    /// `math`). None written for a clone.
-    pub(crate) fn content_nodes(&self) -> Vec<NodeId> {
-        let node = self.node();
+    /// The children written at `member`, a member the element plans, else
+    /// at the element, blanks left out: what a container's value props read
+    /// as its content (a `<cell>`'s `text`, `math`). None written for a
+    /// clone.
+    pub(crate) fn content_nodes_of(&self, member: Option<NodeId>) -> Vec<NodeId> {
+        let node = member.unwrap_or_else(|| self.node());
         if node == NodeId::NONE {
             return Vec::new();
         }
@@ -9749,7 +9750,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn writes_beside(&self, tags: &[&str]) -> (bool, bool) {
         let d = self.p.rd.dast;
         let mut found = (false, false);
-        for n in self.content_nodes() {
+        for n in self.content_nodes_of(None) {
             match d.kind(n) {
                 NodeKind::Text => found.0 = true,
                 NodeKind::Element if tags.contains(&d.str(n)) => {}
@@ -9761,7 +9762,7 @@ impl<'a> PlanCtx<'_, 'a> {
 
     pub(crate) fn writes_child(&self, tag: &str) -> bool {
         let d = self.p.rd.dast;
-        self.content_nodes()
+        self.content_nodes_of(None)
             .into_iter()
             .any(|n| d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == tag)
     }

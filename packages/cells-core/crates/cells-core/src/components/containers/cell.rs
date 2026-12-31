@@ -61,7 +61,7 @@ component! {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     crate::components::containers::spreadsheet::check_places(ctx, &["rowNum", "colNum"]);
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let content = ctx.content_nodes();
+    let content = ctx.content_nodes_of(None);
     // Text a reader may type over (spreadsheet.reader-edits): a literal
     // written inside, or nothing (its `prefill`). Its math is read from
     // its text, as the current core's is, so it follows what is typed.

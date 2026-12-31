@@ -1732,6 +1732,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     // Given by points it passes through, maxima, minima or extrema: a
     // spline (ADR 0061).
     if is_function && is_interpolated(&attrs) {
+        warn_formula_ignored(ctx, None, &attrs, &ctx.content_nodes_of(None));
         let wiring = ElemWiring::with_list(component_type, 1);
         return plan_interpolated(ctx, wiring, attrs, xscale, yscale);
     }
@@ -2734,6 +2735,31 @@ pub(crate) fn is_interpolated(attrs: &Attrs) -> bool {
         || attrs.minima.is_some()
         || attrs.maxima.is_some()
         || attrs.extrema.is_some()
+}
+
+/// A warning at a `<function>` given by points that writes a formula too,
+/// which the points take the place of (function.interpolated,
+/// DIAGNOSTICS-2.1, #5870): at `member` where a curve plans it, else at the
+/// element. `content` is what the element itself writes: a formula it
+/// shares with what it extends is that one's to tell of.
+pub(crate) fn warn_formula_ignored(
+    ctx: &mut PlanCtx<'_, '_>,
+    member: Option<crate::dast::NodeId>,
+    attrs: &Attrs,
+    content: &[crate::dast::NodeId],
+) {
+    let formula = attrs.children.as_deref().unwrap_or_default();
+    if !content.iter().any(|n| formula.contains(n)) {
+        return;
+    }
+    let code = "cells-function-formula-ignored";
+    let message = "The formula of this `<function>` is ignored: `through`, `minima`, `maxima` or `extrema` give its values. Remove the formula or those attributes.";
+    match member {
+        Some(node) => ctx.warn_at_attribute_of(node, None, code, message, &[]),
+        None => {
+            ctx.warn(code, message);
+        }
+    };
 }
 
 /// The ports of an interpolated function's spline: its pieces as one

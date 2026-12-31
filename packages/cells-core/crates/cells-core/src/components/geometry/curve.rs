@@ -644,6 +644,8 @@ fn coordinates(
             ]
             .map(|w| wiring.hidden_wire(w));
             function::diagnose_one_x(ctx, Some(member.node), &f)?;
+            let content = ctx.content_nodes_of(Some(member.node));
+            function::warn_formula_ignored(ctx, Some(member.node), &f, &content);
             let spline = function::plan_spline(ctx, wiring, &f, given)?;
             written.push((
                 member.node,

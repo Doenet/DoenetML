@@ -556,7 +556,7 @@ pub(super) fn plan_as(
     let writes = |name: &str| ctx.written_attr_nodes(name).is_some();
     if !not_coords
         && attrs.children.as_ref().is_some_and(|n| !n.is_empty())
-        && !ctx.content_nodes().is_empty()
+        && !ctx.content_nodes_of(None).is_empty()
     {
         let tag = component_type.tag();
         // Content that is a math input's value, which starts as one
