@@ -943,6 +943,9 @@ fn entry_wire(
             }
             ListEntry::Text(k, text) => {
                 let id = GivenId::Children(k);
+                if matches!(kind, EntryKind::Number | EntryKind::Math) {
+                    ctx.warn_of_half_expression(&text);
+                }
                 match kind {
                     EntryKind::Number => match text.parse::<f64>() {
                         Ok(v) => Wire::given(id, v),

@@ -10133,13 +10133,32 @@ impl<'a> PlanCtx<'_, 'a> {
     /// the math it is with a blank for what is missing, and a warning at it
     /// (LISTS-1.6, #5724); None for any other text.
     pub(crate) fn half_expression(&mut self, text: &str) -> Option<ExprId> {
+        if !self.warn_of_half_expression(text) {
+            return None;
+        }
+        let ar = &mut self.p.ar;
+        // As a blank is, no number.
+        let id = ar.arena.push(Expr::Written(Vec::new()));
+        ar.sym_text
+            .insert(id, SymText::Spelled(text.trim().to_string()));
+        Some(id)
+    }
+
+    /// Whether `text`, an entry or an operand among maths, is half an
+    /// expression, with a warning at it if so (LISTS-1.6, #4704).
+    pub(crate) fn warn_of_half_expression(&mut self, text: &str) -> bool {
         use crate::compile::ir::expr::{MISSING_OPERAND, Token, dangling_operator, tokenize};
+        // Most entries are plain numbers.
+        if !text.contains(['+', '-', '*', '/', '^', '<', '>', '=', '!']) {
+            return false;
+        }
         let mut toks = Vec::new();
-        tokenize(text, &mut toks).ok()?;
         // A leading `^` starts a superscript in a math (`^14C`), and is half
         // a power alone.
-        if !dangling_operator(&toks) && !matches!(toks[..], [Token::Op('^'), Token::Num(_)]) {
-            return None;
+        if tokenize(text, &mut toks).is_err()
+            || !dangling_operator(&toks) && !matches!(toks[..], [Token::Op('^'), Token::Num(_)])
+        {
+            return false;
         }
         // At the text itself where a tag splits it off, else at the tag.
         let d = self.p.rd.dast;
@@ -10159,11 +10178,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 [("text", text.to_string())].into(),
             );
         }
-        let ar = &mut self.p.ar;
-        // As a blank is, no number.
-        let id = ar.arena.push(Expr::Written(Vec::new()));
-        ar.sym_text.insert(id, SymText::Spelled(text.to_string()));
-        Some(id)
+        true
     }
 
     /// Expression `id`, an operator's spelled over its operands, read as

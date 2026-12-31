@@ -7697,15 +7697,6 @@ expectedFailures:
             - 'after the load: no warning at "/2"'
             - 'after the load: no warning at "^2"'
             - 'after the load: no warning at "-"'
-    cells:
-        ref: "#4704, #5724"
-        reason: "no warning in a list, and an error in an operator"
-        fails:
-            - 'after the load: no warning at "/2"'
-            - 'after the load: no warning at "^2"'
-            - 'after the load: no warning at "-"'
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-bad-math at "<sum><number>7</number>^2</sum>"'
 ```
 
 ```yaml case

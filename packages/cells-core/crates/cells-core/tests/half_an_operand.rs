@@ -23,3 +23,21 @@ fn half_an_expression_among_operands_is_a_warning() {
     let doc = load("<p><sum>@ 3</sum></p>").unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "cells-bad-math"));
 }
+
+#[test]
+fn half_an_expression_among_entries_is_a_warning() {
+    // LISTS-1.6, #4704: in a list and in a sort, which splits as one does.
+    for (body, shown, warned) in [
+        ("<list>3 / 4</list>", "3, ＿/＿, 4", 1),
+        ("<list><math>7</math>-<math>2</math></list>", "7, -, 2", 1),
+        ("<list type=\"number\">-3 1+1</list>", "-3, 2", 0),
+        ("<list type=\"text\">3 / 4</list>", "3, /, 4", 0),
+        ("<sort>10 * 2</sort>", "2, 10, ＿ ＿", 1),
+        ("<sort>-3 -x</sort>", "-3, -x", 0),
+    ] {
+        let doc = load(&format!(r#"<p name="p">{body}</p>"#)).unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, vec!["cells-missing-operand"; warned], "{body}");
+        assert_eq!(common::text(&doc, "p"), shown, "{body}");
+    }
+}

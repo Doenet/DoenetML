@@ -1784,6 +1784,9 @@ pub(crate) fn operand_ports_read(
         let port = match e {
             ListEntry::Text(k, text) => {
                 let id = GivenId::Children(k);
+                if matches!(mode, Mode::Number | Mode::Math) {
+                    ctx.warn_of_half_expression(&text);
+                }
                 let wire = match mode {
                     Mode::Text => Wire::given_text(id, ctx.intern(text.trim())),
                     Mode::Math => {

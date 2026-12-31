@@ -709,7 +709,11 @@ pub(in crate::compile) fn rejected_value(
                     "The `{attr}` attribute is written with no value, so it is read as not written. Write a value, or remove the attribute."
                 ),
             );
-            e.kind = crate::DiagnosticKind::Error;
+            // `$$f()` has too few arguments, a warning at it (LISTS-1.7,
+            // #5390).
+            if !d.is_empty_call(n) {
+                e.kind = crate::DiagnosticKind::Error;
+            }
             e.args.insert("attribute", attr.clone().into());
             e.attribute = Some(attr);
             return e;

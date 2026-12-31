@@ -1048,6 +1048,17 @@ impl Dast {
         text.trim().to_string()
     }
 
+    /// Whether element `ev` is the `<evaluate>` of a function macro with
+    /// nothing between its parentheses (`$$f()`): its function is the macro
+    /// before it, where a written `<evaluate>`'s is read after it.
+    pub(crate) fn is_empty_call(&self, ev: NodeId) -> bool {
+        self.str(ev) == "evaluate"
+            && self
+                .attr_peek(ev, "function")
+                .and_then(|a| self.attr_children(a).first())
+                .is_some_and(|&m| self.kind(m) == NodeKind::Macro && m.index() < ev.index())
+    }
+
     /// The heap memory the tree holds, in bytes.
     pub fn heap_bytes(&self) -> usize {
         self.strings.heap_bytes()
