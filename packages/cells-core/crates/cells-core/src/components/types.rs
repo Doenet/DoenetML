@@ -1028,6 +1028,12 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
             "A number is not made from coords, which are a tuple: to show them as they are, write ${referent}"
         )));
     }
+    // A text is not made from coords, which are a tuple: coords are made
+    // into a point, a vector, coords or a math alone (REFERENCES-2.2,
+    // #5747).
+    if from == ComponentType::Coords && is_a(to, ComponentType::Text) {
+        return ExtendAs::NotA(None);
+    }
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),
         Fit::StandsIn { prop, then } if then.is_none_or(Conversion::is_built) => read(Some(prop)),

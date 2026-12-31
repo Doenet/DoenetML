@@ -16194,18 +16194,6 @@ doenetML: |
     </graph>
     <p name="p">$s[1].styleNumber $s[2].styleNumber | $t[1].styleNumber $t[2].styleNumber | $h[1].styleNumber $h[2].styleNumber</p>
 expect: { showsOf: [{ name: p, shows: "2 3 | 3 2 | 2 2" }] }
-expectedFailures:
-    cells:
-        ref: "#5784"
-        reason: "styleNumber after an index into a sort or a shuffle is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$s[1].styleNumber"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[2].styleNumber"'
-            - 'after the load: unexpected error cells-path-too-deep at "$t[1].styleNumber"'
-            - 'after the load: unexpected error cells-path-too-deep at "$t[2].styleNumber"'
-            - 'after the load: unexpected error cells-path-too-deep at "$h[1].styleNumber"'
-            - 'after the load: unexpected error cells-path-too-deep at "$h[2].styleNumber"'
 ```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry

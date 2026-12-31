@@ -145,8 +145,9 @@ impl<'c> Builder<'c> {
 
     /// The rows of `comp`, a list that orders its operands (a `<sort>`),
     /// each the operand its order puts there, as the document runs: each
-    /// made row's `fixed`, `fixLocation` and `draggable` are that
-    /// operand's (INHERITANCE-1.6, LISTS-1.4, #4430, #2982), where every
+    /// made row's `fixed`, `fixLocation`, `draggable` and the
+    /// `styleNumber` it writes are that operand's (INHERITANCE-1.6,
+    /// LISTS-1.4, #4430, #2982, #5784), where every
     /// operand is a component of the row's type.
     fn operand_flags(&mut self, comp: CompIdx, scope: ScopeId) {
         let Some(operands) = self.components.operands.get(&comp) else {
@@ -196,7 +197,7 @@ impl<'c> Builder<'c> {
         }) {
             return;
         }
-        for name in ["fixed", "fixLocation", "draggable"] {
+        for name in ["fixed", "fixLocation", "draggable", "styleNumber"] {
             // Only where the source writes or names it, as a reference
             // plans it (`Planning::flag_given`).
             let given =
@@ -208,6 +209,20 @@ impl<'c> Builder<'c> {
                 .iter()
                 .map(|&of| {
                     let of = self.flag_holder(of, name);
+                    // A style number it writes fills in that of an entry
+                    // that writes none, one of a list it orders too
+                    // (LISTS-1.4, #5784).
+                    let node = self.components.dast_node[of.index()];
+                    let own = self.components.dast_node[comp.index()];
+                    let of = match name == "styleNumber"
+                        && own != NodeId::NONE
+                        && self.compiled.dast.attr_peek(own, name).is_some()
+                        && (node == NodeId::NONE
+                            || self.compiled.dast.attr_peek(node, name).is_none())
+                    {
+                        true => comp,
+                        false => of,
+                    };
                     let ty = self.components.component_type[of.index()];
                     // One whose slots are not made yet (an iteration's) has
                     // none to read.

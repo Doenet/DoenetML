@@ -200,8 +200,9 @@ impl<'c> Stamp<'c> {
     }
 
     /// The rows of list `e` of template `t` that orders its operands (a
-    /// `<sort>`): each made row's `fixed`, `fixLocation` and `draggable`
-    /// are the operand's its order puts there, as the build makes them
+    /// `<sort>`): each made row's `fixed`, `fixLocation`, `draggable` and
+    /// written `styleNumber` are the operand's its order puts there, as the
+    /// build makes them
     /// (`operand_flags` there).
     fn operand_flags(&mut self, t: TemplateId, e: ElemId) {
         let c = self.c;
@@ -255,7 +256,7 @@ impl<'c> Stamp<'c> {
         {
             return;
         }
-        for name in ["fixed", "fixLocation", "draggable"] {
+        for name in ["fixed", "fixLocation", "draggable", "styleNumber"] {
             // Only where the source writes or names it, as a reference
             // plans it (`Planning::flag_given`).
             let given = self.c.dast.mentions_part(name) || self.c.dast.writes_attr(name);
@@ -266,6 +267,21 @@ impl<'c> Stamp<'c> {
                 .iter()
                 .map(|&of| {
                     let of = self.flag_holder(of, name);
+                    // A style number it writes fills in that of an entry
+                    // that writes none, as the build's.
+                    let node = match of {
+                        Comp::Elem(ot, oe) => c.plans.templates[ot.index()].row(oe).node,
+                        Comp::Made(_) => NodeId::NONE,
+                    };
+                    let own = c.plans.templates[t.index()].row(e).node;
+                    let of = match name == "styleNumber"
+                        && own != NodeId::NONE
+                        && c.dast.attr_peek(own, name).is_some()
+                        && (node == NodeId::NONE || c.dast.attr_peek(node, name).is_none())
+                    {
+                        true => list,
+                        false => of,
+                    };
                     let pi = self.component_type(of).prop_index(name)?;
                     self.has_port(of, pi).then(|| self.slot(of, pi))
                 })

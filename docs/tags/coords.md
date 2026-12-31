@@ -79,14 +79,6 @@ name: a text made from it is an error, as an extend or a copy
 principle: [REFERENCES-2.2, COPIES-2.2]
 doenetML: <setup><coords name="c">(2,3)</coords></setup><p><text extend="$c"/>|<text copy="$c"/></p>
 expect: { shows: "⟦⟧|⟦⟧", diagnostics: [{ level: error, marks: '<text extend="$c"/>' }, { level: error, marks: '<text copy="$c"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5747"
-        reason: "the coordinates as a text, with no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<text extend=\"$c\"/>"'
-            - 'after the load: no error at "<text copy=\"$c\"/>"'
 ```
 
 ```yaml case

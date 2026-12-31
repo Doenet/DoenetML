@@ -5214,7 +5214,7 @@ impl<'a> SourceReader<'a> {
         // A sort's or a shuffle's entry: its row, whose flags are the
         // operand's its order puts there (#4430, #2982).
         if row.component_type.resolve_prop("componentOrder").is_some() {
-            if !["fixed", "fixLocation", "draggable"]
+            if !["fixed", "fixLocation", "draggable", "styleNumber"]
                 .iter()
                 .any(|f| f.eq_ignore_ascii_case(name))
             {
