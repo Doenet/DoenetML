@@ -2183,7 +2183,7 @@ fn nearest_as_curve(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
                 (None, Some(member)) => of_function(member.component_type, &member.record),
                 (None, None) => {
                     let nodes = attrs.children.unwrap_or_default();
-                    let (toks, _) = ctx.math_tokens(&nodes)?;
+                    let toks = ctx.target_tokens(p, &nodes)?;
                     return match toks[..] {
                         [Token::Cell(f)] if f != p => nearest_as_curve(ctx, f),
                         _ => Ok(false),
@@ -2326,7 +2326,9 @@ fn on_parametric(
     // entry of its formula in its variable and over its domain.
     if ctx.reference_type(p)? == Some(ComponentType::Function) {
         let entries = match ctx.target_record(p)? {
-            Some((_, record)) => crate::components::values::curve::tuple_coordinates(ctx, &record)?,
+            Some((_, record)) => {
+                crate::components::values::curve::tuple_coordinates(ctx, p, &record)?
+            }
             None => None,
         };
         let Some(entries) = entries.filter(|e| e.len() == 2) else {

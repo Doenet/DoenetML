@@ -3917,7 +3917,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if let Some(refine) = target.def().refine_target
             && let Some((_, record)) = self.target_record(p)?
         {
-            return (refine.0)(self, &record);
+            return (refine.0)(self, p, &record);
         }
         let ConstrainTarget::ByElement(decide) = declared else {
             return Ok(declared);
@@ -3955,7 +3955,7 @@ impl<'a> PlanCtx<'_, 'a> {
             (rt, re) = source;
         }
         let record = self.p.parsed.record(rt, re)?;
-        (decide.0)(self, &record)
+        (decide.0)(self, p, &record)
     }
 
     /// The type and the record of the element `p` names, None where it
@@ -4008,6 +4008,53 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<(Vec<Token>, MathSrc<'n>)> {
         let scope = self.scope_for(nodes);
         self.p.rd.math_tokens(&mut self.p.ar, self.t, scope, nodes)
+    }
+
+    /// [`Self::math_tokens`] of `nodes`, the content of what `p` names: its
+    /// `$ref`s read where that content is written, which may be a place
+    /// whose names aren't seen here (a module's attribute, NAMES-1.6), and
+    /// each then a reference of this element's template.
+    pub(crate) fn target_tokens(&mut self, p: RefId, nodes: &[NodeId]) -> Result<Vec<Token>> {
+        let d = self.p.rd.dast;
+        let first = nodes.first().copied().unwrap_or(NodeId::NONE);
+        let mut target = self.p.rd.static_target(&self.p.ar, self.t, p);
+        // What it extends, where that one writes them.
+        for _ in 0..32 {
+            let Some((rt, re)) = target else { break };
+            let el = self.p.rd.own_row(rt, re);
+            let here = match el.node {
+                NodeId::NONE => el.cloned,
+                node => first == NodeId::NONE || d.holds(node, first),
+            };
+            let Some(q) = el.extend.filter(|_| !here) else {
+                break;
+            };
+            target = self.p.rd.static_target(&self.p.ar, rt, q);
+        }
+        let up = target.and_then(|(rt, re)| Some((rt, re, self.p.rd.hops_to(self.t, rt)?)));
+        let Some((rt, re, up)) = up else {
+            return Ok(self.math_tokens(nodes)?.0);
+        };
+        let given = self
+            .p
+            .rd
+            .module_attr(&self.p.ar, rt, re)
+            .filter(|&(_, a)| d.attr_children(a).contains(&first));
+        let scope = match given {
+            Some(_) => self.p.rd.module_attr_scope(&self.p.ar, rt, re),
+            None => self.p.rd.child_scope(rt, re),
+        };
+        let (mut toks, _) = (self.p.rd).math_tokens(&mut self.p.ar, rt, scope, nodes)?;
+        if up > 0 {
+            for tok in &mut toks {
+                if let Token::Cell(q) = tok {
+                    let mut plan = self.p.ar.refs[q.index()].clone();
+                    plan.hops += up;
+                    *q = self.p.ar.push_ref(plan);
+                }
+            }
+        }
+        Ok(toks)
     }
 
     /// An expression as a source: lowered to numeric operators when it is

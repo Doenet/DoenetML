@@ -587,12 +587,13 @@ pub enum ConstrainTarget {
 }
 
 /// What a `<constrainTo>` naming an element of a type whose target is
-/// decided per element makes of it, from the element's record
+/// decided per element makes of it, from the reference naming it and its record
 /// ([`ConstrainTarget::ByElement`]): never itself `ByElement`.
 #[derive(Debug, Clone, Copy)]
 pub struct ByElementTarget(
     pub(crate)  fn(
         &mut crate::compile::api::PlanCtx<'_, '_>,
+        crate::compile::api::RefId,
         &crate::compile::api::Record,
     ) -> crate::error::Result<ConstrainTarget>,
 );

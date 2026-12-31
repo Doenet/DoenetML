@@ -105,6 +105,7 @@ pub(crate) const REGION_FUNCTION_PROPS: [[&str; 6]; 2] = [
 /// the region, flipped as its literal `flipFunctions` says.
 pub(crate) fn constrain_target(
     _ctx: &mut PlanCtx<'_, '_>,
+    _p: RefId,
     record: &Record,
 ) -> Result<ConstrainTarget> {
     Ok(ConstrainTarget::Region {

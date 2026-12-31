@@ -4221,7 +4221,9 @@ mod tests {
         // text of the `<p>` or `<choice>` holding it reads.
         // `sole_value_child`: a spreadsheet's cell of one value changes it
         // when typed into (spreadsheet.reader-edits).
-        const PLAN_CTX_METHODS: usize = 426;
+        // `target_tokens`: what a function or curve a reference names is
+        // written as is read where it is written (NAMES-1.6).
+        const PLAN_CTX_METHODS: usize = 427;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

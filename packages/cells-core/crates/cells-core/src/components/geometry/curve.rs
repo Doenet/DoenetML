@@ -522,7 +522,8 @@ fn pair_coordinates(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> Result<Option<
     let Some((_, record)) = ctx.target_record(*p)? else {
         return Ok(None);
     };
-    let Some(entries) = crate::components::values::curve::tuple_coordinates(ctx, &record)? else {
+    let Some(entries) = crate::components::values::curve::tuple_coordinates(ctx, *p, &record)?
+    else {
         return Ok(None);
     };
     if entries.len() < 2
@@ -554,7 +555,7 @@ fn returns_pair(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
         return Ok(false);
     }
     Ok(match ctx.target_record(p)? {
-        Some((_, record)) => crate::components::values::curve::tuple_coordinates(ctx, &record)?
+        Some((_, record)) => crate::components::values::curve::tuple_coordinates(ctx, p, &record)?
             .is_some_and(|e| e.len() >= 2),
         None => false,
     })
@@ -1080,6 +1081,7 @@ fn vector(toks: &[Token]) -> Result<[Source; 2]> {
 /// through points make a spline, two coordinates a parametric curve.
 pub(crate) fn constrain_target(
     ctx: &mut PlanCtx<'_, '_>,
+    p: RefId,
     record: &Record,
 ) -> Result<ConstrainTarget> {
     let attrs = Attrs::of(record);
@@ -1101,8 +1103,7 @@ pub(crate) fn constrain_target(
     let mut n = 0;
     let mut count = |ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]| -> Result<()> {
         // As the planner reads them (`children_coordinates`).
-        let (toks, _) = ctx.math_tokens(nodes)?;
-        let toks = &toks[..];
+        let toks = &ctx.target_tokens(p, nodes)?[..];
         if let Some((entries, _)) = pair_coordinates(ctx, toks)? {
             n += entries.len();
             return Ok(());

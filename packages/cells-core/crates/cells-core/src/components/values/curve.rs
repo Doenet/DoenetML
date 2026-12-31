@@ -2632,9 +2632,10 @@ fn named_points(
 /// drawn as (#5258).
 fn function_target(
     ctx: &mut PlanCtx<'_, '_>,
+    p: RefId,
     record: &crate::compile::ir::record::Record,
 ) -> Result<ConstrainTarget> {
-    match tuple_coordinates(ctx, record)? {
+    match tuple_coordinates(ctx, p, record)? {
         None => Ok(ConstrainTarget::Graph {
             expr: "expr",
             function: true,
@@ -2648,12 +2649,13 @@ fn function_target(
     }
 }
 
-/// The entries of the tuple a `<function>` of record `record` returns, its
+/// The entries of the tuple the `<function>` `p` names, of record `record`, returns, its
 /// formula written as `(a, b)`: each a coordinate of the curve its graph
 /// draws (#5258). None for one returning one value, or given by points
 /// (a spline).
 pub(crate) fn tuple_coordinates(
     ctx: &mut PlanCtx<'_, '_>,
+    p: RefId,
     record: &crate::compile::ir::record::Record,
 ) -> Result<Option<Vec<Vec<Token>>>> {
     let f = Attrs::of(record);
@@ -2663,7 +2665,7 @@ pub(crate) fn tuple_coordinates(
     let Some(nodes) = f.children.as_deref() else {
         return Ok(None);
     };
-    let (toks, _) = ctx.math_tokens(nodes)?;
+    let toks = ctx.target_tokens(p, nodes)?;
     Ok(vector_entries(&toks).filter(|e| e.len() > 1))
 }
 
