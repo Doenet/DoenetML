@@ -2060,8 +2060,35 @@ impl Reader<'_> {
             if let Some(items) = self.literal_math_items(n) {
                 return Err(Error::MathListInList(items.join(", ")));
             }
+            // A group of one piece of text stands for it (LISTS-2.4,
+            // #4443): `<group>[3,4]</group>` is the piece `[3,4]`.
+            if let Some(text) = self.group_of_one_piece(n) {
+                return Ok(ListPiece::Text(text));
+            }
             Ok(ListPiece::Element(self.plan_child_elem(ar, t, n)?))
         })
+    }
+
+    /// The text of `<group>` element `n` written with no attribute and
+    /// with text alone that is one piece of a list; none for anything
+    /// else.
+    fn group_of_one_piece(&self, n: NodeId) -> Option<String> {
+        let d = self.dast;
+        if d.str(n) != "group" || d.attrs(n).next().is_some() {
+            return None;
+        }
+        let mut text = String::new();
+        for &c in d.children(n) {
+            match d.kind(c) {
+                NodeKind::Text => text.push_str(d.str(c)),
+                _ => return None,
+            }
+        }
+        let pieces = crate::components::values::list::split_pieces(&text);
+        match &pieces[..] {
+            [one] if !one.trim().is_empty() => Some(one.trim().to_string()),
+            _ => None,
+        }
     }
 
     /// The items of `<math>` element `n` when its content is literal text
