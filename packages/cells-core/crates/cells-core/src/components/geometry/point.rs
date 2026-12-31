@@ -762,7 +762,7 @@ pub(super) fn plan_as(
         // An attraction to a grid's points takes the three coordinates or
         // none: the plane's two only while the third is near its own.
         if let [c] = &kept[..]
-            && let Some(near) = near_third(&mut wiring, raw, c)?
+            && let Some(near) = near_third(ctx, &mut wiring, raw, c)?
         {
             lines = Some(near);
         }
@@ -776,7 +776,7 @@ pub(super) fn plan_as(
         constrain_near(ctx, &mut wiring, [x, y], &constraints, lines)?
     };
     let constraint_used = if n == 3 && !constraints.is_empty() {
-        let [third, used] = constrain_third(&mut wiring, z, constraint_used, &constraints)?;
+        let [third, used] = constrain_third(ctx, &mut wiring, z, constraint_used, &constraints)?;
         z = third;
         used
     } else {
@@ -1157,22 +1157,27 @@ fn with_gridlines(c: &Member) -> bool {
 
 /// The third coordinate's part of a grid constraint, as a program of one
 /// coordinate.
-fn third_of_grid(program: &mut Program, wiring: &mut ElemWiring, c: &Member) {
+fn third_of_grid(
+    ctx: &PlanCtx<'_, '_>,
+    program: &mut Program,
+    wiring: &mut ElemWiring,
+    c: &Member,
+) {
     if c.component_type == ComponentType::ConstrainToGrid {
         let g = super::constrain_to_grid::Attrs::of(&c.record);
         program.code(code::GRID);
-        program.scalar(wiring, g.dz, 1.0);
+        program.scalar(ctx, wiring, (c, "dz"), g.dz, 1.0);
         program.code(1.0);
-        program.scalar(wiring, g.zoffset, 0.0);
+        program.scalar(ctx, wiring, (c, "zOffset"), g.zoffset, 0.0);
         program.code(0.0);
     } else {
         let g = super::attract_to_grid::Attrs::of(&c.record);
         program.code(code::ATTRACT_GRID);
-        program.scalar(wiring, g.dz, 1.0);
+        program.scalar(ctx, wiring, (c, "dz"), g.dz, 1.0);
         program.code(1.0);
-        program.scalar(wiring, g.zoffset, 0.0);
+        program.scalar(ctx, wiring, (c, "zOffset"), g.zoffset, 0.0);
         program.code(0.0);
-        program.threshold(wiring, g.zthreshold, 0.2);
+        program.threshold(ctx, wiring, (c, "zThreshold"), g.zthreshold, 0.2);
         program.code(0.0);
         // Alone: whether the others are near is asked apart.
         program.code(1.0);
@@ -1182,12 +1187,17 @@ fn third_of_grid(program: &mut Program, wiring: &mut ElemWiring, c: &Member) {
 /// For an `<attractToGrid>` of a point of three without its gridlines,
 /// whether the third coordinate `z` is near the grid's; None for another
 /// constraint.
-fn near_third(wiring: &mut ElemWiring, z: Port, c: &Member) -> Result<Option<Port>> {
+fn near_third(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    z: Port,
+    c: &Member,
+) -> Result<Option<Port>> {
     if c.component_type != ComponentType::AttractToGrid || with_gridlines(c) {
         return Ok(None);
     }
     let mut program = Program::at(None);
-    third_of_grid(&mut program, wiring, c);
+    third_of_grid(ctx, &mut program, wiring, c);
     let mut args = vec![Arg::Own(z), Arg::Const(NO_VALUE)];
     args.extend(program.args);
     Ok(Some(constrained(wiring, args, 1)?[2]))
@@ -1198,6 +1208,7 @@ fn near_third(wiring: &mut ElemWiring, z: Port, c: &Member) -> Result<Option<Por
 /// whose first two it applied to when `used`: a grid's own third
 /// coordinate, and 0 on an object in the plane.
 fn constrain_third(
+    ctx: &PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     z: Wire,
     used: Wire,
@@ -1210,7 +1221,7 @@ fn constrain_third(
         match c.component_type {
             ComponentType::ConstrainToGrid | ComponentType::AttractToGrid => {
                 let mut inner = Program::at(None);
-                third_of_grid(&mut inner, wiring, c);
+                third_of_grid(ctx, &mut inner, wiring, c);
                 let mut program = Program::at(None);
                 if c.component_type == ComponentType::AttractToGrid && !with_gridlines(c) {
                     // Only while the other two are drawn to it.
@@ -1412,17 +1423,39 @@ impl Program {
         self.args.push(Arg::Const(code));
     }
 
-    /// A scalar operand: what the attribute gives, else `default`.
-    fn scalar(&mut self, wiring: &mut ElemWiring, source: Option<Source>, default: f64) {
-        match source {
+    /// A scalar operand, setting `name` of constraint `c`: its prop where it
+    /// is one a reference names, which a change of it writes
+    /// (ATTRIBUTES-2.1, #5625); else what the attribute gives, `source`,
+    /// or `default`.
+    fn scalar(
+        &mut self,
+        ctx: &PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+        (c, name): (&Member, &str),
+        source: Option<Source>,
+        default: f64,
+    ) {
+        let named = ctx.member_prop(c, name);
+        match named.or(source) {
             Some(s) => self.args.push(Arg::Own(wiring.hidden(s))),
             None => self.args.push(Arg::Const(default)),
         }
     }
 
     /// A threshold, as [`Self::scalar`]: read as not written while it is
-    /// negative (INTERACTION-2.5, #5605).
-    fn threshold(&mut self, wiring: &mut ElemWiring, source: Option<Source>, default: f64) {
+    /// negative (INTERACTION-2.5, #5605), as its prop is.
+    fn threshold(
+        &mut self,
+        ctx: &PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+        (c, name): (&Member, &str),
+        source: Option<Source>,
+        default: f64,
+    ) {
+        if let Some(s) = ctx.member_prop(c, name) {
+            self.args.push(Arg::Own(wiring.hidden(s)));
+            return;
+        }
         match source {
             Some(s) => {
                 let p = wiring.hidden(s);
@@ -1474,10 +1507,10 @@ impl Program {
                     ],
                 );
                 self.code(code::GRID);
-                self.scalar(wiring, g.dx, 1.0);
-                self.scalar(wiring, g.dy, 1.0);
-                self.scalar(wiring, g.xoffset, 0.0);
-                self.scalar(wiring, g.yoffset, 0.0);
+                self.scalar(ctx, wiring, (c, "dx"), g.dx, 1.0);
+                self.scalar(ctx, wiring, (c, "dy"), g.dy, 1.0);
+                self.scalar(ctx, wiring, (c, "xOffset"), g.xoffset, 0.0);
+                self.scalar(ctx, wiring, (c, "yOffset"), g.yoffset, 0.0);
             }
             ComponentType::AttractToGrid => {
                 let g = super::attract_to_grid::Attrs::of(&c.record);
@@ -1503,13 +1536,19 @@ impl Program {
                     super::threshold_checks(ctx, Some(c.node), name, t.as_ref(), info);
                 }
                 self.code(code::ATTRACT_GRID);
-                self.scalar(wiring, g.dx, 1.0);
-                self.scalar(wiring, g.dy, 1.0);
-                self.scalar(wiring, g.xoffset, 0.0);
-                self.scalar(wiring, g.yoffset, 0.0);
-                self.threshold(wiring, g.xthreshold, 0.2);
-                self.threshold(wiring, g.ythreshold, 0.2);
-                self.scalar(wiring, Some(g.includeGridlines), 0.0);
+                self.scalar(ctx, wiring, (c, "dx"), g.dx, 1.0);
+                self.scalar(ctx, wiring, (c, "dy"), g.dy, 1.0);
+                self.scalar(ctx, wiring, (c, "xOffset"), g.xoffset, 0.0);
+                self.scalar(ctx, wiring, (c, "yOffset"), g.yoffset, 0.0);
+                self.threshold(ctx, wiring, (c, "xThreshold"), g.xthreshold, 0.2);
+                self.threshold(ctx, wiring, (c, "yThreshold"), g.ythreshold, 0.2);
+                self.scalar(
+                    ctx,
+                    wiring,
+                    (c, "includeGridlines"),
+                    Some(g.includeGridlines),
+                    0.0,
+                );
             }
             ComponentType::ConstrainToGraph => {
                 let g = super::constrain_to_graph::Attrs::of(&c.record);
@@ -1521,7 +1560,7 @@ impl Program {
                 for b in bounds {
                     self.args.push(Arg::Own(wiring.hidden(b)));
                 }
-                self.scalar(wiring, g.buffer, 0.01);
+                self.scalar(ctx, wiring, (c, "buffer"), g.buffer, 0.01);
             }
             ComponentType::ConstrainTo
             | ComponentType::ConstrainToInterior
@@ -1608,7 +1647,7 @@ impl Program {
                 match threshold {
                     Some(t) => {
                         super::threshold_checks(ctx, Some(c.node), "threshold", t.as_ref(), true);
-                        self.threshold(wiring, t, 0.3)
+                        self.threshold(ctx, wiring, (c, "threshold"), t, 0.3)
                     }
                     None => self.code(f64::INFINITY),
                 }
@@ -1627,7 +1666,7 @@ impl Program {
                 };
                 super::threshold_checks(ctx, Some(c.node), "threshold", a.threshold.as_ref(), true);
                 self.code(code::ATTRACT_CONSTRAINT);
-                self.threshold(wiring, a.threshold, 0.5);
+                self.threshold(ctx, wiring, (c, "threshold"), a.threshold, 0.5);
                 self.nested(ctx, wiring, std::slice::from_ref(inner))?;
             }
             ComponentType::ConstraintUnion => {
@@ -1683,7 +1722,7 @@ impl Program {
                 } else {
                     0.5
                 };
-                self.threshold(wiring, a.threshold, default);
+                self.threshold(ctx, wiring, (c, "threshold"), a.threshold, default);
             }
         }
         self.targets(ctx, wiring, objects)

@@ -2678,6 +2678,22 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|(at, ae, _)| self.p.rd.in_graph(at, ae).is_some())
     }
 
+    /// Prop `name` of constraint `c` of the element, where a reference names
+    /// it (`named_in_owner`), so that it is built.
+    pub(crate) fn member_prop(
+        &self,
+        c: &crate::compile::api::Member,
+        name: &str,
+    ) -> Option<Source> {
+        let kids = self.p.rd.elem_children(self.t, self.e);
+        let x = kids.into_iter().find(|&x| {
+            let row = self.p.rd.owned_row(self.t, self.e, x);
+            row.node == c.node && row.component_type.named_in_owner()
+        })?;
+        let port = c.component_type.prop_index(name)?;
+        Some(Source::alias(Arg::Elem(x, Port::table(port))))
+    }
+
     // Planning.
 
     /// Math text in the record as a scalar: a literal, a reference or

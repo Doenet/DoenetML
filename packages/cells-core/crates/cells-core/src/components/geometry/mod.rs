@@ -317,13 +317,10 @@ pub(crate) mod attract_to {
 }
 
 /// A constraint's attribute read back as a prop where it is named in its
-/// point (`named_in_owner`): as written, else `default`, as its point
-/// reads it.
-fn read_back(source: Option<Source>, default: f64) -> Wire {
-    match source {
-        Some(s) => s.into(),
-        None => Wire::constant(default),
-    }
+/// point (`named_in_owner`): as written, else `default`; a change of it is
+/// kept, which its point reads (ATTRIBUTES-2.1, #5625).
+fn read_back(id: Attr, source: Option<Source>, default: f64) -> Wire {
+    Wire::attr(id, source).unwrap_or_else(|| Wire::given_by(id, default))
 }
 
 /// A threshold read back as [`read_back`] does, a negative one read as not
@@ -334,13 +331,8 @@ fn read_back_threshold(
     source: Option<Source>,
     default: f64,
 ) -> Wire {
-    match Wire::attr(id, source) {
-        Some(w) => {
-            let p = wiring.hidden_wire(w);
-            Source::computed_k(OpSpec::NonNegTo, p, default).into()
-        }
-        None => Wire::constant(default),
-    }
+    let p = wiring.hidden_wire(read_back(id, source, default));
+    Source::computed_k(OpSpec::NonNegTo, p, default).into()
 }
 
 /// What a setting of a drawing takes (#5234): a finite number, or one
@@ -533,12 +525,12 @@ pub(crate) mod constrain_to_grid {
         let g = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::ConstrainToGrid);
         wiring.set_planned(Planned {
-            dx: super::read_back(g.dx, 1.0),
-            dy: super::read_back(g.dy, 1.0),
-            dz: super::read_back(g.dz, 1.0),
-            xOffset: super::read_back(g.xoffset, 0.0),
-            yOffset: super::read_back(g.yoffset, 0.0),
-            zOffset: super::read_back(g.zoffset, 0.0),
+            dx: super::read_back(attr::dx, g.dx, 1.0),
+            dy: super::read_back(attr::dy, g.dy, 1.0),
+            dz: super::read_back(attr::dz, g.dz, 1.0),
+            xOffset: super::read_back(attr::xoffset, g.xoffset, 0.0),
+            yOffset: super::read_back(attr::yoffset, g.yoffset, 0.0),
+            zOffset: super::read_back(attr::zoffset, g.zoffset, 0.0),
         });
         Ok(wiring)
     }
@@ -597,12 +589,12 @@ pub(crate) mod attract_to_grid {
         let zthreshold_t =
             super::read_back_threshold(&mut wiring, attr::zthreshold, g.zthreshold, 0.2);
         wiring.set_planned(Planned {
-            dx: super::read_back(g.dx, 1.0),
-            dy: super::read_back(g.dy, 1.0),
-            dz: super::read_back(g.dz, 1.0),
-            xOffset: super::read_back(g.xoffset, 0.0),
-            yOffset: super::read_back(g.yoffset, 0.0),
-            zOffset: super::read_back(g.zoffset, 0.0),
+            dx: super::read_back(attr::dx, g.dx, 1.0),
+            dy: super::read_back(attr::dy, g.dy, 1.0),
+            dz: super::read_back(attr::dz, g.dz, 1.0),
+            xOffset: super::read_back(attr::xoffset, g.xoffset, 0.0),
+            yOffset: super::read_back(attr::yoffset, g.yoffset, 0.0),
+            zOffset: super::read_back(attr::zoffset, g.zoffset, 0.0),
             xThreshold: xthreshold_t,
             yThreshold: ythreshold_t,
             zThreshold: zthreshold_t,
@@ -638,7 +630,7 @@ pub(crate) mod constrain_to_graph {
         let a = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::ConstrainToGraph);
         wiring.set_planned(Planned {
-            buffer: super::read_back(a.buffer, 0.01),
+            buffer: super::read_back(attr::buffer, a.buffer, 0.01),
         });
         Ok(wiring)
     }

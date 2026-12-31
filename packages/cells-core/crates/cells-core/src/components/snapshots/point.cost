@@ -2,7 +2,7 @@ a coordinate that reads the other, held in a graph: cells 33 · essential 5 · c
 a point in a repeat attracted to a point outside it: cells 38 · essential 10 · constant 22 · instrs 2 · components 8
 angles leave a point of three alone, and warn at the constraint: cells 34 · essential 9 · constant 22 · instrs 1 · components 4
 constraints on a point of three: cells 91 · essential 20 · constant 26 · instrs 16 · components 8
-a point of three attracted to a grid: cells 87 · essential 19 · constant 26 · instrs 14 · components 8
+a point of three attracted to a grid: cells 88 · essential 19 · constant 27 · instrs 14 · components 8
 a constraint that places no third coordinate is an error at it: cells 28 · essential 9 · constant 19 · instrs 0 · components 4
 arithmetic on a coordinate that is a symbol makes math: cells 121 · essential 31 · constant 24 · instrs 61 · components 24
 a constraint's attributes read back: cells 76 · essential 24 · constant 27 · instrs 11 · components 15
@@ -54,7 +54,7 @@ refused: constrained to a copy of a curve that writes its shape anew: cells 261 
 four coordinates: cells 31 · essential 12 · constant 19 · instrs 0 · components 4
 refused: five coordinates: cells 20 · essential 4 · constant 16 · instrs 0 · components 3
 attracted to a line: projected onto it only when near it: cells 44 · essential 12 · constant 26 · instrs 2 · components 5
-a named attraction reads back its attributes, and still attracts (CORE-REQUESTS row 198): cells 79 · essential 19 · constant 37 · instrs 9 · components 12
+a named attraction reads back its attributes, and still attracts (CORE-REQUESTS row 198): cells 81 · essential 19 · constant 39 · instrs 9 · components 12
 attracted to a point: lands on it only when near it: cells 33 · essential 8 · constant 22 · instrs 1 · components 4
 one and three coordinates: cells 37 · essential 17 · constant 20 · instrs 0 · components 8
 a graphical object's layer reads back: cells 64 · essential 28 · constant 29 · instrs 7 · components 18

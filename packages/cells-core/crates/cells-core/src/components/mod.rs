@@ -4179,7 +4179,9 @@ mod tests {
         // in the curve's `variable` (#5263).
         // `names_unnumbered_row`: a ref to a row that is never numbered shows
         // `???`, with a warning (ref.text).
-        const PLAN_CTX_METHODS: usize = 421;
+        // `member_prop`: a point's program reads a setting of a constraint a
+        // reference names from its prop, which a change writes (#5625).
+        const PLAN_CTX_METHODS: usize = 422;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
