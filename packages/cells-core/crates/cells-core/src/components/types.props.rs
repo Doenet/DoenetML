@@ -48,6 +48,25 @@ pub const POINTS_AS_MATH: &[&str] = &[
     "data",
 ];
 
+/// The props held as a number that are maths to an author, as in the
+/// current core, which computes them from coordinates that are maths: a
+/// `<collect>` of maths gathers a reference to one. A segment's slope is a
+/// number there.
+pub const MEASURES_AS_MATH: &[(C, &str)] = &[
+    (C::Circle, "area"),
+    (C::Line, "slope"),
+    (C::Line, "xIntercept"),
+    (C::Line, "yIntercept"),
+    (C::Line, "coeff0"),
+    (C::Line, "coeffvar1"),
+    (C::Line, "coeffvar2"),
+    (C::Vector, "magnitude"),
+    (C::OdeSystem, "initialIndependentVariableValue"),
+];
+
+/// The names, after a point or a vector, of the math of its coordinates.
+pub const COORDS_AS_MATH: &[&str] = &["coords", "displacement"];
+
 /// The names that mean the same on every type that has them. A type's own
 /// declaration of a name takes its place.
 pub const COMMON: &[(&str, PropType)] = &[

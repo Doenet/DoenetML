@@ -1812,7 +1812,7 @@ impl<'c> Builder<'c> {
                         if node == NodeId::NONE {
                             self.components.ref_node.insert(idx, rc.node);
                         }
-                        if self.compiled.plans.refs[plan.index()].names_a_math() {
+                        if self.compiled.plans.refs[plan.index()].names_a_math(self.compiled.dast) {
                             self.math_refs.insert(idx);
                         }
                         self.pending.push((idx, plan, scope, rc.has_index));
@@ -3456,10 +3456,14 @@ impl<'c> Builder<'c> {
     }
 
     /// The type a collect takes `c` for: its own, but a math for a
-    /// reference to one that is held as a number.
+    /// reference to one that is held as a number or as a point, and for an
+    /// entry of a reference to a list of them.
     pub(in crate::build) fn collected_as(&self, c: CompIdx) -> ComponentType {
         let ty = self.components.component_type[c.index()];
-        if ty == Role::Value.ty() && self.math_refs.contains(&c) {
+        let list = self.components.parent[c.index()];
+        if (ty == Role::Value.ty() || ty.coords_positions().is_some())
+            && (self.math_refs.contains(&c) || self.math_refs.contains(&list))
+        {
             return Role::MathValue.ty();
         }
         ty

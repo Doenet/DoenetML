@@ -1250,10 +1250,14 @@ impl ComponentType {
 
     /// Whether the prop at `sel`, or with `entry` an entry of it, may be
     /// held as a number and is a math to an author: a point's coordinate
-    /// (`$P.x`, `$C.center.x`), or an entry of a math (`$m[2]`).
+    /// (`$P.x`, `$C.center.x`) or the list of them (`$P.xs`), an entry of a
+    /// math (`$m[2]`), or a measure made of coordinates
+    /// ([`types::MEASURES_AS_MATH`]).
     pub fn math_held_as_number(self, sel: PropSel, entry: bool) -> bool {
-        let PropSel::At(at) = sel else {
-            return false;
+        let at = match sel {
+            PropSel::At(at) => at,
+            PropSel::Parts { list, .. } => return list,
+            _ => return false,
         };
         if matches!(at, PropAt::Coord(..)) {
             return true;
@@ -1262,8 +1266,11 @@ impl ComponentType {
         match self.prop_type(&name) {
             Some(PropType::ListOf(ComponentType::Math)) => entry,
             Some(PropType::Is(ComponentType::Number)) => {
+                let axis = name.trim_end_matches(|c: char| c.is_ascii_digit());
                 matches!(at, PropAt::Position(_))
-                    && (matches!(&*name, "x" | "y" | "z") || name.ends_with(['X', 'Y', 'Z']))
+                    && (matches!(axis, "x" | "y" | "z")
+                        || axis.ends_with(['X', 'Y', 'Z'])
+                        || types::MEASURES_AS_MATH.contains(&(self, &*name)))
             }
             _ => false,
         }
@@ -1460,6 +1467,15 @@ impl ComponentType {
             }
             _ => None,
         }
+    }
+
+    /// The table positions of the count of the coordinates of an object
+    /// that is a point or a vector, and of every one it can have: what a
+    /// math of its coordinates (`$P.coords`) reads.
+    pub(crate) fn coords_positions(self) -> Option<(usize, Vec<usize>)> {
+        let sel = self.value_sel()?;
+        let parts = sel.parts().iter().map(|&i| usize::from(i)).collect();
+        Some((self.parts_count(sel)?, parts))
     }
 
     /// The table position of the live length of the value `sel` names

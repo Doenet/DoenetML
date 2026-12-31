@@ -444,12 +444,21 @@ impl RefPlan {
                 .any(|s| matches!(s, Step::Iter(ip) | Step::Item(_, ip) if ip.is_dynamic()))
     }
 
-    /// Whether what the plan names, held as a number, is a math to an
-    /// author: a point's coordinate, or an entry of a math. A `<collect>`
-    /// of maths gathers a reference to one, and one of numbers doesn't, as
-    /// the current core does (#5039).
-    pub(crate) fn names_a_math(&self) -> bool {
+    /// Whether what the plan names, held as a number or as a point, is a
+    /// math to an author: a point's coordinate or its `coords`, a line's
+    /// slope, or an entry of a math. A `<collect>` of maths gathers a
+    /// reference to one, and one of numbers or of points doesn't, as the
+    /// current core does (#5039).
+    pub(crate) fn names_a_math(&self, dast: &crate::dast::Dast) -> bool {
+        let coords = || {
+            dast.macro_path(self.node).last().is_some_and(|&name| {
+                let name = dast.strings.get(name).trim();
+                (crate::components::types::COORDS_AS_MATH.iter())
+                    .any(|n| n.eq_ignore_ascii_case(name))
+            })
+        };
         match (self.prop, self.then) {
+            (Some(_), None) if coords() => true,
             (Some(rp), None) => rp.of.math_held_as_number(rp.sel, !self.entries.is_empty()),
             _ => false,
         }

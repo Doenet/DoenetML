@@ -776,7 +776,20 @@ impl<'c> Builder<'c> {
     /// makes it.
     fn math_of_row(&mut self, made: CompIdx, row: CompIdx, ty: ComponentType) {
         let row_type = self.components.component_type[row.index()];
-        let held = self.slot(row, row_type.scalar_prop().expect("a value"));
+        let held = match row_type.coords_positions() {
+            // A point's coordinates (`$P.coords`): the tuple of them.
+            Some((count, parts)) => {
+                let kind = SymKind::live_coords(parts.len(), false);
+                let inputs = std::iter::once(count).chain(parts);
+                let inputs: Vec<SlotId> = inputs.map(|pi| self.slot(row, pi)).collect();
+                let scope = self.components.scope[made.index()];
+                let s = self.op_slot(OpSpec::Sym(kind), &inputs, scope);
+                self.derived.insert(s, ValueType::Math);
+                self.typed_slots.push((s, ValueType::Math));
+                s
+            }
+            None => self.slot(row, row_type.scalar_prop().expect("a value")),
+        };
         let list = self.components.parent[row.index()];
         let hide = (list != CompIdx::NONE)
             .then(|| {

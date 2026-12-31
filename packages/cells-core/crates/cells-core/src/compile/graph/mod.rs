@@ -1559,7 +1559,7 @@ impl<'c> Stamp<'c> {
             let m = self.make(component_type, t, 0, MadeKind::Alias);
             self.ref_children.insert((t, *id), m);
             if let RefChildPlan::Ref(p) = tpl.tables.ref_child_plans[id.index()]
-                && self.c.plans.refs[p.index()].names_a_math()
+                && self.c.plans.refs[p.index()].names_a_math(self.c.dast)
             {
                 self.math_refs.insert(m);
             }

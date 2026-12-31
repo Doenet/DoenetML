@@ -979,8 +979,19 @@ impl<'c> Stamp<'c> {
     /// entry's value, hidden as the entry is, as the build makes it.
     fn math_of_row(&mut self, row: Comp, t: TemplateId, ty: ComponentType) -> Comp {
         let (expr, value) = ty.math_ports().expect("a math's expression");
-        let scalar = self.component_type(row).scalar_prop().expect("a value");
-        let held = self.slot(row, scalar);
+        let held = match self.component_type(row).coords_positions() {
+            // A point's coordinates (`$P.coords`): the tuple of them.
+            Some((count, parts)) => {
+                let kind = SymKind::live_coords(parts.len(), false);
+                let inputs = std::iter::once(count).chain(parts);
+                let inputs = inputs.map(|pi| self.slot(row, pi)).collect();
+                self.op(t, OpSpec::Sym(kind), inputs)
+            }
+            None => {
+                let scalar = self.component_type(row).scalar_prop().expect("a value");
+                self.slot(row, scalar)
+            }
+        };
         let m = Comp::Made(self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias));
         let own_expr = self.slot(m, expr);
         // A coordinate that is no number is its math.
@@ -1330,13 +1341,14 @@ impl<'c> Stamp<'c> {
     }
 
     /// The type a collect takes `k` for: its own, but a math for a
-    /// reference to one that is held as a number.
+    /// reference to one that is held as a number or as a point, and for an
+    /// entry of a reference to a list of them.
     fn collected_as(&self, k: Comp) -> ComponentType {
         let ty = self.component_type(k);
-        match k {
-            Comp::Made(m) if ty == Role::Value.ty() && self.math_refs.contains(&m) => {
-                Role::MathValue.ty()
-            }
+        let named = |c: Comp| matches!(c, Comp::Made(m) if self.math_refs.contains(&m));
+        let of_list = || self.row_of.get(&k).is_some_and(|&(list, _)| named(list));
+        match ty == Role::Value.ty() || ty.coords_positions().is_some() {
+            true if named(k) || of_list() => Role::MathValue.ty(),
             _ => ty,
         }
     }
