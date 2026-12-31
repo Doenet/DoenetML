@@ -221,3 +221,29 @@ fn a_function_of_a_conditional_is_the_function_its_case_holds() {
     .unwrap();
     assert_eq!(errors(&doc).len(), 1, "{:?}", doc.diagnostics());
 }
+
+/// With nothing written, or while the conditional written shows nothing, a
+/// function is the function 0, of however many variables (function.formula,
+/// CHOICES-1.5); a conditional that shows none is itself no function, and its
+/// evaluation a blank (#5205).
+#[test]
+fn a_function_with_nothing_in_it_is_the_function_0() {
+    let case = |held: &str| {
+        format!(r#"<conditionalContent><case condition="$b">{held}</case></conditionalContent>"#)
+    };
+    let mut doc = load(&format!(
+        r#"<booleanInput name="b"/><setup><function name="e" variables="x y"/>
+        <function name="h">{}</function><function name="k" variables="x y">{}</function><function name="m">{}</function>
+        <conditionalContent name="c"><case condition="$b"><function through="(0,1) (5,7)"/></case></conditionalContent></setup>
+        <p name="p">$$e(3,1)|$$h(3,1)|$$k(3,1)|$$m(3)|$$c(5)|<math>$$c(5)</math></p>"#,
+        case(r#"<function variables="x y">x+y</function>"#),
+        case("<math>x+y</math>"),
+        case("<math>x^2</math>"),
+    ))
+    .unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(shows(&doc, "p"), "0|0|0|0|＿|＿");
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[Request { cell, value: 1.0 }]);
+    assert_eq!(shows(&doc, "p"), "0|4|4|9|7|7");
+}

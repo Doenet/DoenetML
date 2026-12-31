@@ -922,6 +922,12 @@ fn referenced_domains(
     ))
 }
 
+/// The formula of a function with nothing written: 0, state as its essential
+/// formula is in the current core.
+fn zero_formula() -> Wire {
+    Wire::given_math(GivenId::Children(0), Some(crate::sym::Tree::Num(0.0)))
+}
+
 /// `value` while the `choice` of a conditional, `shown`, is a case, else
 /// `other`.
 fn while_shown(wiring: &mut ElemWiring, shown: Port, value: Wire, other: Wire) -> Wire {
@@ -1845,6 +1851,17 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         None
     };
+    // While a conditional in it shows nothing, it is the function 0, as one
+    // with nothing written (CHOICES-1.5, #5205).
+    let shown = match is_function {
+        true => match ctx.math_tokens(&nodes)?.0[..] {
+            [Token::Cell(p)] if ctx.names_a_conditional_without_else(p) => Some(p),
+            // Of what its case holds, read through it.
+            [Token::Cell(p)] => ctx.may_show_none(p),
+            _ => None,
+        },
+        false => None,
+    };
     if several {
         // Not a curve: a function of several variables, or one returning
         // a tuple, is its formula in its variables, evaluated symbolically
@@ -1896,11 +1913,22 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
                 ev.eval_expr = applying.into();
                 (unapplied(), n_variables(ctx, written, n))
             }
+            // With nothing written, the function 0 (function.formula).
+            (None, None) if nodes.is_empty() => (zero_formula(), n_variables(ctx, written, n)),
             (None, None) => {
                 let id = ctx.sym_math(&nodes, &mt)?;
                 let vars = n_variables(ctx, written, n);
                 (Source::sym_expr(id, Post::None).into(), vars)
             }
+        };
+        let expr = match shown {
+            Some(c) => {
+                let shown = wiring.hidden(Source::reference(ctx.with_prop(c, "choice")?));
+                let own = std::mem::replace(&mut ev.eval_expr, Wire::absent());
+                ev.eval_expr = while_shown(&mut wiring, shown, own, Wire::own(at.expr));
+                while_shown(&mut wiring, shown, expr, zero_formula())
+            }
+            None => expr,
         };
         // One variable and a pair, written as one (`(t^2, t)`): drawn as
         // the parametric curve of its entries, over -10 to 10 on its
@@ -1997,18 +2025,6 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         });
         return Ok(wiring);
     }
-    // While a conditional in it shows nothing, it is the function 0, as one
-    // with nothing written (CHOICES-1.5, #5205).
-    let shown = match is_function {
-        true => match ctx.math_tokens(&nodes)?.0[..] {
-            [Token::Cell(p)] => {
-                let c = ctx.function_of_a_case(p).map_or(p, |(_, c)| c);
-                ctx.names_a_conditional_without_else(c).then_some(c)
-            }
-            _ => None,
-        },
-        false => None,
-    };
     let (mut expr, mut parts) = if is_function {
         let wrote_variable = written.iter().any(Option::is_some);
         // Its children one function (`<function>$f</function>`): in that
@@ -2038,7 +2054,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         // No formula written: 0, as the current core's default, state as
         // its essential formula is.
         let expr = if nodes.is_empty() {
-            Wire::given_math(GivenId::Children(0), Some(crate::sym::Tree::Num(0.0)))
+            zero_formula()
         } else if numerically {
             // Of a function evaluated numerically: its formula, in its own
             // variable, which for a piecewise function is its cases and for
@@ -2103,8 +2119,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         None => None,
     };
     if let Some(shown) = shown {
-        let zero = || Wire::given_math(GivenId::Children(0), Some(crate::sym::Tree::Num(0.0)));
-        expr = while_shown(&mut wiring, shown, expr, zero());
+        expr = while_shown(&mut wiring, shown, expr, zero_formula());
         let x = Variable::symbol(ctx, "x").wire;
         parts.variable = while_shown(&mut wiring, shown, parts.variable, x);
         for (d, line) in parts.domain.iter_mut().zip(whole_line()) {

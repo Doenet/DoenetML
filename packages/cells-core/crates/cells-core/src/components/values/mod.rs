@@ -1972,6 +1972,8 @@ pub(crate) mod evaluate {
         // While a conditional given shows nothing there is an input fewer
         // than the function takes: a blank, as of a function that is one.
         let mut f = f;
+        // Whether the function's conditional shows one: 2, else 1.
+        let mut shows_one = None;
         if miscounted || shown.is_some() || !count.at_times.is_empty() || live_takes.is_some() {
             let blank = wiring.hidden(match ctx.entry_math(&ListEntry::Text(0, String::new())) {
                 Some(id) => Source::sym_expr(id, Post::None),
@@ -1990,10 +1992,13 @@ pub(crate) mod evaluate {
                 }
             }
             for c in count.at_times.iter().map(|(c, _)| c).chain(&shown) {
-                let shown = wiring.hidden(Source::reference(ctx.with_prop(*c, "choice")?));
+                let case = wiring.hidden(Source::reference(ctx.with_prop(*c, "choice")?));
                 let one = constant(&mut wiring, 1.0);
-                let any = wiring.hidden(Source::computed(OpSpec::Min, vec![shown, one]));
+                let any = wiring.hidden(Source::computed(OpSpec::Min, vec![case, one]));
                 let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+                if shown == Some(*c) {
+                    shows_one = Some(pick);
+                }
                 for expr in [&mut f.expr, &mut f.eval_expr] {
                     let op = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
                     *expr = wiring.hidden(Source::computed(op, vec![pick, blank, *expr]));
@@ -2073,6 +2078,15 @@ pub(crate) mod evaluate {
             Wire::own(at_inputs(&mut wiring, Some(1.0)))
         };
         let numeric = numeric(&mut wiring);
+        // Of no function a number is missing too, not NaN (#5205).
+        let numeric = match shows_one {
+            Some(pick) => {
+                let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+                let op = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
+                wiring.hidden(Source::computed(op, vec![pick, missing, numeric]))
+            }
+            None => numeric,
+        };
         // Of one input: a function of several with no formula is its
         // expression, the blank.
         let applied = if k == 1 {

@@ -4025,6 +4025,7 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let def = self.p.rd.choice(cid);
         let no_else = def.reactive && def.conditions.iter().all(Option::is_some);
+        plan.prop = None;
         (no_else && matches!(plan.steps.last(), Some(Step::Elem(_))))
             .then(|| self.p.ar.push_ref(plan))
     }
