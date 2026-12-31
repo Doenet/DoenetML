@@ -1,4 +1,5 @@
-//! What an answer's or a container's check-work button says, written with
+//! Settings written with references (ATTRIBUTES-1.2). What an answer's or a
+//! container's check-work button says, written with
 //! references (answer.submit-label, #4820): the text they make, followed.
 //! Written so, it leaves the answer's other settings as they are.
 
@@ -39,4 +40,19 @@ fn a_setting_written_with_a_reference_leaves_the_others() {
         .unwrap();
         assert_eq!(text(&doc, "p"), "false false", "{attr}");
     }
+}
+
+/// `<paginatorControls>` says whether its own `disabled` disables it, a
+/// reference or an expression followed.
+#[test]
+fn paginator_controls_disabled_by_a_reference_follow_it() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><mathInput name="n" prefill="1"/><paginator name="pg"><section><p>1</p></section><section><p>2</p></section></paginator>
+        <paginatorControls name="c" paginator="$pg" disabled="$b"/><paginatorControls name="d" paginator="$pg" disabled="$n > 2"/><p name="p">$c.disabledDirectly $d.disabledDirectly</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "false false");
+    set(&mut doc, "b", "value", 1.0);
+    type_into(&mut doc, "n", "5");
+    assert_eq!(text(&doc, "p"), "true true");
 }

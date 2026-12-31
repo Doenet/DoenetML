@@ -177,12 +177,7 @@ pub(crate) mod controls {
                 (Some(_), Some(text)) => {
                     Wire::constant(f64::from(!text.trim().eq_ignore_ascii_case("false")))
                 }
-                (Some(_), None) => {
-                    return Err(Error::Unsupported(
-                        "<paginatorControls disabledDirectly> of a `disabled` written with a reference"
-                            .into(),
-                    ));
-                }
+                (Some(nodes), None) => Source::own(ctx.condition(&nodes, &mut wiring)?).into(),
             },
             false => Wire::absent(),
         };
