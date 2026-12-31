@@ -42,7 +42,7 @@ component! {
         domainMax2: by_planner { rendered },
         domainMinClosed2: by_planner { rendered },
         domainMaxClosed2: by_planner { rendered },
-        evalExpr: by_planner,
+        evalExpr: by_planner { rendered },
         // The spline of an interpolated function it is the graph of, as the
         // function's own (`splineKnots`), what the PreFigure drawing reads
         // (CORE-REQUESTS row 191); then a parametric curve's second's.

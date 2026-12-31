@@ -71,7 +71,7 @@ component! {
         // What an evaluation of its function reads, as the function's own
         // (`evalExpr`): the pieces of one with no formula, an interpolated
         // or a piecewise function, else its expression.
-        evalExpr: by_planner,
+        evalExpr: by_planner { rendered },
         // The spline of an interpolated function it is the graph of, as the
         // function's own (`splineKnots`), what the PreFigure drawing reads
         // (CORE-REQUESTS row 191); then a parametric curve's second's.

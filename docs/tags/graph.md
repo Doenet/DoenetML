@@ -5980,11 +5980,6 @@ expectedFailures:
         reason: "a warning at the curve with a piece out of its range"
         fails:
             - 'after the load: unexpected warning  at "<curve parMin=\"-1\" parMax=\"1\"><piecewiseFunction><function through=\"(2,2) (3,3) (4,2)\" domain=\"(2,4)\"/><function domain=\"(-1,1)\">x^2</function></piecewiseFunction></curve>": <curve>: function piecewise child 1 has no pieces overlapping the active domain/bounds; child skipped.'
-    cells:
-        ref: "#5668"
-        reason: "neither is drawn"
-        fails:
-            - 'after the load: renders g: draws: 0 drawn (), expected 2'
 ```
 
 ```yaml case

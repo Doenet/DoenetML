@@ -714,9 +714,18 @@ fn curve_formula(r: &mut Reader<'_>, c: CompIdx, suffix: &str) -> Option<Value> 
     if let [Some(knots), Some(coefficients)] = spline {
         return Some(interpolated_definition(&knots, &coefficients, domain));
     }
+    // A piecewise function with a piece through points has no formula, a
+    // blank in its place: its pieces, as the function alone sends (#5668).
+    let formula = formula?;
+    if suffix.is_empty()
+        && formula == BLANK
+        && let Some(definition) = piecewise_function_definition(r, c)
+    {
+        return Some(definition);
+    }
     Some(json!({
         "functionType": "formula",
-        "formula": formula?,
+        "formula": formula,
         "variables": [variable],
         "numInputs": 1,
         "numOutputs": 1,
