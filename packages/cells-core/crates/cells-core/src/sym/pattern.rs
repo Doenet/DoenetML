@@ -28,7 +28,7 @@ pub struct PatternOpts {
     /// `1` in a product the math has no operand for.
     pub implicit_identities: bool,
     /// `allowPermutations` (on by default): the operands of `+` and `*` in
-    /// any order.
+    /// any order, and the sides of `=` either way round.
     pub permutations: bool,
     /// `requireNumericMatches`: each placeholder matches a number.
     pub numeric: bool,
@@ -534,7 +534,14 @@ fn match_inner(tree: &Value, pattern: &Value, ctx: &Ctx) -> Option<Map<String, V
         return None;
     }
 
-    match_operands(op, &operands, pattern_operands, ctx)
+    let in_order = match_operands(op, &operands, pattern_operands, ctx);
+    // An equation is one statement whichever side is written first, so it
+    // matches either way round (#5113), as written first.
+    if in_order.is_none() && ctx.allow_permutations && op == "=" {
+        let reversed: Vec<&Value> = operands.iter().rev().copied().collect();
+        return match_operands(op, &reversed, pattern_operands, ctx);
+    }
+    in_order
 }
 
 /// Cap on how many tree operands will be permuted **at one node**. `8! =
