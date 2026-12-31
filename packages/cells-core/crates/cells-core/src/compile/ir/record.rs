@@ -2520,7 +2520,9 @@ impl Reader<'_> {
                 // A coordinate keeps the exact number it is written as
                 // (`x="1/2"`, ADR 0141).
                 // One written as a symbol (`x="2a"`) is its math.
-                if matches!(decl.name, "x" | "y" | "z") {
+                // So is a radius (`radius="a"`), whose number is written as
+                // any other.
+                if matches!(decl.name, "x" | "y" | "z" | "radius") {
                     let toks = || Result::Ok(self.math_text(d.attr_children(a))?.toks);
                     // A value named, `$m`, as in the content (`($m, 2)`): an
                     // entry's math comes evaluated (`plan_scalar`).
@@ -2565,7 +2567,7 @@ impl Reader<'_> {
                                 v = self.plan_coord(ar, t, id, &toks);
                             }
                         }
-                        ref given if given.literal().is_some() => {
+                        ref given if given.literal().is_some() && decl.name != "radius" => {
                             v = self.exact_literal(ar, v, &toks()?);
                         }
                         _ => {}

@@ -392,3 +392,28 @@ fn an_extend_of_a_matrix_reads_its_text_its_own_way() {
     .unwrap();
     assert_eq!(p(&doc), "[[xy], [2]]|[[x y], [2]]");
 }
+
+/// A circle whose radius is a symbol, written or typed, has it as its
+/// radius, and what is computed from it in it, not NaN (PROPERTIES-1.3); a
+/// number typed in its place draws the circle.
+#[test]
+fn a_radius_that_is_a_symbol_is_shown_as_it() {
+    let mut doc = load(
+        r#"<setup><mathInput name="i" prefill="a"/></setup><graph><circle name="C" radius="$i"/><circle name="D" radius="b" through="(c,1)"/></graph><p name="p">$C.radius|$C.diameter|$C.radius.text|$D.radius|$D.center</p>"#,
+    )
+    .unwrap();
+    assert_eq!(p(&doc), "a|2 a|a|b|(c, -b + 1)");
+    let mut entered = |text: &str| {
+        let (i, value) = (
+            doc.resolve_path("i").unwrap(),
+            doc.parse_math(text).unwrap(),
+        );
+        doc.act(i, "updateImmediateValue", &[value]);
+        doc.act(i, "updateValue", &[]);
+        p(&doc)
+    };
+    assert_eq!(entered("4"), "4|8|4|b|(c, -b + 1)");
+    // One below 0 is read as not written (circle.definition).
+    assert_eq!(entered("-2"), "1|2|1|b|(c, -b + 1)");
+    assert_eq!(entered("k"), "k|2 k|k|b|(c, -b + 1)");
+}

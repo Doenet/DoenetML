@@ -253,10 +253,11 @@ fn a_number_math_reached_by_a_choice_takes_a_symbol() {
             "$q",
             true,
         ),
+        // A radius is math, as the current core's is (PROPERTIES-1.3).
         (
             r#"<graph><circle name="c" radius="3"/></graph><math name="q">$c.radius</math>"#,
             "$q",
-            false,
+            true,
         ),
         // `$n+1` runs back no math that is no number.
         (
