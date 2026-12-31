@@ -2791,12 +2791,6 @@ expectedFailures:
         fails:
             - "after the load: s shows"
             - "after the load: u shows"
-    cells:
-        ref: "#5198"
-        reason: "nothing is shown, not a blank"
-        fails:
-            - "after the load: s shows"
-            - "after the load: u shows"
 ```
 
 ```yaml case

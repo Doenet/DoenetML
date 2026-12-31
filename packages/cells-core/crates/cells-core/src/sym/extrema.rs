@@ -1007,9 +1007,9 @@ fn point((x, y): Pt) -> Expr {
 impl Engine {
     /// What an extrema search found, as one value: the tuple of its local
     /// extrema (a list of points), its global one and its infimum or
-    /// supremum (each a point, or the empty list for none).
+    /// supremum (each a point, or a blank for none, VALUES-2.3).
     pub(crate) fn extrema_value(&mut self, m: &Minima) -> Handle {
-        let none = || Expr::Seq(SeqKind::List, Vec::new());
+        let none = || Expr::Blank;
         let e = Expr::Seq(
             SeqKind::Tuple,
             vec![
