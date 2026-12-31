@@ -1174,6 +1174,28 @@ fn extrapolate_flags(attrs: &Attrs, wiring: &mut ElemWiring) -> Option<[Port; 2]
     ])
 }
 
+/// The part of its function's `domain` a function's graph draws, each end
+/// `ends` writes (`parMin`, `parMax`) in place of the domain's, cut to it.
+pub(crate) fn drawn_domain(
+    wiring: &mut ElemWiring,
+    domain: [Port; 4],
+    ends: [Option<Port>; 2],
+) -> [Port; 4] {
+    let mut drawn = domain;
+    for (j, port) in ends.into_iter().enumerate() {
+        let Some(port) = port else { continue };
+        let (cut, inside) = if j == 0 {
+            (OpSpec::Max, vec![domain[0], port])
+        } else {
+            (OpSpec::Min, vec![port, domain[1]])
+        };
+        drawn[j] = wiring.hidden(Source::computed(cut, vec![domain[j], port]));
+        let inside = wiring.hidden(Source::computed(OpSpec::Lt, inside));
+        drawn[j + 2] = wiring.hidden(Source::computed(OpSpec::Max, vec![domain[j + 2], inside]));
+    }
+    drawn
+}
+
 /// A function's graph's `parMin` and `parMax` (curve.function-range,
 /// CORE-REQUESTS row 189): the written attribute; else the function's
 /// domain cut to the graph's x-range (y-range when flipped), with nothing
@@ -1522,23 +1544,14 @@ pub(crate) fn plan_curve(
             // #4778): a curve stops where its function is defined. An end
             // written inside the domain is drawn closed; one at or past it
             // is the domain's.
-            let mut drawn = domain;
-            for (j, written, port) in [
-                (0, attrs.parMin.is_some(), at.parMin),
-                (1, attrs.parMax.is_some(), at.parMax),
-            ] {
-                if written {
-                    let (cut, inside) = if j == 0 {
-                        (OpSpec::Max, vec![domain[0], port])
-                    } else {
-                        (OpSpec::Min, vec![port, domain[1]])
-                    };
-                    drawn[j] = wiring.hidden(Source::computed(cut, vec![domain[j], port]));
-                    let inside = wiring.hidden(Source::computed(OpSpec::Lt, inside));
-                    drawn[j + 2] =
-                        wiring.hidden(Source::computed(OpSpec::Max, vec![domain[j + 2], inside]));
-                }
-            }
+            let drawn = drawn_domain(
+                &mut wiring,
+                domain,
+                [
+                    attrs.parMin.is_some().then_some(at.parMin),
+                    attrs.parMax.is_some().then_some(at.parMax),
+                ],
+            );
             let first = if flip {
                 // Drawn as `x = f(y)` (ADR 0092): sampled as the parametric
                 // curve `(f(t), t)` over the graph's y-range cut to what is

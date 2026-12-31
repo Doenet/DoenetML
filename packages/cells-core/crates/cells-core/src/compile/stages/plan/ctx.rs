@@ -3720,6 +3720,35 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Some((ty, self.p.parsed.record(rt, re)?)))
     }
 
+    /// Whether the element `p` names, or a source it extends or copies,
+    /// writes setting `name`, a number: the nearest that writes it, one
+    /// whose text is no number read as not written (`refuse_untaken`).
+    pub(crate) fn target_writes_number(&self, p: RefId, name: &str) -> bool {
+        let rd = &self.p.rd;
+        let (mut t, mut p) = (self.t, p);
+        for _ in 0..32 {
+            let Some((rt, re)) = rd.static_target(&self.p.ar, t, p) else {
+                return false;
+            };
+            let row = rd.referent_row(rt, re);
+            let node = row.attr_node(rd.dast, name);
+            if node != NodeId::NONE
+                && let Some(a) = rd.dast.attr(node, name)
+            {
+                return rd
+                    .fixed_text(rt, row.name_scope, rd.dast.attr_children(a))
+                    .is_none_or(|text| {
+                        crate::compile::constant_math(text.trim()).is_some_and(|v| !v.is_nan())
+                    });
+            }
+            match row.extend {
+                Some(q) => (t, p) = (rt, q),
+                None => return false,
+            }
+        }
+        false
+    }
+
     /// Math text as tokens, `$ref`s as cell leaves, and where its text came
     /// from, for an error.
     pub(crate) fn math_tokens<'n>(

@@ -2246,7 +2246,21 @@ fn on_graph(
     let mut props = vec![evaluated];
     props.extend(crate::components::FUNCTION_PROPS);
     let f = refs(wiring, &props)?;
-    let domain = [f[2], f[3], f[4], f[5]];
+    // A curve's, held to what is drawn: from its written `parMin` to its
+    // written `parMax` (curve.constraint-target, #5302).
+    let mut ends = [None; 2];
+    if matches!(
+        ctx.target_record(p)?,
+        Some((ComponentType::Curve | ComponentType::EquilibriumCurve, _))
+    ) {
+        for (end, name) in ends.iter_mut().zip(["parMin", "parMax"]) {
+            if ctx.target_writes_number(p, name) {
+                let port = Source::reference(ctx.with_prop(p, name)?);
+                *end = Some(wiring.hidden(port));
+            }
+        }
+    }
+    let domain = super::curve::drawn_domain(wiring, [f[2], f[3], f[4], f[5]], ends);
     // Flipped (ADR 0092), the function is of `y`: `y` is what was asked,
     // held in the domain, and `x` the function there.
     let of = crate::components::values::curve::one_piece(wiring, f[0], f[1], domain);
