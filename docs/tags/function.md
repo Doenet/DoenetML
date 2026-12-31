@@ -2908,13 +2908,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
-    cells:
-        ref: "#5198"
-        reason: "nothing is shown, not a blank"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
