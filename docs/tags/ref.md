@@ -140,6 +140,21 @@ steps:
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "Section 1.3, Problem 3|Section 1.3, Problem 3|1.3 1 1.4 3 4|3" }, { name: q, shows: q }] } }
 ```
 
+### ref.in-ref: a ref inside another is part of its text
+
+**Statement.** A `<ref>` inside another `<ref>`, at any depth, is drawn as the text it would show, not as
+a link or a button of its own: a click on it leads where the outermost one leads, and nowhere if that one
+leads nowhere. HTML allows no link inside a link. The viewer decides this, not the core, which sends each ref
+with its own address: the cases check the text, and the prototype viewer's
+`test/ref-activity-link.test.tsx` that no link is drawn. `DoenetViewer` draws both links, and follows the
+inner one.
+
+```yaml case
+name: a ref inside another shows its text there, with content or none
+doenetML: <section><p>a</p></section><section name="s"><p>b</p></section><p name="p"><ref to="https://doenet.org">see <ref to="$s">here</ref> or <em><ref to="$s"/></em></ref></p>
+expect: { showsOf: [{ name: p, shows: see here or Section 2 }] }
+```
+
 ### ref.url: `url` is where a ref leads, and `linkText` what it shows
 
 **Statement.** `$r.url` is the address a `<ref>` leads to: as written, for a web address or another
