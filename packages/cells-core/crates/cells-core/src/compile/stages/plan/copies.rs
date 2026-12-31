@@ -3113,7 +3113,7 @@ impl<'a> Planning<'a> {
                     GivenId::Attr(a, _) => {
                         own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a.name()))
                     }
-                    GivenId::Children(_) => has_children,
+                    GivenId::Children(_) => has_children || reads_apart,
                     GivenId::Param(_) | GivenId::ParamAt(..) => false,
                     // Shared below, by what it depends on.
                     GivenId::Draw => true,
@@ -3478,6 +3478,66 @@ impl<'a> Planning<'a> {
             .map(Some)
     }
 
+    /// The text of `<math>` `w` as its clone's containers read it, up to
+    /// the copy they are in: what that writes passes down to the maths in
+    /// it, as what any math, list or matrix writes does (INHERITANCE-1.8).
+    /// None where they say nothing of it, or it has no text.
+    pub(super) fn math_as_placed(
+        &mut self,
+        (wt, w): (TemplateId, ElemId),
+        clone: (TemplateId, ElemId),
+    ) -> Result<Option<ParsedMath>> {
+        use crate::components::operators::over_math::gives_math_read;
+        let row = self.rd.own_row(wt, w);
+        if !matches!(self.parsed.math(wt, w), Some(Ok(_)))
+            || row.extend.is_some()
+            || row.node == NodeId::NONE
+            || self.rd.module_attr(&self.ar, wt, w).is_some()
+        {
+            return Ok(None);
+        }
+        let mut writers = vec![row.node];
+        let mut at = clone;
+        let mut copied = false;
+        while let Some((pt, pe, around)) = self.rd.enclosing_row(at.0, at.1) {
+            if gives_math_read(around.component_type) {
+                writers.extend(self.settings_writers(pt, pe));
+            } else if around.component_type.structure_kind().is_none() {
+                break;
+            }
+            if !around.cloned {
+                copied = around.copy.unlinked();
+                break;
+            }
+            at = (pt, pe);
+        }
+        let nodes = self.rd.dast.children(row.node);
+        let was = self.parsed.math_read(wt, w);
+        if !copied {
+            return Ok(None);
+        }
+        let Some(read) = self.rd.math_read_again(&writers, was, nodes)? else {
+            return Ok(None);
+        };
+        // All but `format`, which is a math's own.
+        let was = was.and_then(|r| r.opts.clone()).unwrap_or_default();
+        let opts = crate::sym::ParseOpts {
+            latex: was.latex,
+            ..read.opts.unwrap_or_default()
+        };
+        if opts == was {
+            return Ok(None);
+        }
+        let read = MathRead {
+            opts: (!opts.is_default()).then_some(opts),
+        };
+        let mt = self.rd.own_math_text(nodes, read)?;
+        let (scope, as_written) = (row.name_scope, (row.component_type, row.node));
+        (self.rd)
+            .parse_math(&mut self.ar, wt, scope, as_written, &mt)
+            .map(Some)
+    }
+
     /// What writes the settings element `e` reads its text by, nearest
     /// first: itself, then what it is made from, link by link, while that
     /// is a component of its type.
@@ -3787,6 +3847,22 @@ impl<'a> Planning<'a> {
                         self.rd.referent_row(nt, ne).planned_as.same_tag_as(ty)
                     })
             });
+            // So is a matrix's text, where it is all it holds, which the
+            // extend holds of its own where it reads it otherwise.
+            if ty.def().flags.matrix && row.node != NodeId::NONE && self.writes_content(row.node) {
+                let d = self.rd.dast;
+                let nodes = d.children(row.node);
+                if nodes.iter().all(|&n| d.kind(n) == NodeKind::Text) {
+                    let text: String = nodes.iter().map(|&n| d.str(n)).collect();
+                    let (ours, theirs) = (self.read_opts_of(t, e), self.read_opts_of(rt, re));
+                    let alike = crate::sym::Engine::new().reads_alike(
+                        text.trim(),
+                        ours.as_ref(),
+                        theirs.as_ref(),
+                    );
+                    out.reads_apart |= !alike;
+                }
+            }
             if wants_math && out.math.is_none() {
                 let own_text = row.node != NodeId::NONE && self.writes_content(row.node);
                 let math = match (own_text, next, row.extend) {

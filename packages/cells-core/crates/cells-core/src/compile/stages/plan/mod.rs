@@ -62,6 +62,9 @@ struct Placing {
     /// The references made to the clone's containers, which are not
     /// rewritten through the copy.
     refs: Vec<RefId>,
+    /// The original's math text as the copy's settings read it, where they
+    /// read it otherwise (INHERITANCE-1.8).
+    math: Option<ParsedMath>,
 }
 
 /// What a module's attribute gives, in a copy of the module, of a component

@@ -832,8 +832,14 @@ impl Planning<'_> {
             original: (wt, w),
             clone: (t, ne),
             refs: Vec::new(),
+            math: None,
         });
-        let mut r = self.plan_elem_body(wt, w);
+        let mut r = self.math_as_placed((wt, w), (t, ne)).and_then(|math| {
+            if let Some(placing) = &mut self.placing {
+                placing.math = math;
+            }
+            self.plan_elem_body(wt, w)
+        });
         // Its `initialValue` read once, as the original's (#3244).
         if r.is_ok() {
             self.seed_initial_value(wt, w);

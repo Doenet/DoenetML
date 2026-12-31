@@ -1056,7 +1056,9 @@ impl<'c> Builder<'c> {
                 match self.value_type(one) {
                     crate::program::ValueType::Math if then.number => (one, one),
                     crate::program::ValueType::Math => (one, missing),
-                    _ => (nan, one),
+                    // The expression it stands for, where it has one
+                    // (an angle's `radians` of a symbol).
+                    _ => (self.expr_target(one).unwrap_or(nan), one),
                 }
             }
             // A point's coordinates: the tuple of them.

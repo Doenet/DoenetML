@@ -938,7 +938,9 @@ impl<'c> Stamp<'c> {
                 match self.value_type(one) {
                     PortType::Math if then.number => (one, one),
                     PortType::Math => (one, missing),
-                    _ => (nan, one),
+                    // The expression it stands for, where it has one
+                    // (an angle's `radians` of a symbol).
+                    _ => (self.expr_target(one).unwrap_or(nan), one),
                 }
             }
             // A point's coordinates: the tuple of them.

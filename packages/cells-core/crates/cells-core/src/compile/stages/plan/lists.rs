@@ -4802,7 +4802,10 @@ impl<'a> Planning<'a> {
     /// column, those of its matrix (#5364).
     fn line_settings_writers(&self, t: TemplateId, e: ElemId) -> Vec<NodeId> {
         let mut writers = self.settings_writers(t, e);
-        if let Some((mt, me)) = self.matrix_of_line(t, e) {
+        // A copy's row is read as the copy says, where that says
+        // (INHERITANCE-1.8, COPIES-1.1).
+        let ((at, ae), _) = self.sits(t, e);
+        if let Some((mt, me)) = self.matrix_of_line(at, ae) {
             writers.extend(self.settings_writers(mt, me));
         }
         writers

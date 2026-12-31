@@ -303,3 +303,92 @@ fn a_copys_own_content_is_read_by_its_sources_settings() {
         "h(zz)|h y + g(yy)|h(u) h(v)|[[h(y)]]|h(x), ab|h(x), ab, h(cd)",
     );
 }
+
+/// The text and LaTeX of a prop that stands for a symbol (`radians="a"`)
+/// are the symbol's, not its number's, which it has none of
+/// (PROPERTIES-1.3).
+#[test]
+fn the_text_of_a_measure_that_is_a_symbol_is_its_maths() {
+    let shown = |angle: &str| {
+        let doc = load(&format!(
+            r#"<graph>{angle}</graph><p name="p">$t.radians.text|$t.radians.latex|$t.radians.isNumber|$t.degrees.text|$t.radius.text</p>"#
+        ))
+        .unwrap();
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        shown(r#"<angle name="t" radians="a" radius="k"/>"#),
+        "a|a|false|180 a/\u{3c0}|k"
+    );
+    assert_eq!(
+        shown(r#"<angle name="t" radians="2"/>"#),
+        "2|2|true|114.59|1"
+    );
+}
+
+/// A coordinate's name after a math's `value` is the value's entry
+/// (PROPERTIES-1.3), and an error where it has none.
+#[test]
+fn a_coordinate_after_a_maths_value_is_its_entry() {
+    let mut doc = load(
+        r#"<setup><math name="m">(a,4)</math><mathInput name="i" prefill="(b,7)"/><list name="l" type="math">a (b,2)</list></setup><mathInput name="j" bindValueTo="$m.value.x"/><p name="p">$m.value.x|$m.value.y.text|$i.value.x|$i.immediateValue.y|$l[2].x.text</p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(shown(&doc), "a|4|b|7|b");
+    let (j, c) = (doc.resolve_path("j").unwrap(), doc.parse_math("c").unwrap());
+    doc.act(j, "updateImmediateValue", &[c]);
+    doc.act(j, "updateValue", &[]);
+    assert_eq!(shown(&doc), "c|4|b|7|b");
+    let doc = load(r#"<setup><math name="k">5</math></setup><p>$k.value.x</p>"#).unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, ["cells-no-entry"]);
+}
+
+/// What a copy writes of how text is read holds for all the text it is a
+/// copy of: a matrix's rows, and the maths and operators written in it,
+/// one with a setting of its own aside (INHERITANCE-1.8, COPIES-1.5).
+#[test]
+fn a_copys_reading_of_text_reaches_what_it_copies() {
+    let shown = |setup: &str, content: &str| {
+        let doc = load(&format!(
+            r#"<setup>{setup}</setup><p name="p">{content}</p>"#
+        ))
+        .unwrap();
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    let (m, copy) = (
+        r#"<matrix name="M" functionSymbols="h"><row>h(x) f(x)</row></matrix>"#,
+        r#"<matrix copy="$M"/>|<matrix copy="$M" functionSymbols="f"/>|$M"#,
+    );
+    assert_eq!(shown(m, copy), "[[h(x), f x]]|[[h x, f(x)]]|[[h(x), f x]]");
+    assert_eq!(
+        shown(
+            r#"<math name="m">1+<math>h(x)</math>+<math functionSymbols="f">h(x)</math>+<abs>h(x)</abs></math>"#,
+            r#"<math copy="$m" functionSymbols="h"/>|<math copy="$m"/>"#
+        ),
+        "1 + h(x) + h x + |h(x)||1 + h x + h x + |h x|"
+    );
+    assert_eq!(
+        shown(
+            r#"<list name="l" type="math"><math>xy</math></list>"#,
+            r#"<list copy="$l" splitSymbols="false"/>|$l"#
+        ),
+        "xy|x y"
+    );
+}
+
+/// An extend of a matrix written as text reads the text with its own
+/// settings (REFERENCES-2.4).
+#[test]
+fn an_extend_of_a_matrix_reads_its_text_its_own_way() {
+    let doc = load(
+        r#"<setup><matrix name="M">(xy,2)</matrix></setup><p name="p"><matrix extend="$M" splitSymbols="false"/>|<matrix extend="$M"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(p(&doc), "[[xy], [2]]|[[x y], [2]]");
+}

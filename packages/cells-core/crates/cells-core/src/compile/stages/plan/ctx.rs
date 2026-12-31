@@ -4857,16 +4857,20 @@ impl<'a> PlanCtx<'_, 'a> {
             return Some(text);
         }
         let rd = &self.p.rd;
-        let (mut t, mut e) = (self.t, self.e);
+        // In a copy, as the copy's containers read it.
+        let ((mut t, mut e), placed) = self.p.sits(self.t, self.e);
         while let Some((at, ae, row)) = rd.enclosing_row(t, e) {
             if !crate::components::operators::over_math::gives_math_read(row.component_type)
-                || row.node == NodeId::NONE
+                || row.node == NodeId::NONE && !placed
             {
                 return None;
             }
-            if let Some(text) = rd
-                .dast
-                .attr_peek(row.node, name)
+            let writers = match placed {
+                true => self.p.settings_writers(at, ae),
+                false => vec![row.node],
+            };
+            if let Some(text) = (writers.into_iter())
+                .find_map(|node| rd.dast.attr_peek(node, name))
                 .and_then(|a| rd.attr_text(a))
             {
                 return Some(text);
@@ -10736,6 +10740,12 @@ impl<'a> PlanCtx<'_, 'a> {
     /// math text is no attribute, so it is not in the merged record.
     pub(crate) fn parsed_math(&self) -> Result<ParsedMath> {
         if let Some(math) = &self.inherited_math {
+            return Ok(math.clone());
+        }
+        if let Some(placing) = &self.p.placing
+            && placing.original == (self.t, self.e)
+            && let Some(math) = &placing.math
+        {
             return Ok(math.clone());
         }
         match self.p.parsed.math(self.t, self.e) {

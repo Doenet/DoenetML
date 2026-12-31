@@ -4619,7 +4619,7 @@ impl<'a> SourceReader<'a> {
             Err(e @ (Error::PathTooDeep(_) | Error::UnknownProp { .. })) => self
                 .walk_value_text(ar, t, scope, m)
                 .map(Ok)
-                .or_else(|| self.walk_entry_coordinate(ar, t, scope, m))
+                .or_else(|| self.walk_entry_coordinate(ar, t, scope, m, None))
                 .or_else(|| self.walk_entry_hide(ar, t, scope, m).map(Ok))
                 .or_else(|| self.walk_entry_words(ar, t, scope, m).map(Ok))
                 .or_else(|| self.walk_entry_prop(ar, t, scope, m).map(Ok))
@@ -6126,26 +6126,37 @@ impl<'a> SourceReader<'a> {
     }
 
     /// A path too deep that ends on a coordinate's name after an entry
-    /// that is a math (`$b[1].x` of a list of maths): the entry of that
-    /// value it names, as `$m.x` of a math is (NAMES-1.3, #4378); an error
-    /// where the entry is written without it. None where the path before it
-    /// is no such entry.
+    /// that is a math (`$b[1].x` of a list of maths), or after a math's
+    /// `value` (`$m.value.x`): the entry of that value it names, as `$m.x`
+    /// of a math is (NAMES-1.3, PROPERTIES-1.3, #4378); an error where the
+    /// entry is written without it. None where the path before it is
+    /// neither. Of the first `upto` names of the path, all with none.
     fn walk_entry_coordinate(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
         m: NodeId,
+        upto: Option<usize>,
     ) -> Option<Result<RefId>> {
         let d = self.dast;
         let names = d.macro_path(m);
+        let names = &names[..upto.unwrap_or(names.len())];
         let (&name, before) = names.split_last()?;
         let k = named_entry(d.strings.get(name).trim())?;
         // The parts before it, an index somewhere among them.
-        let parts: Vec<_> = d.macro_parts(m).collect();
+        let parts: Vec<_> = d.macro_parts(m).take(names.len()).collect();
         let (&last, rest) = parts.split_last()?;
         let indexed = |part| d.part_indices(part).next().is_some();
-        if before.is_empty() || indexed(last) || !rest.iter().any(|&part| indexed(part)) {
+        let of_value = before.len() > 1
+            && matches!(
+                d.strings.get(*before.last()?).trim(),
+                "value" | "immediateValue"
+            );
+        if before.is_empty()
+            || indexed(last)
+            || !of_value && !rest.iter().any(|&part| indexed(part))
+        {
             return None;
         }
         // A plan dropped reads nothing: it would be a use of what it names.
@@ -6157,7 +6168,8 @@ impl<'a> SourceReader<'a> {
         // An entry of the component's own value: one of another property's
         // list (an eigenvalue) may be a number.
         let own = (plan.prop.as_ref()).is_some_and(|p| Some(p.sel) == p.of.default_sel());
-        if !own || plan.entries.is_empty() || self.ref_value_kind(ar, t, r) != Some(ValueKind::Math)
+        if !(own && !plan.entries.is_empty() || of_value && plan.entries.is_empty())
+            || self.ref_value_kind(ar, t, r) != Some(ValueKind::Math)
         {
             ar.truncate_refs(planned);
             return None;
@@ -6181,6 +6193,19 @@ impl<'a> SourceReader<'a> {
                 has: crate::error::Holds::Entries(n),
             };
             if let Err(error) = self.at_reference(ar, m, Err(error)) {
+                return Some(Err(error));
+            }
+        }
+        // Of a math's `value` itself: as `$m.value[1]` is checked.
+        let plan = &ar.refs[r.index()];
+        if let (Some([]), [Step::Elem(e)]) = (at.as_deref(), &plan.steps[..])
+            && let (up, e) = (self.template_up(t, plan.hops), *e)
+            && let Some(n) = self.written_entries(ar, up, e)
+        {
+            let written = d.macro_written(m);
+            let written = written.rsplit_once('.').map_or("", |(value, _)| value);
+            let checked = self.entry_written(&IndexPlan::constant(k), n, up, e, written);
+            if let Err(error) = self.unless_it_changes(ar, m, (up, e), checked) {
                 return Some(Err(error));
             }
         }
@@ -6223,7 +6248,11 @@ impl<'a> SourceReader<'a> {
             })
             .count();
         for k in 1..=trailing.min(names.len().saturating_sub(1)) {
-            let Ok(r) = self.walk_ref_upto(ar, t, scope, m, Some(names.len() - k)) else {
+            let upto = Some(names.len() - k);
+            let walked = self.walk_ref_upto(ar, t, scope, m, upto).ok();
+            let Some(r) = walked.or_else(|| {
+                (self.walk_entry_coordinate(ar, t, scope, m, upto)).and_then(Result::ok)
+            }) else {
                 continue;
             };
             // The path before them names a prop, or is a point.
@@ -16368,13 +16397,6 @@ impl SourceReader<'_> {
         expr::tuple_entries(mt.tokens()).map(|e| e.len())
     }
 
-    /// A literal index past the coordinates a point's DoenetML fixes
-    /// (`$P.xs[3]` of `<point>(1,2)</point>`) names nothing in any state:
-    /// an error where it is written (DIAGNOSTICS-2.7, #2989).
-    /// `r`, the check of reference `m` written past an end the DoenetML
-    /// fixes: an error that boxes what holds it where it is content, and
-    /// one at the reference alone in an attribute, which leaves its tag
-    /// made (`bindValueTo="$tt[1][3]"`, DIAGNOSTICS-2.7).
     /// `r`, the check of reference `m`'s literal index against the entries
     /// math `e` is written with: where it is past them, and the math is a
     /// value something can change, the graph says whether anything does
@@ -16399,6 +16421,10 @@ impl SourceReader<'_> {
         }
     }
 
+    /// `r`, the check of reference `m` written past an end the DoenetML
+    /// fixes: an error that boxes what holds it where it is content, and
+    /// one at the reference alone in an attribute, which leaves its tag
+    /// made (`bindValueTo="$tt[1][3]"`, DIAGNOSTICS-2.7).
     fn at_reference(&self, ar: &mut Arenas, m: NodeId, r: Result<()>) -> Result<()> {
         match r {
             Err(error) if self.settled.attr_owner.contains_key(&m) => {
@@ -16409,6 +16435,9 @@ impl SourceReader<'_> {
         }
     }
 
+    /// A literal index past the coordinates a point's DoenetML fixes
+    /// (`$P.xs[3]` of `<point>(1,2)</point>`) names nothing in any state:
+    /// an error where it is written (DIAGNOSTICS-2.7, #2989).
     fn check_coord_index(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) -> bool {
         let plan = &ar.refs[p.index()];
         // A literal index into `xs` is planned as that coordinate's place.
