@@ -34,13 +34,18 @@ const root = createRoot(host);
 const SOURCE = `<graph name="g">
   <point name="A">(1,2)</point>
   <lineSegment name="s" endpoints="(3,4) (5,6)" />
+  <math name="m" anchor="(7,8)">z</math>
 </graph>
 <number name="nA">0</number>
 <number name="ns">0</number>
 <updateValue target="$nA" newValue="$nA+1" type="number" triggerWhenObjectsClicked="$A" hide />
 <updateValue target="$ns" newValue="$ns+1" type="number" triggerWhenObjectsClicked="$s" hide />
 <number name="fs">0</number>
-<updateValue target="$fs" newValue="$fs+1" type="number" triggerWhenObjectsFocused="$s" hide />`;
+<updateValue target="$fs" newValue="$fs+1" type="number" triggerWhenObjectsFocused="$s" hide />
+<number name="cm">0</number>
+<number name="fm">0</number>
+<updateValue target="$cm" newValue="$cm+1" type="number" triggerWhenObjectsClicked="$m" hide />
+<updateValue target="$fm" newValue="$fm+1" type="number" triggerWhenObjectsFocused="$m" hide />`;
 
 let board: any;
 
@@ -133,5 +138,23 @@ describe("a graph object pressed", () => {
         await vi.waitFor(() => expect(value("fs")).toBe("1"));
         await new Promise((r) => setTimeout(r, 200));
         expect(value("fs")).toBe("1");
+    });
+
+    it("is focused, then clicked once let go, a math too (#5903)", async () => {
+        const math = board.objectsList.find(
+            (o: any) => o.elType === "text" && o.evalVisProp("usemathjax"),
+        );
+        const down = { type: "pointerdown", clientX: 0, clientY: 0 };
+        await act(async () => {
+            board.triggerEventHandlers(["down"], [down]);
+            math.triggerEventHandlers(["down"], [down]);
+        });
+        await vi.waitFor(() => expect(value("fm")).toBe("1"));
+        expect(value("cm")).toBe("0");
+        await act(async () => {
+            math.triggerEventHandlers(["up"], [{ ...down, type: "pointerup" }]);
+        });
+        await vi.waitFor(() => expect(value("cm")).toBe("1"));
+        expect(value("fm")).toBe("1");
     });
 });

@@ -120,9 +120,10 @@ export function moveActionOf(name: string): string {
 }
 
 /** The values drawn in a graph whose core has a click and a focus action,
- * `<name>Clicked` and `<name>Focused` (#3346, #5903); math has none. */
+ * `<name>Clicked` and `<name>Focused` (#3346, #5903). */
 const CLICKABLE: Record<string, string> = {
     label: "label",
+    math: "math",
     text: "text",
     number: "number",
 };
