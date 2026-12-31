@@ -159,7 +159,7 @@ impl Constants<'_, '_> {
             if seen.insert(u, ()).is_some() {
                 continue;
             }
-            if seen.len() > MAX_NODES || self.nonconst[u.index()] {
+            if seen.len() > MAX_NODES || self.nonconst[u.index()] || self.is_axis(u) {
                 return None;
             }
             // A value the load knows is read as it is.

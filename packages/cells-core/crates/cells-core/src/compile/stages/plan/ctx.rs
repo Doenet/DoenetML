@@ -44,6 +44,9 @@ pub(crate) struct PlanCtx<'c, 'a> {
     /// For a `<math>` that writes no text, its referents' nearest text
     /// (`Planning::inherit`).
     inherited_math: Option<ParsedMath>,
+    /// What a selection's count reads, as written, where the planner took
+    /// its number ([`PlanCtx::check_count`]).
+    count_read: Option<Source>,
 }
 
 /// An `extend` referent of a `Plan` type planned with overrides: an
@@ -103,7 +106,43 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
             record,
             referents,
             inherited_math,
+            count_read: None,
         }
+    }
+
+    /// Has the check make sure that attribute `attr`, a selection's count
+    /// whose number the planner took, reads nothing that can change
+    /// (CHOICES-2.1, #5345).
+    pub(crate) fn check_count(&mut self, attr: &str) -> Result<()> {
+        if let Some(nodes) = self.written_attr_nodes(attr)
+            && (nodes.iter()).any(|&n| self.p.rd.dast.kind(n) == NodeKind::Macro)
+        {
+            self.count_read = Some(self.scalar_of(&nodes)?);
+        }
+        Ok(())
+    }
+
+    /// `source`, a parameter of a random selection, read as one number:
+    /// where it is a reference to a point (`mean="$n.anchor"`), no number,
+    /// but made of both its coordinates, so that the check finds what may
+    /// change them (CHOICES-2.1, #5345).
+    pub(crate) fn one_number(&self, source: Source) -> Source {
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+            return source;
+        };
+        if self.ref_cells(p) != Some(2) {
+            return source;
+        }
+        let xy = [0, 1].map(|j| Arg::Ref(p, Sel::Coord(j)));
+        let none = Arg::Const(crate::compile::api::NO_VALUE);
+        let args = std::iter::once(none).chain(xy).collect();
+        Source::op(OpSpec::Vec(VecOp::Choose { n: 2 }), args)
+    }
+
+    /// `wiring` with the port [`Self::check_count`] asked for.
+    pub(super) fn with_count_read(&mut self, mut wiring: ElemWiring) -> ElemWiring {
+        wiring.count_read = self.count_read.take().map(|read| wiring.hidden(read));
+        wiring
     }
 }
 

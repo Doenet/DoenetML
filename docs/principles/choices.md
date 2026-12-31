@@ -671,12 +671,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "from=\"$n\""'
-    cells:
-        ref: "#3896, #5345"
-        reason: "the error for an index quotes the list alone"
-        fails:
-            - 'no error at "to=\"$l[$n]\""'
-            - 'unexpected error doenet-e0070 at "to=\"$l[$n]\""'
 ```
 
 ```yaml case
@@ -696,13 +690,6 @@ expect:
         - { level: error, marks: 'to="$Q.x"', quotes: ["$Q.x"] }
         - { level: error, marks: 'numToSelect="$ans.creditAchieved"', quotes: ["$ans.creditAchieved"] }
         - { level: error, marks: 'to="$sec.creditAchieved"', quotes: ["$sec.creditAchieved"] }
-expectedFailures:
-    cells:
-        ref: "#5345"
-        reason: "a numToSelect an input is bound to is no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "numToSelect=\"$k\""'
 ```
 
 ```yaml case
@@ -774,27 +761,6 @@ expect:
         - { level: error, marks: 'mean="$a.anchor"', quotes: ["$a.anchor"] }
         - { level: error, marks: 'mean="$ml[1].anchor"', quotes: ["$ml[1].anchor"] }
         - { level: error, marks: 'to="$qt"', quotes: ["$qt"] }
-expectedFailures:
-    cells:
-        ref: "#5345"
-        reason: "another error, at the whole tag"
-        fails:
-            - 'after the load: no error at "mean=\"$n.anchor\""'
-            - 'after the load: no error at "mean=\"$n3.anchor\""'
-            - 'after the load: no error at "mean=\"$n0.anchor\""'
-            - 'after the load: no error at "mean=\"$mi.anchor\""'
-            - 'after the load: no error at "mean=\"$uv.anchor\""'
-            - 'after the load: no error at "mean=\"$mm.anchor\""'
-            - 'after the load: no error at "mean=\"$a.anchor\""'
-            - 'after the load: no error at "mean=\"$ml[1].anchor\""'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$n.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$n3.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$n0.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$mi.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$uv.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$mm.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$a.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$ml[1].anchor\"/>"'
 ```
 
 ```yaml case
@@ -810,17 +776,6 @@ expect:
         - { level: error, marks: 'mean="$ml[1].anchor"', quotes: ["$ml[1].anchor"] }
         - { level: error, marks: 'mean="$r[1].n.anchor"', quotes: ["$r[1].n.anchor"] }
         - { level: error, marks: 'mean="$sl.n.anchor"', quotes: ["$sl.n.anchor"] }
-expectedFailures:
-    cells:
-        ref: "#5345"
-        reason: "another error, at the whole tag"
-        fails:
-            - 'after the load: no error at "mean=\"$ml[1].anchor\""'
-            - 'after the load: no error at "mean=\"$r[1].n.anchor\""'
-            - 'after the load: no error at "mean=\"$sl.n.anchor\""'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$ml[1].anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$r[1].n.anchor\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$sl.n.anchor\"/>"'
 ```
 
 ```yaml case
@@ -2802,14 +2757,6 @@ expect:
     diagnostics:
         - { level: error, marks: 'to="$sec.sectionNumber"' }
         - { level: error, marks: 'to="$g.xMax"' }
-expectedFailures:
-    cells:
-        ref: "#5345"
-        reason: "no error where the `to` reads a fixed graph's axis"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "to=\"$g.xMax\""'
-            - 'after the load: unexpected info doenet-i0027 at "<selectFromSequence to=\"$g.xMax\"/>"'
 ```
 
 ```yaml case

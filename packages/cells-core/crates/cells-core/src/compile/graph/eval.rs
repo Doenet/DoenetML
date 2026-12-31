@@ -568,6 +568,21 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
     }
 
+    /// Whether node `u` is a limit of a graph's axis: it can't change where
+    /// the graph's axes are fixed, but what a selection chooses from isn't
+    /// worked out from one (CHOICES-2.6, #5345).
+    fn is_axis(&self, u: GraphNode) -> bool {
+        let node = &self.g.nodes[u.index()];
+        let NodeKind::Port { elem, port } = node.kind else {
+            return false;
+        };
+        (self.c.plans.templates[node.template.index()]
+            .row(elem)
+            .component_type)
+            .graph_bounds()
+            .is_some_and(|bounds| bounds.contains(&(port as usize)))
+    }
+
     /// Node `u`'s range, from its definitions, once what they read is
     /// computed.
     fn compute(&self, u: GraphNode) -> Range {
@@ -580,6 +595,9 @@ impl<'a, 'c> Constants<'a, 'c> {
             Some(ScopeLeaf::Draw) => return Range::Span(0.0, 1.0),
             Some(ScopeLeaf::Varies) => return Range::Top,
             None => {}
+        }
+        if self.is_axis(u) {
+            return Range::Top;
         }
         if let Some(members) = g.select_reads.get(&u) {
             return members
@@ -1971,7 +1989,7 @@ fn attr_reference(c: CompiledRef<'_>, node: NodeId, name: &str) -> String {
             d.attr_children(a)
                 .iter()
                 .find(|&&n| d.kind(n) == crate::dast::NodeKind::Macro)
-                .map(|&n| format!("${}", d.macro_display(n)))
+                .map(|&n| format!("${}", d.macro_written(n)))
         })
         .unwrap_or_else(|| attr_text(c, node, name))
 }
@@ -1991,6 +2009,12 @@ fn check_sequence(
 ) -> std::result::Result<(), Error> {
     let tpl = &c.plans.templates[t.index()];
     let node = tpl.row(e).node;
+    // A count the plan took the number of, as what is written there reads
+    // (#5345).
+    let count = tpl.plan(e).count_read().map_or(Ok(()), |p| {
+        let tag = tpl.row(e).component_type.tag();
+        constant_param(k, c, tag, node, "numToSelect", g.port(t, e, p.index()))
+    });
     let Some((op, args)) = tpl.plan(e).props.iter().find_map(|s| match s {
         Source::Flow(Flow::Op(spec, args)) => match **spec {
             OpSpec::Vec(op @ (VecOp::SequencePick { .. } | VecOp::Draws { .. })) => {
@@ -2000,7 +2024,7 @@ fn check_sequence(
         },
         _ => None,
     }) else {
-        return Ok(());
+        return count;
     };
     let ports: Vec<GraphNode> = args
         .iter()
@@ -2135,6 +2159,7 @@ fn check_sequence(
             refused.push(e);
         }
     }
+    refused.extend(count.err());
     match refused.len() {
         0 => {}
         1 => return Err(refused.remove(0)),

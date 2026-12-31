@@ -1586,7 +1586,9 @@ impl<'a> Planning<'a> {
             unreachable!("counts_its_own takes only a planner's types");
         };
         let record = self.parsed.record(t, e)?;
-        let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, Vec::new(), None))?;
+        let mut ctx = ctx::PlanCtx::new(self, t, e, record, Vec::new(), None);
+        let wiring = plan(&mut ctx)?;
+        let wiring = ctx.with_count_read(wiring);
         self.store_wiring(t, e, wiring);
         Ok(())
     }
@@ -1625,7 +1627,9 @@ impl<'a> Planning<'a> {
             (None, Some(Err(error))) => return Err(error.clone()),
             (None, None) => None,
         };
-        let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, bases, math))?;
+        let mut ctx = ctx::PlanCtx::new(self, t, e, record, bases, math);
+        let wiring = plan(&mut ctx)?;
+        let wiring = ctx.with_count_read(wiring);
         self.store_wiring(t, e, wiring);
         Ok(())
     }
@@ -1637,12 +1641,14 @@ impl<'a> Planning<'a> {
             self.planned.given.insert((t, e), wiring.given().clone());
         }
         let capped = wiring.capped().to_vec();
+        let count_read = wiring.count_read;
         let (props, list) = wiring.finish();
         let adds_or_cuts =
             self.rd.own_row(t, e).component_type.lists_points() && self.adds_or_cuts_entries(t, e);
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.adds_or_cuts = adds_or_cuts;
         plan.set_capped(capped);
+        plan.set_count_read(count_read);
         plan.props = props;
         plan.list = list;
     }

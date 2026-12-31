@@ -177,7 +177,13 @@ pub(super) fn picks(
                 },
             }
         }
-        n => Ok((draw_count(attr, n, most)?, None)),
+        n => {
+            let n = draw_count(attr, n, most)?;
+            if !sampler {
+                ctx.check_count(attr)?;
+            }
+            Ok((n, None))
+        }
     }
 }
 
@@ -418,8 +424,18 @@ const TYPES: &[&str] = &[
 pub(super) fn plan_random(
     ctx: &mut PlanCtx<'_, '_>,
     n: usize,
-    p: RandomParams,
+    mut p: RandomParams,
 ) -> Result<(ElemWiring, RandomProps)> {
+    for param in [
+        &mut p.from,
+        &mut p.to,
+        &mut p.step,
+        &mut p.mean,
+        &mut p.standard_deviation,
+        &mut p.variance,
+    ] {
+        *param = param.take().map(|source| ctx.one_number(source));
+    }
     let mut kind = p.kind.as_deref().map(|t| t.trim().to_ascii_lowercase());
     let tag = ctx.component_type().tag();
     // A type naming no distribution: an error at it, read as not written,
