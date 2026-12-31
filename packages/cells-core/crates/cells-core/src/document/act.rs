@@ -1134,7 +1134,8 @@ impl Document {
     /// condition was false `before` it and holds now (one not there before
     /// it, a new iteration's, was not false), and those waiting on an
     /// event in `fired`. One in a case not shown doesn't act (ACTIONS-1.1),
-    /// and a click on a fixed component presses nothing (INHERITANCE-1.1).
+    /// and a click on or a focus of a fixed component presses nothing
+    /// (INHERITANCE-1.1).
     fn follow_ups(&self, before: &HashMap<Key, bool>, fired: &HashSet<(Key, Event)>) -> Vec<Key> {
         let now = self.conditions();
         let mut out: Vec<CompIdx> = self
@@ -1155,7 +1156,7 @@ impl Document {
                 let kind = self.component_type(c).def().attributes[attr as usize].kind;
                 if let AttrKind::After(event) = kind
                     && fired.contains(&(self.key(named), event))
-                    && !(event == Event::Click && self.is_fixed(named))
+                    && !(matches!(event, Event::Click | Event::Focus) && self.is_fixed(named))
                 {
                     out.push(c);
                 }
@@ -1554,8 +1555,8 @@ fn fold(out: &mut TickOutcome, tick: TickOutcome) {
 
 /// Click targets (ADR 0092): what a renderer shows as clickable.
 impl Document {
-    /// Whether `comp`'s `fixed` is set now (ADR 0087): a click on it
-    /// presses nothing (INHERITANCE-1.1).
+    /// Whether `comp`'s `fixed` is set now (ADR 0087): a click on it or a
+    /// focus of it presses nothing (INHERITANCE-1.1).
     fn is_fixed(&self, comp: CompIdx) -> bool {
         self.component_type(comp)
             .hold_prop(0)

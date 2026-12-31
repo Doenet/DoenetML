@@ -89,6 +89,7 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     // A click or a focus (ADR 0092).
     text: { textClicked: [{}], textFocused: [{}] },
     number: { numberClicked: [{}], numberFocused: [{}] },
+    math: { mathClicked: [{}], mathFocused: [{}] },
     label: { labelClicked: [{}], labelFocused: [{}] },
     image: { imageClicked: [{}], imageFocused: [{}] },
     section: {
@@ -296,6 +297,7 @@ for (const [type, name] of [
     ["equilibriumPoint", "point"],
     ["bestFitLine", "line"],
     ["equilibriumLine", "line"],
+    ["equilibriumCurve", "curve"],
 ]) {
     ARGS[type] = {
         ...ARGS[type],

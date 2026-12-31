@@ -14806,12 +14806,6 @@ expect: { showsOf: [{ name: p, shows: "0 0 0 0" }] }
 steps:
     - { do: focus, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "1 1 0 1" }] } }
     - { do: focus, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "1 2 1 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case

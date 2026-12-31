@@ -807,10 +807,11 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         updateRawValue: (t, c, args) => MATH_BOX.updateRawValue(t, c, args),
         updateValue: (t, c, args) => MATH_BOX.updateValue(t, c, args),
     },
-    // A click on or a focus of a text, a number, a label or an image: the
+    // A click on or a focus of a text, a number, a math, a label or an image: the
     // core's action of that name, which a button may wait on (ADR 0092).
     text: coreActs(["textClicked", "textFocused"]),
     number: coreActs(["numberClicked", "numberFocused"]),
+    math: coreActs(["mathClicked", "mathFocused"]),
     label: coreActs(["labelClicked", "labelFocused"]),
     image: coreActs(["imageClicked", "imageFocused"]),
     // markup-text group
@@ -1103,7 +1104,7 @@ for (const [type, name] of [
         ...coreActs([`${name}Clicked`, `${name}Focused`]),
     };
 }
-// Drawn by the point's and the line's renderers, which send their clicks,
+// Drawn by the point's, the line's and the curve's renderers, which send their clicks,
 // these types have no click of their own in the core: a click changes
 // nothing.
 for (const [type, name] of [
@@ -1111,6 +1112,7 @@ for (const [type, name] of [
     ["equilibriumPoint", "point"],
     ["bestFitLine", "line"],
     ["equilibriumLine", "line"],
+    ["equilibriumCurve", "curve"],
 ]) {
     RENDERER_ACTIONS[type] = {
         ...RENDERER_ACTIONS[type],

@@ -927,11 +927,6 @@ expectedFailures:
         reason: "the ignored trigger is silent: no warning"
         fails:
             - 'no warning at "triggerWhenObjectsFocused=\"$P\""'
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -1043,12 +1038,6 @@ steps:
     - { do: focus, name: c, expect: { showsOf: [{ name: p, shows: "5" }] } }
     - { do: focus, name: t, expect: { showsOf: [{ name: p, shows: "6" }] } }
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "7" }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -1062,12 +1051,6 @@ steps:
     - { do: focus, name: u, expect: { showsOf: [{ name: p, shows: 0 0 }] } }
     - { do: focus, name: s, expect: { showsOf: [{ name: p, shows: 1 0 }] } }
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: 1 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action lineSegment.lineSegmentFocused"
 ```
 
 ```yaml case
@@ -1081,12 +1064,6 @@ expect: { showsOf: [{ name: p, shows: 0 0 }] }
 steps:
     - { do: click, name: s, expect: { showsOf: [{ name: p, shows: 1 0 }] } }
     - { do: focus, name: s, expect: { showsOf: [{ name: p, shows: 1 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 2 (focus): Error: the cells bridge has no renderer action lineSegment.lineSegmentFocused"
 ```
 
 ```yaml case
@@ -1102,12 +1079,6 @@ expect: { shows: "[graph: point] 0 x y z" }
 steps:
     - { do: focus, name: P, expect: { shows: "[graph: point] 1 3 x 4 y 5 z" } }
     - { do: focus, name: P, expect: { shows: "[graph: point] 2 9 x 16 y 25 z" } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -1125,12 +1096,6 @@ steps:
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: 0 0 0 0 }] } }
     - { do: setBoolean, name: dis, value: false, expect: { showsOf: [{ name: p, shows: 0 0 0 0 }] } }
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: 1 1 1 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -1147,12 +1112,6 @@ steps:
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: setBoolean, name: on, value: true, expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: focus, name: P, expect: { showsOf: [{ name: p, shows: "2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5903"
-        reason: "a focus isn't translated: the action throws"
-        fails:
-            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case

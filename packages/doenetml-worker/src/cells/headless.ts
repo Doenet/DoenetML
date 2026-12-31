@@ -770,6 +770,27 @@ function runAction(
         // The click itself, which sets nothing off in the core yet.
         case "equilibriumPoint.pointClicked":
         case "equilibriumLine.lineClicked":
+        // A focus (#5903), as a renderer sends it: what waits on it acts.
+        case "equilibriumPoint.pointFocused":
+        case "equilibriumLine.lineFocused":
+        case "equilibriumCurve.curveFocused":
+        case "point.pointFocused":
+        case "text.textFocused":
+        case "number.numberFocused":
+        case "math.mathFocused":
+        case "label.labelFocused":
+        case "image.imageFocused":
+        case "line.lineFocused":
+        case "lineSegment.lineSegmentFocused":
+        case "ray.rayFocused":
+        case "vector.vectorFocused":
+        case "circle.circleFocused":
+        case "polygon.polygonFocused":
+        case "triangle.polygonFocused":
+        case "rectangle.polygonFocused":
+        case "regularPolygon.polygonFocused":
+        case "polyline.polylineFocused":
+        case "curve.curveFocused":
             return rendererAction(doc, { componentIdx: c, actionName, args });
         case "mathInput.updateValue": {
             if (args.text !== undefined) {
