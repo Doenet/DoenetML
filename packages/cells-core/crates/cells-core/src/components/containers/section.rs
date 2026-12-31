@@ -454,8 +454,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .unwrap_or_else(|| section_tag.title.to_string()),
     };
     let title = title(ctx, &mut wiring, &attrs, &word);
-    if let Some(boxed) = unwritten_boxed(ctx, &tag, tag == "objectives")? {
-        wiring.replace(at.boxed, Source::constant(boxed));
+    if let Some(boxed) = unwritten_boxed(ctx, &mut wiring, &tag, tag == "objectives")? {
+        wiring.replace(at.boxed, boxed);
     }
     // A section that does not aggregate carries no weight: its answers
     // count on their own (ANSWERS-1.5).
@@ -495,18 +495,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// a step of, when written, else `on` (an `<objectives>`'s), as the current
 /// core's `SectioningComponent` has it. None where it writes `boxed` (an echo, ADR
 /// 0124), where it takes it from the referent it extends or copies, or
-/// where nothing reads it (ADR 0127). A `boxAll` written as anything
-/// but a literal is refused.
-pub(crate) fn unwritten_boxed(ctx: &PlanCtx<'_, '_>, tag: &str, on: bool) -> Result<Option<f64>> {
+/// where nothing reads it (ADR 0127). A `boxAll` a reference gives is
+/// followed by a step written in the cascade, and refused of one in a
+/// repeat or a case there.
+pub(crate) fn unwritten_boxed(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    tag: &str,
+    on: bool,
+) -> Result<Option<Source>> {
     if !ctx.reads_prop("boxed") || ctx.written_attr_nodes("boxed").is_some() || ctx.extends() {
         return Ok(None);
     }
     let default = f64::from(on);
     match ctx.enclosing_attr(|ty| ty == ComponentType::Cascade, "boxAll") {
-        None => Ok(Some(default)),
+        None => Ok(Some(Source::constant(default))),
         Some(Some(text)) => {
             let on = matches!(text.trim().to_ascii_lowercase().as_str(), "" | "true");
-            Ok(Some(f64::from(on)))
+            Ok(Some(Source::constant(f64::from(on))))
+        }
+        // One a reference gives, followed by a step written in the cascade.
+        Some(None) if let Some(nodes) = ctx.parent_attr_nodes("boxAll") => {
+            Ok(Some(Source::own(ctx.condition(&nodes, wiring)?)))
         }
         Some(None) => Err(Error::Unsupported(format!(
             "the 'boxAll' of the <cascade> a <{tag}> is a step of, read as its 'boxed', must be a literal"

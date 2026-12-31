@@ -739,10 +739,7 @@ impl<'a> Planning<'a> {
             && !own_ignored
             && !self.rd.hand_graded(el)?
         {
-            return Err(Error::UnsupportedFor {
-                reason: "nothingToCheck",
-                message: "an <answer> with nothing to check".into(),
-            });
+            return Err(self.nothing_to_check(el, "an <answer> with nothing to check"));
         }
         let mut forms = Vec::with_capacity(awards.len());
         for &a in &awards {
@@ -1688,14 +1685,8 @@ impl<'a> Planning<'a> {
         // last submitted is not blank: a math, an expression; a text, one
         // not all white space; anything else, a submit (ADR 0098).
         let hand = self.rd.hand_graded(el)?;
-        // Read when the document loads (ANSWERS, `handGraded`): a
-        // reference is an error at it, and it is read as not written.
-        if d.attr(el, "handGraded")
-            .is_some_and(|a| self.rd.attr_text(a).is_none())
-        {
-            let attr = "handGraded".into();
-            self.ar
-                .error_at(el, &Error::AttributeWrittenAsReference { attr });
+        if let Some(error) = self.hand_graded_by_reference(el) {
+            self.ar.error_at(el, &error);
         }
         // Its responses, read from it, show the digits it asks (#2991):
         // read where the document shows them (`Document::display_settings`).
@@ -3321,10 +3312,9 @@ impl<'a> Planning<'a> {
             let lone_when = self.rd.lone_when(t, e, &content);
             let nothing = content.is_empty() && text_child.is_none() && lone_when.is_none();
             if nothing && inputs.is_empty() && !boxed && !self.rd.hand_graded(el)? {
-                return Err(Error::UnsupportedFor {
-                    reason: "nothingToCheck",
-                    message: "an <answer type=\"text\"> with nothing to check".into(),
-                });
+                return Err(
+                    self.nothing_to_check(el, "an <answer type=\"text\"> with nothing to check")
+                );
             }
             let ports = answer::Props::PORTS;
             let credit = if let Some((w, w_el)) = lone_when {
@@ -3731,10 +3721,10 @@ impl<'a> Planning<'a> {
                     ));
                 }
                 None if content.is_empty() => {
-                    return Err(Error::UnsupportedFor {
-                        reason: "nothingToCheck",
-                        message: "an <answer type=\"boolean\"> with nothing to check".into(),
-                    });
+                    return Err(self.nothing_to_check(
+                        el,
+                        "an <answer type=\"boolean\"> with nothing to check",
+                    ));
                 }
                 None => self.correct_boolean(t, scope, &content, compare, &mut wiring)?,
             };
@@ -5920,6 +5910,25 @@ impl<'a> Planning<'a> {
         let source = crate::components::values::text::shown(&mut ctx, wiring, p, kind)
             .unwrap_or_else(|| Source::reference(p));
         Ok(wiring.hidden(source))
+    }
+
+    /// The error at a `handGraded` of answer `el` written with a reference:
+    /// it is read as the document loads (ANSWERS), as not written.
+    fn hand_graded_by_reference(&self, el: NodeId) -> Option<Error> {
+        let written = self.rd.dast.attr(el, "handGraded")?;
+        let attr = "handGraded".into();
+        (self.rd.attr_text(written).is_none())
+            .then_some(Error::AttributeWrittenAsReference { attr })
+    }
+
+    /// What answer `el`, with nothing to check, is refused for: `message`,
+    /// or the reference that would say whether it is graded by hand.
+    fn nothing_to_check(&self, el: NodeId, message: &str) -> Error {
+        self.hand_graded_by_reference(el)
+            .unwrap_or_else(|| Error::UnsupportedFor {
+                reason: "nothingToCheck",
+                message: message.into(),
+            })
     }
 
     /// The text the content of `el` (a text answer or one of its awards)

@@ -131,8 +131,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let include = (attrs.includeParentNumber.clone()).unwrap_or_else(|| Source::constant(0.0));
     super::section::refuse_as_list(attrs.asList, "aside")?;
     let mut wiring = ElemWiring::of(ComponentType::Aside);
-    if let Some(boxed) = super::section::unwritten_boxed(ctx, "aside", false)? {
-        wiring.replace(Props::PORTS.boxed, Source::constant(boxed));
+    if let Some(boxed) = super::section::unwritten_boxed(ctx, &mut wiring, "aside", false)? {
+        wiring.replace(Props::PORTS.boxed, boxed);
     }
     let words = [
         attrs.includeAutoName,

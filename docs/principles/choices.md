@@ -4137,15 +4137,6 @@ steps:
     - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: 5 1 }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: 5 1 }] } }
     - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: 7 2 }] } }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "an updateValue named in every case is refused"
-        fails:
-            - "unexpected error cells-unsupported at"
-            - "after step 1 (click): p shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 3 (click): p shows"
 ```
 
 ```yaml case

@@ -85,7 +85,7 @@ referencesAreResponses naming an index into a group of one: cells 50 · essentia
 a hand-graded answer types into an input and earns nothing: cells 84 · essential 35 · constant 24 · instrs 23 · components 7
 a hand-graded answer is complete once any response holds an entry: cells 233 · essential 109 · constant 35 · instrs 87 · components 35
 refused: a text answer with nothing to check: cells 8 · essential 0 · constant 8 · instrs 0 · components 2
-refused: handGraded given by a reference: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
+refused: handGraded given by a reference: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 a text answer compares with a text child that extends: cells 39 · essential 11 · constant 16 · instrs 11 · components 5
 inputs naming the answer by forAnswer are its responses: cells 185 · essential 73 · constant 30 · instrs 80 · components 22
 inputs of several types, each read by a when, grade: cells 135 · essential 47 · constant 28 · instrs 58 · components 19

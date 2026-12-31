@@ -1060,6 +1060,15 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     if from == ComponentType::Coords && is_a(to, ComponentType::Text) {
         return ExtendAs::NotA(None);
     }
+    // A label holds a value, and is not made from one (REFERENCES-2.2).
+    if to == ComponentType::Label
+        && super::PropType::Is(from).value_kind().is_some()
+        && !from.is_input()
+    {
+        return ExtendAs::NotA(Some(format!(
+            "To show it in a <label>, write <label>${referent}</label>"
+        )));
+    }
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),
         Fit::StandsIn { prop, then } if then.is_none_or(Conversion::is_built) => read(Some(prop)),

@@ -10251,7 +10251,7 @@ impl<'a> SourceReader<'a> {
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
         if prop.is_none()
-            && let Err(refused) = self.iface_stand_in(&steps, ar.case_copy, ar.evaluated)
+            && let Err(refused) = self.iface_stand_in(&steps, ar)
         {
             // A name a branch lacks, or of types that differ, is that
             // every-branch error at the reference, whatever its type
@@ -12799,7 +12799,8 @@ impl<'a> SourceReader<'a> {
     /// A path ending at an interface name is read through a stand-in of
     /// its type: a type none can be made for is refused at the reference,
     /// which the choice outlives (sealing refuses the planned type).
-    fn iface_stand_in(&self, steps: &[Step], case_copy: bool, evaluated: bool) -> Result<()> {
+    fn iface_stand_in(&self, steps: &[Step], ar: &Arenas) -> Result<()> {
+        let (case_copy, evaluated) = (ar.case_copy, ar.evaluated);
         // A collect that gathers nothing in a branch is in error, that
         // error the one cause: sealing makes its reader report nothing
         // more and show a blank (DIAGNOSTICS-2.4, #4671).
@@ -12834,6 +12835,8 @@ impl<'a> SourceReader<'a> {
             && !(case_copy && self.iface_collection(*cid, id).is_some())
             && !self.iface_all_collections(*cid, id)
             && !(evaluated && ty.prop_index("evalExpr").is_some())
+            // What waits on an action is linked to each case's (#3163).
+            && !ar.waited_on
             && (!ty.copyable() || ty.symbolic() || ty.def().flags.warns_when_dropped)
         {
             return Err(Error::Unsupported(format!(

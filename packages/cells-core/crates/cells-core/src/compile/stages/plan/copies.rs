@@ -1854,6 +1854,26 @@ impl<'a> Planning<'a> {
     /// planned with the copy rules around it. Its children, clones, it has
     /// from outlining.
     pub(super) fn plan_container_copy(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        // A label made from a value is an error (REFERENCES-2.2): from a
+        // repeat's `$v`, whose type outlining doesn't know.
+        let ty = self.rd.own_row(t, e).component_type;
+        if ty.container()
+            && ty.default_prop() == Some("value")
+            && let Some(rt) = self.rd.ref_target_type(&self.ar, t, p)?
+            && let referent = self.ar.ref_display(self.rd.dast, p).to_string()
+            && let crate::components::types::ExtendAs::NotA(hint) =
+                crate::components::types::extend_as(rt, ty, &referent)
+        {
+            // A value a list or a repeat makes is a math to an author.
+            let made = rt.plays(Role::MathValue);
+            let tag = if made { "math" } else { rt.tag() };
+            return Err(Error::ExtendNotA {
+                referent,
+                referent_type: tag.into(),
+                component_type: ty.tag().into(),
+                hint: hint.map(|h| format!(". {h}")).unwrap_or_default(),
+            });
+        }
         let component_type = self.rd.own_row(t, e).planned_as;
         match Self::planner(component_type) {
             Planner::Plan(plan) => self.plan_with_extend(t, e, Some(p), plan),

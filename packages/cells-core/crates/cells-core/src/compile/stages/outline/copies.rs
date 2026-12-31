@@ -4142,26 +4142,41 @@ impl Outlining<'_> {
             r.steps = vec![Step::Nothing];
             r.hops = 0;
         }
-        // A label made from a text, whole or by a property
-        // (`$m.value`), shows it as one holding a text made from it does
-        // (INHERITANCE-1.9, REFERENCES-2.2, #5815).
+        // A label made from a prop: another's `value`, its text, shows it
+        // as one holding that text does (INHERITANCE-1.9, #5815). Any
+        // other value it may be shown in, not made a label of
+        // (REFERENCES-2.2). (A `label`, `$P.label`, is one.)
         if component_type.container()
             && component_type.default_prop() == Some("value")
             && self.ar.refs[p.index()].entries.is_empty()
             && let Typed::Is(crate::components::PropType::Is(rt)) =
                 self.rd().ref_type(&self.ar, t, p)
-            && rt.plays(Role::TextValue)
-            // Named whole, a text itself: another label, or an input,
-            // reads as a text but is none.
+            && let referent = self.dast.macro_written(self.ar.refs[p.index()].node)
+            && !referent.ends_with(".label")
+            && let of = self.rd().ref_target(&self.ar, t, p)
+            // Named whole, it is what it names, not what that reads as.
             && (self.ar.refs[p.index()].prop.is_some()
-                || matches!(
-                    self.rd().ref_target(&self.ar, t, p),
-                    Ok((Some(whole), _)) if whole.plays(Role::TextValue)
-                ))
+                || matches!(of, Ok((None, _)))
+                || matches!(of, Ok((Some(of), _)) if of == rt))
         {
-            self.expanded.insert((t, e));
-            self.copy_value_named_in_cases(t, e, p, Role::TextValue.ty(), StrId::NONE)?;
-            return Ok(None);
+            if rt.plays(Role::TextValue)
+                && matches!(of, Ok((Some(of), _)) if of == component_type)
+                && referent.ends_with(".value")
+            {
+                self.expanded.insert((t, e));
+                self.copy_value_named_in_cases(t, e, p, Role::TextValue.ty(), StrId::NONE)?;
+                return Ok(None);
+            }
+            if let ExtendAs::NotA(hint) =
+                crate::components::types::extend_as(rt, component_type, &referent)
+            {
+                return Err(Error::ExtendNotA {
+                    referent,
+                    referent_type: rt.tag().into(),
+                    component_type: component_type.tag().into(),
+                    hint: hint.map(|h| format!(". {h}")).unwrap_or_default(),
+                });
+            }
         }
         if component_type.container()
             && self.ar.refs[p.index()].prop.is_none()

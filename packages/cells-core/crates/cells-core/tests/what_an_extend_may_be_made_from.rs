@@ -1,5 +1,5 @@
 //! What an extend or a reference may be made from, and the one error each
-//! that may not has: a label from a text (INHERITANCE-1.9, #5815), one
+//! that may not has: a label from a value (REFERENCES-2.2, #5815), one
 //! thing from a list in error (DIAGNOSTICS-2.4, #5766), a list of another
 //! `type` (LISTS-2.8, #4988), a branch of a choice (REFERENCES-1.9, #4990),
 //! and a list from itself (NAMES-1.7, #5414).
@@ -16,19 +16,31 @@ fn codes(src: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_label_is_made_from_a_text_whole_or_by_a_property() {
-    let src = r#"<mathInput name="mi" prefill="1"/><label name="m">two</label><text name="t">v $mi</text>
-        <p name="p">[<label extend="$m.value"/>] [<label name="a" extend="$t"/>] [<label copy="$m.value"/>] [<label extend="$t.value"/>] [<label extend="$a"/>]</p>
-        <graph><point name="P"><label extend="$t.value"/></point></graph><p name="q">$P.label</p>"#;
+fn a_label_is_made_from_a_labels_value_and_no_other_text() {
+    let src = r#"<mathInput name="mi" prefill="1"/><label name="m">v $mi</label>
+        <p name="p">[<label extend="$m.value"/>] [<label copy="$m.value"/>] [<label name="a" extend="$m"/>] [<label extend="$a.value"/>]</p>
+        <graph><point name="P"><label extend="$m.value"/></point></graph><p name="q">$P.label</p>"#;
     let mut doc = load(src).unwrap();
-    assert_eq!(text(&doc, "p"), "[two] [v 1] [two] [v 1] [v 1]");
+    assert_eq!(text(&doc, "p"), "[v 1] [v 1] [v 1] [v 1]");
     type_into(&mut doc, "mi", "5");
-    assert_eq!(text(&doc, "p"), "[two] [v 5] [two] [v 5] [v 5]");
+    // A copy of a prop is not linked (COPIES-1.1).
+    assert_eq!(text(&doc, "p"), "[v 5] [v 1] [v 5] [v 5]");
     assert_eq!(text(&doc, "q"), "v 5");
     assert!(codes(src).is_empty());
-    // Not from a math (REFERENCES-2.2).
-    let math = r#"<math name="x">x</math><p><label extend="$x"/></p>"#;
-    assert_eq!(codes(math), ["doenet-e0065"]);
+    // Not from a value (REFERENCES-2.2).
+    for from in ["$x", "$t", "$t.value", "$x.text", "$l.text"] {
+        let src = format!(
+            r#"<math name="x">x</math><text name="t">a</text><label name="l">b</label><p><label extend="{from}"/></p>"#
+        );
+        assert_eq!(codes(&src), ["doenet-e0065"], "{from}");
+    }
+    // Nor from a repeat's value, whatever it is.
+    for values in [r#"for="1 2""#, r#"for="a b" type="text""#] {
+        let src = format!(
+            r#"<repeat {values} valueName="v"><p><label extend="$v"/></p></repeat><repeatForSequence from="1" to="2" valueName="w"><p><label extend="$w"/></p></repeatForSequence>"#
+        );
+        assert_eq!(codes(&src), ["doenet-e0065"; 2], "{values}");
+    }
 }
 
 #[test]

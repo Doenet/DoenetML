@@ -164,3 +164,16 @@ fn a_reference_in_a_setting_read_at_the_load_is_an_error_at_it() {
         assert_eq!(errors, [("doenet-e0090", true)], "{source}");
     }
 }
+
+/// It was refused.
+#[test]
+fn a_step_is_boxed_as_its_cascades_box_all_reads() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><cascade boxAll="$b"><section name="s"><p>a</p></section><aside name="t"><p>a</p></aside><section name="u" boxed="false"><p>a</p></section></cascade>
+        <p name="p">$s.boxed $t.boxed $u.boxed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "false false false");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "true true false");
+}

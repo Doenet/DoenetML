@@ -434,10 +434,13 @@ pub(crate) mod proof {
             at.number,
             crate::components::containers::section::IncludeParent::Told(false),
         );
-        if let Some(boxed) =
-            crate::components::containers::section::unwritten_boxed(ctx, "proof", false)?
-        {
-            wiring.replace(Props::PORTS.boxed, Source::constant(boxed));
+        if let Some(boxed) = crate::components::containers::section::unwritten_boxed(
+            ctx,
+            &mut wiring,
+            "proof",
+            false,
+        )? {
+            wiring.replace(Props::PORTS.boxed, boxed);
         }
         let submit_label =
             crate::components::containers::section::submit_label_if_read(ctx, &mut wiring);
