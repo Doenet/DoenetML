@@ -360,6 +360,10 @@ pub(in crate::compile) struct Settled {
     /// element's node: an attribute resolves as if it were written in a
     /// child of its tag (NAMES-2.1).
     pub(in crate::compile) attr_owner: HashMap<NodeId, NodeId>,
+    /// Each reference written deeper in an element's attribute, in an
+    /// index, an evaluation or a condition, and each element there, with
+    /// the node of the element the attribute is on (NAMES-2.1).
+    pub(in crate::compile) attr_within: HashMap<NodeId, NodeId>,
     /// The `<label>` children that are content, not presentation: written
     /// in an element whose type joins its children's text and has no
     /// label of its own (a `<text>`'s, CORE-REQUESTS row 122).

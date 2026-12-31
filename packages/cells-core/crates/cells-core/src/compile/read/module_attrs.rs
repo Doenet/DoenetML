@@ -173,7 +173,8 @@ impl Reader<'_> {
                 (0, at) => Some(at),
                 _ => None,
             };
-            let mut at = (self.owners_child(t, scope, n, first)).or_else(|| here(scope, first))?;
+            let mut at =
+                (self.owners_child(ar, t, scope, n, first)).or_else(|| here(scope, first))?;
             for &part in rest {
                 at = here(at, part)?;
             }

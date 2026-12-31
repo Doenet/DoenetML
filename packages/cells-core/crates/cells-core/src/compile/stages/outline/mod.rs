@@ -192,6 +192,40 @@ struct OperatorRead {
     function_refs: Option<crate::dast::AttrId>,
 }
 
+/// The references written deeper in element `n`'s attributes, as
+/// [`Settled::attr_within`] holds them: in an index (`$w[$i]`), an
+/// evaluation (`$$f($a)`) or a condition. An element in an attribute is
+/// part of the element the attribute is on, whichever is met first.
+fn within_attributes(d: &Dast, n: NodeId, owners: &mut HashMap<NodeId, NodeId>) {
+    let owner = owners.get(&n).copied().unwrap_or(n);
+    let mut within: Vec<NodeId> = d
+        .attrs(n)
+        .flat_map(|a| d.attr_children(a))
+        .copied()
+        .filter(|&c| d.kind(c) == NodeKind::Element || d.macro_has_index(c))
+        .collect();
+    while let Some(c) = within.pop() {
+        let inside = |c: &NodeId| matches!(d.kind(*c), NodeKind::Element | NodeKind::Macro);
+        let from = within.len();
+        if d.kind(c) == NodeKind::Element {
+            within.extend(d.children(c).iter().copied().filter(inside));
+            for a in d.attrs(c) {
+                within.extend(d.attr_children(a).iter().copied().filter(inside));
+            }
+            owners.insert(c, owner);
+        } else {
+            for part in d.macro_parts(c) {
+                for index in d.part_indices(part) {
+                    within.extend(index.iter().copied().filter(inside));
+                }
+            }
+        }
+        for &x in &within[from..] {
+            owners.insert(x, owner);
+        }
+    }
+}
+
 /// Outline `dast`, with what boxing records: what it settles, its rows of
 /// boxing's and planning's tables, the arenas it appended to, the boxes, and
 /// the work it found for the stages after it.
@@ -233,6 +267,7 @@ impl<'a> Outlining<'a> {
                     }
                 }
             }
+            within_attributes(dast, n, &mut settled.attr_within);
             // A label in a text is its content (CORE-REQUESTS row 122), and
             // so is one in a list of texts, an entry of its text (#3163), or
             // of booleans, where it is false with a warning (#4970), and
@@ -1118,10 +1153,12 @@ impl<'a> Outlining<'a> {
             .copied()
             .filter(|&c| d.kind(c) == NodeKind::Element)
             .collect();
-        // A module's are read from its parent, where they are written,
-        // not among the names it holds (ADR 0117, #5761).
+        // A module's, and a copy's, are read from the parent, where they
+        // are written, not among the names it holds (NAMES-1.5, ADR 0117,
+        // #5761); what is written inside it is found first there too
+        // ([`Reader::owners_child`]).
         let row = &self.outlined(t).elems[e.index()];
-        let scope = match row.component_type.plays(Role::Module) {
+        let scope = match row.component_type.plays(Role::Module) || d.extend_attr_count(el) > 0 {
             true => row.name_scope,
             false => e,
         };

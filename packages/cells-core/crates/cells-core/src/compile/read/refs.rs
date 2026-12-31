@@ -1272,15 +1272,82 @@ impl<'a> SourceReader<'a> {
     /// only those written inside it (NAMES-2.1).
     pub(super) fn owners_child(
         &self,
+        ar: &Arenas,
         t: TemplateId,
         scope: ElemId,
         m: NodeId,
         name: StrId,
     ) -> Option<ElemId> {
-        let owner = self.settled.attr_owner.get(&m)?;
-        let &e = self.settled.elem_at.get(&(t, *owner))?;
-        (self.outlined(t).elems[e.index()].name_scope == scope)
-            .then(|| self.written_child(t, e, name))?
+        let child = |owner: &NodeId| match self.settled.elem_at.get(&(t, *owner)) {
+            Some(&e) if self.outlined(t).elems[e.index()].name_scope == scope => {
+                self.written_child(t, e, name)
+            }
+            _ => self.modules_child_cloned(ar, t, scope, *owner, name),
+        };
+        // One in an index or an evaluation is in the attribute it is
+        // written in too.
+        (self.settled.attr_owner.get(&m).and_then(child))
+            .or_else(|| self.settled.attr_within.get(&m).and_then(child))
+    }
+
+    /// The clone, below `scope`, of what an attribute of the module written
+    /// as `owner` names first by `name` ([`Self::written_child`]): a copy of
+    /// what is around the module holds a clone of it, and reads the
+    /// module's attribute there (ADR 0117), its own clone of that child
+    /// first. None when it holds several made alike.
+    fn modules_child_cloned(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        owner: NodeId,
+        name: StrId,
+    ) -> Option<ElemId> {
+        if !ComponentType::from_tag(self.dast.str(owner)).is_some_and(|ty| ty.plays(Role::Module)) {
+            return None;
+        }
+        let id = self.names().id_of(self.dast, name)?;
+        let elems = &self.outlined(t).elems;
+        let below = |mut e: ElemId| {
+            while e != scope && e != ROOT_SCOPE {
+                e = elems[e.index()].name_scope;
+            }
+            e == scope
+        };
+        // How many copies `x` is a clone through of what is written there.
+        let copies = |x: ElemId| {
+            let (mut t, mut x) = (t, x);
+            let mut copies = 0;
+            while self.outlined(t).elems[x.index()].cloned {
+                let from = self.outlined(t).elems[x.index()].extend?;
+                let next = self.static_target(ar, t, from)?;
+                if next == (t, x) {
+                    return None;
+                }
+                (t, x) = next;
+                copies += 1;
+            }
+            let &module = self.settled.elem_at.get(&(t, owner))?;
+            (self.written_child(t, module, name) == Some(x)).then_some(copies)
+        };
+        // The fewest: a copy of the module beside it holds one too.
+        let found: Vec<(u32, ElemId)> = (0..elems.len())
+            .map(ElemId::from_index)
+            .filter(|&x| {
+                let el = &elems[x.index()];
+                el.cloned
+                    && el.name != StrId::NONE
+                    && self.names().id_of(self.dast, el.name) == Some(id)
+                    && below(x)
+            })
+            .filter_map(|x| Some((copies(x)?, x)))
+            .collect();
+        let fewest = found.iter().map(|&(n, _)| n).min()?;
+        let mut nearest = found.iter().filter(|&&(n, _)| n == fewest);
+        nearest
+            .next()
+            .filter(|_| nearest.next().is_none())
+            .map(|&(_, x)| x)
     }
 
     /// Whether reference `m`, read from `start`, in or on element `at`,
@@ -1317,6 +1384,25 @@ impl<'a> SourceReader<'a> {
         let id = self.names().id_of(self.dast, name)?;
         match self.names().at_id(t, e, id) {
             NameHit::One(x) if !self.outlined(t).elems[x.index()].cloned => Some(x),
+            // A copy may hold a clone of the name too, which its attributes
+            // don't see (NAMES-1.5).
+            NameHit::Ambiguous if self.outlined(t).elems[e.index()].extend.is_some() => {
+                let elems = &self.outlined(t).elems;
+                let mut written = (0..elems.len()).map(ElemId::from_index).filter(|&x| {
+                    let el = &elems[x.index()];
+                    let mut at = el.name_scope;
+                    !el.cloned
+                        && el.name != StrId::NONE
+                        && self.names().id_of(self.dast, el.name) == Some(id)
+                        && {
+                            while at != ROOT_SCOPE && at != e {
+                                at = elems[at.index()].name_scope;
+                            }
+                            at == e
+                        }
+                });
+                written.next().filter(|_| written.next().is_none())
+            }
             _ => None,
         }
     }
@@ -6000,7 +6086,7 @@ impl<'a> SourceReader<'a> {
         };
         let own_child = match from {
             Some((x, _)) => Some(x),
-            None => self.owners_child(t, scope, m, names[0]),
+            None => self.owners_child(ar, t, scope, m, names[0]),
         };
         let mut through = None;
         let (hops, e0) = match own_child {
