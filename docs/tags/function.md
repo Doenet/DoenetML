@@ -678,13 +678,6 @@ expectedFailures:
         reason: "no info: a reader could leave the variables unusable, and nothing says so at load"
         fails:
             - 'no info at "variables=\"$v\""'
-    cells:
-        ref: "#5835"
-        reason: "numInputs is 1"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ### function.outputs: a formula that is a tuple or a vector gives the function several outputs

@@ -133,3 +133,23 @@ fn a_match_that_is_no_one_symbol_is_an_error() {
     assert_eq!(shows(&doc, "p"), "y + x");
     assert_eq!(errors(&doc), ["match", "match"]);
 }
+
+/// Variables a list a reader enters gives are as many inputs as it holds
+/// (function.several-inputs, #5835), a count written staying itself.
+#[test]
+fn the_inputs_follow_a_list_of_variables_entered() {
+    let mut doc = load(
+        r#"<mathInput list name="v" prefill="x,y"/><mathInput name="e" prefill="(x+y, x-y)"/><setup><function name="f" variables="$v">$e</function>
+        <function name="g" variables="$v">x+y</function><function name="k" variables="$v" numInputs="2">x+y</function></setup><p name="p">$f.numInputs|$g.numInputs|$k.numInputs</p><p name="q">$$f(1,2)|$$g(1,2)</p>"#,
+    )
+    .unwrap();
+    assert_eq!(shows(&doc, "p"), "2|2|2");
+    assert_eq!(shows(&doc, "q"), "(3, -1)|3");
+    for (typed, then) in [("x,y,z", "3|3|2"), ("z", "1|1|2")] {
+        let i = doc.resolve_path("v").unwrap();
+        let value = doc.parse_math_for(i, typed).unwrap();
+        let cell = doc.cell("v", "expr").unwrap();
+        doc.request(&[Request { cell, value }]);
+        assert_eq!(shows(&doc, "p"), then);
+    }
+}

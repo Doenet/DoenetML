@@ -283,6 +283,13 @@ fn live_inputs(
     )
 }
 
+/// How many variables the math `list` holds: a list's or a tuple's entries,
+/// one for any other (#5835).
+fn variables_held(wiring: &mut ElemWiring, list: Wire) -> Wire {
+    let list = wiring.hidden_wire(list);
+    Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![list])
+}
+
 /// The domains of a function of `n` variables planned at load whose count
 /// a value gives (#5383), its `domain` written as intervals: those while
 /// the count `k` is how many there are, else the whole space (it is
@@ -1670,6 +1677,19 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         }
         None => num_inputs(ctx, &attrs, written.len())?,
     };
+    // Its one `variables` a list a reference names, where no count is
+    // written: as many inputs as that holds, which may change (#5835).
+    let listed = match (&written[..], &live) {
+        (
+            [
+                Some(Variable {
+                    name: None, wire, ..
+                }),
+            ],
+            None,
+        ) if is_function && attrs.numInputs.clone().is_ok_and(f64::is_nan) => Some(wire.clone()),
+        _ => None,
+    };
     let outputs = if is_function {
         let toks = ctx.math_tokens(&nodes)?.0;
         num_outputs(ctx, &attrs, &toks)?
@@ -1826,6 +1846,9 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         if let (Some(count), Some(written)) = (live_port, live_written.clone()) {
             let (num, vars) = live_inputs(ctx, &mut wiring, count, written);
             (ev.num_inputs, variables) = (num, vars);
+        }
+        if let Some(list) = listed.clone() {
+            ev.num_inputs = variables_held(&mut wiring, list);
         }
         wiring.set_sequence("variables", vars.iter().map(|v| v.wire.clone()).collect());
         wiring.set_planned(Planned {
@@ -2061,6 +2084,9 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         let count = wiring.hidden(count);
         let (num, vars) = live_inputs(ctx, &mut wiring, count, written);
         (ev.num_inputs, single_variables) = (num, vars);
+    }
+    if let Some(list) = listed {
+        ev.num_inputs = variables_held(&mut wiring, list);
     }
     wiring.set_planned(Planned {
         expr,
