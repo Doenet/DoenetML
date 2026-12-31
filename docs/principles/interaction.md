@@ -9605,15 +9605,6 @@ expect: { references: [{ ref: $M.x, value: 5 }] }
 steps:
     - { do: drag, name: s, to: [[7, 5], [7, 1]], expect: { references: [{ ref: $M.x, value: 7 }], renders: { s: { endpoints: [[7, 5], [7, 1]] } } } }
     - { do: drag, name: s, to: [[12, 5], [12, 1]], expect: { references: [{ ref: $M.x, value: 8 }], renders: { s: { endpoints: [[8, 5], [8, 1]] } } } }
-expectedFailures:
-    cells:
-        ref: "#4886"
-        reason: "an object with a coordinate held by a fixed number isn't moved"
-        fails:
-            - "after step 1 (drag): renders s: endpoints"
-            - "after step 1 (drag): $M.x is"
-            - "after step 2 (drag): renders s: endpoints"
-            - "after step 2 (drag): $M.x is"
 ```
 
 ```yaml case

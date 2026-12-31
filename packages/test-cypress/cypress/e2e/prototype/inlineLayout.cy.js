@@ -27,6 +27,21 @@ const FIELDS = [
     ["#a3", "#mi3 .mq-editable-field"],
 ];
 
+/**
+ * Wait for the fonts of what is drawn. The browser fetches Open Sans, the
+ * text's web font, only when it lays out text. Until it arrives, a line is
+ * laid out in a fallback font, and a math field sits higher in it, by 2.3px
+ * at 26px, while the check-work button beside it stays where it is.
+ */
+function waitForFonts() {
+    cy.document().should((doc) => {
+        // Reading a size lays out the page, which starts the fetch of any
+        // font it now needs, so the status then counts it.
+        doc.body.getBoundingClientRect();
+        expect(doc.fonts.status, "the page's fonts").to.equal("loaded");
+    });
+}
+
 /** Load `SOURCE` in a viewer, at `fontSize` if given, and yield how far
  * each answer's check-work button's vertical center is from its field's. */
 function offsets(usePrototype, fontSize) {
@@ -43,6 +58,7 @@ function offsets(usePrototype, fontSize) {
             fontSize,
         );
     }
+    waitForFonts();
     return settledOffsets(fontSize);
 }
 
