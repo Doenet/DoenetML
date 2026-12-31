@@ -229,8 +229,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// (binCounts.not-a-number, DIAGNOSTICS-2.1, #5704). A reference says
 /// nothing here.
 fn warn_not_numbers(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
-    const MESSAGE: &str =
-        "`binCounts` counts numbers into bins, so a value that is not a number is in no bin.";
+    const MESSAGE: &str = "`binCounts` can only count numeric values into bins, so a value that is not a number is in no bin.";
     let mut engine = crate::sym::Engine::new();
     let mut number = |t: &str| {
         let t = t.trim();
