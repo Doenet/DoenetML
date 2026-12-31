@@ -3,11 +3,15 @@
 //! conditionalContent.in-math). The case shown is math text, read where the
 //! conditional is written, so the math's whole text is parsed once per
 //! case: the math is written again as one conditional, each case the whole
-//! text with that case in its place (#3707, #4504).
+//! text with that case in its place (#3707, #4504). What a case holds may be
+//! math itself (`<case condition="…"><number>1</number></case>`), and a
+//! conditional of its own (#5626). In a `<text>`, whose pieces are joined as
+//! they stand, a case that holds a value (`<number>1</number>`) is a
+//! `<text>` of its own.
 
 use super::choice_repeats::{Copier, Iteration};
 use super::{Dast, NodeId, NodeKind};
-use crate::components::{ComponentType, PropType, Settle};
+use crate::components::{ComponentType, PropType, Settle, TextKind};
 
 /// The most cases a math is written as: past it, it stays as it is.
 const MAX_WRITTEN: usize = 32;
@@ -21,16 +25,36 @@ pub(super) struct MathCase {
     content: Vec<NodeId>,
 }
 
+/// How a math with conditionals in it is written again.
+pub(super) enum MathCases {
+    /// As one conditional of these cases.
+    Written(Vec<MathCase>),
+    /// Its one conditional stays, and what each of these holds, a case or
+    /// the group in it, is a `<math>` of its own.
+    Wrapped(Vec<NodeId>),
+    /// A `<text>`: what each of these holds is a `<text>` of its own.
+    Texts(Vec<NodeId>),
+}
+
+/// The attributes that say how a math's text is read.
+const READS: [&str; 5] = [
+    "format",
+    "splitSymbols",
+    "functionSymbols",
+    "referencesAreFunctionSymbols",
+    "parseScientificNotation",
+];
+
 impl Dast {
     /// Whether [`Dast::write_choice_repeats`] writes a math with cases again.
     pub(crate) fn has_math_cases(&self) -> bool {
         !self.math_cases().is_empty()
     }
 
-    /// The maths of text and references with conditionals among them, each
-    /// with the cases it is written as; not one that is a conditional
-    /// alone, whose cases are maths as they are.
-    pub(super) fn math_cases(&self) -> Vec<(NodeId, Vec<MathCase>)> {
+    /// The maths with conditionals among what they hold, each with how it
+    /// is written; not one that is a conditional alone whose cases are each
+    /// one math as they are.
+    pub(super) fn math_cases(&self) -> Vec<(NodeId, MathCases)> {
         NodeId::below(self.len())
             .filter(|&n| {
                 self.kind(n) == NodeKind::Element
@@ -41,7 +65,55 @@ impl Dast {
                     })
             })
             .filter_map(|n| Some((n, self.cases_of_math(n)?)))
+            .chain(self.text_cases())
             .collect()
+    }
+
+    /// The texts holding a conditional with a value in a case, each with
+    /// its conditionals' cases.
+    fn text_cases(&self) -> impl Iterator<Item = (NodeId, MathCases)> {
+        NodeId::below(self.len())
+            .filter(|&n| self.kind(n) == NodeKind::Element && self.str(n) == "text")
+            .filter_map(|n| {
+                let bodies: Vec<NodeId> = (self.children(n).iter())
+                    .filter(|&&k| self.is_conditional(k))
+                    .map(|&k| self.case_bodies(k))
+                    .filter(|bodies| self.are_texts_of_values(bodies))
+                    .flatten()
+                    .collect();
+                (!bodies.is_empty()).then_some((n, MathCases::Texts(bodies)))
+            })
+    }
+
+    /// Whether a case of `bodies` holds a value, and all of them hold but
+    /// values, text and references. One that holds a `<text>` alone is a
+    /// text as it is.
+    fn are_texts_of_values(&self, bodies: &[NodeId]) -> bool {
+        let words = |k: NodeId| {
+            self.str(k) == "text"
+                && self.attrs(k).next().is_none()
+                && (self.children(k).iter()).all(|&c| self.kind(c) == NodeKind::Text)
+        };
+        let value = |k: NodeId| {
+            ComponentType::from_tag(self.str(k)).is_some_and(|ty| {
+                !ty.is_input()
+                    && matches!(
+                        ty.text_kind(),
+                        Some(TextKind::Math(..) | TextKind::Number(_) | TextKind::Text(_))
+                    )
+            })
+        };
+        let elements = |b: NodeId| {
+            (self.children(b).iter().copied()).filter(|&k| self.kind(k) == NodeKind::Element)
+        };
+        let one_text = |b: NodeId| {
+            let mut kids = (self.children(b).iter()).filter(|&&k| !self.shows_nothing(k));
+            matches!((kids.next(), kids.next()), (Some(&k), None)
+                if self.kind(k) == NodeKind::Element && self.str(k) == "text")
+        };
+        bodies.iter().any(|&b| elements(b).any(|k| !words(k)))
+            && !bodies.iter().all(|&b| one_text(b))
+            && bodies.iter().all(|&b| elements(b).all(value))
     }
 
     fn is_conditional(&self, n: NodeId) -> bool {
@@ -52,13 +124,95 @@ impl Dast {
         self.kind(n) == NodeKind::Text && self.str(n).trim().is_empty()
     }
 
-    /// The cases math `n` is written as; None where one of its conditionals
-    /// can't be read here, or there is but one and nothing else.
-    fn cases_of_math(&self, n: NodeId) -> Option<Vec<MathCase>> {
+    /// How math `n` is written; None where one of its conditionals can't be
+    /// read here, or there is but one, nothing else, and each of its cases
+    /// is one math.
+    fn cases_of_math(&self, n: NodeId) -> Option<MathCases> {
         let kids = self.children(n);
-        if kids.iter().filter(|&&k| !self.shows_nothing(k)).count() < 2 {
-            return None;
+        let mut shown = kids.iter().filter(|&&k| !self.shows_nothing(k));
+        if let (Some(&only), None) = (shown.next(), shown.next()) {
+            let bodies = self.case_bodies(only);
+            if !bodies.iter().any(|&b| self.holds_conditional(b)) {
+                let several: Vec<NodeId> = (bodies.into_iter())
+                    .filter(|&b| self.several_with_an_element(self.children(b)))
+                    .collect();
+                return (!several.is_empty()).then_some(MathCases::Wrapped(several));
+            }
         }
+        self.cases_among(kids).map(MathCases::Written)
+    }
+
+    /// What holds the content of each case of conditional `n`: the case, or
+    /// the group the parser makes of its content.
+    fn case_bodies(&self, n: NodeId) -> Vec<NodeId> {
+        let is_case = |&k: &NodeId| {
+            self.kind(k) == NodeKind::Element && matches!(self.str(k), "case" | "else")
+        };
+        let kids = self.children(n);
+        match kids.iter().any(is_case) {
+            true => (kids.iter().copied().filter(|k| is_case(k)))
+                .map(|k| self.case_body(k))
+                .collect(),
+            false => vec![self.case_body(n)],
+        }
+    }
+
+    fn case_body(&self, n: NodeId) -> NodeId {
+        match self.children(n) {
+            &[group]
+                if self.kind(group) == NodeKind::Element
+                    && self.str(group) == "group"
+                    && self
+                        .attrs(group)
+                        .all(|a| self.attr_name(a) == "_madeBySugar") =>
+            {
+                self.case_body(group)
+            }
+            _ => n,
+        }
+    }
+
+    fn holds_conditional(&self, n: NodeId) -> bool {
+        self.children(n).iter().any(|&k| self.is_conditional(k))
+    }
+
+    /// Whether `nodes` are math of more than one piece, an element of math
+    /// among them.
+    fn several_with_an_element(&self, nodes: &[NodeId]) -> bool {
+        nodes.iter().filter(|&&k| !self.shows_nothing(k)).count() > 1
+            && nodes.iter().any(|&k| self.kind(k) == NodeKind::Element)
+            && nodes.iter().all(|&k| match self.kind(k) {
+                NodeKind::Text | NodeKind::Macro => true,
+                NodeKind::Element => self.is_math_element(k),
+                NodeKind::Other => false,
+            })
+    }
+
+    /// Whether element `n` is a value a math reads where it is written, no
+    /// input.
+    fn is_math_element(&self, n: NodeId) -> bool {
+        self.str(n) == "evaluate"
+            || ComponentType::from_tag(self.str(n)).is_some_and(|ty| {
+                !ty.is_input()
+                    && matches!(
+                        ty.text_kind(),
+                        Some(TextKind::Math(..) | TextKind::Number(_))
+                    )
+            })
+    }
+
+    /// Whether element `n` can be written in several cases, each the same:
+    /// a value with no name in it, and no choice, whose draws would differ.
+    fn can_be_copied(&self, n: NodeId) -> bool {
+        self.attr_peek(n, "name").is_none()
+            && self.is_math_element(n)
+            && !(self.str(n).starts_with("select") || self.str(n).starts_with("sample"))
+            && (self.children(n).iter())
+                .all(|&k| self.kind(k) != NodeKind::Element || self.can_be_copied(k))
+    }
+
+    /// The cases `kids`, a math's content, are written as.
+    fn cases_among(&self, kids: &[NodeId]) -> Option<Vec<MathCase>> {
         let mut cases = vec![MathCase::default()];
         for &k in kids {
             match self.kind(k) {
@@ -66,7 +220,7 @@ impl Dast {
                     cases.iter_mut().for_each(|c| c.content.push(k));
                 }
                 NodeKind::Element if self.is_conditional(k) => {
-                    let shown = self.text_cases(k)?;
+                    let shown = self.shown_cases(k)?;
                     if cases.len() * shown.len() > MAX_WRITTEN {
                         return None;
                     }
@@ -83,6 +237,9 @@ impl Dast {
                         })
                         .collect();
                 }
+                NodeKind::Element if self.can_be_copied(k) => {
+                    cases.iter_mut().for_each(|c| c.content.push(k));
+                }
                 _ => return None,
             }
         }
@@ -90,16 +247,13 @@ impl Dast {
     }
 
     /// What conditional `n` shows, case by case and the last with no
-    /// condition, when each case is text and references and it has no name
-    /// or other attribute; None for any other.
-    fn text_cases(&self, n: NodeId) -> Option<Vec<MathCase>> {
+    /// condition, when each case is math that can be copied and it has no
+    /// name or other attribute; None for any other.
+    fn shown_cases(&self, n: NodeId) -> Option<Vec<MathCase>> {
         let mut cases = Vec::new();
         if let Some(condition) = self.sole_condition(n)? {
             // `<conditionalContent condition="…">…</conditionalContent>`.
-            cases.push(MathCase {
-                conditions: vec![condition],
-                content: self.text_content(n)?,
-            });
+            cases.extend(self.cases_under(Some(condition), n)?);
         } else {
             for &k in self.children(n) {
                 if self.shows_nothing(k) {
@@ -114,10 +268,7 @@ impl Dast {
                 if !matches!((self.str(k), &condition), ("case", _) | ("else", None)) {
                     return None;
                 }
-                cases.push(MathCase {
-                    conditions: condition.into_iter().collect(),
-                    content: self.text_content(k)?,
-                });
+                cases.extend(self.cases_under(condition, k)?);
             }
         }
         if !cases.last()?.conditions.is_empty() {
@@ -147,28 +298,63 @@ impl Dast {
         Some(condition)
     }
 
-    /// The text and references element `n` holds, in a `<group>` the parser
-    /// makes of a case's content or not; None where it holds more.
-    fn text_content(&self, n: NodeId) -> Option<Vec<NodeId>> {
-        let kids = self.children(n);
-        if let &[group] = kids
-            && self.kind(group) == NodeKind::Element
-            && self.str(group) == "group"
-            && self
-                .attrs(group)
-                .all(|a| self.attr_name(a) == "_madeBySugar")
-        {
-            return self.text_content(group);
+    /// The cases what element `n` holds is written as, each under
+    /// `condition` too.
+    fn cases_under(&self, condition: Option<Vec<NodeId>>, n: NodeId) -> Option<Vec<MathCase>> {
+        let mut cases = self.cases_among(self.children(self.case_body(n)))?;
+        if let Some(condition) = condition {
+            for c in &mut cases {
+                c.conditions.insert(0, condition.clone());
+            }
         }
-        kids.iter()
-            .all(|&k| matches!(self.kind(k), NodeKind::Text | NodeKind::Macro))
-            .then(|| kids.to_vec())
+        Some(cases)
     }
 }
 
 impl Copier<'_> {
+    /// Writes math `n` as `cases` say.
+    pub(super) fn math_with_cases(&mut self, n: NodeId, cases: &MathCases) {
+        match cases {
+            MathCases::Written(cases) => self.math_of_cases(n, cases),
+            MathCases::Wrapped(bodies) => {
+                for &body in bodies {
+                    let kids = self.d.children(body).to_vec();
+                    let math = self.math_reading_as(n, &kids, body);
+                    self.b.set_children(body, &[math]);
+                }
+            }
+            MathCases::Texts(bodies) => {
+                let tag = self.b.intern("text");
+                for &body in bodies {
+                    let kids = self.d.children(body).to_vec();
+                    let text = self.b.element(tag, Vec::new(), &kids);
+                    let text = self.wrote(text, body);
+                    self.b.set_children(body, &[text]);
+                }
+            }
+        }
+    }
+
+    /// A `<math>` of `kids`, read as math `n` reads its text, written for
+    /// `of`.
+    fn math_reading_as(&mut self, n: NodeId, kids: &[NodeId], of: NodeId) -> NodeId {
+        let d = self.d;
+        let attrs = (d.attrs(n))
+            .filter(|&a| (READS.iter()).any(|name| d.attr_name(a).eq_ignore_ascii_case(name)))
+            .map(|a| {
+                let written = (d.attr_children(a).iter())
+                    .map(|&k| self.node(k, &Iteration::NONE, true))
+                    .collect();
+                (d.attr_name_id(a), written)
+            })
+            .collect();
+        let tag = self.b.intern("math");
+        let math = self.b.element(tag, attrs, kids);
+        self.wrote(math, of)
+    }
+
     /// Writes math `n` as one conditional of `cases`.
-    pub(super) fn math_of_cases(&mut self, n: NodeId, cases: &[MathCase]) {
+    fn math_of_cases(&mut self, n: NodeId, cases: &[MathCase]) {
         let again = Iteration::NONE;
         let of = (self.d.children(n).iter().copied())
             .find(|&k| self.d.is_conditional(k))
@@ -187,9 +373,13 @@ impl Copier<'_> {
                 if several {
                     held.push(self.text(")", of));
                 }
-                let content: Vec<NodeId> = (c.content.iter())
+                let several = self.d.several_with_an_element(&c.content);
+                let mut content: Vec<NodeId> = (c.content.iter())
                     .map(|&k| self.node(k, &again, false))
                     .collect();
+                if several {
+                    content = vec![self.math_reading_as(n, &content, of)];
+                }
                 let attrs = match held.is_empty() {
                     true => Vec::new(),
                     false => vec![(condition, held)],

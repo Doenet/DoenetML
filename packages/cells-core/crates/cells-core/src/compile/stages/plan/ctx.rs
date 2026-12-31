@@ -1519,6 +1519,9 @@ impl<'a> PlanCtx<'_, 'a> {
         if self.p.showing.contains(&cid) {
             return Ok(None);
         }
+        if !drawn && let Some(source) = self.text_each_case(whole, (at, k), cid, wiring, show) {
+            return Ok(Some(source));
+        }
         self.p.showing.push(cid);
         let shown = self.cases_shown(whole, (at, k), cid, wiring, show, drawn);
         self.p.showing.pop();
@@ -1533,6 +1536,63 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         shown
+    }
+
+    /// [`Self::choice_shown`]'s text of choice `cid`, component `k` of
+    /// template `at`, each of whose cases holds one text, not all of words
+    /// alone: that text's value, the empty text while no case is shown.
+    fn text_each_case(
+        &mut self,
+        whole: &RefPlan,
+        (at, k): (TemplateId, ElemId),
+        cid: ChoiceId,
+        wiring: &mut ElemWiring,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+    ) -> Option<Source> {
+        use crate::components::TextKind;
+        let (rd, d) = (&self.p.rd, self.p.rd.dast);
+        if !rd.one_component_each_case(cid) {
+            return None;
+        }
+        let def = rd.choice(cid);
+        let mut words_alone = true;
+        for &b in &def.branches {
+            let el = rd.own_row(b, rd.one_elem(b)?);
+            if !matches!(el.component_type.text_kind(), Some(TextKind::Text(_)))
+                || el.node == NodeId::NONE
+            {
+                return None;
+            }
+            words_alone &= (d.children(el.node).iter()).all(|&n| d.kind(n) == NodeKind::Text);
+        }
+        if words_alone {
+            return None;
+        }
+        let always_one = def.conditions.last().is_some_and(Option::is_none);
+        let p = self.p.ar.push_ref(whole.clone());
+        let q = self
+            .p
+            .rd
+            .stand_in_plan_each_case(&mut self.p.ar, self.t, p)?;
+        let shown = show(self, wiring, q);
+        if always_one {
+            return Some(shown);
+        }
+        let empty = self.p.ar.intern_literal(d, "");
+        let empty = wiring.hidden(Source::constant(empty.to_value()));
+        let shown = wiring.hidden(shown);
+        let ty = self.p.rd.own_row(at, k).component_type;
+        let mut choice = whole.clone();
+        choice.prop = RefProp::named(ty, "choice");
+        let choice = self.p.ar.push_ref(choice);
+        let pick = wiring.hidden(Source::op(
+            OpSpec::Add,
+            vec![Arg::Ref(choice, Sel::Whole), Arg::Const(1.0)],
+        ));
+        let mut args = vec![pick, empty];
+        args.extend(self.p.rd.choice(cid).branches.iter().map(|_| shown));
+        let n = crate::limits::byte(args.len() - 1);
+        Some(Source::vector(crate::program::VecOp::Choose { n }, args))
     }
 
     /// [`Self::choice_shown`]'s text of choice `cid`, component `k` of

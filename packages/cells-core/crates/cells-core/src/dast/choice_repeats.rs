@@ -573,7 +573,7 @@ impl Dast {
                 w.b.set_children(*n, &written);
             }
             for (n, cases) in &maths {
-                w.math_of_cases(*n, cases);
+                w.math_with_cases(*n, cases);
             }
             for runs in &runs {
                 w.answer_of_runs(runs);
