@@ -530,7 +530,9 @@ only the core that made it reads. Resume from it with
 `load({ ..., snapshot })` or `restore(snapshot)`. A snapshot restores
 under any patch of the minor release that made it: a patch keeps every
 key a snapshot can hold, and restores every value into a usable
-document, though what a student sees may differ slightly (ADR 0148). A
+document, though what a student sees may differ slightly (ADR 0148). The
+release is DoenetML's own: one version says what is backwards
+incompatible, for documents and for snapshots alike. A
 document refuses a snapshot made by another core or another minor
 release, and says why (`snapshotMismatch`).
 
