@@ -302,28 +302,30 @@ pub(crate) mod control_vectors_tag {
                 Wire::computed(OpSpec::Sym(SymKind::DirectionWord), vec![code])
             }
             given => {
-                // Its curve's at the point it names, which a change to it
+                // Its curve's at the point it is for, which a change to it
                 // writes and a reload keeps (#5266).
-                let point =
-                    (a.pointNumber.as_ref().ok().copied()).filter(|k| k.is_finite() && *k >= 1.0);
+                let point = (a.pointNumber.as_ref().ok().copied())
+                    .filter(|k| k.is_finite() && *k >= 1.0)
+                    .or_else(|| point_it_is_for(ctx));
                 let curve = |ty: ComponentType| {
                     matches!(ty, ComponentType::Curve | ComponentType::EquilibriumCurve)
+                };
+                let word = match given {
+                    Some(OrRef::Literal(word)) => word,
+                    _ => "symmetric",
                 };
                 match point
                     .and_then(|k| ctx.ancestor_entry(curve, "vectorControlDirections", k as i64))
                 {
-                    // Its code, read as its word.
+                    // Its code, read as its word; its own for a point the
+                    // curve doesn't have.
                     Some(code) => {
                         let code = wiring.hidden(code);
+                        let own = bezier_controls::code(word).unwrap_or(bezier_controls::SYMMETRIC);
+                        let code = wiring.hidden(Source::computed_k(OpSpec::BlankTo, code, own));
                         Wire::computed(OpSpec::Sym(SymKind::DirectionWord), vec![code])
                     }
-                    None => {
-                        let word = match given {
-                            Some(OrRef::Literal(word)) => word,
-                            _ => "symmetric",
-                        };
-                        Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))))
-                    }
+                    None => Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word))))),
                 }
             }
         };
@@ -338,6 +340,20 @@ pub(crate) mod control_vectors_tag {
         });
         Ok(wiring)
     }
+}
+
+/// The point, from 1, that the `<controlVectors>` planned is for, by the
+/// ones before it, as [`given_controls`] places them: what `pointNumber`
+/// names, else the next after the last. None beside vectors written
+/// alone.
+fn point_it_is_for(ctx: &PlanCtx<'_, '_>) -> Option<f64> {
+    let named = |n: NodeId| {
+        let (text, _) = ctx.attr_fixed_text_of(n, "pointNumber")?;
+        crate::compile::constant_math(text.trim())
+            .filter(|k| k.is_finite() && *k >= 1.0 && k.fract() == 0.0)
+    };
+    (ctx.written_up_to_it()?.into_iter())
+        .try_fold(0.0, |last, n| Some(named(n).unwrap_or(last + 1.0)))
 }
 
 /// The point a `<controlVectors>` at `node` names with `pointNumber`,

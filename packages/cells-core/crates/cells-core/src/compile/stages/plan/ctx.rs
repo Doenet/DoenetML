@@ -10648,6 +10648,44 @@ impl PlanCtx<'_, '_> {
         self.p.rd.dast.mentions_part("maxNumAttempts")
     }
 
+    /// The element and those written before it in its parent, in order, as
+    /// written, where all are of its type (a curve's `<controlVectors>`,
+    /// each for the point after the one before it, #5266); None beside
+    /// anything else, or where its parent is not in its template. A
+    /// dependency in the tree (ADR 0050).
+    pub(crate) fn written_up_to_it(&self) -> Option<Vec<NodeId>> {
+        let d = self.p.rd.dast;
+        let (at, _, parent) = self.p.rd.enclosing_row(self.t, self.e)?;
+        let written = |row: &Elem| match row.node {
+            NodeId::NONE => row.source(),
+            node => node,
+        };
+        let (holder, own) = (written(parent), written(self.elem()));
+        if at != self.t || holder == NodeId::NONE {
+            return None;
+        }
+        // Beside it in its parent, or in an element that is none of its
+        // template (`<bezierControls>`).
+        let beside = std::iter::once(holder)
+            .chain(d.children(holder).iter().copied())
+            .map(|n| d.children(n))
+            .find(|kids| kids.contains(&own))?;
+        let mut out = Vec::new();
+        for &n in beside {
+            match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => continue,
+                NodeKind::Element
+                    if ComponentType::from_tag(d.str(n)) == Some(self.component_type()) => {}
+                _ => return None,
+            }
+            out.push(n);
+            if n == own {
+                return Some(out);
+            }
+        }
+        None
+    }
+
     /// The element's place, from 1, among its parent's children whose
     /// type plays `role` (a `<choice>` among its input's, ADR 0077); None
     /// when its parent is not in its template. A dependency in the tree
