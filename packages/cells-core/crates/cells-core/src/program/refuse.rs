@@ -285,6 +285,7 @@ impl Graph for ProgramGraph<'_> {
                         | super::SymKind::ListOf { .. }
                         | super::SymKind::LiveList { .. }
                         | super::SymKind::Bracketed { .. }
+                        | super::SymKind::Join { writes: true, .. }
                 )
             )
     }

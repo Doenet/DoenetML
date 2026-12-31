@@ -2412,7 +2412,9 @@ fn run_text(
     match kind {
         SymKind::Join { .. } | SymKind::JoinWith { .. } => {
             let (n, kinds, booleans, sep) = match kind {
-                SymKind::Join { n, kinds, booleans } => (n, kinds, booleans, ", "),
+                SymKind::Join {
+                    n, kinds, booleans, ..
+                } => (n, kinds, booleans, ", "),
                 SymKind::JoinWith { n, kinds, sep } => {
                     let booleans = matches!(sep, texts::Sep::Live { booleans: true });
                     (n, kinds, booleans, sep.as_str())

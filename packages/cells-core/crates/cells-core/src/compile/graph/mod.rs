@@ -2497,6 +2497,7 @@ impl<'c> Stamp<'c> {
                         n: crate::limits::byte(nodes.len()),
                         kinds: 0,
                         booleans: false,
+                        writes: false,
                     });
                     (Some(self.op(t, join, nodes)), label)
                 }

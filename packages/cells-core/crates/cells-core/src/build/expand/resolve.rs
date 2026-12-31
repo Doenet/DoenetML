@@ -108,6 +108,7 @@ impl<'c> Builder<'c> {
                     n: crate::limits::byte(targets.len()),
                     kinds: 0,
                     booleans: false,
+                    writes: false,
                 });
                 self.op_slot(join, &targets, scope)
             }
@@ -1089,6 +1090,7 @@ impl<'c> Builder<'c> {
                 n: 1,
                 kinds: 0,
                 booleans: true,
+                writes: false,
             });
             let s = self.op_slot(spec, &[one], scope);
             self.derived.insert(s, crate::program::ValueType::Text);

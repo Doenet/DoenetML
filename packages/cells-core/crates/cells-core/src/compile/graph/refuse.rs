@@ -223,6 +223,7 @@ impl Graph for Cells<'_> {
                             | crate::program::SymKind::ListOf { .. }
                             | crate::program::SymKind::LiveList { .. }
                             | crate::program::SymKind::Bracketed { .. }
+                            | crate::program::SymKind::Join { writes: true, .. }
                     ))
                 )
             )
@@ -1124,6 +1125,32 @@ fn unfilled(g: &TemplateGraph, cells: &Cells<'_>, n: GraphNode, depth: u32) -> b
         })
 }
 
+/// Whether `node`, through each operator that writes one input (a number's
+/// text to its number), is a constant or what has no way back.
+fn no_way_back(cells: &Cells<'_>, node: GraphNode) -> bool {
+    let mut at = cells.d.cell_of(node);
+    for _ in 0..64 {
+        if cells.constant(at).is_some() {
+            return true;
+        }
+        let Some(p) = cells.producer(at) else {
+            return false;
+        };
+        let writes = cells.writes(p);
+        if writes == 0 {
+            return true;
+        }
+        if writes.count_ones() != 1 {
+            return false;
+        }
+        match cells.inputs(p).nth(writes.trailing_zeros() as usize) {
+            Some(input) => at = input,
+            None => return false,
+        }
+    }
+    false
+}
+
 /// Whether `def` computes one value from several with no way back to any:
 /// the max or min of several values, a text joined from several pieces, or
 /// the value a repeat's iteration takes from a generated sequence, whose
@@ -1156,6 +1183,11 @@ fn from_several(cells: &Cells<'_>, def: &Def) -> bool {
             .inputs()
             .iter()
             .all(|&s| matches!(*cells.def(cells.d.cell_of(s)), Def::Const(v) if v.get().is_some())),
+        // A text that is one list of what takes no change, a `<sequence>`
+        // (text.change).
+        GraphOp::Spec(OpSpec::Sym(SymKind::Join { writes: true, .. })) => {
+            op.inputs().iter().all(|&s| no_way_back(cells, s))
+        }
         // A list of the maths a `<collect>` gathers, which no write
         // reaches as a whole (#3178).
         GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)) => true,

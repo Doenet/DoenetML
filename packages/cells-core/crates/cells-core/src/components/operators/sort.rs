@@ -1925,6 +1925,7 @@ fn text_of(booleans: bool) -> OpSpec {
         n: 1,
         kinds: 0,
         booleans,
+        writes: false,
     })
 }
 

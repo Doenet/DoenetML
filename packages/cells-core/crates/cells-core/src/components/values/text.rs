@@ -365,7 +365,14 @@ fn of_reference(
         Some(entries) => {
             let kind = entries.first().and_then(|e| ctx.entry_kind(e));
             match &entries[..] {
-                [ListEntry::Ref(q)] if kind == Some(ValueKind::Text) => {
+                // One text, but for a list of one, which is set as a list is
+                // (text.change).
+                [ListEntry::Ref(q)]
+                    if kind == Some(ValueKind::Text)
+                        && !ctx
+                            .ref_elem_type(p)
+                            .is_some_and(super::list::is_settled_list) =>
+                {
                     Source::reference(*q).into()
                 }
                 _ => {
@@ -790,6 +797,7 @@ pub(crate) fn shown(
                 n: 1,
                 kinds: 0,
                 booleans: false,
+                writes: false,
             });
             Some(Source::computed(op, vec![rounded]))
         }

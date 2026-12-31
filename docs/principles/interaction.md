@@ -6712,16 +6712,6 @@ steps:
     - { do: typeText, name: ti, value: "d, e", expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }, { name: ti, shows: "[d, e]" }] } }
     - { do: typeText, name: ti, value: "g", expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }, { name: ti, shows: "[d, e]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }] } }
-expectedFailures:
-    cells:
-        ref: "#5598"
-        reason: "every entry snaps back"
-        fails:
-            - 'after step 1 (typeText): p shows'
-            - 'after step 1 (typeText): ti shows'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 2 (typeText): ti shows'
-            - 'after step 3 (reload): p shows'
 ```
 
 ```yaml case
@@ -6768,13 +6758,6 @@ expectedFailures:
     js:
         ref: "#5598"
         reason: "an entry for a list of maths or numbers snaps back"
-        fails:
-            - 'after step 2 (typeText): p shows'
-            - 'after step 3 (typeText): p shows'
-            - 'after step 4 (typeText): p shows'
-    cells:
-        ref: "#5598"
-        reason: "every entry for a list snaps back"
         fails:
             - 'after step 2 (typeText): p shows'
             - 'after step 3 (typeText): p shows'

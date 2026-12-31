@@ -139,6 +139,10 @@ pub enum SymKind {
         kinds: u128,
         /// Whether the numbers are booleans.
         booleans: bool,
+        /// Whether a text is written back, each input its item: a `<text>`
+        /// whose whole content is one list (text.change). All of the items
+        /// or none; a text of another count writes nothing.
+        writes: bool,
     },
     /// The text of each of `n` inputs, as `Join` writes each, joined with
     /// `sep` (ADR 0058): a section's full number ("2.1") and its automatic
@@ -2146,6 +2150,8 @@ impl SymKind {
             SymKind::PlaceText { .. } | SymKind::PlaceMath { .. } => 1,
             // The texts named, joined, to what it reads.
             SymKind::TextItemsNamed { .. } => 1,
+            // A text that is one list writes each item (text.change).
+            SymKind::Join { writes: true, .. } => u64::MAX,
             // A list of texts joined writes each it joins.
             SymKind::TextListJoin { .. } => u64::MAX,
             // A `<math>` of its entries writes each (ADR 0064 §1).
@@ -3011,6 +3017,7 @@ mod arity {
                 n: 3,
                 kinds: 0,
                 booleans: false,
+                writes: false,
             }),
             OpSpec::Sym(SymKind::Order { n: 3, kinds: 0 }),
             OpSpec::Sym(SymKind::Tally {

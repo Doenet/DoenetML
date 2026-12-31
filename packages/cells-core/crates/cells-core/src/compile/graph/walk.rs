@@ -958,6 +958,7 @@ impl<'c> Stamp<'c> {
                 n: 1,
                 kinds: 0,
                 booleans: true,
+                writes: false,
             });
             let s = self.op(t, spec, vec![one]);
             self.label(s, one, &label);
