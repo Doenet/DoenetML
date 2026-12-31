@@ -71,9 +71,16 @@ pub(crate) fn pluralized(text: &str, form: Option<&str>, given: Option<f64>) -> 
     let ranges = word_ranges(text);
     let word = |k: usize| &text[noun_in(text, &ranges[k])];
     let no_noun = |k: usize| among(NOT_NOUNS, word(k)) || among(ENDS, word(k));
-    // One word that is no noun is as it is (`only`).
+    // One word that is no noun is as it is (`only`), or the form written
+    // for it (`pluralize.plural-form`).
     if ranges.len() == 1 && no_noun(0) {
-        return Some(text.to_string());
+        return Some(match form.filter(|_| given != Some(1.0)) {
+            Some(form) => {
+                let at = noun_in(text, &ranges[0]);
+                format!("{}{form}{}", &text[..at.start], &text[at.end..])
+            }
+            None => text.to_string(),
+        });
     }
     // The noun of the phrase from word `from`, and where the phrase ends.
     let phrase = |from: usize| -> (Option<Option<usize>>, usize) {

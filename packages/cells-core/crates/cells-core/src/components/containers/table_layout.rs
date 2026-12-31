@@ -31,12 +31,17 @@ pub(crate) fn parse_size(text: &str) -> Option<Size> {
     })
 }
 
-/// The sizes a side by side's list attribute writes, separated by spaces or
-/// commas: none for a length, as its sizes are percentages
-/// (`sideBySide.widths`, #5284).
-pub(crate) fn size_list(text: &str) -> Vec<Option<Size>> {
+/// The entries a side by side's list attribute writes, which spaces or
+/// commas separate (LISTS-1.6).
+fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split(|c: char| c.is_whitespace() || c == ',')
         .filter(|word| !word.is_empty())
+}
+
+/// The sizes a side by side's list attribute writes, one per entry: none
+/// for a length, as its sizes are percentages (`sideBySide.widths`, #5284).
+pub(crate) fn size_list(text: &str) -> Vec<Option<Size>> {
+    words(text)
         .map(|size| parse_size(size).filter(|s| !s.is_absolute))
         .collect()
 }
@@ -136,8 +141,7 @@ pub(crate) fn margins_readable(text: &str) -> bool {
 
 /// Whether every alignment `text` writes is one.
 pub(crate) fn valigns_readable(text: &str) -> bool {
-    text.split_whitespace()
-        .all(|w| VALIGNS.contains(&w.to_lowercase().as_str()))
+    words(text).all(|w| VALIGNS.contains(&w.to_lowercase().as_str()))
 }
 
 /// The two margins `margins` writes: one for both sides, or the first
@@ -209,7 +213,7 @@ pub(crate) fn valigns_written(
         }
     };
     if let Some(valigns) = valigns.filter(|v| valigns_readable(v)) {
-        let words: Vec<&str> = valigns.split_whitespace().collect();
+        let words: Vec<&str> = words(valigns).collect();
         return (0..n).map(|i| words.get(i).map(|w| valid(w))).collect();
     }
     if let Some(valign) = valign.filter(|v| valigns_readable(v)) {

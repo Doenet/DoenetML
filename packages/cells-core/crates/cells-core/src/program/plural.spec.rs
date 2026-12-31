@@ -84,4 +84,7 @@ fn a_number_given_decides_and_a_form_written_is_the_plural() {
     assert_eq!(given("there is a dog", 3.0), None);
     let form = pluralized("2 mouse", Some("meece"), None);
     assert_eq!(form.as_deref(), Some("2 meece"));
+    let form = |given| pluralized("only", Some("ones"), given);
+    assert_eq!(form(None).as_deref(), Some("ones"));
+    assert_eq!(form(Some(1.0)).as_deref(), Some("only"));
 }
