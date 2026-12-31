@@ -151,6 +151,39 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// The string id of the one literal text the element holds inside a
+    /// chain of inline markup tags, each the only child of the one around
+    /// it (`<label><em>Hello</em></label>`), interned, and whether one is a
+    /// `<q>` (`Some(false)`) or an `<sq>` (`Some(true)`), which quotes it: a
+    /// value a change to the element writes, landing in the markup
+    /// (INHERITANCE-1.9, #5791). None without such a tag, or with another
+    /// that adds delimiters, or with two quotes.
+    pub(crate) fn sole_marked_text(&mut self) -> Option<(crate::dast::StrId, Option<bool>)> {
+        use crate::components::ComponentType as C;
+        let d = self.p.rd.dast;
+        let (mut at, mut through, mut quote) = (self.e, 0, None);
+        loop {
+            match self.p.rd.own_row(self.t, at).children[..] {
+                [Child::Text(s)] if through > 0 => {
+                    return Some((self.p.ar.intern_literal(d, d.strings.get(s)), quote));
+                }
+                [Child::Elem(x)] => {
+                    let ty = self.p.rd.own_row(self.t, x).component_type;
+                    if !ty.is_inline_markup() || through > 8 {
+                        return None;
+                    }
+                    match ty {
+                        C::Q | C::Sq if quote.is_none() => quote = Some(ty == C::Sq),
+                        _ if ty.text_kind().is_some() => return None,
+                        _ => {}
+                    }
+                    (at, through) = (x, through + 1);
+                }
+                _ => return None,
+            }
+        }
+    }
+
     pub(crate) fn sole_literal_text(&mut self) -> Option<crate::dast::StrId> {
         let d = self.p.rd.dast;
         match self.elem().children[..] {

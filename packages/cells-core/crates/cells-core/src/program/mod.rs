@@ -1948,6 +1948,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::LatexAsMath
         | SymKind::NotationText { .. }
         | SymKind::DelimitedLatex
+        | SymKind::QuotedText { .. }
         | SymKind::DelimitedText
         | SymKind::Letters
         | SymKind::LetterNumber
@@ -2998,6 +2999,21 @@ fn run_text(
             } else {
                 let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 let shown = text_ops::delimited_latex(latex);
+                match texts {
+                    Some(t) => t.intern(&shown),
+                    None => f64::NAN,
+                }
+            };
+        }
+        SymKind::QuotedText { single } => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let shown = match single {
+                    true => format!("\u{2018}{text}\u{2019}"),
+                    false => format!("\u{201c}{text}\u{201d}"),
+                };
                 match texts {
                     Some(t) => t.intern(&shown),
                     None => f64::NAN,

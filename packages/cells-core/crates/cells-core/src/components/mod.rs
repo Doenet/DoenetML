@@ -3877,7 +3877,9 @@ mod tests {
         // in it gathers (#5528).
         // `ref_mark`: a boolean as a selection's count is an error at the
         // reference (#5426).
-        const PLAN_CTX_METHODS: usize = 385;
+        // `sole_marked_text`: a label's one text in inline markup is written
+        // there (#5791).
+        const PLAN_CTX_METHODS: usize = 386;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

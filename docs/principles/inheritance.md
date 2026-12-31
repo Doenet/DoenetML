@@ -7685,17 +7685,6 @@ steps:
     - { do: typeText, name: tb, value: Yes, expect: { showsOf: [{ name: p, shows: "Yes|“Hi”" }] } }
     - { do: click, name: ub, expect: { showsOf: [{ name: p, shows: "Yes|“Ho”" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "Yes|“Ho”" }] } }
-expectedFailures:
-    cells:
-        ref: "#5791"
-        reason: "the change is refused"
-        fails:
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"ub\" target=\"$b.label\" newValue=''\"Ho\"'' type=\"text\"/>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 1 (click): renders a: label'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 3 (click): p shows'
-            - 'after step 4 (reload): p shows'
 ```
 
 ```yaml case
