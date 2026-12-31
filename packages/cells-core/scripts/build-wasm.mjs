@@ -99,25 +99,54 @@ function findWasmBindgen(version) {
  * why). wasm-pack runs wasm-opt on it as crates/cells-wasm/Cargo.toml says. */
 const WASM_PROFILE = "wasm-release";
 
+/** Cargo's own folder is left out of the crates' paths that the messages of
+ * panics hold: they say `<crate>-<version>/src/...`, whoever builds them.
+ * Cargo adds these flags to those of `.cargo/config.toml`. */
+function shortPaths() {
+    const cargo = process.env.CARGO_HOME ?? path.join(os.homedir(), ".cargo");
+    const roots = [];
+    for (const dir of ["registry/src", "git/checkouts"]) {
+        const at = path.join(cargo, dir);
+        roots.push(at);
+        // The index's folder; a checkout's holds one for each revision.
+        if (fs.existsSync(at)) {
+            for (const entry of fs.readdirSync(at)) {
+                roots.push(path.join(at, entry));
+            }
+        }
+    }
+    // Of several prefixes that match, rustc takes the last.
+    return roots.map((dir) => `--remap-path-prefix=${dir}/=`).join(" ");
+}
+
 /** Build the binding into `outDir` with `features`: wasm-pack, then its
  * glue again with the reset function. A `dev` build is unoptimized, with
  * no link-time optimization; otherwise it is built with `WASM_PROFILE`. */
 function build(outDir, features, { dev = false } = {}) {
-    run("npx", [
-        "wasm-pack",
-        "build",
-        "crates/cells-wasm",
-        "--target",
-        "web",
-        ...(dev ? ["--dev"] : ["--profile", WASM_PROFILE]),
-        "--out-dir",
-        path.join("../..", outDir),
-        "--out-name",
-        OUT_NAME,
-        ...(features.length > 0
-            ? ["--", "--features", features.join(",")]
-            : []),
-    ]);
+    run(
+        "npx",
+        [
+            "wasm-pack",
+            "build",
+            "crates/cells-wasm",
+            "--target",
+            "web",
+            ...(dev ? ["--dev"] : ["--profile", WASM_PROFILE]),
+            "--out-dir",
+            path.join("../..", outDir),
+            "--out-name",
+            OUT_NAME,
+            ...(features.length > 0
+                ? ["--", "--features", features.join(",")]
+                : []),
+        ],
+        {
+            env: {
+                ...process.env,
+                CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS: shortPaths(),
+            },
+        },
+    );
     // Looked for after wasm-pack has run: on a fresh machine it downloads
     // this wasm-bindgen into its cache the first time.
     const wasmBindgen = findWasmBindgen(lockedVersion());
