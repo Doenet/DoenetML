@@ -46,7 +46,7 @@ Spec cases and spec prose (`docs/principles/*.md` Status text included); math pa
 
 ## Checks
 
-- Before a push, run the checks your change can affect, not the whole suite. If you touch diagnostics, that includes the docs examples and the i18n tests (`cellsDiagnosticArgs`, `cellsDiagnosticCodes`). Always run `cargo fmt` and clippy on what you changed.
+- Before a push, run only the checks your change can affect: the cases of the pages and tags you touched, the native tests of the modules you changed, and the package tests that read them. Don't run the whole principles directory, the whole native suite or every package "to be safe". Stream T's passes and the checkpoint's CI cover the rest. If you touch diagnostics, that includes the docs examples and the i18n tests (`cellsDiagnosticArgs`, `cellsDiagnosticCodes`). Always run `cargo fmt` and clippy on what you changed.
 - Rebuild before trusting a failure: `@doenet/i18n` (a stale `dist` fails the i18n tests), the parser, and the wasm. See AGENTS.md on what is read from `dist/`.
 - Compare a failure with the tip without your change before calling it yours or someone else's. If it is new on the tip, find the commit if that is quick, and tell the orchestrator.
 - **Disk:** run cargo tests with `CARGO_PROFILE_DEV_DEBUG=0`. A full test build otherwise takes about 50 GB. A full disk silently voids test runs, so check `df` if results look odd. `cargo clean` is blocked by a hook; deleting files in your own checkout's `packages/cells-core/target/debug/deps` or `incremental` is fine.
