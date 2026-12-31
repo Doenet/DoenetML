@@ -643,7 +643,12 @@ impl View {
         if contract(doc.component_type(owner)).is_some_and(|c| c.graph) {
             return false;
         }
-        if let Some(as_list) = doc.attr_through(k, "asList") {
+        // A copy in an extend of what holds it reads its original's
+        // (REFERENCES-2.1, #4643).
+        let as_list = doc
+            .attr_through(k, "asList")
+            .or_else(|| doc.attr_through(doc.copied_row(k)?, "asList"));
+        if let Some(as_list) = as_list {
             return !as_list.trim().eq_ignore_ascii_case("false");
         }
         shows_items(doc.component_type(k))

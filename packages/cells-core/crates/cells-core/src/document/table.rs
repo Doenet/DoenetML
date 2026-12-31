@@ -1334,7 +1334,13 @@ impl Document {
                 last_scope = scope;
             }
         }
-        let separator = match self.attr_through(c, "asList") {
+        // A copy in an extend of what holds it reads its original's
+        // (REFERENCES-2.1, #4643).
+        let as_list = self.attr_through(c, "asList").or_else(|| {
+            let source = self.copied_row(c)?;
+            self.attr_through(source, "asList")
+        });
+        let separator = match as_list {
             Some(t) if t.trim().eq_ignore_ascii_case("false") => "",
             _ if block => "",
             _ => ", ",
