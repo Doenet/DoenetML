@@ -271,4 +271,22 @@ spec! {
                   <text name="s">$$(ode.numericalSolution)(1) $$ode.numericalSolutions[1](1)</text>"#;
         expect { "s.value" = "2.7183 2.7183" }
     }
+
+    // Blank while what it is computed from is (VALUES-2.3, #5590): a blank
+    // right-hand side away from the start, a blank initial condition or
+    // start everywhere; a blank maxIterations is read as not written.
+    case "a blank input gives a blank solution" {
+        doenet r#"<mathInput name="a"/><mathInput name="ic" prefill="1"/><mathInput name="mi" prefill="1000"/>
+                  <odeSystem name="ode" initialConditions="$ic" maxIterations="$mi"><rightHandSide>$a x</rightHandSide></odeSystem>
+                  <text name="s">$$(ode.numericalSolution)(0) $$(ode.numericalSolution)(1)</text>"#;
+        expect { "s.value" = "1 \u{ff3f}" }
+        request { "a.expr" = "1" }
+        expect { "s.value" = "1 2.72" }
+        request { "a.expr" = "q" }
+        expect { "s.value" = "1 NaN" }
+        request { "a.expr" = "1", "mi.expr" = "" }
+        expect { "s.value" = "1 2.72" }
+        request { "ic.expr" = "" }
+        expect { "s.value" = "\u{ff3f} \u{ff3f}" }
+    }
 }
