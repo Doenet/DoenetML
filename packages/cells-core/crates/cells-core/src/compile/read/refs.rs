@@ -16101,6 +16101,7 @@ impl SourceReader<'_> {
                 })
                 .map(|&(_, r)| r)
                 .or_else(|| self.considered_list_named(ar, t, e, field))
+                .or_else(|| self.marked_response_named(ar, t, e, field))
         };
         // The path from the answer, as a reference resolves it: its first
         // name from the answer, each after it a name inside the last.
@@ -16158,6 +16159,38 @@ impl SourceReader<'_> {
                 .map_or_else(|| prop_of(e), Ok);
         }
         by_path().map_or_else(|| Err(none()), prop_of)
+    }
+
+    /// The response of answer `e` of template `t` for the component marked
+    /// `isResponse` that `field` names, made from one reference
+    /// (`<math name="r1" extend="$mi" isResponse/>`): the one made for what
+    /// it refers to, else the answer's own (ANSWERS-1.2, #3683).
+    fn marked_response_named(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        field: &[StrId],
+    ) -> Option<ElemId> {
+        let &[field] = field else { return None };
+        let name = |n: StrId| self.dast.strings.get(n).trim();
+        let is_field = |n: StrId| name(n) == name(field);
+        if let Some((&(.., key), _)) = (self.settled.marked_inputs.iter())
+            .find(|&(&(at, x, _), &n)| (at, x) == (t, e) && is_field(n))
+        {
+            return match self.settled.answer_responses.get(&(t, e)) {
+                Some(made) if !made.is_empty() => {
+                    made.iter().find(|&&(k, _)| k == key).map(|&(_, r)| r)
+                }
+                _ => Some(e),
+            };
+        }
+        (self.settled.value_responses.get(&(t, e))?.iter())
+            .find(|&&(p, _)| {
+                (self.settled.marked_names.get(&ar.refs[p.index()].node))
+                    .is_some_and(|&n| is_field(n))
+            })
+            .map(|&(_, r)| r)
     }
 
     /// The response of answer `e` of template `t` for the list made around
