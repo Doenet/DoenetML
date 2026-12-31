@@ -16085,13 +16085,6 @@ expectedFailures:
             - 'after the load: renders d: values'
             - 'after the load: renders e: values'
             - 'after the load: renders h: values'
-    cells:
-        ref: "#5813"
-        reason: "a list's math is in the line by a reference to the list or the entry, and by an extend"
-        fails:
-            - 'after the load: renders b: values'
-            - 'after the load: renders d: values'
-            - 'after the load: renders e: values'
 ```
 
 ```yaml case

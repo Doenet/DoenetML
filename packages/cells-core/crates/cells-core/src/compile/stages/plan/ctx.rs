@@ -2946,6 +2946,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
     }
 
+    /// Whether the element is a `copy` (COPIES-1.1), which holds its
+    /// referent's value as a seed.
+    pub(crate) fn is_copy(&self) -> bool {
+        self.elem().copy == crate::dast::CopyKind::Copy
+    }
+
     /// The type whose prop reference `p` reads, and that prop's name, with
     /// no index (`$l.value`: a label's `value`); None for one that reads no
     /// prop or an entry of it.

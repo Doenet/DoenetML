@@ -3869,8 +3869,9 @@ mod tests {
         // `warn_beside_list_items`: what a division shown as a list draws
         // not, beside its items, is a warning at it (section.as-list, #5558).
         // `ref_prop_of`: a `<text>` reads a label's value, or what an
-        // object's `label` holds, as text (#5790).
-        const PLAN_CTX_METHODS: usize = 381;
+        // object's `label` holds, as text, and `is_copy`, which a copy of
+        // a label doesn't (#5790).
+        const PLAN_CTX_METHODS: usize = 382;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
