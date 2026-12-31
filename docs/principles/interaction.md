@@ -1829,9 +1829,8 @@ expectedFailures:
             - 'no info at "$m2"'
     cells:
         ref: "#4273, #5180"
-        reason: "a list of a named conditional whose cases show lists of a live length has an error (cells-no-default-prop), and an input bound to it is one of its own; $m2 in a case not shown is two blanks; and a list in a conditional in a list takes no other count; no info at load where a reader could cause it"
+        reason: "an input bound to a list of a conditional, named or written there, doesn't write to the list its case shows; $m2 in a case not shown is two blanks; and a list in a conditional in a list takes no other count; no info at load where a reader could cause it"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
@@ -1846,7 +1845,6 @@ expectedFailures:
             - "after step 12 (typeMath): shows"
             - "after step 13 (typeMath): shows"
             - "after step 14 (typeMath): shows"
-            - 'unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
 ```
 
 ```yaml case

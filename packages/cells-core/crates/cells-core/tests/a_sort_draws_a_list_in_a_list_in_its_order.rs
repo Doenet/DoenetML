@@ -9,7 +9,13 @@ use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 
 fn drawn(t: &Tree, id: u32, out: &mut Vec<String>) {
-    if let Element::Component { component_type, children, properties, .. } = &t.elements[&id] {
+    if let Element::Component {
+        component_type,
+        children,
+        properties,
+        ..
+    } = &t.elements[&id]
+    {
         if component_type == "math" {
             out.push(format!("{:?}", properties.get("latex").unwrap()));
         }
