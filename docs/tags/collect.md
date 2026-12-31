@@ -1076,12 +1076,6 @@ expectedFailures:
             - 'after the load: no error at "from"'
             - 'after the load: unexpected warning doenet-w0072 at "<collect componentType=\"math\"/>"'
             - 'after the load: unexpected warning doenet-w0072 at "<collect componentType=\"math\" from/>"'
-    cells:
-        ref: "#5065"
-        reason: "the error for a from with no value is at the whole tag"
-        fails:
-            - 'after the load: no error at "from"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"math\" from/>"'
 ```
 
 ```yaml case
@@ -1096,12 +1090,6 @@ expectedFailures:
         fails:
             - 'no error at "from=\"$v $w\""'
             - 'unexpected warning doenet-w0072 at "<collect name=\"c\" from=\"$v $w\" componentType=\"p\"/>"'
-    cells:
-        ref: "#5519"
-        reason: "the error is at the whole collect"
-        fails:
-            - 'no error at "from=\"$v $w\""'
-            - 'unexpected error cells-bad-collect at "<collect name=\"c\" from=\"$v $w\" componentType=\"p\"/>"'
 ```
 
 ### collect.gathers-nothing: a collect the DoenetML shows can gather nothing is a warning, and a `maxNumber` of 0 an error

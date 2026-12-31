@@ -269,11 +269,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList'
-    cells:
-        ref: "#4643"
-        reason: "an extend of the paragraph shows the iterations with commas"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -15010,19 +15005,6 @@ expectedFailures:
             - 'after the load: no error at "actionName=\"numberClicked\""'
             - "after step 1 (click): b shows"
             - 'after step 1 (click): no error at "actionName=\"numberClicked\""'
-    cells:
-        ref: "#4695"
-        reason: "a callAction whose target is an entry of a list of intervals is refused, and its click throws"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "actionName=\"numberClicked\""'
-            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"ca\" target=\"$il[2]\"'
-            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"other\" target=\"$il[2]\"'
-            - 'after step 1 (click): v shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "actionName=\"numberClicked\"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<callAction name=\"ca\" target=\"$il[2]\" actionName=\"mathClicked\"><label>C</label></callAction>"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<callAction name=\"other\" target=\"$il[2]\" actionName=\"numberClicked\"><label>O</label>'
 ```
 
 ```yaml case
@@ -15076,31 +15058,15 @@ expectedFailures:
             - 'after step 2 (click): no error at "actionName=\"numberClicked\""'
             - 'after step 2 (click): no error at "actionName=\"moveNumber\""'
     cells:
-        ref: "#3934, #4695"
-        reason: "no diagnostic for an action an entry of a list of points doesn't have, and a callAction whose target is an entry of a list of maths is refused, and its click throws"
+        ref: "#3934"
+        reason: "no diagnostic for an action an entry of a list of points doesn't have"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "actionName=\"noSuchAction\""'
-            - 'after the load: no error at "actionName=\"numberClicked\""'
-            - 'after the load: no error at "actionName=\"moveNumber\""'
-            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"otherType\" target=\"$ml[2]\"'
-            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"otherMove\" target=\"$ml[2]\"'
-            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"mc\" target=\"$ml[2]\"'
             - 'after step 1 (click): b shows'
             - 'after step 1 (click): no error at "actionName=\"noSuchAction\""'
-            - 'after step 1 (click): no error at "actionName=\"numberClicked\""'
-            - 'after step 1 (click): no error at "actionName=\"moveNumber\""'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<callAction name=\"otherType\" target=\"$ml[2]\"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<callAction name=\"otherMove\" target=\"$ml[2]\"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<callAction name=\"mc\" target=\"$ml[2]\"'
-            - 'after step 2 (click): v shows'
             - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "actionName=\"noSuchAction\"'
-            - 'after step 2 (click): no error at "actionName=\"numberClicked\"'
-            - 'after step 2 (click): no error at "actionName=\"moveNumber\"'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<callAction name=\"otherType\" target=\"$ml[2]\" actionName=\"numberClicked\"><label>T</label>'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<callAction name=\"otherMove\" target=\"$ml[2]\" actionName=\"moveNumber\"><label>M</label>'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<callAction name=\"mc\" target=\"$ml[2]\" actionName=\"mathClicked\"><label>K</label></callAction>"'
+            - 'after step 2 (click): no error at "actionName=\"noSuchAction\""'
 ```
 
 ```yaml case

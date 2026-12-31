@@ -591,11 +591,4 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "\\text{He}, \\text{C}, \\text{O}, \\text{As}" }
-expectedFailures:
-    cells:
-        ref: "#5528"
-        reason: "a collect of atoms in a sort is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort sortByProp=\"atomicNumber\">'
 ```
