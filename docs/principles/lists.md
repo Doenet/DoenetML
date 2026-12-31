@@ -14449,20 +14449,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#5038"
-        reason: "an index on the entry of a reference to an input is an error, since the count of entries leaves that reference out"
+        reason: "the renderMode and hide of the entry of a reference to an input are blanks, not a math's defaults"
         fails:
             - 'after the load: r shows'
-            - 'after the load: s shows'
-            - 'after the load: unexpected error cells-no-entry at "$cm[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$cm[2].styleNumber"'
-            - 'after the load: unexpected error cells-no-entry at "$cm[2].renderMode"'
-            - 'after the load: unexpected error cells-no-entry at "$cm[2].hide"'
             - 'after step 1 (typeMath): r shows'
-            - 'after step 1 (typeMath): s shows'
-            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2]"'
-            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2].styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2].renderMode"'
-            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2].hide"'
 ```
 
 ```yaml case
