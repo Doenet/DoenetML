@@ -4150,7 +4150,8 @@ may not be shown), #5514 (the cells core: an index after a choice, a branch of w
 #5627 (the cells core refuses a reference to a graph, a span, a paragraph, a div or a table every option
 names), #5615 (the JavaScript core takes a `<sum>` and a `<math>` as two types, and the cells core a
 `<latex>` and a `<text>`), #5776 (the cells core: an extend of a name in a case, with an attribute of
-its own, is refused), #5909 (the cells core: a trigger naming what a case holds never fires), #3840 (the
+its own, is refused), #5909 (the cells core: a trigger naming what a case holds never fires), #5918 (the cells core: an
+`extend` of a table, a figure or a section every option names puts it inside another one), #3840 (the
 cells core refuses an action named in every case). Open: whether an input in one branch and a value of its type in another are one
 type.
 
@@ -4594,6 +4595,21 @@ expectedFailures:
         reason: "a trigger naming what a case holds never fires, and the text isn't drawn as one to click"
         fails:
             - "after step 1 (click): Error: no click on the text: clickable is false"
+```
+
+```yaml case
+name: an extend or a copy of a table, a figure or a section every option names is the one picked, not one holding it
+doenetML: |
+    <select name="a"><option><table name="t"><title>one</title><tabular><row><cell>1</cell></row></tabular></table></option><option><table name="t"><title>one</title><tabular><row><cell>1</cell></row></tabular></table></option></select><table name="c" extend="$a.t"/><table name="k" copy="$a.t"/>
+    <select name="b"><option><figure name="f"><caption>two</caption></figure></option><option><figure name="f"><caption>two</caption></figure></option></select><figure name="g" extend="$b.f"/><figure name="z"/>
+    <select name="d"><option><section name="s"><title>three</title><p>x</p></section></option><option><section name="s"><title>three</title><p>x</p></section></option></select><section name="u" extend="$d.s"/>
+    <p name="q">$c.title, $k.title, $g.caption, $u.title, $z.figureEnumeration</p>
+expect: { showsOf: [{ name: q, shows: "one, one, two, three, 6" }] }
+expectedFailures:
+    cells:
+        ref: "#5918"
+        reason: "each is put inside another one, which has no title or caption of its own, and takes two numbers"
+        fails: ["after the load: q"]
 ```
 
 ```yaml case
