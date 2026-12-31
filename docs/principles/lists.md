@@ -14732,7 +14732,7 @@ expectedFailures:
         reason: "an attribute on an extend of an entry is refused"
         fails:
             - "after the load: renders A: it"
-            - "after the load: renders A2: it"
+            - "after the load: renders A2: label"
             - "after the load: renders V: it"
             - "after the load: renders W: it"
             - 'unexpected error cells-unsupported at "<point name=\"A\" extend=\"$pl[1]\" labelIsName/>"'

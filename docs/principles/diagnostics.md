@@ -3747,11 +3747,6 @@ expectedFailures:
         reason: "the flat document shows a missing <text> as an empty text, not ＿"
         fails:
             - 'after the load: q shows'
-    cells:
-        ref: "#5023"
-        reason: "the text is an error box with no diagnostic, not a blank"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ```yaml case

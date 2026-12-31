@@ -1132,6 +1132,23 @@ impl<'a> Planning<'a> {
             let node = self.ar.refs[p.index()].node;
             *self.ar.ref_mut(p) = RefPlan::nothing(node);
         }
+        // A value's tag made from a box or a prop of one (`<text
+        // extend="$bad"/>`, `<integer extend="$s.numItems"/>`, each in
+        // error), writing nothing of its own, is made from nothing:
+        // missing, the error only at its cause (DIAGNOSTICS-2.4,
+        // DIAGNOSTICS-2.5, #5023, #5816), as a reference to it is.
+        if let Some(p) = self.rd.own_row(t, e).extend
+            && !planned_as.container()
+            && crate::components::PropType::Is(planned_as)
+                .value_kind()
+                .is_some()
+            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && self.tables[rt.index()].is_box(re)
+            && self.writes_nothing_of_its_own(t, e)
+        {
+            let node = self.ar.refs[p.index()].node;
+            *self.ar.ref_mut(p) = RefPlan::nothing(node);
+        }
         let mut r = self
             .plan_elem_body(t, e)
             .and_then(|()| self.check_ports(t, e));

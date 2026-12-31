@@ -2789,6 +2789,7 @@ impl<'c> Builder<'c> {
                     return Ok(());
                 }
                 self.copy_into(idx, referent);
+                self.held_where_placed(idx);
                 if let Some(choice) = picked_from {
                     self.hidden_with_choice(idx, choice, scope);
                 }
@@ -2802,6 +2803,42 @@ impl<'c> Builder<'c> {
             }
         }
         Ok(())
+    }
+
+    /// Copy `idx` that a bare reference makes, fixed where its source is
+    /// and also where it sits is: held where its nearest container that has
+    /// `fixed` or `fixLocation` holds it by a constant (INHERITANCE-1.6,
+    /// #5802). One that a value sets as the document runs is not followed:
+    /// the copy is its source's then.
+    fn held_where_placed(&mut self, idx: CompIdx) {
+        let ty = self.components.component_type[idx.index()];
+        for k in 0..crate::components::DISABLED {
+            let Some(pi) = ty
+                .hold_prop(k)
+                .filter(|&pi| pi < self.slots().n_public(idx))
+            else {
+                continue;
+            };
+            // The nearest container that has the flag, as planned.
+            let mut at = self.components.parent[idx.index()];
+            let mut set = false;
+            while at != CompIdx::NONE {
+                let up = self.components.component_type[at.index()];
+                if let Some(ci) = up.hold_prop(k) {
+                    set = self.plan_of(at).and_then(|plan| plan.props.get(ci)).is_some_and(
+                        |source| {
+                            matches!(source, Source::Leaf(Leaf::Const(v)) if *v != 0.0 && !v.is_nan())
+                        },
+                    );
+                    break;
+                }
+                at = self.components.parent[at.index()];
+            }
+            if set {
+                let s = self.slot(idx, pi);
+                self.set_source(s, BuiltSource::Const(1.0));
+            }
+        }
     }
 
     /// Copy `idx` of what choice `choice` picks hidden by the choice's

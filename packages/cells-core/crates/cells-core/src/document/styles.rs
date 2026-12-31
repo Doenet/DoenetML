@@ -33,6 +33,17 @@ impl Document {
     /// A value drawn at its anchor has its `draggable` as an echo, planned
     /// where read or given by a value (`echo_cell`).
     pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
+        // Its own `fixed`, set: a reference fixed where it sits, whose
+        // cells are its source's, which that doesn't hold
+        // (INHERITANCE-1.6, #5802).
+        if let Some(pi) = self.component_type(comp).hold_prop(0)
+            && let Some(&cell) = self.comp_cells(comp).get(pi)
+            && let v = self.cells[cell.index()]
+            && v != 0.0
+            && !v.is_nan()
+        {
+            return true;
+        }
         match self
             .drag_flag(comp, prop, item, alone)
             .and_then(|flag| self.prop_cells(comp, flag))

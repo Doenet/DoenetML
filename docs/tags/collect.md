@@ -721,15 +721,6 @@ doenetML: |
 expect: { renders: { "f/point[1]": { coords: [3, 1], label: A, movable: false }, "f/point[2]": { movable: false }, E: { movable: false }, K: { movable: false }, A: { movable: true } } }
 steps:
     - { do: drag, name: "f/point[1]", to: [7, 8], expect: { renders: { A: { coords: [3, 1] } } } }
-expectedFailures:
-    cells:
-        ref: "#5802"
-        reason: "the graph's fixed doesn't hold a reference to an entry, or a copy of one"
-        fails:
-            - 'after the load: renders f/point[1]: movable is true, expected false'
-            - 'after the load: renders f/point[2]: movable is true, expected false'
-            - 'after the load: renders K: movable is true, expected false'
-            - 'after step 1 (drag): renders A: coords is [7,8], expected [3,1]'
 ```
 
 ```yaml case
