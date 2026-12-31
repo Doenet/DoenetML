@@ -10129,6 +10129,43 @@ impl<'a> PlanCtx<'_, 'a> {
         id
     }
 
+    /// `text`, an operand that is half an expression (`/2`, a lone `/`), as
+    /// the math it is with a blank for what is missing, and a warning at it
+    /// (LISTS-1.6, #5724); None for any other text.
+    pub(crate) fn half_expression(&mut self, text: &str) -> Option<ExprId> {
+        use crate::compile::ir::expr::{MISSING_OPERAND, Token, dangling_operator, tokenize};
+        let mut toks = Vec::new();
+        tokenize(text, &mut toks).ok()?;
+        // A leading `^` starts a superscript in a math (`^14C`), and is half
+        // a power alone.
+        if !dangling_operator(&toks) && !matches!(toks[..], [Token::Op('^'), Token::Num(_)]) {
+            return None;
+        }
+        // At the text itself where a tag splits it off, else at the tag.
+        let d = self.p.rd.dast;
+        let node = self.node();
+        let text = text.trim();
+        let at = (node != NodeId::NONE)
+            .then(|| d.children(node).iter().copied())
+            .into_iter()
+            .flatten()
+            .find(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim() == text)
+            .unwrap_or(node);
+        if at != NodeId::NONE {
+            self.p.ar.warn_with(
+                at,
+                MISSING_OPERAND,
+                &crate::compile::ir::expr::missing_operand(text),
+                [("text", text.to_string())].into(),
+            );
+        }
+        let ar = &mut self.p.ar;
+        // As a blank is, no number.
+        let id = ar.arena.push(Expr::Written(Vec::new()));
+        ar.sym_text.insert(id, SymText::Spelled(text.to_string()));
+        Some(id)
+    }
+
     /// Expression `id`, an operator's spelled over its operands, read as
     /// `opts` say: the `splitSymbols`, `functionSymbols` and
     /// `parseScientificNotation` of an operator whose text operands all

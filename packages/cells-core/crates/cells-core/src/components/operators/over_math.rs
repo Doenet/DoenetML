@@ -480,8 +480,8 @@ fn js_number(text: &str) -> Option<f64> {
     t.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
-/// One entry of an operator's operands as math; text that is no math is
-/// refused.
+/// One entry of an operator's operands as math; text that is no math, not
+/// even half an expression, is refused.
 pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result<ExprId> {
     // A boolean is no math: a blank in its place, as in a list of maths
     // (LISTS-2.5, #4234). The numbers' operands warn of it.
@@ -492,6 +492,8 @@ pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result
     };
     let id = match ctx.entry_math(read) {
         None if ctx.brackets_ignored(None) => ctx.entry_math(&blank),
+        // Half an expression keeps its blank, with a warning (LISTS-1.6).
+        None if let ListEntry::Text(_, text) = entry => ctx.half_expression(text),
         id => id,
     };
     id.ok_or_else(|| match entry {

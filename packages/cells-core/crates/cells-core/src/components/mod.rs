@@ -4135,7 +4135,9 @@ mod tests {
         // than it needs, and a field's function by reference (#5461, #5466).
         // `called_by_an_action`: a component an action calls can change though
         // no graph draws it (#5341).
-        const PLAN_CTX_METHODS: usize = 413;
+        // `half_expression`: an operand that is half an expression keeps its
+        // blank, with a warning at it (#5724).
+        const PLAN_CTX_METHODS: usize = 414;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
