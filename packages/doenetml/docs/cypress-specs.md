@@ -1,5 +1,9 @@
 # Porting the Cypress specs to the prototype viewer
 
+> A record of the porting before the switch. The specs classified here are
+> now in `packages/doenetml-legacy/test/cypress/e2e`, except `standalone/`,
+> and the prototype is `packages/doenetml`.
+
 This classifies the Cypress specs in `packages/test-cypress/cypress/e2e` by
 whether, and in what order, they can be ported to run against the prototype
 viewer (#2934). It was checked on 2026-12-16; the test counts are counts of
