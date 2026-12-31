@@ -240,8 +240,8 @@ so it catches an O(n²) on any machine.
 **Comparison**: a table per measure, tick first, then load, with every
 core side by side and a row per shape and size, so a reader sees how
 each core scales. The JS core's column gives its time; every other core's
-column gives how many times faster or slower it is than the JS core, the
-core in use today, with its own time under it. A core that cannot run a
+column gives how many times faster or slower it is than the JS core,
+0.7's, with its own time under it. A core that cannot run a
 row shows why, without hiding the others' numbers. Memory follows in the
 same layout, as absolute numbers. A collapsed table at the end holds
 every measurement.

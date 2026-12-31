@@ -197,7 +197,7 @@ npm run test:e2e-group5
 npm run test:codemirror-cypress
 
 # Run a single Cypress spec (fast-fail mode)
-npm run test-cypress-fast-fail -w @doenet/test-cypress -- --config specPattern=cypress/e2e/tagSpecific/choiceinput.cy.js
+npm run test-cypress-fast-fail -w @doenet/test-cypress -- --config specPattern=cypress/e2e/prototype/choiceInputTag.cy.js
 ```
 
 ## Coding Conventions

@@ -147,7 +147,7 @@
                         });
                         return this.position(name);
                     },
-                    /** Screen position of a located point as drawn right now, synchronously, for the frame poller: the centre of its SVG node, as the prototype adapter's (rust-adapter.js), not JSXGraph's own coordinates, which change before anything is drawn. */
+                    /** Screen position of a located point as drawn right now, synchronously, for the frame poller: the center of its SVG node, as the new viewer's adapter's (rust-adapter.js), not JSXGraph's own coordinates, which change before anything is drawn. */
                     position(name) {
                         const p = this._pts?.get(name);
                         if (!p?.el?.rendNode) return null;

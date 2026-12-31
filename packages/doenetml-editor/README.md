@@ -4,7 +4,7 @@ The DoenetML editor (source pane, diagnostics, responses and accessibility
 panels, context help, variant picker), and the parts of a DoenetML viewer that
 the editor uses as well. It holds no viewer and no core.
 
-It is private: `@doenet/doenetml` and `@doenet/doenetml` each draw it
+It is private: `@doenet/doenetml` and `@doenet/doenetml-legacy` each draw it
 around their own viewer, and the published bundles include it.
 
 ## Entries
@@ -12,7 +12,7 @@ around their own viewer, and the published bundles include it.
 | Import                 | What it is                                                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `.`                    | `DoenetEditor`, `EditorViewerLazy` (the editor without its page-level wrappers), `VariantSelect`, and their types         |
-| `viewer-utils.js`      | The chrome's language, theme, variants, diagnostics, visibility, `DynamicMath`, the error boundary for a lazy chunk, and `initMathEngine`, which starts the math engine. `@doenet/doenetml`'s viewer uses it; the prototype takes only the error boundary, its retry and `initMathEngine` |
+| `viewer-utils.js`      | The chrome's language, theme, variants, diagnostics, visibility, `DynamicMath`, the error boundary for a lazy chunk, and `initMathEngine`, which starts the math engine. `@doenet/doenetml-legacy`'s viewer uses it; `@doenet/doenetml`'s takes only the error boundary, its retry and `initMathEngine` |
 | `source-navigation.js` | Click-to-navigate between the source and the rendering                                                                   |
 | `mathjax-tab-order.js` | `useMathJaxOutOfTabOrder`                                                                                                |
 | `style.css`            | The editor's stylesheet, complete: the base styles, `@doenet/ui-components`' and the editor's own. Its fonts are in `fonts/` |
@@ -28,8 +28,8 @@ around their own viewer, and the published bundles include it.
   worker or of the cells core's WebAssembly.
 - `doenetmlVersion`: the version the editor's footer shows.
 
-`DoenetEditor` also takes a `frame`, drawn around the editor: `@doenet/doenetml`
-passes the one that mounts its virtual keyboard.
+`DoenetEditor` also takes a `frame`, drawn around the editor:
+`@doenet/doenetml-legacy` passes the one that mounts its virtual keyboard.
 
 ## Building
 

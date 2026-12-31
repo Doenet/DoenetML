@@ -161,7 +161,7 @@ export type DoenetEditorProps = EditorHostProps & {
     /**
      * Drawn around the editor, inside its language and theme, with the
      * keyboard props as they were given: where a package mounts a virtual
-     * keyboard of its own (`@doenet/doenetml`'s). Pass a stable component.
+     * keyboard of its own (`@doenet/doenetml-legacy`'s). Pass a stable component.
      */
     frame?: React.ComponentType<EditorFrameProps>;
 };

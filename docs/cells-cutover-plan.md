@@ -8,8 +8,7 @@ and the legacy viewer ship in nothing, and still run locally.
 
 **Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
 (#5641), PR 2 (#5642), PR 3 (#5702), PR 4 (#5880), PR 5 (#5893), PR 6 (#5889),
-PR 7 (#5929) and PR 8 (#5895) are merged. PR 9 is the change that updated this
-line; after it comes [the release](#the-release-080-alpha1).
+PR 7 (#5929) and PR 8 (#5895) are merged. PR 9 is #5938; after it comes [the release](#the-release-080-alpha1).
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
@@ -469,7 +468,7 @@ So revert the code and keep the version:
    `publish.yml` by hand on it, with channel `production`, the tag in the `tag`
    input, and `dry_run`. The dry run only checks and builds, and keeps no files.
    To inspect the four packages, build them from the tag locally and run
-   `npm pack` in each `dist/`.
+   `npm pack` in each `dist/` (`dist/component` for the iframe).
 4. Create the GitHub Release on that tag, marked as a pre-release. Link the known
    failures (#4019) in its notes.
 5. Check that `latest` still points at 0.7 for all four packages, and `alpha`

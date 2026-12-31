@@ -131,15 +131,15 @@ function App() {
 
 ## Quick Start
 
-In the project folder:
+From the repository's root, after `npm install`:
 
-`$ npm install`
+```bash
+npm run build -w @doenet/doenetml-legacy
+npm run dev -w @doenet/doenetml-legacy
+```
 
-`$ npm run dev`
-
-Paste demo code into `packages/test-viewer/src/test/testCode.doenet`
-
-Navigate to `localhost:5173`
+Put DoenetML in `packages/doenetml-legacy/dev/testCode.doenet`, and open
+`http://localhost:8012`.
 
 ## Development
 
@@ -174,15 +174,3 @@ With defaults, this corresponds to:
 
 - `script-src https://cdn.jsdelivr.net`
 - `connect-src https://prefigure.doenet.org`
-
-### Publishing
-
-Run
-
-```bash
-npm run build
-```
-
-to make a publishable package in the `./dist` directory. As part of the build process a stripped
-down version of `package.json` is copied into the `./dist` directory. **This** is the package that you should publish.
-I.e., do a `cd ./dist` before publishing.

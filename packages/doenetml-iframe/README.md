@@ -621,25 +621,22 @@ over the stored state as usual.
 
 #### Which core and release wrote a saved state
 
-Saved state is never carried across DoenetML releases, nor between cores.
-An attempt stays on the core and release it started with. A state written
-by another core, or by another release of the cells core, is refused, never
-migrated. A JavaScript-core state names no release, so `DoenetViewer`
-refuses it only when its format (`data_format_version`) is not its own: it
-cannot tell another release's state in the same format, which is why the
-host has to. The cells core, while it is being introduced, only starts new
-attempts. A host that keeps attempts running across an upgrade must
-therefore serve each attempt the release that wrote its state.
+A saved state is restored by the same minor release of DoenetML, at the patch
+that wrote it or a later one: 0.8.1 restores 0.8.0's, but 0.9.0 doesn't, and
+0.8.0 doesn't restore 0.8.1's. Any other state is refused, never migrated, and
+so is every state 0.7 wrote. A host that keeps attempts running across a new
+minor release must therefore serve each attempt the release line that wrote its
+state.
 
 A state names who wrote it:
 
-- A JavaScript-core state carries `data_format_version` (the saved-state
-  format, `0.8.0` in this release), and no `coreKind`.
+- A JavaScript-core state, from 0.7, carries `data_format_version` and no
+  `coreKind`.
 - A cells-core state carries `coreKind: "cells"`, the core's `release`, and
   `data_format_version: "cells-<v>"`.
 
-`DoenetViewer`, given a state it cannot read (another core's, or another
-format's), starts the document fresh and says so, as described under
+`DoenetViewer`, given a state it cannot read (another core's, or
+another release's), starts the document fresh and says so, as described under
 [A failed restore holds saving](#a-failed-restore-holds-saving).
 Inside this repository, `savedStateOrigin`, `coreKindOfSavedState` and
 `savedStateMismatch` in `@doenet/utils` read these fields.

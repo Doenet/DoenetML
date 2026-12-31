@@ -22,7 +22,7 @@ So a new kind of test can't land without a row here, where a reviewer can ask wh
 - **CI:** `gate` (a failure fails CI), `records` (runs in CI and records numbers, but doesn't fail on them) or `manual` (run by hand). `records` and `manual` are followed by a colon and why the kind doesn't gate CI: most are too long, too noisy on shared runners, or need something CI doesn't have.
 - **Run:** the command, from the repository root unless it says otherwise.
 
-**The cores:** the JS core is `packages/doenetml-worker-javascript`, the one that ships today. The cells core is `packages/cells-core`, the Rust/wasm core meant to replace it. The Rust core is `packages/doenetml-worker-rust`, an earlier Rust core.
+**The cores:** the JS core is `packages/doenetml-worker-javascript`, 0.7's, which nothing published from `main` holds. The cells core is `packages/cells-core`, the Rust/wasm core the published packages run. The Rust core is `packages/doenetml-worker-rust`, an earlier Rust core.
 
 ## Correctness
 
