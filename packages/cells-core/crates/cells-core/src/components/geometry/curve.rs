@@ -602,15 +602,15 @@ fn coordinates(
     // <piecewiseFunction>..</curve>` is parametric, CORE-REQUESTS row 197).
     let mut written: Vec<(NodeId, Vec<Coordinate>)> = Vec::new();
     if let Some(nodes) = attrs.children.as_deref() {
-        let pieces = piecewise_children(ctx, nodes);
+        let pieces = function_children(ctx, nodes, |ctx, n| Ok(ctx.math_tokens(&[n])?.0))?;
         if pieces.len() + attrs.functions.len() < 2 || pieces.is_empty() {
             return children_coordinates(ctx, wiring, nodes, &variable, in_variable);
         }
         for n in pieces {
             let (toks, _) = ctx.math_tokens(&[n])?;
             // A function with a name or an `extend`, as a reference to it
-            // is read (#5263, #5539).
-            if ctx.lone_element(&[n]).as_deref() == Some("function")
+            // is read (#5263, #5539), and a reference to one (#5417).
+            if ctx.lone_element(&[n]).as_deref() != Some("piecewiseFunction")
                 && let Some(f) = named_coordinate(ctx, &toks)?
             {
                 written.push((n, vec![f]));
@@ -686,14 +686,20 @@ fn coordinates(
 }
 
 /// The `<piecewiseFunction>` elements a curve's math children are, and the
-/// functions of their own (a name, an `extend`) written among them, blank
-/// text aside: none when anything else is among them.
-fn piecewise_children(ctx: &PlanCtx<'_, '_>, nodes: &[NodeId]) -> Vec<NodeId> {
+/// functions of their own (a name, an `extend`) and references to
+/// functions among them (`$f $g` is two functions, not their product,
+/// #5417), blank text aside: none when anything else is among them.
+/// `tokens` reads a node as math.
+fn function_children(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[NodeId],
+    tokens: impl Fn(&mut PlanCtx<'_, '_>, NodeId) -> Result<Vec<Token>>,
+) -> Result<Vec<NodeId>> {
     let mut out = Vec::new();
     for &n in nodes {
         match ctx.literal_text(&[n]) {
             Some(t) if t.trim().is_empty() => {}
-            Some(_) => return Vec::new(),
+            Some(_) => return Ok(Vec::new()),
             None if matches!(
                 ctx.lone_element(&[n]).as_deref(),
                 Some("piecewiseFunction" | "function")
@@ -701,10 +707,23 @@ fn piecewise_children(ctx: &PlanCtx<'_, '_>, nodes: &[NodeId]) -> Vec<NodeId> {
             {
                 out.push(n);
             }
-            None => return Vec::new(),
+            None => match tokens(ctx, n)?[..] {
+                [Token::Cell(p)] if names_function(ctx, p)? => out.push(n),
+                _ => return Ok(Vec::new()),
+            },
         }
     }
-    out
+    Ok(out)
+}
+
+/// Whether reference `p` names a function itself, not a prop of one or an
+/// evaluation.
+fn names_function(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
+    Ok(ctx.ref_prop_name(p).is_none()
+        && matches!(
+            ctx.reference_type(p)?,
+            Some(ComponentType::Function | ComponentType::PiecewiseFunction)
+        ))
 }
 
 /// The coordinates a curve's math children give: the function `$f`
@@ -1122,7 +1141,8 @@ pub(crate) fn constrain_target(
         Ok(())
     };
     if let Some(nodes) = attrs.children.as_deref() {
-        match piecewise_children(ctx, nodes) {
+        let tokens = |ctx: &mut PlanCtx<'_, '_>, n| ctx.target_tokens(p, &[n]);
+        match function_children(ctx, nodes, tokens)? {
             pieces if pieces.is_empty() => count(ctx, nodes)?,
             pieces => {
                 for piece in pieces {

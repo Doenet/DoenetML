@@ -321,11 +321,6 @@ expectedFailures:
         reason: "the product is drawn"
         fails:
             - "after the load: renders c: passesThrough"
-    cells:
-        ref: "#5417"
-        reason: "the product is drawn"
-        fails:
-            - "after the load: renders c: passesThrough"
 ```
 
 ```yaml case
