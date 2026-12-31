@@ -154,7 +154,9 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
         <a
             style={LINK_STYLE}
             id={htmlId}
-            href={url ?? undefined}
+            // One whose target isn't there goes to the page's top, as
+            // DoenetViewer's: without an address it is no link to a keyboard.
+            href={url || "#"}
             target={activityId ? "_blank" : undefined}
         >
             {children}
