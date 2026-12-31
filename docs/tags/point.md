@@ -2051,12 +2051,6 @@ doenetML: |
     <list name="pl" type="point">(1,2) <point>(1.2,3.7)<constrainToGrid/></point></list><list name="pc" type="point">(1.2,2.7) <point>(8.1,4)</point><constrainToGrid/></list>
     <p name="p">$pl[1].constraintUsed $pl[2].constraintUsed | $pc[1].constraintUsed $pc[2].constraintUsed</p>
 expect: { showsOf: [{ name: p, shows: "false true | true true" }] }
-expectedFailures:
-    cells:
-        ref: "#5309"
-        reason: "a blank for an entry written as text, and false where the list's constraint applied"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

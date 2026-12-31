@@ -5754,6 +5754,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.element_rows(self.t, self.e, pieces, n, wide);
     }
 
+    /// Record, for each row in order of a list whose own constraints apply
+    /// to it, the port that says whether one did (#5309).
+    pub(crate) fn constrained_rows(&mut self, used: &[Port]) {
+        self.p.constrained_rows(self.t, self.e, used);
+    }
+
     /// Record the operands of a list that orders them itself, whose
     /// display settings the rows that show them take (#3857).
     pub(crate) fn operand_rows(&mut self, operands: impl Iterator<Item = Option<RefId>>) {

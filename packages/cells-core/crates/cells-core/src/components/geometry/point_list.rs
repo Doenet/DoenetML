@@ -91,12 +91,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     ctx.element_rows(&pieces, n, true);
     let mut wiring = ElemWiring::with_list(ComponentType::PointList, n);
     let mut list = Vec::with_capacity(n);
+    let mut constrained = Vec::new();
     for (k, p) in points.iter().enumerate() {
         let [x, y] = Wire::point_given(p, |j| GivenId::Children((2 * k + j) as u32));
         // Each point constrained as a point is (#4255).
-        let [x, y, _] = super::point::constrain(ctx, &mut wiring, [x, y], &attrs.constraints)?;
+        let [x, y, used] = super::point::constrain(ctx, &mut wiring, [x, y], &attrs.constraints)?;
+        if !attrs.constraints.is_empty() {
+            constrained.push(wiring.hidden_wire(used));
+        }
         list.push([x, y]);
     }
+    ctx.constrained_rows(&constrained);
     wiring.set_list(list);
     wiring.set_planned(Planned {});
     Ok(wiring)

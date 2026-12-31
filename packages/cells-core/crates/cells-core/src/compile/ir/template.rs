@@ -331,6 +331,10 @@ pub(crate) enum EntryOf {
     /// a case, while it isn't shown): it has no coordinates then, so it is
     /// the blank (VALUES-1.3, #4592).
     MayBeNone,
+    /// A made row the list's own constraints constrain: whether one of
+    /// them applied to it is this port of the list (point.constraints,
+    /// #5309).
+    Constrained(Port),
     /// Not a row but an operand, by its place among them, of a list that
     /// puts its operands in an order of its own (a `<sort>`): the
     /// reference naming it. The row that shows it, which the order says as

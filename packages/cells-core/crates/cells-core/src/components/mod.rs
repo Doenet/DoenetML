@@ -117,7 +117,7 @@ impl SentIfGiven {
 /// entry is written as coordinates; none for one left the missing value.
 /// Its label is none, as a point's with none written: an entry of a list
 /// has no label (LISTS-1.4, #2984).
-pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 6] = [
+pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 7] = [
     ("draggable", Some(1.0)),
     ("fixed", Some(0.0)),
     ("fixLocation", Some(0.0)),
@@ -125,6 +125,8 @@ pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 6] = [
     ("labelPosition", None),
     // Drawn open: an endpoint's that gives the entry (#5308).
     ("open", Some(0.0)),
+    // The point's own constraints; a list's are `EntryOf::Constrained`.
+    ("constraintUsed", Some(0.0)),
 ];
 
 /// Presentation attributes a renderer reads and the core does not, accepted

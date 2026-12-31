@@ -3523,6 +3523,14 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].entry_elems = rows;
     }
 
+    /// The rows of list `e` of template `t`, whose own constraints apply to
+    /// each: whether one did is the list's port `used` gives, in their
+    /// order.
+    pub(super) fn constrained_rows(&mut self, t: TemplateId, e: ElemId, used: &[Port]) {
+        let rows = &mut self.tables[t.index()].plans[e.index()].entry_elems;
+        rows.extend((0u32..).zip(used.iter().map(|&p| EntryOf::Constrained(p))));
+    }
+
     /// A list of components `e` of template `t` (a `<sort>` or
     /// `<shuffle>` of them, LISTS-2.5): its children, the components
     /// written in it and the copies its references make, are its rows as

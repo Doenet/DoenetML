@@ -63,6 +63,7 @@ impl<'c> Builder<'c> {
                     EntryOf::Elem(x) => Some((k, self.scope_comps[inst.scope.index()][x.index()])),
                     EntryOf::StyleOf(_)
                     | EntryOf::MayBeNone
+                    | EntryOf::Constrained(_)
                     | EntryOf::HiddenWith(_)
                     | EntryOf::Piece(_)
                     | EntryOf::Operand(_) => None,
@@ -150,6 +151,16 @@ impl<'c> Builder<'c> {
                 }
                 EntryOf::Piece(p) => self.list_piece(comp, k as usize, p, inst.scope),
                 EntryOf::Operand(p) => self.operand(comp, k as usize, p, inst.scope),
+                EntryOf::Constrained(used) => {
+                    if let Some(row) = self.row_at(comp, k)
+                        && let Some(pi) =
+                            self.components.component_type[row.index()].prop_index("constraintUsed")
+                        && let Some(from) = self.slot_or_const(comp, used.index())
+                    {
+                        let s = self.slot(row, pi);
+                        self.set_source(s, BuiltSource::Alias(from));
+                    }
+                }
                 EntryOf::Elem(_) | EntryOf::MayBeNone => {}
             }
         }
@@ -467,10 +478,29 @@ impl<'c> Builder<'c> {
             .as_comp()
     }
 
+    /// Whether a constraint applied to made row `row`, a point, is as of
+    /// `of`, the one its entry comes from (#5309).
+    fn row_constrained_as(&mut self, row: CompIdx, of: CompIdx) {
+        let at = |b: &Self, c: CompIdx| {
+            b.components.component_type[c.index()].prop_index("constraintUsed")
+        };
+        if row != of
+            && self.components.dast_node[row.index()] == NodeId::NONE
+            && let (Some(pi), Some(q)) = (at(self, row), at(self, of))
+            && let Some(from) = self.slot_or_const(of, q)
+        {
+            let s = self.slot(row, pi);
+            if Some(s) != self.elided {
+                self.set_source(s, BuiltSource::Alias(from));
+            }
+        }
+    }
+
     /// Made row `row` of list `comp`, a value, is drawn where the component
     /// its entry comes from, `of`, is, and dragged as it is (LISTS-1.4,
     /// #5799); held where the list is too (INHERITANCE-1.1).
     fn row_placed_as(&mut self, comp: CompIdx, row: CompIdx, of: CompIdx) {
+        self.row_constrained_as(row, of);
         if !self.graphs || row == of || self.components.dast_node[row.index()] != NodeId::NONE {
             return;
         }

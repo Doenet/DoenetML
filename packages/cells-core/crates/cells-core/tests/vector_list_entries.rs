@@ -215,3 +215,41 @@ fn a_transposed_vector_has_coordinates() {
     type_into(&mut doc, "x", "7");
     assert_eq!(text(&doc, "p"), "(7, 2)^T 7 2 2 | 7, 2");
 }
+
+/// `constraintUsed` of a list's entry says whether the list's constraint,
+/// or its point's own, applied to it, through a reference, an extend and a
+/// list the list is written in (point.constraints, #5309).
+#[test]
+fn an_entry_says_whether_a_constraint_applied_to_it() {
+    let doc = load(
+        r#"<graph><circle name="k"/><list name="near" type="point">(1.2,0) (5,5)<attractTo threshold="0.5">$k</attractTo></list></graph>
+        <list name="own" type="point">(1,2) <point>(1.2,3.7)<constrainToGrid/></point></list>
+        <list name="all" type="point">(1.2,2.7) <point>(8.1,4)</point><constrainToGrid/></list>
+        <point name="Q">(1.3,2)<constrainToGrid/></point><list name="r" type="point">$Q</list>
+        <list name="e" extend="$all"/><list name="n" type="point">$all</list>
+        <p name="p">$near[1].constraintUsed $near[2].constraintUsed | $own[1].constraintUsed $own[2].constraintUsed | $all[1].constraintUsed $all[2].constraintUsed | $r[1].constraintUsed $e[1].constraintUsed $n[1].constraintUsed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p"),
+        "true false | false true | true true | true true true"
+    );
+}
+
+/// References to functions in a curve are its functions, not their product
+/// (#5417): two make a parametrized curve, beside a `<function>` too.
+#[test]
+fn two_references_to_functions_are_a_parametrized_curve() {
+    let doc = load(
+        r#"<setup><function name="f">x^2-3</function><function name="g">x+1</function></setup>
+        <graph><curve name="a">$f $g</curve><curve name="b">$f<function>x+1</function></curve><curve name="c">$f</curve>
+        <curve name="d"><function>$f $g</function></curve>
+        <point name="P">(1,3.1)<constrainTo>$a</constrainTo></point></graph>
+        <p name="p">$a.curveType $b.curveType $c.curveType $d.curveType</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p"),
+        "parameterization parameterization function function"
+    );
+}

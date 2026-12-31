@@ -33,6 +33,7 @@ impl<'c> Stamp<'c> {
                     EntryOf::Elem(x) => Some((k, Comp::Elem(t, x))),
                     EntryOf::StyleOf(_)
                     | EntryOf::MayBeNone
+                    | EntryOf::Constrained(_)
                     | EntryOf::HiddenWith(_)
                     | EntryOf::Piece(_)
                     | EntryOf::Operand(_) => None,
@@ -128,6 +129,16 @@ impl<'c> Stamp<'c> {
         // the build counts it.
         let mut run: Option<(RefId, u32, u32)> = None;
         for &(k, x) in &c.plans.templates[t.index()].plan(e).entry_elems {
+            if let EntryOf::Constrained(used) = x {
+                let list = Comp::Elem(t, e);
+                if let Some(row) = self.row_at(list, k)
+                    && let Some(pi) = self.component_type(row).prop_index("constraintUsed")
+                {
+                    let (s, from) = (self.slot(row, pi), self.slot(list, used.index()));
+                    self.set(s, Def::Alias(from));
+                }
+                continue;
+            }
             let (EntryOf::StyleOf(p) | EntryOf::HiddenWith(p)) = x else {
                 continue;
             };
@@ -223,10 +234,25 @@ impl<'c> Stamp<'c> {
         self.children(list).get(j as usize).copied()
     }
 
+    /// Whether a constraint applied to made row `row`, a point, is as of
+    /// `of`, the one its entry comes from, as the build has it (#5309).
+    fn row_constrained_as(&mut self, row: Comp, of: Comp) {
+        let at = |b: &Self, c| b.component_type(c).prop_index("constraintUsed");
+        if row != of
+            && matches!(row, Comp::Made(_))
+            && let (Some(pi), Some(q)) = (at(self, row), at(self, of))
+            && self.has_port(of, q)
+        {
+            let (s, from) = (self.slot(row, pi), self.slot(of, q));
+            self.set(s, Def::Alias(from));
+        }
+    }
+
     /// Made row `row` of list `list`, a value, is drawn where
     /// the component its entry comes from, `of`, is, and dragged as it is,
     /// as the build has it (#5799).
     fn row_placed_as(&mut self, list: Comp, row: Comp, of: Comp) {
+        self.row_constrained_as(row, of);
         if !self.graphs || row == of || matches!(row, Comp::Elem(..)) {
             return;
         }
