@@ -3713,6 +3713,38 @@ impl Outlining<'_> {
             })
     }
 
+    /// The type of what the collect `p` names gathers: its own, or, of one
+    /// itself made from a collect, that one's, whichever is written first.
+    /// None when it names no collect that gathers.
+    fn type_collected(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        depth: usize,
+    ) -> Result<Option<ComponentType>> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || depth > 16 {
+            return Ok(None);
+        }
+        let Some((rt, x)) = self.rd().static_target(&self.ar, t, p) else {
+            return Ok(None);
+        };
+        let row = &self.outlined(rt).elems[x.index()];
+        if let Body::Collect { component_type } = row.body {
+            return Ok(Some(component_type));
+        }
+        let (node, scope) = (row.node, row.name_scope);
+        if row.component_type.def().machinery != Some(Machinery::Collect) || node == NodeId::NONE {
+            return Ok(None);
+        }
+        let Some(m) = (self.dast.attr_peek(node, "extend")).and_then(|a| self.rd().single_macro(a))
+        else {
+            return Ok(None);
+        };
+        let q = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, rt, scope, m)?;
+        self.type_collected(rt, q, depth + 1)
+    }
+
     /// The reference in `e`'s `extend`, planned once, when outlining, from
     /// where `e` sits.
     pub(super) fn plan_extend(&mut self, t: TemplateId, e: ElemId) -> Result<Option<RefId>> {
@@ -3840,28 +3872,43 @@ impl Outlining<'_> {
         if own.def().machinery == Some(Machinery::Collect)
             && !matches!(self.outlined(t).elems[e.index()].body, Body::Collect { .. })
         {
+            let of = self.type_collected(t, p, 0)?;
             let plan = &self.ar.refs[p.index()];
-            let of = (plan.prop.is_none() && plan.entries.is_empty())
-                .then(|| self.rd().static_target(&self.ar, t, p))
-                .flatten()
-                .and_then(|(rt, x)| match self.outlined(rt).elems[x.index()].body {
-                    Body::Collect { component_type } => Some(component_type),
-                    _ => None,
-                });
             let Some(component_type) = of else {
                 // Made from a collect in error (one copied from a boolean):
                 // a blank, that error reported once, at it (DIAGNOSTICS-2.4,
                 // #5012).
-                let of_collect = (plan.prop.is_none() && plan.entries.is_empty())
-                    .then(|| self.rd().static_target(&self.ar, t, p))
-                    .flatten()
-                    .is_some_and(|(rt, x)| {
-                        self.outlined(rt).elems[x.index()]
-                            .component_type
-                            .def()
-                            .machinery
-                            == Some(Machinery::Collect)
-                    });
+                let of_collect = plan.names_nothing()
+                    || (plan.prop.is_none() && plan.entries.is_empty())
+                        .then(|| self.rd().static_target(&self.ar, t, p))
+                        .flatten()
+                        .is_some_and(|(rt, x)| {
+                            // By its tag: one this made a missing value too.
+                            let node = self.outlined(rt).elems[x.index()].node;
+                            node != NodeId::NONE
+                                && self.dast.kind(node) == NodeKind::Element
+                                && ComponentType::from_tag(self.dast.str(node)).is_some_and(|ty| {
+                                    ty.def().machinery == Some(Machinery::Collect)
+                                })
+                        });
+                let d = self.dast;
+                let writes_nothing = d.attrs(node).all(|a| {
+                    let name = d.attr_name(a);
+                    name == "name" || crate::dast::is_extend_attr(name)
+                }) && (d.children(node).iter())
+                    .all(|&n| self.rd().is_not_content(n));
+                if of_collect && writes_nothing {
+                    // Shown as one missing value is.
+                    let q = self.ar.push_ref(RefPlan::nothing(m));
+                    let one =
+                        crate::components::entry_item_type(crate::components::EntryKind::Math)
+                            .expect("a math has a component of its own");
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.component_type = one;
+                    el.planned_as = one;
+                    el.extend = Some(q);
+                    return Ok(Some(q));
+                }
                 if of_collect {
                     return Err(Error::BoxedReferent(
                         self.ar.ref_display(self.dast, p).to_string(),

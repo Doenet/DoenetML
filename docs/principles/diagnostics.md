@@ -3579,12 +3579,6 @@ doenetML: |
     <setup><boolean name="b">true</boolean></setup><p name="o"><collect name="bad" copy="$b"/></p>
     <p name="p"><collect copy="$bad"/></p>
 expect: { showsOf: [{ name: o, shows: "⟦⟧" }, { name: p, shows: "＿" }], diagnostics: [{ level: error, marks: '<collect name="bad" copy="$b"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5012"
-        reason: "the collect is a box with no error of its own, not a blank"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
