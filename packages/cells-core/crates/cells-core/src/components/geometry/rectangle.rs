@@ -276,6 +276,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         rotate: false,
         translate: attrs.allowTranslation,
         pivot: super::polygon::pivot(&rotate_around, attrs.rotationVertex, pivot_point.is_some()),
+        counted: false,
     };
     let mut args: Vec<Port> = corners.iter().flat_map(|&(x, y)| [x, y]).collect();
     match &pivot_point {

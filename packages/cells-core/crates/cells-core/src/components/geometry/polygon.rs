@@ -214,6 +214,7 @@ pub(super) fn plan_vertices(
             rotate: attrs.allowRotation,
             translate: attrs.allowTranslation,
             pivot,
+            counted: false,
         })
     } else {
         None

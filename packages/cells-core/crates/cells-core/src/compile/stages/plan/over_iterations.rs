@@ -297,13 +297,19 @@ impl Planning<'_> {
                 props[port] = Source::constant(f64::from(u8::from(set)));
             }
         }
-        if let Some((opts, about, min_shrink)) = rigid {
+        if let Some((mut opts, about, min_shrink)) = rigid {
+            // A point beside the repeat's may read what counts them
+            // (`($n,5)`): a drag that would change it is refused.
+            opts.counted = extra > 0;
             props.push(Source::aggregate(crate::components::Aggregate {
                 op: crate::components::AggOp::Rigid(opts),
                 over: crate::components::Collection::Iterations,
             }));
             props.extend(about);
             props.push(Source::constant(min_shrink));
+            if opts.counted {
+                props.push(Source::alias(Arg::Own(Port::table(own_count))));
+            }
         }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         if !planned {
@@ -603,6 +609,7 @@ impl Planning<'_> {
             rotate,
             translate,
             pivot: pivot(&around, vertex, about.is_some()),
+            counted: false,
         };
         let mut center = [Source::absent(), Source::absent()];
         if let Some(a) = about.filter(|_| !planned) {

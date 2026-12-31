@@ -212,7 +212,9 @@ vertices written out has. Its center (`cx`, `cy`), its `length`, or its
 same `Centroid` and `PolygonMeasures` over the coordinates there are, so a
 change to the center moves every vertex. Its `vertices` read whole is the
 list of their values (`AggOp::Values`), made only where the document reads
-it. An index still names the vertex itself. A shape or a list that takes
+it, each with as many coordinates as it has. While a point has other than
+two, the center and the measures are blanks (ADR 0137). An index still names
+the vertex itself. A shape or a list that takes
 `$pl.vertices` is over that shape's points, as `$pl` was; what extends
 `$pl.vertices[2]`, planned before the shape settles, is aimed at the point of
 that iteration once it does. A vertex is held by its shape's `fixed`, and has
@@ -229,4 +231,6 @@ pivot and the least shrink after it), and each vertex is one of its outputs
 (`AggOp::RigidVertex`), so a drag, a snap and a mirror of it are a written
 polygon's. The template graph wires the same over its one iteration. One of
 more vertices than an instruction takes (126) is an error at the shape once
-its count reaches that. Tested by `tests/a_rigid_shape_over_a_repeat.rs`.
+its count reaches that. With points written beside the repeat's, the
+instruction also reads the count (`RigidOpts::counted`), and a drag that
+would change it is refused. Tested by `tests/a_rigid_shape_over_a_repeat.rs`.

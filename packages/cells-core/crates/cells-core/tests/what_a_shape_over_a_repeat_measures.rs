@@ -5,7 +5,7 @@
 mod common;
 
 use cells_core::testing::test_utils::load;
-use common::{move_point, text};
+use common::{move_point, text, type_into};
 
 const ONE: &str = r#"<repeatForSequence name="r" from="1" to="$n" valueName="v"><point>($v,$v^2)</point></repeatForSequence>"#;
 const TWO: &str = r#"<repeatForSequence name="r" from="1" to="$n" valueName="v"><point>($v,0)</point><point>($v,1)</point></repeatForSequence>"#;
@@ -139,4 +139,22 @@ fn its_vertices_have_no_cells_of_the_shapes_own() {
         let s = d.resolve_path("s").unwrap();
         assert_eq!(d.prop_cells(s, "vertices"), None, "{shown}");
     }
+}
+
+/// Points in space keep their third coordinate in what reads them whole,
+/// and nothing is measured of them as if they were in the plane (ADR 0137):
+/// a blank, never the measure of their first two coordinates.
+#[test]
+fn points_in_space_keep_their_third_coordinate() {
+    const SPACE: &str = r#"<mathInput name="z" prefill="(1,2,3)"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><point>$z</point></repeatForSequence>"#;
+    let mut d = load(&format!(
+        r#"<math name="n">2</math><graph><shortDescription>g</shortDescription>{SPACE}<polygon name="s" vertices="$r"/><polyline name="l" vertices="$r"/></graph><p name="p">$s.vertices|<list type="point">$r</list>|$s.center $s.perimeter $s.area $l.length</p>"#
+    ))
+    .unwrap();
+    assert_eq!(
+        text(&d, "p"),
+        "(1, 2, 3), (1, 2, 3)|(1, 2, 3), (1, 2, 3)|(＿, ＿) ＿ ＿ ＿"
+    );
+    type_into(&mut d, "z", "(4,5)");
+    assert_eq!(text(&d, "p"), "(4, 5), (4, 5)|(4, 5), (4, 5)|(4, 5) 0 0 0");
 }

@@ -13,7 +13,7 @@
 //! choice is a scope constant the graph does not hold (ADR 0037).
 
 use super::*;
-use crate::aggregate::{AggregateTree, Counter, Fill, rigid_opts, rigid_vertex};
+use crate::aggregate::{AggregateTree, COUNTED_TUPLE, Counter, Fill, rigid_opts, rigid_vertex};
 use crate::components::{AggOp, Aggregate, Collection, Scored};
 use crate::program::SymKind;
 
@@ -224,7 +224,13 @@ impl<'c> Stamp<'c> {
                         .then(|| ty.default_sel())
                         .flatten()
                         .and_then(|sel| self.sel_slots(item, sel));
+                    let counted = coords.is_some().then(|| ty.counted_coords()).flatten();
                     let pair = match (coords, ty.math_list_ports()) {
+                        // As many of them as it has (#2989).
+                        (Some(_), _) if let Some(ports) = counted => {
+                            let xs = ports.into_iter().map(|p| self.slot(item, p)).collect();
+                            (self.op(t, COUNTED_TUPLE, xs), self.constant(f64::NAN))
+                        }
                         // A point's or a vector's coordinates: the tuple of
                         // them, one alone its number.
                         (Some(xs), _) => {
@@ -302,7 +308,7 @@ impl<'c> Stamp<'c> {
                 }
             }
             let n = crate::limits::byte(vertices.len() / 2);
-            given.extend((1..=3).map(|k| self.slot(c, at + k)));
+            given.extend((1..=3 + usize::from(opts.counted)).map(|k| self.slot(c, at + k)));
             let head = self.slot(c, at);
             self.g.counted.push(head);
             let spec = OpSpec::Vec(crate::program::VecOp::Shape { n, opts });
@@ -345,11 +351,27 @@ impl<'c> Stamp<'c> {
             };
             let missing = self.missing();
             let mut coords = Vec::new();
+            let mut dims = Vec::new();
             for item in self.wrapped(template) {
                 let sel = self.component_type(item).default_sel();
                 let xy = sel.and_then(|sel| self.sel_slots(item, sel));
                 coords.extend(xy.into_iter().flatten().map(|x| x.unwrap_or(missing)));
+                if let Some(n) = self.component_type(item).prop_index("numDimensions") {
+                    dims.push(self.slot(item, n));
+                }
             }
+            // Whether they are all in the plane, as a build has it.
+            let in_plane = (!dims.is_empty()).then(|| {
+                let n = crate::limits::byte(dims.len());
+                let op = crate::program::Reduction::Max;
+                let most = self.op(
+                    t,
+                    OpSpec::Vec(crate::program::VecOp::Reduce { op, n }),
+                    dims,
+                );
+                let two = self.constant(2.0);
+                self.op(t, OpSpec::Eq, vec![most, two])
+            });
             let mut heads: Vec<(crate::program::VecOp, GraphNode)> = Vec::new();
             for (pi, op) in measures {
                 let Some((spec, k, _)) = op.over_points(coords.len() / 2) else {
@@ -369,7 +391,14 @@ impl<'c> Stamp<'c> {
                 };
                 let s = self.slot(c, pi);
                 self.g.counted.push(s);
-                self.set(s, Def::Alias(of));
+                let op = GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Choose { n: 1 }));
+                self.set(
+                    s,
+                    match in_plane {
+                        Some(p) => Def::op(op, vec![p, of]),
+                        None => Def::Alias(of),
+                    },
+                );
             }
         }
     }

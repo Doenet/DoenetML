@@ -205,6 +205,24 @@ pub fn realize(
     requests: &[(CellIdx, f64)],
     out: &mut Vec<f64>,
 ) -> Inversion {
+    realize_with(program, sym, cells, essentials, requests, None, out)
+}
+
+/// [`realize`], and last in `out` what cell `also`, asked for nothing,
+/// would hold.
+#[allow(
+    clippy::indexing_slicing,
+    reason = "as `realize`: a write is of an essential cell of `cells`, and a producer's position is the program's own"
+)]
+fn realize_with(
+    program: &Program,
+    sym: &mut SymRun,
+    cells: &[f64],
+    essentials: std::ops::Range<usize>,
+    requests: &[(CellIdx, f64)],
+    also: Option<CellIdx>,
+    out: &mut Vec<f64>,
+) -> Inversion {
     let reqs: Vec<Request> = requests
         .iter()
         .map(|&(cell, value)| Request { cell, value })
@@ -214,10 +232,10 @@ pub fn realize(
     for &(c, v) in &inv.writes {
         scratch[c.index()] = v;
     }
-    let hi = requests
-        .iter()
-        .filter(|&&(c, _)| c.index() < cells.len())
-        .filter_map(|&(c, _)| program.producer_of(c))
+    let read = || requests.iter().map(|&(c, _)| c).chain(also);
+    let hi = read()
+        .filter(|&c| c.index() < cells.len())
+        .filter_map(|c| program.producer_of(c))
         .max();
     if let Some(hi) = hi {
         for ins in &program.instrs[..=hi.index()] {
@@ -227,11 +245,7 @@ pub fn realize(
         }
     }
     // A cell the document has not (dropped by the inversion) reads as NaN.
-    out.extend(
-        requests
-            .iter()
-            .map(|&(c, _)| scratch.get(c.index()).copied().unwrap_or(f64::NAN)),
-    );
+    out.extend(read().map(|c| scratch.get(c.index()).copied().unwrap_or(f64::NAN)));
     inv
 }
 
@@ -757,7 +771,8 @@ impl RequestEngine<'_> {
     /// (INTERACTION-1.4, [`Drag`]): where a constraint on some of them would
     /// deform it, the others take the shift the constraint gave, if that is
     /// a move it may make, else the nearest such move one of them landed on
-    /// that they all accept. False, the drag refused, for none.
+    /// that they all accept. False, the drag refused, for none, and for one
+    /// that would change `count`, how many points it has.
     fn keep_shape(
         &mut self,
         n: usize,
@@ -765,6 +780,7 @@ impl RequestEngine<'_> {
         inp: &[f64],
         desired: &[Option<f64>],
         produced: &mut Produced,
+        count: Option<CellIdx>,
     ) -> bool {
         // Points of its own go where they are put.
         if (produced.writes.iter()).all(|(c, _)| self.essentials.contains(&c.index())) {
@@ -794,6 +810,26 @@ impl RequestEngine<'_> {
             turned_by,
             min_shrink: inp.get(2 * n + 2).copied().unwrap_or(0.0),
         };
+        // One that would change how many points the shape has has no move of
+        // those it has now.
+        if let Some(count) = count {
+            let asks: Vec<(CellIdx, f64)> =
+                (cells.iter().copied().zip(asked.iter().flatten().copied())).collect();
+            let mut out = Vec::with_capacity(asks.len() + 1);
+            realize_with(
+                self.program,
+                &mut self.sym,
+                self.cells,
+                self.essentials.clone(),
+                &asks,
+                Some(count),
+                &mut out,
+            );
+            let now = self.cells.get(count.index());
+            if out.last() != now {
+                return false;
+            }
+        }
         let mut lands = |to: &[Pt]| {
             let asks: Vec<(CellIdx, f64)> =
                 (cells.iter().copied().zip(to.iter().flatten().copied())).collect();
@@ -1403,7 +1439,9 @@ impl RequestEngine<'_> {
                     }
                     ok && match v {
                         VecOp::Shape { n, opts } => {
-                            self.keep_shape(usize::from(n), opts, &inp, &desired, &mut produced)
+                            let count = inputs.last().copied().filter(|_| opts.counted);
+                            let n = usize::from(n);
+                            self.keep_shape(n, opts, &inp, &desired, &mut produced, count)
                         }
                         _ => true,
                     }

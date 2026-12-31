@@ -9,7 +9,7 @@
 
 use super::*;
 
-use crate::aggregate::{AggregateTree, Counter, Fill, rigid_opts, rigid_vertex};
+use crate::aggregate::{AggregateTree, COUNTED_TUPLE, Counter, Fill, rigid_opts, rigid_vertex};
 use crate::components::{AggOp, Aggregate, ArgFrom, Collection, PropFrom, Scored};
 use crate::program::SymKind;
 
@@ -266,8 +266,19 @@ impl<'c> Builder<'c> {
                         .then(|| ty.default_sel())
                         .flatten()
                         .and_then(|sel| self.sel_slots(item, sel));
+                    let counted = coords.is_some().then(|| ty.counted_coords()).flatten();
                     let pair =
                         match (coords, ty.math_list_ports()) {
+                            // As many of them as it has (#2989).
+                            (Some(_), _) if let Some(ports) = counted => {
+                                let xs: Vec<SlotId> =
+                                    ports.into_iter().map(|p| self.slot(item, p)).collect();
+                                let scope = self.components.scope[item.index()];
+                                let tuple = self.op_slot(COUNTED_TUPLE, &xs, scope);
+                                self.typed_slots
+                                    .push((tuple, crate::program::ValueType::Math));
+                                (tuple, self.missing_slot())
+                            }
                             // A point's or a vector's coordinates: the tuple
                             // of them, one alone its number.
                             (Some(xs), _) => match xs[..] {
@@ -421,7 +432,7 @@ impl<'c> Builder<'c> {
                 self.fill_aggregate(head, AggOp::Rigid(opts), BuiltSource::Const(f64::NAN));
                 continue;
             }
-            given.extend((1..=3).map(|k| self.slot(c, at + k)));
+            given.extend((1..=3 + usize::from(opts.counted)).map(|k| self.slot(c, at + k)));
             let n = crate::limits::byte(n);
             let shape = self.op_source(OpSpec::Vec(VecOp::Shape { n, opts }), &given);
             self.fill_aggregate(head, AggOp::Rigid(opts), shape);
@@ -465,11 +476,33 @@ impl<'c> Builder<'c> {
                 continue;
             }
             let mut coords: Vec<SlotId> = Vec::new();
+            let mut dims: Vec<SlotId> = Vec::new();
             for item in self.shown_child_comps(c) {
                 let ty = self.components.component_type[item.index()];
                 let xy = ty.default_sel().and_then(|sel| self.sel_slots(item, sel));
                 coords.extend(xy.into_iter().flatten());
+                if let Some(n) = ty.prop_index("numDimensions") {
+                    dims.push(self.slot(item, n));
+                }
             }
+            // What is measured is in the plane: a blank while a point has
+            // another number of coordinates (ADR 0137), as a polygon's.
+            let in_plane = (!coords.is_empty()).then(|| {
+                let most: Vec<SlotId> = dims
+                    .chunks(crate::limits::MAX_VEC_IN)
+                    .map(|part| {
+                        let n = crate::limits::byte(part.len());
+                        let op = crate::program::Reduction::Max;
+                        self.op_slot(OpSpec::Vec(VecOp::Reduce { op, n }), part, inst.scope)
+                    })
+                    .collect();
+                let most = most
+                    .into_iter()
+                    .reduce(|a, b| self.op_slot(OpSpec::Max, &[a, b], inst.scope))
+                    .expect("a point: checked above");
+                let two = self.const_slot(2.0);
+                self.op_slot(OpSpec::Eq, &[most, two], inst.scope)
+            });
             // More than one instruction reads: not measured.
             let too_many = coords.len() > usize::from(u16::MAX);
             let n = if too_many { 0 } else { coords.len() / 2 };
@@ -490,7 +523,11 @@ impl<'c> Builder<'c> {
                             [head, other]
                         }
                     };
-                    BuiltSource::Alias(of[usize::from(k)])
+                    let of = of[usize::from(k)];
+                    match in_plane {
+                        Some(p) => self.op_source(OpSpec::Vec(VecOp::Choose { n: 1 }), &[p, of]),
+                        None => BuiltSource::Alias(of),
+                    }
                 };
                 self.fill_aggregate(s, op, source);
             }

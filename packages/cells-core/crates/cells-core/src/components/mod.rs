@@ -2630,6 +2630,16 @@ impl ComponentType {
             && matches!(self.default_sel(), Some(PropSel::Parts { .. }))
     }
 
+    /// The ports a list reads an item with coordinates from, where the type
+    /// counts them (a point, a vector): how many it has, then each (#2989).
+    /// None for a type that always has as many as it reads.
+    pub(crate) fn counted_coords(self) -> Option<Vec<usize>> {
+        ["numDimensions", "x", "y", "z", "x4"]
+            .into_iter()
+            .map(|name| self.prop_index(name))
+            .collect()
+    }
+
     /// Where a math list reads an item of this type (`SymKind::ListOfMath`):
     /// its expression's port (None for a number, held as one) and its
     /// value's. None for a text, boolean or point.

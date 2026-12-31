@@ -1857,3 +1857,13 @@ pub(crate) fn rigid_vertex(p: &Source) -> Option<usize> {
         _ => None,
     }
 }
+
+/// The tuple of a point's coordinates, as many as it has (its count, then
+/// each: `ComponentType::counted_coords`), one alone its number.
+pub(crate) const COUNTED_TUPLE: crate::program::OpSpec =
+    crate::program::OpSpec::Sym(crate::program::SymKind::LiveList {
+        n: 4,
+        width: 1,
+        bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
+        kinds: 0,
+    });

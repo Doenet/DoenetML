@@ -286,3 +286,23 @@ fn a_drag_through_an_extend_reaches_the_points() {
         assert_eq!(at(&d, "s"), now, "{rigid}");
     }
 }
+
+/// A whole drag that would change how many points it has, through a vertex
+/// that reads the count, moves nothing (INTERACTION-1.4); one that leaves
+/// the count moves it by what its points can (their `y`).
+#[test]
+fn a_whole_drag_that_would_change_the_count_is_refused() {
+    let to = [[3.0, 6.0], [1.0, 7.0], [2.0, 1.0], [3.0, 1.0]];
+    let to: Vec<(usize, [f64; 2])> = to.into_iter().enumerate().collect();
+    for (first, now) in [
+        ("$n", [[2.0, 5.0], [0.0, 6.0], [1.0, 0.0], [2.0, 0.0]]),
+        ("2", [[2.0, 6.0], [0.0, 7.0], [1.0, 1.0], [2.0, 1.0]]),
+    ] {
+        let mut d = load(&format!(
+            r#"<math name="n">2</math><graph><shortDescription>g</shortDescription><repeatForSequence name="r" from="1" to="$n" valueName="v"><point>($v,0)</point></repeatForSequence><polygon name="s" rigid vertices="({first},5) (0,6) $r"/></graph>"#
+        ))
+        .unwrap();
+        drag(&mut d, &to);
+        assert_eq!(vertices(&d), now, "{first}");
+    }
+}

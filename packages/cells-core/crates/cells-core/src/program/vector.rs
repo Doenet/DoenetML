@@ -140,6 +140,9 @@ pub struct RigidOpts {
     pub translate: bool,
     /// The point it rotates and scales about.
     pub pivot: Pivot,
+    /// Whether how many points it has is a value, which its last input
+    /// holds: a drag that would change it is refused.
+    pub counted: bool,
 }
 
 impl RigidOpts {
@@ -149,6 +152,7 @@ impl RigidOpts {
         rotate: true,
         translate: true,
         pivot: Pivot::Centroid,
+        counted: false,
     };
 }
 
@@ -260,7 +264,8 @@ impl Produced {
 pub enum VecOp {
     /// Identity on `n` points (2n outputs) that move rigidly. Inputs are the
     /// 2n coordinates, a pivot point (NaN unless [`Pivot::Point`]), and the
-    /// least a pure dilation may shrink the shape to (`minShrink`).
+    /// least a pure dilation may shrink the shape to (`minShrink`); then how
+    /// many points it has, where that is a value ([`RigidOpts::counted`]).
     Shape {
         /// How many points.
         n: u8,
@@ -2642,7 +2647,7 @@ impl VecOp {
     /// How many input cells it reads.
     pub const fn n_in(&self) -> usize {
         match *self {
-            VecOp::Shape { n, .. } => 2 * n as usize + 3,
+            VecOp::Shape { n, opts } => 2 * n as usize + 3 + opts.counted as usize,
             VecOp::CircleCenterPoint => 4,
             VecOp::CirclePoints { n } => 2 * n as usize,
             VecOp::CircleTwoPointsRadius => 5,
@@ -4784,6 +4789,7 @@ fn invert_rigid(
             rotate,
             translate,
             pivot,
+            counted: _,
         } = opts;
         let min_shrink = inp[2 * n + 2];
         let one = specified.len() == 1;
