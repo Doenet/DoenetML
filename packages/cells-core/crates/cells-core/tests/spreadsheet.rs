@@ -318,6 +318,32 @@ fn the_cells_read_as_points() {
     assert_eq!(shows("q"), "＿");
 }
 
+/// A list made from one place read as a point holds that point, by any
+/// address a place has (spreadsheet.points-in-cells).
+#[test]
+fn a_list_of_one_place_read_as_a_point() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+          <row><cell>(1,2)</cell><cell>3</cell></row>
+          <row><cell>(3,4)</cell><cell>(5,6)</cell></row>
+        </spreadsheet><mathInput name="n" prefill="1"/>
+        <p name="p"><pointList extend="$s.pointsInCellA2"/> <pointList extend="$s.pointsInCells[2][1]"/></p>
+        <p name="q"><pointList extend="$s.pointsInCellB1"/></p>
+        <p name="r"><pointList name="l" extend="$s.pointsInRow2[$n]"/> $l[1].x</p>"#,
+    )
+    .unwrap();
+    let shows =
+        |doc: &cells_core::Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shows(&doc, "p"), "(3, 4) (3, 4)");
+    assert_eq!(shows(&doc, "q"), "＿");
+    assert_eq!(shows(&doc, "r"), "(3, 4) 3");
+    let n = doc.resolve_path("n").unwrap();
+    let two = doc.parse_math_for(n, "2").unwrap();
+    doc.act(n, "updateImmediateValue", &[two]);
+    doc.act(n, "updateValue", &[]);
+    assert_eq!(shows(&doc, "r"), "(5, 6) 5");
+}
+
 /// A spreadsheet in a copy of what holds it has places of its own
 /// (COPIES-1.1): what was typed in it went to the original's. One in an
 /// extend shares them.

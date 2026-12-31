@@ -17017,7 +17017,7 @@ impl SourceReader<'_> {
     /// or range read as points names (`$s.pointsInCells`, planned where a
     /// list extends it, `Arenas::whole_points`): a reference to each
     /// place's point, row by row (by column for `pointsInColumns`), a
-    /// blank where it holds none (#5253).
+    /// blank where it holds none (#5253). One place's is that place's.
     /// None for a reference to anything else.
     pub(in crate::compile) fn grid_point_refs(
         &self,
@@ -17029,6 +17029,10 @@ impl SourceReader<'_> {
         let &name = self.dast.macro_path(plan.node).last()?;
         let (address, _) = GridAddress::read_as(self.dast.strings.get(name).trim())
             .filter(|&(_, r)| r == ReadAs::Point)?;
+        // One place (`$s.pointsInCellA2`, `$s.pointsInRow1[$n]`): its point.
+        if (plan.prop.as_ref()).is_some_and(|prop| prop.name() == "point") {
+            return Some(Ok(vec![p]));
+        }
         let lines = match self.grid_lines(ar, t, p)? {
             Ok(lines) => lines,
             Err(error) => return Some(Err(error)),
