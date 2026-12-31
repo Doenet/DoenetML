@@ -69,6 +69,8 @@ type InputChild = {
     htmlId: string;
     fullButton: boolean;
     drawsButton: boolean;
+    /** Whether Enter in it submits the answer, when it is its only one. */
+    enterSubmits: boolean;
     /** Whether the answer made it (from what the answer holds): it has no
      * node of the source. */
     made: boolean;
@@ -82,6 +84,15 @@ const DRAWS_BUTTON = new Set([
     "booleanInput",
     "numberInput",
     "fractionInput",
+]);
+
+/** The inputs made of several boxes, where Enter in a box enters what they
+ * hold and submits nothing, as in `DoenetViewer`: the rest may still be
+ * empty. A choice's own inputs aren't the answer's either. */
+const ENTER_ONLY_ENTERS = new Set([
+    "matrixInput",
+    "fractionInput",
+    "choiceInput",
 ]);
 
 type StoredElement = {
@@ -129,6 +140,7 @@ function useInputChild(
                         (element.name === "choiceInput" && !props.inline) ||
                         (element.name === "textInput" &&
                             Boolean(props.expanded)),
+                    enterSubmits: !ENTER_ONLY_ENTERS.has(element.name),
                     made: element.data?.node === undefined,
                 };
             }
@@ -138,6 +150,7 @@ function useInputChild(
             a?.htmlId === b?.htmlId &&
             a?.fullButton === b?.fullButton &&
             a?.drawsButton === b?.drawsButton &&
+            a?.enterSubmits === b?.enterSubmits &&
             a?.made === b?.made,
     );
     return React.useMemo(
@@ -306,7 +319,9 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     return (
         <span id={htmlId} style={answerStyle(stacked)}>
             <AnswerSubmitContext.Provider
-                value={disabled ? null : submitWithPending}
+                value={
+                    input?.enterSubmits && !disabled ? submitWithPending : null
+                }
             >
                 <DelegatedCheckWorkContext.Provider value={delegated}>
                     {inputs}

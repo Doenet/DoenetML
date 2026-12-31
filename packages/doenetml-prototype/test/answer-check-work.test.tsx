@@ -28,6 +28,7 @@ import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element, loadAllLazyRenderers } from "../src/renderers";
 import { Answer } from "../src/renderers/doenet/answer";
 import { PENDING_DELAY_MS } from "../src/renderers/doenet/_check-work";
+import { WithVirtualKeyboard } from "../src/viewer/virtual-keyboard";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
 // This file's documents share one store, as one page's document does.
@@ -124,11 +125,16 @@ async function open(source: string) {
     act(() =>
         root.render(
             <Provider store={testStore as any}>
-                <Element
-                    id={flat.children[0].id}
-                    ancestors=""
-                    annotation="original"
-                />
+                <WithVirtualKeyboard
+                    addVirtualKeyboard={true}
+                    externalVirtualKeyboardProvided={true}
+                >
+                    <Element
+                        id={flat.children[0].id}
+                        ancestors=""
+                        annotation="original"
+                    />
+                </WithVirtualKeyboard>
             </Provider>,
         ),
     );
@@ -251,6 +257,64 @@ describe("an answer's check-work button", () => {
         });
         expect(b.className).toBe("check-work check-work-correct");
         expect(announced(b)).toBe("Correct");
+    });
+
+    test("is not submitted by Enter where another box may be empty, as DoenetViewer's", async () => {
+        // The virtual keyboard's Enter, which a math field takes as the
+        // keyboard's; a text field takes the key itself.
+        const enter = (field: HTMLElement) =>
+            act(async () => {
+                field.focus();
+                if (field.tagName === "TEXTAREA") {
+                    window.dispatchEvent(
+                        new MessageEvent("message", {
+                            data: {
+                                subject: "keyboard",
+                                keyCommands: [
+                                    { type: "keystroke", command: "Enter" },
+                                ],
+                            },
+                            source: window.parent,
+                        }),
+                    );
+                } else {
+                    field.dispatchEvent(
+                        new KeyboardEvent("keydown", {
+                            key: "Enter",
+                            bubbles: true,
+                        }),
+                    );
+                }
+            });
+        for (const [inputs, when, id] of [
+            [
+                `<textInput name="t1"/><textInput name="t2"/>`,
+                `$t1 = hi and $t2 = you`,
+                "ans_button",
+            ],
+            [`<fractionInput name="fi"/>`, `$fi = 1/2`, "fi_button"],
+            [`<matrixInput name="ma"/>`, `$ma = $ma`, "ma_button"],
+        ]) {
+            await open(
+                `<answer name="ans">${inputs}<award><when>${when}</when></award></answer>`,
+            );
+            const fields = container.querySelectorAll<HTMLElement>(
+                "input.text-input, textarea",
+            );
+            expect(fields.length).toBeGreaterThan(0);
+            await enter(fields[0]);
+            expect(button(id).className).toBe(
+                "check-work check-work-unvalidated",
+            );
+        }
+        // While in an answer's one math input, it submits.
+        await open(
+            `<answer name="ans"><mathInput name="mi"/><award>x</award></answer>`,
+        );
+        await enter(container.querySelector("textarea")!);
+        expect(button("mi_button").className).toBe(
+            "check-work check-work-incorrect",
+        );
     });
 
     test("counts down the attempts left, and is disabled once none are", async () => {

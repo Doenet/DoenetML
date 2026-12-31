@@ -14,9 +14,12 @@ export const AnswerJustSubmittedContext = React.createContext<
 >(undefined);
 
 /**
- * The submit of the answer an input sits in, when that answer shows its
- * own check-work button: Enter in the input commits what was typed, then
- * submits it, as in `DoenetViewer`. None outside such an answer.
+ * The submit of the answer an input sits in, when the input is the answer's
+ * only one, so its check-work button is the input's: Enter in it commits
+ * what was typed, then submits it, as in `DoenetViewer`. None outside such
+ * an answer, in an answer with several inputs, and in an input of several
+ * boxes (a matrix's, a fraction's): there Enter only commits, as the other
+ * boxes may still be empty and a submission may use an attempt.
  */
 export const AnswerSubmitContext = React.createContext<(() => void) | null>(
     null,
