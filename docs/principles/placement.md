@@ -228,14 +228,6 @@ expectedFailures:
             - 'no error at "rendered=\"$r\""'
             - 'no error at "rendered=\"false\""'
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#5406"
-        reason: "rendered is read, with no error"
-        fails:
-            - "after the load: shows"
-            - 'no error at "rendered=\"$r\""'
-            - 'no error at "rendered=\"false\""'
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -381,14 +373,6 @@ expectedFailures:
             - 'after the load: no error at "rendered=\"false\""'
             - 'after the load: no error at "rendered=\"true\""'
             - 'after the load: no error at "rendered"'
-    cells:
-        ref: "#5406"
-        reason: "on an extend or a copy of a group, the group is refused; on a module it is an error, as it should be"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "rendered=\"false\""'
-            - 'after the load: unexpected error cells-banned at "<group extend=\"$g\" rendered=\"false\"><text>x</text></group>"'
-            - 'after the load: unexpected error cells-banned at "<group copy=\"$g\" rendered=\"false\"/>"'
 ```
 
 ```yaml case
@@ -403,13 +387,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0075 at "<boolean name=\"rendered\">false</boolean>"'
-    cells:
-        ref: "#5406"
-        reason: "rendered is taken for an attribute every module has, so the one declared is refused, and the copy's is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0075 at "<boolean name=\"rendered\">false</boolean>"'
-            - 'after the load: unexpected error doenet-e0004 at "rendered=\"true\""'
 ```
 
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend
