@@ -443,13 +443,13 @@ pub mod sticky_group {
 
     component! {
         /// `<stickyGroup>`: a container whose members snap to one another when
-        /// dragged. `threshold` NaN means the default.
+        /// dragged. `threshold` NaN is a blank one, which attracts nothing.
         tags: ["stickyGroup"],
         flags: [container],
         encloses: Sticky(threshold, relativeToGraphScales, angleThreshold),
         props {
-            // NaN while it isn't written; a negative one is read as not
-            // written (INTERACTION-2.5, #5605).
+            // The default while it isn't written (#5606); a negative one is
+            // read as not written (INTERACTION-2.5, #5605).
             threshold: by_planner,
             relativeToGraphScales: by_planner { boolean },
             // How near an edge's direction, in radians, a rigid member that
@@ -480,16 +480,15 @@ pub mod sticky_group {
         let a = Attrs::of(ctx.record());
         threshold_checks(ctx, None, "threshold", a.threshold.as_ref(), true);
         threshold_checks(ctx, None, "angleThreshold", a.angleThreshold.as_ref(), true);
-        // Not written, the threshold is NaN, which the snap reads as half a
-        // unit, or a fiftieth of the graph's scale (`snap::Params`).
+        // Not written, the threshold is half a unit, or a fiftieth of the
+        // graph's scale.
         let relative = ctx
             .attr_fixed_text("relativeToGraphScales")
             .is_some_and(|t| t.trim().eq_ignore_ascii_case("true") || t.trim().is_empty());
-        let default = if relative && ctx.parent_in_graph() {
-            0.02
-        } else {
-            0.5
-        };
+        let in_graph = ctx
+            .enclosing_graph_prop(super::graph::Props::PORTS.curveXmin)
+            .is_some();
+        let default = if relative && in_graph { 0.02 } else { 0.5 };
         let angle_default = 0.03 * std::f64::consts::PI;
         let mut wiring = ElemWiring::of(ComponentType::StickyGroup);
         let held =
@@ -502,7 +501,23 @@ pub mod sticky_group {
                     None => Wire::given_by(id, unwritten),
                 }
             };
-        let threshold = held(&mut wiring, a.threshold, attr::threshold, NO_VALUE, default);
+        // By a `relativeToGraphScales` a value gives, by that value.
+        let follows = a.threshold.is_none()
+            && in_graph
+            && a.relativeToGraphScales.is_some()
+            && ctx.attr_fixed_text("relativeToGraphScales").is_none();
+        let threshold = if follows {
+            let at = Props::PORTS.relativeToGraphScales;
+            let place = wiring.hidden(Source::computed_k(OpSpec::Add, at, 1.0));
+            let [apart, scaled] = [0.5, 0.02].map(|v| wiring.hidden(Source::constant(v)));
+            Source::vector(
+                crate::program::VecOp::Choose { n: 2 },
+                vec![place, apart, scaled],
+            )
+            .into()
+        } else {
+            held(&mut wiring, a.threshold, attr::threshold, default, default)
+        };
         let angle = held(
             &mut wiring,
             a.angleThreshold,

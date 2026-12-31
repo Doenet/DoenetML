@@ -36,17 +36,12 @@ pub(crate) struct Params {
 }
 
 impl Params {
-    /// The group's threshold cell (NaN: the default), its angle threshold,
+    /// The group's threshold cell (NaN: blank, which attracts nothing,
+    /// INTERACTION-2.5), its angle threshold,
     /// its `relativeToGraphScales` flag and the enclosing graph's bounds (NaN
     /// without a graph), as the current core combines them.
     pub(crate) fn new(threshold: f64, angle: f64, relative: bool, bounds: [f64; 4]) -> Params {
         let [xmin, xmax, ymin, ymax] = bounds;
-        let have_graph = !xmin.is_nan();
-        let threshold = if threshold.is_nan() {
-            if relative && have_graph { 0.02 } else { 0.5 }
-        } else {
-            threshold
-        };
         let (sx, sy) = (xmax - xmin, ymax - ymin);
         let scales = if relative && sx.is_finite() && sx > 0.0 && sy.is_finite() && sy > 0.0 {
             [sx, sy]
@@ -962,7 +957,7 @@ mod tests {
 
     #[test]
     fn relative_threshold_uses_graph_scales() {
-        let p = Params::new(f64::NAN, 0.1, true, [-10.0, 10.0, -10.0, 10.0]);
+        let p = Params::new(0.02, 0.1, true, [-10.0, 10.0, -10.0, 10.0]);
         assert_eq!(
             p,
             Params {
@@ -971,9 +966,11 @@ mod tests {
                 scales: [20.0, 20.0]
             }
         );
-        assert_eq!(
-            Params::new(f64::NAN, 0.1, false, [f64::NAN; 4]).threshold,
-            0.5
+        // A blank threshold stays blank (INTERACTION-2.5).
+        assert!(
+            Params::new(f64::NAN, 0.1, true, [f64::NAN; 4])
+                .threshold
+                .is_nan()
         );
         assert_eq!(
             Params::new(0.3, 0.1, true, [f64::NAN; 4]),

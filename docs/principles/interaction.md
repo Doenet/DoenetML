@@ -10928,12 +10928,6 @@ expectedFailures:
             - 'no info at "threshold=\"$n\""'
             - "after step 1 (typeMath): p shows"
             - "after step 2 (reload): p shows"
-    cells:
-        ref: "#5620, #5180"
-        reason: "a blank threshold attracts from any distance, and there is no info at load"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (reload): p shows"
 ```
 
 ```yaml case
@@ -11067,14 +11061,6 @@ expectedFailures:
         reason: "no info at load"
         fails:
             - 'no info at "threshold=\"$n\""'
-    cells:
-        ref: "#5694, #5180"
-        reason: "a blank threshold attracts from any distance, and there is no info at load"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 4 (drag): p shows"
 ```
 
 ```yaml case
@@ -11146,12 +11132,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "threshold=\"$n\""'
-            - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5620, #5694, #5180"
-        reason: "a blank threshold attracts from any distance, and there is no info at load"
-        fails:
-            - "after the load: p shows"
             - "after step 1 (drag): p shows"
 ```
 
@@ -11443,12 +11423,6 @@ doenetML: |
     <p name="p">$s.threshold $t.threshold $s.angleThreshold</p>
 expect:
     showsOf: [{ name: p, shows: "0.5 0.02 0.0942" }]
-expectedFailures:
-    cells:
-        ref: "#5606"
-        reason: "the threshold reads NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ---

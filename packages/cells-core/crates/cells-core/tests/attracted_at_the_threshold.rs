@@ -61,3 +61,28 @@ fn a_sticky_group_attracts_at_its_threshold() {
         assert_eq!(text(&doc, "p").replace(' ', ""), shown);
     }
 }
+
+/// Not written it is its default, 0.5 or a fiftieth of the graph (#5606);
+/// blank, it attracts nothing (#5694).
+#[test]
+fn a_sticky_groups_threshold_is_its_default_unless_blank() {
+    let group = |attrs: &str| {
+        format!(
+            r#"<mathInput name="n"/><booleanInput name="b"/><graph xMin="-10" xMax="10" yMin="-10" yMax="10"><stickyGroup name="g" {attrs}><point name="A">(3,0)</point><point name="B">(-5,-5)</point></stickyGroup></graph><p name="p">$g.threshold</p><p name="q">$B</p>"#
+        )
+    };
+    for (attrs, threshold, shown) in [
+        ("", "0.5", "(3,0)"),
+        ("relativeToGraphScales", "0.02", "(3,0)"),
+        (r#"relativeToGraphScales="$b""#, "0.5", "(3,0)"),
+        (r#"threshold="$n""#, "＿", "(3.3,0)"),
+    ] {
+        let mut doc = load(&group(attrs)).unwrap();
+        assert_eq!(text(&doc, "p"), threshold, "{attrs}");
+        move_point(&mut doc, "B", 3.3, 0.0);
+        assert_eq!(text(&doc, "q").replace(' ', ""), shown, "{attrs}");
+    }
+    let mut doc = load(&group(r#"relativeToGraphScales="$b""#)).unwrap();
+    common::set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "0.02");
+}
