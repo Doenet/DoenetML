@@ -66,6 +66,9 @@ component! {
         xs: Scalars,
         open: Flag(false),
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042), as on a point's.
+    actions { pointClicked: super::point::nothing [Click], pointFocused: super::point::nothing [Focus] }
     children: Math {
         constraints: [
             ConstrainTo,

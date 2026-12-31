@@ -93,6 +93,9 @@ component! {
         parallelTo: Written,
         perpendicularTo: Written,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042), as on a line's.
+    actions { lineClicked: super::point::nothing [Click], lineFocused: super::point::nothing [Focus] }
     children: None,
     planner: Plan(plan),
 }

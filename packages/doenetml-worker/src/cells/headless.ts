@@ -767,7 +767,7 @@ function runAction(
                   })
                 : rendererAction(doc, { componentIdx: c, actionName, args });
         }
-        // The click itself, which sets nothing off in the core yet.
+        // A click, as a renderer sends it: what waits on it acts (#5903).
         case "equilibriumPoint.pointClicked":
         case "equilibriumLine.lineClicked":
         // A focus (#5903), as a renderer sends it: what waits on it acts.

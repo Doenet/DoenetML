@@ -141,6 +141,9 @@ component! {
         // Read back as written (its echo), as a curve's.
         numDiscretizationPoints: Text,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042), as on a curve's.
+    actions { curveClicked: super::point::nothing [Click], curveFocused: super::point::nothing [Focus] }
     children: Math { functions: [Function], controls: [BezierControls] },
     planner: Plan(plan),
 }
