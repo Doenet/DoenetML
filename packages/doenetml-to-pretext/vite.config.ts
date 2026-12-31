@@ -6,6 +6,7 @@ import {
     cellsWasmNotInlinedPlugin,
     ignoreWireitCachesPlugin,
 } from "../../scripts/vite-plugins";
+import { noJsCorePlugin } from "../../scripts/published-build-guard";
 
 // These are the dependencies that will not be bundled into the library.
 const EXTERNAL_DEPS = ["react", "react-dom"];
@@ -45,6 +46,8 @@ export default defineConfig(({ mode }) => {
             // The cells glue's own default URL for its WASM would inline it
             // a second time; `src/cells-core.ts` always hands it the bytes.
             cellsWasmNotInlinedPlugin(),
+            // The Python package publishes this build to PyPI.
+            noJsCorePlugin(),
             ...(pretextXmlBuild ? [] : [dts({ rollupTypes: true })]),
         ],
         server: {

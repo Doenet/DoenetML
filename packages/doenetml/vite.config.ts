@@ -139,10 +139,11 @@ export default defineConfig(({ command, mode }) => {
                             },
                         }),
                     },
-                    // The fonts `style.css` loads.
+                    // The fonts the stylesheet loads, from beside it: the
+                    // demo page's is in `assets/`.
                     {
                         src: path.join(editorDist, "fonts/files/*.woff2"),
-                        dest: "fonts/files/",
+                        dest: demo ? "assets/fonts/files/" : "fonts/files/",
                     },
                     // The page npm shows (`dist/` is what is published). This
                     // package's own README is about its development.

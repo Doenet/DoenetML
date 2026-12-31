@@ -100,7 +100,7 @@ user's standing rule); these differences are expected and not reported as gaps:
   `doenet-editor-horiz`, `doenet-viewer` fences);
 - `spec`: the `doenetML` of the `yaml case` blocks in `docs/principles` and `docs/tags`;
 - `cypress`: each `doenetML` template literal without `${…}` in the Cypress specs
-  (the initial render only, not the spec's steps);
+  here and in `packages/doenetml-legacy` (the initial render only, not the spec's steps);
 - `dir`: every `.doenet` file under each `--dir`.
 
 `--sample N` (default 60) takes a fixed, seeded sample of N per source (`--sample 0`
