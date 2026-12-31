@@ -27,7 +27,12 @@ import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element, loadAllLazyRenderers } from "../src/renderers";
 import { Answer } from "../src/renderers/doenet/answer";
-import { PENDING_DELAY_MS } from "../src/renderers/doenet/_check-work";
+import {
+    CheckWorkButton,
+    PENDING_DELAY_MS,
+    useSubmitWithPending,
+} from "../src/renderers/doenet/_check-work";
+import { AnswerSubmitContext } from "../src/renderers/doenet/_input-credit";
 import { WithVirtualKeyboard } from "../src/viewer/virtual-keyboard";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
@@ -141,6 +146,16 @@ async function open(source: string) {
     const idOf = (name: string, nth = 0) =>
         flat.elements.filter((e) => e?.name === name)[nth]!.data.id;
     return {
+        /** Submit the first answer, as a press of Enter in an input sends it. */
+        enter: () =>
+            act(() =>
+                send({
+                    component: "answer",
+                    componentIdx: idOf("answer"),
+                    actionName: "submitAnswer",
+                    args: { ifChanged: true },
+                }),
+            ),
         /** Type `text` into the `nth` math input, as a commit sends it. */
         type: (text: string, nth = 0) =>
             act(() =>
@@ -370,6 +385,85 @@ describe("an answer's check-work button", () => {
         expect(shown(button("sec_button"))).toBe("Check Work");
     });
 
+    test("a second Enter in its input, with nothing changed, uses no attempt (answer.resubmit)", async () => {
+        const doc = await open(
+            `<answer name="ans" maxNumAttempts="3"><mathInput name="mi"/><award><math>x</math></award></answer>`,
+        );
+        const left = () =>
+            container.querySelector("[data-test=attempts-remaining]")!
+                .textContent;
+        doc.type("y");
+        doc.enter();
+        doc.enter();
+        expect(left()).toContain("2 attempts remaining");
+        // One changed is submitted, though it is what was submitted.
+        doc.type("z");
+        doc.type("y");
+        doc.enter();
+        doc.enter();
+        expect(left()).toContain("1 attempt remaining");
+    });
+
+    test.each([
+        "section",
+        "problem",
+        "aside",
+        "proof",
+        "document",
+        "div",
+        "p",
+        "ol",
+        "li",
+    ])(
+        "a %s's says the response was saved, not how it did, when correctness is hidden (#5846)",
+        async (tag) => {
+            const answer = `<answer name="ans"><mathInput name="mi"/><award><math>x</math></award></answer>`;
+            const open_ = `<${tag} name="c" sectionWideCheckWork documentWideCheckWork startOpen showCorrectness="false">`;
+            const inner = tag === "ol" ? `<li>${answer}</li>` : answer;
+            const source = `${open_}${inner}</${tag}>`.replace(
+                tag === "document"
+                    ? " sectionWideCheckWork"
+                    : " documentWideCheckWork",
+                "",
+            );
+            const doc = await open(
+                tag === "li" ? `<ol>${source}</ol>` : source,
+            );
+            const b = button("c_button");
+            expect(shown(b)).toBe("Submit Response");
+            for (const entry of ["y", "x"]) {
+                doc.type(entry);
+                await click(b);
+                expect(b.className).toBe(
+                    "check-work check-work-response-saved",
+                );
+                expect(shown(b)).toBe("Response Saved");
+                expect(announced(b)).toBe("Response Saved");
+                // Nothing drawn, titled or said around it tells which.
+                expect(
+                    container.innerHTML.match(/(?<!auto)correct(?!ness)/gi),
+                ).toBeNull();
+            }
+        },
+    );
+
+    test("a matching's name says how it did only where it shows it (#5846)", async () => {
+        for (const [written, expected] of [
+            ["", "Match the items (Incorrect)"],
+            [' showCorrectness="false"', "Match the items"],
+        ]) {
+            await open(
+                `<matching name="m"${written}><match><premise>one</premise><response>uno</response></match><match><premise>two</premise><response>dos</response></match></matching>`,
+            );
+            await click(button("m_button"));
+            expect(
+                container
+                    .querySelector("[data-test=matching-root]")!
+                    .getAttribute("aria-label"),
+            ).toBe(expected);
+        }
+    });
+
     test("a section's, showing its verdict, uses no attempt when pressed again (#3973)", async () => {
         const doc = await open(
             `<section name="sec" sectionWideCheckWork maxNumAttempts="2"><answer name="ans"><mathInput name="mi"/><award><math>x</math></award></answer></section>`,
@@ -532,5 +626,52 @@ describe("the check-work button without a core", () => {
         expect(announced(b)).toBe("Checking answer");
         await core.answer();
         expect(b.className).toBe("check-work check-work-unvalidated");
+    });
+
+    test("sends an entry made while the one before is still being checked, or its verdict still shows", async () => {
+        const { store: s, sent, answer } = waitingStore();
+        const Enter = () => {
+            const submit = React.useContext(AnswerSubmitContext);
+            return <button id="enter" onClick={() => submit?.()} />;
+        };
+        const draw = (props: Record<string, unknown>) =>
+            act(() =>
+                root.render(
+                    <Provider store={s}>
+                        <SubmitButton props={props} />
+                    </Provider>,
+                ),
+            );
+        const SubmitButton = ({ props }: { props: any }) => {
+            const { submitEntry, submitWithPending } = useSubmitWithPending(
+                React.useCallback(() => s.dispatch({}), []),
+            );
+            return (
+                <AnswerSubmitContext.Provider value={submitEntry}>
+                    <Enter />
+                    <CheckWorkButton
+                        id="b"
+                        label="Check Work"
+                        showText={true}
+                        pending={false}
+                        {...props}
+                        onSubmit={submitWithPending}
+                    />
+                </AnswerSubmitContext.Provider>
+            );
+        };
+        draw({ state: "incorrect", coreChecksChanged: true });
+        await click(button("enter"));
+        await click(button("enter"));
+        expect(sent()).toBe(2);
+        await answer();
+        await answer();
+        await click(button("b"));
+        expect(sent()).toBe(1);
+        await answer();
+        // A container's goes by its verdict.
+        draw({ state: "incorrect" });
+        await click(button("b"));
+        expect(sent()).toBe(0);
     });
 });

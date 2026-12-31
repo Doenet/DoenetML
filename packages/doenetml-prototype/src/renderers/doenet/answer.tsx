@@ -217,8 +217,13 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     } = node.data.props;
 
     const send = useCoreAction("answer", id);
-    const submitAnswer = React.useCallback(() => send("submitAnswer"), [send]);
-    const { pending, submitWithPending } = useSubmitWithPending(submitAnswer);
+    // Pressed again with nothing changed, it submits nothing.
+    const submitAnswer = React.useCallback(
+        () => send("submitAnswer", { ifChanged: true }),
+        [send],
+    );
+    const { pending, submitWithPending, submitEntry } =
+        useSubmitWithPending(submitAnswer);
 
     const toInput = Boolean(delegateCheckWorkToInput);
     const input = useInputChild(node.children, toInput);
@@ -308,6 +313,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
                 nextCreditFactor,
             }}
             pending={pending}
+            coreChecksChanged={true}
             onSubmit={submitWithPending}
         />
     );
@@ -319,9 +325,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     return (
         <span id={htmlId} style={answerStyle(stacked)}>
             <AnswerSubmitContext.Provider
-                value={
-                    input?.enterSubmits && !disabled ? submitWithPending : null
-                }
+                value={input?.enterSubmits && !disabled ? submitEntry : null}
             >
                 <DelegatedCheckWorkContext.Provider value={delegated}>
                     {inputs}

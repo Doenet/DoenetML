@@ -167,10 +167,9 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         onKeyDown: (e) => {
             if (e.key === "Enter") {
                 updateValue();
-                // Enter submits the answer it sits in, unless it is checked.
-                if (!expanded && (state ?? "unvalidated") === "unvalidated") {
-                    submit?.();
-                }
+                // Enter submits the answer it sits in; the worker submits
+                // nothing where what it holds was submitted already.
+                if (!expanded) submit?.();
             }
         },
     };
