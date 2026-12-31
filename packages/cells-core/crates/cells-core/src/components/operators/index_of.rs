@@ -249,7 +249,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     let as_text = compared == Mode::Text;
     let as_boolean = compared == Mode::Boolean;
     // Points and vectors are compared whole, as the tuples they are, as
-    // maths are (LISTS-2.5, #5328).
+    // maths are (LISTS-2.5, #5328); they have no order to search in.
+    if compared == Mode::Point && find == Find::Place {
+        return Err(Error::Unsupported(
+            "a <searchSorted> of points or vectors: they have no order to search in".into(),
+        ));
+    }
     let as_math = matches!(compared, Mode::Math | Mode::Point);
     let opts = if takes_target {
         None
