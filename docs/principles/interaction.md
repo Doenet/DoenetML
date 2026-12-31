@@ -850,15 +850,6 @@ expectedFailures:
             - 'after step 1 (typeText): p shows'
             - 'after step 2 (typeText): p shows'
             - 'after step 3 (typeText): p shows'
-    cells:
-        ref: "#5337"
-        reason: "no warning at the input, and an entry stays"
-        fails:
-            - 'no warning at "<textInput name=\"ti\">$m.format</textInput>"'
-            - 'no warning at "<textInput name=\"tb\" bindValueTo=\"$m.format\"/>"'
-            - 'after step 1 (typeText): p shows'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 3 (typeText): p shows'
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value

@@ -406,6 +406,24 @@ impl<'a> Planning<'a> {
             let spares = self.all_but_bounds(t, e);
             by.push(HoldBy { flag, spares });
         }
+        // A prop that takes no change is held always, whatever holds the
+        // rest (ATTRIBUTES, Tier 3, #5337).
+        let defs = component_type.prop_defs();
+        if defs
+            .iter()
+            .enumerate()
+            .any(|(pi, d)| d.takes_no_change && pi < n_props)
+        {
+            let spares = (defs.iter().enumerate())
+                .filter(|(_, d)| !d.takes_no_change)
+                .map(|(i, _)| i as u16)
+                .chain([crate::compile::ir::SPARES_PAST_TABLE])
+                .collect();
+            by.push(HoldBy {
+                flag: HoldFlag::Always,
+                spares,
+            });
+        }
         // What spares a flag spares the ports it is made of, so what fixed
         // an element can release it.
         for by in &mut by {

@@ -2155,6 +2155,10 @@ pub struct PropDef {
     pub written_by_action: bool,
     /// A renderer reads this prop.
     pub rendered: bool,
+    /// No write to this prop ever lands, whatever its attribute is written
+    /// as: which props take a change at all is the type's (ATTRIBUTES,
+    /// Tier 3; a math's `format`, #5337). Held as by a literal `fixed`.
+    pub takes_no_change: bool,
     /// A grader reads this prop.
     pub score: bool,
     /// An action reads this prop.
