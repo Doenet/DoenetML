@@ -190,7 +190,7 @@ pub enum Error {
     /// after a collection is the collection's own (LISTS-2.3), so it names
     /// nothing, and the message suggests an item or the count.
     #[error(
-        "'{name}' is a collection, which has no prop '{prop}'{}: a property after a collection is the collection's own. Name an item, as `${name}[1].{prop}`, or the count, `${name}.numItems`.",
+        "'{name}' is a collection, which has no prop '{prop}'{}: a property after a collection is the collection's own. Name an item, as `{suggestion}`, or the count, `${name}.numItems`.",
         names_nothing(name, prop)
     )]
     CollectionHasNoProp {
@@ -198,8 +198,13 @@ pub enum Error {
         name: String,
         /// Its tag.
         tag: String,
-        /// The prop it lacks.
+        /// What the reference writes after it, the prop it lacks first
+        /// (`P.x` of `$r.P.x`).
         prop: String,
+        /// The reference to an item it suggests, written whole: the
+        /// collection as written, an index, and the rest in the item's
+        /// spelling (`$r[1].P.x`, LISTS-2.3, #5139).
+        suggestion: String,
     },
     /// A reference path goes past `$name.prop` (or past what an index allows).
     #[error("reference path '${0}' is too deep; only $name and $name.prop are supported")]

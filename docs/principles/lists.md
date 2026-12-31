@@ -3268,16 +3268,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$r.t"'
             - 'after the load: unexpected warning doenet-w0200 at "$r1.P.x"'
             - 'after the load: unexpected warning doenet-w0200 at "$s.P.x"'
-    cells:
-        ref: "#5139"
-        reason: "after a name and a property the suggestion is missing or leaves out the property"
-        fails:
-            - 'after the load: no error at "$r.P.x" quoting ["$r.P.x","$r[1].P.x"]'
-            - 'after the load: no error at "$r1.P.x" quoting ["$r1.P.x","$r1[1].P.x"]'
-            - 'after the load: no error at "$s.P.x" quoting ["$s.P.x","$s[1].P.x"]'
-            - 'after the load: unexpected error cells-path-too-deep at "$r.P.x"'
-            - 'after the load: unexpected error cells-path-too-deep at "$r1.P.x"'
-            - 'after the load: unexpected error doenet-w0200 at "$s.P.x"'
 ```
 
 ```yaml case

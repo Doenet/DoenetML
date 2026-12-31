@@ -6593,11 +6593,7 @@ impl<'a> SourceReader<'a> {
                         if let At::Elem(e) = at
                             && self.choice(cid).num_to_select != Some(1)
                         {
-                            return Err(Error::CollectionHasNoProp {
-                                name: self.written_or_label(m, first + i, cur_t, e),
-                                tag: self.written_tag(cur_t, e),
-                                prop: name.into(),
-                            });
+                            return Err(self.collection_lacks(m, first + i, cur_t, e, name));
                         }
                         steps.push(Step::Item(
                             Collection::Picks,
@@ -7838,6 +7834,21 @@ impl<'a> SourceReader<'a> {
                                     {
                                         return Err(lacks);
                                     }
+                                    // A name an item holds, after a
+                                    // collection, with more after it: an
+                                    // error that suggests an index (#5139).
+                                    if sel.is_none()
+                                        && component_type.lists_items()
+                                        && !component_type.is_input()
+                                    {
+                                        return Err(self.collection_lacks(
+                                            m,
+                                            first + i,
+                                            cur_t,
+                                            e,
+                                            name,
+                                        ));
+                                    }
                                     return Err(Error::PathTooDeep(display.to_string()));
                                 }
                                 let coord = d.strings.get(names[i + 1]).trim();
@@ -8001,7 +8012,7 @@ impl<'a> SourceReader<'a> {
                                     && crate::components::values::list::is_typed_list(
                                         component_type,
                                     );
-                                let (name, tag, prop) = (
+                                let (name, tag, prop): (String, String, String) = (
                                     self.written_or_label(m, first + i, cur_t, e),
                                     self.written_tag(cur_t, e),
                                     if older {
@@ -8034,7 +8045,7 @@ impl<'a> SourceReader<'a> {
                                 let collection = older
                                     || component_type.lists_items() && !component_type.is_input();
                                 return Err(if collection {
-                                    Error::CollectionHasNoProp { name, tag, prop }
+                                    self.collection_lacks(m, first + i, cur_t, e, &prop)
                                 } else {
                                     Error::UnknownProp { name, tag, prop }
                                 });
@@ -10012,6 +10023,63 @@ impl<'a> SourceReader<'a> {
     /// reference `m` name: its label, or, of one with no name (a repeat a
     /// group holds, `$g.x`), those parts as written, `g`, so what the error
     /// suggests (`$g[1].x`) can be written.
+    /// The error at reference `m` naming a collection, element `e` of
+    /// template `t`, after its first `parts` parts, with a name or a prop
+    /// it lacks next (LISTS-2.3): the rest as written, and the reference to
+    /// an item it suggests, the collection as written, `[1]`, and the rest,
+    /// its first name spelled `item` (#5139).
+    fn collection_lacks(
+        &self,
+        m: NodeId,
+        parts: usize,
+        t: TemplateId,
+        e: ElemId,
+        item: &str,
+    ) -> Error {
+        let name = self.written_or_label(m, parts, t, e);
+        let written = if self.dast.is_macro(m) {
+            self.dast.macro_written(m)
+        } else {
+            String::new()
+        };
+        let (mut depth, mut dots, mut cut) = (0usize, 0usize, None);
+        for (at, c) in written.char_indices() {
+            match c {
+                '[' | '(' => depth += 1,
+                ']' | ')' => depth = depth.saturating_sub(1),
+                '.' if depth == 0 => {
+                    dots += 1;
+                    if dots == parts {
+                        cut = Some(at);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let (prop, suggestion) = match cut {
+            Some(at) => {
+                let (before, after) = (&written[..at], &written[at + 1..]);
+                let dollar = if before.starts_with('$') { "" } else { "$" };
+                let more = after.find('.').map_or("", |k| &after[k..]);
+                let first = after.split('.').next().unwrap_or(after);
+                // An index written on the name stays on it.
+                let index = first.find('[').map_or("", |k| &first[k..]);
+                (
+                    after.to_string(),
+                    format!("{dollar}{before}[1].{item}{index}{more}"),
+                )
+            }
+            None => (item.to_string(), format!("${name}[1].{item}")),
+        };
+        Error::CollectionHasNoProp {
+            tag: self.written_tag(t, e),
+            name,
+            prop,
+            suggestion,
+        }
+    }
+
     fn written_or_label(&self, m: NodeId, parts: usize, t: TemplateId, e: ElemId) -> String {
         let label = self.elem_label(t, e);
         if !label.starts_with('<') || !self.dast.is_macro(m) {

@@ -840,12 +840,17 @@ impl Error {
                 ("property", prop.clone()),
                 ("hasSuggestion", "false".to_string()),
             ]),
-            Error::CollectionHasNoProp { name, prop, tag } => Vec::from([
+            Error::CollectionHasNoProp {
+                name,
+                prop,
+                tag,
+                suggestion,
+            } => Vec::from([
                 ("reference", format!("{}.{prop}", shown_label(name))),
-                ("name", prop.clone()),
+                ("name", prop.split('.').next().unwrap_or(prop).to_string()),
                 ("component", tag.clone()),
                 ("kind", "property".to_string()),
-                ("suggestion", format!("{}[1].{prop}", shown_label(name))),
+                ("suggestion", suggestion.clone()),
             ]),
             Error::PathTooDeep(shown)
             | Error::DynamicIndex(shown)
