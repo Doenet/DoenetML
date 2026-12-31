@@ -1011,6 +1011,9 @@ pub(crate) fn fit_entry(
     kind: EntryKind,
     p: RefId,
 ) -> crate::error::Result<Option<Source>> {
+    if matches!(kind, EntryKind::Number | EntryKind::Math) && ctx.blank_label(p) {
+        return Ok(Some(Source::constant(crate::program::MISSING)));
+    }
     let Some(have) = ctx.entry_kind(&ListEntry::Ref(p)) else {
         // An object or notation with no value (a `<line>`, an `<m>`) among
         // booleans: false, with a warning, as in a `<boolean>` (#3163).

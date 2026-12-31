@@ -224,6 +224,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         return plan_distinct(ctx, ops, mode, &live);
     }
     let cats = ctx.list_entries(attrs.categories, f64::INFINITY)?;
+    // A label is no number or math to count (REFERENCES-2.2, #4976).
+    if mode != Mode::Text {
+        for cat in &cats {
+            if let ListEntry::Ref(p) = *cat {
+                ctx.blank_label(p);
+            }
+        }
+    }
     // A category read as math that doesn't parse is a blank, with an error
     // at the attribute, as at any attribute (VALUES-1.2, #4616): once.
     if mode == Mode::Math {

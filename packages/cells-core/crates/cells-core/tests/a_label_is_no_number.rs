@@ -58,6 +58,70 @@ fn an_operator_and_a_function_read_no_label() {
 }
 
 #[test]
+fn a_label_among_a_list_of_numbers_is_a_blank_entry() {
+    for (content, want) in [
+        (r#"<point xs="$k 1"/>"#, "(＿, 1)"),
+        (r#"<vector xs="$k 1"/>"#, "(＿, 1)"),
+        ("<matrix><row>$k 1</row></matrix>", "[[＿, 1]]"),
+        (r#"<tally categories="$k 1">1 3</tally>"#, "0, 1"),
+        (r#"<isBetween limits="$k 5">4</isBetween>"#, "false"),
+        (r#"<indexOf target="$k">1 3</indexOf>"#, "0"),
+        (
+            r#"<substitute match="x" replacement="$k">x+1</substitute>"#,
+            "＿ + 1",
+        ),
+        // One left out leaves nothing out.
+        (r#"<sequence to="3" exclude="$k"/>"#, "1, 2, 3"),
+    ] {
+        assert_eq!(shown(content), (want.into(), 1), "{content}");
+    }
+    // Counted or looked for as text, it is its text.
+    for (content, want) in [
+        (
+            r#"<tally type="text" categories="$k 1">1 3</tally>"#,
+            "1, 1",
+        ),
+        (r#"<indexOf type="text" target="$k">1 3</indexOf>"#, "2"),
+    ] {
+        assert_eq!(shown(content), (want.into(), 0), "{content}");
+    }
+}
+
+/// Nothing is drawn, and the error at the reference is the only one.
+#[test]
+fn a_selection_whose_parameter_is_a_label_or_a_boolean_says_so_once() {
+    for attrs in [
+        r#"to="$k""#,
+        r#"from="$k" to="5""#,
+        r#"length="$k""#,
+        r#"step="$k" to="5""#,
+        r#"to="5" exclude="$k""#,
+        r#"to="$b""#,
+    ] {
+        let written = format!(
+            r#"<selectFromSequence {attrs}/><setup><boolean name="b">true</boolean></setup>"#
+        );
+        assert_eq!(shown(&written), (String::new(), 1), "{written}");
+    }
+}
+
+/// The attribute written is the one named, not the one worked out from it.
+#[test]
+fn a_length_the_load_cannot_analyse_is_named() {
+    let doc =
+        load(r#"<setup><math name="m">x</math></setup><p><selectFromSequence length="$m"/></p>"#)
+            .unwrap();
+    let [d] = doc.diagnostics() else {
+        panic!("{:?}", doc.diagnostics())
+    };
+    assert_eq!(
+        (d.code, d.attribute.as_deref()),
+        ("doenet-e0074", Some("length"))
+    );
+    assert!(d.message.contains("`$m`"), "{}", d.message);
+}
+
+#[test]
 fn an_attribute_given_a_label_is_as_if_not_written() {
     for (content, want) in [
         (r#"<sequence to="$k"/>"#, "1, 2, 3, 4, 5, 6, 7, 8, 9, 10"),

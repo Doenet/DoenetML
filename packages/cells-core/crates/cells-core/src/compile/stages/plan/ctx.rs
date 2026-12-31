@@ -4137,15 +4137,7 @@ impl<'a> PlanCtx<'_, 'a> {
         else {
             return;
         };
-        // A `<line>` is its equation where a math reads it, as the current
-        // core's (REFERENCES-2.2, #4166): the prop it shows.
-        if ty.def().default_prop.is_none()
-            && let Some(crate::components::types::StandsIn::Shows {
-                prop: "equation", ..
-            }) = ty.typing().and_then(|t| t.stands_in)
-            && let Some(prop) = RefProp::named(ty, "equation")
-        {
-            self.p.ar.ref_mut(p).prop = Some(prop);
+        if self.read_as_its_equation(p) {
             return;
         }
         // What a math, a number or an integer reads no value of, as one
@@ -9706,6 +9698,30 @@ impl<'a> PlanCtx<'_, 'a> {
         self.type_mix(Some(p), &message);
         self.names_nothing(p);
         true
+    }
+
+    /// Whether reference `p` names a `<line>` whole, which is its equation
+    /// where a math or a text reads it (REFERENCES-2.2, #4166, #5187): it
+    /// names that prop from here on.
+    pub(crate) fn read_as_its_equation(&mut self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let ty = self.p.rd.ref_target_type(&self.p.ar, self.t, p);
+        let Some(ty) = ty.ok().flatten() else {
+            return false;
+        };
+        if ty.def().default_prop.is_none()
+            && let Some(crate::components::types::StandsIn::Shows {
+                prop: "equation", ..
+            }) = ty.typing().and_then(|t| t.stands_in)
+            && let Some(prop) = RefProp::named(ty, "equation")
+        {
+            self.p.ar.ref_mut(p).prop = Some(prop);
+            return true;
+        }
+        false
     }
 
     /// Reference `p` made to name nothing: the blank wherever it is read.

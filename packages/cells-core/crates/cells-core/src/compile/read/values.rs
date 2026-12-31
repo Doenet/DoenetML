@@ -1116,6 +1116,11 @@ impl<'a> SourceReader<'a> {
                 }
                 (_, [Token::Cell(_)]) if d.kind(item.macros[0]) == NodeKind::Macro => {
                     let p = self.plan_ref(ar, t, scope, item.macros[0])?;
+                    // A label is no number (REFERENCES-2.2, #4976).
+                    if let Some(mix) = self.label_as_number(ar, t, p) {
+                        out.push(mix);
+                        continue;
+                    }
                     // A coordinate naming a math is the math where it gives
                     // no number, as in the content (`($m, 2)`).
                     // A text is the math it writes.
@@ -1667,6 +1672,9 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> bool {
+        if self.names_a_list_math(ar, t, p) {
+            return true;
+        }
         let plan = &ar.refs[p.index()];
         let Some(prop) = plan.prop else {
             return false;
@@ -1679,11 +1687,38 @@ impl<'a> SourceReader<'a> {
                 });
         !bare_input
             && plan.entries.is_empty()
-            && (plan.then.is_none() && prop.is_points_as_math()
-                || matches!(
-                    self.ref_type(ar, t, p),
-                    Typed::Is(crate::components::PropType::ListOf(_))
-                ))
+            && matches!(
+                self.ref_type(ar, t, p),
+                Typed::Is(crate::components::PropType::ListOf(_))
+            )
+    }
+
+    /// Whether reference `p` names whole a list held as one math: a
+    /// function's `extrema`, or the iterates of a `<functionIterates>`, by
+    /// the property or by its name alone (#3311).
+    pub(in crate::compile) fn names_a_list_math(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        use crate::components::structure::function_iterates::iterates_count;
+        let plan = &ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.then.is_some() {
+            return false;
+        }
+        match plan.prop {
+            Some(prop) => {
+                prop.is_points_as_math()
+                    || matches!(prop.sel, crate::components::PropSel::At(PropAt::Position(at))
+                        if iterates_count(prop.of, Some(at)).is_some())
+            }
+            None => {
+                !(self.dast.is_macro(plan.node) && self.dast.macro_has_index(plan.node))
+                    && (self.ref_target_type(ar, t, p).ok().flatten())
+                        .is_some_and(|ty| iterates_count(ty, None).is_some())
+            }
+        }
     }
 
     /// The blank coordinates reference `p`, written alone at `m`, gives

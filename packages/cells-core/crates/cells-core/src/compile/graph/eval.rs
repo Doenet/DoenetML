@@ -2308,10 +2308,14 @@ fn check_sequence(
             // no number for one written that isn't: the error is there
             // (DIAGNOSTICS-2.8, #5401).
             let writes = |n: &str| !node.is_none() && c.dast.attr_peek(node, n).is_some();
-            let name = match ["from", "step", "to", "length"]
-                .into_iter()
-                .find(|&n| writes(n) && !writes(name) && not_a_number(&attr_text(c, node, n)))
+            // Or it is in a form the load can't analyse, which is quoted.
+            let blamed = |to_blame: &dyn Fn(&str) -> bool| {
+                (["from", "step", "to", "length"].into_iter())
+                    .find(|&n| writes(n) && !writes(name) && to_blame(n))
+            };
+            let name = match blamed(&|n| not_a_number(&attr_text(c, node, n)))
                 .filter(|_| !of_letters_or_maths(c, node))
+                .or_else(|| blamed(&|n| attr_text(c, node, n).contains('$')))
             {
                 Some(written) => written,
                 None => name,

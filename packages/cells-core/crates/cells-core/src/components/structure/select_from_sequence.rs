@@ -124,6 +124,19 @@ const DRAW_ON: DrawOn = DrawOn {
 /// given (1 to 10 by default); from any other, those written, which the
 /// draw works its sequence out from ([`Bounds::Written`]).
 fn bounds(attrs: &Attrs) -> Result<Bounds> {
+    // One that reads what is no number (a label, a boolean) is told at the
+    // reference: nothing is drawn, and nothing more said (CHOICES-2.6,
+    // DIAGNOSTICS-2.7).
+    let told = [&attrs.from, &attrs.to, &attrs.step, &attrs.length]
+        .into_iter()
+        .flatten()
+        .any(|s| {
+            matches!(s, Source::Leaf(Leaf::Const(v))
+                if v.to_bits() == crate::program::MISSING.to_bits())
+        });
+    if told {
+        return Err(Error::BoxedReferent("selectFromSequence".into()));
+    }
     let literal = |source: &Option<Source>| match source {
         None => Some(None),
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Some(Some(*v)),
@@ -527,6 +540,11 @@ fn exclude_sources(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<
         })?
         .into_iter()
         .map(|entry| match entry {
+            // A label is no number: told at it, and nothing is drawn
+            // (REFERENCES-2.2, #4976).
+            ListEntry::Ref(p) if ctx.blank_label(p) => {
+                Err(Error::BoxedReferent("selectFromSequence".into()))
+            }
             ListEntry::Ref(p) => Ok(Source::reference(p)),
             ListEntry::Text(_, text) => {
                 text.parse::<f64>()

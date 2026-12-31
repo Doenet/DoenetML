@@ -209,6 +209,12 @@ pub(crate) fn text_of_children(
         Some(given) => Wire::given_text(given, id),
         None => Source::constant(id.to_value()).into(),
     };
+    // A line is its equation, as in a math (REFERENCES-2.2, #5187).
+    if let ChildValue::Reference(p) = children.value
+        && !ctx.is_copy()
+    {
+        ctx.read_as_its_equation(p);
+    }
     Ok(match children.value {
         ChildValue::Blank => literal(ctx.intern("")),
         // Each run of spaces and line breaks written is one space, at its
@@ -495,6 +501,8 @@ pub(crate) fn shown_text_of(
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
     // A group of one is what it holds (LISTS-2.4, #5350).
     let p = ctx.through_groups_of_one(p);
+    // A line is its equation, as in a math (REFERENCES-2.2, #5187).
+    ctx.read_as_its_equation(p);
     if let Some(text) = label_as_text(ctx, wiring, p) {
         return text;
     }

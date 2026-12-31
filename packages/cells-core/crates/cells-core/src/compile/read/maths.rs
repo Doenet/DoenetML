@@ -829,6 +829,7 @@ impl SourceReader<'_> {
                 // A list input, or, by a path through an iteration
                 // (`$o[2].r`), a repeat in it.
                 if self.names_list_input(ar, t, p)
+                    || self.names_a_list_math(ar, t, p)
                     || (self.static_target(ar, t, p).is_none()
                         && self.names_what_holds_several(ar, t, p))
                 {
@@ -1767,6 +1768,7 @@ impl SourceReader<'_> {
                 if self.names_a_list_anywhere(ar, t, *p)
                     || self.names_a_collect(ar, t, *p)
                     || self.names_live_list(ar, t, *p)
+                    || self.names_a_list_math(ar, t, *p)
                     // Points: a list of them, a shape's.
                     || matches!(self.array_items_of_plan(ar, t, *p), Ok(Some(_))) =>
             {

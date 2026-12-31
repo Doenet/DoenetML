@@ -290,6 +290,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     }
     let sym_mode = if as_text { Mode::Text } else { Mode::Math };
     let mut wiring = ElemWiring::of(ty);
+    // A label is no number or math to look for (REFERENCES-2.2, #4976).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))) = &attrs.target
+        && !as_text
+    {
+        ctx.blank_label(*p);
+    }
     let value = match (takes_target, attrs.target) {
         // An attribute it can't work without: an error at it, boxing it
         // (DIAGNOSTICS-2.1, #5235).
