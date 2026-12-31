@@ -463,8 +463,12 @@ impl ActionView<'_> {
 
     /// The component its `target` names (a `Component` attribute), when
     /// that resolved to one.
+    ///
+    /// A bare reference to a button (`$ca`) is that button (ACTIONS-2.2),
+    /// and has the target of the one it shows.
     pub fn target(&self) -> Option<CompIdx> {
-        self.doc.components.target(self.comp)
+        let shown = std::iter::successors(Some(self.comp), |&c| self.doc.referent(c));
+        shown.take(64).find_map(|c| self.doc.components.target(c))
     }
 
     /// The requests `comp`'s action `name` makes, with no arguments: none
