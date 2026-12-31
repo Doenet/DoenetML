@@ -277,6 +277,15 @@ impl Outlining<'_> {
                                 .or_else(|| source.and_then(|s| d.attr(s, name)))
                         };
                         let weight = match written("selectWeight") {
+                            // One that reads the select is a cycle, an
+                            // error at the reference (#5129).
+                            Some(a)
+                                if let Some(m) = self.rd().single_macro(a)
+                                    && let Some(cycle) =
+                                        self.rd().cycle_through_holder(t, e, m) =>
+                            {
+                                return Err(cycle);
+                            }
                             Some(a) => self.rd().literal_attr(a, "selectWeight")?,
                             None => 1.0,
                         };

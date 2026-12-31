@@ -2543,8 +2543,19 @@ impl<'a> SourceReader<'a> {
         // One written as an expression or a tag (`$l[round($s+3)]`,
         // `$l[<number>$i</number>]`), which the plan holds as a number of
         // its own: what its source reads.
+        let d = self.dast;
         let from_input = from_input
             .map(|c| ar.ref_display(self.dast, c))
+            // Or an entry of a list written with a reference to an input
+            // there (`$mm[1]` of `<list>$mi 3</list>`, #4923).
+            .or_else(|| {
+                d.macro_parts(m)
+                    .flat_map(|part| d.part_indices(part))
+                    .flatten()
+                    .copied()
+                    .find(|&n| self.written_entry_reads_input(t, scope, n))
+                    .map(|n| d.macro_written(n))
+            })
             .or_else(|| {
                 plan.entries
                     .iter()
@@ -4223,9 +4234,82 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether reference `m` (`$mm[1]`), one name and a literal index,
+    /// names an entry of a list whose children write it as a reference
+    /// that reads an input (`<list>$mi 3</list>`, #4923).
+    fn written_entry_reads_input(&self, t: TemplateId, scope: ElemId, m: NodeId) -> bool {
+        let d = self.dast;
+        if m == NodeId::NONE || !d.is_macro(m) {
+            return false;
+        }
+        let (&[name], Some(part)) = (d.macro_path(m), d.macro_parts(m).next()) else {
+            return false;
+        };
+        let k = match d.part_indices(part).collect::<Vec<_>>()[..] {
+            [[c]] if d.kind(*c) == NodeKind::Text => match d.str(*c).trim().parse::<usize>() {
+                Ok(k) if k >= 1 => k - 1,
+                _ => return false,
+            },
+            _ => return false,
+        };
+        let Ok(Some((hops, e))) = self.lookup_in_doc(t, scope, name, 0, m) else {
+            return false;
+        };
+        let lt = self.template_up(t, hops);
+        let el = self.elem(lt, e);
+        if el.node == NodeId::NONE
+            || !(el.component_type.plays(Role::ItemList) || el.component_type.lists_entries())
+        {
+            return false;
+        }
+        let mut at = 0;
+        for &c in d.children(el.node) {
+            match d.kind(c) {
+                NodeKind::Text => at += d.str(c).split_whitespace().count(),
+                NodeKind::Macro if at == k => {
+                    return !d.macro_has_index(c)
+                        && d.macro_path(c).len() == 1
+                        && self
+                            .lookup_in_doc(lt, el.name_scope, d.macro_path(c)[0], 0, c)
+                            .ok()
+                            .flatten()
+                            .is_some_and(|(h, x)| self.reads_input(self.template_up(lt, h), x, 0));
+                }
+                NodeKind::Macro | NodeKind::Element => at += 1,
+                _ => {}
+            }
+            if at > k {
+                return false;
+            }
+        }
+        false
+    }
+
     /// Whether node `m` is written inside element `node`, at any depth.
     pub(in crate::compile) fn written_within(&self, node: NodeId, m: NodeId) -> bool {
         node != NodeId::NONE && m != NodeId::NONE && written_within(self.dast, node, m)
+    }
+
+    /// The cycle reference `m`, written in an attribute, makes where its
+    /// first name is an element written around it (an option's
+    /// `selectWeight="$b.x"` of select `b`, a math input's
+    /// `prefillLatex="$a.latex"`): what the element is made from reads
+    /// it (NAMES-1.7, #5129).
+    pub(in crate::compile) fn cycle_through_holder(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<Error> {
+        let d = self.dast;
+        let &first = d.macro_path(m).first()?;
+        let (hops, e) = self.lookup_in_doc(t, scope, first, 0, m).ok().flatten()?;
+        let node = self.elem(self.template_up(t, hops), e).node;
+        (node != NodeId::NONE && written_within(d, node, m)).then(|| Error::CycleAt {
+            label: format!("${}", d.macro_written(m)),
+            marks: vec![m],
+            boxes: Vec::new(),
+        })
     }
 
     /// Whether reference `m` (planned as `r`) indexes, by its first name,
@@ -4250,8 +4334,20 @@ impl<'a> SourceReader<'a> {
         let Some(el) = self.outlined(xt).elems.get(x.index()) else {
             return false;
         };
+        if el.node == NodeId::NONE {
+            return false;
+        }
+        // A repeat indexed in its own attributes (`for="$d[1]"`): its
+        // iterations are made from them (#5129).
+        if matches!(el.body, Body::Repeat { .. }) {
+            return d.attrs(el.node).any(|a| {
+                d.attr_children(a)
+                    .iter()
+                    .any(|&n| n == m || written_within(d, n, m))
+            });
+        }
         let holder = matches!(el.body, Body::Choice(_)) || el.component_type.plays(Role::Group);
-        holder && el.node != NodeId::NONE && written_within(d, el.node, m)
+        holder && written_within(d, el.node, m)
     }
 
     /// Whether reference `m` (planned as `r`), an item of a collect by an

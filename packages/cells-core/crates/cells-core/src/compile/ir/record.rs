@@ -1235,6 +1235,10 @@ impl Reader<'_> {
             ))
         };
         let m = self.single_macro(a).ok_or_else(refused)?;
+        let refused = || {
+            self.cycle_through_holder(t, scope, m)
+                .unwrap_or_else(refused)
+        };
         let (tt, target) = self.literal_target(t, scope, m).ok_or_else(refused)?;
         let text = self.count_text(ar, tt, target).ok_or_else(refused)?;
         text.trim().parse::<f64>().map_err(|_| refused())
@@ -2909,6 +2913,9 @@ impl Reader<'_> {
                         p.of.entry_row().is_some() && p.sel == PropSel::At(PropAt::List)
                     });
                 if plan.prop.is_some() && !row {
+                    if let Some(cycle) = self.cycle_through_holder(t, scope, m) {
+                        return Err(cycle);
+                    }
                     return Err(Error::UnsupportedFor {
                         reason: "property",
                         message: format!(
@@ -2944,6 +2951,9 @@ impl Reader<'_> {
                         )));
                     }
                     if plan.prop.is_some() && !row {
+                        if let Some(cycle) = self.cycle_through_holder(t, scope, m) {
+                            return Err(cycle);
+                        }
                         return Err(Error::UnsupportedFor {
                             reason: "property",
                             message: format!(

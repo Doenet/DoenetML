@@ -5023,18 +5023,6 @@ expect:
         - { level: error, marks: "$c[1]" }
         - { level: error, marks: "$d[1]" }
         - { level: error, marks: "$e[1].v" }
-expectedFailures:
-    cells:
-        ref: "#5129"
-        reason: "all but the selectRandomNumbers' bound are another error, at the attribute or the whole tag"
-        fails:
-            - 'after the load: no error at "$b.x"'
-            - 'after the load: no error at "$d[1]"'
-            - 'after the load: no error at "$e[1].v"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"b\"><option selectWeight=\"$b.x\"><math name=\"x\">1</math></option><option><math name=\"x\">2</math></option></select>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"d\" valueName=\"v\" for=\"$d[1]\"><number>$v</number></repeat>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"e\" valueName=\"v\" for=\"$e[1].v\"><math>$v</math></repeat>"'
-            - 'after the load: unexpected error doenet-e0005 at "$v"'
 ```
 
 ```yaml case
@@ -5096,13 +5084,6 @@ expect:
         - { level: error, marks: $a.latex }
         - { level: error, marks: $b }
         - { level: error, marks: $c.selectedIndices }
-expectedFailures:
-    cells:
-        ref: "#5129, #4936"
-        reason: "each is another error, at the whole tag"
-        fails:
-            - 'after the load: no error at "$a.latex"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"a\" prefillLatex=\"$a.latex\"/>"'
 ```
 
 ```yaml case
