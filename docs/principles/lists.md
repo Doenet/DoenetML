@@ -6980,13 +6980,6 @@ doenetML: |
     <div><shuffle name="sh2"><p>a</p><group><p>a</p><p>a</p></group><feedback condition="true"><p>a</p></feedback></shuffle></div>
     <p name="p">$sh1.numItems $sh2.numItems <shuffle><atom symbol="H"/><atom symbol="H"/></shuffle></p>
 expect: { showsOf: [{ name: p, shows: '3 3 \text{H}, \text{H}' }] }
-expectedFailures:
-    cells:
-        ref: "#5769"
-        reason: "the shuffle of a triangle, a rectangle and a polygon is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh1\"><triangle/><rectangle/><polygon vertices=\"(0,0) (1,0) (0,1)\"/></shuffle>"'
 ```
 
 ```yaml case
@@ -10292,13 +10285,6 @@ expect:
 expectedFailures:
     js:
         ref: "#2581, #3210"
-        reason: "no warning, and NaN in the list of numbers"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<list>a @ 1+1</list>"'
-            - 'after the load: no warning at "<list type=\"number\">5 @ 2</list>"'
-    cells:
-        ref: "#5770"
         reason: "no warning, and NaN in the list of numbers"
         fails:
             - "after the load: shows"
