@@ -134,7 +134,12 @@ impl Planning<'_> {
                         self.choice_text(picked)
                     }
                     Some(text) => self.echo_literal(kind, &text),
-                    None => self.echo_reference(t, e, a, def.name, kind)?,
+                    // A reference in one of words: the word it stands for
+                    // (ATTRIBUTES-1.4, #5714).
+                    None => match def.choices {
+                        Some(choices) => self.plan_echo_setting(t, e, a, def.name, choices)?,
+                        None => self.echo_reference(t, e, a, def.name, kind)?,
+                    },
                 },
                 None => self.echo_literal(kind, default),
             };
@@ -272,6 +277,12 @@ impl Planning<'_> {
                     let held = self.plan_text_of(t, e, scope, &mut wiring, &nodes, true);
                     self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
                     Source::own(held?)
+                }
+                // A reference in one of words: the word it stands for
+                // (ATTRIBUTES-1.4, #5714).
+                None if echo.choices.is_some() && echo.specified.is_none() => {
+                    let choices = echo.choices.unwrap_or(&[]);
+                    self.plan_echo_setting(t, e, a, row.name, choices)?
                 }
                 None => {
                     let source = self.echo_reference(t, e, a, row.name, kind)?;
@@ -2011,6 +2022,30 @@ impl Planning<'_> {
         }
     }
 
+    /// [`Self::plan_setting`] of an echoed attribute of words: the info at
+    /// one read from an input is the echo's own
+    /// ([`Self::info_setting_from_input`]).
+    fn plan_echo_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        a: AttrId,
+        name: &str,
+        choices: &'static [&'static str],
+    ) -> Result<Source> {
+        let said = self.ar.warnings.len();
+        let source = self.plan_setting(t, e, a, name, choices, None);
+        let mut k = said;
+        while k < self.ar.warnings.len() {
+            if self.ar.warnings[k].code == "cells-setting-default" {
+                self.ar.warnings.remove(k);
+            } else {
+                k += 1;
+            }
+        }
+        source
+    }
+
     /// A given text cell holding `text`.
     /// Text `text` as a string id's value, for an echo's default.
     fn echo_text_value(&mut self, text: &str) -> f64 {
@@ -2227,6 +2262,22 @@ impl Planning<'_> {
     /// Reference `m`, written in setting `name`, whose value is of a type
     /// none of the setting's words is: a type mix at the reference
     /// (VALUES-1.4, ATTRIBUTES-1.4).
+    /// `doenet-w0279` at attribute `a` of `node`, read from a text that
+    /// can't change, `text`, which is none of the words of `choices`
+    /// (ATTRIBUTES-1.4, #5711, #5713): read as not written.
+    fn say_text_not_a_word(
+        &mut self,
+        node: NodeId,
+        a: AttrId,
+        text: &str,
+        choices: &'static [&'static str],
+    ) {
+        let attr = self.rd.dast.attr_name(a).to_string();
+        let (message, args) = text_not_a_word(&attr, text, choices);
+        self.ar
+            .warn_at_attribute(node, &attr, "doenet-w0279", &message, args);
+    }
+
     pub(super) fn setting_type_mix(&mut self, m: NodeId, name: &str) {
         let message = format!(
             "`${}` isn't a text, so it is none of the words `{name}` takes, and `{name}` is read as not written. Write one of the words, or name a text that holds one.",
@@ -2397,12 +2448,49 @@ impl Planning<'_> {
             d.attribute = Some(attr);
             self.ar.report(d);
         }
+        self.words_setting_of(t, e, a, p, name, choices)
+    }
+
+    /// The value setting `name` of words `choices`, written at attribute
+    /// `a` of element `e` of template `t`, reads from reference `p`
+    /// (ATTRIBUTES-1.4): a text compared with the words, a boolean the word
+    /// it stands for where the words take `true` and `false`; any other
+    /// type is none of them, an error at the reference. Read as not written
+    /// where it is none.
+    pub(super) fn words_setting_of(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        a: AttrId,
+        p: RefId,
+        name: &str,
+        choices: &'static [&'static str],
+    ) -> Result<Source> {
+        let Elem {
+            node,
+            name_scope: scope,
+            component_type,
+            ..
+        } = *self.rd.own_row(t, e);
+        let default = choice_value(choices[0]);
+        let m = self.ar.refs[p.index()].node;
         // One that takes `true` and `false` among its words (`grid`), where
         // a boolean stands for one; of words only, a boolean is none.
         let takes_booleans = choices
             .iter()
             .any(|&c| c.split_once('=').map_or(c, |(k, _)| k) == "true");
-        let written = match self.rd.ref_value_kind(&self.ar, t, p) {
+        let kind = self.rd.ref_value_kind(&self.ar, t, p);
+        // A text is compared with the words alone: `true` and `false` are
+        // none of them (ATTRIBUTES-1.4, #5711). One that can't change and
+        // is none is a warning at the attribute, read as not written.
+        if kind == Some(ValueKind::Text)
+            && let Some(text) = self.rd.fixed_text(t, scope, self.rd.dast.attr_children(a))
+            && !is_setting_word(&text, choices)
+        {
+            self.say_text_not_a_word(node, a, &text, choices);
+            return Ok(self.choice_text(default));
+        }
+        let written = match kind {
             Some(ValueKind::Text) => Source::reference(p),
             // A boolean is the text `true` or `false`.
             Some(ValueKind::Boolean) if takes_booleans => {
@@ -2434,8 +2522,12 @@ impl Planning<'_> {
         for &c in choices {
             let (k, v) = c.split_once('=').unwrap_or((c, c));
             // What the attribute is written bare is no text a reference
-            // holds; the marker is no value.
-            if k.is_empty() || c.starts_with('#') {
+            // holds; the marker is no value. A text's `true` and `false`
+            // are no words; a boolean's are.
+            if k.is_empty()
+                || c.starts_with('#')
+                || kind == Some(ValueKind::Text) && matches!(k, "true" | "false")
+            {
                 continue;
             }
             inputs.push(self.choice_text(k));
@@ -2448,6 +2540,63 @@ impl Planning<'_> {
             ports,
         ))
     }
+}
+
+/// The message and arguments of `doenet-w0279` at attribute `attr` of
+/// words `choices`, read from text `text`, which can't change and is none
+/// of them (ATTRIBUTES-1.4).
+pub(crate) fn text_not_a_word(
+    attr: &str,
+    text: &str,
+    choices: &'static [&'static str],
+) -> (String, Vec<(&'static str, String)>) {
+    let mut words: Vec<&str> = Vec::new();
+    for (_, v) in setting_words(choices) {
+        if !words.contains(&v) {
+            words.push(v);
+        }
+    }
+    let words: Vec<String> = words.iter().map(|w| format!("`{w}`")).collect();
+    let words = match words.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        Some((last, _)) => last.clone(),
+        None => String::new(),
+    };
+    let value = text.trim().to_string();
+    let is_empty = value.is_empty();
+    let message = format!(
+        "`{attr}` is read from {}, which is not {words}, so `{attr}` is read as if it weren't written. To test a text for true or false, write a comparison such as `$t = true`.",
+        match is_empty {
+            true => "an empty text".to_string(),
+            false => format!("the text `{value}`"),
+        }
+    );
+    let args = vec![
+        ("attribute", attr.to_string()),
+        ("canChange", "false".to_string()),
+        ("isEmpty", is_empty.to_string()),
+        ("value", value),
+        ("words", words),
+    ];
+    (message, args)
+}
+
+/// Whether `text`, trimmed and in any case, is one of the words a setting
+/// of `choices` takes, `true` and `false` aside (ATTRIBUTES-1.4).
+pub(crate) fn is_setting_word(text: &str, choices: &'static [&'static str]) -> bool {
+    let text = text.trim().to_ascii_lowercase();
+    setting_words(choices).any(|(k, _)| k == text)
+}
+
+/// The words a setting of `choices` takes, as written and as they stand:
+/// none for the attribute written bare, the marker, `true` or `false`.
+pub(crate) fn setting_words(
+    choices: &'static [&'static str],
+) -> impl Iterator<Item = (&'static str, &'static str)> {
+    choices.iter().filter_map(|&c| {
+        let (k, v) = c.split_once('=').unwrap_or((c, c));
+        (!k.is_empty() && !c.starts_with('#') && !matches!(k, "true" | "false")).then_some((k, v))
+    })
 }
 
 /// A choice entry saying the setting may instead be two positive numbers,

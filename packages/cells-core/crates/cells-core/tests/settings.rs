@@ -64,7 +64,8 @@ fn a_setting_follows_a_text_or_a_boolean() {
     assert_eq!(text(&doc, "p", "labelPosition"), "upperleft");
     assert_eq!(text(&doc, "g", "grid"), "none");
     assert_eq!(text(&doc, "g2", "grid"), "none");
-    for (typed, want) in [("  Dense", "dense"), ("true", "medium"), ("hello", "none")] {
+    // A text of `true` is none of the words (ATTRIBUTES-1.4, #5711).
+    for (typed, want) in [("  Dense", "dense"), ("true", "none"), ("hello", "none")] {
         type_into(&mut doc, "ti", typed);
         assert_eq!(text(&doc, "g", "grid"), want, "{typed}");
     }

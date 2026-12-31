@@ -139,13 +139,7 @@ const KNOWN_PANICS: &[&str] = &[];
 /// Spec cases whose load is known to panic, by file and the case's `name:` (not
 /// its line, which moves), until the core is fixed. One that no longer does, or
 /// is no longer there, is to be taken out.
-const KNOWN_CASE_PANICS: &[(&str, &str)] = &[
-    // An empty group in a `<math>`'s `simplify` (#5716).
-    (
-        "docs/principles/attributes.md",
-        "an empty group in an attribute of any kind is as if it were written empty, read as not written, with a warning at it",
-    ),
-];
+const KNOWN_CASE_PANICS: &[(&str, &str)] = &[];
 
 /// Spec cases whose two views are known to differ, by file and the case's
 /// `name:` (not its line, which moves), until the core is fixed. One that no

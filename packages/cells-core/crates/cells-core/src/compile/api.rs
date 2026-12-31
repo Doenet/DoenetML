@@ -18,4 +18,5 @@ pub(crate) use super::stages::plan::{
     Written,
 };
 pub(crate) use super::stages::plan::{ListEntry, LiveCount, WrittenText};
+pub(crate) use super::stages::plan::{is_setting_word, setting_words, text_not_a_word};
 pub(crate) use crate::components::ConstrainTarget;
