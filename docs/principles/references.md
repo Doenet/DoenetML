@@ -1027,11 +1027,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no error at "$l"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1074,11 +1069,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'no error at "$g"'
             - 'no error at "$n"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

@@ -227,7 +227,8 @@ fn a_list_emptied_as_a_whole_loads_and_empties() {
 /// LISTS-1.7 (CORE-REQUESTS rows 12 and 147): a `<mathInput list>`'s value
 /// is a list, which a math, one value, reads as the blank, with a warning
 /// at the reference; so does a math attribute; an extend of it as a math
-/// is the blank too. A spec case would compare the blank's display handle
+/// is the blank too, and a coordinate is as not written (VALUES-1.4,
+/// #3311). A spec case would compare the blank's display handle
 /// across a pruned and an unpruned build, which number it differently.
 #[test]
 fn a_list_input_where_one_value_is_read_is_the_blank() {
@@ -244,7 +245,7 @@ fn a_list_input_where_one_value_is_read_is_the_blank() {
         .filter(|d| d.code == "doenet-w0203")
         .count();
     assert_eq!(warned, 3, "{:?}", doc.diagnostics());
-    assert_eq!(text(&doc, "t"), "＿, ＿ + 1, ＿, (＿, 3)");
+    assert_eq!(text(&doc, "t"), "＿, ＿ + 1, ＿, (0, 3)");
 }
 
 /// A sampler or a selection of numbers drawing one number, with no count

@@ -672,6 +672,7 @@ pub(in crate::compile) fn rejected_value(
     let text = attr_text(d, a).trim().to_string();
     let error = match why {
         Rejected::Blank => return empty_value(d, n, a),
+        Rejected::TypeMix => unreachable!("told by its own errors (`Dast::mixed`)"),
         Rejected::Number => Error::BadNumber { attr, text },
         Rejected::Negative => Error::BadParameter {
             attr,
@@ -740,8 +741,9 @@ pub(in crate::compile) fn rejected_value(
 fn rejected_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     d.rejected()
         .iter()
-        .filter(|(n, ..)| !shown.contains(n))
+        .filter(|(n, _, why)| *why != crate::dast::Rejected::TypeMix && !shown.contains(n))
         .map(|&(n, a, why)| rejected_value(d, n, a, why))
+        .chain(d.mixed().iter().cloned())
         .collect()
 }
 

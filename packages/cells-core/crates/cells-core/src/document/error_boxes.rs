@@ -528,6 +528,10 @@ fn node_parents(dast: &Dast) -> Vec<NodeId> {
                 add(k, &mut stack);
             }
         }
+        // Those of an attribute read as not written for a type mix in it.
+        for &(k, _) in dast.mixed_in().iter().filter(|&&(_, of)| of == n) {
+            add(k, &mut stack);
+        }
         if dast.kind(n) == NodeKind::Macro {
             for part in dast.macro_parts(n) {
                 for index in dast.part_indices(part) {

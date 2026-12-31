@@ -3968,12 +3968,9 @@ expectedFailures:
             - 'unexpected warning doenet-w0106 at "displayDigits=\"$c\""'
     cells:
         ref: "#3311, #4513"
-        reason: "for `hide` and a `<when>`, an error at the whole tag, not at the reference; for a number attribute, a warning with no error box"
+        reason: "a math whose displayDigits is read as not written shows 1.234 with the default three digits, 1.23"
         fails:
             - "after the load: shows"
-            - 'no error at "$c"'
-            - 'unexpected error cells-no-default-prop at "<p hide=\"$c\">a</p>"'
-            - 'unexpected error cells-no-default-prop at "<when>$c</when>"'
 ```
 
 ```yaml case
@@ -4282,11 +4279,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "hide=\"not $n\""'
             - 'unexpected warning doenet-w0203 at "hide=\"$n\""'
             - 'unexpected warning doenet-w0203 at "condition=\"not ($b = 1)\""'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4540,11 +4532,6 @@ expectedFailures:
             - 'after the load: renders Q: coords'
             - 'no error at "$b"'
             - 'unexpected warning doenet-w0203 at "$b"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
-        fails:
-            - "after the load: renders Q: coords"
 ```
 
 ```yaml case
@@ -4772,11 +4759,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "hide=\"$b = 1\""'
             - 'unexpected warning doenet-w0203 at "$b"'
             - 'unexpected warning doenet-w0203 at "<boolean copy=\"$c\">$n</boolean>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box; an attribute that is one is read as a blank, not as not written"
-        fails:
-            - "after the load: renders Q: coords"
 ```
 
 ```yaml case

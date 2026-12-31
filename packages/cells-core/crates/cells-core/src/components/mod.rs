@@ -3172,6 +3172,29 @@ pub(crate) fn attr_takes_one_of_any(tag: &str, attr: &str) -> bool {
             .any(|p| crate::dast::same_attr(attr, p))
 }
 
+/// Whether attribute `attr` of a `<tag>` is read as not written where a
+/// reference in it is a type mix (VALUES-1.4, DIAGNOSTICS-2.8): one that
+/// takes one value, and a point's `coords` or `xs` where the reference is
+/// the `whole` of it. A `condition` and a `credit` are not: the one shows
+/// nothing, the other gives none. Nor is what the tag can do nothing
+/// without: an argument, a blank there (LISTS-1.7); an action's target and
+/// its value, an error at the action (ACTIONS-1.2); what an `<indexOf>`
+/// looks for; and a selection's parameters, with which nothing is drawn
+/// (CHOICES-2.6).
+pub(crate) fn attr_unwritten_by_a_mix(tag: &str, attr: &str, whole: bool) -> bool {
+    let is = |name: &str| crate::dast::same_attr(attr, name);
+    let its_own = ["condition", "credit", "input", "target", "newValue"];
+    let selects = tag.starts_with("select") || tag.starts_with("sample");
+    let parameter = !["hide", "fixed", "disabled"].iter().any(|n| is(n));
+    if its_own.iter().any(|n| is(n)) || selects && parameter {
+        return false;
+    }
+    let of_coordinates = whole
+        && (is("coords") || is("xs"))
+        && ComponentType::from_tag(tag) == Some(ComponentType::Point);
+    of_coordinates || attr_takes_one_of_any(tag, attr)
+}
+
 /// The named sequence a bare reference to a component of type `ty` reads
 /// whole, `prop` its planned props: the values chosen of a choice input
 /// that selects several (choiceInput.select-multiple, #3691). None for any

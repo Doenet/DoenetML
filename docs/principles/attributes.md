@@ -970,13 +970,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "draggable=\"$f\""'
             - 'after the load: unexpected warning doenet-w0203 at "showBorder=\"$f\""'
             - 'after the load: unexpected warning doenet-w0203 at "hide=\"$t\""'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box, and the attribute has no value"
-        fails:
-            - "after the load: renders g: border"
-            - "after the load: $P.draggable is"
-            - "after the load: $g.showBorder is"
 ```
 
 ```yaml case
@@ -1153,13 +1146,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "hide=\"$n\""'
             - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): renders g: border"
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box, and the attribute has no value"
-        fails:
-            - "after the load: renders g: border"
-            - "after the load: $P.draggable is"
-            - "after step 1 (typeMath): renders g: border"
 ```
 
 ```yaml case
@@ -1203,10 +1189,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "addControls=\"$Q\""'
     cells:
         ref: "#3311, #5677, #5630"
-        reason: "the axis isn't drawn, and the error for a point in addControls is at the attribute, not at the reference"
+        reason: "the error for a point in addControls is at the attribute, not at the reference"
         fails:
-            - "after the load: renders g: xAxis"
-            - "after the load: renders g: yAxis"
             - 'after the load: no error at "$Q"'
             - 'after the load: unexpected error doenet-w0106 at "addControls=\"$Q\""'
 ```

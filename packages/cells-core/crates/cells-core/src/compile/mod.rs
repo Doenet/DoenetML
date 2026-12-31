@@ -240,8 +240,13 @@ impl Default for HostSettings {
 /// For tests, `check_cycles` off skips the cycle and count checks, and
 /// with them the structural depth, and `classify` off makes every port
 /// writable, so every value slot is essential.
+///
+/// An attribute found to hold a type mix is read as not written
+/// (VALUES-1.4, DIAGNOSTICS-2.8): it is taken out of the source, its error
+/// kept, and the document compiled again without it, so that whatever reads
+/// it, a copy or the view, reads none.
 pub(crate) fn compile(
-    dast: Dast,
+    mut dast: Dast,
     check_cycles: bool,
     classify: bool,
     prune: bool,
@@ -249,6 +254,33 @@ pub(crate) fn compile(
     share: bool,
     host: HostSettings,
 ) -> Result<CompileOutput> {
+    // Each round but the last takes out an attribute at least.
+    loop {
+        let host = host.clone();
+        match compile_once(dast, check_cycles, classify, prune, fold, share, host)? {
+            Round::Done(output) => return Ok(output),
+            Round::Again(without) => dast = *without,
+        }
+    }
+}
+
+/// What one round of [`compile`] gives.
+enum Round {
+    Done(CompileOutput),
+    /// The source without the attributes that hold a type mix, to be
+    /// compiled again.
+    Again(Box<Dast>),
+}
+
+fn compile_once(
+    dast: Dast,
+    check_cycles: bool,
+    classify: bool,
+    prune: bool,
+    fold: bool,
+    share: bool,
+    host: HostSettings,
+) -> Result<Round> {
     // What every stage reads of a reference, its first part, exists.
     dast.check_references()?;
     let mut list = {
@@ -314,6 +346,19 @@ pub(crate) fn compile(
     // the boxes' errors and the planners' warnings, which the loop added.
     let _s = crate::trace::span("diagnostics");
     extend_with_checks(&mut list, warnings);
+    if dast.take_out_mixed(&list) {
+        return Ok(Round::Again(Box::new(dast)));
+    }
+    // What is told at an attribute taken out is told once.
+    let mut told: Vec<&Diagnostic> = Vec::new();
+    list.retain(|d| match dast.mixed().iter().find(|m| *m == d) {
+        Some(m) if told.contains(&m) => false,
+        Some(m) => {
+            told.push(m);
+            true
+        }
+        None => true,
+    });
     missing_without_case(&dast, &plans, &mut list);
     made_from_what_is_typed(&dast, &mut list);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
@@ -338,7 +383,7 @@ pub(crate) fn compile(
             None => Some(d),
         })
         .collect();
-    Ok(CompileOutput {
+    Ok(Round::Done(CompileOutput {
         compiled: Arc::new(Compiled {
             dast,
             plans,
@@ -349,7 +394,7 @@ pub(crate) fn compile(
                 .collect(),
             styles,
         }),
-    })
+    }))
 }
 
 /// What can never work, whatever the values, is an error at load

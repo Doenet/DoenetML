@@ -8306,12 +8306,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$l"'
             - 'after step 1 (typeMath): shows'
-    cells:
-        ref: "#3311"
-        reason: "the attribute is read: the comparison's value is used"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
 ```
 
 ```yaml case
@@ -9406,11 +9400,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'no error at "$l"'
             - 'unexpected warning doenet-w0203 at "$l"'
-    cells:
-        ref: "#3311, #5382"
-        reason: "a warning, with no error box; the point is a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

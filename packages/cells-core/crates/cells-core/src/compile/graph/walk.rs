@@ -1715,8 +1715,18 @@ impl<'c> Stamp<'c> {
         }
         let made_from =
             |a| crate::dast::is_extend_attr(d.attr_name(a)) && d.attr_children(a).contains(&mark);
+        // One in an attribute that takes one value or a condition, on any
+        // tag, in a `<when>`, or in a case, which its conditional reads (DIAGNOSTICS-2.8, #3311, #4513).
+        let tag = d.str(reader);
+        let one_value = matches!(tag, "when" | "conditionalContent")
+            || crate::components::values::boolean::reads_one_value(tag)
+            || d.attrs(reader).any(|a| {
+                d.attr_children(a).contains(&mark)
+                    && (crate::dast::same_attr(d.attr_name(a), "condition")
+                        || crate::components::attr_unwritten_by_a_mix(tag, d.attr_name(a), true))
+            });
         if d.attrs(reader).any(made_from)
-            || !crate::components::values::boolean::reads_one_value(d.str(reader))
+            || !one_value
             || !self.never_has_value(c)
             || (std::iter::once(&c).chain(&self.children(c))).any(|&k| {
                 let ty = self.component_type(k);
@@ -1842,10 +1852,7 @@ impl<'c> Stamp<'c> {
                     Some(sel)
                 }
                 _ => {
-                    let error = match expected {
-                        Some(_) => self.no_value_to_read(c),
-                        None => None,
-                    };
+                    let error = self.no_value_to_read(c);
                     // A repeat whose iterations each show a conditional
                     // (`<sum><repeat …><conditionalContent>…` ) that is not
                     // one value whichever case it shows: one with no else,

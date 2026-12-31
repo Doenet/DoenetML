@@ -779,8 +779,9 @@ fn adr_0076_an_on_off_attribute_wants_a_boolean() {
            </graph>"#,
     )
     .unwrap();
-    assert!(missing(&doc, "Pn", "hide"));
-    assert!(missing(&doc, "Pt", "hide"));
+    // Read as not written (VALUES-1.4, #3311): shown.
+    assert_eq!(v(&doc, "Pn", "hide"), 0.0);
+    assert_eq!(v(&doc, "Pt", "hide"), 0.0);
     assert_eq!(v(&doc, "Pb", "hide"), 1.0);
     assert_eq!(v(&doc, "Pbi", "hide"), 1.0);
     assert_eq!(warned(&doc, "doenet-w0203"), 2);

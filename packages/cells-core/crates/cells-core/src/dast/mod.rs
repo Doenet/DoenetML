@@ -94,6 +94,10 @@ pub(crate) enum Rejected {
     /// A boolean written as a condition of constants that mixes a number
     /// with true and false (`hide="not 1"`, VALUES-1.4, #5234).
     Mixed,
+    /// One the compile found to read a value of another type than it takes
+    /// (`hide="$n"`), or a list where it takes one value, told by the error
+    /// it made ([`Dast::mixed`], #3311).
+    TypeMix,
 }
 
 /// What an element is made from its referent as (ADR 0056).
@@ -281,6 +285,11 @@ struct Rare {
     /// written and standing as the emptied ones do ([`Dast::take_out`]),
     /// each with its element and why.
     rejected: Vec<(NodeId, AttrId, Rejected)>,
+    /// The errors at the attributes taken out as [`Rejected::TypeMix`].
+    mixed: Vec<crate::compile::diagnostics::Diagnostic>,
+    /// The nodes such an attribute, or a condition made `false`, was
+    /// written with, each with its element.
+    mixed_in: Vec<(NodeId, NodeId)>,
     /// The text nodes of the boolean attributes loading settled to `true`
     /// or `false`, each with what it was written as
     /// ([`Dast::settle_conditions`]).
@@ -1070,6 +1079,83 @@ impl Dast {
             Rejected::Blank => rare.emptied.push(at),
             _ => rare.rejected.push((at.0, at.1, why)),
         }
+    }
+
+    /// Takes out each attribute that holds a type mix, by the errors `found`
+    /// at its references, where it is one then read as not written
+    /// ([`crate::components::attr_unwritten_by_a_mix`]); a condition that
+    /// holds one is made `false`, so its case isn't shown (DIAGNOSTICS-2.8).
+    /// Every finding at a reference in such an attribute is kept
+    /// ([`Dast::mixed`]). Whether there is any.
+    pub(crate) fn take_out_mixed(
+        &mut self,
+        found: &[crate::compile::diagnostics::Diagnostic],
+    ) -> bool {
+        let within = |value: &[NodeId], d: &crate::compile::diagnostics::Diagnostic| {
+            d.node
+                .is_some_and(|m| self.is_macro(m) && value.contains(&m))
+        };
+        let mixes: Vec<_> = (found.iter())
+            .filter(|d| matches!(d.code, "doenet-w0203" | "cells-list-never-equal"))
+            .filter(|d| d.node.is_some_and(|m| self.is_macro(m)) && !self.mixed().contains(d))
+            .collect();
+        if mixes.is_empty() {
+            return false;
+        }
+        let (mut out, mut never, mut kept) = (Vec::new(), Vec::new(), Vec::new());
+        let mut values = Vec::new();
+        for n in NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element) {
+            for a in self.attrs(n) {
+                let value = self.attr_children(a);
+                if !mixes.iter().any(|d| within(value, d)) {
+                    continue;
+                }
+                let (tag, name) = (self.str(n), self.attr_name(a));
+                if matches!(tag, "case" | "conditionalContent") && same_attr(name, "condition") {
+                    never.push(a);
+                } else if crate::components::attr_unwritten_by_a_mix(tag, name, value.len() == 1) {
+                    out.push((n, a));
+                } else {
+                    continue;
+                }
+                values.extend(value.iter().map(|&v| (v, n)));
+                kept.extend(found.iter().filter(|d| within(value, d)).cloned());
+            }
+        }
+        let any = !kept.is_empty();
+        if !never.is_empty() {
+            let mut w = DastWriter::resume(std::mem::take(self));
+            let word = w.intern("false");
+            for a in never {
+                let text = w.leaf(NodeKind::Text, word);
+                let d = &mut w.dast;
+                d.attr_c_start[a.index()] = d.children.len() as u32;
+                d.attr_c_count[a.index()] = 1;
+                d.children.push(text);
+            }
+            *self = w.dast;
+        }
+        // The last of an element's first, so each earlier one stands where
+        // it did.
+        for &(n, a) in out.iter().rev() {
+            self.take_out(n, a, Rejected::TypeMix);
+        }
+        let rare = self.rare_mut();
+        rare.mixed.extend(kept);
+        rare.mixed_in.extend(values);
+        any
+    }
+
+    /// The nodes written in the attributes read as not written for a type
+    /// mix in them, each with its element ([`Dast::take_out_mixed`]).
+    pub(crate) fn mixed_in(&self) -> &[(NodeId, NodeId)] {
+        self.rare.as_ref().map_or(&[], |r| &r.mixed_in)
+    }
+
+    /// The errors at the attributes read as not written for a type mix in
+    /// them ([`Dast::take_out_mixed`]).
+    pub(crate) fn mixed(&self) -> &[crate::compile::diagnostics::Diagnostic] {
+        self.rare.as_ref().map_or(&[], |r| &r.mixed)
     }
 
     /// Moves attribute `a` of element `n` past the others it writes, no
