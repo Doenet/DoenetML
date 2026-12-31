@@ -216,6 +216,28 @@ describe("graphToPrefigure on the cells view", () => {
         expect(anchorsDrawn([null, 2])).toBeNull();
     });
 
+    it("draws a boolean as its word, and an operator's math", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([
+                el("boolean", { value: true }),
+                el("isBetween", { value: false }),
+                el("substitute", { latex: "y+1", numericalAnchor: [1, 2] }),
+                el("indexOf", { latex: "2", numericalAnchor: [3, 4] }),
+            ]),
+        );
+        expect(
+            [...xml.matchAll(/ anchor="([^"]*)"[^>]*>(.*?)<\/label>/g)].map(
+                ([, at, drawn]) => [at, drawn],
+            ),
+        ).toEqual([
+            ["(0,0)", "true"],
+            ["(0,0)", "false"],
+            ["(1,2)", "<m>y+1</m>"],
+            ["(3,4)", "<m>2</m>"],
+        ]);
+        expect(warnings).toEqual([]);
+    });
+
     /** The axes of a graph, and the numbers on each. */
     const axesOf = (graph: Record<string, unknown>) => {
         const { xml } = graphToPrefigure(viewOf([], graph));
