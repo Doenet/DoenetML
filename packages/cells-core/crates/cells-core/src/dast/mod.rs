@@ -1982,6 +1982,8 @@ pub(crate) struct DastWriter {
     /// macro written there with no parentheses, `$hex[$$k]`, is the value
     /// of `k`, not a bare call ([`DastWriter::bare_call`]).
     pub(crate) in_index: u32,
+    /// How many nodes deep the JSON reader is.
+    depth: u32,
 }
 
 /// A node's place in the source document it came from: its start and end
@@ -2021,6 +2023,7 @@ impl DastWriter {
             intern: HashMap::default(),
             spans: Vec::new(),
             in_index: 0,
+            depth: 0,
         };
         let empty = w.intern("");
         w.push_node(NodeKind::Element, empty);
@@ -2099,6 +2102,7 @@ impl DastWriter {
             intern,
             spans: Vec::new(),
             in_index: 0,
+            depth: 0,
         }
     }
 
