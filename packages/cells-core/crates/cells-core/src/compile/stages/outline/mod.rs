@@ -1730,8 +1730,21 @@ impl<'a> Outlining<'a> {
                         !out
                     })
                     .collect();
+                // What a constraint of a list of points reads
+                // (`<attractTo><point>(5,5)</point></attractTo>`), built as
+                // the list's own, never drawn and no entry (#5314). A
+                // `<list>` is one of points only once its items are known.
+                let owner = match crate::components::values::list::is_list(component_type) {
+                    true => Role::PointValues.ty(),
+                    false => component_type,
+                };
+                let mut member_values = Vec::new();
+                self.member_value_elements(owner, el, &mut member_values);
                 if !elements.is_empty() {
-                    let kids = self.add_children(t, Some(e), child_scope, &elements, false);
+                    let mut kids = self.add_children(t, Some(e), child_scope, &elements, false);
+                    let members = self.add_children(t, Some(e), child_scope, &member_values, false);
+                    self.mark_values(t, &members);
+                    kids.extend(members);
                     self.outlined_mut(t).elems[e.index()].children = kids;
                 }
             }

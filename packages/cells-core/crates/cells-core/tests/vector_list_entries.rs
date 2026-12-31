@@ -297,3 +297,24 @@ fn a_control_vector_of_a_copy_or_beside_an_open_bracket() {
         "(-4, 5), (4, -5), (-3, 2), (3, -2) | (-4, 5), (-3, 2), (2, 1) | (1, 1)"
     );
 }
+
+/// What a constraint of a list of points holds is the constraint's, and no
+/// entry of the list (#5314): it is a component of its own, which moves.
+#[test]
+fn a_list_of_points_attracts_to_a_point_written_in_it() {
+    let mut doc = load(
+        r#"<graph><list name="pl" type="point"><attractTo threshold="2"><point name="A">(5,5)</point></attractTo>(5.5,5) (1,1)</list>
+          <list name="pc" type="point">(5.5,4) (1,1)<constrainTo><line through="(0,0) (1,1)"/></constrainTo></list></graph>
+        <p name="p">$pl | $pl.numItems | $A | $pc</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p"),
+        "(5, 5), (1, 1) | 2 | (5, 5) | (4.75, 4.75), (1, 1)"
+    );
+    move_point(&mut doc, "A", 5.2, 5.1);
+    assert_eq!(
+        text(&doc, "p"),
+        "(5.2, 5.1), (1, 1) | 2 | (5.2, 5.1) | (4.75, 4.75), (1, 1)"
+    );
+}

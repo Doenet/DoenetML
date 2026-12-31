@@ -2063,13 +2063,6 @@ doenetML: |
     </graph>
     <p name="p"><boolean>$pl[1] = $P</boolean> <boolean>$pl[1].x < 20</boolean> $pl[2] | $pl2 $Q1</p>
 expect: { showsOf: [{ name: p, shows: "true true (1, 2) | (50, 0.5), (50, 0.6) (50, 0.5)" }] }
-expectedFailures:
-    cells:
-        ref: "#5314"
-        reason: "an attractTo holding a point, in a list, is an internal error"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-internal at "<list name=\"pl2\" type=\"point\"><attractTo threshold=\"0.05\" relativeToGraphScales><point>(50,0.5)</point></attractTo>(53,0.5) (50,0.6)</list>"'
 ```
 
 ```yaml case

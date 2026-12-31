@@ -1222,6 +1222,10 @@ impl Outlining<'_> {
             for c in children {
                 if let Child::Elem(c) = c {
                     let kid = &rd.outlined(t).elems[c.index()];
+                    // What a constraint of the list reads is no item (#5314).
+                    if kid.is_value() {
+                        continue;
+                    }
                     // An empty list with no `type` adds no type (counted
                     // after the rest, `empties`).
                     if empty_untyped(rd, kid) {
