@@ -2130,8 +2130,10 @@ impl<'a> Planning<'a> {
             // One numbered where it is shown says its own number
             // (PROPERTIES-2.2, #4377).
             ElemShape::Cloned
-                if component_type.says_its_own_number()
-                    && let Some(p) = self.tables[t.index()].plans[e.index()].extend =>
+                if (component_type.says_a_section_number()
+                    || component_type.says_a_figure_number())
+                    && let Some(p) = self.tables[t.index()].plans[e.index()].extend
+                    && self.extends_a_written_tag(t, p) =>
             {
                 self.plan_container_copy(t, e, p)
             }

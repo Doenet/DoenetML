@@ -2322,6 +2322,33 @@ impl<'a> Planning<'a> {
         written(rt, re).then_some(Referent::Path(p, rt, re))
     }
 
+    /// Whether `extend` `p` of an element of template `t` leads, through any
+    /// number of clones, to one element written in the source, whose tag
+    /// says what is numbered: not a name a select's pick or a conditional's
+    /// case gives, which only the build knows.
+    pub(super) fn extends_a_written_tag(&mut self, t: TemplateId, p: RefId) -> bool {
+        let (mut t, mut p) = (t, p);
+        for _ in 0..16 {
+            let referent = self
+                .extend_referent(t, p)
+                .or_else(|| self.clone_referent(t, p));
+            let (rt, re) = match referent {
+                Some(Referent::Here(re)) => (t, re),
+                Some(Referent::Path(_, rt, re)) => (rt, re),
+                None => return false,
+            };
+            let row = self.rd.referent_row(rt, re);
+            if row.node != NodeId::NONE {
+                return true;
+            }
+            let Some(next) = row.extend else {
+                return false;
+            };
+            (t, p) = (rt, next);
+        }
+        false
+    }
+
     /// What copy `e` copies, where that is a clone in this template
     /// (`<number copy="$h.n"/>`, `h` a copied paragraph) and `e` writes
     /// nothing of its own: the clone.
@@ -2600,9 +2627,12 @@ impl<'a> Planning<'a> {
         }
         // A figure or a table takes a number of its own where it is
         // drawn, and its name and enumeration say that number, so even a
-        // bare extend of one is planned (#3001). So does a section
-        // (PROPERTIES-2.2, #4377).
-        let own_number = self.rd.own_row(t, e).component_type.says_its_own_number()
+        // bare extend of one is planned (#3001). So does a section, where
+        // what it extends tells its tag (PROPERTIES-2.2, #4377).
+        let own_type = self.rd.own_row(t, e).component_type;
+        let own_number = own_type.says_a_figure_number()
+            || own_type.says_a_section_number()
+                && extend.is_some_and(|p| self.extends_a_written_tag(t, p))
             // So are the rows of a copied display, which its LaTeX tags with
             // their numbers.
             || self.rd.own_row(t, e).component_type.def().flags.tags_rows && extend.is_some_and(|p| self.extend_referent(t, p).is_some());
@@ -3346,8 +3376,6 @@ impl<'a> Planning<'a> {
         let mut seen = HashSet::from_iter([(t, e)]);
         // Whether a link so far is a copy.
         let mut copied = false;
-        // Whether a clone has its original's tag.
-        let mut tagged = false;
         let (mut link_t, mut link) = (t, first);
         loop {
             links.push(CopyLink::of(from, link));
@@ -3365,14 +3393,9 @@ impl<'a> Planning<'a> {
             // A referent whose record did not parse is boxed by its
             // own error; the copy is boxed as its reader (ADR 0027).
             let mut theirs = self.parsed.record(rt, re).map_err(|_| boxed(self))?;
-            let own = self.rd.own_row(t, e);
-            if own.cloned
-                && own.node == NodeId::NONE
-                && !tagged
-                && self.rd.own_row(rt, re).node != NodeId::NONE
-            {
+            // One no tag writes is of the tag its original is.
+            if record.tag().is_empty() {
                 record = record.tagged_as(&theirs);
-                tagged = true;
             }
             // A list made from a property holds its entries, then its own.
             let row = self.rd.own_row(rt, re);

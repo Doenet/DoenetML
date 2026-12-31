@@ -42,3 +42,30 @@ fn in_an_extend_of_an_extend_and_in_a_repeat() {
         "Section 2, Section 3, Section 4"
     );
 }
+
+#[test]
+fn a_section_a_select_or_a_conditional_makes_is_shown_through_its_copy() {
+    // Which one is copied only the build knows, and its tag with it.
+    for (body, shown) in [
+        (
+            r#"<select name="s"><option><section name="x"><p>one</p></section></option></select><p name="p"/><section extend="$s.x"><p name="q">two</p></section>"#,
+            "",
+        ),
+        (
+            r#"<section/>$sel<section name="s"/><select name="sel"><option><section name="k"><p>see $s.title</p></section></option></select><p name="p">$sel.k.title</p>"#,
+            "Section 4",
+        ),
+        (
+            r#"<div name="g"><conditionalContent><case condition="true"><section name="q"/><figure name="f"/></case></conditionalContent></div><div extend="$g" name="h"/><p name="p">$h.q.title $g.q.title $h.f.figureName $g.f.figureName</p>"#,
+            "Section 2 Section 1 Figure 2 Figure 1",
+        ),
+    ] {
+        let doc = load(body).unwrap();
+        assert!(
+            !doc.diagnostics().iter().any(|d| d.code == "doenet-e0002"),
+            "{body}: {:?}",
+            doc.diagnostics()
+        );
+        assert_eq!(common::text(&doc, "p"), shown, "{body}");
+    }
+}
