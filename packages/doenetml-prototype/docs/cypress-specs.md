@@ -461,8 +461,8 @@ reload/host cases, which move to family 7.
      - `tagSpecific/textinput.cy.js` (sizing)
      - `tagSpecific/updatevalue.cy.js`
      - `tagSpecific/image.cy.js`: **ported** whole in `prototype/imageTag.cy.js`, its reads
-       of the internal `widthForGraph` left out. Known failures: an image in a graph (no
-       `anchor`, and a width written with a reference reads ＿; CORE-REQUESTS row 72),
+       of the internal `widthForGraph` left out. Known failures: an image in a graph (the
+       core refuses a width typed into an input bound to `$image.width`, #4076),
        including the graph image whose source is written with a reference.
      - `tagSpecific/ref.cy.js`: **ported** in `prototype/refTag.cy.js`, but for the five
        cases skipped in the original. Clicking a ref to a section doesn't set the URL's hash,
@@ -496,9 +496,9 @@ reload/host cases, which move to family 7.
        in `prototype/mathTag.cy.js` and `prototype/textTag.cy.js`. A copy made by a macro is
        found by the id the prototype gives it, its parent's name and its place (`p1:1`), an
        author-visible difference from `DoenetViewer`. The texts and maths are dragged with
-       `dragInGraph`. Known failures: a text has no style or anchor props, a math has no
-       `textStyleDescription`, and a math's value copied into a graph isn't drawn there. The
-       math reload case passes.
+       `dragInGraph`. Known failure: the anchor of a math's value drawn in a
+       graph, read through a collect of the graph, doesn't follow a drag. The math reload case
+       passes.
    - Errors: `errorsAndWarnings/errors.cy.js`
    - Text-only rendering specs (port only as smoke tests, since Vitest covers them):
    - **Ported** whole in `prototype/`: `listsamplersTag`, `collectsortshuffleTag` and
