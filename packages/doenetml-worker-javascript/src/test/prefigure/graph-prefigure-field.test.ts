@@ -255,7 +255,10 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
   <slopeField>y/x</slopeField>
   <vectorField>(1, sqrt(y))</vectorField>
   <vectorField><function variables="x y" domain="(-inf, inf) [0, inf)">(1, sqrt(y))</function></vectorField>
-  <vectorField>(1, 1/sin(x))</vectorField>`),
+  <vectorField>(1, 1/sin(x))</vectorField>
+  <slopeField>arcsin(x/5)</slopeField>
+  <slopeField><function domain="[-5,5]">arcsin(x/5)</function></slopeField>
+  <slopeField><function variables="x y" domain="(-inf,inf) (0,inf)">sqrt(y)/x</function></slopeField>`),
             ),
         ).toEqual([
             [UPPER],
@@ -267,7 +270,19 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
                 "((-10.0,1.0,-0.5),(-10.0,1.0,10.5))",
                 "((1.0,1.0,10.5),(-10.0,1.0,10.5))",
             ],
+            ["((-5.0,1.0,5.5),(-10.0,1.0,10.5))"],
+            ["((-5.0,1.0,5.5),(-10.0,1.0,10.5))"],
+            ["((-10.0,1.0,10.5),(1.0,1.0,10.5))"],
         ]);
+
+        // One of line width 0 draws nothing, wherever it has a value.
+        const noWidth = prefigureGraph(
+            '<vectorField lineWidth="0">(1, 1/sin(x))</vectorField>',
+        );
+        expect(await spacingsOf(noWidth)).toEqual([]);
+        expect(await getPrefigureXML(noWidth)).toContain(
+            '<group at="vectorfield_0" />',
+        );
     });
 
     it("draws a field in parts on its own lattice", async () => {
