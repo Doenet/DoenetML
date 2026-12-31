@@ -3456,12 +3456,6 @@ expectedFailures:
             - 'after the load: no error at "$dd.x" quoting ["$dd[1].x"]'
             - 'after the load: unexpected error doenet-e0106 at "$dd.l.x"'
             - 'after the load: unexpected error doenet-w0104 at "$dd.x"'
-            - 'after the load: no error at "$cc.r.P" quoting ["$cc.r[1].P"]'
-            - 'after the load: no error at "$r.P" quoting ["$r[1].P"]'
-            - 'after the load: unexpected error doenet-e0106 at "$cc.r.P"'
-            - 'after the load: unexpected error doenet-e0106 at "$r.P"'
-            - 'after the load: unexpected error cells-banned at "$cc.r[2].P"'
-            - 'after the load: unexpected error doenet-e0106 at "$cc.r.numItems"'
 ```
 
 ```yaml case

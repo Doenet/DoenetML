@@ -2213,12 +2213,12 @@ expectedFailures:
             - 'after the load: no error at "$$s"'
     cells:
         ref: "#5118"
-        reason: "an error of another kind, at the attribute or the tag, and its box in place of the tag"
+        reason: "two error boxes in place of one, one of them for an error of another kind at the attribute"
         fails:
             - 'after the load: a shows'
             - 'after the load: b shows'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<math copy=\"$$s\"/>"'
             - 'after the load: unexpected error cells-bad-attribute-value at "extend=\"$$s\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "copy=\"$$s\""'
 ```
 
 ```yaml case

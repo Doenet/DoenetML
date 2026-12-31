@@ -757,9 +757,10 @@ expectedFailures:
             - 'after the load: no info at "length=\"$n\""'
     cells:
         ref: "#3798, #5348"
-        reason: "no info at load where a reader could cause it, and `includeParentNumber` from a value is refused"
+        reason: "`includeParentNumber` from a value is refused, and what reads that section's number reports nothing of its own"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<subsection name=\"s2\" includeParentNumber=\"$b\"/>"'
+            - 'after the load: no error at "to=\"$s2.sectionNumber\"" quoting ["$s2.sectionNumber"]'
 ```
 
 ```yaml case

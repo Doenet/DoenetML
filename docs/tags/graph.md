@@ -1763,11 +1763,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"$t\"/>"'
     cells:
         ref: "#5656"
-        reason: "an empty grid is a medium one, and there are no warnings"
+        reason: "an empty grid is a medium one, with no warning"
         fails:
             - "after the load: renders g1: grid"
             - 'after the load: no warning at "grid=\"\""'
-            - 'after the load: no warning at "grid=\"$t\""'
 ```
 
 ```yaml case

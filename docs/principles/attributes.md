@@ -1262,17 +1262,12 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "addControls=\"$Q\""'
     cells:
         ref: "#3311, #5677, #5630"
-        reason: "a warning, with no error box; the axis isn't drawn, and addControls has no value"
+        reason: "the axis isn't drawn, and the error for a point in addControls is at the attribute, not at the reference"
         fails:
-            - "after the load: p shows"
             - "after the load: renders g: xAxis"
             - "after the load: renders g: yAxis"
-            - "after the load: $h.addControls is"
-            - "after the load: $P.addControls is"
-            - 'after the load: no error at "$n"'
             - 'after the load: no error at "$Q"'
-            - 'after the load: unexpected error cells-unsupported at "<graph name=\"h\" addControls=\"$Q\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" addControls=\"$n\">(1,2)</point>"'
+            - 'after the load: unexpected error doenet-w0106 at "addControls=\"$Q\""'
 ```
 
 ```yaml case
@@ -1361,12 +1356,10 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$E\">x+x</math>"'
     cells:
         ref: "#5716, #5713"
-        reason: "an error box in place of the tag, or a warning at the reference"
+        reason: "an error box in place of the graph, an error at the reference in place of a warning at the attribute, and draggable has no value"
         fails:
             - "after the load: renders g: it is not drawn"
-            - "after the load: renders P: it is not drawn"
             - "after the load: $P.draggable is"
-            - "after the load: $P.addControls is"
             - 'after the load: no warning at "showBorder=\"$E\""'
             - 'after the load: no warning at "displayXAxis=\"$E\""'
             - 'after the load: no warning at "grid=\"$E\""'
@@ -1379,7 +1372,6 @@ expectedFailures:
             - 'after the load: no warning at "simplify=\"$E\""'
             - 'after the load: no warning at "displayDigits=\"$E\""'
             - 'after the load: unexpected error cells-no-default-prop at "<graph name=\"g\" showBorder=\"$E\" displayXAxis=\"$E\" grid=\"$E\" size=\"$E\" xMin=\"$E\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" draggable=\"$E\" addControls=\"$E\" labelPosition=\"$E\">(1,2)<label>A</label></point>"'
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-w0203 at "$E"'
 ```
@@ -1418,17 +1410,15 @@ expectedFailures:
             - 'unexpected info doenet-i0048 at "<point name=\"P\" draggable=\"$c\" addControls=\"$w\">(1,2)</point>"'
     cells:
         ref: "#5716, #5713"
-        reason: "it is false or has no value, with no info, and an error box is in place of the point"
+        reason: "a boolean is false, with no info, and the text a conditional gives addControls is a false error, so addControls never follows it"
         fails:
             - "after the load: renders g: border"
             - "after the load: $P.draggable is"
-            - "after the load: $P.addControls is"
             - 'no info at "showBorder=\"$c\""'
             - 'no info at "draggable=\"$c\""'
             - 'no info at "addControls=\"$w\""'
-            - 'unexpected error cells-unsupported at "<point name=\"P\" draggable=\"$c\" addControls=\"$w\">(1,2)</point>"'
-            - "after step 1 (setBoolean): $P.draggable is"
             - "after step 1 (setBoolean): $P.addControls is"
+            - 'unexpected error doenet-w0203 at "$w"'
 ```
 
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references
