@@ -8218,11 +8218,8 @@ expectedFailures:
             - 'no warning at "<list type=\"math\">-1 4</list>"'
     cells:
         ref: "#3311"
-        reason: "no error, no error box, and no warning at a list"
+        reason: "no warning at a list beside an award that can't give full credit"
         fails:
-            - 'after the load: shows'
-            - 'no error at "<list type=\"math\">-1 2</list>"'
-            - 'no error at "<list type=\"math\">-1 3</list>"'
             - 'no warning at "<list type=\"math\">-1 4</list>"'
 ```
 
@@ -8364,10 +8361,9 @@ expectedFailures:
             - 'after step 1 (typeMath): shows'
     cells:
         ref: "#3311"
-        reason: "no error, and no error box: the comparison's value is used"
+        reason: "the attribute is read: the comparison's value is used"
         fails:
             - 'after the load: shows'
-            - 'no error at "$l"'
             - 'after step 1 (typeMath): shows'
 ```
 

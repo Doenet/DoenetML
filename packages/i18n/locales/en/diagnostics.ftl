@@ -4067,6 +4067,38 @@ type-depends-on-itself =
 type-from-several =
     This takes its type from what it refers to, which is of more than one type ({ $types }). Give them one type.
 
+# One value compared with (`$compare` is `equal`) or ordered against
+# (`ordered`) a list. $list is the list as written (`<list>`) or the
+# reference to it, with its `$`, and stays as written. $held is `none` for
+# a list written with no items, else `several`. $suggestInput is `true`
+# where the one value is a plain math input.
+list-compared-never-equal =
+    { $held ->
+        [none] { $compare ->
+            [ordered] `{ $list }` is written with no items, so one value is never ordered against it.
+           *[other] `{ $list }` is written with no items, so one value is never equal to it.
+        }
+       *[other] { $compare ->
+            [ordered] `{ $list }` holds several values: one value can't be ordered against it.
+           *[other] `{ $list }` holds several values, and one value is never equal to it.{ $suggestInput ->
+                [true] {" "}To compare a list entered, write `<mathInput list>`.
+               *[other] {""}
+            }
+        }
+    }
+
+list-compared-may-be-one =
+    { $compare ->
+        [ordered] `{ $list }` holds a number of values that can change: one value is ordered against it only while it holds one.
+       *[other] `{ $list }` holds a number of values that can change: one value is equal to it only while it holds one.
+    }
+
+list-compared-part-of-the-credit =
+    `{ $list }` holds several values, compared with one: with `matchPartial` it can earn part of the credit, never all of it.{ $suggestInput ->
+        [true] {" "}To compare a list entered, write `<mathInput list>`.
+       *[other] {""}
+    }
+
 # $reason says what would make the list of lists: a `repeat`, a `collect` or a
 # `select` ($reference, as written, or its tag), or a `group`, or the `case` of a conditional, written in the
 # list. $suggestion, for `collect`, is it with an index.

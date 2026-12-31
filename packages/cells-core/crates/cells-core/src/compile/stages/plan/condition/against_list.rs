@@ -333,6 +333,18 @@ impl Planning<'_> {
         };
         let mut d = Diagnostic::warning(code, Some(node), message);
         d.kind = kind;
+        let compare = if ordered { "ordered" } else { "equal" };
+        let held = if count == Count::Exactly(0) {
+            "none"
+        } else {
+            "several"
+        };
+        d.args = crate::diagnostics::texts(vec![
+            ("list", what),
+            ("compare", compare.to_string()),
+            ("held", held.to_string()),
+            ("suggestInput", input.to_string()),
+        ]);
         self.ar.report(d);
     }
 }

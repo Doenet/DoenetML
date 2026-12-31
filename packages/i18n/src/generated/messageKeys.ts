@@ -930,6 +930,9 @@ export type MessageKey =
     | "repeat-count-reads-iterations"
     | "type-depends-on-itself"
     | "type-from-several"
+    | "list-compared-never-equal"
+    | "list-compared-may-be-one"
+    | "list-compared-part-of-the-credit"
     | "list-of-lists-unsupported"
     | "collect-gathers-nothing"
     | "constraint-has-no-object"
@@ -2014,6 +2017,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "repeat-count-reads-iterations",
     "type-depends-on-itself",
     "type-from-several",
+    "list-compared-never-equal",
+    "list-compared-may-be-one",
+    "list-compared-part-of-the-credit",
     "list-of-lists-unsupported",
     "collect-gathers-nothing",
     "constraint-has-no-object",
