@@ -64,8 +64,8 @@ component! {
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         numDiscretizationPoints: echo("1000"),
         periodic: by_planner { boolean },
-        extrapolateBackward: by_planner { boolean },
-        extrapolateForward: by_planner { boolean },
+        extrapolateBackward: by_planner { rendered, boolean },
+        extrapolateForward: by_planner { rendered, boolean },
         showCoordsWhenDragging: echo("true"),
         // Whether a click switches it, which the renderer reads (#5536).
         switchable: by_planner { rendered, boolean },

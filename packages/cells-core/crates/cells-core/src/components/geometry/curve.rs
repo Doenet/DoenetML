@@ -104,8 +104,8 @@ component! {
         // Whether a spline is drawn past its first and last through
         // points, as the current core's. Its samples run past them
         // (`SymKind::SampleBezier`).
-        extrapolateBackward: by_planner { boolean },
-        extrapolateForward: by_planner { boolean },
+        extrapolateBackward: by_planner { rendered, boolean },
+        extrapolateForward: by_planner { rendered, boolean },
         showCoordsWhenDragging: echo("true"),
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),

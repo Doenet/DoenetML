@@ -1031,6 +1031,21 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     {
         out.insert("bezierControlsAlwaysVisible".into(), true.into());
     }
+    // Whether each point's controls are never drawn (`hide` on its
+    // `<controlVectors>`), and whether the curve goes on past each end, which
+    // draws that end's outer control (#3346).
+    let hidden: Vec<bool> = seq("hiddenControls")
+        .into_iter()
+        .map(|cell| r.cell(cell) == 1.0)
+        .collect();
+    if hidden.contains(&true) {
+        out.insert("hiddenControls".into(), hidden.into());
+    }
+    for name in ["extrapolateBackward", "extrapolateForward"] {
+        if prop_cell(doc, c, name).is_some() && r.bool(c, name) {
+            out.insert(name.into(), true.into());
+        }
+    }
     out
 }
 

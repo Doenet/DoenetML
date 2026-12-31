@@ -8216,3 +8216,39 @@ fn an_answers_button_follows_the_one_input_it_shows() {
         }
     }
 }
+
+/// Which of a curve's Bézier controls a renderer draws (#3346): none of a
+/// point whose `<controlVectors>` hides them, as it says now, and an end's
+/// outer one only where the curve goes on past that end.
+#[test]
+fn a_curve_says_which_of_its_controls_show() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/>
+           <graph>
+             <curve name="c" through="(-6,-4) (0,2) (6,-4)" extrapolateForward="$b"><bezierControls>
+               <controlVectors>(2,2)</controlVectors><controlVectors hide>(3,0)</controlVectors><controlVectors hide="$b">(2,-2)</controlVectors>
+             </bezierControls></curve>
+             <curve name="d" through="(-6,-4) (0,2) (6,-4)" extrapolateBackward/>
+             <curve name="e" through="(-6,-4) (0,2) (6,-4)"/>
+           </graph>"#,
+    )
+    .unwrap();
+    let of = |doc: &Document, name: &str| {
+        let (v, root) = view(doc, DisplayFlags::default());
+        let p = props(element(&root, &v, doc, name)).clone();
+        [
+            "hiddenControls",
+            "extrapolateBackward",
+            "extrapolateForward",
+        ]
+        .map(|k| p.get(k).cloned().unwrap_or_default())
+    };
+    let none = serde_json::Value::Null;
+    let hidden = |third: bool| serde_json::json!([false, true, third]);
+    assert_eq!(of(&doc, "c"), [hidden(false), none.clone(), none.clone()]);
+    assert_eq!(of(&doc, "d"), [none.clone(), true.into(), none.clone()]);
+    assert_eq!(of(&doc, "e"), [none.clone(), none.clone(), none.clone()]);
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[Request { cell, value: 1.0 }]);
+    assert_eq!(of(&doc, "c"), [hidden(true), none, true.into()]);
+}
