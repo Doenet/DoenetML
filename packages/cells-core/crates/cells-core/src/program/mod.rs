@@ -748,6 +748,58 @@ impl Program {
     ) {
         let SymRun { state, engine, .. } = sym;
         let exact = &mut state.exact;
+        // A pair's ends from a point and an offset: a vector's head is its
+        // tail plus its displacement, its tail its head less it, as math
+        // where one of them has an exact number (`π`, #5322).
+        if let Some(VecOp::Pair {
+            by: by @ (PairBy::Offset | PairBy::Back),
+            dim,
+        }) = self.vec_op(&ins.op)
+        {
+            let inputs: Vec<CellIdx> = ins.op.inputs(&self.operands).collect();
+            let d = dim as usize;
+            if inputs.len() != 2 * d {
+                return;
+            }
+            let mut changed = changed;
+            let number = |c: CellIdx| cells.get(c.index()).copied().unwrap_or(f64::NAN);
+            for j in 0..d {
+                let (p, q) = (inputs[j], inputs[d + j]);
+                let (a, b) = (ins.out.offset(j), ins.out.offset(d + j));
+                // Offset: (P, P + Q); Back: (P - Q, P).
+                let (kept, made, op) = match by {
+                    PairBy::Offset => (a, b, '+'),
+                    _ => (b, a, '-'),
+                };
+                let xp = exact_at(exact, engine, cells, p);
+                let xq = exact_at(exact, engine, cells, q);
+                let same = xp.filter(|&h| is_number_of(engine, h, number(kept)));
+                let sum = (xp.is_some() || xq.is_some())
+                    .then(|| {
+                        let (x, y) = (xp.map(Exact::number), xq.map(Exact::number));
+                        engine.exact_math_arith(op, (x, number(p)), (y, number(q)))
+                    })
+                    .flatten()
+                    .filter(|&h| close(engine.evaluate(h, None), number(made)))
+                    .map(Exact::new);
+                for (out, now) in [(kept, same), (made, sum)] {
+                    let now = now.filter(|_| !state.decimal.contains(&out));
+                    let old = match now {
+                        Some(h) => exact.insert(out, h),
+                        None => exact.remove(&out),
+                    };
+                    let same = match (old, now) {
+                        (Some(x), Some(y)) => x == y || engine.equals_syntax(x.typed(), y.typed()),
+                        (None, None) => true,
+                        _ => false,
+                    };
+                    if !same && let Some(changed) = changed.as_deref_mut() {
+                        changed.push(out);
+                    }
+                }
+            }
+            return;
+        }
         let ops: Option<(char, CellIdx, Option<CellIdx>)> = match ins.op {
             Op::Add(a, b) => Some(('+', a, Some(b))),
             Op::Sub(a, b) | Op::SubCoord(a, b) => Some(('-', a, Some(b))),

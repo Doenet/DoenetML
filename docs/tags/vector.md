@@ -2945,10 +2945,6 @@ expectedFailures:
         reason: "a list is refused; an <updateValue> that would change a dimension is no error at load: the click is refused"
         fails:
             - 'no error at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 2 (click): p shows'
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 4 (drag): p shows'
 ```
 
 ## Its value

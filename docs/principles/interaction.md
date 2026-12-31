@@ -5158,8 +5158,6 @@ expectedFailures:
         ref: "#5322"
         reason: "the symbol is a number in the head"
         fails:
-            - "after the load: p shows"
-            - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
             - "after step 3 (drag): q shows"
             - "after step 4 (drag): q shows"

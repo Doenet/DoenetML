@@ -2619,6 +2619,30 @@ impl Engine {
         a: (Option<Handle>, f64),
         b: (Option<Handle>, f64),
     ) -> Option<Handle> {
+        let h = self.arith(op, a, b)?;
+        self.is_exact_number(h).then_some(h)
+    }
+
+    /// `a op b` as [`Self::exact_arith`] takes them, when it is an exact
+    /// number of any form ([`Self::exact_of`]): `0 + π` is `π`. A vector's
+    /// head is its tail plus its displacement as math (#5322).
+    pub fn exact_math_arith(
+        &mut self,
+        op: char,
+        a: (Option<Handle>, f64),
+        b: (Option<Handle>, f64),
+    ) -> Option<Handle> {
+        let h = self.arith(op, a, b)?;
+        self.exact_of(h)
+    }
+
+    /// `a op b` simplified, each a math or a number.
+    fn arith(
+        &mut self,
+        op: char,
+        a: (Option<Handle>, f64),
+        b: (Option<Handle>, f64),
+    ) -> Option<Handle> {
         let operand = |this: &Self, (h, v): (Option<Handle>, f64)| -> Option<Expr> {
             match h {
                 Some(h) => this.exprs.get(h.index()).cloned(),
@@ -2646,8 +2670,7 @@ impl Engine {
                 }
             }
         };
-        let h = self.push(me::simplify(&e));
-        self.is_exact_number(h).then_some(h)
+        Some(self.push(me::simplify(&e)))
     }
 
     /// `h` simplified.
