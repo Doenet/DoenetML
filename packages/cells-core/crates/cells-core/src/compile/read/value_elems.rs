@@ -292,10 +292,11 @@ impl SourceReader<'_> {
     /// value to read (a `<line>`) is an error at itself, not counted.
     pub(in crate::compile) fn cases_hold_elements(&self, cid: crate::compile::ChoiceId) -> bool {
         (self.choice(cid).branches.iter()).any(|&b| {
-            self.outlined(b)
-                .elems
-                .iter()
-                .any(|el| el.node != NodeId::NONE && el.component_type.default_prop().is_some())
+            self.outlined(b).elems.iter().any(|el| {
+                el.node != NodeId::NONE
+                    && (el.component_type.default_prop().is_some()
+                        || matches!(el.body, crate::compile::ir::Body::Choice(_)))
+            })
         })
     }
 

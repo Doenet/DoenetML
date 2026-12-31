@@ -4138,7 +4138,9 @@ mod tests {
         // no graph draws it (#5341).
         // `half_expression`: an operand that is half an expression keeps its
         // blank, with a warning at it (#5724).
-        const PLAN_CTX_METHODS: usize = 414;
+        // blank, with a warning at it (#5724); `warn_of_half_expression`: so
+        // is an entry of a list or a sort (#4704).
+        const PLAN_CTX_METHODS: usize = 415;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

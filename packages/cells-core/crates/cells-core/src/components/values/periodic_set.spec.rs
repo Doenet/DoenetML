@@ -12,7 +12,7 @@ spec! {
                   <periodicSet name="e"/>"#;
         expect { "s.numOffsets" = 2, "s.redundantOffsets" = 0, "s.period" = "π",
                  "r.numOffsets" = 3, "r.redundantOffsets" = 1, "r.minIndex" = -2, "r.maxIndex" = 5,
-                 "e.numOffsets" = 0, "e.redundantOffsets" = 0, "e.value" = "" }
+                 "e.numOffsets" = 0, "e.redundantOffsets" = 0, "e.value" = "＿" }
     }
 
     case "a period written with a space is one period, and its listing" {

@@ -181,9 +181,11 @@ spec! {
         }
     }
 
-    case "a point among other values is refused" {
-        doenet r#"<point name="A">(1,2)</point><sort name="s">$A 3</sort>"#;
-        diagnostics["cells-unsupported"]
+    // A number beside a point is a point of one coordinate (LISTS-2.5,
+    // #5763); a text is no point.
+    case "a point among texts is refused" {
+        doenet r#"<point name="A">(1,2)</point><text name="t">x</text><sort name="s">$A $t</sort>"#;
+        diagnostics["doenet-e0076"]
     }
 
     // LISTS-2.5: a sort of components holds them themselves, in its

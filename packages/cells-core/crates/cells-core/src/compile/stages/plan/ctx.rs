@@ -10330,8 +10330,8 @@ impl<'a> PlanCtx<'_, 'a> {
                             within: None,
                             depth,
                         });
-                    } else if self.component_type() == ComponentType::PiecewiseFunction
-                        && ty != ComponentType::Label
+                    } else if self.component_type().plays(Role::PiecewiseFunction)
+                        && ty.tag() != "label"
                         && !self.p.rd.is_not_content(row.node)
                     {
                         self.no_piece(row.node, format!("<{}>", ty.tag()));
@@ -10357,7 +10357,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     }) {
                         return refused(&self.p.ar.ref_display(self.p.rd.dast, p));
                     }
-                    if self.component_type() == ComponentType::PiecewiseFunction {
+                    if self.component_type().plays(Role::PiecewiseFunction) {
                         self.no_piece(node, format!("${}", self.p.rd.dast.macro_written(node)));
                     }
                 }

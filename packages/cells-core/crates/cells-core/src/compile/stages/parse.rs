@@ -289,7 +289,12 @@ impl Parsing<'_> {
                 .flatten()
                 .is_some_and(|(hops, x)| {
                     let row = self.rd.elem(self.rd.template_up(t, hops), x);
-                    matches!(row.component_type, ComponentType::TextInput | ComponentType::Text)
+                    {
+                        let ty = row.component_type;
+                        (ty.default_prop().and_then(|p| ty.prop_type(p)))
+                            .unwrap_or(crate::components::PropType::Is(ty))
+                            .held_as_text() == Some(true)
+                    }
                 }))
         };
         let entered: Vec<NodeId> = children.iter().copied().filter(|&c| of_text(c)).collect();
