@@ -135,7 +135,7 @@ pub mod document {
             // inputs (answer.show-correctness, answer.color-correctness):
             // its own, else true (INHERITANCE-1.5).
             showCorrectness: by_planner { boolean },
-            buttonShowsCorrectness: by_planner { private, rendered, boolean },
+            drawsCorrectness: by_planner { private, rendered, boolean },
             colorCorrectness: by_planner { boolean },
             colorCorrectnessWritten: by_planner { private, boolean },
             // What its check-work button says (answer.submit-label).
@@ -241,7 +241,7 @@ pub mod document {
             suppressAnswerSubmitButtons: check.suppress,
             createSubmitAllButton: check.create_button,
             creditAchievedForCheckWork: check.credit_for_check_work,
-            buttonShowsCorrectness: check.button_shows_correctness,
+            drawsCorrectness: check.draws_correctness,
         });
         Ok(wiring)
     }

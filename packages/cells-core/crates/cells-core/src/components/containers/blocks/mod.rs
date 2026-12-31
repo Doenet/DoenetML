@@ -309,7 +309,7 @@ pub(crate) mod proof {
             justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
             creditAchievedForCheckWork: by_planner { rendered },
             showCorrectness: by_planner { boolean },
-            buttonShowsCorrectness: by_planner { private, rendered, boolean },
+            drawsCorrectness: by_planner { private, rendered, boolean },
             colorCorrectness: by_planner { boolean },
             colorCorrectnessWritten: by_planner { private, boolean },
             // What its check-work button says (answer.submit-label).
@@ -454,7 +454,7 @@ pub(crate) mod proof {
             suppressAnswerSubmitButtons: w.suppress,
             createSubmitAllButton: w.create_button,
             creditAchievedForCheckWork: w.credit_for_check_work,
-            buttonShowsCorrectness: w.button_shows_correctness,
+            drawsCorrectness: w.draws_correctness,
         });
         Ok(wiring)
     }

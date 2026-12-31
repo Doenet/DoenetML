@@ -94,7 +94,7 @@ component! {
         // inputs (answer.show-correctness, answer.color-correctness): its
         // own, else its container's (INHERITANCE-1.5).
         showCorrectness: by_planner { boolean },
-        buttonShowsCorrectness: by_planner { private, rendered, boolean },
+        drawsCorrectness: by_planner { private, rendered, boolean },
         colorCorrectness: by_planner { boolean },
         colorCorrectnessWritten: by_planner { private, boolean },
         // What its check-work button says (answer.submit-label).
@@ -359,6 +359,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ),
         (at.showCorrectness, at.colorCorrectnessWritten),
     );
+    let check = check.heading(&correctness.show, at.showCorrectness);
     // One with section-wide check work aggregates its scores (ADR 0097).
     // A step of a cascade aggregates only when its author says so: the
     // cascade tracks its steps' progress and does not change how the
@@ -446,7 +447,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         suppressAnswerSubmitButtons: check.suppress,
         createSubmitAllButton: check.create_button,
         creditAchievedForCheckWork: check.credit_for_check_work,
-        buttonShowsCorrectness: check.button_shows_correctness,
+        drawsCorrectness: check.draws_correctness,
     });
     Ok(wiring)
 }

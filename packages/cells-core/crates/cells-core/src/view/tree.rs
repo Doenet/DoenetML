@@ -65,6 +65,7 @@ impl View {
         let ty = doc.component_type(c);
         let tag = ty.tag();
         let mut r = Reader::new(doc, self.ids.clone(), self.words.clone());
+        r.shows_correctness = self.flags.show_correctness;
         r.in_graph = in_graph;
         r.typed = self.typed.get(&c).cloned();
         r.follow_settings(c);

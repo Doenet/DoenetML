@@ -945,7 +945,9 @@ fn container_tag(division_type: &str) -> &'static str {
 /// else `notStarted`; in the light theme and the dark one. Its credit is
 /// its progress, or its credit with `completedColorRequiresCredit`; none,
 /// whatever is inside it, unless it keeps track of its own: it aggregates
-/// its scores, or is a step of a cascade (`tracksProgress`).
+/// its scores, or is a step of a cascade (`tracksProgress`). Where
+/// correctness is hidden, by it, around it or by the host, it keeps the
+/// color it has before any submission, whatever its credit.
 fn title_colors(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let Some(colors) = r
         .doc
@@ -972,10 +974,17 @@ fn title_colors(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let tracks = step || given("aggregateScores") == 1.0;
     // One with nothing to score has all its credit, though no progress; its
     // progress is never below its credit otherwise.
-    let credit = match tracks {
+    let mut credit = match tracks {
         true => given(credit_prop).max(given("creditAchieved")),
         false => 0.0,
     };
+    // Full credit with no progress is that of nothing to score, which no
+    // submission changes.
+    let hidden = !r.shows_correctness
+        || (prop_cell(r.doc, c, "drawsCorrectness").is_some() && !r.bool(c, "drawsCorrectness"));
+    if hidden && credit > 0.0 && r.num(c, "creditAchievedForProgress") != 0.0 {
+        credit = 0.0;
+    }
     // The states in the order of the colors (`style/headings.rs`).
     let state = if credit == 1.0 {
         0
@@ -1409,10 +1418,10 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
     out.extend(entries.into_iter().map(|(k, v)| (k.to_string(), v)));
     // Whether its button says how the submission did
     // (answer.show-correctness, #5846).
-    if prop_cell(r.doc, c, "buttonShowsCorrectness").is_some() {
+    if prop_cell(r.doc, c, "drawsCorrectness").is_some() {
         out.insert(
             "showCorrectness".into(),
-            r.bool(c, "buttonShowsCorrectness").into(),
+            r.bool(c, "drawsCorrectness").into(),
         );
     }
 }

@@ -32,6 +32,9 @@ pub(crate) struct Reader<'d> {
     /// Whether the element is drawn in a graph: it takes its in-graph
     /// props (the bridge's `inGraph`).
     pub(crate) in_graph: bool,
+    /// Whether the host lets correctness show
+    /// ([`DisplayFlags::show_correctness`](super::DisplayFlags)).
+    pub(crate) shows_correctness: bool,
     /// What is being typed into the element, a math input (#3359), as
     /// [`View::type_latex`](super::View::type_latex) recorded it.
     pub(crate) typed: Option<TypedLatex>,
@@ -64,6 +67,7 @@ impl<'d> Reader<'d> {
             seen: HashSet::default(),
             refs: Vec::new(),
             in_graph: false,
+            shows_correctness: true,
             typed: None,
         }
     }
