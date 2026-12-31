@@ -2717,7 +2717,7 @@ describe("function operators and triangles", () => {
         // -2 + mod(f(x) + 2, 5): 1.176 at x = -2.4, -1.176 at x = 2.4.
         expect(wrapped[0][0]).toBe(-2.4);
         expect(wrapped[0][1]).toBeCloseTo(1.176);
-        expect(wrapped[199][1]).toBeCloseTo(-1.176);
+        expect(wrapped.at(-1)![1]).toBeCloseTo(-1.176);
         expect(curves[1].children).toEqual([]);
 
         // A bound that follows an input resamples the curve.
@@ -2933,7 +2933,7 @@ describe("derived geometry", () => {
         expect(props(f).numericalVertices[199][0]).toBe(2.4);
         expect(props(f).numericalVertices[199][1]).toBeCloseTo(5.76);
         expect(props(pw).numericalVertices[0]).toEqual([-2.4, 0]);
-        expect(props(pw).numericalVertices[199]).toEqual([2.4, 1]);
+        expect(props(pw).numericalVertices.at(-1)).toEqual([2.4, 1]);
         expect(props(par).numericalVertices[199]).toEqual([2, 1]);
         expect(props(spline).numericalVertices[0]).toEqual([1, 2]);
         expect(props(spline).numericalThroughPoints).toEqual([

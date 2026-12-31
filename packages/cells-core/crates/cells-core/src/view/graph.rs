@@ -596,13 +596,30 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let height = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
         .find(|&p| doc.component_type(p).tag() == "graph")
         .map_or(20.0, |g| r.num(g, "ymax") - r.num(g, "ymin"));
-    let breaks = pole_breaks(&ys, height);
-    let mut vertices: Vec<Value> = Vec::with_capacity(n + breaks.len());
+    let poles = pole_breaks(&ys, height);
+    // Where it jumps, or a piece of it ends (function.jumps, #5921): the
+    // cells that places it at are followed, since it may move between two
+    // samples and change neither.
+    let (jumps, from) = match prop_cell(doc, c, "samples") {
+        Some(samples) => super::jumps::of_curve(doc, samples, [xmin, xmax], &ys, height),
+        None => Default::default(),
+    };
+    for cell in from {
+        r.follow(cell);
+    }
+    let mut jumps = jumps.into_iter().peekable();
+    let mut vertices: Vec<Value> = Vec::with_capacity(n + poles.len());
     for (i, &y) in ys.iter().enumerate() {
         vertices.push(json!([crate::program::sample_at(xmin, xmax, i), y]));
-        if breaks.contains(&i) {
+        let jump = jumps.next_if(|b| b.after == i);
+        let [end, start] = jump.map_or([None, None], |b| b.ends);
+        vertices.extend(end.map(|p| json!(p)));
+        // Between a sample and one that is no number it is broken already.
+        let drawn = |k: usize| ys.get(k).is_some_and(|y| y.is_finite());
+        if (jump.is_some() || poles.contains(&i)) && drawn(i) && drawn(i + 1) {
             vertices.push(json!([f64::NAN, f64::NAN]));
         }
+        vertices.extend(start.map(|p| json!(p)));
     }
     let mut out = props([("numericalVertices", vertices.into())]);
     function_definition_props(r, c, &mut out);

@@ -1539,12 +1539,6 @@ doenetML: |
       <piecewiseFunction name="f"><function domain="[0,3)">2</function><function domain="[3,8]">5</function></piecewiseFunction>
     </graph>
 expect: { renders: { f: { passesThrough: [[1, 2], [2.99, 2], [2.999, 2], [3.001, 5], [3.01, 5], [6, 5]] } } }
-expectedFailures:
-    cells:
-        ref: "#5921"
-        reason: "a nearly vertical line joins the pieces"
-        fails:
-            - "after the load: renders f: passesThrough"
 ```
 
 ```yaml case
@@ -1554,12 +1548,6 @@ doenetML: |
       <function name="f" domain="[0,9]">floor(x/2)</function>
     </graph>
 expect: { renders: { f: { passesThrough: [[1, 0], [1.999, 0], [2.001, 1], [5.999, 2], [6.001, 3], [7, 3]] } } }
-expectedFailures:
-    cells:
-        ref: "#5921"
-        reason: "a nearly vertical line joins the steps"
-        fails:
-            - "after the load: renders f: passesThrough"
 ```
 
 ```yaml case
@@ -1569,12 +1557,6 @@ doenetML: |
       <piecewiseFunction name="f"><function domain="[0,3]">2</function><function domain="[4,8]">5</function></piecewiseFunction>
     </graph>
 expect: { renders: { f: { passesThrough: [[1, 2], [2.99, 2], [3.01, null], [3.5, null], [3.99, null], [4.01, 5], [6, 5]] } } }
-expectedFailures:
-    cells:
-        ref: "#5921"
-        reason: "each piece stops at its last sample"
-        fails:
-            - "after the load: renders f: passesThrough"
 ```
 
 ### function.text: outside a graph a function is drawn as its formula

@@ -982,7 +982,7 @@ fn terms_left(
     if wanted.is_some() { MISSING } else { left }
 }
 
-fn handle(v: f64) -> Option<Handle> {
+pub(crate) fn handle(v: f64) -> Option<Handle> {
     (!v.is_nan()).then_some(Handle::from_value(v))
 }
 
