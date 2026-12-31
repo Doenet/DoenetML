@@ -161,10 +161,12 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     callAction: { callAction: [{}] },
     updateValue: { updateValue: [{}] },
     _fractionInputComponent: {
+        focusChanged: [{ focused: true }],
         updateValue: [{ text: "3" }, {}],
         updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
     },
     _matrixComponentInput: {
+        focusChanged: [{ focused: true }],
         updateValue: [{ text: "3" }, {}],
         updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
     },
@@ -663,6 +665,38 @@ describe("a renderer action requests only interactive cells", () => {
             expect(bridge.core.save_state(), name).toEqual(before);
             focusChanged(false);
             expect(focused(), name).toBe(0);
+        }
+    });
+
+    it("a fraction or a matrix input is focused while a box of it is (#3677)", async () => {
+        const source = `<p><fractionInput name="f"/><matrixInput name="m" numRows="1" numColumns="2"/></p>`;
+        const bridge = await load(source);
+        for (const [name, component] of [
+            ["f", "_fractionInputComponent"],
+            ["m", "_matrixComponentInput"],
+        ]) {
+            const input = bridge.core.resolve_path(name);
+            const within = (c: number | null): boolean =>
+                c !== null && (c === input || within(bridge.table.parent(c)));
+            const boxes = [...bridge._idByComponent.keys()].filter(
+                (c) => bridge.table.componentType(c) === component && within(c),
+            );
+            expect(boxes, name).toHaveLength(2);
+            const focused = () =>
+                bridge.table.value(bridge.table.cell(input, "focused")!);
+            const focusChanged = (box: number, focused: boolean) =>
+                bridge.dispatch({
+                    component: "mathInput",
+                    actionName: "focusChanged",
+                    componentIdx: bridge._idByComponent.get(box)!,
+                    args: { focused },
+                });
+            for (const box of boxes) {
+                focusChanged(box, true);
+                expect(focused(), name).toBe(1);
+                focusChanged(box, false);
+                expect(focused(), name).toBe(0);
+            }
         }
     });
 

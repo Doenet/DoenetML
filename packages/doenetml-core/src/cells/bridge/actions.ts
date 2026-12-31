@@ -1279,20 +1279,36 @@ function setPage(
 }
 
 // The reader's focus entering or leaving an input: its `focused` (#3677). A
-// part of an input that has none of its own (a fraction's box) sends nothing.
-for (const type of ["textInput", "mathInput", "booleanInput", "choiceInput"]) {
-    RENDERER_ACTIONS[type] = {
-        ...RENDERER_ACTIONS[type],
-        focusChanged: (t, c, { focused }) =>
-            t.cell(c, "focused") === undefined
-                ? { kind: "none" }
-                : {
-                      kind: "act",
-                      component: c,
-                      action: "focusChanged",
-                      args: [focused ? 1 : 0],
-                  },
-    };
+// box of a fraction or a matrix has none of its own: the input it is in is
+// focused while any of its boxes is, as in the current core.
+const focusChanged: Resolver = (t, c, { focused }) => {
+    let input: number | null = c;
+    if (BOX_TYPES.has(t.componentType(c))) {
+        do {
+            input = t.parent(input);
+        } while (
+            input !== null &&
+            !["fractionInput", "matrixInput"].includes(t.componentType(input))
+        );
+    }
+    return input === null || t.cell(input, "focused") === undefined
+        ? { kind: "none" }
+        : {
+              kind: "act",
+              component: input,
+              action: "focusChanged",
+              args: [focused ? 1 : 0],
+          };
+};
+const BOX_TYPES = new Set(["_fractionInputComponent", "_matrixComponentInput"]);
+for (const type of [
+    "textInput",
+    "mathInput",
+    "booleanInput",
+    "choiceInput",
+    ...BOX_TYPES,
+]) {
+    RENDERER_ACTIONS[type] = { ...RENDERER_ACTIONS[type], focusChanged };
 }
 
 // A container's button submitting every answer it holds (ADR 0097): the

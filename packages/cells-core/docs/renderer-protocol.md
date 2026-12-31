@@ -355,8 +355,8 @@ from a key has none.
 
 | Element `type`            | Actions                                                                                                                                                                                             |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `_fractionInputComponent` | `updateRawValue`, `updateValue`                                                                                                                                                                     |
-| `_matrixComponentInput`   | `updateRawValue`, `updateValue`                                                                                                                                                                     |
+| `_fractionInputComponent` | `focusChanged`, `updateRawValue`, `updateValue`                                                                                                                                                     |
+| `_matrixComponentInput`   | `focusChanged`, `updateRawValue`, `updateValue`                                                                                                                                                     |
 | `_pretzelResponse`        | `updateImmediateValue`, `updateValue`                                                                                                                                                               |
 | `animateFromSequence`     | `advanceAnimation`, `startAnimation`, `stopAnimation`, `toggleAnimation`                                                                                                                            |
 | `answer`                  | `submitAnswer`                                                                                                                                                                                      |
