@@ -1347,11 +1347,11 @@ doenetML: |
 expect: { shows: "[abc] [c], [x] abc" }
 expectedFailures:
     cells:
-        ref: "#3825"
-        reason: "a group of several values alone in for is refused at the repeat, not yet one item (parked on #4057)"
+        ref: "#4732"
+        reason: "a bare reference to an iteration's group item outside the repeat is refused (cells-banned): the item is held as a case, which this core can't copy whole yet"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$h\" valueName=\"d\" name=\"r\">[$d]</repeat>"'
+            - 'after the load: unexpected error cells-banned at "$r[1].d"'
 ```
 
 ```yaml case
