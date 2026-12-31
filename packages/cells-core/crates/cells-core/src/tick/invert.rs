@@ -978,6 +978,22 @@ impl RequestEngine<'_> {
                     .template_reach(template, &|c| lands.contains(&c))
                     .is_empty();
             }
+            // A choice lands through the branch it picks now: an entry of a
+            // fixed list an index reads is a constant (INTERACTION-2.2).
+            if let Op::Vec(n, _, v, start) = op
+                && let Some(v) = self.program.vecs.get(v.index())
+                && v.picks()
+            {
+                let ops = self.program.operands_at(start, n as usize);
+                let choice = ops.first().and_then(|c| self.cells.get(c.index()));
+                match choice.and_then(|&c| v.picked(c)).and_then(|i| ops.get(i)) {
+                    Some(&branch) => {
+                        cell = branch;
+                        continue;
+                    }
+                    None => return false,
+                }
+            }
             if matches!(op, Op::Vec(..) | Op::Sym(..)) {
                 return true;
             }

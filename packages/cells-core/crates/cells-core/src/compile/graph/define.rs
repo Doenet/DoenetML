@@ -101,6 +101,9 @@ struct Leads {
     /// flag holds, or computed from one (`sum($r)`), not a parameter (a
     /// sequence's `from`).
     value: bool,
+    /// It is a value a constant flag holds (an entry of a fixed list), or
+    /// one picked among such: a constant, whatever picks it.
+    fixed: bool,
 }
 
 /// A port no stage gave a value, a bug in the core: an error at its
@@ -566,11 +569,14 @@ impl Defined {
                 let i = cell.index();
                 if expanded {
                     let mut any = Leads::default();
+                    let mut first_of = true;
                     for at in sources_of(cell).collect::<Vec<_>>() {
                         let one = self.orient_source(g, at, &leads, &author, &values);
                         any.written |= one.written;
                         any.changes |= one.changes;
                         any.value |= one.value;
+                        any.fixed = one.fixed && (first_of || any.fixed);
+                        first_of = false;
                     }
                     leads[i] = any;
                     state[i] = DONE;
@@ -673,13 +679,23 @@ impl Defined {
         };
         // Computed, it changes with every value it reads, whatever its
         // inverse writes: in `$a^2 + $c`, or `$s + $c` with `$s` a sum
-        // over a repeat (#5926), `$c` isn't the one changeable value.
+        // over a repeat (#5926), `$c` isn't the one changeable value. What
+        // picks among fixed values isn't one: `$l[$k]` with the entries
+        // fixed is a constant, whatever `$k` is.
         let reads_one = |of: &dyn Fn(GraphNode) -> bool| {
             !def.held_always && def.def.reads().iter().any(|&s| of(s))
         };
+        let is_fixed = |s: GraphNode| leads[self.cell_of(s).index()].fixed;
+        let fixed = match def.def {
+            Def::Alias(s) => is_fixed(*s),
+            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(v)) if v.picks()) => {
+                def.request_targets().all(is_fixed)
+            }
+            _ => def.held_always && values[node.index()],
+        };
         let value = match def.def {
             Def::Given(_) => written && values[node.index()],
-            _ => reads_one(&|s| leads[self.cell_of(s).index()].value),
+            _ => !fixed && reads_one(&|s| leads[self.cell_of(s).index()].value),
         };
         let changes = written
             || value
@@ -691,6 +707,7 @@ impl Defined {
             written,
             changes,
             value,
+            fixed,
         }
     }
 

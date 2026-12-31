@@ -287,12 +287,12 @@ fn takes_beside(s: &str) -> bool {
 
 /// Beside a value computed from another, `$n` isn't the one changeable
 /// value, whatever computes it (#5926); beside one drawn or selected, or
-/// computed from literals alone, it is.
+/// computed from literals alone, it is, and beside the entry of a fixed
+/// list an index picks (INTERACTION-2.2).
 #[test]
 fn a_changeable_value_beside_a_computed_value() {
     for s in [
         r#"<list name="l">$p 3</list><sum name="s">$l</sum>"#,
-        r#"<list name="l" fixed>1 2 3 4 5 6 7 8</list><number name="s">$l[$p]</number>"#,
         r#"<number name="s"><conditionalContent><case condition="$p > 3">1</case><else>2</else></conditionalContent></number>"#,
         r#"<boolean name="b">$p > 3</boolean><number convertBoolean name="s">$b</number>"#,
         r#"<function name="f">x^2</function><number name="s">$$f($p)</number>"#,
@@ -307,6 +307,7 @@ fn a_changeable_value_beside_a_computed_value() {
         r#"<selectRandomNumbers name="s" from="1" to="4"/>"#,
         r#"<sampleRandomNumbers name="s" from="1" to="4"/>"#,
         r#"<sum name="s">4 3</sum>"#,
+        r#"<list name="l" fixed>1 2 3 4 5 6 7 8</list><number name="s">$l[$p]</number>"#,
         r#"<number name="s" fixed>4</number>"#,
         r#"<repeatForSequence name="r" from="1" to="3" valueName="d"><number>2$d</number></repeatForSequence><sum name="s">$r</sum>"#,
     ] {
