@@ -223,7 +223,7 @@ A URL-taking convenience on top would be welcome but is not the request.
 
 What it would replace: `packages/math/src/wasm-loader.ts` in this repository is ~120 lines, and all
 of it except `decodeWasm()` — the base64 that is DoenetML's own inlining decision — is the four
-things above. `packages/doenetml/src/utils/mathWasm.ts` is a second copy of the realm-and-injection
+things above. `packages/doenetml-editor/src/utils/mathWasm.ts` is a second copy of the realm-and-injection
 half, written for consumers of the published library, and it exists because `initMathWasm` is ours
 rather than upstream's. Both would shrink to "decode our bytes, hand them over".
 

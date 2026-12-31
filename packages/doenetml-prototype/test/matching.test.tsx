@@ -60,6 +60,8 @@ async function draw(
             }) as any) as any,
     );
     // Drawn as in a browser, not as on a server (no Check Work there).
+    // Not the last drawing's mock, which would call itself.
+    vi.mocked(store.getState).mockRestore?.();
     const getState = store.getState.bind(store);
     vi.spyOn(store, "getState").mockImplementation(() => {
         const state = getState();

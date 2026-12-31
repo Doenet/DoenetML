@@ -9604,6 +9604,28 @@ steps:
 ```
 
 ```yaml case
+name: a segment from a constrained point down to a fixed height, dragged whole, takes the point along its constraint, and no further than its end
+doenetML: |
+    <number name="b" fixed>1</number>
+    <graph><point name="Q1">(2,5)</point><point name="Q3">(8,5)</point>
+    <point name="M">(5,5)<constrainTo><lineSegment endpoints="$Q1 $Q3"/></constrainTo></point>
+    <lineSegment name="s" endpoints="$M ($M.x,$b)"/></graph>
+expect: { references: [{ ref: $M.x, value: 5 }] }
+steps:
+    - { do: drag, name: s, to: [[7, 5], [7, 1]], expect: { references: [{ ref: $M.x, value: 7 }], renders: { s: { endpoints: [[7, 5], [7, 1]] } } } }
+    - { do: drag, name: s, to: [[12, 5], [12, 1]], expect: { references: [{ ref: $M.x, value: 8 }], renders: { s: { endpoints: [[8, 5], [8, 1]] } } } }
+expectedFailures:
+    cells:
+        ref: "#4886"
+        reason: "an object with a coordinate held by a fixed number isn't moved"
+        fails:
+            - "after step 1 (drag): renders s: endpoints"
+            - "after step 1 (drag): $M.x is"
+            - "after step 2 (drag): renders s: endpoints"
+            - "after step 2 (drag): $M.x is"
+```
+
+```yaml case
 name: a whole vector with a symbol for a third coordinate of an end moves, alone or written in a list, and one with a symbol for a second doesn't
 doenetML: |
     <graph><vector name="u" tail="(0,a)" head="(1,2)"/><vector name="v" tail="(0,0,a)" head="(1,2,pi)"/><vector name="free" tail="(0,0,1)" head="(1,2,3)"/></graph>

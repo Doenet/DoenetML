@@ -8,7 +8,7 @@ import {
     normalizeDocumentDast,
 } from "@doenet/parser";
 import { resolveDocumentLocale } from "@doenet/i18n";
-import { initMathEngine } from "./mathWasm";
+import { initMathEngine } from "@doenet/doenetml-editor/viewer-utils.js";
 import { readDocumentLang } from "./documentLang";
 
 export type CoreWorkerHandle = {
@@ -369,7 +369,7 @@ export async function initializeCoreWorker({
     // binary that size off-worker, so nothing on this thread can use it until
     // an async compile has finished. Before anything awaited one, every such
     // path threw "the WASM core is not initialized yet" and the component
-    // silently failed to render. `./mathWasm` covers both the seam and a
+    // silently failed to render. `initMathEngine` covers both the seam and a
     // consumer's published `math-expressions`.
     //
     // Started here rather than awaited, so the compile overlaps this

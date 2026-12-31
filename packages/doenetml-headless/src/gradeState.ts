@@ -17,8 +17,7 @@ export type GradeStateOptions = {
      * that records a different attempt is refused.
      */
     attemptNumber?: number;
-    /** The core to run. Defaults to the cells core; pass
-     * `javascriptCoreFactory` for the JavaScript core. */
+    /** The core to run, in place of the cells core. */
     coreFactory?: HeadlessCoreFactory;
 };
 
@@ -30,9 +29,12 @@ export type GradedAnswer = {
     componentType: string;
     position?: Position;
     /**
-     * The credit the document assigns to the answer's inputs as stored in the
-     * state: `creditAchievedIfSubmit`, recomputed on load. Ignores attempt
-     * limits and is not reduced by `creditByAttempt`.
+     * The credit the answer would have if it were submitted now, with its
+     * inputs as stored in the state (`creditAchievedIfSubmit`). Counts
+     * `creditByAttempt`, and ignores the `maxNumAttempts` flag. On the cells
+     * core, an answer that would not take a submission now (submitted and not
+     * changed since, out of attempts, or disabled) has the credit the state
+     * says, `stored.creditAchieved`, which is not recomputed.
      */
     credit: number;
     /**
@@ -53,7 +55,8 @@ export type GradeStateResult = {
     answers: GradedAnswer[];
     document: {
         /**
-         * The document's own `creditAchievedIfSubmit`, recomputed on load.
+         * The credit the document would have if every answer were submitted
+         * now, each with its `credit` above.
          * Read from the document, which weighs its answers, pretzels and
          * sections itself; not a sum of `answers`. Full credit for a document
          * that weighs nothing, as in `creditAchieved`; an aggregating section
@@ -201,7 +204,7 @@ async function checkSavedState({
     if (state.data_format_version !== dataFormatVersion) {
         throw new HeadlessError(
             "dataFormatVersion",
-            `The saved state has data_format_version ${JSON.stringify(state.data_format_version ?? null)}; this core reads only ${JSON.stringify(dataFormatVersion)}. States are not converted between formats.`,
+            `The saved state has data_format_version ${JSON.stringify(state.data_format_version ?? null)}; this core reads only ${JSON.stringify(dataFormatVersion)}. States are not converted between formats: grade it with a release that reads its format.`,
         );
     }
     if (
@@ -233,8 +236,9 @@ async function checkSavedState({
 
     await checkCid(state, doenetML);
 
-    // The JavaScript core records the variant in `generatedVariantString`;
-    // the cells core, as `variantIndex`.
+    // The cells core records the variant as `variantIndex`; the JavaScript
+    // core, which a caller may pass as `coreFactory`, in
+    // `generatedVariantString`.
     let savedVariantIndex: unknown;
     try {
         const coreInfo = JSON.parse(state.coreInfo);

@@ -408,8 +408,10 @@ no circle: the circle isn't drawn, and its center, radius and the measures from 
 (VALUES-1.2). When the points are so at load and nothing can change that, it is a warning at
 `through`; when a reader could change it, by any drag, an info there, which stays once they make a
 circle (DIAGNOSTICS-2.9). Three points that make a circle at load are an info only where a reader
-can set their coordinates exactly, as for a line (line.degenerate): only an exact coincidence of
-free drags would put them in a line. Two points a reader can drag, beside a written radius, are an
+can set coordinates exactly and by that put them in a line, as for a line (line.degenerate): points
+constrained to grids whose places can be in a line with each other and with where a free point
+starts, say. Where only an exact coincidence of free drags would put them in a line, there is
+none. Two points a reader can drag, beside a written radius, are an
 info wherever they start: dragging them too far apart takes no exact coincidence. A `radius` from a value that can
 change, which may be too small for two points, is an info at `radius` instead, at load.
 
@@ -2889,6 +2891,7 @@ doenetML: |
     <graph name="g3" extend="$g2"/>
     <math name="dm" extend="$c.diameter"/>
 expect:
+    diagnostics: [{ level: info, marks: 'through="$A $B $D"' }]
     renders:
         c: { center: [0, 0.8571428571428571], radius: 4.344830378784443 }
         g2.e: { center: [0, 0.8571428571428571], radius: 4.344830378784443 }
@@ -2946,6 +2949,17 @@ steps:
           references:
               - { ref: $rn, value: 4.344830378784443 }
               - { ref: $dm, value: 8.689660757568886 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$A $B $D\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$A $B $D\""'
 ```
 
 ```yaml case

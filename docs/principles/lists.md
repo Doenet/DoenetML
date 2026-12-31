@@ -1095,6 +1095,11 @@ expectedFailures:
     reason: "once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
       - "after step 1 (drag): shows"
+  cells:
+    ref: "#4314"
+    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
+    fails:
+      - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -9516,16 +9521,24 @@ doenetML: |
     <math name="x">1</math><math name="y">2</math><p name="t"><text>a, b</text>|<textInput prefill="a, b"/></p>
     <mathInput list name="l1" prefill="1, 2"/><mathInput list name="l2">3, 4</mathInput><mathInput list name="l3" bindValueTo="$x, $y"/><mathInput list name="l5" copy="$l1" bindValueTo="$x, $y"/>
     <p name="p">$l1[2] $l2[2] $l3[2] $l5[2]</p>
-expect: { showsOf: [{ name: t, shows: "a, b|[a, b]" }, { name: p, shows: "2 4 2 2" }] }
+expect: { showsOf: [{ name: t, shows: "a, b|[a, b]" }, { name: p, shows: "2 4 2 2" }], diagnostics: [{ level: info, marks: '$l1[2]' }, { level: info, marks: '$l2[2]' }, { level: info, marks: '$l3[2]' }, { level: info, marks: '$l5[2]' }] }
 expectedFailures:
-    cells:
-        ref: "#5622 (decided 2026-12-29)"
-        reason: "the case omits DIAGNOSTICS-2.9's info at an index past what a reader has entered"
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'unexpected info doenet-i0054 at "$l1[2]"'
-            - 'unexpected info doenet-i0054 at "$l2[2]"'
-            - 'unexpected info doenet-i0054 at "$l3[2]"'
-            - 'after the load: unexpected info doenet-i0054 at "$l5[2]"'
+            - 'no info at "$l1[2]"'
+            - 'no info at "$l2[2]"'
+            - 'no info at "$l3[2]"'
+            - 'no info at "$l5[2]"'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$l1[2]"'
+            - 'no info at "$l2[2]"'
+            - 'no info at "$l3[2]"'
+            - 'no info at "$l5[2]"'
 ```
 
 ```yaml case
@@ -14811,7 +14824,7 @@ steps:
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
 **Rule.** A list entry such as `$l[2]` stands for the component it came from as a target too: of
-a trigger, a label, a `<ref>` or an action. Clicking the component counts as clicking the entry.
+a trigger, a label, a `<ref>` or an action. Clicking or focusing the component counts as clicking or focusing the entry.
 
 **Examples.**
 
@@ -14822,7 +14835,7 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 **Related.** LISTS-1.4, ACTIONS-1.4.
 
 **Status.** Known violations: #5234 (both cores: a warning, or nothing, where the diagnostic is an
-error at the attribute).
+error at the attribute), #5903 (the cells core: no focus fires a `triggerWhenObjectsFocused`).
 
 **Cases.**
 
@@ -14837,6 +14850,25 @@ expect: { showsOf: [{ name: p, shows: "0 0 0 0" }] }
 steps:
     - { do: click, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "1 1 0 1" }] } }
     - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "1 2 1 2" }] } }
+```
+
+```yaml case
+name: a focus on an entry as drawn fires what names the entry, the list, or the component it came from for a focus, once each
+doenetML: |
+    <graph name="g"><list name="l" type="point"><point name="A">(1,2)</point> (3,4) (5,6)</list></graph>
+    <number name="a">0</number><number name="b">0</number><number name="c">0</number><number name="z">0</number>
+    <updateValue triggerWhenObjectsFocused="$l[2]" target="$a" newValue="$a+1"/><updateValue triggerWhenObjectsFocused="$l" target="$b" newValue="$b+1"/><updateValue triggerWhenObjectsFocused="$A" target="$c" newValue="$c+1"/><updateValue triggerWhenObjectsFocused="$l $l[2]" target="$z" newValue="$z+1"/>
+    <p name="p">$a $b $c $z</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0 0" }] }
+steps:
+    - { do: focus, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: "1 1 0 1" }] } }
+    - { do: focus, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "1 2 1 2" }] } }
+expectedFailures:
+    cells:
+        ref: "#5903"
+        reason: "a focus isn't translated: the action throws"
+        fails:
+            - "after step 1 (focus): Error: the cells bridge has no renderer action point.pointFocused"
 ```
 
 ```yaml case
@@ -16375,4 +16407,6 @@ steps:
 - Spacing: `shows` ignores spaces, so two things are unchecked: that nothing is drawn between the
   items on the page under `displayWithCommas="false"`, and the spaces kept in `<m>`, `<me>` and
   `<md>`. Only a `<text>`'s value is checked exactly, through `references`.
-- LISTS-2.6: a case's `click` names a component, so it can't click a list entry as it is drawn.
+- LISTS-2.6: a step clicks an entry drawn in a graph by its place there (`g/point[2]`), but none that is a
+  math, an interval or a vector, nor any drawn outside a graph; and on the JavaScript core a `click` on one that is
+  a number or a text fails, as it is drawn as not one to click.

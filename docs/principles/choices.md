@@ -1249,7 +1249,7 @@ steps:
     - { do: reload, expect: { shows: "[3] |«a» «b» «c» «d», |«e» «f» «g» «h», |«i» «j» «k» «l»" } }
     - do: load
       doenetML: <variantControl uniqueVariants="false"/><mathInput name="n" prefill="3"/><p><repeatForSequence from="3" length="$n" valueName="v" indexName="i"><group>|<selectFromSequence from="1" to="$i+1000"/> <selectRandomNumbers from="0" to="$v"/> <select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select> <sampleRandomNumbers variantDeterminesSeed/></group></repeatForSequence></p>
-      expect: { shows: "[3] |«a» «b» «c» «d», |«e» «f» «g» «h», |«i» «j» «k» «l»" }
+      expect: { shows: "[3] |«a» «b» «c» «d», |«e» «f» «g» «h», |«i» «j» «k» «l»", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 expectedFailures:
     js:
         ref: "#3949"
@@ -1257,11 +1257,10 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
     cells:
-        ref: "#5891"
+        ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 6 (load) (variant 1): unexpected info cells-parameter-may-empty at "length=\"$n\""'
-            - 'after step 6 (load) (variant 2): unexpected info cells-parameter-may-empty at "length=\"$n\""'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -3934,9 +3933,13 @@ branch holds a text.
 JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag), #4709 (the
 JavaScript core takes a group of several and a group made from an iteration holding a repeat as one
 type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case that
-may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds nothing), #5615 (the JavaScript core takes a `<sum>` and a `<math>` as two types, and the cells core a
+may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds nothing),
+#5627 (the cells core refuses a reference to a graph, a span, a paragraph, a div or a table every option
+names), #5615 (the JavaScript core takes a `<sum>` and a `<math>` as two types, and the cells core a
 `<latex>` and a `<text>`), #5776 (the cells core: an extend of a name in a case, with an attribute of
-its own, is refused). Open: whether an input in one branch and a value of its type in another are one
+its own, is refused), #5909 (the cells core: a trigger naming what a case holds never fires), #5918 (the cells core: an
+`extend` of a table, a figure or a section every option names puts it inside another one), #3840 (the
+cells core refuses an action named in every case). Open: whether an input in one branch and a value of its type in another are one
 type.
 
 **Cases.**
@@ -4285,6 +4288,127 @@ steps:
       name: b
       value: false
       expect: { shows: "[false] [6] [6] 6" }
+```
+
+```yaml case
+principle: ACTIONS-1.1
+name: a trigger naming a text every case declares fires at each click on the one shown, before and after its own action changes the case
+doenetML: |
+    <boolean name="b"/>
+    <p name="p"><conditionalContent name="cc"><case condition="$b"><delete><text name="x">A</text></delete></case><else><text name="x">A</text></else></conditionalContent> $b</p>
+    <updateValue triggerWhenObjectsClicked="$cc.x" type="boolean" target="$b" newValue="not $b"/>
+expect: { showsOf: [{ name: p, shows: "A false" }] }
+steps:
+    - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: "A true" }] } }
+    - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: "A false" }] } }
+    - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: "A true" }] } }
+expectedFailures:
+    cells:
+        ref: "#5909"
+        reason: "a trigger naming what a case holds never fires, and the text isn't drawn as one to click"
+        fails:
+            - "after step 1 (click): Error: no click on the text: clickable is false"
+```
+
+```yaml case
+principle: ACTIONS-1.1
+name: a trigger naming a text in the single-case form fires, whether it is written before the conditional or after it
+doenetML: |
+    <boolean name="b">true</boolean><p name="p"><number name="n">0</number> <number name="m">0</number></p>
+    <updateValue triggerWhenObjectsClicked="$cc.x" target="$n" newValue="$n+1"/>
+    <p><conditionalContent name="cc" condition="$b"><text name="x">A</text></conditionalContent></p>
+    <updateValue triggerWhenObjectsClicked="$cc.x" target="$m" newValue="$m+1"/>
+expect: { showsOf: [{ name: p, shows: 0 0 }] }
+steps:
+    - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: 1 1 }] } }
+expectedFailures:
+    cells:
+        ref: "#5909"
+        reason: "a trigger naming what a case holds never fires, and the text isn't drawn as one to click"
+        fails:
+            - "after step 1 (click): Error: no click on the text: clickable is false"
+```
+
+```yaml case
+principle: ACTIONS-1.1
+name: a trigger naming a point every case declares fires at a click on the one the graph draws, before and after the case changes
+doenetML: |
+    <booleanInput name="b"/>
+    <graph name="g"><conditionalContent name="cc"><case condition="$b"><point name="x">(1,2)</point></case><else><point name="x">(3,4)</point></else></conditionalContent></graph>
+    <p name="p"><number name="n">0</number></p><updateValue triggerWhenObjectsClicked="$cc.x" target="$n" newValue="$n+1"/>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: click, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: "2" }] } }
+expectedFailures:
+    cells:
+        ref: "#5909"
+        reason: "a trigger naming what a case holds never fires"
+        fails:
+            - "after step 1 (click): p shows"
+            - "after step 2 (setBoolean): p shows"
+            - "after step 3 (click): p shows"
+```
+
+```yaml case
+principle: ACTIONS-1.1
+name: a trigger naming a text every case declares, through an iteration, fires for the iteration named alone
+doenetML: |
+    <booleanInput name="b"/>
+    <p><repeatForSequence name="r" from="1" to="2"><conditionalContent name="cc"><case condition="$b"><text name="x">B</text></case><else><text name="x">A</text></else></conditionalContent></repeatForSequence></p>
+    <p name="p"><number name="n">0</number> <number name="m">0</number></p>
+    <updateValue triggerWhenObjectsClicked="$r[1].cc.x" target="$n" newValue="$n+1"/><updateValue triggerWhenObjectsClicked="$r[2].cc.x" target="$m" newValue="$m+1"/>
+expect: { showsOf: [{ name: p, shows: 0 0 }] }
+steps:
+    - { do: click, name: "r[2].cc.x", expect: { showsOf: [{ name: p, shows: 0 1 }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: 0 1 }] } }
+    - { do: click, name: "r[2].cc.x", expect: { showsOf: [{ name: p, shows: 0 2 }] } }
+    - { do: click, name: "r[1].cc.x", expect: { showsOf: [{ name: p, shows: 1 2 }] } }
+expectedFailures:
+    cells:
+        ref: "#5909"
+        reason: "a trigger naming what a case holds never fires, and the text isn't drawn as one to click"
+        fails:
+            - "after step 1 (click): Error: no click on the text: clickable is false"
+```
+
+```yaml case
+name: an extend or a copy of a table, a figure or a section every option names is the one picked, not one holding it
+doenetML: |
+    <select name="a"><option><table name="t"><title>one</title><tabular><row><cell>1</cell></row></tabular></table></option><option><table name="t"><title>one</title><tabular><row><cell>1</cell></row></tabular></table></option></select><table name="c" extend="$a.t"/><table name="k" copy="$a.t"/>
+    <select name="b"><option><figure name="f"><caption>two</caption></figure></option><option><figure name="f"><caption>two</caption></figure></option></select><figure name="g" extend="$b.f"/><figure name="z"/>
+    <select name="d"><option><section name="s"><title>three</title><p>x</p></section></option><option><section name="s"><title>three</title><p>x</p></section></option></select><section name="u" extend="$d.s"/>
+    <p name="q">$c.title, $k.title, $g.caption, $u.title, $z.figureEnumeration</p>
+expect: { showsOf: [{ name: q, shows: "one, one, two, three, 6" }] }
+expectedFailures:
+    cells:
+        ref: "#5918"
+        reason: "each is put inside another one, which has no title or caption of its own, and takes two numbers"
+        fails: ["after the load: q"]
+```
+
+```yaml case
+principle: ACTIONS-1.1
+name: a triggerWith naming an updateValue every case declares fires after the one shown acts
+doenetML: |
+    <booleanInput name="b"/><p name="p"><number name="k">0</number> <number name="n">0</number></p>
+    <conditionalContent name="cc"><case condition="$b"><updateValue name="x" target="$k" newValue="7"/></case><else><updateValue name="x" target="$k" newValue="5"/></else></conditionalContent>
+    <updateValue triggerWith="$cc.x" target="$n" newValue="$n+1"/>
+expect: { showsOf: [{ name: p, shows: 0 0 }] }
+steps:
+    - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: 5 1 }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: 5 1 }] } }
+    - { do: click, name: cc.x, expect: { showsOf: [{ name: p, shows: 7 2 }] } }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "an updateValue named in every case is refused"
+        fails:
+            - "unexpected error cells-unsupported at"
+            - "after step 1 (click): p shows"
+            - "after step 2 (setBoolean): p shows"
+            - "after step 3 (click): p shows"
 ```
 
 ```yaml case

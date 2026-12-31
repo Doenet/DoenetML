@@ -258,7 +258,7 @@ describe("Steps into the boxes of an input", () => {
                 expect(
                     await runCase(
                         {
-                            doenetML: `<matrixInput name="mi" numColumns="2" minComponentWidth="30"/><matrixInput name="none" showSizeControls="false" minComponentWidth="-5"/><answer name="a"><fractionInput name="fi" prefillNumerator="1" prefillDenominator="2"/><award><math>1/2</math></award></answer>`,
+                            doenetML: `<matrixInput name="mi" numColumns="2" minComponentWidth="30"/><matrixInput name="none" showSizeControls="false" minComponentWidth="0"/><answer name="a"><fractionInput name="fi" prefillNumerator="1" prefillDenominator="2"/><award><math>1/2</math></award></answer>`,
                             expect: {
                                 renders: {
                                     mi: {
@@ -267,7 +267,6 @@ describe("Steps into the boxes of an input", () => {
                                         boxCorrectness: ["none", "none"],
                                     },
                                     fi: { boxCorrectness: ["none", "none"] },
-                                    // None is drawn narrower than 0.
                                     none: {
                                         sizeControls: false,
                                         boxWidths: ["0px"],

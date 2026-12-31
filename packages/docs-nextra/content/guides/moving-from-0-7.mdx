@@ -1,0 +1,137 @@
+import { Callout } from "nextra/components"
+
+# Moving from DoenetML 0.7 to 0.8
+
+DoenetML 0.8 runs activities on a new engine and tightens some of the language's rules. This guide covers what to rewrite in an activity written for 0.7, the differences your readers may notice, and what to change on a site that embeds DoenetML.
+
+<Callout type="info">
+Version 0.8 isn't released yet, and this page may still change before it is. Until then, activities run on 0.7 unless a page asks for another version.
+</Callout>
+
+---
+
+## Check an activity
+
+1. Open the activity in an editor that runs 0.8, and look at the **Errors** and **Warnings** tabs. Most of what 0.8 no longer accepts is an error where it is written, with a message that says what to write instead, and the rest of the activity still works.
+2. Look through [Changes that give no error](#changes-that-give-no-error). The editor can't point these out.
+3. If your readers have work in progress, or you chose particular variants, read the next section first.
+
+---
+
+## What changes even if you edit nothing
+
+**Saved work doesn't carry over.** Work a reader saved with 0.7 can't be opened with 0.8: the activity opens fresh. Credit your site has already recorded isn't touched. Move an activity to 0.8 between assignments rather than in the middle of one.
+
+**A variant shows different values.** Random values are generated differently, so variant 1 of an activity in 0.8 isn't variant 1 of the same activity in 0.7. If you picked a variant because its numbers work out well, or wrote an answer key for one, check it again.
+
+---
+
+## Rewrites
+
+### Names and references
+
+| In 0.7 | In 0.8 | Why |
+| --- | --- | --- |
+| `$P.X{:dn}` | `$P.x{:dn}` | Uppercase and lowercase letters are different in the name of a property. An attribute in the wrong case still works, with a warning. |
+| `$totl{:dn}` | `$total{:dn}` | A name that nothing has, or that several components have, is an error. It was a warning and a blank. |
+| `$g[2]{:dn}`, the second component in a group | `$g.b{:dn}`, with `name="b"{:dn}` on that component | A number in brackets picks an entry of a list or an iteration of a repeat, not one of the components in a group or an iteration. |
+| `$r[2][2]{:dn}`, the second component in an iteration | `$r[2].sq{:dn}`, with `name="sq"{:dn}` on that component | The same. In a repeat inside a repeat, `$r[1][2]{:dn}` is now iteration 2 of the inner repeat. |
+| `$cc[1]{:dn}` of a `<conditionalContent>{:dn}`, `$s[1]{:dn}` of a `<select>{:dn}` that picks one option | `$cc{:dn}`, `$s{:dn}` | There is only one, so there is nothing to count. |
+| `$P.x[2]{:dn}` | `$P.y{:dn}` | A number in brackets after a property picks an entry of that property's value. |
+
+A name you use from a `<conditionalContent>{:dn}`, such as `$cc.x{:dn}`, must be in every case, including the `<else>{:dn}`.
+
+### Lists, and values with commas
+
+| In 0.7 | In 0.8 | Why |
+| --- | --- | --- |
+| `<math>1, 2</math>{:dn}` | `<list>1, 2</list>{:dn}`, or `<math>(1, 2)</math>{:dn}` for a tuple | A `<math>{:dn}` is one value. |
+| `<math>$l + 1</math>{:dn}`, where `l` is a list | `<math>($l) + 1</math>{:dn}` | Brackets say how to read the list: here, as a tuple. |
+| `<mathList>{:dn}`, `<numberList>{:dn}`, `<textList>{:dn}`, … | `<list type="math">{:dn}`, `<list type="number">{:dn}`, `<list type="text">{:dn}`, … | One tag makes every kind of list. The old tags still work, with a warning, and the editor can rewrite them for you. Keep them while an activity must also run on 0.7, which has no `<list>{:dn}`. |
+| `<asList>{:dn}` | `<group displayWithCommas>{:dn}` | The tag was removed. |
+| `$$f((1,2)){:dn}`, `$$f($P){:dn}` | `$$f(1,2){:dn}`, `$$f($P.xs){:dn}` | A tuple or a point is one input to a function. |
+
+### Making a component from another
+
+| In 0.7 | In 0.8 | Why |
+| --- | --- | --- |
+| `<math extend="$m">+1</math>{:dn}` | `<math>$m + 1</math>{:dn}` | An `extend{:dn}` is the same value again, so it can't add to it. |
+| `<sequence extend="$s" to="5"/>{:dn}` | `<sequence copy="$s" to="5"/>{:dn}` | An `extend{:dn}` can't change what a component is made of. A `copy{:dn}` can. |
+| `<award extend="$aw"/>{:dn}`, `<choice extend="$c"/>{:dn}` | `<award copy="$aw"/>{:dn}`, `<choice copy="$c"/>{:dn}` | An award or a choice belongs to one question. |
+| `<mathInput extend="$m"/>{:dn}` | `<mathInput bindValueTo="$m"/>{:dn}`, or `<mathInput prefill="$m"/>{:dn}` to only start from the value | An input isn't the value it holds. |
+| `<sum><mathInput/> 3</sum>{:dn}` | `<mathInput name="x"/><sum>$x 3</sum>{:dn}` | An input is shown where you write it, so it can't be inside a tag that shows only a result. |
+| `<boolean extend="$t"/>{:dn}`, where `t` is a text | `<boolean>$t = true</boolean>{:dn}` | A text isn't true or false. |
+
+### Answers and random values
+
+| In 0.7 | In 0.8 | Why |
+| --- | --- | --- |
+| `$a.submittedResponse2{:dn}` | `$a.submittedResponses.n{:dn}`, where `n` is the name of the input | The responses of an answer with several inputs are found by the input's name. |
+| `<select numToSelect="$n">{:dn}`, where `n` is an input | The same with a fixed number, or a sampler such as `<sampleRandomNumbers>{:dn}` | What is selected at random is settled by the variant, so it can't depend on something a reader changes. |
+
+A random selection is also checked for every variant at once. One that would fail in some variants, such as picking 3 different numbers up to a random limit that can be 2, is an error in all of them.
+
+### Tags and attributes that are gone
+
+- `<constraints>{:dn}`: write the constraint, such as `<constrainToGrid/>{:dn}`, directly in the point.
+- `<panel>{:dn}`: use `<div>{:dn}`, or `<sideBySide>{:dn}` for columns.
+- `modifyIndirectly="false"{:dn}` is ignored, with a warning. Add `fixed{:dn}` to the components that use the value instead.
+- `postponeRendering{:dn}` has no effect, and you can delete it. The values inside the `<aside>{:dn}` or `<proof>{:dn}` can now be used before it is opened.
+- These tags, which were never documented, are errors: `<dataFrame>{:dn}`, `<embed>{:dn}`, `<extrema>{:dn}`, `<extremum>{:dn}`, `<h>{:dn}`, `<idx>{:dn}`, `<markers>{:dn}`, `<maxima>{:dn}`, `<minima>{:dn}`, `<textListFromString>{:dn}` and `<topic>{:dn}`. The properties of a function, such as `$f.maxima{:dn}`, still work.
+
+---
+
+## Changes that give no error
+
+These load without complaint and give a different result.
+
+### Copies
+
+**A `copy{:dn}` makes its own random choices.** In 0.7, a copy kept the random choices of what it copied. Now it is written again from scratch, with new ones: with `s` being `<selectFromSequence to="100" />{:dn}`, `<selectFromSequence copy="$s" />{:dn}` picks a number of its own, and a `copy{:dn}` of a problem has different numbers from the original. To keep the same choices, as in 0.7, write `copyWithState{:dn}` instead of `copy{:dn}`.
+
+### Scoring
+
+- **An empty answer earns no credit.** In 0.7, an award with the condition `$mi != 1{:dn}` gave credit when the reader submitted without typing anything. If an empty answer should be able to earn credit, add `matchBlanks{:dn}` to the `<answer>{:dn}`.
+- **A cascade no longer changes the score.** In 0.7, each step of a `<cascade>{:dn}` counted equally, however many answers it held. Now every answer counts on its own. To count each step as one part again, add `aggregateScores{:dn}` to the steps.
+- **A set only matches a set.** An award of `{5}{:dn}` no longer accepts `5`, or the other way around. With `symbolicEquality{:dn}`, repeated elements count, so `{1, 2, 2}{:dn}` doesn't match `{1, 2}{:dn}`.
+
+### What is shown
+
+- **A reference to something hidden is hidden too**, now also when it is a group, a list, a repeat or a select. If you hid `$l{:dn}` to show it elsewhere, define it in a `<setup>{:dn}`, or show it with `hide="false"{:dn}` on a tag that extends it.
+- **Sections and blocks are numbered separately.** An aside, a section and a problem were Aside 1, Section 2 and Problem 3. Now sections have their own count, and the blocks (asides, problems, examples, theorems and so on) share another: Aside 1, Section 1 and Problem 2.
+- **An extended solution or collapsible section opens on its own.** With `<solution extend="$s" />{:dn}`, opening one of the two opened both. Now each opens and closes separately, and what is inside is still shared.
+- **The heading of an aside, a proof, an objectives or a paragraphs follows where it is written**, one level below the division it is in, as a section's does. It was always at the same level, so its size may change. A `level{:dn}` written on it, which 0.7 ignored, now sets it.
+- **Labels in a graph take the color of their object**, so the label of a point with no `styleNumber{:dn}` is blue rather than black. Text with `styleNumber="1"{:dn}` is colored too. Text with no style is still black.
+- **An item in a list keeps its own rounding.** In a `<mathList displayDigits="3">{:dn}`, a number with its own `displayDigits="5"{:dn}` shows `3.1416`. It showed `3.14`, rounded as the list says.
+- **Braces after a reference are text.** `$m{simplify}{:dn}` shows `{simplify}`, which 0.7 dropped. Write `<math extend="$m" simplify/>{:dn}`.
+
+### Values
+
+- **A math's settings apply to a text it reads.** With `t` being the text `abc`, `<math splitSymbols="false">$t</math>{:dn}` is the single symbol `abc`. It was the product of `a`, `b` and `c`. `functionSymbols{:dn}` applies in the same way.
+- **`<sort>{:dn}` and its relatives read their text as math.** To sort words, write `<sort type="text">{:dn}`. This is also true of `<shuffle>{:dn}`, `<sortIndices>{:dn}`, `<tally>{:dn}`, `<indexOf>{:dn}`, `<argMin>{:dn}`, `<argMax>{:dn}` and `<searchSorted>{:dn}`.
+- **Children of a `copy{:dn}` of a value replace its content.** With `m` being `x`, `<math copy="$m">y</math>{:dn}` is `y`. It was `xy`.
+- **`<updateValue>{:dn}` sets a list as a whole.** `newValue="0"{:dn}` makes the list the single entry 0, where it set every entry to 0. Write `newValue="0 0 0"{:dn}` for three zeros.
+- **`<vector x="3"/>{:dn}` is `(3, 0)`**, with two components, as a point is. It had one.
+
+---
+
+## If your site embeds DoenetML
+
+### Work in progress
+
+A 0.8 viewer given work saved by 0.7 doesn't apply it. It opens the activity fresh, tells the reader, and holds back its reports so that nothing overwrites the saved work until the reader chooses to replace it. To let readers finish what they started, keep serving those attempts with 0.7 and start only new attempts on 0.8. With `@doenet/doenetml-iframe`, `doenetmlVersion` sets the version of each viewer. Record the version with each attempt, since saved work from 0.7 doesn't say which release it is from.
+
+### The worker's address
+
+If your page sets `doenetWorkerUrl` in `window.doenetGlobalConfig` to load the worker from your own server, set `doenetCellsWorkerUrl` instead, to the address of the 0.8 worker. The WebAssembly file must be beside the worker. A 0.8 viewer doesn't read `doenetWorkerUrl`, so a page with viewers of both versions can set both.
+
+If you call `setExternalCoreWorkerUrl` or don't set an address at all, there is nothing to change, except to serve the 0.8 package's `doenetml-worker` folder if you copy it to your server.
+
+### Recorded events
+
+- `timestamp` is an ISO 8601 time in UTC, such as `2026-11-07T22:21:06.123Z`. It was `2026-11-07 22:21:06`, also in UTC.
+- The event `version` is `0.2.0`. It was `0.1.1`.
+- In a `submitted` event, an input that holds several values is one response. With `p` and `q` chosen in a multiple-choice question that allows several choices, `response` was `["p", "q"]` and is now `[["p", "q"]]`. Responses with one value haven't changed.
+- A `submitted` event also has `responseSources`, the name of the input each response came from, and `numSubmissions`, `maxNumAttempts` and `numAttemptsLeft`.
+
+Because the steps of a cascade no longer count as one part each, an activity with a cascade can also report more scored items than it did.

@@ -11,8 +11,8 @@ import { describe, expect, it, vi } from "vitest";
 // jsdom has neither of these, which the entry calls for a cross-origin
 // worker.
 vi.hoisted(() => {
-    URL.createObjectURL ??= () => "blob:stub";
-    URL.revokeObjectURL ??= () => {};
+    URL.createObjectURL = () => "blob:stub";
+    URL.revokeObjectURL = () => {};
 });
 
 const { setExternalCoreWorkerUrl, workerUrlBesideBundle } =

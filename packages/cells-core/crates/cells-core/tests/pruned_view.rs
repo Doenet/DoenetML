@@ -162,6 +162,20 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
         "docs/principles/references.md",
         "an input in a math input, a text input or a matrix input, a copy of one or one in a setup too, is an error at the inner input, and one in its description works",
     ),
+    // What a `<setup>` holds is counted unless nothing uses it, when the pruned
+    // load leaves it out (#5914).
+    (
+        "docs/principles/properties.md",
+        "a figure in a setup takes no number",
+    ),
+    (
+        "docs/principles/properties.md",
+        "a table in a select, a repeat or a section in a setup takes no number",
+    ),
+    (
+        "docs/principles/properties.md",
+        "a table in a setup within a section takes no number",
+    ),
 ];
 
 /// Whether the document `name`, as `corpus` names it, is the case `case` of

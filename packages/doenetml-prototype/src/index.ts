@@ -3,13 +3,19 @@ import "./styles/index.css";
 // draw from `@doenet/ui-components`, which the current viewer imports at its
 // root as well (`doenetml.tsx`).
 import "@doenet/ui-components/style.css";
+// The editor's (`DoenetEditor`), so that `style.css` is all a host loads. From
+// its sources, not its built `style.css`: Vite would inline that one's fonts,
+// which the build puts in `fonts/` instead. And here, not in
+// `doenet-editor.tsx`, which the standalone bundle uses too, with the editor's
+// styles in a file of their own (`standalone/editor.tsx`).
+import "@doenet/doenetml-editor/styles/DoenetML.css";
+import "@doenet/doenetml-editor/styles/editor.css";
 
 export { DoenetML } from "./DoenetML";
 // The editors load when first drawn, so a page that only shows documents does
 // not parse their stack.
 export {
     DoenetEditor,
-    EditorViewer,
     type DoenetEditorProps,
     type DoenetEditorHandle,
 } from "./editors-lazy";

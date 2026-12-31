@@ -17,9 +17,12 @@ Call the content API with the id from the URL and read `.activity.doenetML`:
 
 ```bash
 id=tR1fAfVDZERpMUMxi9EEDF   # the trailing segment of /activityViewer/<id>
-curl -sS "https://doenet.org/api/activityEditView/getActivityViewerData/$id" \
-  | python3 -c "import json,sys; a=json.load(sys.stdin)['activity']; print(a['doenetML'])"
+f=$(mktemp -d)/activity.json
+curl -sS -o "$f" "https://doenet.org/api/activityEditView/getActivityViewerData/$id"
+jq -r '.activity.doenetML' "$f"
 ```
+
+Save the response to a file first, as above. Don't pipe `curl` into `python3` or another interpreter: this repo's safety hook (`.claude/hooks/block-dangerous-commands.py`) blocks that.
 
 The endpoint is public — no auth needed for public activities. Other useful fields on `.activity`:
 

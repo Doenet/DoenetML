@@ -7,7 +7,8 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 and the legacy viewer ship in nothing, and still run locally.
 
 **Status.** The five [decisions](#decisions) were made on 2026-12-29. PR 1
-(#5641), PR 2 (#5642) and PR 3 (#5702) are merged. PR 4 is #5880.
+(#5641), PR 2 (#5642), PR 3 (#5702), PR 4 (#5880) and PR 6 (#5889) are merged.
+PR 5 is under way.
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
@@ -118,7 +119,7 @@ them gives false alarms:
 - A Vite plugin in each published package's build that fails when the module
   graph reaches `doenetml-worker-javascript`, `doenetml-worker-rust`, the
   legacy viewer, or the JS core's built worker in `doenetml-worker/dist/`
-  (`index.js`, `index.esm.js` and `lib_doenetml_worker_bg.wasm`). Routes 3 and 6
+  (`index.js` and `lib_doenetml_worker_bg.wasm`). Routes 3 and 6
   inline those built files, so the graph never reaches the first two packages.
 - A check of each package's file list (`npm pack --dry-run --json`): the cells
   worker and WASM are where the table of artifacts above puts them,
@@ -246,59 +247,61 @@ Needs PR 3.
 - Headless: remove the four JS options in row 5 above and the resolver WASM.
   Pass `coreFactory` for a custom core, as now.
 - PreTeXt export: remove `core: "javascript"` and `index-inline-worker.ts`.
-  `switch-plan.md`'s precondition is met: no test uses `failsOnCells` now.
+  Its `javascript` test project goes with them, and so does the worker's
+  ES-module build (`index.esm.js`), which only the export used.
 - VS Code: remove the worker blob, and the JS worker from
   `build-doenetml-worker.mjs`. Keep that script's copy of `cells_wasm_bg.wasm`,
   which the extension gives its language server.
+  The extension's preview still draws the legacy viewer, so its bundle holds the
+  JS core until PR 9.
 - Tests that compare the two cores import the JS factory from
   `doenetml-worker-javascript` directly.
+- Headless's declarations imported `@doenet/i18n` and `@doenet/parser`, which
+  aren't published. They are written into `index.d.ts` now, and the build fails
+  if it imports a private package (`scripts/check-declarations.ts`, shared with
+  the prototype).
+- Not done, and to settle before the release: `gradeState` takes the state's word
+  for the credit of an answer that is submitted and unchanged, out of attempts or
+  disabled. The JavaScript core worked it out again from the inputs. Headless's
+  README says so, and a test expects the failure.
 
 ### PR 6. Make the prototype publishable
 
 Needs PR 3: until then the built package imports `@doenet/doenetml`.
 
-- **Bundle the two private packages.** After PR 3 the prototype's library build
-  leaves `@doenet/doenetml-editor` and `@doenet/i18n` external. Both are private,
-  so nobody could install the published package. It has to hold both:
-    - _Code._ Take them out of `EXTERNAL_DEPS` and `EXTERNAL_WITH_SUBPATHS` in
-      `vite.config.ts`. Keep the editor a lazy chunk of its own.
-    - _Types._ The declarations name both packages. Copy the editor's into
-      `dist/` and point the rest at the copy, as `useCopiedEditorTypes` in
-      `packages/doenetml/vite.config.ts` does. The other private packages they
-      name are #4001. Also, `dist/i18n.d.ts` and `dist/source-navigation.d.ts`
-      declare `src/i18n.tsx` and `src/source-navigation.ts`, not the entries
-      built under those names (`i18n-entry.ts`, `source-navigation-entry.ts`).
-    - _Stylesheet._ A host is now told to load `@doenet/doenetml-editor/style.css`
-      beside the package's own `style.css` (the comment on `DoenetEditor` in
-      `doenet-editor.tsx`). Instead, import `@doenet/doenetml-editor`'s
-      `styles/DoenetML.css` and `styles/editor.css` in `src/index.ts`, as the
-      legacy package's `doenetml.tsx` does, so that `style.css` holds both. Don't
-      import the built `style.css`: Vite then inlines its fonts, 0.6 MB. Don't
-      import them in `doenet-editor.tsx` either: the standalone bundle uses that
-      file, and would load the editor's rules on every page. Copy the fonts into
-      `dist/fonts/`, add `dist/fonts/**/*` to the build's wireit `output`, and
-      change that comment and `dev/main.tsx`.
-    - _The i18n check._ `test-viewer` and `test-cypress` draw both viewers, and
-      share the legacy package's copy of `@doenet/i18n` through an alias. With
-      another copy inside the prototype they hold two, and
-      `npm run check:i18n-instances` fails (tried with `test-viewer`). These
-      development apps install no locale loaders, so exempt them, and remove the
-      aliases.
-- `package.json`: use the shared `createPackageJsonTransformer`. The
-  prototype's own copy writes externals to `devDependencies`, and would publish
-  `math-expressions` as `file:../math`. Publish it as a peer dependency with
-  range `^3.0.0-alpha.2`, as the legacy package does.
-- Add the `publish` script, a README for npm, a CHANGELOG and the `repository`
-  object.
-- Check whether #3999 (`react-dom` subpaths bundled), #4001 (broken `.d.ts`
-  paths) and #4002 (a font inlined in `style.css`) apply to the prototype, and
-  fix those that do.
-- Give a second copy of the package on a page the WASM's URL. Loaded from
-  another origin, the first copy leaves a `blob:` in
-  `window.doenetGlobalConfig.doenetCellsWorkerUrl`, and only that copy knows the
-  WASM behind it. In the second, `doenetCellsWasmUrl` is `null`, so its editor
-  works but completes no references and shows none of the core's diagnostics.
-- Install the packed tarball in an empty Vite app and type-check it.
+- **Bundle the private packages.** Nobody could install a package that imports
+  one of them, so `packages/doenetml-prototype/dist` holds them all:
+    - _Code._ `EXTERNAL_DEPS` in `vite.config.ts` names only `react`, `react-dom`
+      and `math-expressions`, with every path in them (#3999). The editor stays a
+      lazy chunk.
+    - _Types._ `BUNDLED_TYPES` there lists the packages whose types are written
+      into the declarations, and the build fails if a declaration still imports
+      any other (#4001). `utils`, `codemirror`, `lsp-tools` and `parser` named
+      each other by broken paths, so their builds changed too.
+    - _Stylesheet._ `src/index.ts` imports the editor's stylesheets, so a host
+      loads one `style.css`. Fonts are files in `dist/fonts/`, in WOFF2 only.
+      At 367 KB it is still above the 300 KB #4002 asks for.
+    - _The i18n check._ `test-viewer` and `test-cypress` draw both viewers, so
+      they hold two copies of `@doenet/i18n`. They install no locale loaders, and
+      `npm run check:i18n-instances` allows their own chunks one per viewer.
+- `package.json` for npm comes from the shared `createPackageJsonTransformer`,
+  with `math-expressions` a peer dependency at `^3.0.0-alpha.2`. The package has
+  a `publish` script, which the root's doesn't call until PR 9. `README.npm.md`
+  is the README npm shows.
+- A second copy of the package on a page finds the WASM of the worker the first
+  one chose, in `window.doenetGlobalConfig.doenetCellsWasm`.
+- The prototype's own editor, `EditorViewer`, is no longer exported, from the
+  package or the standalone bundle. It is kept for now: the dev page draws it.
+- Removed, as the cells core doesn't need it: the PreTeXt render mode, which
+  nothing turned on (the export has its own, in `doenetml-to-pretext`);
+  renderers for `<embed>`, `<xref>`, `<asList>` and `<tuple>`, which the core
+  refuses, and for names it sends as `division`; the analytics state; and the
+  browser tests of the older cores.
+- Check: install the packed tarball in an empty Vite app and type-check it.
+
+Today's `packages/doenetml`, which PR 7 renames `packages/doenetml-legacy`,
+still bundles React DOM's renderer (#3999) and inlines five formats of Symbola
+(#4002). It is not published after PR 9.
 
 ### PR 7. Rename `packages/doenetml` to `packages/doenetml-legacy`
 
@@ -320,15 +323,29 @@ these two directories.
 
 ### PR 8. Notes for people moving from 0.7
 
-A docs page and the changeset text. Include:
+A docs page (`packages/docs-nextra/content/guides/moving-from-0-7.mdx`) and the
+changeset text. The page lists what was checked to differ between the published
+0.7 and the cells core. It covers:
 
 - Saved work from 0.7 doesn't load in 0.8 (#2940).
 - A variant number shows different values than in 0.7 (see
   [Decisions](#decisions)).
-- What was removed: headless's JS options, `doenetWorkerUrl`, the tags and
-  attributes in
-  [`removed-in-0.8.md`](../packages/cells-core/docs/removed-in-0.8.md), and
-  `postponeRendering` (#4057, C57).
+- What was removed: `doenetWorkerUrl` and the tags in
+  [`removed-in-0.8.md`](../packages/cells-core/docs/removed-in-0.8.md).
+  `postponeRendering` is deprecated, not removed (#4057, C57).
+- What authors have to rewrite, and what gives a different result with no
+  error, from the changesets marked breaking.
+
+Headless's changes are left out, both its JS options and what `gradeState` reads
+and returns
+([PR 5](#pr-5-take-the-js-core-out-of-headless-the-pretext-export-and-vs-code)):
+that package only ever had dev builds, and its README covers them.
+
+Settle these two before the release. If either is still open then, the guide's
+section for embedding sites has to say so:
+
+- The new viewer accepts `initializeCounters` and does nothing with it (#3996).
+- It doesn't call `generatedVariantCallback` for many documents (#3995).
 
 ### PR 9. The switch
 
@@ -338,7 +355,9 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
 1. **Packages.** `packages/doenetml-legacy` becomes `@doenet/doenetml-legacy`
    (private, no `publish` script). `packages/doenetml-prototype` moves to
    `packages/doenetml` and becomes `@doenet/doenetml`, with its version changed
-   from `0.9.0-alpha1` to the group's. Point the paths PR 7 changed in the root
+   from `0.9.0-alpha1` to the group's, and its `description`, which npm shows,
+   no longer that of a prototype. Its `CHANGELOG.md` names `packages/doenetml`,
+   by then `packages/doenetml-legacy`. Point the paths PR 7 changed in the root
    `package.json`, `publish.yml`, `validate-tag-versions.mjs`, `setup.py` and
    `transform-package-json.test.mjs` back at `packages/doenetml`; otherwise the
    release builds the legacy package. Do the same for the wireit dependencies of
@@ -361,14 +380,18 @@ doesn't undo what was published ([Rolling back](#rolling-back)).
 
 3. **`standalone`.** Copy the cells worker (as `index.js`), its map and the
    WASM, and do the same in the new `packages/doenetml`. Change what asks for
-   `cells-worker.js` to `index.js`: the viewer's `global-config.ts` and
-   `index-external-worker.ts`, and the pool requests in `coordinated-mode.ts` and
+   `cells-worker.js` to `index.js`: the viewer's `global-config.ts`,
+   `index-external-worker.ts` and `README.npm.md`, and the pool requests in `coordinated-mode.ts` and
    the iframe's `iframe-viewer-index.ts`. Any left out gets a 404. Keep
    `packages/standalone` as the shipped bundle, since it has the version pinning,
-   shared pool and locale handling. Delete the prototype's own `standalone/`
-   build afterwards, and update what uses it: `ci.yml`,
-   `scripts/typecheck.mjs`, `benchmark`, `docs-nextra`, `docs-cypress`,
-   `test-cypress` and the iframe's tests. Update the size budgets.
+   shared pool and locale handling. Its entry has to import
+   `@doenet/doenetml-editor/styles/fonts.css` and its build put the font files
+   in `fonts/files/`, as the prototype's `standalone/` does (#5910); move that
+   build's font check (`check-standalone-size.mjs`) along. Delete the
+   prototype's own `standalone/` build afterwards, and update what uses it:
+   `ci.yml`, `scripts/typecheck.mjs`, `benchmark`, `docs-nextra`,
+   `docs-cypress`, `test-cypress` and the iframe's tests. Update the size
+   budgets.
    In `check:state-instances`, drop that build, and require the modules marked
    `legacyOnly` of the legacy package only: `standalone` and the new
    `packages/doenetml` won't hold them.

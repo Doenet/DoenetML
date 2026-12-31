@@ -26,13 +26,14 @@ export type GraphLabelProps = {
 /**
  * A label's CSS: with `maskLabel`, the canvas's color behind it, raised
  * by its layer above the labels and objects beside it, as
- * `computeLabelMaskCssStyle` in DoenetViewer; else no background. Each
- * sets every property the other does, as JSXGraph applies a label's CSS
+ * `computeLabelMaskCssStyle` in DoenetViewer; else no background, and
+ * JSXGraph's own layer (`LAYER_OFFSETS.overText`). Each sets every
+ * property the other does, as JSXGraph applies a label's CSS
  * over what it had and never takes a property away.
  */
 export function labelMaskCss(props: GraphLabelProps): string {
     if (!props.maskLabel) {
-        return "background-color: transparent; z-index: auto;";
+        return "background-color: transparent; z-index: 9;";
     }
     const layer = typeof props.layer === "number" ? props.layer : 0;
     return `background-color: var(--canvas); border: none; border-radius: 0; z-index: ${9 + layer};`;

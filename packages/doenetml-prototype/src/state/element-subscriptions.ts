@@ -40,13 +40,8 @@ export function elementSubscriptions(store: DoenetStore): ElementSubscriptions {
         const after = store.getState();
         const was = before.dast.flatDastRoot;
         const now = after.dast.flatDastRoot;
-        const modeChanged =
-            before.global.renderMode !== after.global.renderMode;
         before = after;
-        if (
-            modeChanged ||
-            (was.elements.length === 0) !== (now.elements.length === 0)
-        ) {
+        if ((was.elements.length === 0) !== (now.elements.length === 0)) {
             generation++;
             for (const set of [...listeners.values()])
                 for (const wake of [...set]) wake();

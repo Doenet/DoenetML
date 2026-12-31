@@ -195,7 +195,7 @@ number, a text (`2`), and `$t.tableName` the name drawn with it, `Table 2`, with
 drawn before a title. The name is in the language of the document: `Tabla 2` in a
 `<document lang="es">`, where the number stays `2`. A hidden table keeps its number, so the numbers
 don't shift as content is hidden or shown: hiding changes nothing but what is drawn
-(INHERITANCE-1.12).
+(INHERITANCE-1.12). A table in a `<setup>` takes none (PROPERTIES-2.4).
 
 ```yaml case
 name: tables are numbered in order, with a figure between them taking its place in the count

@@ -8,7 +8,7 @@ export default defineConfig({
     base: "./",
     plugins: [
         ignoreWireitCachesPlugin(),
-        dts({ rollupTypes: true }),
+        dts({ rollupTypes: true, pathsToAliases: false }),
         visualizer() as PluginOption,
     ],
     build: {

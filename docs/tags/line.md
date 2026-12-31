@@ -1987,7 +1987,7 @@ name: the second point keeps its distance as the direction it is drawn by change
 doenetML: |
     <mathInput name="s" prefill="0"/><mathInput name="d" prefill="(1,0)"/><mathInput name="e" prefill="(0,1)"/>
     <graph><line name="a" through="(0,0)" slope="$s"/><point name="pa" extend="$a.points[2]"/><line name="b" through="(0,0)" parallelTo="$d"/><point name="pb" extend="$b.points[2]"/><line name="c" through="(0,0)" perpendicularTo="$e"/><point name="pc" extend="$c.points[2]"/></graph>
-expect: { renders: { pa: { coords: [1, 0] }, pb: { coords: [1, 0] }, pc: { coords: [1, 0] } } }
+expect: { renders: { pa: { coords: [1, 0] }, pb: { coords: [1, 0] }, pc: { coords: [1, 0] } }, diagnostics: [{ level: info, marks: 'slope="$s"' }, { level: info, marks: 'parallelTo="$d"' }, { level: info, marks: 'perpendicularTo="$e"' }] }
 steps:
     - { do: drag, name: pa, to: [-5, 0], expect: { renders: { pa: { coords: [-5, 0] } } } }
     - { do: drag, name: pb, to: [-5, 0], expect: { renders: { pb: { coords: [-5, 0] } } } }
@@ -1996,9 +1996,18 @@ steps:
     - { do: typeMath, name: d, value: "(4,3)", expect: { renders: { pb: { coords: [4, 3] } } } }
     - { do: typeMath, name: e, value: "(-3,4)", expect: { renders: { pc: { coords: [4, 3] } } } }
 expectedFailures:
-    cells:
-        ref: "#5622 (decided 2026-12-29)"
-        reason: "the case omits DIAGNOSTICS-2.9's info at a setting a reader types"
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'unexpected info cells-setting-default at "slope=\"$s\""'
+            - 'no info at "slope=\"$s\""'
+            - 'no info at "parallelTo=\"$d\""'
+            - 'no info at "perpendicularTo=\"$e\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "slope=\"$s\""'
+            - 'no info at "parallelTo=\"$d\""'
+            - 'no info at "perpendicularTo=\"$e\""'
 ```

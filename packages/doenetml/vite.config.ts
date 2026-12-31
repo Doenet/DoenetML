@@ -169,7 +169,7 @@ export default defineConfig(({ mode }) => {
                 ? undefined
                 : {
                       // The subpath pattern alongside the bare names:
-                      // `utils/mathWasm.ts` reaches
+                      // the editor's `utils/mathWasm.ts` reaches
                       // `math-expressions/wasm-web/…` on the consumer path,
                       // and rollup resolves a dynamic import at build time
                       // unless told not to. An exact-match entry does not

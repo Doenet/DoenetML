@@ -12,11 +12,11 @@ around their own viewer, and the published bundles include it.
 | Import                 | What it is                                                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `.`                    | `DoenetEditor`, `EditorViewerLazy` (the editor without its page-level wrappers), `VariantSelect`, and their types         |
-| `viewer-utils.js`      | The chrome's language, theme, variants, diagnostics, visibility, `DynamicMath`, and the error boundary for a lazy chunk. `@doenet/doenetml`'s viewer uses it; the prototype takes only the error boundary and its retry |
+| `viewer-utils.js`      | The chrome's language, theme, variants, diagnostics, visibility, `DynamicMath`, the error boundary for a lazy chunk, and `initMathEngine`, which starts the math engine. `@doenet/doenetml`'s viewer uses it; the prototype takes only the error boundary, its retry and `initMathEngine` |
 | `source-navigation.js` | Click-to-navigate between the source and the rendering                                                                   |
 | `mathjax-tab-order.js` | `useMathJaxOutOfTabOrder`                                                                                                |
 | `style.css`            | The editor's stylesheet, complete: the base styles, `@doenet/ui-components`' and the editor's own. Its fonts are in `fonts/` |
-| `styles/*`             | The stylesheets' sources: `DoenetML.css` (fonts and base), `viewer.css` (base), `editor.css` (the editor's own), and `renderers/` (the ones both viewers' renderers use) |
+| `styles/*`             | The stylesheets' sources: `DoenetML.css` (fonts and base), `viewer.css` (base), `fonts.css` (Open Sans), `editor.css` (the editor's own), and `renderers/` (the ones both viewers' renderers use) |
 
 ## What the package that draws it supplies
 
