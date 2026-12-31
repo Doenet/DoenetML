@@ -164,13 +164,6 @@ doenetML: <p name="p"><ionicCompound name="a"><atom symbol="Li"/><atom symbol="C
 expect:
     showsOf: [{ name: p, shows: "[\\text{Compuesto iónico no válido}]" }, { name: q, shows: "[Compuesto iónico no válido]" }]
     diagnostics: [{ level: warning, marks: '<ionicCompound name="a"><atom symbol="Li"/><atom symbol="Ca"/></ionicCompound>' }]
-expectedFailures:
-    cells:
-        ref: "#5573"
-        reason: "the words are in English"
-        fails:
-            - 'p shows'
-            - 'q shows'
 ```
 
 ```yaml case

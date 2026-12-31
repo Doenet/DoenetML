@@ -274,11 +274,9 @@ expectedFailures:
         fails:
             - 'no info at "symbol=\"$ti\""'
     cells:
-        ref: "#5573, #5180"
-        reason: "the words are in English; no info at load where a reader could cause it"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'p shows'
-            - 'q shows'
             - 'no info at "symbol=\"$ti\""'
 ```
 
@@ -454,13 +452,6 @@ doenetML: |
 expect: { showsOf: [{ name: n, shows: Hidrógeno|Hierro|Oro|Wolframio|Hierro }, { name: g, shows: H|Fe|Transition Metal|Noble Gas|Solid|Gas|Metal|Non Metal }] }
 steps:
     - { do: load, doenetML: '<document lang="fr"><atom name="fe" symbol="Fe"/><p name="n">$fe.name|$fe.groupName</p></document>', expect: { showsOf: [{ name: n, shows: Fer|Transition Metal }] } }
-expectedFailures:
-    cells:
-        ref: "#5573"
-        reason: "its name is in English"
-        fails:
-            - 'after the load: n shows'
-            - 'after step 1 (load): n shows'
 ```
 
 ```yaml case

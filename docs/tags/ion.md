@@ -425,12 +425,6 @@ doenetML: |
     <setup><ion name="cl" symbol="Cl" charge="-1"/><ion name="o" symbol="O" charge="-2"/><ion name="na" symbol="Na" charge="1"/><ion name="i2" symbol="Fe" charge="2"/><ion name="i3" symbol="Fe" charge="3"/><ion name="im" symbol="Fe" charge="-2"/></setup>
     <p name="p">$cl.name|$o.name|$na.name|$i2.name|$i3.name|$im.name</p><p name="q">$i2.groupName|$na.metalCategory</p>
 expect: { showsOf: [{ name: p, shows: Cloruro|Óxido|Sodio|Hierro (II)|Hierro (III)|Hierro }, { name: q, shows: Transition Metal|Metal }] }
-expectedFailures:
-    cells:
-        ref: "#5573"
-        reason: "its name is in English"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ### ion.properties: its element's `symbol`, `atomicNumber`, `group`, `groupName`, `period` and `metalCategory`
