@@ -2980,18 +2980,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0074 at "to=\"$m11\""'
             - 'after the load: unexpected error doenet-e0074 at "to=\"$m12\""'
             - 'after the load: unexpected error doenet-e0074 at "to=\"$a13+$n13^2\""'
-    cells:
-        ref: "#5397, #5402"
-        reason: "an error where a constant number has valueOnNaN or a constant math simplify, and the errors for other forms are at the whole tag, or don't name the part"
-        fails:
-            - 'after the load: no error at "numToSelect=\"$m6\""'
-            - 'after the load: no error at "to=\"$$f7($a7)\""'
-            - 'after the load: no error at "to=\"$m14\""'
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"30\" numToSelect=\"$m6\"/>"'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$$f7($a7)\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$m11\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$m12\""'
-            - 'after the load: unexpected error doenet-e0074 at "to=\"$m14\""'
 ```
 
 ```yaml case

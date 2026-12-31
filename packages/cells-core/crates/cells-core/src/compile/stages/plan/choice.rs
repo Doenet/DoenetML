@@ -123,14 +123,8 @@ impl<'a> Planning<'a> {
             FlagParam::NotAnalysable => Err(Error::ChoiceNotAnalysable {
                 tag: tag.into(),
                 attr: attr.into(),
-                part: (self.rd.condition_written(d.attr_children(a)).iter())
-                    .map(|&n| match d.kind(n) {
-                        NodeKind::Macro => format!("${}", d.macro_written(n)),
-                        _ => d.str(n).to_string(),
-                    })
-                    .collect::<String>()
-                    .trim()
-                    .to_string(),
+                part: d.content_written(self.rd.condition_written(d.attr_children(a))),
+                within: None,
             }
             .at_attr(attr)),
             FlagParam::Nameless(m) => Err(Error::AtNode {

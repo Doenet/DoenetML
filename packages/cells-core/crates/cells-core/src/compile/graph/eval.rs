@@ -657,6 +657,14 @@ impl<'a, 'c> Constants<'a, 'c> {
                     [x] if self.edge(u, x) != Verdict::Missing => self.math_value(x),
                     _ => Range::Top,
                 },
+                // `valueOnNaN` of a constant that is no number (#5402).
+                GraphOp::Spec(OpSpec::NanTo)
+                    if let [x, y] = op.inputs()[..]
+                        && self.edge(u, x) != Verdict::Missing
+                        && self.is_nan(x) =>
+                {
+                    self.read(u, y)
+                }
                 // A constant text is the number it writes, as math reads
                 // it (VALUES-1.4, #5342): a parameter may read one.
                 // Of a text another selection picks, each it may pick
@@ -701,25 +709,75 @@ impl<'a, 'c> Constants<'a, 'c> {
 
     /// The number math node `x` evaluates to, when its cell is a math
     /// value the graph knows the text of (a constant, or a given math no
-    /// student can write); ⊤ otherwise.
+    /// student can write), or is made of such (a `simplify` of one, #5402);
+    /// ⊤ otherwise.
     fn math_value(&self, x: GraphNode) -> Range {
-        if self.nonconst[x.index()] {
-            return Range::Top;
-        }
-        let def = self.d.def(self.d.cell_of(x));
-        if !matches!(
-            self.g.defs[def.index()],
-            Def::Const(k) | Def::Given(k) if k.get().is_none()
-        ) {
-            return Range::Top;
-        }
-        let Some(origin) = self.g.math.get(&def) else {
-            return Range::Top;
-        };
+        self.math_number(x).map_or(Range::Top, Range::point)
+    }
+
+    /// [`Self::math_value`], NaN where it is no number; None where the graph
+    /// doesn't know it.
+    fn math_number(&self, x: GraphNode) -> Option<f64> {
         let mut engine = self.engine.borrow_mut();
         let engine = engine.get_or_insert_with(crate::sym::Engine::new);
-        let h = math_handle(engine, self.c, origin);
-        Range::point(engine.evaluate(h, None))
+        let h = self.math_of(x, engine, 0)?;
+        Some(engine.evaluate(h, None))
+    }
+
+    /// The math node `x` holds, where it is constant: one the graph knows
+    /// the text of, one of those simplified, or a function of constants.
+    fn math_of(
+        &self,
+        x: GraphNode,
+        engine: &mut crate::sym::Engine,
+        depth: u32,
+    ) -> Option<crate::sym::Handle> {
+        if self.nonconst[x.index()] || depth > 16 {
+            return None;
+        }
+        let def = self.d.def(self.d.cell_of(x));
+        match &self.g.defs[def.index()] {
+            Def::Const(k) | Def::Given(k) if k.get().is_none() => {
+                Some(math_handle(engine, self.c, self.g.math.get(&def)?))
+            }
+            Def::Op(op) => {
+                let GraphOp::Spec(OpSpec::Sym(
+                    kind @ (SymKind::Normalize { .. } | SymKind::SubstituteFunction { .. }),
+                )) = **op
+                else {
+                    return None;
+                };
+                let inputs = op.inputs().iter().map(|&v| {
+                    let of = self.d.def(self.d.cell_of(v));
+                    if self.edge(def, v) == Verdict::Missing || self.nonconst[of.index()] {
+                        return None;
+                    }
+                    match &self.g.defs[of.index()] {
+                        Def::Const(k) | Def::Given(k) if k.get().is_some() => k.get(),
+                        _ => match self.known(of).as_point() {
+                            Some(x) => Some(x),
+                            None => Some(self.math_of(of, engine, depth + 1)?.to_value()),
+                        },
+                    }
+                });
+                let inputs: Vec<f64> = inputs.collect::<Option<_>>()?;
+                crate::program::math_of_constants(engine, kind, &inputs)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether node `x` is a constant the load knows to be no number.
+    fn is_nan(&self, x: GraphNode) -> bool {
+        let x = self.d.def(self.d.cell_of(x));
+        match &self.g.defs[x.index()] {
+            Def::Op(op) => {
+                matches!(**op, GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)))
+                    && matches!(op.inputs()[..], [m] if self.math_number(m).is_some_and(f64::is_nan))
+            }
+            Def::Const(k) | Def::Given(k) => k.get().is_some_and(f64::is_nan),
+            _ => false,
+        }
     }
 
     // ---- explanations ------------------------------------------------------
@@ -1319,15 +1377,7 @@ fn attr_text(c: CompiledRef<'_>, node: NodeId, name: &str) -> String {
     let Some(a) = d.attr(node, name) else {
         return String::new();
     };
-    d.attr_children(a)
-        .iter()
-        .map(|&n| match d.kind(n) {
-            crate::dast::NodeKind::Macro => format!("${}", d.macro_written(n)),
-            _ => d.str(n).to_string(),
-        })
-        .collect::<String>()
-        .trim()
-        .to_string()
+    d.content_written(d.attr_children(a))
 }
 
 /// Parameter `attr` of a load-time choice of `tag` at `node`, node `n`,
@@ -1397,12 +1447,86 @@ fn not_analysable(c: CompiledRef<'_>, node: NodeId, tag: &str, attr: &str) -> Er
         }
         .at_attr(attr);
     }
+    let nodes = match c.dast.attr_peek(node, attr) {
+        Some(a) => c.dast.attr_children(a),
+        None => &[],
+    };
+    let (part, within) = unanalysable_in(c, nodes, 0).unwrap_or((text, None));
     let error = Error::ChoiceNotAnalysable {
         tag: tag.into(),
         attr: attr.into(),
-        part: unanalysable_part(&text),
+        part,
+        within: within.map(Box::new),
     };
     if written { error.at_attr(attr) } else { error }
+}
+
+/// Whether parameter `attr` of `node` is in a form the load can't analyse
+/// ([`unanalysable_in`]).
+fn unanalysable_at(c: CompiledRef<'_>, node: NodeId, attr: &str) -> bool {
+    let a = c.dast.attr_peek(node, attr);
+    a.is_some_and(|a| unanalysable_in(c, c.dast.attr_children(a), 0).is_some())
+}
+
+/// What the load can't analyse of a parameter that holds `nodes`, as
+/// written, and the `<number>`, `<integer>` or `<math>` it is in, by the
+/// reference to it and its tag (CHOICES-2.6, #5397): a term of the
+/// parameter's own, or of what a reference in it names, followed. None
+/// where no one form is to blame.
+fn unanalysable_in(
+    c: CompiledRef<'_>,
+    nodes: &[NodeId],
+    depth: u32,
+) -> Option<(String, Option<(String, String)>)> {
+    use crate::dast::NodeKind;
+    let d = c.dast;
+    let reads = |nodes: &[NodeId]| {
+        let mut stack = nodes.to_vec();
+        while let Some(n) = stack.pop() {
+            match d.kind(n) {
+                NodeKind::Macro => return true,
+                NodeKind::Element if d.is_from_function_macro(n) => return true,
+                NodeKind::Element => stack.extend(d.children(n)),
+                _ => {}
+            }
+        }
+        false
+    };
+    // One that reads nothing is its value in any form.
+    if depth > 16 || !reads(nodes) {
+        return None;
+    }
+    if let Some(part) = unanalysable_part(&d.content_written(nodes)) {
+        return Some((part, None));
+    }
+    let macros = nodes.iter().filter(|&&n| d.kind(n) == NodeKind::Macro);
+    macros.copied().find_map(|m| {
+        let [name] = d.macro_path(m) else { return None };
+        let name = d.strings.get(*name).trim();
+        let mut named = NodeId::below(d.len()).filter(|&n| {
+            d.kind(n) == NodeKind::Element
+                && (d.attr_peek(n, "name"))
+                    .is_some_and(|a| d.content_written(d.attr_children(a)) == name)
+        });
+        // The one component of that name: of several, which it reads is
+        // the scopes' to say.
+        let (Some(at), None) = (named.next(), named.next()) else {
+            return None;
+        };
+        let tag = d.str(at);
+        if !matches!(tag, "number" | "integer" | "math") {
+            return None;
+        }
+        let held = d.children(at);
+        // An attribute that changes its value takes it out of the forms.
+        let changed = ["valueOnNaN", "simplify"]
+            .iter()
+            .any(|a| d.attr_peek(at, a).is_some());
+        let (part, within) = unanalysable_in(c, held, depth + 1)
+            .or_else(|| (changed && reads(held)).then(|| (d.content_written(held), None)))?;
+        let here = || (format!("${}", d.macro_written(m)), tag.to_string());
+        Some((part, Some(within.unwrap_or_else(here))))
+    })
 }
 
 /// Whether parameter text `text` holds no reference and is no number,
@@ -1543,9 +1667,8 @@ fn names_nothing_in(c: CompiledRef<'_>, node: NodeId, attr: &str) -> Option<Erro
 
 /// The term of a parameter written as `text` that the load can't analyse:
 /// the first term, between `+` and `-` outside brackets, that holds an
-/// operator or a function a range doesn't follow (`$a^2` of `$a^2+5`);
-/// the whole text when none does.
-fn unanalysable_part(text: &str) -> String {
+/// operator or a function a range doesn't follow (`$a^2` of `$a^2+5`).
+fn unanalysable_part(text: &str) -> Option<String> {
     const FOLLOWED: [&str; 6] = ["min", "max", "abs", "floor", "ceil", "round"];
     let mut terms = Vec::new();
     let (mut depth, mut start) = (0i32, 0usize);
@@ -1562,7 +1685,7 @@ fn unanalysable_part(text: &str) -> String {
     }
     terms.push(&text[start..]);
     let opaque = |term: &str| {
-        if term.contains('^') {
+        if term.contains('^') || term.contains("$$") {
             return true;
         }
         // A function applied (a name before a bracket) that isn't followed.
@@ -1587,8 +1710,7 @@ fn unanalysable_part(text: &str) -> String {
         .into_iter()
         .map(str::trim)
         .find(|t| opaque(t))
-        .unwrap_or(text.trim())
-        .to_string()
+        .map(str::to_string)
 }
 
 /// Node `n`, a parameter `attr` of a load-time choice of `tag` at `node`,
@@ -1821,6 +1943,9 @@ fn check_sequence(
                 // error, at it, says so (DIAGNOSTICS-2.7, #5398).
                 _ if let Some(error) = names_nothing_in(c, node, "numToSelect") => {
                     return Err(error);
+                }
+                Range::Top if unanalysable_at(c, node, "numToSelect") => {
+                    return Err(not_analysable(c, node, tag, "numToSelect"));
                 }
                 _ => {
                     return Err(Error::ChoiceDomain {
@@ -2534,6 +2659,9 @@ fn check_select(
         // A reference there that names nothing is the mistake: its error,
         // at it, says so (DIAGNOSTICS-2.7, #5398).
         _ if let Some(error) = names_nothing_in(c, node, "numToSelect") => return Err(error),
+        Range::Top if unanalysable_at(c, node, "numToSelect") => {
+            return Err(not_analysable(c, node, "select", "numToSelect"));
+        }
         _ => {
             return Err(domain(
                 format!(

@@ -1052,7 +1052,11 @@ pub enum Error {
     /// analyse (`$a^2`): `doenet-e0074` at the attribute, quoting `part`,
     /// what it can't analyse (CHOICES-2.6, #3163).
     #[error(
-        "`{attr}` of `<{tag}>` reads `{part}`, which DoenetML can't analyse to show that the selection can always be made. A parameter can be a literal; a reference to one value another random selection selects, a repeat's index or value, a module attribute, or a `<number>`, `<integer>` or `<math>` of these; and these combined with `+`, `-`, `*`, `/`, `min`, `max`, `abs`, `floor`, `ceil` and `round`."
+        "`{attr}` of `<{tag}>` reads {}, which DoenetML can't analyse to show that the selection can always be made. A parameter can be a literal; a reference to one value another random selection selects, a repeat's index or value, a module attribute, or a `<number>`, `<integer>` or `<math>` of these; and these combined with `+`, `-`, `*`, `/`, `min`, `max`, `abs`, `floor`, `ceil` and `round`.",
+        match within.as_deref() {
+            Some((reference, tag)) => format!("`{reference}`, a `<{tag}>` holding `{part}`"),
+            None => format!("`{part}`"),
+        }
     )]
     ChoiceNotAnalysable {
         /// The choice's tag.
@@ -1061,6 +1065,9 @@ pub enum Error {
         attr: String,
         /// What it can't analyse, as written.
         part: String,
+        /// The `<number>` or `<math>` that is in, where it is in one: the
+        /// reference to it, as written, and its tag.
+        within: Option<Box<(String, String)>>,
     },
     /// A load-time choice whose parameter reads a text another selection
     /// picks, which is no number for some pick: it can't be made in every

@@ -3975,15 +3975,6 @@ expect:
     diagnostics:
         - { level: error, marks: '<selectFromSequence name="s" to="$a" numToSelect="3"/>' }
         - { level: error, marks: 'to="$$f($a)"', quotes: ['$$f($a)'] }
-expectedFailures:
-    cells:
-        ref: "#5397"
-        reason: "the error for the function names `evaluate`"
-        fails:
-            - 'after the load (variant 1): no error at "to=\"$$f($a)\"" quoting ["$$f($a)"]'
-            - 'after the load (variant 1): unexpected error doenet-e0074 at "to=\"$$f($a)\""'
-            - 'after the load (variant 2): no error at "to=\"$$f($a)\"" quoting ["$$f($a)"]'
-            - 'after the load (variant 2): unexpected error doenet-e0074 at "to=\"$$f($a)\""'
 ```
 
 ```yaml case

@@ -1031,6 +1031,23 @@ impl Dast {
             .is_some_and(|&m| self.is_function_macro(m))
     }
 
+    /// `nodes`, what a parameter or a `<number>` holds, as the author wrote
+    /// them: [`Dast::source`], a function macro's `<evaluate>` as the macro
+    /// (`$$f($a)`), and text as it is, unescaped.
+    pub(crate) fn content_written(&self, nodes: &[NodeId]) -> String {
+        let one = |&n: &NodeId| match self.kind(n) {
+            NodeKind::Text => self.str(n).to_string(),
+            NodeKind::Element if self.is_from_function_macro(n) => {
+                let function = self.attr_peek(n, "function");
+                let m = function.and_then(|a| self.attr_children(a).first());
+                m.map(|&m| self.reference_written(m)).unwrap_or_default()
+            }
+            _ => self.source(&[n]),
+        };
+        let text: String = nodes.iter().map(one).collect();
+        text.trim().to_string()
+    }
+
     /// The heap memory the tree holds, in bytes.
     pub fn heap_bytes(&self) -> usize {
         self.strings.heap_bytes()

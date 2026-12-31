@@ -1060,12 +1060,25 @@ impl Error {
                 ("targetTag", target_tag.clone()),
                 ("type", ty.clone()),
             ]),
-            Error::ChoiceNotAnalysable { tag, attr, part } => Vec::from([
-                ("through", "other".to_string()),
-                ("attribute", attr.clone()),
-                ("componentType", tag.clone()),
-                ("part", part.clone()),
-            ]),
+            Error::ChoiceNotAnalysable {
+                tag,
+                attr,
+                part,
+                within,
+            } => {
+                let through = within.as_ref().map_or("other", |_| "component");
+                let mut args = Vec::from([
+                    ("through", through.to_string()),
+                    ("attribute", attr.clone()),
+                    ("componentType", tag.clone()),
+                    ("part", part.clone()),
+                ]);
+                if let Some((reference, tag)) = within.as_deref() {
+                    args.push(("reference", reference.clone()));
+                    args.push(("throughType", tag.clone()));
+                }
+                args
+            }
             // The referent as a reference names it (#4730).
             Error::ExtendModuleAttribute { referent, attr } => Vec::from([
                 ("source", shown_label(referent)),

@@ -1206,6 +1206,19 @@ fn entry_math(engine: &mut Engine, x: f64, math: bool) -> Handle {
     }
 }
 
+/// The math `kind`, of one output, makes of the constants `inputs`: what
+/// a load checks before anything is built. None for no math.
+pub(crate) fn math_of_constants(
+    engine: &mut Engine,
+    kind: SymKind,
+    inputs: &[f64],
+) -> Option<Handle> {
+    let at: Vec<CellIdx> = CellIdx::below(inputs.len()).collect();
+    let mut out = vec![MISSING; kind.n_out()];
+    run_sym(engine, kind, inputs, &at, &mut out);
+    handle(out[0])
+}
+
 fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx], out: &mut [f64]) {
     let v = |k: usize| cells[inputs[k].index()];
     match kind {
