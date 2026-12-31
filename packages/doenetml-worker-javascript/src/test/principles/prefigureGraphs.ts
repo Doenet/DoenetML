@@ -630,7 +630,13 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
         // An object that draws nothing, such as a vector with no width.
         if (pieces.length === 0) return null;
         const alike = pieces.map((piece) => {
-            const { at, function: _, domain, ...style } = piece.attributes;
+            const {
+                at,
+                function: _,
+                domain,
+                spacings,
+                ...style
+            } = piece.attributes;
             return written([piece.name, style]);
         });
         if (new Set(alike).size !== 1) {
@@ -638,6 +644,18 @@ function objectOf(tag: Tag, drawing: Drawing): PrefigureObject | null {
         }
         if (name === "group") {
             const [{ name: kind, attributes: first }] = pieces;
+            if (kind === "slope-field" || kind === "vector-field") {
+                // Its marks in parts, each of some of the lattice.
+                const parts = pieces.map((piece) => marksOf(piece, drawing));
+                return {
+                    ...objectOf(pieces[0], drawing)!,
+                    marks: (x, y) =>
+                        parts.reduce<ReturnType<FieldMarks>>(
+                            (mark, part) => mark ?? part(x, y),
+                            null,
+                        ),
+                };
+            }
             if (kind !== "graph" && kind !== "parametric-curve") {
                 throw Error(`a group of <${kind}>s`);
             }

@@ -667,6 +667,9 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         // (`e0056`, `e0057`), as any extend that would change what its
         // source makes (#2404).
         "doenet-w0178",
+        // A field was given to PreFigure whole, and lost where its function
+        // has no value. It is given the points where it has one (#5673).
+        "doenet-w0172",
         // A select takes the choices a requested variant gives as given, and
         // never chooses again, so none of these can arise (#2389, DIAGNOSTICS-1.1).
         "doenet-e0037",

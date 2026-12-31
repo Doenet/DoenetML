@@ -30,7 +30,7 @@ import { oddRootNumerator, resolveAppliedFunctionName } from "./formulaUtils";
  */
 
 /** How evaluating a formula raises in PreFigure. */
-export type PythonRaise = "error" | "division";
+type PythonRaise = "error" | "division";
 
 /**
  * `"error"` is a `ValueError`, `OverflowError` or `TypeError`, which loses
@@ -558,9 +558,9 @@ function compileApply(
 }
 
 /**
- * Whether `ast` has a part that can raise in Python at all: a function call,
- * a division, or a power. A formula without one, such as `(y, -x)`, need not
- * be evaluated.
+ * Whether `ast` has a part that can raise in Python at all, or be a complex
+ * number: a function call, a division, or a power. A formula without one,
+ * such as `(y, -x)`, need not be evaluated.
  */
 function canRaise(ast: unknown): boolean {
     if (!Array.isArray(ast)) {
@@ -573,46 +573,37 @@ function canRaise(ast: unknown): boolean {
 }
 
 /**
- * The first lattice point, `x` from `xs` and `y` from `ys`, at which PreFigure
- * raises while evaluating `asts` in turn, losing the whole field, or null if
- * there is none. Each AST is a formula `astToPythonExpression` translated, in
- * the variables `variableNames`. A `ZeroDivisionError` counts only if
- * `divisionRaises`: a slope field catches it and draws a vertical mark.
+ * What evaluating formulas in turn comes to in PreFigure: how it raises, or
+ * `"complex"` when one is a complex number or may be, which a field isn't
+ * drawn of; null when each is a real number, an infinity or NaN.
  */
-export function firstRaisingLatticePoint({
-    asts,
-    variableNames,
-    xs,
-    ys,
-    divisionRaises,
-}: {
-    asts: unknown[];
-    variableNames: string[];
-    xs: number[];
-    ys: number[];
-    divisionRaises: boolean;
-}): [number, number] | null {
+export type PythonOutcome = PythonRaise | "complex" | null;
+
+/**
+ * A function that says what evaluating `asts` in turn comes to in PreFigure at
+ * a lattice point, or null if they are real numbers at every one. Each AST is
+ * a formula `astToPythonExpression` translated, in the variables
+ * `variableNames`.
+ */
+export function pythonOutcomes(
+    asts: unknown[],
+    variableNames: string[],
+): ((x: number, y: number) => PythonOutcome) | null {
     const evaluators = asts
         .filter(canRaise)
         .map((ast) => compile(ast, variableNames));
     if (evaluators.length === 0) {
         return null;
     }
-    for (const x of xs) {
-        for (const y of ys) {
-            try {
-                for (const evaluate of evaluators) {
-                    evaluate(x, y);
-                }
-            } catch (e) {
-                if (!(e instanceof Raised)) {
-                    throw e;
-                }
-                if (e.raise === "error" || divisionRaises) {
-                    return [x, y];
-                }
+    return (x, y) => {
+        try {
+            const values = evaluators.map((evaluate) => evaluate(x, y));
+            return values.some(({ kind }) => kind) ? "complex" : null;
+        } catch (e) {
+            if (!(e instanceof Raised)) {
+                throw e;
             }
+            return e.raise;
         }
-    }
-    return null;
+    };
 }

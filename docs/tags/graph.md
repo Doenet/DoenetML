@@ -6407,19 +6407,6 @@ expect:
                 - { kind: slopeField, marks: [[1, 4, 2], [1, -4, null]] }
                 - { kind: vectorField, marks: [[1, 1, [24, 0]], [1, -4, null], [1, 0, null]] }
                 - { kind: point }
-expectedFailures:
-    js:
-        ref: "#5673"
-        reason: "PreFigure stops at the field, and there is a warning at each"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [-10,-10]'
-            - 'after the load: unexpected warning doenet-w0172 at "<slopeField>sqrt(y)</slopeField>"'
-            - 'after the load: unexpected warning doenet-w0172 at "<vectorField normalize>(1, ln(y))</vectorField>"'
-    cells:
-        ref: "#5673"
-        reason: "PreFigure stops at the field"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [-10,-10]'
 ```
 
 ```yaml case
@@ -6438,18 +6425,6 @@ doenetML: <graph name="g" renderer="prefigure"><slopeField>ln(|x|)</slopeField><
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: slopeField, marks: [[1, 4, 0], [0, 4, upright]] }, { kind: point }] }
-expectedFailures:
-    js:
-        ref: "#5673"
-        reason: "PreFigure stops at the field, and there is a warning at it"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
-            - 'after the load: unexpected warning doenet-w0172 at "<slopeField>ln(|x|)</slopeField>"'
-    cells:
-        ref: "#5673"
-        reason: "PreFigure stops at the field"
-        fails:
-            - 'after the load: renders g: its drawing can''t be read: PreFigure draws nothing from a field on: no value at [0,-10]'
 ```
 
 ```yaml case
