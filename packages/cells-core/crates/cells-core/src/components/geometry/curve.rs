@@ -1222,7 +1222,15 @@ fn function_par_range(
         ctx.enclosing_graph_prop(graph),
         ctx.enclosing_graph_prop(graph_max),
     ) {
-        (Some(lo), Some(hi)) => Some([wiring.hidden(lo), wiring.hidden(hi)]),
+        // From the smaller to the larger, up a reversed axis too
+        // (graph.crossed-bounds).
+        (Some(from), Some(to)) => {
+            let ends = vec![wiring.hidden(from), wiring.hidden(to)];
+            Some([
+                wiring.hidden(Source::computed(OpSpec::Min, ends.clone())),
+                wiring.hidden(Source::computed(OpSpec::Max, ends)),
+            ])
+        }
         _ => None,
     };
     let written = [

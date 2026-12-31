@@ -311,6 +311,15 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
+    // Up an axis that goes down (graph.crossed-bounds), the range is still from
+    // the smaller number to the larger (curve.function-range).
+    case "a function's curve between reversed bounds has its range in order" {
+        doenet r#"<graph xMin="8" xMax="-6"><curve name="c"><function>x^2</function></curve>
+                    <curve name="d"><function domain="(0,30)">x^2</function></curve></graph>"#;
+        diagnostics["cells-graph-bounds-cross"]
+        expect { "c.parMin" = -6, "c.parMax" = 8, "d.parMin" = 0, "d.parMax" = 8 }
+    }
+
     // A parameter range that is no number is an error at it, and the curve
     // is drawn as if it weren't written; an infinite one is a number
     // (DIAGNOSTICS-2.8, #5234).
