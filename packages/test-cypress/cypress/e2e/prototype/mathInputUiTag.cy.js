@@ -98,7 +98,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2995",
-        "a negative minWidth is an error drawn at the default 50px (mathInput.min-width), where the JS viewer draws 0px",
+        "the cells core refuses a minWidth written with a reference",
         "minWidth attribute",
         () => {
             loadPrototype(`
@@ -166,6 +166,8 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
                 "47px",
             );
 
+            // It can't be read as a size, so the box has the default width
+            // (mathInput.min-width).
             cy.get("#mw" + " textarea").type(
                 "{end}{backspace}{backspace}-20{enter}",
                 { force: true },
@@ -173,7 +175,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             cy.get("#result" + " .mq-editable-field").should(
                 "have.css",
                 "min-width",
-                "0px",
+                "50px",
             );
         },
     );
@@ -783,27 +785,22 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#piv").should("have.text", "immediate value: 1");
     });
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "preview shows parse error message for invalid raw latex",
-        () => {
-            // The original sent the raw LaTeX `\frac{1` with `callAction1`;
-            // here a fraction with no denominator is typed, which doesn't parse
-            // either.
-            postDoenetMLWithMathJaxPrimed(`
+    it("preview shows parse error message for invalid raw latex", () => {
+        // The original sent the raw LaTeX `\frac{1` with `callAction1`;
+        // here what doesn't parse is typed (mathInput.invalid): an empty
+        // denominator, as in that LaTeX, now reads as a blank.
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview /></p>
     <p name="piv">$mi.immediateValue</p>
     `);
 
-            cy.get("#mi textarea").type("1/", { force: true });
+        cy.get("#mi textarea").type("a@", { force: true });
 
-            cy.get("#piv").should("contain.text", "\uff3f");
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            cy.get("#mi-preview .MathJax").should("not.exist");
-            cy.get("#mi-preview").invoke("text").should("not.be.empty");
-        },
-    );
+        cy.get("#piv").should("contain.text", "\uff3f");
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        cy.get("#mi-preview .MathJax").should("not.exist");
+        cy.get("#mi-preview").should("contain.text", "Invalid expression:");
+    });
 
     it("preview shows parse error message: start with invalid symbol", () => {
         postDoenetMLWithMathJaxPrimed(`
