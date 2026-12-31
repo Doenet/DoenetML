@@ -583,12 +583,11 @@ expectedFailures:
             - 'no info at "numRows=\"$n\""'
             - 'no info at "maxNumber=\"$n\""'
     cells:
-        ref: "#5412, #5180"
-        reason: "the list keeps its first count; no info at load where a reader could cause it"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numRows=\"$n\""'
             - 'no info at "maxNumber=\"$n\""'
-            - "after step 1 (typeMath): q shows"
 ```
 
 ```yaml case

@@ -1720,7 +1720,7 @@ impl<'a> SourceReader<'a> {
     /// `label`, no `labelIsName`) and the source is in the same template:
     /// an extend's label is its source's (INHERITANCE-1.9), through an
     /// extend of an extend.
-    fn extended_label_child(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Option<ElemId> {
+    fn extended_label_child(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> Option<ElemId> {
         let d = self.dast;
         let mut e = e;
         for _ in 0..16 {
@@ -1736,7 +1736,12 @@ impl<'a> SourceReader<'a> {
             {
                 return None;
             }
-            let (ot, oe) = self.extended_original(ar, t, e).ok()??;
+            let (ot, oe) = match self.extended_original(ar, t, e).ok()? {
+                Some(original) => original,
+                // An entry of a list of points stands for the point it
+                // comes from (LISTS-1.4, #5312).
+                None => (t, self.extended_entry(ar, t, e)?),
+            };
             if ot != t {
                 return None;
             }
@@ -1744,6 +1749,81 @@ impl<'a> SourceReader<'a> {
                 return Some(child);
             }
             e = oe;
+        }
+        None
+    }
+
+    /// The component that is the entry of a list of points element `e` of
+    /// template `t` extends, by a literal index (`extend="$pl[1]"`), in the
+    /// same template.
+    fn extended_entry(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let plan = &ar.refs[self.elem(t, e).extend?.index()];
+        let [
+            names @ ..,
+            Step::Elem(list),
+            Step::Item(Collection::ListPoints, ip),
+        ] = &plan.steps[..]
+        else {
+            return None;
+        };
+        let (list, k) = (*list, ip.constant_value()?);
+        (plan.hops == 0 && names.iter().all(|s| matches!(s, Step::Elem(_))))
+            .then(|| self.entry_component(ar, t, list, k))?
+    }
+
+    /// The component written in template `t` that is entry `k` (1 the
+    /// first) of its list of points `list`: one written in it, or, where
+    /// its content is one reference to a list there or it extends one and
+    /// has no content, that list's. None where the source alone doesn't
+    /// say.
+    fn entry_component(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        mut list: ElemId,
+        k: i64,
+    ) -> Option<ElemId> {
+        let d = self.dast;
+        let k = usize::try_from(k).ok()?.checked_sub(1)?;
+        for _ in 0..16 {
+            let el = self.elem(t, list);
+            if !el.component_type.holds_list_points()
+                || el.cloned
+                || el.copy.unlinked()
+                || el.node == NodeId::NONE
+            {
+                return None;
+            }
+            let written: Vec<NodeId> = (d.children(el.node).iter().copied())
+                .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty())
+                .collect();
+            let p = match (el.extend, &written[..]) {
+                (Some(p), []) => p,
+                (None, &[n]) if d.kind(n) == NodeKind::Macro => {
+                    self.plan_ref_naming(ar, t, el.name_scope, n).ok()?
+                }
+                (None, _) => {
+                    let mut items = Vec::new();
+                    self.entries_within(t, list, 0, &mut items);
+                    return match items.get(k)? {
+                        &WrittenEntry::Component(x) => Some(x),
+                        WrittenEntry::TextOf(_) => None,
+                    };
+                }
+                _ => return None,
+            };
+            let plan = &ar.refs[p.index()];
+            if plan.prop.is_some()
+                || !plan.entries.is_empty()
+                || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            {
+                return None;
+            }
+            let (rt, x) = self.static_target(ar, t, p)?;
+            if rt != t {
+                return None;
+            }
+            list = x;
         }
         None
     }
@@ -3780,7 +3860,7 @@ impl<'a> SourceReader<'a> {
     /// template `t` (`target="$k"`): its value is the reader's to change,
     /// as an input's is (DIAGNOSTICS-2.9). Told by name, one written
     /// whole.
-    fn action_writes(&self, t: TemplateId, x: ElemId) -> bool {
+    pub(in crate::compile) fn action_writes(&self, t: TemplateId, x: ElemId) -> bool {
         let d = self.dast;
         let name = self.elem(t, x).name;
         if self.elem(t, x).node == NodeId::NONE {
@@ -7200,6 +7280,22 @@ impl<'a> SourceReader<'a> {
                     index_after_iface = true;
                 }
                 if !index_after_iface {
+                    // `$pl[1].label`: an entry of a list of points stands
+                    // for the point it comes from, its label that one's
+                    // (LISTS-1.4, #5312).
+                    if let At::Elem(e) = at
+                        && name == "label"
+                        && !after_iface
+                        && let [.., Step::Elem(l), Step::Item(Collection::ListPoints, ip)] =
+                            &steps[..]
+                        && *l == e
+                        && let Some(k) = ip.constant_value()
+                        && let Some(x) = self.entry_component(ar, cur_t, e, k)
+                    {
+                        steps.truncate(steps.len() - 2);
+                        steps.push(Step::Elem(x));
+                        at = At::Elem(x);
+                    }
                     match at {
                         // A select's pick always takes the choice branch above.
                         At::Iteration | At::SelectPick(_) => {

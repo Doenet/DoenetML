@@ -1139,7 +1139,7 @@ impl<'a> Planning<'a> {
     /// each to an entry of a list (`<list>$pl[1] $pl[2]</list>`), followed
     /// to the component written there (INHERITANCE-1.6, #3844). `depth`
     /// lists deep.
-    fn written_entry_ref(
+    pub(super) fn written_entry_ref(
         &mut self,
         t: TemplateId,
         holder: RefId,

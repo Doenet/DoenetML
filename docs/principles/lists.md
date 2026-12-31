@@ -14636,14 +14636,6 @@ expectedFailures:
         reason: "a label typed through the extend stays on it"
         fails:
             - "after step 3 (typeText): q shows"
-    cells:
-        ref: "#5312"
-        reason: "a label typed through the extend, or an entry of the list of the list, is not taken"
-        fails:
-            - "after step 1 (typeText): q shows"
-            - "after step 3 (typeText): q shows"
-            - "after step 3 (typeText): renders X: label"
-            - "after step 3 (typeText): renders Y: label"
 ```
 
 ```yaml case

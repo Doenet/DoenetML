@@ -1247,7 +1247,8 @@ impl Reader<'_> {
     }
 
     /// Whether attribute `a`, a list's `maxNumber`, follows a value: it is
-    /// no number written, nor a reference to one.
+    /// no number written, nor a reference to one no reader changes, by an
+    /// input bound to it or an action (ATTRIBUTES-1.2, #5412).
     pub(in crate::compile) fn limit_follows(
         &self,
         ar: &Arenas,
@@ -1255,7 +1256,13 @@ impl Reader<'_> {
         scope: ElemId,
         a: AttrId,
     ) -> bool {
-        self.attr_text(a).is_none() && self.literal_count(ar, t, scope, a, "maxNumber").is_err()
+        self.attr_text(a).is_none()
+            && (self.literal_count(ar, t, scope, a, "maxNumber").is_err()
+                || self.reads_an_input(t, scope, self.dast.attr_children(a))
+                || self
+                    .single_macro(a)
+                    .and_then(|m| self.literal_target(t, scope, m))
+                    .is_some_and(|(tt, x)| self.action_writes(tt, x)))
     }
 
     /// The text of component `at`, which a literal attribute reads as a
