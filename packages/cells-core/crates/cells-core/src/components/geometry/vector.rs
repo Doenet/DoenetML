@@ -172,8 +172,19 @@ fn drag_one_end(
     if prop(flag).is_some_and(|v| v.first() == Some(&0.0)) {
         return None;
     }
-    let held =
-        prop(other).filter(|v| v.len() != 2 && !v.is_empty() && v.iter().all(|x| x.is_finite()))?;
+    let mut held = prop(other).filter(|v| v.len() != 2 && !v.is_empty())?;
+    // A third coordinate the drag leaves where it is, as every drag in a
+    // graph does, is not written: it may be a symbol, or have an exact form
+    // a number would lose (`pi`, #5322, #5326).
+    let now = prop(&one.prop);
+    let third = |v: &[f64]| v.get(2).map(|x| x.to_bits());
+    if held.len() > 2 && third(&one.value).is_none_or(|z| now.as_deref().and_then(third) == Some(z))
+    {
+        held.truncate(2);
+    }
+    if !held.iter().all(|x| x.is_finite()) {
+        return None;
+    }
     Some(vec![
         one.clone(),
         crate::components::Asked {

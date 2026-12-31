@@ -82,3 +82,26 @@ fn an_end_that_may_not_be_dragged_alone_is_not_carried_by_the_rule() {
     }];
     assert_eq!(doc.drag_rule(c, &asked), None);
 }
+
+/// A drag of one end in a graph writes no third coordinate, so one that is
+/// a symbol, or has an exact form, stays math in both ends (#5322, #5326).
+#[test]
+fn a_drag_keeps_symbols_in_the_third_coordinate() {
+    let mut doc = load(
+        r#"<graph><vector name="u" tail="(0,0,a)" head="(1,2,pi)"/><vector name="w" head="(1,2,pi)" displacement="(1,1,a)"/></graph>
+        <p name="p">$u.tail $u.head | $w.tail $w.head</p>"#,
+    )
+    .unwrap();
+    drag(&mut doc, "u", "tail", vec![1.0, 1.0]);
+    drag(&mut doc, "w", "head", vec![5.0, 6.0]);
+    assert_eq!(
+        text(&doc, "p"),
+        "(1, 1, a) (1, 2, π) | (0, 1, -a + π) (5, 6, π)"
+    );
+    drag(&mut doc, "u", "head", vec![7.0, 8.0]);
+    drag(&mut doc, "w", "tail", vec![2.0, 2.0]);
+    assert_eq!(
+        text(&doc, "p"),
+        "(1, 1, a) (7, 8, π) | (2, 2, -a + π) (5, 6, π)"
+    );
+}
