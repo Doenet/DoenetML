@@ -1967,7 +1967,13 @@ impl<'a> Planning<'a> {
                     };
                     !counts.iter().any(|c| c.eq_ignore_ascii_case(name))
                 })
-            });
+            })
+            // And one of positions counted by the target its referent
+            // writes (`<indexOf extend="$i"/>`, #5358).
+            || row.component_type.plays(Role::IndexPositions)
+                && row.node != NodeId::NONE
+                && row.extend.is_some()
+                && self.rd.dast.attr_peek(row.node, "target").is_none();
         if (row.cloned && self.parsed.record_ref(t, x).is_none() || bare_counted)
             && let Some(q) = row.extend
         {

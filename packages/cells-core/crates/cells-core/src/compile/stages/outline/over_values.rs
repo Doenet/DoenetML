@@ -397,6 +397,60 @@ impl Outlining<'_> {
                 el.planned_as = positions;
             }
         }
+        while self.settle_made_of_positions(positions) {}
+    }
+
+    /// Each `<indexOf>` or `<searchSorted>` that writes no `target` of its
+    /// own and extends or copies one of its own tag settled as `positions`,
+    /// settled as one too: the same component again (REFERENCES-1.9,
+    /// COPIES-1.1, #5358). True when one was.
+    fn settle_made_of_positions(&mut self, positions: ComponentType) -> bool {
+        let d = self.dast;
+        let mut settled = false;
+        for t in (0..self.settled.templates.len()).map(TemplateId::from_index) {
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                let el = &self.outlined(t).elems[e.index()];
+                let node = el.node;
+                if node == NodeId::NONE
+                    || el.component_type == positions
+                    || !matches!(d.str(node), "indexOf" | "searchSorted")
+                    || d.attr_peek(node, "target").is_some()
+                    || self.tables[t.index()].is_box(e)
+                {
+                    continue;
+                }
+                let of = ["extend", "copy"]
+                    .iter()
+                    .find_map(|a| d.attr_peek(node, a))
+                    .and_then(|a| self.rd().single_macro(a));
+                let (Some(m), scope) = (of, el.name_scope) else {
+                    continue;
+                };
+                let n = self.ar.refs.len();
+                let named = Reader::new(self.dast, &self.settled)
+                    .plan_ref_naming(&mut self.ar, t, scope, m)
+                    .ok()
+                    .filter(|p| {
+                        let plan = &self.ar.refs[p.index()];
+                        plan.prop.is_none() && plan.entries.is_empty()
+                    })
+                    .and_then(|p| self.rd().ref_target(&self.ar, t, p).ok()?.1);
+                self.ar.truncate_refs(n);
+                let same = named.is_some_and(|(rt, r)| {
+                    self.outlined(rt).elems[r.index()].component_type == positions && {
+                        let source = self.source_node(rt, r);
+                        source != NodeId::NONE && d.str(source) == d.str(node)
+                    }
+                });
+                if same {
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.component_type = positions;
+                    el.planned_as = positions;
+                    settled = true;
+                }
+            }
+        }
+        settled
     }
 
     /// An extend planned before the lists were settled names a prop of
