@@ -707,12 +707,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 4 (typeMath): p shows"
-    cells:
-        ref: "#5590"
-        reason: "it is NaN while what it is computed from is blank"
-        fails:
-            - "after the load: p shows"
-            - "after step 4 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -747,12 +741,11 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "variables=\"$v\""'
             - 'after step 5 (typeMath): no info at "variables=\"$v\""'
     cells:
-        ref: "#5180, #5590"
-        reason: "no info at load where a reader could cause it; it is NaN while a variable it is computed from is blank"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "variables=\"$v\""'
             - 'no info at "independentVariable=\"$iv\""'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -782,14 +775,12 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
     cells:
-        ref: "#5180, #5590, #5571"
-        reason: "no info at load where a reader could cause it; it is NaN while the start is blank, and while maxIterations is"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "initialIndependentVariableValue=\"$t0\""'
             - 'no info at "maxIterations=\"$mi\""'
             - 'no info at "tolerance=\"$tol\""'
-            - "after step 1 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -813,11 +804,10 @@ expectedFailures:
             - 'after the load: no info at "chunkSize=\"$cs\""'
             - 'after step 1 (typeMath): Error: The core refused the action "updateValue": workspace.calculatedNumericSolutions[chunk] is not a function'
     cells:
-        ref: "#5180, #5571"
-        reason: "no info at load where a reader could cause it; it is NaN while chunkSize is blank"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "chunkSize=\"$cs\""'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ## Properties

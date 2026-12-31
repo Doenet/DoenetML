@@ -924,7 +924,11 @@ impl Outlining<'_> {
                 let kid = &rd.outlined(t).elems[c.index()];
                 // A choice whose branches are no one type (a repeat's
                 // items and a collect's are typed by their template).
-                if rd.elem_author_type(t, *c).is_none() && matches!(kid.body, Body::Choice(_)) {
+                // One holding one reference is typed by it (#5730).
+                if rd.elem_author_type(t, *c).is_none()
+                    && matches!(kid.body, Body::Choice(_))
+                    && (kid.node == NodeId::NONE || lone_reference(rd.dast, kid.node).is_none())
+                {
                     return Some(kid.node)
                         .filter(|&n| n != NodeId::NONE)
                         .or(Some(el.node));
@@ -1154,6 +1158,11 @@ impl Outlining<'_> {
                     if kid.component_type.plays(Role::Refused) {
                         continue;
                     }
+                    // A group or a select holding one reference is typed
+                    // by it, among the list's references (#5730).
+                    if kid.node != NodeId::NONE && lone_reference(rd.dast, kid.node).is_some() {
+                        continue;
+                    }
                     // So is a group of only items in error (#5255).
                     if kid.component_type.plays(Role::Group)
                         && kid.children.iter().any(|g| matches!(g, Child::Elem(_)))
@@ -1325,6 +1334,16 @@ impl Outlining<'_> {
                     items.append(&mut held);
                     continue;
                 }
+            }
+            // An object whose value is a math, named whole (`$M` of a
+            // `<matrix>`): of its tag (LISTS-2.5, #5151).
+            if self.ar.refs[p.index()].prop.is_none()
+                && self.ar.refs[p.index()].entries.is_empty()
+                && let Some(x) = rd.ref_target_type(&self.ar, t, p).ok().flatten()
+                && crate::components::values::list::listed_as_object(x)
+            {
+                items.push(x);
+                continue;
             }
             // The value of a repeat, which is typed once the lists are: a
             // text or a boolean where its `for` tells it.
@@ -2458,11 +2477,17 @@ impl Outlining<'_> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         let (node, scope) = (el.node, el.name_scope);
+        // A group or a select of one option holding one reference and
+        // nothing else is an item of that reference's type (#5730).
         let mut macros: Vec<NodeId> = d
             .children(node)
             .iter()
             .copied()
-            .filter(|&n| d.kind(n) == NodeKind::Macro)
+            .filter_map(|n| match d.kind(n) {
+                NodeKind::Macro => Some(n),
+                NodeKind::Element => lone_reference(d, n),
+                _ => None,
+            })
             .collect();
         if let Some(a) = d.attr_peek(node, "extend")
             && let Some(m) = self.rd().single_macro(a)
@@ -2616,3 +2641,45 @@ type HeldItems = HashMap<(TemplateId, ElemId), ComponentType>;
 
 /// The `type` each list that extends another takes from it.
 type SourceTypes = HashMap<(TemplateId, ElemId), String>;
+
+/// The one reference element `n` holds, where it is a `<group>` or a
+/// `<select>` of one `<option>` written with no attribute and holding that
+/// reference and blank text alone: an item of the reference's type in a
+/// list (#5730).
+fn lone_reference(d: &crate::dast::Dast, n: NodeId) -> Option<NodeId> {
+    let one = |n: NodeId| {
+        let mut found = None;
+        for &c in d.children(n) {
+            match d.kind(c) {
+                NodeKind::Text if d.str(c).trim().is_empty() => {}
+                NodeKind::Macro if found.is_none() => found = Some(c),
+                _ => return None,
+            }
+        }
+        found
+    };
+    if d.kind(n) != NodeKind::Element || d.attrs(n).next().is_some() {
+        return None;
+    }
+    match d.str(n) {
+        "group" => one(n),
+        "select" => {
+            let mut option = None;
+            for &c in d.children(n) {
+                match d.kind(c) {
+                    NodeKind::Text if d.str(c).trim().is_empty() => {}
+                    NodeKind::Element
+                        if option.is_none()
+                            && d.str(c) == "option"
+                            && d.attrs(c).next().is_none() =>
+                    {
+                        option = Some(c)
+                    }
+                    _ => return None,
+                }
+            }
+            one(option?)
+        }
+        _ => None,
+    }
+}

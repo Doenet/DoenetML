@@ -794,20 +794,6 @@ expectedFailures:
             - 'no info at "length=\"$n\""'
             - 'no info at "maxNumber=\"$m\""'
             - 'no info at "maxNumber=\"2$m\""'
-    cells:
-        ref: "#3832, #3798, #5180"
-        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in each collect's place; no info at load where a reader could cause it"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 5 (typeMath): shows'
-            - 'no info at "maxNumber=\"$m\""'
-            - 'no info at "maxNumber=\"2$m\""'
-            - 'unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
-            - 'unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
 ```
 
 ```yaml case

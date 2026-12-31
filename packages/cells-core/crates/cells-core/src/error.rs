@@ -803,12 +803,6 @@ pub enum Error {
         "`<{0}>` has no object to constrain the point to, so it is left out. Write the object in it, such as `<{0}>$line</{0}>`."
     )]
     NoConstraintObject(String),
-    /// A `<math>` written in a list with a comma outside brackets
-    /// (`doenet-e0098`): a math is one value (LISTS-1.7).
-    #[error(
-        "A `<math>` is one value, and each `<math>` in a `<list>` is one entry, so it can't hold several values separated by commas. Write the items in the `<list>` itself, as `<list>{0}</list>`."
-    )]
-    MathListInList(String),
     /// An item of a list, a sort or a shuffle that would make a list of
     /// lists (`cells-list-of-lists`, LISTS-2.11): a `<group>` holding a list
     /// or a collection, or a `<group>` of several where the entries are

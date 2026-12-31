@@ -154,15 +154,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<sequence to=\"3\"/>"'
             - 'unexpected warning doenet-w0203 at "<shuffle>1 2 3</shuffle>"'
             - 'unexpected warning doenet-w0203 at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
-    cells:
-        ref: "#3311, #5208"
-        reason: "no error, and no error box; read as a tuple, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "<list type=\"number\">3 1 2</list>"'
-            - 'no error at "<sequence to=\"3\"/>"'
-            - 'no error at "<shuffle>1 2 3</shuffle>"'
-            - 'no error at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
 ```
 
 ```yaml case

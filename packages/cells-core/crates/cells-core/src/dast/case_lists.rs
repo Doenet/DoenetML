@@ -679,14 +679,17 @@ impl Dast {
                 // where no name reads the conditional, or each is a list to
                 // it already. Else it is refused where it is read.
                 if self.differ(&held) {
+                    // One by name whose every case is a list by name is
+                    // read through them too (#4273).
                     if alone
                         && choice != k
                         && !matches!(held[..], [(_, x)] if self.is_a_list(x, &named))
+                        && !held.iter().all(|&(_, x)| self.is_values_by_name(x, &named))
                     {
                         continue;
                     }
                     if self.named_somewhere(choice)
-                        && !held.iter().all(|&(_, x)| self.is_a_list(x, &named))
+                        && !held.iter().all(|&(_, x)| self.is_values_by_name(x, &named))
                     {
                         continue;
                     }
@@ -765,6 +768,17 @@ impl Dast {
             })
     }
 
+    /// Whether `x` is a list ([`Self::is_a_list`]), or a reference to a
+    /// `<sequence>`, a list of values too.
+    fn is_values_by_name(&self, x: NodeId, named: &[(&str, NodeId)]) -> bool {
+        self.is_a_list(x, named)
+            || self.kind(x) == NodeKind::Macro
+                && !self.macro_has_index(x)
+                && self.those_named(x, named).is_some_and(|of| {
+                    !of.is_empty() && of.iter().all(|&y| self.is_in(y, &["sequence"]))
+                })
+    }
+
     /// Whether macro `m` may stand for a value or a list of values, by what
     /// its first name is.
     fn may_be_values(&self, m: NodeId, named: &[(&str, NodeId)]) -> bool {
@@ -774,6 +788,8 @@ impl Dast {
                 self.is_in(x, VALUES)
                     || self.is_in(x, READS_ITEMS)
                     || self.is_in(x, &["mathInput", "textInput", "booleanInput"])
+                    // A list of values too (#4273).
+                    || self.is_in(x, &["sequence"])
             })
         })
     }

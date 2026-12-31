@@ -117,6 +117,11 @@ pub(crate) fn of(e: &Expr) -> Option<(usize, &Expr)> {
     Some((k.to_f64() as usize, system))
 }
 
+/// Whether `v` is the missing value.
+fn is_missing(v: f64) -> bool {
+    v.to_bits() == crate::program::MISSING.to_bits()
+}
+
 /// The number `e` is, NaN when none.
 fn num(e: &Expr) -> f64 {
     match e {
@@ -201,6 +206,11 @@ impl Cache {
         // At `t0`, its initial condition, whatever the equations.
         if t == s.t0 {
             return s.x0[k];
+        }
+        // A blank right-hand side, or one standing for a blank variable:
+        // blank away from the start (VALUES-2.3, #5590).
+        if s.rhs.iter().any(super::engine::has_blank) {
+            return crate::program::MISSING;
         }
         if !s.valid() || !s.t0.is_finite() || s.x0.iter().any(|x| !x.is_finite()) {
             return f64::NAN;
@@ -312,16 +322,40 @@ impl Inputs<'_> {
 
     /// The marker of component `k` of the system (a handle's value).
     pub(crate) fn solution(&self, engine: &mut Engine, k: usize) -> f64 {
-        let fixed = [1, 2, 3, 4].map(|i| self.number(engine, i));
+        // While what it is computed from is blank, it is (VALUES-2.3,
+        // #5590): a blank start or initial condition everywhere, a blank
+        // variable or right-hand side away from the start. A blank
+        // `chunkSize`, `tolerance` or `maxIterations` is read as not
+        // written (DIAGNOSTICS-2.8).
+        let ics = self.ics(engine);
+        let blank_ic = ics.iter().any(|ic| match *ic {
+            Ok(h) => engine.is_blank(h),
+            Err(v) => is_missing(v),
+        });
+        if self.is_blank_input(engine, 1) || blank_ic {
+            return crate::program::MISSING;
+        }
+        let mut fixed = [1, 2, 3, 4].map(|i| self.number(engine, i));
+        for (i, default) in [(2, 10.0), (3, 1e-6), (4, 1000.0)] {
+            if self.is_blank_input(engine, i) {
+                fixed[i - 1] = default;
+            }
+        }
+        let blank_away = self.is_blank_input(engine, 0)
+            || (0..self.n).any(|d| {
+                self.is_blank_input(engine, self.var(d)) || self.is_blank_input(engine, self.rhs(d))
+            });
         let ind = self.symbol(engine, 0);
         let vars: Vec<Option<String>> = (0..self.n)
             .map(|d| self.symbol(engine, self.var(d)))
             .collect();
         let rhs: Vec<Result<Handle, f64>> = (0..self.n)
-            .map(|d| self.handle(self.rhs(d)).ok_or(f64::NAN))
+            .map(|d| match blank_away {
+                true => Ok(engine.blank()),
+                false => self.handle(self.rhs(d)).ok_or(f64::NAN),
+            })
             .collect();
-        let x0: Vec<f64> = self
-            .ics(engine)
+        let x0: Vec<f64> = ics
             .into_iter()
             .map(|ic| match ic {
                 Ok(h) => engine.evaluate(h, None),
@@ -331,6 +365,18 @@ impl Inputs<'_> {
         engine
             .ode_marker(k, fixed, ind, &vars, &rhs, &x0)
             .to_value()
+    }
+
+    /// Whether input `i` is blank: a math cell holding the blank, or one
+    /// holding no value, or a number cell holding the missing value.
+    fn is_blank_input(&self, engine: &Engine, i: usize) -> bool {
+        match self.handle(i) {
+            Some(h) => engine.is_blank(h),
+            None => {
+                kind_at(self.kinds, i) == KIND_MATH && self.vals[i].is_nan()
+                    || is_missing(self.vals[i])
+            }
+        }
     }
 
     /// The system's LaTeX, as the current core's `latex` writes it.

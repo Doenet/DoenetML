@@ -4303,14 +4303,10 @@ expectedFailures:
             - "after the load: r6 shows"
             - "after the load: r8 shows"
     cells:
-        ref: "#4280, #4576, #5255"
-        reason: "the comma math's error marks the whole list, the error box of l6 stands among the items and that of l8 in place of the list, and a repeat over l3 or l8 is refused"
+        ref: "#5255"
+        reason: "the error box of l6's unknown tag stands among the items"
         fails:
-            - 'after the load: l3p shows'
-            - 'after the load: l6p shows'
-            - 'after the load: r3 shows'
-            - 'after the load: no error at "<math>1, 2</math>"'
-            - 'after the load: unexpected error doenet-e0098 at "<list name=\"l3\"><math>1, 2</math> 3</list>"'
+            - "after the load: l6p shows"
 ```
 
 ```yaml case
@@ -7458,14 +7454,6 @@ expectedFailures:
             - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"$a1*\"/>"'
             - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"($a2\"/>"'
             - 'unexpected error doenet-e0073 at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
-    cells:
-        ref: "#5401"
-        reason: "the errors for the select and the exclude are at the whole tags"
-        fails:
-            - 'no error at "numToSelect=\"$a3+\""'
-            - 'no error at "exclude=\"$a4+\""'
-            - 'unexpected error cells-bad-math at "<selectFromSequence from=\"1\" to=\"4\" exclude=\"$a4+\"/>"'
-            - 'unexpected error cells-bad-math at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
 ```
 
 ```yaml case

@@ -257,6 +257,10 @@ impl Built {
     /// How many entries list `l`, which a collect gathers from, now has.
     pub fn live_length(&self, l: &crate::build::Length) -> u32 {
         let v = self.cells[self.comp_cells(l.list)[l.prop].index()];
+        // A collect's `maxNumber` that is blank is no maximum (#3832).
+        if v.is_nan() && self.component_type(l.list).gathers_components() {
+            return u32::MAX;
+        }
         if v >= 0.0 {
             v.ceil().min(f64::from(u32::MAX)) as u32
         } else {

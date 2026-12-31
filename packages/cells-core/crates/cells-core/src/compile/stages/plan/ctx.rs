@@ -11107,7 +11107,7 @@ pub(super) fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefPro
 
 /// The props of an input whose values a reader sets, by entering or
 /// choosing (DIAGNOSTICS-2.9): what reads one reads what a reader enters.
-const READER_SET: &[&str] = &[
+pub(super) const READER_SET: &[&str] = &[
     "value",
     "immediateValue",
     "values",

@@ -6540,14 +6540,6 @@ expect:
         - { name: p1, shows: "1, \\begin{bmatrix} a \\ b \\end{bmatrix}" }
         - { name: p2, shows: "1, \\begin{bmatrix} a \\ b \\end{bmatrix}" }
         - { name: p3, shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#5150"
-        reason: "an error at each reference, that it would make a list of lists, and a blank for the entry"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
-            - 'after the load: unexpected error cells-list-of-lists at "$mi"'
 ```
 
 ```yaml case
@@ -6873,14 +6865,6 @@ doenetML: |
     <setup><number name="a">3</number></setup>
     <p name="p"><list>2<group>$a</group></list>|<list>2<select><option>$a</option></select></list></p>
 expect: { showsOf: [{ name: p, shows: "2, 3|2, 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5730"
-        reason: "it is an item of type group, a type mix"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list>2<group>$a</group></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list>2<select><option>$a</option></select></list>"'
 ```
 
 ```yaml case
@@ -14470,20 +14454,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#5038"
-        reason: "an index on the entry of a reference to an input is an error, since the count of entries leaves that reference out"
+        reason: "the renderMode and hide of the entry of a reference to an input are blanks, not a math's defaults"
         fails:
             - 'after the load: r shows'
-            - 'after the load: s shows'
-            - 'after the load: unexpected error cells-no-entry at "$cm[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$cm[2].styleNumber"'
-            - 'after the load: unexpected error cells-no-entry at "$cm[2].renderMode"'
-            - 'after the load: unexpected error cells-no-entry at "$cm[2].hide"'
             - 'after step 1 (typeMath): r shows'
-            - 'after step 1 (typeMath): s shows'
-            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2]"'
-            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2].styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2].renderMode"'
-            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$cm[2].hide"'
 ```
 
 ```yaml case

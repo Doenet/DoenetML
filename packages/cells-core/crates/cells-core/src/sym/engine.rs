@@ -2770,6 +2770,10 @@ impl Engine {
                 return self.blank();
             }
             let y = self.ode_value(h, x);
+            // Blank while what it is computed from is (#5590).
+            if crate::program::is_missing(y) {
+                return self.blank();
+            }
             return self.num(y);
         }
         let subs: HashMap<String, Expr> = names
@@ -2835,6 +2839,9 @@ impl Engine {
                 [x] => self.ode_value(h, *x),
                 _ => f64::NAN,
             };
+            if crate::program::is_missing(y) {
+                return self.blank();
+            }
             return self.num(y);
         }
         let b: HashMap<String, f64> = names.iter().cloned().zip(values.iter().copied()).collect();

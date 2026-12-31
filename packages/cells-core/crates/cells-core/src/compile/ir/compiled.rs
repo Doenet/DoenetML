@@ -508,7 +508,7 @@ impl Plans {
     }
 
     /// Whether any template is a repeat body, or a collect may gather from
-    /// a case (#3848): without either the structure never changes, the schedule's own check is complete, and no later
+    /// a case (#3848) or has a `maxNumber` that can change (#3832): without either the structure never changes, the schedule's own check is complete, and no later
     /// build stamps the compile.
     pub(crate) fn has_repeats(&self) -> bool {
         let any = |is: fn(&Body) -> bool| {
@@ -518,6 +518,23 @@ impl Plans {
         };
         any(|b| matches!(b, Body::Repeat { .. }))
             || self.choices.iter().any(|c| c.reactive) && any(|b| matches!(b, Body::Collect { .. }))
+            || self.collects_by_live_max()
+    }
+
+    /// Whether a collect's `maxNumber` is a value that can change, which
+    /// decides how many it gathers (#3832).
+    fn collects_by_live_max(&self) -> bool {
+        self.templates.iter().any(|t| {
+            (t.elems.iter().enumerate()).any(|(i, el)| {
+                matches!(el.body, Body::Collect { .. })
+                    && el.component_type.prop_index("maxNumber").is_some_and(|pi| {
+                        !matches!(
+                            t.tables.plans[i].props.get(pi),
+                            None | Some(Source::Leaf(Leaf::Const(_)))
+                        )
+                    })
+            })
+        })
     }
 
     /// Whether an element reads the first items of a collection, which a

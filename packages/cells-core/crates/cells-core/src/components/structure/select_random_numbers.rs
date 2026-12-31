@@ -348,6 +348,17 @@ pub(super) fn plan_random(
             ) && kinds.iter().any(|k| k.eq_ignore_ascii_case(of))
         })
         .find_map(|&(name, _)| Some((name, ctx.no_number_written(name)?)));
+    // A selection that can't be made: its box alone, the error at the
+    // attribute (DIAGNOSTICS-2.8, #5401). A sampler draws blanks.
+    if let Some((_, (attr, text))) = &no_number
+        && ctx.component_type().tag().starts_with("select")
+    {
+        return Err(Error::BadValue {
+            attr: attr.clone(),
+            text: text.clone(),
+        }
+        .at_attr(attr));
+    }
     let (dist, params, excludes) = match of {
         _ if let Some((at, (attr, text))) = no_number => {
             ctx.unusable_parameters(

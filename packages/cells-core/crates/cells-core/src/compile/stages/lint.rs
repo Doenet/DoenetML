@@ -900,6 +900,15 @@ fn ignored_aggregate_scores(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
             .all(|&k| d.kind(k) == NodeKind::Text)
             .then(|| attr_text(d, a).trim().to_ascii_lowercase())
     };
+    // Only an aggregateScores="false" can be ignored: a document with none
+    // (most) pays nothing here, not even the map of names below.
+    if !NodeId::below(d.len()).any(|n| {
+        d.kind(n) == NodeKind::Element
+            && !shown.contains(&n)
+            && literal(n, "aggregateScores").as_deref() == Some("false")
+    }) {
+        return Vec::new();
+    }
     // Each name written as a literal, and the elements of it.
     let mut named: crate::fx::HashMap<String, Vec<NodeId>> = Default::default();
     for n in NodeId::below(d.len()) {
