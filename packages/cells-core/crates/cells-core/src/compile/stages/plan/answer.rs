@@ -704,28 +704,10 @@ impl<'a> Planning<'a> {
         }
         // A `<when>` that is all of an answer's content, with no award, is
         // its condition, as an award's is (answer.when-condition, #3667).
-        let lone_when = if awards.is_empty() {
-            let kept: Vec<NodeId> = text_nodes
-                .iter()
-                .copied()
-                .filter(|&n| !self.rd.is_blank(n))
-                .collect();
-            // Written there, or shown by a composite there (#3667).
-            let whens: Vec<(ElemId, NodeId)> = self
-                .rd
-                .elem_children(t, e)
-                .into_iter()
-                .filter(|&k| self.rd.owned_row(t, e, k).component_type.plays(Role::When))
-                .map(|k| (k, self.rd.owned_row(t, e, k).written()))
-                .collect();
-            match (&kept[..], &whens[..]) {
-                ([], [one]) => Some(*one),
-                ([w_el], [one]) if one.1 == *w_el => Some(*one),
-                _ => None,
-            }
-        } else {
-            None
-        };
+        let lone_when = self
+            .rd
+            .lone_when(t, e, &text_nodes)
+            .filter(|_| awards.is_empty());
         let text_nodes = if lone_when.is_some() {
             Vec::new()
         } else {
@@ -3285,7 +3267,8 @@ impl<'a> Planning<'a> {
             // A hand-graded answer may have nothing to check (ADR 0098).
             // So may one holding an input, which earns nothing (#2928), and
             // one whose awards are `boxed`, the error at them.
-            let nothing = content.is_empty() && text_child.is_none();
+            let lone_when = self.rd.lone_when(t, e, &content);
+            let nothing = content.is_empty() && text_child.is_none() && lone_when.is_none();
             if nothing && inputs.is_empty() && !boxed && !self.rd.hand_graded(el)? {
                 return Err(Error::UnsupportedFor {
                     reason: "nothingToCheck",
@@ -3293,7 +3276,12 @@ impl<'a> Planning<'a> {
                 });
             }
             let ports = answer::Props::PORTS;
-            let credit = if nothing {
+            let credit = if let Some((w, w_el)) = lone_when {
+                // Its condition, as a boolean answer's.
+                let compare = self.compare_attrs(&[w_el, el])?;
+                self.plan_when(t, w, w_el, compare)?;
+                Source::alias(Arg::Elem(w, when::Props::PORTS.met))
+            } else if nothing {
                 Source::constant(0.0)
             } else {
                 let scope = self.rd.own_row(t, e).name_scope;
@@ -3623,7 +3611,14 @@ impl<'a> Planning<'a> {
         // One holding an input and nothing to check earns nothing (#2928);
         // so does a hand-graded one with nothing to check (ADR 0098, #3716),
         // and one whose awards are `boxed`, the error at them.
-        let credit = if awards.is_empty()
+        let lone_when = (self.rd.lone_when(t, e, &content)).filter(|_| awards.is_empty());
+        let credit = if let Some((w, w_el)) = lone_when {
+            // A `<when>` that is all it holds is its condition, compared
+            // with nothing (answer.when-condition).
+            let compare = self.compare_attrs(&[w_el, el])?;
+            self.plan_when(t, w, w_el, compare)?;
+            Source::alias(Arg::Elem(w, when::Props::PORTS.met))
+        } else if awards.is_empty()
             && boolean_child.is_none()
             && content.is_empty()
             && (!inputs.is_empty() || boxed || self.rd.hand_graded(el)?)

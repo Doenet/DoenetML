@@ -166,13 +166,6 @@ doenetML: |
 expect:
     shows: "a b 2"
     diagnostics: [{ level: warning, marks: <title>Steps</title> }]
-expectedFailures:
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the whole cascade"
-        fails:
-            - 'after the load: no warning at "<title>Steps</title>"'
-            - 'after the load: unexpected warning doenet-w0167 at "<cascade name=\"c\"><title>Steps</title><section><p>a</p></section><section><p>b</p></section></cascade>"'
 ```
 
 ### cascade.num-completed: `numCompleted` counts the steps complete, from the first, up to one that isn't

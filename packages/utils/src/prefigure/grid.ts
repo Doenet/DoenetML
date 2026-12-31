@@ -67,7 +67,7 @@ const MULTIPLE_TOLERANCE = 1e-10;
  * those two entries disagree (0.1 vs 0.25), so the tie-breaking rule is part of
  * the spacing PreFigure actually chooses.
  */
-function roundHalfToEven(value: number): number {
+export function roundHalfToEven(value: number): number {
     const lower = Math.floor(value);
     const fraction = value - lower;
 
@@ -90,7 +90,7 @@ function roundHalfToEven(value: number): number {
  * noise. A genuinely irrational position such as `pi/2` moves by a relative
  * `1e-15` instead — far below anything the rendered diagram resolves.
  */
-function cleanNumber(value: number): number {
+export function cleanNumber(value: number): number {
     return Number(value.toPrecision(15));
 }
 

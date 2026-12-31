@@ -8,7 +8,9 @@
 //! - written with no items: an error, they are never equal, nor ordered;
 //! - several, or a number that can change and is never one: an error
 //!   (ordered, or compared without `matchPartial`), or a warning (compared
-//!   with `matchPartial`: part of the credit, never all of it);
+//!   with `matchPartial`: part of the credit, never all of it; an info
+//!   where an award beside it, or a part `or` joins to it, can give full
+//!   credit, and nothing under `not` or with `!=`);
 //! - a number that can change, and may be one: an info (DIAGNOSTICS-2.9).
 //!
 //! Only the diagnostics are this module's: the comparison's value is the
@@ -27,12 +29,53 @@ enum Count {
     MayBeOne,
 }
 
-/// The leaf comparisons of `c`.
-fn leaves<'c>(c: &'c Clause, out: &mut Vec<&'c str>) {
+/// A comparison of one value with a list, one leaf of a condition.
+struct Against {
+    /// The list, where it is written.
+    node: NodeId,
+    count: Count,
+    ordered: bool,
+    /// Written with `!=`.
+    unequal: bool,
+    /// Whether the one value is a `<mathInput>`.
+    input: bool,
+}
+
+impl Against {
+    /// Whether it can hold as written.
+    fn can_hold(&self) -> bool {
+        self.unequal || matches!(self.count, Count::Exactly(1) | Count::MayBeOne)
+    }
+}
+
+/// A leaf of a condition with what is around it.
+struct Leaf<'c> {
+    text: &'c str,
+    /// Under a `not`.
+    negated: bool,
+    /// The parts `or` joins to it, or to what holds it.
+    beside: Vec<&'c Clause>,
+}
+
+/// The leaf comparisons of `c`, each with what is around it.
+fn leaves<'c>(c: &'c Clause, negated: bool, beside: &[&'c Clause], out: &mut Vec<Leaf<'c>>) {
     match c {
-        Clause::Or(cs) | Clause::And(cs) => cs.iter().for_each(|c| leaves(c, out)),
-        Clause::Not(c) => leaves(c, out),
-        Clause::Leaf(s) => out.push(s),
+        Clause::Or(cs) => {
+            for (i, c) in cs.iter().enumerate() {
+                let others = (cs.iter().enumerate())
+                    .filter(|&(j, _)| j != i)
+                    .map(|(_, o)| o);
+                let beside: Vec<&Clause> = beside.iter().copied().chain(others).collect();
+                leaves(c, negated, &beside, out);
+            }
+        }
+        Clause::And(cs) => cs.iter().for_each(|c| leaves(c, negated, beside, out)),
+        Clause::Not(c) => leaves(c, true, beside, out),
+        Clause::Leaf(text) => out.push(Leaf {
+            text,
+            negated,
+            beside: beside.to_vec(),
+        }),
     }
 }
 
@@ -91,43 +134,132 @@ impl Planning<'_> {
         }
         let tree = Clause::parse(&spelled);
         let mut found = Vec::new();
-        leaves(&tree, &mut found);
+        leaves(&tree, false, &[], &mut found);
         for leaf in found {
-            let (l, r, ordered) = match split_equality(leaf) {
-                Some((l, r, _)) => (l, r, false),
-                None => match split_order(leaf) {
-                    Some((l, r)) => (l, r, true),
-                    None => continue,
-                },
-            };
-            let lists = [
-                self.list_side(t, scope, &l, &refs),
-                self.list_side(t, scope, &r, &refs),
-            ];
-            let (node, count, other) = match lists {
-                [Some((n, c)), None] => (n, c, r),
-                [None, Some((n, c))] => (n, c, l),
-                _ => continue,
-            };
-            // The other side is surely one value: a written number, or a
-            // reference to an input of one value or a number or boolean.
-            let one = match lone(&other) {
-                Some(k) => self.one_value_named(t, scope, refs[k]),
-                None if !other.contains('\u{0}') && other.trim().parse::<f64>().is_ok() => {
-                    Some(false)
-                }
-                None => None,
-            };
-            let Some(input) = one else {
+            let Some(against) = self.against_a_list(t, scope, leaf.text, &refs) else {
                 continue;
             };
-            // With `matchPartial`, whether it is a warning or an info turns
-            // on the other awards (LISTS-1.7's table): not said here yet.
-            if compare.partial && !ordered {
+            // Part of the credit: what is said is of the credit the award
+            // can earn, beside what else can earn it.
+            let part = compare.partial
+                && !against.ordered
+                && matches!(against.count, Count::Exactly(2..) | Count::NeverOne);
+            if part && (leaf.negated || against.unequal) {
                 continue;
             }
-            self.say_against(node, count, ordered, compare.partial, input);
+            let more = part
+                && ((leaf.beside.iter()).any(|c| self.can_hold(t, scope, c, &refs))
+                    || self.another_award_gives_all(t, scope, nodes));
+            self.say_against(&against, compare.partial, more);
         }
+    }
+
+    /// The comparison `leaf` is, where it is one value with a list.
+    fn against_a_list(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        leaf: &str,
+        refs: &[NodeId],
+    ) -> Option<Against> {
+        let (l, r, ordered, unequal) = match split_equality(leaf) {
+            Some((l, r, unequal)) => (l, r, false, unequal),
+            None => split_order(leaf).map(|(l, r)| (l, r, true, false))?,
+        };
+        let lists = [
+            self.list_side(t, scope, &l, refs),
+            self.list_side(t, scope, &r, refs),
+        ];
+        let (node, count, other) = match lists {
+            [Some((n, c)), None] => (n, c, r),
+            [None, Some((n, c))] => (n, c, l),
+            _ => return None,
+        };
+        // The other side is surely one value: a written number, or a
+        // reference to an input of one value or a number or boolean.
+        let input = match lone(&other) {
+            Some(k) => self.one_value_named(t, scope, refs[k])?,
+            None if !other.contains('\u{0}') && other.trim().parse::<f64>().is_ok() => false,
+            None => return None,
+        };
+        Some(Against {
+            node,
+            count,
+            ordered,
+            unequal,
+            input,
+        })
+    }
+
+    /// Whether condition `c` can hold whole, by the lists compared with
+    /// one value in it.
+    fn can_hold(&mut self, t: TemplateId, scope: ElemId, c: &Clause, refs: &[NodeId]) -> bool {
+        match c {
+            Clause::Or(cs) => cs.iter().any(|c| self.can_hold(t, scope, c, refs)),
+            Clause::And(cs) => cs.iter().all(|c| self.can_hold(t, scope, c, refs)),
+            Clause::Not(_) => true,
+            Clause::Leaf(leaf) => {
+                (self.against_a_list(t, scope, leaf, refs)).is_none_or(|against| against.can_hold())
+            }
+        }
+    }
+
+    /// Whether an award of the answer condition `nodes` is in, other than
+    /// its own, can give full credit: its `credit` isn't written below 1,
+    /// and its condition can hold whole.
+    fn another_award_gives_all(&mut self, t: TemplateId, scope: ElemId, nodes: &[NodeId]) -> bool {
+        let d = self.rd.dast;
+        let Some(&first) = nodes.first() else {
+            return false;
+        };
+        let holder = |n: NodeId| {
+            NodeId::below(d.len())
+                .find(|&p| d.kind(p) == NodeKind::Element && d.children(p).contains(&n))
+        };
+        let (mut at, mut own) = (first, None);
+        let answer = loop {
+            let Some(p) = holder(at) else {
+                return false;
+            };
+            match d.str(p) {
+                "award" => own = own.or(Some(p)),
+                "answer" => break p,
+                _ => {}
+            }
+            at = p;
+        };
+        let mut todo = vec![answer];
+        while let Some(n) = todo.pop() {
+            for &c in d.children(n) {
+                if d.kind(c) != NodeKind::Element || d.str(c) == "answer" {
+                    continue;
+                }
+                if d.str(c) != "award" {
+                    todo.push(c);
+                } else if Some(c) != own && self.gives_all(t, scope, c) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// Whether `award` can give full credit, by what is written.
+    fn gives_all(&mut self, t: TemplateId, scope: ElemId, award: NodeId) -> bool {
+        let d = self.rd.dast;
+        let credit = (d.attr_peek(award, "credit"))
+            .and_then(|a| self.rd.attr_text(a))
+            .and_then(|s| s.trim().parse::<f64>().ok());
+        if credit.is_some_and(|credit| credit < 1.0) {
+            return false;
+        }
+        let when = (d.children(award).iter().copied())
+            .find(|&c| d.kind(c) == NodeKind::Element && d.str(c) == "when");
+        let Some(when) = when else {
+            return true;
+        };
+        let (spelled, refs) = self.spelled(d.children(when));
+        self.can_hold(t, scope, &Clause::parse(&spelled), &refs)
     }
 
     /// The list side `s` of a comparison is, alone: the node it is written
@@ -151,11 +283,22 @@ impl Planning<'_> {
             return None;
         }
         // A count not known here may still be fixed at load (a selection
-        // of `numToSelect` items): not said to change (#5720).
+        // of `numToSelect` items): not said to change (#5720), but where
+        // what a reader enters decides it.
         match self.list_side_of(t, scope, n)? {
-            Count::MayBeOne => None,
+            Count::MayBeOne if !self.length_from_a_reader(t, scope, n) => None,
             count => Some((n, count)),
         }
+    }
+
+    /// Whether reference `n` names a `<sequence>` whose `length` reads what
+    /// a reader enters.
+    fn length_from_a_reader(&self, t: TemplateId, scope: ElemId, n: NodeId) -> bool {
+        let d = self.rd.dast;
+        self.plain_reference(t, scope, n)
+            .filter(|&(_, named)| d.kind(named) == NodeKind::Element && d.str(named) == "sequence")
+            .and_then(|(_, named)| d.attr_peek(named, "length"))
+            .is_some_and(|a| self.rd.reads_an_input(t, scope, d.attr_children(a)))
     }
 
     /// How many items the list reference `n` names holds; None where it
@@ -168,7 +311,9 @@ impl Planning<'_> {
             .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
             .ok()?;
         let list = self.rd.names_a_list(&self.ar, t, p)
-            || self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::List);
+            || self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::List)
+            // A sequence whose count isn't written has no type here.
+            || self.length_from_a_reader(t, scope, n);
         if !list {
             return None;
         }
@@ -268,14 +413,15 @@ impl Planning<'_> {
 
     /// The diagnostic at list `node` holding `count` items, compared with
     /// one value (or ordered against it): see the module's table.
-    fn say_against(
-        &mut self,
-        node: NodeId,
-        count: Count,
-        ordered: bool,
-        partial: bool,
-        input: bool,
-    ) {
+    /// With `more`, something beside it can give full credit.
+    fn say_against(&mut self, against: &Against, partial: bool, more: bool) {
+        let &Against {
+            node,
+            count,
+            ordered,
+            input,
+            ..
+        } = against;
         let d = self.rd.dast;
         let what = match d.kind(node) {
             NodeKind::Element => format!("<{}>", d.str(node)),
@@ -317,7 +463,7 @@ impl Planning<'_> {
                 format!("`{what}` holds several values: one value can't be ordered against it."),
             ),
             _ if partial => (
-                Kind::Warning,
+                if more { Kind::Info } else { Kind::Warning },
                 "cells-list-part-of-the-credit",
                 format!(
                     "`{what}` holds several values, compared with one: with `matchPartial` it can earn part of the credit, never all of it.{suggest}"

@@ -25,6 +25,7 @@ impl Op {
                 | Op::BlankTo(..)
                 | Op::ZeroTo(..)
                 | Op::NumberOrMath(..)
+                | Op::NonNegTo(..)
                 | Op::Length(..)
         )
     }

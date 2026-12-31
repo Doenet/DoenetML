@@ -32,11 +32,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<p>x</p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<hr><p>x</p></hr>"'
-    cells:
-        ref: "#5232"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<p>x</p>"'
 ```
 
 ```yaml case
@@ -51,11 +46,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<hr/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>a<hr/>b</p>"'
-    cells:
-        ref: "#5232"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<hr/>"'
 ```
 
 ```yaml case
@@ -63,12 +53,6 @@ name: loose text written in it isn't drawn, with a warning at the rule
 principle: DIAGNOSTICS-2.1
 doenetML: <hr>text</hr><p>c</p>
 expect: { shows: c, diagnostics: [{ level: warning, marks: <hr>text</hr> }] }
-expectedFailures:
-    cells:
-        ref: "#5232"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<hr>text</hr>"'
 ```
 
 ```yaml case

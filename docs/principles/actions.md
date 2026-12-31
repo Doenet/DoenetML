@@ -4313,14 +4313,6 @@ expectedFailures:
             - 'no error at "$P.X1"'
             - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$n.Value\" newValue=\"5\"/>"'
             - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$n.Value\" newValue=\"5\"/>"'
-    cells:
-        ref: "#5343"
-        reason: "the errors suggest no name"
-        fails:
-            - 'no error at "$n.Value"'
-            - 'no error at "$P.X1"'
-            - 'unexpected error doenet-e0106 at "$n.Value"'
-            - 'unexpected error doenet-e0106 at "$P.X1"'
 ```
 
 ```yaml case

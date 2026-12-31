@@ -1046,19 +1046,6 @@ expect:
         - { level: error, marks: $poly.Vertex2, quotes: ["`$poly.vertices[2]`"] }
         - { level: error, marks: $poly.VertexX2_1, quotes: ["`$poly.vertices[2][1]`"] }
         - { level: error, marks: $poly.VERTEX100000, quotes: ["`$poly.vertices[100000]`"] }
-expectedFailures:
-    cells:
-        ref: "#5343"
-        reason: "the errors suggest no name"
-        fails:
-            - 'after the load: no error at "$P.X1"'
-            - 'after the load: no error at "$poly.Vertex2"'
-            - 'after the load: no error at "$poly.VertexX2_1"'
-            - 'after the load: no error at "$poly.VERTEX100000"'
-            - 'after the load: unexpected error doenet-e0106 at "$P.X1"'
-            - 'after the load: unexpected error doenet-e0106 at "$poly.Vertex2"'
-            - 'after the load: unexpected error doenet-e0106 at "$poly.VertexX2_1"'
-            - 'after the load: unexpected error doenet-e0106 at "$poly.VERTEX100000"'
 ```
 
 ```yaml case

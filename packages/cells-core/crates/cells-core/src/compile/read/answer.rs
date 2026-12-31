@@ -317,6 +317,31 @@ impl SourceReader<'_> {
         })
     }
 
+    /// The `<when>` that is all answer `e` holds, `content` being what it
+    /// would compare: its condition, as an award's is
+    /// (answer.when-condition, #3667). Written there, or shown by a
+    /// composite there.
+    pub(in crate::compile) fn lone_when(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        content: &[NodeId],
+    ) -> Option<(ElemId, NodeId)> {
+        let mut whens = self
+            .elem_children(t, e)
+            .into_iter()
+            .map(|k| (k, &self.outlined(t).elems[k.index()]))
+            .filter(|(_, row)| row.component_type.plays(Role::When))
+            .map(|(k, row)| (k, row.written()));
+        let one = whens.next().filter(|_| whens.next().is_none())?;
+        let mut kept = content.iter().filter(|&&n| !self.is_blank(n));
+        match (kept.next(), kept.next()) {
+            (None, _) => Some(one),
+            (Some(&w), None) if w == one.1 => Some(one),
+            _ => None,
+        }
+    }
+
     /// Whether answer `e` (at `el`) compares a boolean (ADR 0077): it is
     /// `type="boolean"`, or, with no `type`, its inputs are booleans (ANSWERS-1.3),
     /// or its one element child is a

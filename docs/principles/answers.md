@@ -1779,12 +1779,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0206 at "<award><group copy=\"$g\"/></award>"'
             - 'unexpected warning doenet-w0206 at "<award><group><p><when>true</when></p></group></award>"'
             - 'unexpected warning doenet-w0107 at "<award><group><p><when>true</when></p></group></award>"'
-    cells:
-        ref: "#3311, #5232"
-        reason: "a warning, with no error box; the warning for a misplaced tag is at the tag that holds it, not at it"
-        fails:
-            - 'unexpected warning doenet-w0107 at "<award><group><p><when>true</when></p></group></award>"'
-            - 'after the load: no warning at "<p><when>true</when></p>"'
 ```
 
 ```yaml case

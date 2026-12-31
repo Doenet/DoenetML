@@ -7752,12 +7752,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2 (5, 6) | 2 \\langle 5, 6 \\rangle | 2 ⟨a,b⟩" }]
     diagnostics: [{ level: info, marks: '<list type="text" name="tl">⟨a,b⟩ c</list>', code: doenet-i0065 }]
-expectedFailures:
-    cells:
-        ref: "#4653"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<list type=\"text\" name=\"tl\">⟨a,b⟩ c</list>"'
 ```
 
 ```yaml case
@@ -8024,14 +8018,6 @@ expectedFailures:
             - 'no warning at "<list type=\"math\">-1 3</list>"'
             - 'no warning at "<list type=\"math\">-1 4</list>"'
             - 'no warning at "<list type=\"math\">-1 5</list>"'
-    cells:
-        ref: "#3311"
-        reason: "no warning at the list"
-        fails:
-            - 'no warning at "<list type=\"math\">-1 2</list>"'
-            - 'no warning at "<list type=\"math\">-1 3</list>"'
-            - 'no warning at "<list type=\"math\">-1 4</list>"'
-            - 'no warning at "<list type=\"math\">-1 5</list>"'
 ```
 
 ```yaml case
@@ -8061,12 +8047,6 @@ expectedFailures:
             - 'no info at "<list type=\"math\">-1 2</list>"'
             - 'no info at "<list type=\"math\">-1 3</list>"'
             - 'no info at "credit=\"$k\""'
-    cells:
-        ref: "#3311"
-        reason: "no info at the list"
-        fails:
-            - 'no info at "<list type=\"math\">-1 2</list>"'
-            - 'no info at "<list type=\"math\">-1 3</list>"'
 ```
 
 ```yaml case
@@ -8094,11 +8074,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "<list type=\"math\">-1 2</list>"'
             - 'no error at "<list type=\"math\">-1 3</list>"'
-            - 'no warning at "<list type=\"math\">-1 4</list>"'
-    cells:
-        ref: "#3311"
-        reason: "no warning at a list beside an award that can't give full credit"
-        fails:
             - 'no warning at "<list type=\"math\">-1 4</list>"'
 ```
 
@@ -8209,11 +8184,6 @@ expectedFailures:
         fails:
             - 'no info at "$s"'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3311, #3949"
-        reason: "no info at the list; and no info that a reader can make `$n` no count"
-        fails:
-            - 'no info at "$s"'
 ```
 
 ```yaml case
@@ -8272,14 +8242,6 @@ expectedFailures:
             - 'no info at "<list>1 3</list>"'
             - 'no warning at "<list>1 6</list>"'
             - 'no warning at "<list>1 7</list>"'
-    cells:
-        ref: "#3311"
-        reason: "no warning, and no info, at the list"
-        fails:
-            - 'no warning at "<list>1 2</list>"'
-            - 'no info at "<list>1 3</list>"'
-            - 'no warning at "<list>1 6</list>"'
-            - 'no warning at "<list>1 7</list>"'
 ```
 
 ```yaml case
@@ -8307,12 +8269,6 @@ expectedFailures:
             - 'no info at "$s"'
             - 'no info at "$t"'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3311, #3949"
-        reason: "no info at the list, nor at a length a reader can make unusable"
-        fails:
-            - 'no info at "$s"'
-            - 'no info at "$t"'
 ```
 
 ```yaml case

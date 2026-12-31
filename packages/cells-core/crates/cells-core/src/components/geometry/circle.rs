@@ -396,7 +396,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let radius = radius_wire(&mut wiring);
             [
                 Wire::own(tp(0, 0)),
-                Wire::computed(OpSpec::Sub, vec![tp(0, 1), at.radius]),
+                Wire::computed(OpSpec::SubCoord, vec![tp(0, 1), at.radius]),
                 radius,
             ]
         }

@@ -176,6 +176,9 @@ export interface GraphDependencyValues extends Record<string, unknown> {
     grid?: unknown;
     displayXAxis?: unknown;
     displayYAxis?: unknown;
+    /** `"full"`, `"positiveOnly"` or `"negativeOnly"`. */
+    xAxisPortion?: unknown;
+    yAxisPortion?: unknown;
     xLabel?: unknown;
     xLabelHasLatex?: unknown;
     xLabelPosition?: unknown;

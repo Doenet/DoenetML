@@ -32,11 +32,12 @@ pub(super) struct HoldAttr {
 
 /// Every attribute that holds an element. A new one is a row here.
 pub(super) const HOLD_ATTRS: &[HoldAttr] = &[
-    // An element whose value is held: no request changes it.
+    // An element whose value is held: no request changes it. What an answer
+    // records of a response is none's to hold: a submission writes it.
     HoldAttr {
         name: "fixed",
         inherited: true,
-        holds: every_type,
+        holds: all_but_responses,
         prop: Some(0),
     },
     // A located type's location is held (ADR 0022); in this core every
@@ -67,8 +68,8 @@ pub(super) const HOLD_ATTRS: &[HoldAttr] = &[
     },
 ];
 
-fn every_type(_: ComponentType) -> bool {
-    true
+fn all_but_responses(ty: ComponentType) -> bool {
+    !ty.plays(crate::components::Role::Response)
 }
 
 /// Whether flag `k` of [`HOLD_PROPS`] is set by default on the entries of

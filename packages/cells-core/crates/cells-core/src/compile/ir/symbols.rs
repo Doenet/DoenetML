@@ -46,6 +46,7 @@ impl Plans {
                     | OpSpec::BlankTo
                     | OpSpec::ZeroTo
                     | OpSpec::NumberOrMath
+                    | OpSpec::NonNegTo
                     | OpSpec::SubCoord
                     | OpSpec::MulCoord
                     | OpSpec::Length

@@ -2,6 +2,7 @@
 //! turned into reference plans ([`RefPlan`]) that expansion resolves per
 //! instance.
 
+use super::source::{Description, description_name};
 use crate::compile::*;
 
 /// The child tags a reference reads as a prop of their parent, the last of
@@ -7808,6 +7809,19 @@ impl<'a> SourceReader<'a> {
                             }
                             at = At::Elem(child);
                         }
+                        // `$s.title` where each option of a select, or each
+                        // case of a conditional, writes the title: read
+                        // through it, that of the one shown.
+                        At::Elem(e)
+                            if let Some((b, x, through)) = (!after_iface)
+                                .then(|| self.described_through(cur_t, e, name))
+                                .flatten() =>
+                        {
+                            steps.extend(through);
+                            cur_t = b;
+                            at = At::Elem(x);
+                            after_iface = true;
+                        }
                         // `$s.title` where a repeat, a select or a
                         // conditional may hold the title: which it is, the
                         // run decides.
@@ -12127,6 +12141,35 @@ impl<'a> SourceReader<'a> {
     /// a branch holds (#4514).
     pub(in crate::compile) fn reads_a_branch_prop(&self, t: TemplateId, e: ElemId) -> bool {
         self.settled.branch_prop_elems.contains(&(t, e))
+    }
+
+    /// The steps from element `e` of template `t` to what describes it as
+    /// `name` says (`title`), where that is in each case or option of a
+    /// choice it holds, and the one in the first.
+    fn described_through(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        name: &str,
+    ) -> Option<(TemplateId, ElemId, Vec<Step>)> {
+        let &ty = (crate::components::DESCRIBED_THROUGH.iter()).find(|ty| ty.tag() == name)?;
+        let kids = &self.outlined(t).elems[e.index()].children;
+        let Description::InEach(cid, x) = self.description(t, kids, ty) else {
+            return None;
+        };
+        let path: Box<[NameId]> = Box::new([self.names().id(&description_name(ty))?]);
+        let def = self.choice(cid);
+        // Named once the choices are outlined.
+        if !(def.branches.iter()).all(|&b| self.names().entry(b, ROOT_SCOPE, path[0]).is_some()) {
+            return None;
+        }
+        let (b, k) = self.iface_path_target(cid, &path)?;
+        let mut steps = vec![Step::Elem(x)];
+        if !def.reactive {
+            steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+        }
+        steps.push(Step::Iface(cid, path));
+        Some((b, k, steps))
     }
 
     /// Whether element `e` of template `t` is the text made of what a case

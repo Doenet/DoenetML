@@ -60,6 +60,45 @@ describe("what a graph's diagram draws", () => {
         expect(axes("")).toEqual([false, false]);
     });
 
+    it("has how much of each axis is drawn", () => {
+        const half = (axis: string, box: string, inside = "") =>
+            `<coordinates bbox="${box}" destination="${box}"><axes axes="${axis}" decorations="no">${inside}</axes></coordinates>`;
+        const number = (axis: string, at: number, text = `${at}`) =>
+            `<tick-mark axis="${axis}" location="${at}"><m>\\text{${text}}</m></tick-mark>`;
+        const right = half("horizontal", "(0,-10,10,10)", "<xlabel>a</xlabel>");
+        const down = half("vertical", "(-10,-10,10,0)");
+        expect(
+            describeOf(
+                right +
+                    number("horizontal", 5) +
+                    down +
+                    number("vertical", -5) +
+                    `<point p="(1,2)" style="circle" size="5" fill="red" stroke="red"/>`,
+            ),
+        ).toMatchObject({
+            xAxis: true,
+            xAxisPortion: "positiveOnly",
+            xLabel: "a",
+            yAxis: true,
+            yAxisPortion: "negativeOnly",
+            yLabel: "",
+            draws: [{ kind: "point" }],
+        });
+        expect(describeOf(half("vertical", "(-10,-10,10,10)"))).toMatchObject({
+            xAxis: false,
+            yAxisPortion: "full",
+        });
+        const refused = (xml: string) =>
+            expect(() => describeOf(xml)).toThrow(/axis/);
+        refused(half("horizontal", "(1,-10,10,10)"));
+        refused(right + right);
+        refused(right + number("horizontal", -5));
+        refused(right + number("horizontal", 5, "6"));
+        refused(right + number("vertical", 5));
+        refused(right + number("horizontal", 5) + number("horizontal", 5));
+        refused(right + number("horizontal", 15));
+    });
+
     it("has a grid's spacings, and none for one with no line in the graph", () => {
         const grid = (spacings: string, bbox = "(-10,-10,10,10)") =>
             describeOf(`<grid spacings="${spacings}" />`, "", bbox).grid;

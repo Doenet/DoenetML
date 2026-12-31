@@ -1883,11 +1883,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0118 at "<graph renderer=\"prefigure\" grid=\"0.000001 1\"/>"'
             - 'after the load: unexpected info doenet-w0118 at "<graph renderer=\"prefigure\" grid=\"$a 1\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-w0118 at "<graph renderer=\"prefigure\" grid=\"1 $b\"/>"'
-    cells:
-        ref: "#5409"
-        reason: "no warning"
-        fails:
-            - 'no warning at "grid=\"0.000001 1\""'
 ```
 
 ## Size
@@ -5125,19 +5120,6 @@ doenetML: <graph name="g" renderer="prefigure" displayXAxis="positiveOnly" displ
 expect:
     renders:
         g: { kind: prefigure, xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: negativeOnly }
-expectedFailures:
-    js:
-        ref: "#5652"
-        reason: "the whole axis is drawn"
-        fails:
-            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
-            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
-    cells:
-        ref: "#5652"
-        reason: "the PreFigure conversion draws the whole axis"
-        fails:
-            - 'after the load: renders g: xAxisPortion is "full", expected "positiveOnly"'
-            - 'after the load: renders g: yAxisPortion is "full", expected "negativeOnly"'
 ```
 
 ```yaml case
@@ -5276,11 +5258,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "grid=\"0.001 1\""'
             - 'after the load: unexpected warning doenet-w0118 at "<graph name=\"g\" renderer=\"prefigure\" grid=\"0.001 1\"/>"'
-    cells:
-        ref: "#5409"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "grid=\"0.001 1\""'
 ```
 
 ```yaml case

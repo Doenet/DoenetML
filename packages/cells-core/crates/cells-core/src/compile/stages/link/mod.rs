@@ -19,7 +19,7 @@
 //! function that makes it.
 
 mod fit;
-mod unread;
+pub(in crate::compile) mod unread;
 
 use crate::compile::*;
 
