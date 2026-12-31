@@ -2303,6 +2303,7 @@ impl<'a> Planning<'a> {
                 path: None,
                 unlinked: true,
                 elems: HashMap::from_iter([(r, e)]),
+                around: None,
             },
         });
         self.plan_unlinked_clone(t, e, w, maps);
@@ -2809,6 +2810,7 @@ impl<'a> Planning<'a> {
                     path: Some(path),
                     unlinked: true,
                     elems: HashMap::from_iter([(re, e)]),
+                    around: None,
                 };
                 self.plan_unlinked_clone(t, e, (rt, re), vec![map]);
                 return Ok(());

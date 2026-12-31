@@ -1429,6 +1429,11 @@ impl Outlining<'_> {
             } else {
                 self.rd().static_target(&self.ar, t, p)?
             };
+            // An extend of a value made case by case is read as the
+            // component it shows (`through_case_extend`).
+            if self.settled.case_extends.contains(&(rt, re)) {
+                return None;
+            }
             let el = &self.outlined(rt).elems[re.index()];
             let Body::Choice(cid) = el.body else {
                 return None;
@@ -2349,6 +2354,7 @@ impl Outlining<'_> {
                 path: Some(path),
                 unlinked: false,
                 elems: HashMap::default(),
+                around: None,
             },
         );
         for (y, x) in pairs {

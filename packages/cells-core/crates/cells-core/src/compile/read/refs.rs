@@ -1911,6 +1911,7 @@ impl<'a> SourceReader<'a> {
                 Ok(self.nothing(ar, m))
             }
             Ok(r) => {
+                let r = self.through_case_extend(ar, t, r);
                 // An index after one function, in a call (`$$f[1](3)`,
                 // `$$g[2](2)` of a group of one), selects nothing in any
                 // state: an error at the call (DIAGNOSTICS-2.7, #4913).
@@ -13052,6 +13053,46 @@ impl<'a> SourceReader<'a> {
         (n > 1).then_some(n)
     }
 
+    /// Whether element `at` is an extend of a value made case by case
+    /// (`Settled::case_extends`).
+    pub(in crate::compile) fn case_extend(&self, at: (TemplateId, ElemId)) -> bool {
+        self.settled.case_extends.contains(&at)
+    }
+
+    /// Reference `p` of template `t`, or, where it names whole an extend of a
+    /// value made case by case (`Settled::case_extends`, #5776), one to the
+    /// component of the case shown, through the choice's interface.
+    pub(in crate::compile) fn through_case_extend(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> RefId {
+        let plan = &ar.refs[p.index()];
+        if self.settled.case_extends.is_empty() || plan.prop.is_some() || !plan.entries.is_empty() {
+            return p;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return p;
+        };
+        let Ok((_, Some(at))) = self.ref_target(ar, t, p) else {
+            return p;
+        };
+        if at.1 != x || !self.settled.case_extends.contains(&at) {
+            return p;
+        }
+        let Body::Choice(cid) = self.outlined(at.0).elems[x.index()].body else {
+            return p;
+        };
+        let mut plan = plan.clone();
+        if !self.choice(cid).reactive {
+            let one = IndexPlan::constant(1);
+            plan.steps.push(Step::Item(Collection::Picks, one));
+        }
+        plan.steps.push(Step::Iface(cid, Box::new([])));
+        ar.push_ref(plan)
+    }
+
     /// The conditional and the element each of its cases names, when
     /// reference `p` reads interface name of a reactive choice whole, with
     /// no prop or index, and every case names an element at its root
@@ -13060,6 +13101,17 @@ impl<'a> SourceReader<'a> {
         &self,
         ar: &Arenas,
         p: RefId,
+    ) -> Option<(ChoiceId, Vec<ElemId>)> {
+        self.iface_cases_of(ar, p, false)
+    }
+
+    /// [`Self::iface_cases`], and with `values` one each case declares as a
+    /// value or a drawn component (a line, #5776) too.
+    pub(in crate::compile) fn iface_cases_of(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+        values: bool,
     ) -> Option<(ChoiceId, Vec<ElemId>)> {
         let plan = &ar.refs[p.index()];
         let Some(Step::Iface(cid, path)) = plan.steps.last() else {
@@ -13071,8 +13123,13 @@ impl<'a> SourceReader<'a> {
             return None;
         }
         // The conditional itself (`$cc[2]`) only by an index (#4584).
-        if (path.is_empty() && !indexed) || !self.choice(*cid).reactive {
+        if (path.is_empty() && !indexed && !values) || !self.choice(*cid).reactive {
             return None;
+        }
+        // The one component each case holds, of an extend made case by case.
+        if path.is_empty() && !indexed {
+            let xs = (self.choice(*cid).branches.iter()).map(|&b| self.one_elem(b));
+            return Some((*cid, xs.collect::<Option<_>>()?));
         }
         // Every case's stands as one type that is no value (a paragraph,
         // a group of two): one that is a value is read through the
@@ -13085,7 +13142,7 @@ impl<'a> SourceReader<'a> {
             && self.iface_join(*cid, path).is_none();
         match self.iface_stand_type(*cid, path) {
             _ if differs => {}
-            Some(ty) if ty.copyable() => return None,
+            Some(ty) if ty.copyable() && !values => return None,
             Some(_) => {}
             None if self.iface_collection(*cid, path).is_none() => return None,
             None => {}

@@ -112,6 +112,9 @@ impl<'a> Remap<'a> {
     /// Reference `p` through copy `k` of the steps.
     fn step(&mut self, ar: &mut Arenas, k: usize, p: RefId) -> RefId {
         let mut plan = ar.refs[p.index()].clone();
+        if let Some(q) = self.around_step(ar, k, &plan) {
+            return q;
+        }
         if let Some(path) = self.steps[k].path {
             // Into the copied part: the clone, here; else through the path.
             let mut last = None;
@@ -178,20 +181,81 @@ impl<'a> Remap<'a> {
         if changed { ar.push_ref(plan) } else { p }
     }
 
+    /// Reference `plan` of an original in a case, which names a component
+    /// outside it that the container around it copied: the clone there
+    /// ([`CopyMap::around`]). None for any other.
+    fn around_step(&mut self, ar: &mut Arenas, k: usize, plan: &RefPlan) -> Option<RefId> {
+        let step = &self.steps[k];
+        let around = step.around.as_deref()?;
+        let Some(&Step::Elem(x)) = plan.steps.first() else {
+            return None;
+        };
+        let y = *around.elems.get(&x)?;
+        if plan.hops == 0 || self.rd.template_up(step.from, plan.hops) != around.from {
+            return None;
+        }
+        let (mut hops, mut t) = (0, step.to);
+        while t != around.to {
+            t = self.rd.template_up(t, 1);
+            hops += 1;
+        }
+        let (from, to) = (around.from, around.to);
+        let mut plan = plan.clone();
+        plan.hops = hops;
+        plan.steps[0] = Step::Elem(y);
+        self.names_of_clone((from, x), (to, y), &mut plan.steps);
+        for st in &mut plan.steps {
+            if let Step::Iter(ip) | Step::Item(_, ip) = st {
+                self.index(ar, k, ip);
+            }
+        }
+        for entry in &mut plan.entries {
+            self.index(ar, k, &mut entry.index);
+        }
+        Some(ar.push_ref(plan))
+    }
+
     /// A name read of choice `x` in `steps` (`$W`, one a
     /// `<conditionalContent>`'s case holds) is read of its clone `y`,
     /// through copy `k`.
     fn choice_names(&self, k: usize, x: ElemId, y: ElemId, steps: &mut [Step]) {
         let CopyMap { from, to, .. } = self.steps[k];
+        self.names_of_clone((from, x), (to, y), steps);
+    }
+
+    /// [`Self::choice_names`] of the choice at `x`, whose clone is at `y`.
+    fn names_of_clone(
+        &self,
+        (from, x): (TemplateId, ElemId),
+        (to, y): (TemplateId, ElemId),
+        steps: &mut [Step],
+    ) {
         let (Some(original), Some(clone)) = (self.rd.choice_at(from, x), self.rd.choice_at(to, y))
         else {
             return;
         };
-        for st in steps {
-            if let Step::Iface(cid, _) = st
-                && *cid == original
-            {
-                *cid = clone;
+        for i in 0..steps.len() {
+            match steps[i] {
+                Step::Iface(ref mut cid, _) if *cid == original => *cid = clone,
+                // The one component of a case or option of an extend made
+                // case by case: the same case's of its clone.
+                Step::InOption(b) if self.rd.case_extend((from, x)) => {
+                    let (of, by) = (self.rd.choice(original), self.rd.choice(clone));
+                    let Some(b2) = (of.branches.iter().position(|&o| o == b))
+                        .and_then(|n| by.branches.get(n).copied())
+                    else {
+                        continue;
+                    };
+                    let (one, one2) = (self.rd.one_elem(b), self.rd.one_elem(b2));
+                    steps[i] = Step::InOption(b2);
+                    if let (Some(Step::Elem(y)), Some(one), Some(one2)) =
+                        (steps.get_mut(i + 1), one, one2)
+                        && *y == one
+                    {
+                        *y = one2;
+                    }
+                }
+                _ => {}
             }
         }
     }

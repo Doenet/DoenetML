@@ -4338,11 +4338,6 @@ doenetML: |
     <select name="d"><option><section name="s"><title>three</title><p>x</p></section></option><option><section name="s"><title>three</title><p>x</p></section></option></select><section name="u" extend="$d.s"/>
     <p name="q">$c.title, $k.title, $g.caption, $u.title, $z.figureEnumeration</p>
 expect: { showsOf: [{ name: q, shows: "one, one, two, three, 6" }] }
-expectedFailures:
-    cells:
-        ref: "#5918"
-        reason: "each is put inside another one, which has no title or caption of its own, and takes two numbers"
-        fails: ["after the load: q"]
 ```
 
 ```yaml case
@@ -8145,17 +8140,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { renders: { cc.l: { points: [[1, 2], [0, 0]] }, e: { points: [[1, 2], [0, 0]] }, f: { points: [[4, -2], [0, 0]] } } } }
     - { do: drag, name: e, to: [[2, 4], [1, 2]], expect: { renders: { cc.l: { points: [[2, 4], [1, 2]] }, f: { points: [[4, -2], [1, 2]] } } } }
     - { do: setBoolean, name: b, value: false, expect: { renders: { cc.l: { points: [[-4, 10], [1, 1]] }, e: { points: [[-4, 10], [1, 1]] }, f: { points: [[4, -2], [1, 1]] } } } }
-expectedFailures:
-    cells:
-        ref: "#5776"
-        reason: "an extend with an attribute of its own is refused"
-        fails:
-            - "after the load: renders f: it is not drawn"
-            - 'unexpected error cells-unsupported at "<line name=\"f\" extend=\"$cc.l\" through=\"(4,-2)\"/>"'
-            - "after step 1 (drag): renders f: it is not drawn"
-            - "after step 2 (setBoolean): renders f: it is not drawn"
-            - "after step 3 (drag): renders f: it is not drawn"
-            - "after step 4 (setBoolean): renders f: it is not drawn"
 ```
 
 ```yaml case

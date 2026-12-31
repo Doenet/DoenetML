@@ -104,6 +104,9 @@ struct Outlining<'a> {
     /// Each clone outlined again from what was itself outlined again, with
     /// its original ([`Self::outlined_again`]).
     clones_outlined: Vec<(TemplateId, ElemId, (TemplateId, ElemId))>,
+    /// Each component made in a case for a copied container's clone of an
+    /// extend made case by case, with that container.
+    case_clones: Vec<((TemplateId, ElemId), (TemplateId, ElemId))>,
     /// The bodies of the repeats whose `for` names nothing: no iteration
     /// is made, so an extend of the item extends nothing, unchecked
     /// (DIAGNOSTICS-2.4).
@@ -327,6 +330,7 @@ impl<'a> Outlining<'a> {
             shown_names: HashSet::default(),
             repeat_items: Vec::new(),
             clones_outlined: Vec::new(),
+            case_clones: Vec::new(),
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
@@ -429,6 +433,7 @@ impl<'a> Outlining<'a> {
         let with_props = self.settled.choices.len();
         self.find_copies_of_orders();
         let waits = self.find_copies_of_values();
+        self.find_extends_in_cases();
         let templates = self.settled.templates.len();
         self.add_pretzel_boxes();
         crate::trace::span("container refs").run(|| self.make_container_refs());
@@ -441,6 +446,9 @@ impl<'a> Outlining<'a> {
                 self.find_copies_of_values();
                 !self.container_copies.is_empty()
             } {
+                self.expand_container_copies();
+            }
+            while self.find_extends_in_cases() {
                 self.expand_container_copies();
             }
         }
@@ -531,6 +539,7 @@ impl<'a> Outlining<'a> {
             }
         }
         self.settle_clones_outlined();
+        self.settle_case_clones();
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
         self.report_superseded();

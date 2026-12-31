@@ -77,6 +77,11 @@ pub(in crate::compile) struct CopyMap {
     /// The element each clone was cloned from, to the clone. The copy's
     /// referent maps to the copy.
     pub(in crate::compile) elems: HashMap<ElemId, ElemId>,
+    /// For a component made in each case of a copied container's extend of
+    /// a conditional's name, that container's own map: what the original
+    /// reads of the copied part, outside its case, the clone reads of the
+    /// copy's.
+    pub(in crate::compile) around: Option<Box<CopyMap>>,
 }
 
 impl Clones {
@@ -444,6 +449,14 @@ pub(in crate::compile) struct Settled {
     /// node); None where two copies there go through different iterations.
     pub(in crate::compile) attrs_from_iterations:
         crate::fx::HashMap<(TemplateId, ElemId, NodeId), Option<RefId>>,
+    /// The extends of a value a conditional's cases or a select's options
+    /// each declare, made case by case (`Outlining::find_extends_in_cases`,
+    /// #5776): each a choice that stands for the component it shows.
+    pub(in crate::compile) case_extends: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// The tags made of a container a conditional's cases or a select's
+    /// options each hold (`<table extend="$s.t"/>`), each a group around
+    /// the choice that stands for it, by that choice (#5918).
+    pub(in crate::compile) stand_ins: crate::fx::HashMap<(TemplateId, ElemId), ElemId>,
     /// Container copies of a pick of a select (`<p extend="$s"/>`), made of
     /// clones of what the option holds, by the reference to the pick: hidden
     /// with the select when it names the select whole (INHERITANCE-2.4).

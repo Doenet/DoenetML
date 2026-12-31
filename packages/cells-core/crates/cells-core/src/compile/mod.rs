@@ -1677,6 +1677,7 @@ impl Compiler {
                 .then_some(plan.node)
             })
             .collect();
+        name_each_case(dast, &mut settled);
         let Settled {
             templates, choices, ..
         } = settled;
@@ -1746,6 +1747,30 @@ impl Compiler {
             warnings,
             draws_nothing,
         })
+    }
+}
+
+/// Give the name of each extend made case by case
+/// ([`Settled::case_extends`]) to its component in each case, now that every
+/// reference is read: the name reaches the one shown, as one written in the
+/// case does, so an action on it acts on that one (#5776).
+fn name_each_case(dast: &Dast, settled: &mut Settled) {
+    let mut named = Vec::new();
+    let mut made: Vec<(TemplateId, ElemId)> = settled.case_extends.iter().copied().collect();
+    made.order_by_key(|(t, e)| (t.index(), e.index()));
+    for (t, e) in made {
+        let el = &settled.templates[t.index()].elems[e.index()];
+        let Body::Choice(cid) = el.body else {
+            continue;
+        };
+        named.push((t, e, StrId::NONE));
+        let rd = Reader::new(dast, settled);
+        for &b in &settled.choices[cid.index()].branches {
+            named.extend(rd.one_elem(b).map(|r| (b, r, el.name)));
+        }
+    }
+    for (t, e, name) in named {
+        settled.templates[t.index()].elems[e.index()].name = name;
     }
 }
 
