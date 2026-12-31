@@ -1205,7 +1205,8 @@ impl<'a> Planning<'a> {
     }
 
     /// `simplifyOnCompare` and `expandOnCompare` act only under
-    /// `symbolicEquality`: one written on an answer, an award or a when
+    /// `symbolicEquality`: one written on an answer, an award, a when or a
+    /// boolean
     /// whose comparison isn't symbolic changes nothing, a warning at it
     /// (`answer.compare-settings`, DIAGNOSTICS-2.8; `doenet-w0071`, which
     /// the current core gives at the answer). Warned once per attribute.
@@ -1248,7 +1249,8 @@ impl<'a> Planning<'a> {
             return;
         }
         for (i, &el) in els.iter().enumerate() {
-            if !matches!(d.str(el), "answer" | "award" | "when") || symbolic(i) {
+            // A `<boolean>` compares as they do (#5292).
+            if !matches!(d.str(el), "answer" | "award" | "when" | "boolean") || symbolic(i) {
                 continue;
             }
             for name in ["simplifyOnCompare", "expandOnCompare"] {
