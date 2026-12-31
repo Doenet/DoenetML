@@ -90,8 +90,11 @@ fn the_export_says_what_the_core_accepts() {
     }
     let wrong: Vec<String> = cells_core::testing::par_map(&pairs, |(tag, attr, named)| {
         let doc = load(with_attr(tag, attr)).ok()?;
+        // Not made yet, or no attribute of the language though the current
+        // core's schema lists it (a group's `rendered`, #5406).
         let refused = doc.diagnostics().iter().any(|d| {
             d.code == "cells-unsupported-attribute" && d.message.contains(&format!("'{attr}'"))
+                || d.code == "doenet-e0004" && d.message.contains(attr.as_str())
         });
         match (named, refused) {
             (true, true) => Some(format!("<{tag}> refuses `{attr}`, which the export names")),

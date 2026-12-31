@@ -612,12 +612,15 @@ fn invalid_attribute(tag: String, attr: String) -> Error {
         crate::dast::same_attr(c, &attr)
             && crate::components::ComponentType::from_tag(&tag).is_some_and(|t| t.takes_child(c))
     });
-    if names.contains(&attr) || PASSED_DOWN.contains(&attr.as_str()) || a_child {
+    // One the JavaScript core's schema still lists, removed from the
+    // language (PLACEMENT-1.2, #5406).
+    let removed = tag == "group" && attr.eq_ignore_ascii_case("rendered");
+    if !removed && (names.contains(&attr) || PASSED_DOWN.contains(&attr.as_str()) || a_child) {
         return Error::UnsupportedAttribute { tag, attr };
     }
     let suggestion = names
         .iter()
-        .find(|n| n.eq_ignore_ascii_case(&attr))
+        .find(|n| !removed && n.eq_ignore_ascii_case(&attr))
         .cloned();
     Error::InvalidAttribute {
         tag,

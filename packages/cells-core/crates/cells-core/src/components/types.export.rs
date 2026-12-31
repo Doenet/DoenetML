@@ -353,14 +353,10 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     // the select it is in, or the one an `<option copy>` is in
     // (compile/stages/outline/choice.rs, variants.rs).
     ("option", &["selectWeight", "selectForVariants"]),
-    ("group", &["rendered"]),
     ("sampleRandomNumbers", &["variantDeterminesSeed"]),
     ("samplePrimeNumbers", &["variantDeterminesSeed"]),
     ("sampleMultivariateRandomNumber", &["variantDeterminesSeed"]),
-    (
-        "module",
-        &["hide", "disabled", "isResponse", "rendered", "asList"],
-    ),
+    ("module", &["hide", "disabled", "isResponse", "asList"]),
     ("codeEditor", &["resultsLocation", "initialOpenTab"]),
 ];
 

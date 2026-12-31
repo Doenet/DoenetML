@@ -52,7 +52,7 @@ pub struct ComponentDef {
     /// What owns an `owned` type, for the refusal of a free one.
     pub owner: Option<ComponentType>,
     /// An element of the type carrying this attribute is one of that type
-    /// instead: `<group rendered="c">` is a conditional content.
+    /// instead: a `<matrixInput bindValueTo>` is a bound one.
     pub rewrite: Option<(&'static str, ComponentType)>,
     /// The type an element of the type is when its count follows a value
     /// (ADR 0041, decision 2): a structural sequence.

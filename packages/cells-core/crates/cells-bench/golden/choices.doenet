@@ -12,7 +12,7 @@
   <else><text name="t">cat</text></else>
 </conditionalContent>
 <text name="copy">$ct.t</text>
-<group name="g" rendered="$b"><p>Shown <number>$n</number></p></group>
+<conditionalContent name="g" condition="$b"><p>Shown <number>$n</number></p></conditionalContent>
 <select name="s" numToSelect="2">
   <option><number name="v">1</number></option>
   <option><number name="v">2</number></option>

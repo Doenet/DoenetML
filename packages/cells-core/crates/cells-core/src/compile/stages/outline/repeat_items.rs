@@ -972,9 +972,8 @@ impl Outlining<'_> {
     fn item_cases(&mut self, sub: TemplateId, items: &[RefId]) -> Result<()> {
         let it = ElemId::new(0);
         let group = Role::Group.ty();
-        // A group shown as a choice made at run time: as `<group
-        // rendered>` is, a conditional.
-        let choice = group.rewritten(|a| a == "rendered");
+        // A group shown as a choice made at run time: a conditional.
+        let choice = Role::Conditional.ty();
         {
             let el = &mut self.outlined_mut(sub).elems[it.index()];
             el.component_type = choice;

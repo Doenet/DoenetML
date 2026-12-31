@@ -26,7 +26,7 @@ component! {
 /// component its `<moduleAttributes>` declares takes: compared without
 /// case, as one written in another case is the module's too (#4226).
 pub(crate) fn own_attribute(name: &str) -> bool {
-    const OWN: [&str; 11] = [
+    const OWN: [&str; 10] = [
         "name",
         "hide",
         "disabled",
@@ -36,7 +36,6 @@ pub(crate) fn own_attribute(name: &str) -> bool {
         "extend",
         "copy",
         "copyWithState",
-        "rendered",
         "asList",
     ];
     OWN.iter().any(|own| own.eq_ignore_ascii_case(name))

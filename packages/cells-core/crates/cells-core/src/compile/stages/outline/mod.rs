@@ -1219,7 +1219,7 @@ impl<'a> Outlining<'a> {
         } else {
             component_type
         };
-        // `<group rendered="c">` is a conditional content with one case.
+        // `<matrixInput bindValueTo>` is a bound one.
         let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
         // A sequence whose count follows a value is a structural one (ADR
         // 0041, decision 2), told from what its attributes hold: literal

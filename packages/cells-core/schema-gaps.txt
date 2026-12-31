@@ -41,6 +41,10 @@ cobwebPolyline@rotationHandleVertices #2866  accepted: it says how a whole shape
 # ...and each one some tags have.
 anyOrder@asList                    #5886
 anyOrder@rendered                  #5886
+group@rendered                     #5406  removed from the language (PLACEMENT-1.2)
+module@rendered                    #5406  removed from the language (PLACEMENT-1.2)
+group.rendered                     #5406  removed with the attribute
+module.rendered                    #5406  removed with the attribute
 argMax@assumptions                 #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
 argMax.assumptions                 #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
 argMax.x                           #2866  accepted: LISTS-1.3, a number has no coordinates

@@ -403,8 +403,6 @@ pub(crate) mod group {
         flags: [container, gathered_whole],
         roles: [Group],
         structure: Transparent,
-        // `<group rendered="c">` is a conditional content with one case.
-        rewrite { rendered: ConditionalContent }
         props {
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,

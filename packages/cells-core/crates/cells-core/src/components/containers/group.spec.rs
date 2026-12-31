@@ -1,5 +1,5 @@
 //! `<group>`: its children, rendered where it is, named through it
-//! (`$g.k`); with `rendered`, a conditional content of one case.
+//! (`$g.k`).
 
 use crate::spec;
 
@@ -12,14 +12,12 @@ spec! {
         expect { "g.k.value" = 7, "m.value" = 8, "g.P.x" = 1 }
     }
 
-    case "rendered is a condition: the children while it holds" {
+    // `rendered` was a condition: `<conditionalContent>` is one (#5406).
+    case "rendered is an attribute it does not have, and the children are shown" {
         doenet r#"<booleanInput name="b"/>
                   <group name="g" rendered="$b"><number name="k">7</number></group>"#;
-        expect { "g.choice" = 0 }
-        request { "b.value" = 1 }
-        expect { "g.choice" = 1, "g.k.value" = 7 }
-        request { "b.value" = 0 }
-        expect { "g.choice" = 0 }
+        expect { "g.k.value" = 7 }
+        diagnostics["doenet-e0004"]
     }
 
     // `displayWithCommas` was `asList`, still read with a deprecation
