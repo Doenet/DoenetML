@@ -2013,11 +2013,20 @@ impl<'a> SourceReader<'a> {
                 // iteration's own position, which names something always.
                 // So has a name read in the iteration a repeat was copied
                 // from (`$v`, #3811): the copy's own reference says it.
-                let in_copy = !self.settled.bodies_from_iterations.is_empty()
-                    && self
-                        .dast
-                        .macro_parts(m)
-                        .all(|part| self.dast.part_indices(part).next().is_none());
+                // And one read through a tag that extends the iteration an
+                // input's index names (`$h.v` of `<group name="h"
+                // extend="$r[$k]"/>`): that tag says it (#3949).
+                let through_a_tag = || {
+                    ar.refs[r.index()].steps.iter().any(|s| {
+                        matches!(s, Step::Iter(ip)
+                            if ip.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..))))
+                    })
+                };
+                let in_copy = self
+                    .dast
+                    .macro_parts(m)
+                    .all(|part| self.dast.part_indices(part).next().is_none())
+                    && (!self.settled.bodies_from_iterations.is_empty() || through_a_tag());
                 if !in_copy && !self.through_record(t, scope, m) {
                     self.info_index_from_input(ar, t, scope, r, m);
                 }
@@ -2736,6 +2745,24 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether `plan`, of template `t`, is one of a shape's points of which
+    /// it always has as many (a line's two) by the one index `c`, and the
+    /// input `c` reads starts at one of them.
+    fn copied_point_there(&self, ar: &Arenas, t: TemplateId, plan: &RefPlan, c: RefId) -> bool {
+        let (Some(rp), [entry]) = (plan.prop, &plan.entries[..]) else {
+            return false;
+        };
+        let Some(n) = table_points(rp, entry.width.into()) else {
+            return false;
+        };
+        plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            && matches!(entry.index.terms[..], [IndexTerm::Cell(at, false)] if at == c)
+            && matches!(self.ref_target(ar, t, c), Ok((_, Some(at)))
+                if self.typed_at_load(at, 0)
+                    .and_then(|v| v.trim().parse::<usize>().ok())
+                    .is_some_and(|k| (1..=n).contains(&k)))
+    }
+
     /// A permanent info at reference `m`, planned as `r` from template
     /// `t`, when an index of it is read from an input: some values the
     /// reader enters name nothing, and the reference is a blank then. It
@@ -2776,6 +2803,14 @@ impl<'a> SourceReader<'a> {
                         Ok((_, Some((rt, x)))) if self.reads_input(rt, x, 0)
                     )
             });
+        // A copy holds the point it was made with: where that is there, no
+        // reader makes it missing (COPIES-1.5, #3949).
+        if let Some(c) = from_input
+            && self.copied_point_there(ar, t, plan, c)
+            && self.in_copy_attr(m)
+        {
+            return;
+        }
         let written = || self.dast.macro_written(m);
         // One written as an expression or a tag (`$l[round($s+3)]`,
         // `$l[<number>$i</number>]`), which the plan holds as a number of
@@ -16876,6 +16911,41 @@ impl SourceReader<'_> {
             }
             r => r,
         }
+    }
+
+    /// Where the point `p`, planned from `t`, names whole starts, where a
+    /// reader can drag it from there: one written with two numbers in its
+    /// content (`<point name="A">(1,2)</point>`), with nothing that says
+    /// whether it moves.
+    pub(in crate::compile) fn dragged_from(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<[f64; 2]> {
+        if ar.refs[p.index()].prop.is_some() {
+            return None;
+        }
+        let (t, e) = self.static_target(ar, t, p)?;
+        let (el, d) = (self.elem(t, e), self.dast);
+        if el.component_type.tag() != "point"
+            || el.node == NodeId::NONE
+            || d.kind(el.node) != NodeKind::Element
+            || d.attrs(el.node).any(|a| d.attr_name(a) != "name")
+        {
+            return None;
+        }
+        let mut said = (d.children(el.node).iter().copied())
+            .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+        let (Some(n), None) = (said.next(), said.next()) else {
+            return None;
+        };
+        if d.kind(n) != NodeKind::Text {
+            return None;
+        }
+        let inner = d.str(n).trim().strip_prefix('(')?.strip_suffix(')')?;
+        let (x, y) = inner.split_once(',')?;
+        Some([x.trim().parse().ok()?, y.trim().parse().ok()?])
     }
 
     /// A literal index past the coordinates a point's DoenetML fixes

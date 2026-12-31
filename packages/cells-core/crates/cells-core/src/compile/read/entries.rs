@@ -260,7 +260,7 @@ impl SourceReader<'_> {
 
     /// The text a math input holds at the load, or a math that is one
     /// reference to one does, `depth` read through.
-    fn typed_at_load(&self, (t, x): (TemplateId, ElemId), depth: u32) -> Option<String> {
+    pub(super) fn typed_at_load(&self, (t, x): (TemplateId, ElemId), depth: u32) -> Option<String> {
         let d = self.dast;
         let el = self.elem(t, x);
         if depth > 8 || el.node == NodeId::NONE || el.extend.is_some() {

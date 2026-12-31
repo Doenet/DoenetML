@@ -8807,6 +8807,11 @@ impl<'a> PlanCtx<'_, 'a> {
         Some([entry(1)?, entry(2)?])
     }
 
+    /// Where the point `p` names whole starts, where a reader can drag it.
+    pub(crate) fn dragged_from(&self, p: RefId) -> Option<[f64; 2]> {
+        self.p.rd.dragged_from(&self.p.ar, self.t, p)
+    }
+
     /// Whether `p` names one math whose value may be a point of any number
     /// of coordinates (#2989).
     pub(crate) fn names_live_math(&self, p: RefId) -> bool {
