@@ -125,12 +125,6 @@ name: three points on a line make a parabola with no vertex, so its vertex is a 
 principle: [parabola.vertex, VALUES-2.3]
 doenetML: <setup><parabola name="p" through="(1,1) (2,2) (3,3)"/></setup><p>$p.a|$p.vertex</p>
 expect: { shows: "0|(＿, ＿)" }
-expectedFailures:
-    cells:
-        ref: "#5871"
-        reason: "NaN, not a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ### parabola.blank: a parabola made from a blank point is a blank

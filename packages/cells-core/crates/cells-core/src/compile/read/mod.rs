@@ -55,6 +55,7 @@ pub(in crate::compile) use answer::{
 };
 pub(in crate::compile) use flat_path::Place;
 pub(crate) use maths::Numbers;
+pub(in crate::compile) use maths::no_value_in_math;
 pub(in crate::compile) use maths::{
     boolean_as_number, list_as_one_value, list_in_math, not_a_boolean, note_brackets,
 };

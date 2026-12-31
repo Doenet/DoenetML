@@ -50,13 +50,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$o"'
             - 'after the load: unexpected warning doenet-w0107 at "<coords>$o</coords>"'
-    cells:
-        ref: "#3311"
-        reason: "a blank, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$o"'
-            - 'after the load: unexpected warning doenet-w0203 at "$o"'
 ```
 
 ```yaml case
@@ -86,14 +79,6 @@ name: a text made from it is an error, as an extend or a copy
 principle: [REFERENCES-2.2, COPIES-2.2]
 doenetML: <setup><coords name="c">(2,3)</coords></setup><p><text extend="$c"/>|<text copy="$c"/></p>
 expect: { shows: "⟦⟧|⟦⟧", diagnostics: [{ level: error, marks: '<text extend="$c"/>' }, { level: error, marks: '<text copy="$c"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5747"
-        reason: "the coordinates as a text, with no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<text extend=\"$c\"/>"'
-            - 'after the load: no error at "<text copy=\"$c\"/>"'
 ```
 
 ```yaml case
@@ -153,12 +138,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "<coords>2,3</coords>"'
-    cells:
-        ref: "#5757"
-        reason: "the two values, with no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<coords>2,3</coords>"'
 ```
 
 ### coords.use: a coords is a location, or a vector, where one is read
@@ -184,12 +163,6 @@ doenetML: |
     <graph><point name="P">$c</point><circle name="o" center="$c"/><lineSegment name="s" endpoints="$c (0,0)"/><vector name="v">$c</vector></graph>
     <p name="p">$P|$o.center|$s.endpoints|$v.displacement</p>
 expect: { showsOf: [{ name: p, shows: "(4,6)|(4,6)|(4,6), (0,0)|(4,6)" }] }
-expectedFailures:
-    cells:
-        ref: "#5745"
-        reason: "the point is wrong, and the vector a blank"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case

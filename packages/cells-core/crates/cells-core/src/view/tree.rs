@@ -274,6 +274,28 @@ impl View {
                 return;
             }
         }
+        // The markup a label holds its one text in (`<label><em>Hello</em>
+        // </label>`) shows the label's value there, which a change to it
+        // sets, between a `<q>`'s quotes (INHERITANCE-1.9, #5791).
+        if let Some((label, quoted)) = marked_label_of(doc, c)
+            && r.kept_prop(label, "value").is_some()
+        {
+            let value = r.text(label, "value");
+            let inner = match quoted {
+                None => value.as_str(),
+                Some(single) => {
+                    let (open, close) = match single {
+                        true => ('\u{2018}', '\u{2019}'),
+                        false => ('\u{201c}', '\u{201d}'),
+                    };
+                    (value.strip_prefix(open))
+                        .and_then(|v| v.strip_suffix(close))
+                        .unwrap_or(&value)
+                }
+            };
+            out.push(ApiChild::Text(inner.to_string()));
+            return;
+        }
         // A step a cascade holds back keeps its heading and shows nothing
         // it holds but a message it is chosen to show (ADR 0062).
         let held = r.revealed(owner) == Revealed::Heading;
@@ -281,7 +303,9 @@ impl View {
         // shows its items alone: the divisions, cascades and pages it
         // holds, and its introduction and conclusion, as the current core
         // renders one; no text, and nothing else.
-        let as_list = is_tag(doc, owner, "section") && r.num(owner, "asList") == 1.0;
+        // So does a page or a cascade among a list's items, which holds
+        // items of the list (section.as-list, #5558, #5503, #5658).
+        let as_list = shows_as_list(doc, r, owner);
         for child in self.in_order(r, c) {
             // A group, a repeat or a case is looked through: what it puts
             // in the step is filtered the same way.
@@ -641,7 +665,12 @@ impl View {
         if contract(doc.component_type(owner)).is_some_and(|c| c.graph) {
             return false;
         }
-        if let Some(as_list) = doc.attr_through(k, "asList") {
+        // A copy in an extend of what holds it reads its original's
+        // (REFERENCES-2.1, #4643).
+        let as_list = doc
+            .attr_through(k, "asList")
+            .or_else(|| doc.attr_through(doc.copied_row(k)?, "asList"));
+        if let Some(as_list) = as_list {
             return !as_list.trim().eq_ignore_ascii_case("false");
         }
         shows_items(doc.component_type(k))
@@ -685,6 +714,8 @@ impl View {
         let runs = super::tree::ordered_items(r, k, &all)
             .filter(|items| items.iter().any(|item| item.len() > 1));
         let mut last_scope = None;
+        let values = doc.component_type(k).list_entry().is_some();
+        let mut boxes: Vec<ApiChild> = Vec::new();
         if let Some(runs) = runs {
             for run in runs {
                 let mut part = Vec::new();
@@ -706,6 +737,17 @@ impl View {
                 };
                 let mut part = Vec::new();
                 self.child(r, child, &mut part, owner);
+                // An item of a list of values in error is a blank entry, its
+                // box after the list (DIAGNOSTICS-2.5, LISTS-1.7, #4280).
+                if let Child::Component(c) = child
+                    && values
+                    && doc.component_type(c).tag() == "_error"
+                {
+                    boxes.append(&mut part);
+                    items.push(vec![ApiChild::Text(super::read::BLANK.into())]);
+                    last_scope = scope;
+                    continue;
+                }
                 // A list's or a composite's own span that shows nothing is no
                 // item: it stays, with no comma of its own (LISTS-1.1).
                 if let Child::Component(c) = child
@@ -785,6 +827,7 @@ impl View {
             }
             out.extend(item);
         }
+        out.extend(boxes);
     }
 
     /// Whether composite `c` shows a block among what it holds, or what a
@@ -889,13 +932,43 @@ fn node_text(node: Option<crate::dast::NodeId>) -> String {
     node.map(|n| n.get().to_string()).unwrap_or_default()
 }
 
-/// Whether a division shown as a list shows `k`: a division, a cascade or
-/// a page (each of which holds the list's items), its introduction or
+/// Whether `owner` shows only a list's items: a division shown as a list
+/// (`asList`), or a page or a cascade the items of one pass through.
+fn shows_as_list(doc: &Document, r: &mut Reader<'_>, owner: CompIdx) -> bool {
+    let mut at = owner;
+    for _ in 0..64 {
+        if is_tag(doc, at, "section") {
+            return r.num(at, "asList") == 1.0;
+        }
+        if !matches!(doc.component_type(at).tag(), "page" | "cascade") {
+            return false;
+        }
+        match doc.parent(at) {
+            Some(p) => at = p,
+            None => return false,
+        }
+        // Up through what passes items on (a group, a repeat).
+        while doc.component_type(at).structure_kind().is_some() {
+            match doc.parent(at) {
+                Some(p) => at = p,
+                None => return false,
+            }
+        }
+    }
+    false
+}
+
+/// Whether a division shown as a list shows `k`: a division, an aside or
+/// a proof (each an item, section.as-list, #5657, #5683), a cascade or a
+/// page (each of which holds the list's items), its introduction or
 /// conclusion, or its title.
 fn is_list_item(doc: &Document, k: CompIdx) -> bool {
     [
         "section",
+        "aside",
+        "proof",
         "cascade",
+        "cascadeMessage",
         "page",
         "introduction",
         "conclusion",
@@ -1094,16 +1167,32 @@ pub(super) fn ordered_items<'d>(
     fn flat<'d>(doc: &'d Document, kids: &[Child<'d>], out: &mut Vec<Vec<Child<'d>>>) {
         for &ch in kids {
             match ch {
+                // As is a collect's, what it gathers (#5528).
                 Child::Component(g)
                     if doc
                         .component_type(g)
-                        .plays(crate::components::Role::ItemList) =>
+                        .plays(crate::components::Role::ItemList)
+                        || doc.component_type(g).def().machinery
+                            == Some(crate::components::Machinery::Collect) =>
                 {
-                    out.extend(
-                        doc.children(g)
-                            .filter(|c| matches!(c, Child::Component(_)))
-                            .map(|c| vec![c]),
-                    )
+                    // A list in it is its items too, as the sort's
+                    // operands are (#5316).
+                    fn items<'d>(doc: &'d Document, g: CompIdx, out: &mut Vec<Vec<Child<'d>>>) {
+                        for c in doc.children(g) {
+                            match c {
+                                Child::Component(h)
+                                    if doc
+                                        .component_type(h)
+                                        .plays(crate::components::Role::ItemList) =>
+                                {
+                                    items(doc, h, out)
+                                }
+                                Child::Component(_) => out.push(vec![c]),
+                                Child::Text(_) => {}
+                            }
+                        }
+                    }
+                    items(doc, g, out)
                 }
                 Child::Component(g)
                     if is_tag(doc, g, "group")
@@ -1152,4 +1241,43 @@ pub(super) fn ordered_items<'d>(
         })
         .collect();
     (shown.len() == n).then_some(shown)
+}
+
+/// Of `c`, an inline markup tag holding one text, the label whose one child
+/// it is, through a chain of such tags each the only child of the one
+/// around it, and whether a `<q>` (`Some(false)`) or an `<sq>`
+/// (`Some(true)`) among them quotes the text (#5791).
+fn marked_label_of(doc: &Document, c: CompIdx) -> Option<(CompIdx, Option<bool>)> {
+    use crate::components::ComponentType as C;
+    let one = |k: CompIdx| {
+        let mut children = doc.children(k);
+        match (children.next(), children.next()) {
+            (Some(only), None) => Some(only),
+            _ => None,
+        }
+    };
+    if !matches!(one(c)?, Child::Text(_)) {
+        return None;
+    }
+    let (mut at, mut quote) = (c, None);
+    for _ in 0..10 {
+        let ty = doc.component_type(at);
+        if !ty.is_inline_markup() {
+            return None;
+        }
+        match ty {
+            C::Q | C::Sq if quote.is_none() => quote = Some(ty == C::Sq),
+            _ if ty.text_kind().is_some() => return None,
+            _ => {}
+        }
+        let p = doc.parent(at)?;
+        if !matches!(one(p)?, Child::Component(k) if k == at) {
+            return None;
+        }
+        if is_tag(doc, p, "label") {
+            return Some((p, quote));
+        }
+        at = p;
+    }
+    None
 }

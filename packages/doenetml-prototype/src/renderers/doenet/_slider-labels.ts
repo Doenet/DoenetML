@@ -75,10 +75,39 @@ export function sliderLabels(
     }));
 }
 
+/**
+ * The tick labels of a slider of texts, as `DoenetViewer`'s
+ * `generateTextLabels`: each text whole when they fit the track, else its
+ * first three letters (the last one whole), else only the first text.
+ */
+export function textSliderLabels(
+    texts: string[],
+    inputWidth: number,
+    rotated = false,
+): { index: number; label: string }[] {
+    if (texts.length === 0) {
+        return [];
+    }
+    const maxWidth = rotated ? 20 : maxLabelWidth(texts);
+    if (inputWidth >= maxWidth * texts.length) {
+        return texts.map((label, index) => ({ index, label }));
+    }
+    if (inputWidth >= 13 * 3 * texts.length) {
+        return texts.map((text, index) => ({
+            index,
+            label:
+                index === texts.length - 1 || text.length < 3
+                    ? text
+                    : text.slice(0, 3) + "...",
+        }));
+    }
+    return [{ index: 0, label: texts[0] }];
+}
+
 /** The widest label's width, at 13px a character, as the old renderer
  * estimates it. */
-function maxLabelWidth(points: number[]) {
-    const chars = points.reduce((a, b) => Math.max(a, b.toString().length), 1);
+function maxLabelWidth(points: (number | string)[]) {
+    const chars = Math.max(1, ...points.map((p) => p.toString().length));
     return chars * 13;
 }
 

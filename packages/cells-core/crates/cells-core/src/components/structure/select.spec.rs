@@ -240,4 +240,15 @@ spec! {
         expect { "t.styleNumber" = 3 }
         diagnostics["doenet-i0051"]
     }
+
+    // Variants are chosen at load: an option's selectForVariants written
+    // with a reference is an error at it, and the selection is made
+    // (DIAGNOSTICS-2.8, #5234).
+    case "an option's selectForVariants from a reference is an error at it" {
+        doenet r#"<variantControl uniqueVariants="false"/><textInput name="ti" prefill="a"><label>t</label></textInput>
+                  <select name="s"><option selectForVariants="$ti"><text>u</text></option><option><text>u</text></option></select>
+                  <text name="t">$s</text>"#;
+        diagnostics["doenet-w0106"]
+        expect { "t.value" = "u" }
+    }
 }

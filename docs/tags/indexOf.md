@@ -81,19 +81,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-    cells:
-        ref: "#5328"
-        reason: "points and vectors are refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(2,0)\">$pl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"2\">$pl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(2,1)\">$pl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"$P\">$pl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(1,2)\">$vl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"1\">$vl</indexOf>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(1,2)\"><point>(3,1)</point><point>(1,2)</point></indexOf>"'
 ```
 
 ```yaml case
@@ -276,11 +263,17 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "$cc.l"'
-            - 'unexpected warning doenet-w0203 at "$cc.l"'
-            - 'unexpected warning doenet-w0203 at "$r[2].q"'
             - "after step 1 (typeMath): p shows"
             - "after step 2 (setBoolean): p shows"
             - "after step 3 (setBoolean): p shows"
+            - 'after the load: unexpected error doenet-w0203 at "$cc.l"'
+            - 'after the load: unexpected error doenet-w0203 at "$r[2].q"'
+            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$cc.l"'
+            - 'after step 1 (typeMath): unexpected error doenet-w0203 at "$r[2].q"'
+            - 'after step 2 (setBoolean): unexpected error doenet-w0203 at "$cc.l"'
+            - 'after step 2 (setBoolean): unexpected error doenet-w0203 at "$r[2].q"'
+            - 'after step 3 (setBoolean): unexpected error doenet-w0203 at "$cc.l"'
+            - 'after step 3 (setBoolean): unexpected error doenet-w0203 at "$r[2].q"'
 ```
 
 ```yaml case
@@ -312,15 +305,6 @@ doenetML: |
     <setup><list name="l" type="number">3 1</list><indexOf name="i" target="$l">1 2 3</indexOf><repeat name="r" for="1 2" valueName="v"><list name="l" type="number">$v 5</list><indexOf name="c" copy="$i"/></repeat></setup>
     <p name="p"><indexOf extend="$i"/>|<indexOf copy="$i"/>|$r[1].c|$r[2].c</p>
 expect: { showsOf: [{ name: p, shows: "3, 1|3, 1|3, 1|3, 1" }] }
-expectedFailures:
-    cells:
-        ref: "#5358"
-        reason: "each is an error, as a list made into one thing"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0064 at "<indexOf name=\"c\" copy=\"$i\"/>"'
-            - 'unexpected error doenet-e0064 at "<indexOf extend=\"$i\"/>"'
-            - 'unexpected error doenet-e0064 at "<indexOf copy=\"$i\"/>"'
 ```
 
 ## Diagnostics

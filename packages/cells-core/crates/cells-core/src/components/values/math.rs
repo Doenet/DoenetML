@@ -108,7 +108,8 @@ component! {
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
         simplify: echo_choice(crate::components::values::math::SIMPLIFY),
-        format: echo_choice(&["text", "latex"]),
+        // How its text is read, which no write changes (#5337).
+        format: echo_choice(&["text", "latex"]) { takes_no_change },
         renderMode: echo_choice(&["inline", "display"]),
         // What a full simplify assumes, its `assumptions` as written,
         // else the blank; the symbols its text reads as functions, as
@@ -154,6 +155,11 @@ component! {
         renderMode: Text,
     }
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
+    // A click or a focus: what waits on it acts (ADR 0092, LISTS-2.6).
+    actions {
+        mathClicked: crate::components::geometry::point::nothing [Click],
+        mathFocused: crate::components::geometry::point::nothing [Focus],
+    }
     children: Math,
     planner: Plan(plan),
 }
@@ -455,6 +461,53 @@ pub(crate) fn told_simplify(ctx: &mut PlanCtx<'_, '_>, simplify: Option<&str>) {
     if let Err(error) = level_post(simplify, false) {
         ctx.error_not_boxing(&error);
     }
+}
+
+/// The word that setting `attr` of words `choices`, written as reference
+/// `p`, stands for (ATTRIBUTES-1.4, #5711, #5713, #5714): a text compared
+/// with the words, in any case (`true` and `false` none of them); a
+/// boolean the word `true` or `false` stands for in it. A text that can't
+/// change and is none is a warning at the attribute, any other type an
+/// error at the reference; each read as not written, its first word.
+pub(crate) fn word_of(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    attr: &str,
+    p: RefId,
+    choices: &'static [&'static str],
+) -> Source {
+    let default = match choices[0].split_once('=') {
+        Some((_, v)) => v,
+        None => choices[0],
+    };
+    match ctx.ref_kind(p) {
+        Some(ValueKind::Text) => {
+            if let Some(fixed) = ctx.attr_fixed_text(attr)
+                && !is_setting_word(&fixed, choices)
+            {
+                let (message, args) = text_not_a_word(attr, &fixed, choices);
+                ctx.warn_at_attribute(attr, "doenet-w0279", &message, &args);
+                return Source::Leaf(Leaf::GivenText(Some(ctx.intern(default))));
+            }
+            ctx.word_of_text(wiring, p, choices)
+        }
+        Some(ValueKind::Boolean) => match ctx.word_of_boolean(wiring, p, choices) {
+            Some(word) => word,
+            None => mixed(ctx, attr, p, default),
+        },
+        _ => mixed(ctx, attr, p, default),
+    }
+}
+
+/// A value of another type in setting `attr` of words: an error at the
+/// reference, the attribute read as not written (VALUES-1.4).
+fn mixed(ctx: &mut PlanCtx<'_, '_>, attr: &str, p: RefId, default: &str) -> Source {
+    let message = format!(
+        "`{}` isn't a text, so it is none of the words `{attr}` takes, and `{attr}` is read as not written. Write one of the words, or name a text that holds one.",
+        ctx.ref_written(p)
+    );
+    let _ = ctx.type_mix(Some(p), &message);
+    Source::Leaf(Leaf::GivenText(Some(ctx.intern(default))))
 }
 
 /// The type a `<math>` is, from its text: always a math (ADR 0064 §1),
@@ -804,7 +857,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
             // One that names nothing is the missing text, a text as the
             // level is (#5398's screening found it held as a number).
             Err(p) if ctx.is_nothing(p) => Source::Leaf(Leaf::missing_text()),
-            Err(p) => crate::components::values::text::text_of(ctx, &mut wiring, p),
+            Err(p) => word_of(ctx, &mut wiring, "simplify", p, SIMPLIFY),
             Ok(level) => level,
         };
         let level = wiring.hidden(level);
@@ -815,6 +868,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
             Source::computed(
                 OpSpec::Sym(SymKind::NormalizeBy {
                     expand: attrs.expand,
+                    to: crate::program::NormalizeFor::Math,
                 }),
                 vec![made, level],
             ),

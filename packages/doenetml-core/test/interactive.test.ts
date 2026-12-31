@@ -89,6 +89,7 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     // A click or a focus (ADR 0092).
     text: { textClicked: [{}], textFocused: [{}] },
     number: { numberClicked: [{}], numberFocused: [{}] },
+    math: { mathClicked: [{}], mathFocused: [{}] },
     label: { labelClicked: [{}], labelFocused: [{}] },
     image: { imageClicked: [{}], imageFocused: [{}] },
     section: {
@@ -296,6 +297,7 @@ for (const [type, name] of [
     ["equilibriumPoint", "point"],
     ["bestFitLine", "line"],
     ["equilibriumLine", "line"],
+    ["equilibriumCurve", "curve"],
 ]) {
     ARGS[type] = {
         ...ARGS[type],
@@ -618,6 +620,47 @@ describe("a renderer action requests only interactive cells", () => {
             args: { x: 1, y: 1 },
         });
         expect([value("P", "x"), value("P", "y")]).toEqual([1, 1]);
+    });
+
+    it("a regular polygon's radius control takes it to 0 and back (#5282)", async () => {
+        const bridge = await load(`<graph>
+  <shortDescription>polygons</shortDescription>
+  <regularPolygon name="Q" center="(0,0)" circumradius="2" numSides="4"/>
+  <regularPolygon name="R" vertices="(1,0) (3,0)" numSides="4"/>
+</graph>`);
+        const idOf = (name: string) =>
+            bridge._idByComponent.get(bridge.core.resolve_path(name))!;
+        // Its radius, as drawn: its first vertex's distance from the mean
+        // of its vertices.
+        const radius = (name: string) => {
+            const vertices = bridge.flatDast().elements[idOf(name)].data.props
+                .numericalVertices as number[][];
+            const n = vertices.length;
+            const cx = vertices.reduce((a, v) => a + v[0], 0) / n;
+            const cy = vertices.reduce((a, v) => a + v[1], 0) / n;
+            return Math.hypot(vertices[0][0] - cx, vertices[0][1] - cy);
+        };
+        for (const name of ["Q", "R"]) {
+            const changeRadius = (r: number) =>
+                bridge.dispatch({
+                    component: "regularPolygon",
+                    actionName: "changeRadius",
+                    componentIdx: idOf(name),
+                    args: { radius: r },
+                });
+            changeRadius(0);
+            // Drawn as 0, but with a size: it keeps its shape.
+            expect(radius(name), name).toBeGreaterThan(0);
+            expect(radius(name), name).toBeLessThan(1e-8);
+            changeRadius(2.5);
+            expect(radius(name), name).toBeCloseTo(2.5, 5);
+            // A negative radius is that least one too.
+            changeRadius(-1);
+            expect(radius(name), name).toBeGreaterThan(0);
+            expect(radius(name), name).toBeLessThan(1e-8);
+            changeRadius(1);
+            expect(radius(name), name).toBeCloseTo(1, 5);
+        }
     });
 
     it("a collapsible division opens and closes", async () => {

@@ -154,13 +154,6 @@ expect:
     diagnostics:
         - { level: warning, marks: '<ionicCompound name="a">$Li$Ca</ionicCompound>' }
         - { level: warning, marks: '<ionicCompound name="b">$Li<ion symbol="He"/></ionicCompound>' }
-expectedFailures:
-    cells:
-        ref: "#5529"
-        reason: "no warning at two ions that make no compound"
-        fails:
-            - 'after the load: no warning at "<ionicCompound name=\"a\">'
-            - 'after the load: no warning at "<ionicCompound name=\"b\">'
 ```
 
 ```yaml case
@@ -171,14 +164,6 @@ doenetML: <p name="p"><ionicCompound name="a"><atom symbol="Li"/><atom symbol="C
 expect:
     showsOf: [{ name: p, shows: "[\\text{Compuesto iónico no válido}]" }, { name: q, shows: "[Compuesto iónico no válido]" }]
     diagnostics: [{ level: warning, marks: '<ionicCompound name="a"><atom symbol="Li"/><atom symbol="Ca"/></ionicCompound>' }]
-expectedFailures:
-    cells:
-        ref: "#5529, #5573"
-        reason: "the words are in English, with no warning"
-        fails:
-            - 'p shows'
-            - 'q shows'
-            - 'no warning at "<ionicCompound name=\"a\"><atom symbol=\"Li\"/><atom symbol=\"Ca\"/></ionicCompound>"'
 ```
 
 ```yaml case
@@ -241,14 +226,6 @@ expect:
         - { name: p, shows: "\\text{Li}_{2} \\text{O}" }
     diagnostics:
         - { level: warning, marks: <ionicCompound><ion symbol="Li"/> and <ion symbol="O"/></ionicCompound> }
-expectedFailures:
-    cells:
-        ref: "#5525"
-        reason: "the compound is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<ionicCompound>'
-            - 'after the load: unexpected error cells-unsupported at "<ionicCompound>'
 ```
 
 ```yaml case
@@ -266,11 +243,6 @@ expectedFailures:
         reason: "the document does not load"
         fails:
             - "does not load: Error: unexpected value null"
-    cells:
-        ref: "#5521"
-        reason: "no error at a symbol of no element"
-        fails:
-            - 'after the load: no error at "symbol=\"Xx\""'
 ```
 
 ### ionicCompound.no-attributes: it has no `symbol`, `atomicNumber` or `charge`

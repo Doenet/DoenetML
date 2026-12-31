@@ -1,7 +1,0 @@
-{
-    "reference/point.mdx#a1c297c023": {
-        "ref": "#4157",
-        "reason": "the animation can't set a <number> written -4pi, so the point doesn't move",
-        "fails": ["after step 2 (wait): renders p: coords is"]
-    }
-}

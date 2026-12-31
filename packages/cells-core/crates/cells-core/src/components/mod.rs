@@ -117,12 +117,14 @@ impl SentIfGiven {
 /// entry is written as coordinates; none for one left the missing value.
 /// Its label is none, as a point's with none written: an entry of a list
 /// has no label (LISTS-1.4, #2984).
-pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 5] = [
+pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 6] = [
     ("draggable", Some(1.0)),
     ("fixed", Some(0.0)),
     ("fixLocation", Some(0.0)),
     ("label", Some(crate::compile::ir::NO_VALUE)),
     ("labelPosition", None),
+    // Drawn open: an endpoint's that gives the entry (#5308).
+    ("open", Some(0.0)),
 ];
 
 /// Presentation attributes a renderer reads and the core does not, accepted
@@ -909,7 +911,8 @@ impl ComponentType {
 
     /// How many of the `n` components a gathering element of this type
     /// (a collect), planned with `props`, finds it gathers: at most its
-    /// literal `maxNumber`, the first ones; all of them without one.
+    /// literal `maxNumber`, the first ones; all of them without one, or
+    /// with one that can change, which the build applies (#3832).
     pub(crate) fn gathered(self, props: &[crate::compile::ir::Source], n: usize) -> usize {
         use crate::compile::ir::{Leaf, Source};
         match self.prop_index("maxNumber").and_then(|pi| props.get(pi)) {
@@ -1061,6 +1064,9 @@ impl ComponentType {
         if word.is_empty() || word.len() == head.len() {
             return false;
         }
+        if self.entry_of_prop(name).is_some() {
+            return true;
+        }
         // A segment's `endpoint1`, `endpoint2`: a family numbered by entry.
         if self.def().combined_props.iter().any(|(n, _)| *n == name) {
             return true;
@@ -1080,6 +1086,21 @@ impl ComponentType {
             || self
                 .given_list()
                 .is_some_and(|(_, coords, alt)| coords.contains(&word) || alt == Some(word))
+    }
+
+    /// The prop whose entry `name` is, by the name made for it, and the
+    /// entry's number, where the prop holds its entries in one math: a
+    /// pattern's `patternMatch2`, `patternMatches[2]` (PROPERTIES-1.5,
+    /// #5872).
+    pub fn entry_of_prop(self, name: &str) -> Option<(&'static str, i64)> {
+        if self != ComponentType::MatchesPattern {
+            return None;
+        }
+        let digits = name.strip_prefix("patternMatch")?;
+        if !digits.bytes().all(|b| b.is_ascii_digit()) || digits.starts_with('0') {
+            return None;
+        }
+        Some(("patternMatches", digits.parse().ok()?))
     }
 
     /// A prop made of several single-cell props: one of the type's combined
@@ -2054,6 +2075,23 @@ impl ComponentType {
         }
     }
 
+    /// Whether a given value of prop `pi`, of an element with `n_props`
+    /// public props, is one that changes to a formula computed from it: the
+    /// element's value (a `<number>`'s), what a renderer asks for (a
+    /// point's coordinate) or an entry of a list. A parameter (a sequence's
+    /// `from`, how often a sample was drawn) is a constant to it.
+    pub(crate) fn is_changeable_value(self, n_props: usize, pi: usize) -> bool {
+        match self.prop_defs().get(pi) {
+            Some(d) => {
+                d.from == PropFrom::Children
+                    || self.default_prop() == Some(d.name)
+                    || self.value_of_expr(pi).is_some()
+                    || self.is_interactive_prop(n_props, pi)
+            }
+            None => pi < n_props,
+        }
+    }
+
     /// The prop a bare `$name` reference resolves to.
     pub fn default_prop(self) -> Option<&'static str> {
         self.def().default_prop
@@ -2134,6 +2172,12 @@ impl ComponentType {
     /// a Parsons problem, a paginator's controls.
     pub fn reader_works(self) -> bool {
         self.def().flags.worked
+    }
+
+    /// Whether a copy with state of its owner starts it as the source's is
+    /// (`flags: [seeded_with_owner]`).
+    pub(crate) fn seeded_with_owner(self) -> bool {
+        self.def().flags.seeded_with_owner
     }
 
     /// Whether text in it is a list of what it works on, split as a
@@ -2218,6 +2262,12 @@ impl ComponentType {
             self,
             ComponentType::SubsetOfReals | ComponentType::SubsetOfRealsInput
         )
+    }
+
+    /// Whether its property `name` is one function, which has no entries: an
+    /// index into it names nothing (odeSystem.solution, #5537).
+    pub fn prop_is_a_function(self, name: &str) -> bool {
+        self == ComponentType::OdeSystem && self.canonical_prop(name) == "numericalSolution"
     }
 
     /// Whether it draws in a style's colors (INHERITANCE-1.5): a graphical
@@ -2329,6 +2379,24 @@ impl ComponentType {
         settings
     }
 
+    /// The prop of a component of type `of`, the one a row of this type
+    /// stands for, that gives setting `pi` of [`Self::row_settings`]: the
+    /// same of its own type, and by name of one drawn as a point row (an
+    /// `<endpoint>` in a list of points, #5308). A point row's style is
+    /// that of whatever it stands for, a `<vector>` too (LISTS-1.4, #5803).
+    /// None for any other.
+    pub(crate) fn row_setting_of(self, of: ComponentType, pi: usize) -> Option<usize> {
+        if of == self {
+            return Some(pi);
+        }
+        if self.is_point_row() && Some(pi) == self.style_prop() {
+            return of.style_prop();
+        }
+        (self.is_point_row() && of.drawn_as_point_row())
+            .then(|| of.prop_index(self.prop_defs()[pi].name))
+            .flatten()
+    }
+
     /// Whether the style number every type has is the type's
     /// `styleNumber`: it declares none of its own (a `<series>` does).
     pub fn style_is_trailing(self) -> bool {
@@ -2437,7 +2505,13 @@ impl ComponentType {
     /// nor the vertices of a shape over a repeat's or a collect's points,
     /// which are the shape's own (#3847).
     pub fn collected_through(self) -> bool {
-        self != ComponentType::Setup && self.def().machinery != Some(Machinery::OverIterations)
+        !self.is_defined_not_shown() && self.def().machinery != Some(Machinery::OverIterations)
+    }
+
+    /// Whether what it holds is defined there and shown only elsewhere (a
+    /// `<setup>`): it takes no number among what is shown (PROPERTIES-2.4).
+    pub fn is_defined_not_shown(self) -> bool {
+        self == ComponentType::Setup
     }
 
     /// The structural cell of a type built like a repeat (one scope per
@@ -2515,6 +2589,24 @@ impl ComponentType {
             // A value the element types (a function iterates' item): a
             // math handle.
             None if self.plays(Role::Item) => Some((Some(value), value)),
+            _ => None,
+        }
+    }
+
+    /// The op with which the type prop `name` holds a value of makes its
+    /// `text` (or its `latex`) of its expression alone, where it does: an
+    /// atom's `electronConfiguration`, whose text is a configuration's
+    /// (#5527). None where the prop holds no such value.
+    pub fn own_text_op(self, name: &str, latex: bool) -> Option<crate::program::OpSpec> {
+        let Some(PropType::Is(ty)) = self.prop_type(name) else {
+            return None;
+        };
+        let pi = ty.prop_index(if latex { "latex" } else { "text" })?;
+        let PropFrom::Computed { op, args } = ty.prop_defs()[pi].from else {
+            return None;
+        };
+        match args[..] {
+            [ArgFrom::Prop(a)] if ty.expr_of(usize::from(a)).is_some() => Some(op),
             _ => None,
         }
     }
@@ -2876,7 +2968,8 @@ pub(crate) fn attr_is_flag(tag: &str, attr: &str) -> bool {
     !attr.eq_ignore_ascii_case("hide")
         && ComponentType::from_tag(tag).is_some_and(|ty| {
             ty.def().attributes.iter().any(|a| {
-                matches!(a.kind, AttrKind::Flag { .. }) && crate::dast::same_attr(attr, a.name)
+                matches!(a.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
+                    && crate::dast::same_attr(attr, a.name)
             })
         })
 }
@@ -2962,6 +3055,25 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         return matches!(t.value_kind(), Some(K::Number))
             || (quoted && t.value_kind() == Some(K::Boolean));
     }
+    // A random selection's count and the range it selects from, numbers
+    // it reads at load: written empty, read as not written, with a
+    // warning at it (DIAGNOSTICS-2.8, #5400).
+    let selection = ty == ComponentType::Select
+        || ty.tag().starts_with("select")
+        || ty.tag().starts_with("sample");
+    if selection
+        && ["numToSelect", "numSamples", "from", "to", "step", "length"]
+            .iter()
+            .any(|n| n.eq_ignore_ascii_case(attr))
+        && (ty == ComponentType::Select && attr.eq_ignore_ascii_case("numToSelect")
+            || ty
+                .def()
+                .attributes
+                .iter()
+                .any(|a| a.name.eq_ignore_ascii_case(attr)))
+    {
+        return true;
+    }
     // The prop the attribute gives, or the props it combines (a circle's
     // `center`): one a display setting reads, or a style, has its own
     // reading of a bare attribute (a flag's on).
@@ -2983,6 +3095,50 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         }
         _ => false,
     }
+}
+
+/// Whether attribute `attr` of a `<tag>` takes one value, whatever its type:
+/// given a reference to what holds nothing, it is read as written empty, so
+/// as not written (VALUES-1.7, #5716). Not a list, a name or what names a
+/// component; nor a text `<substitute>`'s `replacement`, an empty text there.
+pub(crate) fn attr_takes_one_of_any(tag: &str, attr: &str) -> bool {
+    let Some(ty) = ComponentType::from_tag(tag) else {
+        return false;
+    };
+    if ty == ComponentType::Substitute && attr.eq_ignore_ascii_case("replacement") {
+        return false;
+    }
+    let of_anchor = match ty.anchor_props() {
+        Some(_) => ANCHOR_PRESENTATION_ATTRS,
+        None => &[],
+    };
+    // Declared as lists: a graph's `grid`, a word or two spacings, and a
+    // sequence's parameters, each one value.
+    let of_type: &[&str] = match ty.tag() {
+        "graph" => &["grid"],
+        "sequence" | "repeatForSequence" => &["type", "from", "to", "step", "length"],
+        _ => &[],
+    };
+    attr_takes_one_value(tag, attr, true)
+        || of_type.iter().any(|p| crate::dast::same_attr(attr, p))
+        || ty.def().attributes.iter().any(|a| {
+            crate::dast::same_attr(attr, a.name)
+                && !matches!(
+                    a.kind,
+                    AttrKind::Points { .. }
+                        | AttrKind::Scalars
+                        | AttrKind::Entries
+                        | AttrKind::Written
+                        | AttrKind::Ref
+                        | AttrKind::Component
+                        | AttrKind::Link
+                        | AttrKind::After(_)
+                )
+        })
+        || (PRESENTATION_ATTRS.iter())
+            .chain(of_anchor)
+            .chain(ty.def().presentation)
+            .any(|p| crate::dast::same_attr(attr, p))
 }
 
 /// The named sequence a bare reference to a component of type `ty` reads
@@ -3382,9 +3538,9 @@ mod tests {
         // (`doenet-w0222` at a `<constrainToAngles>`, #2962).
         // `warn_at_child_attribute` marks a child's attribute, a choice's
         // ignored `preSelect` (choiceInput.preselect).
-        // `extend_input_in` finds an input in a referent's choice, which
-        // an inline extend can't show (choiceInput.inline), and
-        // `extend_attr_text` the `inline` its referent writes.
+        // `source_input_in` finds an input in a source's choice, which an
+        // inline copy or extend can't show (choiceInput.inline), and
+        // `extend_chain_attr_text` the `inline` its sources write.
         // `notation_latex` is math notation's LaTeX, an `<m>`'s and an
         // `<md>`'s `latex` (#4266).
         // `answer_list_entry`: a choice input that selects several reads
@@ -3807,7 +3963,50 @@ mod tests {
         // whose cases may be a tuple is an info at load (#4957).
         // `enclosing_copied_attr`: a pretzel problem reads its pretzel's
         // mode, in a copy too (#5501).
-        const PLAN_CTX_METHODS: usize = 369;
+        // `inner_quotient` removed: a fraction input's value is
+        // `SymKind::FractionOf` of its boxes, which writes each (#4905).
+        // `attr_fixed_text_of`, `error_at_attribute_of`: a point's
+        // constraint's negative threshold (#5605).
+        // `extend_chain_attr_text`, `source_input_in`, `input_in_error` and
+        // `marked_here`: an inline copy of a source with an input in a
+        // choice, through copies of copies, and an extend adding one, are
+        // errors at the input or the copy (REFERENCES-1.11, #5340);
+        // `extend_input_in` is gone, as `source_input_in` covers it.
+        // `choice_input_always_holds`: a graph's axis read from a choice
+        // input that always holds one of its words has no info (#5630).
+        // `extended_whole`: an extend of an angle made by points or lines has
+        // its source's measure (#5659).
+        // `chosen_type`: an intersection reads a line a conditional shows
+        // at times (`$cc.n`) by the type its cases share (#5460).
+        // `referent_attr_reads_an_input`: an evaluation of a function whose
+        // `numInputs` a reader decides is an info at load (#5383).
+        // `matrix_input_fixed_bound` and `ref_matrix_input_fixed_bound`: a
+        // matrix input bound to a vector or a matrix keeps their size, and
+        // an action on it is an error at load (#5249).
+        // `warn_beside_list_items`: what a division shown as a list draws
+        // not, beside its items, is a warning at it (section.as-list, #5558).
+        // `ref_prop_of`: a `<text>` reads a label's value, or what an
+        // object's `label` holds, as text, and `is_copy`, which a copy of
+        // a label doesn't (#5790).
+        // `entry_component_type`: a callAction's target that is an entry of
+        // a list of maths is the math there (#4695).
+        // `gathered_item_refs`: a sort's operands, what a collect written
+        // in it gathers (#5528).
+        // `ref_mark`: a boolean as a selection's count is an error at the
+        // reference (#5426).
+        // `sole_marked_text`: a label's one text in inline markup is written
+        // there (#5791).
+        // `word_of_text` and `word_of_boolean`: a math's setting read from a
+        // reference and an answer's or a condition's `simplifyOnCompare`
+        // are read by one rule (ATTRIBUTES-1.4, #5713).
+        // `linked_list` and `copied_max_number`: a list written whole in a
+        // container made with `extend` or `copy` is its source's list, or a
+        // copy of it, and shows as its source's settings say (#5602).
+        // `names_a_conditional_without_else`: a function whose content is one
+        // is the function 0 while it shows nothing (#5205).
+        // `nodes_math`: an attribute's own nodes read as math, where the
+        // element's children are something else (#5927).
+        const PLAN_CTX_METHODS: usize = 392;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -73,6 +73,12 @@ pub(crate) fn a_number_of_text(ty: ComponentType, referent: ComponentType) -> bo
         && matches!(referent, ComponentType::Text | ComponentType::TextInput)
 }
 
+/// Whether a `ty` extending a `referent` reads the text it holds as math: a
+/// `<math>` or an `<angle>` of a `<text>` (REFERENCES-2.2, #4336).
+pub(crate) fn a_math_of_text(ty: ComponentType, referent: ComponentType) -> bool {
+    matches!(ty, ComponentType::Math | ComponentType::Angle) && referent == ComponentType::Text
+}
+
 /// Whether a `ty` extending a `referent` reads what the referent holds as
 /// LaTeX, for a number: a `<number>` or an `<integer>` of a `<latex>`
 /// (VALUES-2.7, #4516).
@@ -284,6 +290,27 @@ pub(crate) fn one_space_each(text: &str) -> Option<String> {
     (out != text).then_some(out)
 }
 
+/// Reference `p` as a `<text>` reads it when it names a label, a label's
+/// `value` or what an object's `label` holds: its text, with the LaTeX it
+/// holds between `\(` and `\)` written as text (`x²`), as `$l.text` is
+/// (INHERITANCE-1.9, #5790). None for any other reference.
+fn label_as_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
+    use crate::components::ComponentType as C;
+    let labelled = match ctx.ref_prop_of(p) {
+        Some((of, name)) => name == "label" || (of == C::Label && name == "value"),
+        None => ctx.ref_elem_type(p) == Some(C::Label),
+    };
+    // A copy holds the label's value as it is, its seed (COPIES-1.1).
+    if !labelled || ctx.is_copy() {
+        return None;
+    }
+    let text = wiring.hidden(Source::reference(p));
+    Some(Source::computed(
+        OpSpec::Sym(SymKind::DelimitedText),
+        vec![text],
+    ))
+}
+
 /// A text of one reference (ADR 0041 decision 5, ADR 0053): a static
 /// sequence's entries joined with commas, or with nothing between them
 /// when it is written `displayWithCommas="false"` (one text entry aliased,
@@ -294,6 +321,9 @@ fn of_reference(
     wiring: &mut ElemWiring,
     p: crate::compile::api::RefId,
 ) -> Wire {
+    if let Some(text) = label_as_text(ctx, wiring, p) {
+        return text.into();
+    }
     if ctx.names_components_in_order(p)
         && let Some(blank) = valueless_any(ctx, p)
     {
@@ -420,6 +450,9 @@ pub(crate) fn shown_text_of(
 /// The text of reference `p` among other content: a static sequence's
 /// entries joined, a value its text ([`shown`]), a text itself.
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
+    if let Some(text) = label_as_text(ctx, wiring, p) {
+        return text;
+    }
     if let Some(source) = collect_text(ctx, wiring, p) {
         return source;
     }

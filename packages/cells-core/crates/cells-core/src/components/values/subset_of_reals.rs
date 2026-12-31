@@ -176,7 +176,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let attrs = Attrs::of(ctx.record());
     let variable = match attrs.variable.as_ref().map(|v| &v.value) {
-        Some(ChildValue::Text { text, .. }) if !text.trim().is_empty() => ctx.symbol(text.trim()),
+        Some(ChildValue::Text { text, .. }) => {
+            let name = super::curve::variable_named(ctx, text);
+            ctx.symbol(&name)
+        }
         // A reference: the expression it stands for (a math input's).
         Some(ChildValue::Reference(p)) => {
             let source = Source::reference(*p);

@@ -18,7 +18,10 @@ import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { listStyleType } from "../src/renderers/doenet/_list-marker";
-import { sliderLabels } from "../src/renderers/doenet/_slider-labels";
+import {
+    sliderLabels,
+    textSliderLabels,
+} from "../src/renderers/doenet/_slider-labels";
 // This file's documents share one store, as one page's document does.
 const store = createDoenetStore();
 
@@ -217,6 +220,52 @@ describe("a slider", () => {
         const width =
             container.querySelector<HTMLElement>("datalist")!.style.width;
         expect(width).toMatch(/^\d+(\.\d+)?px$/);
+    });
+
+    it("of texts runs over their places, with its texts as ticks, as DoenetViewer does (#2997)", async () => {
+        const container = await draw([
+            {
+                name: "slider",
+                props: {
+                    from: 0,
+                    to: 10,
+                    step: 1,
+                    type: "text",
+                    items: ["pear", "fig", "plum"],
+                    index: 1,
+                    value: "fig",
+                    valueForDisplay: "fig",
+                    label: "fruit",
+                    labelHasLatex: false,
+                    showValue: true,
+                },
+            },
+        ]);
+        const input = container.querySelector<HTMLInputElement>("input")!;
+        expect([input.min, input.max, input.step, input.value]).toEqual([
+            "0",
+            "2",
+            "1",
+            "1",
+        ]);
+        expect(container.querySelector("label")!.textContent).toBe(
+            "fruit = fig",
+        );
+        const labels = [...container.querySelectorAll("datalist option")].map(
+            (e) => e.getAttribute("label"),
+        );
+        expect(labels).toEqual(["pear", "fig", "plum"]);
+        // Too long for the track: three letters of each but the last.
+        const cut = textSliderLabels(["a long text", "ab", "another one"], 300);
+        expect(cut.map((l) => l.label)).toEqual([
+            "a l...",
+            "ab",
+            "another one",
+        ]);
+        // Too many even for that: the first alone.
+        expect(textSliderLabels(["pear", "fig", "plum"], 60)).toEqual([
+            { index: 0, label: "pear" },
+        ]);
     });
 
     it("turns its tick labels with rotateTickLabels, fitting more of them, as DoenetViewer does", async () => {

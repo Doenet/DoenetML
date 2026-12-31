@@ -738,6 +738,17 @@ fn direction(
         let uy = wiring.hidden(Source::op(OpSpec::Sub, vec![y2, y1]));
         return Ok([ux, uy]);
     }
+    // A ray's direction (#5794), which a drag of the second point turns.
+    if let GivenPoint::Ref(r) = p
+        && ctx.reference_type(r)? == Some(ComponentType::Ray)
+    {
+        let [ux, uy] = [
+            ctx.with_prop(r, "directionX")?,
+            ctx.with_prop(r, "directionY")?,
+        ]
+        .map(|u| wiring.hidden(Source::reference(u)));
+        return Ok([ux, uy]);
+    }
     // A literal direction holds what a drag of the second point writes,
     // saved by the attribute (SAVING-2.1).
     Ok(wiring.hidden_point_of(&p, by, 0))

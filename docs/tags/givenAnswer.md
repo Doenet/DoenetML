@@ -50,12 +50,6 @@ expect:
     renders:
         ga: { heading: Respuesta }
         sol: { heading: Solución }
-expectedFailures:
-    cells:
-        ref: "#5728"
-        reason: "it is Answer in every language"
-        fails:
-            - 'after the load: renders ga: heading is "Answer", expected "Respuesta"'
 ```
 
 ```yaml case

@@ -1232,7 +1232,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
-            it("an object focused, which the cells bridge doesn't translate yet", async () => {
+            it("an object focused", async () => {
                 const objects = [
                     '<point name="s">(1,1)</point>',
                     '<polygon name="s" vertices="(0,0) (1,0) (0,1)"/>',
@@ -1270,15 +1270,6 @@ for (const core of ["js", "cells"] as CoreName[]) {
                         core,
                     );
                 for (const object of objects) {
-                    if (core === "cells") {
-                        // A bridge that throws is a failure of the step.
-                        // Once it translates a focus (#5903), both cores
-                        // are held to what is below.
-                        expect(await run(object, "1")).toMatch(
-                            /^after step 1 \(focus\): Error: [^\n]*Focused/,
-                        );
-                        continue;
-                    }
                     expect(await run(object, "1")).eq("");
                     // A false claim fails: the focus counted once.
                     expect(await run(object, "0")).toMatch(

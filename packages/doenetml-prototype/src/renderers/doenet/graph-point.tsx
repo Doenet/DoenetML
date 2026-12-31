@@ -11,7 +11,9 @@ import {
     setFixed,
     useGraphObjects,
     sendClicked,
+    sendFocused,
 } from "./jsxgraph/use-graph-objects";
+import { onDrag } from "./jsxgraph/drag-object";
 import { look, POINT_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
@@ -67,19 +69,19 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
                 [0, 0],
                 look.point(),
             );
-            point.on("drag", () => {
-                const [x, y] = clampToBoard(point.X(), point.Y(), board);
-                if (x !== point.X() || y !== point.Y()) setCoords(point, x, y);
+            onDrag(point, [point], resync, ([asked]) => {
+                const [x, y] = clampToBoard(...asked, board);
                 send("move", { x, y });
+                return [[x, y]];
             });
-            point.on("up", resync);
             onClick(point, () => {
                 if (!latest.current.switchable) {
                     return;
                 }
                 send("switchPoint");
             });
-            sendClicked(point, send, "pointClicked");
+            sendClicked([point], send, "pointClicked");
+            sendFocused([point], send, "pointFocused");
             return {
                 objects: [point],
                 point,

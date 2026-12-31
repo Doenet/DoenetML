@@ -1677,10 +1677,8 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(
         &[
             ComponentType::AnyOrder,
-            ComponentType::Group,
             ComponentType::ItemList,
             ComponentType::Match,
-            ComponentType::Module,
         ],
         "rendered",
         "true",

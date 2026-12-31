@@ -2,6 +2,7 @@
 //! ("Figure 2"), a footnote's marker. Each is counted when it is read, by
 //! walking the built document in order through the active cases only, as
 //! a section's full number is composed when read (`document/sections.rs`).
+//! What a `<setup>` holds is counted apart (PROPERTIES-2.4).
 
 use super::*;
 use crate::components::Counter;
@@ -86,6 +87,17 @@ impl Document {
                     count.found = takes.then_some(count.n);
                     return true;
                 }
+            }
+            if ty.is_defined_not_shown() {
+                // Counted apart: none of it counts for what is shown
+                // (PROPERTIES-2.4).
+                let (n, reads) = (std::mem::take(&mut count.n), count.reads.len());
+                if self.count_in(k, count) {
+                    return true;
+                }
+                count.n = n;
+                count.reads.truncate(reads);
+                continue;
             }
             if self.count_in(k, count) {
                 return true;

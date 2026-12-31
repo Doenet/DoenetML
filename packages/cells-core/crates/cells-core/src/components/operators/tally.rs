@@ -112,6 +112,12 @@ fn math_key(text: &str, opts: Option<&crate::sym::ParseOpts>) -> Option<Written>
     })
 }
 
+/// What math `text` is compared by: Some(None) for a blank, or text that
+/// doesn't parse, which is one, and equals nothing (VALUES-2.5, #4616).
+fn told(text: &str, opts: Option<&crate::sym::ParseOpts>) -> Option<Option<Written>> {
+    Some(math_key(text, opts))
+}
+
 /// An item equal to no declared category (`doenet-i0050`).
 const OUTSIDE: &str = "doenet-i0050";
 
@@ -203,6 +209,29 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         return plan_distinct(ctx, ops, mode, &live);
     }
     let cats = ctx.list_entries(attrs.categories, f64::INFINITY)?;
+    // A category read as math that doesn't parse is a blank, with an error
+    // at the attribute, as at any attribute (VALUES-1.2, #4616): once.
+    if mode == Mode::Math {
+        let bad = cats.iter().find_map(|c| match c {
+            ListEntry::Text(_, text) => {
+                let text = text.trim();
+                let parsed = crate::sym::Engine::new().parse_tree::<u32>(text);
+                parsed.err().map(|reason| Error::BadMath {
+                    text: text.to_string(),
+                    reason,
+                })
+            }
+            _ => None,
+        });
+        if let Some(error) = bad {
+            ctx.error_at_attribute(
+                "categories",
+                error.code(),
+                &error.to_string(),
+                &error.args(),
+            );
+        }
+    }
     let k = cats.len();
     let any_text = cats.iter().any(|c| matches!(c, ListEntry::Text(..)));
     if k >= MAX_VEC_IN {
@@ -236,7 +265,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         parsed,
                     ));
                     keys.push(m);
-                    written.push(math_key(&text, None));
+                    written.push(told(&text, None));
                     shown.push(Wire::own(s));
                     continue;
                 }
@@ -257,7 +286,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     None if mode == Mode::Number => wiring.hidden(Source::constant(NO_VALUE)),
                     _ => s,
                 });
-                written.push(Some(by.unwrap_or(Written::Text(text))));
+                written.push(Some(Some(by.unwrap_or(Written::Text(text)))));
                 shown.push(Wire::own(s));
             }
             ListEntry::Ref(p) => {
@@ -296,7 +325,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let repeated = written
         .iter()
         .enumerate()
-        .any(|(i, a)| a.is_some() && written[i + 1..].iter().any(|b| b.is_some() && b == a));
+        .any(|(i, a)| matches!(a, Some(Some(_))) && written[i + 1..].iter().any(|b| b == a));
     if repeated {
         ctx.warn(
             REPEATED,
@@ -313,7 +342,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let key = |w: &WrittenText| match (mode, w.text.as_str()) {
             (Mode::Number | Mode::Math, "") => Some(None),
             (Mode::Number, text) => Some(real_number(text).map(Written::Number)),
-            (Mode::Math, text) => math_key(text, w.opts.as_ref()).map(Some),
+            (Mode::Math, text) => told(text, w.opts.as_ref()),
             (Mode::Text, text) => match w.kind {
                 ValueKind::Text => Some(Some(Written::Text(text.to_string()))),
                 // A math's text is as it is shown; a number's isn't told.
@@ -324,8 +353,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             },
             _ => None,
         };
-        let mut cats: Vec<Option<Option<Written>>> =
-            written.into_iter().map(|w| w.map(Some)).collect();
+        let mut cats: Vec<Option<Option<Written>>> = written;
         for (j, w) in named {
             cats[j] = key(&w);
         }

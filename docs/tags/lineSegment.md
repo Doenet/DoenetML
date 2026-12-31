@@ -127,11 +127,6 @@ expectedFailures:
         reason: "no warning at a point written with a blank coordinate"
         fails:
             - 'after the load: no warning at "endpoints=\"(1,2) (,5)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "endpoints=\"(1,2) (,5)\""'
 ```
 
 ```yaml case

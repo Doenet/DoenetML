@@ -315,13 +315,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "<searchSorted target=\"10\">$a</searchSorted>"'
             - 'after the load: no warning at "<searchSorted target=\"4\">$b</searchSorted>"'
-    cells:
-        ref: "#5772"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<searchSorted target=\"10\">$a</searchSorted>"'
-            - 'after the load: no warning at "<searchSorted target=\"4\">$b</searchSorted>"'
-            - 'after the load: no warning at "<searchSorted target=\"4\">$c</searchSorted>"'
 ```
 
 ```yaml case
@@ -403,11 +396,6 @@ expectedFailures:
             - 'after the load: no warning at "<searchSorted allowUnsorted target=\"2\">$e</searchSorted>"'
             - 'after the load: unexpected info doenet-i0049 at "<searchSorted target=\"1 2 3\"/>"'
             - 'after the load: unexpected info doenet-i0049 at "<searchSorted allowUnsorted target=\"2\">$e</searchSorted>"'
-    cells:
-        ref: "#5773"
-        reason: "no warning with several targets"
-        fails:
-            - 'after the load: no warning at "<searchSorted target=\"1 2 3\"/>"'
 ```
 
 ### searchSorted.no-target: with no `target`, it is an error

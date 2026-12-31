@@ -83,7 +83,10 @@ was an unsupported tag.
    a fixed seed, the same partial Fisher and Yates, so a document asking
    for more variants keeps the ones it had. Variant *k* of a document
    names a combination in each core, but not the same one, as every draw
-   already differs between the cores (ADR 0037).
+   already differs between the cores (ADR 0037). Amended 2026-12-31: the
+   maintainer decided that variant numbers needn't name the same draws as
+   in the current core. A port of the current core's order
+   (`seedrandom.alea("0")`, 78b53ad2) was reverted.
 
 ## Considered options
 
@@ -120,8 +123,10 @@ was an unsupported tag.
   variants of a `type="math"` selection, of `<selectPrimeNumbers>` and of a conditional
   content's branches (counted as not countable, or as one when every
   component under it has one).
-- Open question for the user: should variant *k* show in the cells core
-  what it shows in the current core? That needs the current core's
+- Decided 2026-12-31 by the maintainer: variant *k* needn't show in the
+  cells core what it shows in the current core (item 6). What was the
+  open question: should variant *k* show in the cells core what it shows
+  in the current core? That needs the current core's
   generator in Rust: at least for the order of unique combinations, where
   one test (`uniqueVariants.test.ts` "limit variants") asks that the first
   ten of 1296 combinations show more than four letters in each place,

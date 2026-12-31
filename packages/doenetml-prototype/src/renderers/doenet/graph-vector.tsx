@@ -10,9 +10,10 @@ import {
     setFixed,
     setVisible,
     useGraphObjects,
-    xy,
     sendClicked,
+    sendFocused,
 } from "./jsxgraph/use-graph-objects";
+import { onDrag } from "./jsxgraph/drag-object";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
@@ -63,17 +64,14 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node, htmlId }) => {
             }) => {
                 send("moveVector", args);
             };
-            arrow.on("drag", () =>
-                move({ tailcoords: xy(tail), headcoords: xy(head) }),
+            onDrag(arrow, [tail, head], resync, ([t, h]) =>
+                move({ tailcoords: t, headcoords: h }),
             );
-            tail.on("drag", () => move({ tailcoords: xy(tail) }));
-            head.on("drag", () => move({ headcoords: xy(head) }));
-            sendClicked(arrow, send, "vectorClicked");
-            const objects = [arrow, tail, head];
-            for (const o of objects) {
-                o.on("up", resync);
-            }
-            return { objects, arrow, tail, head };
+            onDrag(tail, [tail], resync, ([t]) => move({ tailcoords: t }));
+            onDrag(head, [head], resync, ([h]) => move({ headcoords: h }));
+            sendClicked([arrow, tail, head], send, "vectorClicked");
+            sendFocused([arrow, tail, head], send, "vectorFocused");
+            return { objects: [arrow, tail, head], arrow, tail, head };
         },
         update: (
             { arrow, tail, head },

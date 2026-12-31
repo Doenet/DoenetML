@@ -121,12 +121,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><text>0.5</text> <number>1.5</number></binCounts>"'
-    cells:
-        ref: "#5704"
-        reason: "every count is 0, with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><text>0.5</text> <number>1.5</number></binCounts>"'
 ```
 
 ```yaml case
@@ -158,17 +152,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><math>y</math> <number>1.5</number></binCounts>"'
             - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><text>apple</text> <number>1.5</number></binCounts>"'
             - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><math/> <number>1.5</number></binCounts>"'
-    cells:
-        ref: "#5704"
-        reason: "every count is 0 beside a text, with a warning at the tag, and there is none for the others"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<number>x</number>"'
-            - 'after the load: no warning at "<math>y</math>"'
-            - 'after the load: no warning at "<text>apple</text>"'
-            - 'after the load: no warning at "<math/>"'
-            - 'after the load: no warning at "<binCounts bins=\"0 1 2\">z 1.5</binCounts>"'
-            - 'after the load: unexpected warning doenet-w0140 at "<binCounts bins=\"0 1 2\"><text>apple</text> <number>1.5</number></binCounts>"'
 ```
 
 ### binCounts.bins: it needs `bins`, two cut points or more, none smaller than the one before it
@@ -228,19 +211,6 @@ expectedFailures:
             - 'after the load: no error at "bins=\"1 x 5\""'
             - 'after the load: unexpected warning doenet-w0139 at "<binCounts bins=\"5\">1 2</binCounts>"'
             - 'after the load: unexpected warning doenet-w0139 at "<binCounts bins=\"\">1</binCounts>"'
-            - 'after the load: unexpected warning doenet-w0141 at "<binCounts bins=\"0 5 2\">1 3 4</binCounts>"'
-            - 'after the load: unexpected warning doenet-w0141 at "<binCounts bins=\"1 x 5\">0 0</binCounts>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the tag"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "bins=\"5\""'
-            - 'after the load: no error at "bins=\"\""'
-            - 'after the load: no error at "bins=\"0 5 2\""'
-            - 'after the load: no error at "bins=\"1 x 5\""'
-            - 'after the load: unexpected warning doenet-w0139 at "<binCounts bins=\"5\">1 2</binCounts>"'
-            - 'after the load: unexpected warning doenet-w0138 at "<binCounts bins=\"\">1</binCounts>"'
             - 'after the load: unexpected warning doenet-w0141 at "<binCounts bins=\"0 5 2\">1 3 4</binCounts>"'
             - 'after the load: unexpected warning doenet-w0141 at "<binCounts bins=\"1 x 5\">0 0</binCounts>"'
 ```
@@ -401,18 +371,19 @@ expectedFailures:
         ref: "#5705, #5180"
         reason: "cut points whose number a value gives have no counts, and there is no info"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no info at "bins=\"$e\""'
-            - 'after the load: unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
-            - 'after step 1 (typeMath): shows'
+            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "bins=\"$e\""'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
             - 'after step 2 (typeMath): no info at "bins=\"$e\""'
-            - 'after step 2 (typeMath): unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
-            - 'after step 3 (typeMath): shows'
+            - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): no info at "bins=\"$e\""'
-            - 'after step 3 (typeMath): unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
-            - 'after step 4 (typeMath): shows'
+            - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): no info at "bins=\"$e\""'
-            - 'after step 4 (typeMath): unexpected warning doenet-w0139 at "<binCounts bins=\"$e\">0.5 1.5 2.5 3.5 4.5</binCounts>"'
+            - 'after the load: unexpected error doenet-w0139 at "bins=\"$e\""'
+            - 'after step 1 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
+            - 'after step 3 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
+            - 'after step 4 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
 ```

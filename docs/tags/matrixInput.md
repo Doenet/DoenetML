@@ -659,14 +659,6 @@ steps:
                       ],
               },
       }
-expectedFailures:
-    cells:
-        ref: "#4937"
-        reason: "a reference child binds it, but a <math> child is refused"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unsupported at "<matrixInput name=\"k\"><math>(c,d)^T</math></matrixInput>"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -757,12 +749,6 @@ expectedFailures:
             - 'no info at "$f[2][1]"'
             - 'no info at "<math name=\"x\">1</math>"'
             - 'unexpected warning doenet-w0194 at "<matrix name=\"N\">'
-    cells:
-        ref: "#5444"
-        reason: "a warning at the matrix, and no info at the math it doesn't use"
-        fails:
-            - 'no info at "<math name=\"x\">1</math>"'
-            - 'unexpected warning doenet-w0194 at "<matrix name=\"N\">'
 ```
 
 ```yaml case
@@ -840,11 +826,10 @@ expectedFailures:
             - 'no error at "<updateValue name=\"u\" target=\"$mv.numRows\" newValue=\"3\"/>"'
     cells:
         ref: "#5249"
-        reason: "no diagnostic at load"
+        reason: "no info at the input, at load"
         fails:
             - 'no info at "<matrixInput name=\"mv\" bindValueTo=\"$v\"/>"'
             - 'no info at "<matrixInput name=\"mm\" bindValueTo=\"$M\"/>"'
-            - 'no error at "<updateValue name=\"u\" target=\"$mv.numRows\" newValue=\"3\"/>"'
 ```
 
 ```yaml case
@@ -867,10 +852,8 @@ expectedFailures:
             - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
     cells:
         ref: "#5249"
-        reason: "they are drawn, and there is no info at load"
+        reason: "no info at the input, at load"
         fails:
-            - 'after the load: renders a: sizeControls'
-            - 'after the load: renders b: sizeControls'
             - 'after the load: no info at "<matrixInput name=\"a\">$v</matrixInput>"'
             - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
 ```
@@ -1392,11 +1375,6 @@ expectedFailures:
             - 'no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
             - "after step 2 (typeMath): p shows"
             - "after step 4 (click): p shows"
-    cells:
-        ref: "#5249, #4939"
-        reason: "no error at the action that can never work, at load"
-        fails:
-            - 'no error at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,9,9)\"/>"'
 ```
 
 ## Errors

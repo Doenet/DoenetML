@@ -1175,6 +1175,16 @@ impl<'a> SourceReader<'a> {
                     }
                     let (rt, re) = self.static_target(ar, t, p)?;
                     let named = &self.outlined(rt).elems[re.index()];
+                    // An input stands for its value, which the build
+                    // gathers when it is of the type (REFERENCES-1.3,
+                    // #5038): no element here to count.
+                    let value_of_type = named.component_type.is_input()
+                        && named.component_type.typing().and_then(|t| t.stands_in).is_some_and(
+                            |s| matches!(s, crate::components::types::StandsIn::IsItsValue { ty: v, .. } if v == ty || crate::components::types::is_a(v, ty)),
+                        );
+                    if value_of_type {
+                        return None;
+                    }
                     if named.component_type == ty {
                         found.push((rt, re));
                     } else if !matches!(named.body, Body::Plain)
@@ -1640,10 +1650,47 @@ impl<'a> SourceReader<'a> {
         self.names_math_list(ar, t, p)
             && match ar.refs[p.index()].prop {
                 Some(rp) => rp.is_points_as_math() && self.static_target(ar, t, p).is_some(),
-                None => self
-                    .static_target(ar, t, p)
-                    .is_some_and(|(rt, x)| self.input_holds_a_list(ar, rt, x) == Some(true)),
+                None => self.static_target(ar, t, p).is_some_and(|(rt, x)| {
+                    self.input_holds_a_list(ar, rt, x) == Some(true)
+                        || self.list_of_a_list_input(ar, rt, x)
+                }),
             }
+    }
+
+    /// Whether element `x` of template `t` is a list of values (no points)
+    /// over a value whose content is one reference, by a bare name, to a list
+    /// input (`<list type="math">$i</list>`): that input's list of points
+    /// (#5779).
+    pub(in crate::compile) fn list_of_a_list_input(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        x: ElemId,
+    ) -> bool {
+        let d = self.dast;
+        let el = self.elem(t, x);
+        if !crate::components::values::over_value::is_over_value_of_values(el.component_type)
+            || el.node == NodeId::NONE
+        {
+            return false;
+        }
+        let mut kids = (d.children(el.node).iter().copied())
+            .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+        let (Some(m), None) = (kids.next(), kids.next()) else {
+            return false;
+        };
+        if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+            return false;
+        }
+        let &[name] = d.macro_path(m) else {
+            return false;
+        };
+        self.lookup(t, x, name)
+            .ok()
+            .flatten()
+            .is_some_and(|(hops, r)| {
+                self.input_holds_a_list(ar, self.template_up(t, hops), r) == Some(true)
+            })
     }
 
     /// Whether reference `p` of template `t` names whole a list of maths

@@ -231,11 +231,6 @@ expectedFailures:
         fails:
             - 'no info at "<point name=\"C\">(5,$i)</point>"'
             - 'no info at "data=\"$A $B $C\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "data=\"$A $B $C\""'
 ```
 
 ```yaml case

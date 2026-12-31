@@ -40,3 +40,20 @@ fn a_count_of_ten_thousand_typed_rebuilds_quickly() {
     type_into(&mut d, "n", "2");
     assert_eq!(text(&d, "q"), "(1, 2) ＿");
 }
+
+/// More than the 10,000 it makes: `finalIterate` is the last one made, not
+/// a blank, at load and once a reader asks for them.
+#[test]
+fn the_final_iterate_past_the_most_made_is_the_last_made() {
+    let mut d = load(
+        r#"<function name="f">x+1</function><mathInput name="n" prefill="4"/>
+<functionIterates name="a" function="$f" initialValue="0" numIterates="20000"/>
+<functionIterates name="b" function="$f" initialValue="0" numIterates="$n"/>
+<p name="p">$a.numItems $a.finalIterate</p><p name="q">$b.numItems $b.finalIterate</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&d, "p"), "10000 10000");
+    assert_eq!(text(&d, "q"), "4 4");
+    type_into(&mut d, "n", "20000");
+    assert_eq!(text(&d, "q"), "10000 10000");
+}

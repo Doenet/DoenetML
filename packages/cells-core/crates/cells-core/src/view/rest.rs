@@ -875,12 +875,21 @@ fn pretzel_places(r: &mut Reader<'_>, c: CompIdx) -> Value {
         };
         let shown = pick(r.cell(cells[i]));
         let paired = pick(r.cell(cells[n + i]));
+        // A hidden statement isn't drawn; its problem's answer and box
+        // are (#5044).
+        let statement_hidden = shown
+            .and_then(|k| children_of_type(doc, k, "statement").last().copied())
+            .is_some_and(|st| super::read::hidden_by_hide(r, st));
         let mut last = |k: Option<CompIdx>, ty: &str| -> Value {
             k.and_then(|k| children_of_type(doc, k, ty).last().copied())
                 .and_then(|f| r.id_of(f))
                 .map_or(Value::Null, Value::from)
         };
-        let statement = last(shown, "statement");
+        let statement = if statement_hidden {
+            Value::Null
+        } else {
+            last(shown, "statement")
+        };
         let answer = last(paired, "givenAnswer");
         let response = last(shown, "_pretzelResponse");
         out.push(json!({ "statement": statement, "answer": answer, "response": response }));
@@ -1214,7 +1223,10 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 props: Some(|r, c| {
                     let (rows, columns) = (r.num(c, "numRows"), r.num(c, "numColumns"));
                     // Shown unless written false: the core's default (`echo("true")`).
-                    let show = super::graph::flag_or(r.doc, c, "showSizeControls", true);
+                    // Bound to a vector or a matrix, whose size can't
+                    // change, they aren't drawn (#5249).
+                    let show = super::graph::flag_or(r.doc, c, "showSizeControls", true)
+                        && !(prop_cell(r.doc, c, "sizeFixed").is_some() && r.bool(c, "sizeFixed"));
                     let width = box_width(r, c);
                     let mut out = input_with(
                         r,
@@ -1370,7 +1382,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     props([
                         ("open", r.bool(c, "open").into()),
                         ("canBeClosed", true.into()),
-                        ("sectionName", "Answer".into()),
+                        ("sectionName", r.word("givenAnswer", "Answer").into()),
                         ("hide", false.into()),
                     ])
                 }),
@@ -1404,8 +1416,16 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     let index = doc
                         .children(c)
                         .filter_map(|k| match k {
-                            Child::Component(k) => Some(k),
-                            Child::Text(_) => None,
+                            // A `<setup>` is no page (#5555).
+                            Child::Component(k)
+                                if !super::kinds::is(
+                                    doc.component_type(k),
+                                    super::kinds::OMITTED,
+                                ) =>
+                            {
+                                Some(k)
+                            }
+                            _ => None,
                         })
                         .position(|k| k == child);
                     let current = r.num(c, "currentPage");

@@ -188,13 +188,21 @@ fn an_extend_of_another_type_aliases_none_of_its_ports() {
 /// the copy forever.
 #[test]
 fn a_branch_that_copies_the_branch_it_is_in_is_a_cycle() {
-    for src in [
-        r#"<select name="outer"><option name="k"><select><option><math>1</math></option><option copy="$k"/></select></option></select><p name="p">a</p>"#,
-        r#"<select name="outer"><option name="k"><select><option><math>1</math></option><option extend="$k"/></select></option></select><p name="p">a</p>"#,
+    // An extend of an option is no option, an error at it, rather than a
+    // cycle (REFERENCES-1.9, #5087).
+    for (src, code) in [
+        (
+            r#"<select name="outer"><option name="k"><select><option><math>1</math></option><option copy="$k"/></select></option></select><p name="p">a</p>"#,
+            "doenet-e0005",
+        ),
+        (
+            r#"<select name="outer"><option name="k"><select><option><math>1</math></option><option extend="$k"/></select></option></select><p name="p">a</p>"#,
+            "doenet-e0061",
+        ),
     ] {
         let doc = load(src).unwrap();
         assert!(
-            doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"),
+            doc.diagnostics().iter().any(|d| d.code == code),
             "{:?}",
             doc.diagnostics()
         );

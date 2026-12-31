@@ -280,17 +280,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"a\" through=\"(1,2)\" endpoint=\"(3,4,5)\"/>"'
             - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"b\" through=\"(1,2)\" direction=\"(3,4,5)\"/>"'
             - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"c\" endpoint=\"(1,2)\" direction=\"(3,4,5)\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the ray, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<ray name=\"a\" through=\"(1,2)\" endpoint=\"(3,4,5)\"/>"'
-            - 'after the load: no error at "<ray name=\"b\" through=\"(1,2)\" direction=\"(3,4,5)\"/>"'
-            - 'after the load: no error at "<ray name=\"c\" endpoint=\"(1,2)\" direction=\"(3,4,5)\"/>"'
-            - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"a\" through=\"(1,2)\" endpoint=\"(3,4,5)\"/>"'
-            - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"b\" through=\"(1,2)\" direction=\"(3,4,5)\"/>"'
-            - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"c\" endpoint=\"(1,2)\" direction=\"(3,4,5)\"/>"'
 ```
 
 ```yaml case
@@ -318,8 +307,8 @@ expectedFailures:
             - 'no info at "direction=\"$d\""'
             - 'after step 1 (typeMath): unexpected info doenet-w0006 at "<ray name=\"r\" endpoint=\"(1,2)\" direction=\"$d\"/>"'
     cells:
-        ref: "#5458, #5180"
-        reason: "it is still drawn in the plane, and there is no info at load where a reader could cause it"
+        ref: "#5458"
+        reason: "it is still drawn in the plane"
         fails:
             - "after step 1 (typeMath): renders r: endpoint"
             - "after step 1 (typeMath): renders r: through"
@@ -347,12 +336,6 @@ expect:
         - { level: warning, marks: 'endpoint="(1,)"' }
 expectedFailures:
     js:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "through=\"(,3)\""'
-            - 'after the load: no warning at "endpoint=\"(1,)\""'
-    cells:
         ref: "#5482"
         reason: "no warning at a point written with a blank coordinate"
         fails:

@@ -43,11 +43,11 @@ fn balanced_brackets_keep_their_commas() {
 }
 
 /// An object or notation with no value (a `<line>`, an `<atom>`, an
-/// `<m>`) in a list of points, vectors or intervals is a blank with a
-/// warning, as the type's tag makes it: a type mix, not the list's error
-/// (#3263).
+/// `<m>`) in a list of points, vectors or intervals is a blank with an
+/// error, as the type's tag makes it: a type mix, which can never work,
+/// not the list's own error (#3263, #3311).
 #[test]
-fn a_valueless_entry_in_a_list_of_points_is_a_blank_with_a_warning() {
+fn a_valueless_entry_in_a_list_of_points_is_a_blank_with_an_error() {
     for (src, shows) in [
         (
             r#"<setup><line name="k" through="(0,0) (1,1)"/></setup><p name="p"><list type="point">$k (1,2)</list></p>"#,
@@ -70,7 +70,7 @@ fn a_valueless_entry_in_a_list_of_points_is_a_blank_with_a_warning() {
         assert_eq!(shown(&doc, "p"), shows, "{src}");
         assert_eq!(
             diagnostics(&doc),
-            [("Warning".to_string(), "doenet-w0203")],
+            [("Error".to_string(), "doenet-w0203")],
             "{src}"
         );
     }
@@ -121,9 +121,9 @@ fn a_repeat_or_a_group_holding_one_in_a_number_is_a_type_mismatch() {
     assert_eq!(
         diagnostics(&doc),
         [
-            ("Warning".to_string(), "doenet-w0203"),
-            ("Warning".to_string(), "doenet-w0203"),
-            ("Warning".to_string(), "doenet-w0203")
+            ("Error".to_string(), "doenet-w0203"),
+            ("Error".to_string(), "doenet-w0203"),
+            ("Error".to_string(), "doenet-w0203")
         ]
     );
 }

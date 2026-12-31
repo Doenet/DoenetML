@@ -165,6 +165,7 @@ fn ignored_attributes(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
             name,
             code,
             &format!("{name} {when}"),
+            &[],
             vec![("attributes", vec![name.to_string()])],
         );
     }

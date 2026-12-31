@@ -1043,7 +1043,7 @@ impl<'a> Planning<'a> {
                 self.rd.one_component_each_case(cid)
             }
             true => self.rd.one_component_cases(cid),
-            false => def.num_to_select == Some(1),
+            false => self.picks_one_list(cid),
         };
         if !one || def.branches.is_empty() {
             return ChoiceItem::Other;
@@ -1949,8 +1949,32 @@ impl<'a> Planning<'a> {
         // A clone in a copied container (a module copy's `$a.binary`) has
         // no record of its own: as many entries as its original.
         let row = self.rd.own_row(t, x);
-        if row.cloned
-            && self.parsed.record_ref(t, x).is_none()
+        // So has a copy of a type that counts its own (a
+        // `<selectFromSequence copy="$s" sort/>`) that writes nothing its
+        // count reads: its record holds none of its referent's attributes
+        // (#5392). A selection's or a sample's count reads only how many
+        // it draws; a sequence's, every parameter.
+        let bare_counted = row.component_type.def().static_count.is_some()
+            && (row.node == NodeId::NONE || {
+                let tag = row.component_type.tag();
+                let draws = tag.starts_with("select") || tag.starts_with("sample");
+                self.rd.dast.attrs(row.node).all(|a| {
+                    let name = self.rd.dast.attr_name(a);
+                    let counts = if draws {
+                        &["numToSelect", "numSamples"][..]
+                    } else {
+                        &["from", "to", "step", "length", "exclude", "type"][..]
+                    };
+                    !counts.iter().any(|c| c.eq_ignore_ascii_case(name))
+                })
+            })
+            // And one of positions counted by the target its referent
+            // writes (`<indexOf extend="$i"/>`, #5358).
+            || row.component_type.plays(Role::IndexPositions)
+                && row.node != NodeId::NONE
+                && row.extend.is_some()
+                && self.rd.dast.attr_peek(row.node, "target").is_none();
+        if (row.cloned && self.parsed.record_ref(t, x).is_none() || bare_counted)
             && let Some(q) = row.extend
         {
             visiting.push((t, x));
@@ -2235,6 +2259,18 @@ impl<'a> Planning<'a> {
         // entries as it makes, known only when built, among entries the
         // list fixes (#4176). Refused, not read as one entry.
         let mut pieces = pieces;
+        // Where values are computed over, a group holding one reference to a
+        // list is that list, as a group with the list written in it is
+        // (LISTS-2.4, LISTS-1.7, #5355).
+        if !lists {
+            for piece in pieces.iter_mut() {
+                if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
+                    && let Some(q) = self.list_a_group_names(t, p)
+                {
+                    *piece = ListPiece::Reference(q);
+                }
+            }
+        }
         for piece in pieces.iter_mut() {
             if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece {
                 if matches!(piece, ListPiece::Reference(_)) {
@@ -2821,6 +2857,22 @@ impl<'a> Planning<'a> {
         !row.component_type.is_input() && self.rd.holds_text_beside(template)
     }
 
+    /// The list, the repeat or the collect that reference `p`, planned from
+    /// template `t`, names through a group holding one reference to it and
+    /// nothing else, as deep as such groups go (LISTS-2.4, #5355): as
+    /// written in the group. None for any other reference.
+    pub(super) fn list_a_group_names(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let q = (self.rd)
+            .through_groups_of_a_ref(&mut self.ar, t, p)
+            .ok()
+            .filter(|q| *q != p)?;
+        let (rd, ar) = (&self.rd, &self.ar);
+        (rd.names_a_list_value(ar, t, q)
+            || rd.names_iterations(ar, t, q, false)
+            || rd.names_a_collect(ar, t, q))
+        .then_some(q)
+    }
+
     /// What the `<group>` reference `p`, planned from template `t`, names
     /// holds, when it names a group by its path alone (ADR 0076 §5,
     /// LISTS-2.11): `None` for anything else.
@@ -2941,7 +2993,7 @@ impl<'a> Planning<'a> {
         let Body::Choice(cid) = self.rd.referent_row(rt, *x).body else {
             return None;
         };
-        if self.rd.choice(cid).num_to_select == Some(1) {
+        if self.picks_one_list(cid) {
             return None;
         }
         let ty = self.rd.ref_target_type(&self.ar, t, p).ok()??;
@@ -2950,6 +3002,21 @@ impl<'a> Planning<'a> {
         (!named && plan.prop.is_none() && plan.entries.is_empty())
             .then_some(index.constant_value() == Some(1))
             .filter(|_| ty.entry_row().is_some() || ty.lists_items())
+    }
+
+    /// Whether select `cid` picks one, read as a list's item: one of
+    /// `numToSelect` 1 written, or a reference to a number the DoenetML
+    /// fixes at 1, a collection of one whose list is its items there
+    /// (LISTS-1.3, #3893, #4531).
+    fn picks_one_list(&self, cid: ChoiceId) -> bool {
+        let def = self.rd.choice(cid);
+        def.num_to_select == Some(1)
+            || def.num_to_select.is_none()
+                && def.count_at.is_some_and(|a| {
+                    let (t, e) = def.at;
+                    let scope = self.rd.own_row(t, e).name_scope;
+                    self.rd.known_number(t, scope, a) == Some(1.0)
+                })
     }
 
     /// The error of reading one by one the items of what reference `p` of
@@ -3114,7 +3181,13 @@ impl<'a> Planning<'a> {
             return false;
         };
         let rt = self.rd.template_up(t, plan.hops);
-        let Body::Repeat { template } = self.rd.referent_row(rt, x).body else {
+        let row = self.rd.referent_row(rt, x);
+        // An input stands for its value (REFERENCES-1.11): a matrix
+        // input's rows are no iterations of its (#5150).
+        if row.component_type.is_input() {
+            return false;
+        }
+        let Body::Repeat { template } = row.body else {
             return false;
         };
         if self
@@ -3418,10 +3491,71 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// The digits a response shows by, where reference `p` of template `t`
+    /// names one: an answer, which stands for its response, a prop of it
+    /// that is one, or a response it records. What the answer writes as
+    /// `displayDigitsForResponses`, else 10
+    /// (answer.display-digits-for-responses).
+    pub(super) fn response_digits(&mut self, t: TemplateId, p: RefId) -> Option<Setting> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.then.is_some() {
+            return None;
+        }
+        let prop = plan.prop;
+        let mut owner = plan.clone();
+        owner.prop = None;
+        owner.entries.clear();
+        let owner = self.ar.push_ref(owner);
+        let (_, Some((rt, x))) = self.rd.ref_target(&self.ar, t, owner).ok()? else {
+            return None;
+        };
+        let ty = self.rd.referent_row(rt, x).component_type;
+        let of_answer = ty.def().machinery == Some(crate::components::Machinery::Answer);
+        let answer = if ty.plays(Role::Response) {
+            let (at, a, _) = self.rd.enclosing_row(rt, x)?;
+            (at == rt).then_some(a)?
+        } else if of_answer
+            && prop.is_none_or(|rp| {
+                let name = rp.name();
+                matches!(
+                    &*name,
+                    "response" | "submitted" | "currentResponses" | "submittedResponses"
+                )
+            })
+        {
+            x
+        } else {
+            return None;
+        };
+        const NAME: &str = "displayDigitsForResponses";
+        let usual = Some(Setting::Written(10.0));
+        let Some(node) = self.setting_node(rt, answer, NAME) else {
+            return usual;
+        };
+        let written = self.rd.dast.attr_peek(node, NAME)?;
+        if let Some(text) = self.rd.attr_text(written) {
+            let digits = text.trim().parse().ok().filter(|v: &f64| v.is_finite());
+            return digits.map(Setting::Written).or(usual);
+        }
+        // One a value gives, which its echo holds.
+        let mut of = self.ar.refs[owner.index()].clone();
+        if !of_answer {
+            *of.steps.last_mut()? = Step::Elem(answer);
+        }
+        let of = self.ar.push_ref(of);
+        let held = self.rd.plan_with_prop(&mut self.ar, t, of, NAME);
+        held.ok().map(Setting::Of).or(usual)
+    }
+
     fn shown_by_within(&mut self, t: TemplateId, p: RefId, depth: u8) -> Option<ShownBy> {
         // No more than a chain of references a cycle would not end.
         if depth > 16 {
             return None;
+        }
+        if let Some(digits) = self.response_digits(t, p) {
+            let mut by = [None; 6];
+            by[0] = Some(digits);
+            return Some(ShownBy::Settings(by));
         }
         let plan = self.ar.refs[p.index()].clone();
         if plan.then.is_some() {
@@ -3822,6 +3956,45 @@ impl<'a> Planning<'a> {
             let mut q = plan.clone();
             q.steps.push(Step::Elem(i));
             out.push(self.ar.push_ref(q));
+        }
+        Some(out)
+    }
+
+    /// A reference to each component the collect reference `p` names whole
+    /// gathers, each where it is written, where its source alone says
+    /// which ([`crate::compile::read::SourceReader::gathered_members`]) and each
+    /// is in a template around `t`'s; none for any other reference.
+    pub(super) fn gathered_item_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        if !matches!(self.rd.referent_row(rt, x).body, Body::Collect { .. }) {
+            return None;
+        }
+        let members = self.rd.gathered_members(&mut self.ar, rt, x)?;
+        let mut out = Vec::with_capacity(members.len());
+        for (mt, me) in members {
+            // How many templates up from `t` the member's is.
+            let mut hops = 0;
+            let mut at = t;
+            while at != mt {
+                at = self.rd.outlined_parent(at)?.0;
+                hops += 1;
+            }
+            out.push(self.ar.push_ref(RefPlan::made(
+                hops,
+                vec![Step::Elem(me)],
+                None,
+                RefDisplay::Spelled("(a component the collect gathers)".into()),
+            )));
         }
         Some(out)
     }
@@ -4392,7 +4565,7 @@ impl<'a> Planning<'a> {
         };
         let Some(cid) = self
             .last_step_in(t, p)
-            .and_then(|rt| self.rd.reactive_choice_of_ones(rt, x))
+            .and_then(|rt| self.rd.reactive_choice_of_ones_from(rt, x, 1))
         else {
             return q;
         };

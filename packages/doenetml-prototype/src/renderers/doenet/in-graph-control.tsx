@@ -12,6 +12,8 @@ import {
     setVisible,
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
+import { CLICK_SLOP_PX } from "./jsxgraph/drag";
+import { onDrag } from "./jsxgraph/drag-object";
 import { useCoreAction } from "./_core-action";
 import { OnBoardContext } from "./on-board";
 import { isHeld } from "./jsxgraph/style";
@@ -82,10 +84,6 @@ export function inGraphControl<Data>(
     InGraphControl.displayName = `InGraph(${Component.displayName ?? Component.name})`;
     return InGraphControl;
 }
-
-/** How far a press on a button may move, in pixels, and still be its
- * click, as DoenetViewer's `POINTER_DRAG_THRESHOLD`. */
-const CLICK_SLOP_PX = 1;
 
 /** What a press types in, or toggles, rather than drags. */
 const FIELDS =
@@ -186,16 +184,14 @@ function AtAnchor({
                         !(e instanceof MouseEvent) ||
                         Math.abs(e.clientX - pressedAt[0]) > CLICK_SLOP_PX ||
                         Math.abs(e.clientY - pressedAt[1]) > CLICK_SLOP_PX;
-                    if (!moved) {
-                        return;
-                    }
                 }
-                send(dragsByPress ? "moveButton" : "moveInput", {
-                    x: text.X(),
-                    y: text.Y(),
-                });
             });
-            text.on("up", resync);
+            onDrag(text, [text], resync, ([[x, y]]) => {
+                if (pressedAt && !moved) {
+                    return;
+                }
+                send(dragsByPress ? "moveButton" : "moveInput", { x, y });
+            });
             setHost(text);
             return { objects: [text], text };
         },

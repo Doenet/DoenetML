@@ -146,6 +146,14 @@ impl crate::components::ComponentType {
         matches!(self, T::Sort | T::Shuffle)
     }
 
+    /// Whether this type takes references written side by side as one
+    /// operand, their product, as a list does (LISTS-1.6, #5686): a
+    /// `<sort>`'s and a `<shuffle>`'s, whose plan splits them again where
+    /// they are not numbers or maths.
+    pub(crate) fn joins_references(self) -> bool {
+        self.reads_literals_as_math()
+    }
+
     /// Whether this type puts its operands in an order drawn, comparing
     /// none: a `<shuffle>`'s, which moves a group of several whole where a
     /// sort can't compare one (LISTS-2.5, #3163).
@@ -204,7 +212,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         sortByComponent: attrs.sortByComponent.unwrap_or(Source::given(1.0)),
         sortVectorsBy: attrs.sortVectorsBy,
         sortByProp: attrs.sortByProp,
-        children: attrs.children,
+        children: split_joined(ctx, attrs.children),
     };
     let drawn = order == Order::Drawn;
     let holds = holds_through_drags(drawn, &how.children);
@@ -239,6 +247,39 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
+/// References written side by side are one operand, their product, as
+/// in a list (LISTS-1.6, #5686), where each is a number or a math; of
+/// other values (points, texts, booleans) each is its own.
+fn split_joined(ctx: &mut PlanCtx<'_, '_>, children: Vec<ListPiece>) -> Vec<ListPiece> {
+    let mut out = Vec::with_capacity(children.len());
+    for piece in children {
+        let ListPiece::Math(frags) = &piece else {
+            out.push(piece);
+            continue;
+        };
+        let refs: Option<Vec<RefId>> = frags
+            .iter()
+            .map(|f| match f {
+                PieceFrag::Ref(p) => Some(*p),
+                PieceFrag::Text(_) => None,
+            })
+            .collect();
+        let numeric = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
+            matches!(
+                ctx.entry_kind(&ListEntry::Ref(p)),
+                Some(ValueKind::Number | ValueKind::Math)
+            )
+        };
+        match refs {
+            Some(refs) if refs.len() > 1 && !refs.iter().all(|&p| numeric(ctx, p)) => {
+                out.extend(refs.into_iter().map(ListPiece::Reference))
+            }
+            _ => out.push(piece),
+        }
+    }
+    out
+}
+
 /// The operands of a `<sort>` or `<shuffle>` whose children are all
 /// components, objects or content, each an element written in it (LISTS-2.5): a
 /// reference to each; none where any child is text or a value. A
@@ -266,6 +307,14 @@ fn component_operands(
                 iterations.extend(its.iter().copied());
                 written.extend(its);
             }
+            // A collect written in it: the components it gathers, each an
+            // operand (LISTS-2.5, #5528).
+            ListPiece::Element(p) if let Some(items) = ctx.gathered_item_refs(*p) => {
+                written.extend(items)
+            }
+            // A list of components written in it: its items, as one
+            // given by reference (LISTS-2.5, #5316).
+            ListPiece::Element(p) if let Some(items) = ctx.item_refs(*p) => written.extend(items),
             ListPiece::Element(p) => written.push(*p),
             // A list of components given by reference: its items (LISTS-2.5).
             ListPiece::Reference(p) => match ctx.item_refs(*p) {
@@ -302,6 +351,7 @@ fn component_operands(
     // The tags of those with a value, and of content, where both are there.
     let mut values: Vec<&'static str> = Vec::new();
     let mut content: Vec<&'static str> = Vec::new();
+    let mut objects: Vec<&'static str> = Vec::new();
     for p in written.iter() {
         if iterations.contains(p) {
             refs.push(*p);
@@ -319,7 +369,10 @@ fn component_operands(
                     .typing()
                     .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content))
                 && ty.resolve_prop("displacement").is_none()
-                && ty.list_entry().is_none()
+                // An object read elsewhere as its entries (a polygon's
+                // vertices) is one component in a shuffle, which compares
+                // nothing (LISTS-2.5, #5769).
+                && (ty.list_entry().is_none() || drawn)
         });
         // Compared by a prop (`sortByProp`), an object read elsewhere as
         // its entries (a rectangle's vertices) is one too: its prop is
@@ -342,6 +395,14 @@ fn component_operands(
             || by_its_prop
             || component && (is_content || ctx.entry_kind(&ListEntry::Ref(*p)).is_none())
         {
+            // An object beside content is two types (LISTS-2.5, #5764).
+            if component
+                && !kept
+                && let Some(ty) =
+                    ty.filter(|ty| ty.typing().is_some_and(|t| t.kind == TypeKind::Object))
+            {
+                objects.push(ty.tag());
+            }
             refs.push(*p);
         } else if let Some(kind) = ctx.entry_kind(&ListEntry::Ref(*p)).and_then(ItemType::of) {
             values.push(kind.named());
@@ -363,13 +424,43 @@ fn component_operands(
             }
         }
     }
-    // Content among values: items of more than one type.
-    if !content.is_empty() && !values.is_empty() {
+    // Content among values or objects: items of more than one type. A
+    // wrapper of several (a list of components) is no content beside
+    // objects: its items are among them (#5316).
+    let written_content = content.iter().any(|&tag| {
+        ComponentType::from_tag(tag)
+            .is_some_and(|ty| ty.type_decl() != crate::components::TypeDecl::ByElement)
+    });
+    if !content.is_empty() && (!values.is_empty() || !objects.is_empty() && written_content) {
         let mut kinds = Vec::new();
-        for tag in values.into_iter().chain(content) {
+        for tag in values.into_iter().chain(objects).chain(content) {
             let tag = format!("<{tag}>");
             if !kinds.contains(&tag) {
                 kinds.push(tag);
+            }
+        }
+        return Err(Error::ListKindsMix {
+            tag: ctx.component_type().tag().into(),
+            kinds: kinds.join(", "),
+            args: Box::default(),
+        });
+    }
+    // Objects whose tags share no tag (a line, a circle) are two types,
+    // as among values (LISTS-2.5).
+    let tags: Vec<ComponentType> = objects
+        .iter()
+        .filter_map(|t| ComponentType::from_tag(t))
+        .collect();
+    if let Some(&first) = tags.first()
+        && !crate::components::types::supertypes(first)
+            .into_iter()
+            .any(|base| tags.iter().all(|&t| t == base || t.built_on(base)))
+    {
+        let mut kinds: Vec<String> = Vec::new();
+        for t in &tags {
+            let k = format!("<{}>", t.tag());
+            if !kinds.contains(&k) {
+                kinds.push(k);
             }
         }
         return Err(Error::ListKindsMix {
@@ -391,6 +482,83 @@ fn is_content(ty: ComponentType) -> bool {
         .is_some_and(|t| matches!(t.kind, crate::components::types::TypeKind::Content))
         && ty.response().is_none()
         && ty.list_entry().is_none()
+}
+
+/// The tag an item is an object of where it is read for a value (a
+/// point, a vector, an interval, a matrix, a subset of the reals, or a tag
+/// built on one), which is its type beside other items (LISTS-2.5).
+fn object_tag(ty: ComponentType) -> Option<ComponentType> {
+    use ComponentType::*;
+    let objects = [Point, Vector, Interval, Matrix, SubsetOfReals];
+    (objects.contains(&ty) || objects.iter().any(|&o| ty.built_on(o))).then_some(ty)
+}
+
+/// LISTS-2.5: among the items of a `<sort>`, a `<sortIndices>` or a
+/// `<shuffle>` with no `type` written, an object is of its tag: objects
+/// whose tags share no tag, or an object beside a value, are two types,
+/// `doenet-e0076`. Points and vectors sort as they are; a sort of other
+/// objects compares nothing without `sortByProp` (`by_prop`, or a
+/// shuffle's, which compares none).
+fn objects_of_one_tag(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    entries: &[ListEntry],
+    by_prop: bool,
+) -> Result<()> {
+    let mut tags: Vec<ComponentType> = Vec::new();
+    let mut values: Vec<&'static str> = Vec::new();
+    for e in entries {
+        let ListEntry::Ref(p) = e else { continue };
+        if ctx.is_nothing(*p) {
+            continue;
+        }
+        let found = ctx.reference_type(*p)?;
+        match found.and_then(object_tag) {
+            Some(t) => {
+                if !tags.contains(&t) {
+                    tags.push(t)
+                }
+            }
+            None => {
+                // A point a value gives is read as a point (#4405).
+                if let Some(kind) = ctx.entry_kind(e).and_then(ItemType::of)
+                    && kind != ItemType::Point
+                {
+                    let named = kind.named();
+                    if !values.contains(&named) {
+                        values.push(named);
+                    }
+                }
+            }
+        }
+    }
+    let Some(&first) = tags.first() else {
+        return Ok(());
+    };
+    // The nearest tag all are built on.
+    let common = crate::components::types::supertypes(first)
+        .into_iter()
+        .find(|&base| tags.iter().all(|&t| t == base || t.built_on(base)));
+    if common.is_none() || !values.is_empty() {
+        let mut kinds: Vec<String> = Vec::new();
+        for k in tags.iter().map(|t| t.tag()).chain(values) {
+            let k = format!("<{k}>");
+            if !kinds.contains(&k) {
+                kinds.push(k);
+            }
+        }
+        return Err(Error::ListKindsMix {
+            tag: ty.tag().into(),
+            kinds: kinds.join(", "),
+            args: Box::default(),
+        });
+    }
+    let compared =
+        common.is_some_and(|c| matches!(c, ComponentType::Point | ComponentType::Vector));
+    if !compared && !by_prop {
+        return Err(needs_a_prop(ty));
+    }
+    Ok(())
 }
 
 /// The error of a `ty` of components without `sortByProp`.
@@ -708,6 +876,9 @@ pub(crate) fn wire_order(
             }
         }
     }
+    if !written {
+        objects_of_one_tag(ctx, ty, &entries, out == Out::Shuffled || by_prop.is_some())?;
+    }
     let mut ops = operands_of(ctx, entries, pieces)?;
     // The entries of lists by `value` are what they sort by anyway; one
     // written in another case is told (#5344).
@@ -754,6 +925,28 @@ pub(crate) fn wire_order(
         Some(mode) => mode,
         None => mode_of(ty, &ops)?,
     };
+    // A coordinate no point has (`sortByComponent="3"` of points of two)
+    // is an error at the attribute; they keep the order written
+    // (DIAGNOSTICS-2.8, #5823).
+    if mode == Mode::Point
+        && by_prop.is_none()
+        && let Some(c) = by_component.literal()
+        && !matches!(c.round(), 1.0 | 2.0)
+    {
+        let tag = ty.tag();
+        let written = crate::program::texts::js_number_text(c);
+        ctx.error_at_attribute(
+            "sortByComponent",
+            "cells-sort-by-no-coordinate",
+            &format!(
+                "`sortByComponent=\"{written}\"` names no coordinate of a point, so the `<{tag}>` keeps its items in the order written: write 1 or 2."
+            ),
+            &[
+                ("component", tag.to_string()),
+                ("value", written.clone()),
+            ],
+        );
+    }
     // A collection whose count only the run knows: its items are live
     // entries of a capped list, whose order puts the missing value after
     // every other; texts only where each is one, as another's text of the
@@ -909,6 +1102,7 @@ pub(crate) fn wire_order(
             Out::Indices => order,
             _ => held_while_dragged(&mut wiring, order, holds),
         };
+        let mut live_port = None;
         if !counts.is_empty() {
             let live = {
                 let cap = ctx.live_cap();
@@ -916,10 +1110,29 @@ pub(crate) fn wire_order(
             };
             wiring.set_live(live);
             live_len = Wire::own(live);
+            live_port = Some(live);
         }
         if out == Out::Indices {
-            // The positions themselves, which no request changes.
-            wiring.set_entries(order.iter().map(|&o| Wire::own(o)).collect());
+            // The positions themselves, which no request changes; none past
+            // the live count, as a sort's values are none there (#4378).
+            let entries = match live_port {
+                None => order.iter().map(|&o| Wire::own(o)).collect(),
+                Some(live) => {
+                    let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+                    let mut entries = Vec::with_capacity(order.len());
+                    for (j, &o) in order.iter().enumerate() {
+                        let k = wiring.hidden(Source::constant((j + 1) as f64));
+                        let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![live, k]));
+                        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, over, 1.0));
+                        entries.push(Wire::own(wiring.hidden(Source::computed(
+                            OpSpec::Vec(VecOp::Choose { n: 2 }),
+                            vec![pick, o, missing],
+                        ))));
+                    }
+                    entries
+                }
+            };
+            wiring.set_entries(entries);
             return Ok((wiring, live_len));
         }
         // Each entry is the operand its position's order picks, and a
@@ -1532,6 +1745,10 @@ pub(crate) fn operand_ports_read(
     opts: Option<&crate::sym::ParseOpts>,
 ) -> Result<Vec<Port>> {
     let mut ports = Vec::with_capacity(ops.len());
+    // A piece read as math that doesn't parse is a blank, with the warning
+    // the same text gives in a `<math>`, at the tag holding it (TYPES-2.6,
+    // VALUES-1.2, #4616): once, for the first.
+    let mut bad = None;
     for o in ops {
         let (e, kind) = (o.entry.clone(), o.kind);
         let port = match e {
@@ -1541,7 +1758,27 @@ pub(crate) fn operand_ports_read(
                     Mode::Text => Wire::given_text(id, ctx.intern(text.trim())),
                     Mode::Math => {
                         let mut engine = crate::sym::Engine::new();
-                        Wire::given_math(id, engine.parse_tree_as(text.trim(), opts).ok())
+                        let parsed = engine.parse_tree_as(text.trim(), opts);
+                        // Unbalanced brackets are said once, by
+                        // `doenet-i0058` (LISTS-1.6).
+                        let opens = text
+                            .chars()
+                            .filter(|c| matches!(c, '(' | '[' | '{'))
+                            .count();
+                        let closes = text
+                            .chars()
+                            .filter(|c| matches!(c, ')' | ']' | '}'))
+                            .count();
+                        if let Err(reason) = &parsed
+                            && bad.is_none()
+                            && opens == closes
+                        {
+                            bad = Some(Error::BadMath {
+                                text: text.trim().to_string(),
+                                reason: reason.clone(),
+                            });
+                        }
+                        Wire::given_math(id, parsed.ok())
                     }
                     Mode::Boolean => {
                         let v = text.trim().eq_ignore_ascii_case("true");
@@ -1565,10 +1802,14 @@ pub(crate) fn operand_ports_read(
                     ctx.read_as(id, opts.clone());
                 }
                 let m = wiring.hidden(Source::sym_expr(id, Post::None));
-                if mode == Mode::Text {
-                    wiring.hidden(Source::computed(text_of(false), vec![m]))
-                } else {
-                    m
+                match mode {
+                    Mode::Text => wiring.hidden(Source::computed(text_of(false), vec![m])),
+                    // A formula among numbers is the number it evaluates
+                    // to (`2$x` under `type="number"`, #5690).
+                    Mode::Number => {
+                        wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![m]))
+                    }
+                    _ => m,
                 }
             }
             ListEntry::Ref(_) => match (mode, kind) {
@@ -1623,6 +1864,9 @@ pub(crate) fn operand_ports_read(
             },
         };
         ports.push(port);
+    }
+    if let Some(error) = bad {
+        ctx.warn_with(error.code(), &error.to_string(), &error.args());
     }
     Ok(ports)
 }

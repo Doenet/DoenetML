@@ -9,8 +9,8 @@ import {
     setCoords,
     setVisible,
     useGraphObjects,
-    xy,
 } from "./jsxgraph/use-graph-objects";
+import { onDrag } from "./jsxgraph/drag-object";
 import { look } from "./jsxgraph/look";
 import type { StyleProps } from "./jsxgraph/style";
 import type { GraphLabelProps } from "./jsxgraph/label";
@@ -98,10 +98,9 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
                     // texts are SVG, which would show the tags.
                     label: { display: "html", highlight: false },
                 });
-                vertex.on("drag", () => {
-                    send("movePolyline", { pointCoords: { [i]: xy(vertex) } });
+                onDrag(vertex, [vertex], resync, ([p]) => {
+                    send("movePolyline", { pointCoords: { [i]: p } });
                 });
-                vertex.on("up", resync);
                 return vertex;
             });
             return {

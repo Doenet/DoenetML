@@ -3009,10 +3009,11 @@ bin-counts-missing-bins =
 bin-counts-too-few-cut-points =
     `bins` needs at least 2 cut points to define an interval, but received { $count }.
 
-# Raised by `<binCounts>` when its values are not all numeric, so they cannot be
-# placed between numeric cut points. $component names the tag the author wrote.
+# Raised by `<binCounts>` at a value that is not a number, which cannot be
+# placed between numeric cut points, so it is in no bin; the others are
+# counted. $component names the tag the author wrote.
 bin-counts-values-not-numeric =
-    `{ $component }` can only count numeric values into bins, but not every value it was given is numeric. All counts are 0.
+    `{ $component }` can only count numeric values into bins, so a value that is not a number is in no bin.
 
 # Raised by `<binCounts>` when the `bins` cut points do not climb: one is
 # smaller than the one before it, so a bin would run backwards and its count
@@ -4067,6 +4068,38 @@ type-depends-on-itself =
 type-from-several =
     This takes its type from what it refers to, which is of more than one type ({ $types }). Give them one type.
 
+# One value compared with (`$compare` is `equal`) or ordered against
+# (`ordered`) a list. $list is the list as written (`<list>`) or the
+# reference to it, with its `$`, and stays as written. $held is `none` for
+# a list written with no items, else `several`. $suggestInput is `true`
+# where the one value is a plain math input.
+list-compared-never-equal =
+    { $held ->
+        [none] { $compare ->
+            [ordered] `{ $list }` is written with no items, so one value is never ordered against it.
+           *[other] `{ $list }` is written with no items, so one value is never equal to it.
+        }
+       *[other] { $compare ->
+            [ordered] `{ $list }` holds several values: one value can't be ordered against it.
+           *[other] `{ $list }` holds several values, and one value is never equal to it.{ $suggestInput ->
+                [true] {" "}To compare a list entered, write `<mathInput list>`.
+               *[other] {""}
+            }
+        }
+    }
+
+list-compared-may-be-one =
+    { $compare ->
+        [ordered] `{ $list }` holds a number of values that can change: one value is ordered against it only while it holds one.
+       *[other] `{ $list }` holds a number of values that can change: one value is equal to it only while it holds one.
+    }
+
+list-compared-part-of-the-credit =
+    `{ $list }` holds several values, compared with one: with `matchPartial` it can earn part of the credit, never all of it.{ $suggestInput ->
+        [true] {" "}To compare a list entered, write `<mathInput list>`.
+       *[other] {""}
+    }
+
 # $reason says what would make the list of lists: a `repeat`, a `collect` or a
 # `select` ($reference, as written, or its tag), or a `group`, or the `case` of a conditional, written in the
 # list. $suggestion, for `collect`, is it with an index.
@@ -4098,7 +4131,17 @@ constraint-has-no-object =
 # attribute, are attribute names, which stay in English, as do the tags.
 # $reason says why: `beside`, $because decides instead; `extra`, $attribute
 # lists more points than are used, which are the first $used (a number, 2 or
-# 3); and the others, each its own situation.
+# 3); `coordinates`, the attributes $attributes (an "and" list such as
+# "`x` and `y`", each in backticks) give every coordinate $attribute lists;
+# `measureWritten`, an angle's `chooseReflexAngle` beside a measure written;
+# `measureGiven`, an angle's `through` of three points or `betweenLines` of
+# two lines, whose second side the measure in $because places instead;
+# `sized`, a regular polygon's measure, which the points written (`vertices`
+# and `center`) already size it by; `extendedAngle`, an angle's
+# `chooseReflexAngle` on an extend, which is its source's angle; `extendPlaces`,
+# the points (`through`) or lines (`betweenLines`) on an extend of an angle
+# past the first $used, which only place it; and the others, each its own
+# situation.
 attribute-does-nothing =
     { $reason ->
         [beside] The `{ $attribute }` attribute is ignored, because `{ $because }` takes its place.
@@ -4112,12 +4155,23 @@ attribute-does-nothing =
         [ordered] The `{ $attribute }` attribute is ignored: without `matchPartial`, nothing compared here is unordered.
         [alreadyChosen] The `{ $attribute }` attribute is ignored, because another choice already starts chosen.
         [overspecified] The `{ $attribute }` attribute is ignored, because the `from`, `to` and `step` written already say which values the sequence has.
+        [coordinates] The `{ $attribute }` attribute is ignored, because { $attributes } give every coordinate it lists.
+        [sized] The `{ $attribute }` attribute is ignored, because the points written already place and size the polygon.
+        [measureWritten] The `{ $attribute }` attribute is ignored, because the angle's measure is written, which is kept as it is.
+        [measureGiven] Only the first side `{ $attribute }` gives is used, because `{ $because }` gives the measure, which places the second. The rest is ignored.
+        [extendedAngle] The `{ $attribute }` attribute is ignored: an extend is its source's angle, as its source has chosen it. Write a `copy` for an angle of its own.
+        [extendPlaces] { $attribute ->
+            [through] Only the first { $used } points written in `{ $attribute }` are used: an extend is its source's angle, which they only place.
+           *[other] Only the first line written in `{ $attribute }` is used: an extend is its source's angle, which it only places.
+        } The rest are ignored.
        *[tabular] The `{ $attribute }` attribute is ignored: a `<tabular>` is built row by row, in the order written.
     }
 
 # $value is what the author wrote for $attribute, an attribute name. $wanted
 # says what the attribute takes; for `whole`, a whole number from
-# $least to $most; for `brackets`, it is a list of points or combinations.
+# $least to $most; for `outputs`, a function's `numOutputs`, only
+# $least, a whole number; for `brackets`, it is a list of points or combinations;
+# for `trigger`, $attribute names a `<$componentType>`, no action or input.
 attribute-value-not-taken =
     { $wanted ->
         [notNegative] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a number 0 or more.
@@ -4127,9 +4181,13 @@ attribute-value-not-taken =
         [place] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from 1, or letters, where `A` is 1.
         [letterStep] `{ $attribute }` can't be `{ $value }`, so it is ignored. A sequence of letters steps by a whole number other than 0.
         [letterLength] `{ $attribute }` can't be `{ $value }`, so it is ignored: no whole `step` makes that many letters from `from` to `to`.
+        [symbol] `{ $attribute }` can't be `{ $value }`. It takes one symbol, such as `x` or `x_1`.
+        [points] Not every entry of `{ $attribute }`, `{ $value }`, is a point whose coordinates are numbers, such as `(1, 2)`. The entries that aren't are ignored.
+        [outputs] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes the number of outputs the function's formula has, { $least }.
         [brackets] The brackets in `{ $attribute }` don't all match, so it can't be read. Write each entry in brackets of its own, as in `(1, 2) (3, 4)`.
         [reference] `{ $attribute }` can't be `{ $value }`. It takes a reference, such as `$x`.
         [some] `{ $attribute }` is empty, and it needs a value.
+        [trigger] `{ $attribute }` names a `<{ $componentType }>`, which is no action or input: nothing it does triggers this.
        *[other] `{ $attribute }` can't be `{ $value }`.
     }
 
@@ -4167,11 +4225,16 @@ attribute-unsupported =
 slider-range-empty =
     This `<slider>` takes no value: its `from`, { $from }, is above its `to`, { $to }.
 
+# A slider whose `from` or `to` a reader enters, which they can make
+# `from` above `to`: an info at load (DIAGNOSTICS-2.9).
+slider-reader-can-empty =
+    A reader can make this `<slider>`'s `from` greater than its `to`: while it is, the slider takes no other value and stays at its `from`.
+
 clamp-number-range-empty =
-    No value is in the range of this `<clampNumber>`: its `lowerValue`, { $lower }, is above its `upperValue`, { $upper }.
+    No value is in the range of this `<{ $componentType }>`: its `lowerValue`, { $lower }, is above its `upperValue`, { $upper }.
 
 wrap-number-range-empty =
-    This `<wrapNumberPeriodic>` has nothing to wrap into: its `lowerValue`, { $lower }, is not below its `upperValue`, { $upper }.
+    This `<{ $componentType }>` has nothing to wrap into: its `lowerValue`, { $lower }, is not below its `upperValue`, { $upper }.
 
 random-numbers-range-empty =
     This `<{ $componentType }>` has no value to draw: its `from`, `step`, `to` and `exclude` leave none.
@@ -4209,11 +4272,28 @@ position-from-input =
 
 # $componentType is `line` or `circle`: a reader can drag the points it
 # goes through to where they make none (two at one place, three in a line).
+# $why is `apart` for a circle's two points beside a radius it writes,
+# which a reader can drag farther apart than twice the radius.
 shape-reader-can-unmake =
-    { $componentType ->
-        [circle] A reader can drag the three points this `<circle>` goes through into one line, where no circle goes through them: while they are in one line, the circle is blank.
-       *[other] A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank.
+    { $why ->
+        [apart] A reader can drag the two points this `<circle>` goes through farther apart than twice its radius, where no circle of that radius goes through them: while they are, the circle is blank.
+       *[other]
+            { $componentType ->
+                [circle] A reader can drag the three points this `<circle>` goes through into one line, where no circle goes through them: while they are in one line, the circle is blank.
+               *[other] A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank.
+            }
     }
+
+# An input bound to a graph's bound or scale, where the graph's `fixAxes` is
+# read from a value that can change (`fixAxes="$b"`).
+input-may-be-held = This input changes nothing while the graph's `fixAxes` holds what it is bound to, which a value that can change decides: what a reader enters then snaps back.
+
+# A <bestFitLine>'s data read a point a coordinate of which a reader enters.
+fit-data-from-input = `data` is read from what a reader enters. While a point there has a coordinate that is no number, it is left out of the fit.
+
+# An <intersection> of the objects of a repeat or a collect, whose number
+# a value a reader sets decides: it has points only while there are two.
+intersection-objects-vary = How many objects this intersection holds can change: while it is not two, it has no points.
 
 # A circle's radius reads its own center or through points, which a reader
 # can drag; $through is `true` where it has points to go through.
@@ -4223,8 +4303,18 @@ radius-follows-drag =
        *[other] `radius` is read from where a reader can drag this circle. While that makes it negative, it is read as not written.
     }
 
-# $componentType is the tag, such as `point`.
-coords-overridden-now = `x` and `y` give every coordinate of this `<{ $componentType }>` now, so `coords`, which is read from what a reader enters, isn't used unless it gives more coordinates.
+# A circle's radius reads a coordinate of a point a reader can drag.
+radius-from-dragged-point = `radius` is read from a point a reader can drag. While that makes it negative, it is read as not written.
+
+# $attribute is a shape's attribute of points, such as `vertices`, and
+# $point the point written in it with a blank coordinate, such as `(,1)`;
+# both stay as written.
+point-blank-coordinate = `{ $attribute }` writes the point `{ $point }`, which has a blank coordinate, so that point is blank.
+
+# $componentType is the tag, such as `point`, and $attribute the attribute
+# that gives its coordinates whole, `coords`, or a vector's `displacement`;
+# both stay in English.
+coords-overridden-now = `x` and `y` give every coordinate of this `<{ $componentType }>` now, so `{ $attribute }`, which is read from what a reader enters, isn't used unless it gives more coordinates.
 
 # $reference is the reference as written, such as `$mi`.
 chart-value-from-input =
@@ -4254,6 +4344,11 @@ constraint-may-have-no-object =
 # no values (a sequence is empty, a sampler draws nothing).
 parameter-empty-while-unusable =
     `{ $attribute }` is read from what a reader enters. While that is no value it takes, this `<{ $componentType }>` has no values.
+
+# A child a component reads once (a <title>, a <label>), $componentType, that
+# a later one written beside it replaces (REFERENCES-1.7).
+replaced-by-a-later-one =
+    This `<{ $componentType }>` isn't used: a later one written beside it replaces it.
 
 # $attribute is read from an input, which can hold anything. $default is the
 # value used when $hasDefault is `true`; `blank` when the result is a blank;
@@ -4349,7 +4444,11 @@ answer-inside-math =
 # new value's entry $entry has $found; `noSuchChoice`, $value
 # is the text of no choice; `refused`, the target has `$attribute="false"`;
 # `styleNumberZero`, the newValue is 0 and the target a style number that
-# can't be 0.
+# can't be 0; `newValueTuple`, the newValue $value is one tuple and the
+# target $target a list of coordinates; `newValueOneCoordinate`, the newValue
+# $value is one coordinate and the target $target a list of all of them; `boundSize`, the target is the size of a matrix input bound to
+# a $targetType (`vector` or `matrix`); `matrixSize`, the newValue is a
+# matrix of size $found (`3 by 1`) and the target keeps its size $expected.
 action-can-never-act =
     { $reason ->
         [neverShown] This `<{ $componentType }>` can never act: its target is never shown, because its conditions are false as written.
@@ -4381,12 +4480,16 @@ action-can-never-act =
            *[other] { $found } entries
         }, and `{ $target }` takes { $expected }, one for each it reads from elsewhere. Write that many.
         [refused] This `<{ $componentType }>` can never act: `{ $target }` has `{ $attribute }="false"`.
+        [boundSize] This `<{ $componentType }>` can never act: `{ $target }` is the size of the `<{ $targetType }>` its matrix input is bound to, which can't change.
+        [matrixSize] This `<{ $componentType }>` can never act: its `newValue` is a { $found } matrix, and `{ $target }` keeps its size, { $expected }, because it has `showSizeControls="false"`.
         [entryDimension] This `<{ $componentType }>` can never act: the entries of `{ $target }` come from elsewhere, and each keeps its own dimension: entry { $entry } has { $expected } { $expected ->
             [one] coordinate
            *[other] coordinates
         }, and the new value's entry { $entry } has { $found }.
         [collected] This `<{ $componentType }>` can never act: what a `<{ $targetType }>` gathers can't be changed as a whole. Change one of them, as in `{ $target }[1]`.
         [styleNumberZero] This `<{ $componentType }>` can never act: its `newValue` is 0, and its target is the style number of what draws in a style's colors, which can't be 0. Write a style number of 1 or more.
+        [newValueOneCoordinate] This `<{ $componentType }>` can never act: its `newValue` `{ $value }` is one coordinate, and its target `{ $target }` is a list of all of them: an action never changes the dimension.
+        [newValueTuple] This `<{ $componentType }>` can never act: its `newValue` `{ $value }` is one tuple, and its target `{ $target }` is a list of coordinates. Write the coordinates apart, as `5 6` or `5, 6`.
        *[fixed] { $target ->
             [none] This `<{ $componentType }>` can never act: its target can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
            *[other] This `<{ $componentType }>` can never act: its target `{ $target }` can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
@@ -4523,6 +4626,9 @@ larger-than-can-be-built =
 attribute-needed-missing =
     `<{ $componentType }>` can't work without `{ $attribute }`, so it is an error. Write the attribute.
 
+ode-system-no-equation =
+    This `<odeSystem>` has no `<rightHandSide>`, so it has no equation to show or solve. Write each equation's right-hand side in a `<rightHandSide>` inside it.
+
 # $count is how many functions the region is given: 0 or 1.
 region-between-curves-needs-two-functions =
     a `<regionBetweenCurves>` is between two functions, and this one has { $count }: nothing is drawn
@@ -4548,3 +4654,29 @@ region-between-curves-function-ignored =
 function-points-share-x = Two points this `<function>` is given have the same x, so no function passes through them: it is a blank.
 
 function-points-may-share-x = A reader can bring two points this `<function>` is given to the same x: while they are there, no function passes through them, and it is a blank.
+
+# $componentType is `atom` or `ion`; $attribute is `symbol` or
+# `atomicNumber`; $text is what it holds, as written.
+chemical-element-none-named =
+    `{ $attribute }="{ $text }"` names no element of the periodic table, so the `<{ $componentType }>` is of none. Write an element's symbol, such as `Cl`, or its atomic number, a whole number from 1 to 118.
+
+# $componentType is `ion`.
+ion-atom-passed-over =
+    This atom is passed over: an `<{ $componentType }>` is of its last atom's element.
+
+# $componentType is `ionicCompound`.
+ionic-compound-charges-same-sign =
+    These two make no ionic compound: it takes a positive ion and a negative one, so it is shown as invalid.
+
+# $componentType is `orbitalDiagram`.
+orbital-diagram-entry-not-a-box =
+    An entry of this diagram is no box: a box is `u`, `d`, `ud`, `du`, or `e` or nothing for an empty one. It is drawn empty.
+
+# $componentType is a division shown as a list, such as `problems`.
+list-draws-only-items =
+    A `<{ $componentType }>` draws only the items of its list, so this isn't drawn. Put it in an item, or in an `<introduction>` or a `<conclusion>`.
+
+# `sortByComponent` written as a number that names no coordinate of the
+# points sorted. $value is the number as written; $component the tag.
+sort-by-no-coordinate =
+    `sortByComponent="{ $value }"` names no coordinate of a point, so the `<{ $component }>` keeps its items in the order written: write 1 or 2.

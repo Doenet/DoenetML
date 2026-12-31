@@ -342,14 +342,6 @@ steps:
       expect:
           renders: { s: { value: 30 } }
           references: [{ ref: $a, value: 70 }]
-expectedFailures:
-    cells:
-        ref: "#5927"
-        reason: "the label is taken into the value bound to"
-        fails:
-            - 'after the load: renders s'
-            - 'after the load: $s'
-            - 'after step 1 (slide): $a'
 ```
 
 ```yaml case
@@ -533,14 +525,6 @@ expectedFailures:
             - 'no info at "to=\"$b\""'
             - 'no info at "step=\"$st\""'
             - 'no info at "<slider name=\"s\" from=\"$a\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
-    cells:
-        ref: "#4270, #4261"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$a\""'
-            - 'no info at "to=\"$b\""'
-            - 'no info at "step=\"$st\""'
-            - 'no info at "<slider name=\"s\" from=\"$a\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
 ```
 
 ```yaml case
@@ -569,12 +553,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$b\""'
-            - 'no info at "<slider name=\"s\" to=\"$b\"/>"'
-    cells:
-        ref: "#4270, #4261"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$b\""'
             - 'no info at "<slider name=\"s\" to=\"$b\"/>"'
@@ -613,12 +591,6 @@ expectedFailures:
         fails:
             - 'no info at "from=\"$a\""'
             - 'no info at "<slider name=\"s\" from=\"$a\" to=\"20\"/>"'
-    cells:
-        ref: "#4270, #4261"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$a\""'
-            - 'no info at "<slider name=\"s\" from=\"$a\" to=\"20\"/>"'
 ```
 
 ```yaml case
@@ -649,15 +621,6 @@ expectedFailures:
             - 'after the load: renders s: value'
             - 'after the load: renders t: value'
             - 'after the load: renders u: value'
-            - 'no info at "from=\"$f\""'
-            - 'no info at "to=\"$b\""'
-            - 'no info at "step=\"$st\""'
-            - 'no info at "<slider name=\"s\" from=\"$f\" initialValue=\"4\"/>"'
-            - 'no info at "<slider name=\"t\" to=\"$b\" initialValue=\"4\"/>"'
-    cells:
-        ref: "#4270, #4261"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "from=\"$f\""'
             - 'no info at "to=\"$b\""'
             - 'no info at "step=\"$st\""'
@@ -766,13 +729,6 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): renders s: value'
             - 'after step 2 (slide): renders s: value'
-            - 'no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
-            - 'no info at "step=\"$st\""'
-            - 'no info at "to=\"$b\""'
-    cells:
-        ref: "#4261, #4270"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
             - 'no info at "step=\"$st\""'
             - 'no info at "to=\"$b\""'

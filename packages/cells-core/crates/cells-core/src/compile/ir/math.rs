@@ -90,15 +90,12 @@ pub(in crate::compile) fn spliced<'n>(
 }
 
 /// Whether node `n`, written in math text, is read as its content there, a
-/// `<group>`'s, or as nothing, a `<setup>`'s (PLACEMENT-1.1). A group
-/// `rendered` names a condition for is a choice, which is not.
+/// `<group>`'s, or as nothing, a `<setup>`'s (PLACEMENT-1.1).
 pub(in crate::compile) fn splices_in_math(dast: &Dast, n: NodeId) -> bool {
     dast.kind(n) == NodeKind::Element
         && match dast.str(n) {
             // An extend of one is read through its clones, where it is planned.
-            "group" => {
-                dast.attr_peek(n, "rendered").is_none() && dast.attr_peek(n, "extend").is_none()
-            }
+            "group" => dast.attr_peek(n, "extend").is_none(),
             "setup" => true,
             _ => false,
         }

@@ -190,7 +190,7 @@ fn diagnostics_2_5_an_unread_attribute_on_the_document_is_an_error_and_ignored()
     let d = doc
         .diagnostics()
         .iter()
-        .find(|d| d.code == "cells-unsupported-attribute")
+        .find(|d| d.code == "doenet-e0004")
         .expect("a diagnostic for foo");
     assert_eq!(d.kind, DiagnosticKind::Error);
 }

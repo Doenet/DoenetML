@@ -40,6 +40,9 @@ impl Planning<'_> {
             if !plan.props.get(pi).is_some_and(is_absent) {
                 continue;
             }
+            // Read from what a reader enters: an info at it, at load
+            // (DIAGNOSTICS-2.9, #4210).
+            self.info_setting_from_input(t, e, def.name, choices, choice_value(choices[0]));
             let written = if node == NodeId::NONE {
                 None
             } else {
@@ -131,7 +134,12 @@ impl Planning<'_> {
                         self.choice_text(picked)
                     }
                     Some(text) => self.echo_literal(kind, &text),
-                    None => self.echo_reference(t, e, a, def.name, kind)?,
+                    // A reference in one of words: the word it stands for
+                    // (ATTRIBUTES-1.4, #5714).
+                    None => match def.choices {
+                        Some(choices) => self.plan_echo_setting(t, e, a, def.name, choices)?,
+                        None => self.echo_reference(t, e, a, def.name, kind)?,
+                    },
                 },
                 None => self.echo_literal(kind, default),
             };
@@ -270,6 +278,12 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
                     Source::own(held?)
                 }
+                // A reference in one of words: the word it stands for
+                // (ATTRIBUTES-1.4, #5714).
+                None if echo.choices.is_some() && echo.specified.is_none() => {
+                    let choices = echo.choices.unwrap_or(&[]);
+                    self.plan_echo_setting(t, e, a, row.name, choices)?
+                }
                 None => {
                     let source = self.echo_reference(t, e, a, row.name, kind)?;
                     match row.name {
@@ -330,6 +344,19 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
                 }
             }
+        }
+        // A section extended by an index that writes no title of its own is
+        // titled by the one it picks where that writes one (`section.title`,
+        // #5788).
+        if component_type.takes_child("title")
+            && let Some(pi) = component_type.prop_index("title")
+            && d.copy_kind(node) == Some(CopyKind::Extend)
+            && !has_title_child(d, node)
+            && let Some(of) = self.whole_of(t, scope, node)
+            && of.steps.iter().any(|s| matches!(s, Step::Iter(_)))
+            && let Some(source) = self.picked_title(t, of)
+        {
+            self.tables[t.index()].plans[e.index()].props[pi] = source;
         }
         // An entry its one reference child names shows by the entry's
         // owner's settings where it writes none (ADR 0107).
@@ -926,6 +953,31 @@ impl Planning<'_> {
         Some(Source::reference(self.ar.push_ref(whole)))
     }
 
+    /// The `title` of the section `whole` names by an index, where that
+    /// writes a `<title>`: read through the index, as a reference to it.
+    /// None where it writes none, or which it is only the run says.
+    fn picked_title(&mut self, t: TemplateId, mut whole: RefPlan) -> Option<Source> {
+        let p = self.ar.push_ref(whole.clone());
+        let target = self.rd.ref_target(&self.ar, t, p);
+        let prop = self.rd.prop_named(&self.ar, t, p, "title");
+        self.ar.truncate_refs(p.index());
+        if matches!(whole.steps.last(), Some(Step::Item(..))) {
+            return None;
+        }
+        let mut at = target.ok()?.1?;
+        if matches!(whole.steps.last(), Some(Step::Iter(_))) {
+            at = self.rd.iterations_child(at)?;
+        }
+        let (rt, x) = at;
+        let node = self.rd.referent_row(rt, x).node;
+        if node == NodeId::NONE || !has_title_child(self.rd.dast, node) {
+            return None;
+        }
+        whole.prop = Some(prop.ok()??);
+        whole.node = NodeId::NONE;
+        Some(Source::reference(self.ar.push_ref(whole)))
+    }
+
     /// What element `e` extends by an index only the run knows (`<list
     /// extend="$r[$i].l"/>`), whose attributes it takes where it
     /// writes none (REFERENCES-1.5).
@@ -1144,6 +1196,16 @@ impl Planning<'_> {
         else {
             return Ok(None);
         };
+        // A response's digits are its answer's to say (#2991).
+        if name == "displayDigits"
+            && entry.is_none()
+            && let Some(digits) = self.response_digits(t, from)
+        {
+            return Ok(Some(match digits {
+                super::lists::Setting::Written(v) => Source::constant(v),
+                super::lists::Setting::Of(q) => Source::reference(q),
+            }));
+        }
         // One nothing in the source writes is given only by a type with
         // defaults of its own.
         let said = self.settings_said[at];
@@ -1360,12 +1422,15 @@ impl Planning<'_> {
         // One inside an extend has its original's, as the extend has its
         // source's; one inside a copy is planned as its original is.
         let made = row.cloned || node == NodeId::NONE;
-        if (made && (copy.unlinked() || !row.cloned))
+        // One over the value of a list, that is it or a copy of it, has no
+        // `extend` left to read it by (#5602).
+        let list = (self.rd.held_copy(t, e)).or_else(|| self.rd.linked_list(t, e));
+        if (made && (copy.unlinked() || !row.cloned) && list.is_none())
             || (node != NodeId::NONE && d.attr_peek(node, "hide").is_some())
         {
             return;
         }
-        let (Some(p), Some(pi)) = (row.extend, component_type.prop_index("hide")) else {
+        let (Some(p), Some(pi)) = (row.extend.or(list), component_type.prop_index("hide")) else {
             return;
         };
         let plan = &self.ar.refs[p.index()];
@@ -1379,7 +1444,7 @@ impl Planning<'_> {
             };
         // An extend is hidden as its referent is: the view reads it there,
         // and `$x.hide` and `$x.hidden` here.
-        if !copy.unlinked() && !self.hide_named && !self.hidden_named {
+        if !copy.unlinked() && !self.hide_named && !self.hidden_named && list.is_none() {
             return;
         }
         // A type that plans its own `hide` (a point's) takes what its source
@@ -1599,6 +1664,38 @@ impl Planning<'_> {
         else {
             return Ok(None);
         };
+        // A function that is a component's property (`$ode.numericalSolution`,
+        // `$ode.numericalSolutions[1]`) shows as that component says
+        // (PROPERTIES-1.1, #5537).
+        let d = self.rd.dast;
+        // Planned without reporting: the `<evaluate>` reports its own
+        // reference where it names nothing.
+        if d.macro_path(m).len() == 2
+            && let Ok(p) = self.rd.plan_ref_naming(&mut self.ar, t, scope, m)
+        {
+            let plan = &self.ar.refs[p.index()];
+            // `.math` is the referent's own value (`ref_setting`); a path
+            // through a choice (`$s.f`) names no one owner.
+            let plain = plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
+            if plain && plan.prop.is_some_and(|rp| rp.name() != "math") {
+                let mut owner = plan.clone();
+                owner.prop = None;
+                owner.entries.clear();
+                owner.then = None;
+                let q = self.ar.push_ref(owner);
+                // Only what it writes: its own settings may come from a
+                // reference in it (`variables="$v"`), which its solution
+                // doesn't show by.
+                let has = self
+                    .rd
+                    .ref_target_type(&self.ar, t, q)?
+                    .is_some_and(|ty| ty.prop_index(name).is_some());
+                if !has || !self.writes_setting(t, q, name)? {
+                    return Ok(None);
+                }
+                return self.spelled_setting(t, q, name);
+            }
+        }
         self.ref_setting(t, scope, m, name, false, false)
     }
 
@@ -1654,7 +1751,6 @@ impl Planning<'_> {
         defaults: bool,
         one_value: bool,
     ) -> Result<Option<Source>> {
-        let d = self.rd.dast;
         let has_setting = self
             .rd
             .ref_target_type(&self.ar, t, p)?
@@ -1666,33 +1762,52 @@ impl Planning<'_> {
         // are no setting it writes: a reader that takes no `defaults` goes
         // on to its own (#3630). An extend may write its settings elsewhere.
         if !defaults
-            && let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
+            && let (Some(ty), Some(_)) = self.rd.ref_target(&self.ar, t, p)?
             && crate::components::has_own_display_defaults(ty)
+            && !self.writes_setting(t, p, name)?
         {
-            let el = self.rd.outlined_elem(rt, re)?;
-            // One made again in a copied container reads its source's.
-            let node = match el.node {
-                NodeId::NONE => el.source(),
-                node => node,
-            };
-            let written = |node: NodeId| {
-                let written = |n: &str| d.attr(node, n).is_some();
-                written_extend(d, node)
-                    || match name {
-                        "displayDigits" | "displayDecimals" => {
-                            written("displayDigits") || written("displayDecimals")
-                        }
-                        _ => written(name),
-                    }
-            };
-            // A repeat's item over a `<collect>` is written nowhere: it
-            // stands for each input gathered, whose settings the view
-            // reads (`settings_from`, `Document::display_settings`).
-            let given = node != NodeId::NONE && written(node);
-            if !given {
-                return Ok(None);
-            }
+            return Ok(None);
         }
+        self.spelled_setting(t, p, name)
+    }
+
+    /// Whether what reference `p` names writes setting `name` (or extends
+    /// a referent): a repeat's item over a `<collect>` is written nowhere,
+    /// standing for each input gathered, whose settings the view reads
+    /// (`settings_from`, `Document::display_settings`).
+    fn writes_setting(&mut self, t: TemplateId, p: RefId, name: &'static str) -> Result<bool> {
+        let d = self.rd.dast;
+        let (_, Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)? else {
+            return Ok(false);
+        };
+        let el = self.rd.outlined_elem(rt, re)?;
+        // One made again in a copied container reads its source's.
+        let node = match el.node {
+            NodeId::NONE => el.source(),
+            node => node,
+        };
+        if node == NodeId::NONE {
+            return Ok(false);
+        }
+        let written = |n: &str| d.attr(node, n).is_some();
+        Ok(written_extend(d, node)
+            || match name {
+                "displayDigits" | "displayDecimals" => {
+                    written("displayDigits") || written("displayDecimals")
+                }
+                _ => written(name),
+            })
+    }
+
+    /// Setting `name` of what reference `p` names, as a reference the
+    /// compile spells.
+    fn spelled_setting(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let d = self.rd.dast;
         let named = self.rd.prop_named(&self.ar, t, p, name)?;
         // A plan the compile spells: the reader takes the setting not
         // given, not the default an author's `$m.displayDigits` reads
@@ -1920,6 +2035,30 @@ impl Planning<'_> {
         }
     }
 
+    /// [`Self::plan_setting`] of an echoed attribute of words: the info at
+    /// one read from an input is the echo's own
+    /// ([`Self::info_setting_from_input`]).
+    fn plan_echo_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        a: AttrId,
+        name: &str,
+        choices: &'static [&'static str],
+    ) -> Result<Source> {
+        let said = self.ar.warnings.len();
+        let source = self.plan_setting(t, e, a, name, choices, None);
+        let mut k = said;
+        while k < self.ar.warnings.len() {
+            if self.ar.warnings[k].code == "cells-setting-default" {
+                self.ar.warnings.remove(k);
+            } else {
+                k += 1;
+            }
+        }
+        source
+    }
+
     /// A given text cell holding `text`.
     /// Text `text` as a string id's value, for an echo's default.
     fn echo_text_value(&mut self, text: &str) -> f64 {
@@ -2029,14 +2168,16 @@ impl Planning<'_> {
         if self.rd.attr_text(a).is_some() {
             return;
         }
-        let Some((reference, ty)) = self.rd.attr_input_of(t, name_scope, a) else {
+        let Some((reference, ty, input)) = self.rd.attr_input_elem_of(t, name_scope, a) else {
             return;
         };
-        if !matches!(
-            ty.response(),
-            Some(crate::components::ResponseKind::Text(_))
-        ) {
-            return;
+        match ty.response() {
+            Some(crate::components::ResponseKind::Text(_)) => {}
+            // A choice input holds none until a choice is made (#4210),
+            // unless one is chosen from the start, each of its settings.
+            Some(crate::components::ResponseKind::Index(_))
+                if !self.choice_input_holds_a_setting(input, choices) => {}
+            _ => return,
         }
         let attr = d.attr_name(a).to_string();
         let default = pick_choice(choices, default).unwrap_or(default).to_string();
@@ -2051,6 +2192,43 @@ impl Planning<'_> {
             crate::diagnostics::texts(crate::diagnostics::setting_default(&attr, Some(default)));
         info.attribute = Some(attr);
         self.ar.report(info);
+    }
+
+    /// Whether the choice input written at `node` holds one of `choices`
+    /// from the start and for good: a choice chosen from the start, no
+    /// `bindValueTo`, and each choice the literal text of a setting.
+    fn choice_input_holds_a_setting(&self, node: NodeId, choices: &'static [&'static str]) -> bool {
+        let d = self.rd.dast;
+        if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
+            return false;
+        }
+        let kids: Vec<NodeId> = d
+            .children(node)
+            .iter()
+            .copied()
+            .filter(|&k| d.kind(k) == NodeKind::Element)
+            // What describes it offers no choice.
+            .filter(|&k| {
+                !["label", "shortDescription", "description"]
+                    .iter()
+                    .any(|t| d.str(k).eq_ignore_ascii_case(t))
+            })
+            .collect();
+        let chosen = d.attr_peek(node, "preselectChoice").is_some()
+            || kids.iter().any(|&k| d.attr_peek(k, "preSelect").is_some());
+        let setting = |k: NodeId| {
+            d.str(k).eq_ignore_ascii_case("choice")
+                && d.children(k).iter().all(|&c| d.kind(c) == NodeKind::Text)
+                && pick_choice(
+                    choices,
+                    &d.children(k).iter().map(|&c| d.str(c)).collect::<String>(),
+                )
+                .is_some()
+        };
+        chosen
+            && d.attr_peek(node, "bindValueTo").is_none()
+            && !kids.is_empty()
+            && kids.iter().all(|&k| setting(k))
     }
 
     /// A `displayDigits` or `displayDecimals` that node `node` writes as a
@@ -2094,6 +2272,33 @@ impl Planning<'_> {
     /// That setting `a` of element `node` is written as reference `m` to a
     /// point, which is no setting: an error at the attribute
     /// (DIAGNOSTICS-2.8, #3072).
+    /// Reference `m`, written in setting `name`, whose value is of a type
+    /// none of the setting's words is: a type mix at the reference
+    /// (VALUES-1.4, ATTRIBUTES-1.4).
+    /// `doenet-w0279` at attribute `a` of `node`, read from a text that
+    /// can't change, `text`, which is none of the words of `choices`
+    /// (ATTRIBUTES-1.4, #5711, #5713): read as not written.
+    pub(super) fn say_text_not_a_word(
+        &mut self,
+        node: NodeId,
+        a: AttrId,
+        text: &str,
+        choices: &'static [&'static str],
+    ) {
+        let attr = self.rd.dast.attr_name(a).to_string();
+        let (message, args) = text_not_a_word(&attr, text, choices);
+        self.ar
+            .warn_at_attribute(node, &attr, "doenet-w0279", &message, args);
+    }
+
+    pub(super) fn setting_type_mix(&mut self, m: NodeId, name: &str) {
+        let message = format!(
+            "`${}` isn't a text, so it is none of the words `{name}` takes, and `{name}` is read as not written. Write one of the words, or name a text that holds one.",
+            self.rd.dast.macro_display(m)
+        );
+        self.ar.type_mix(m, &message);
+    }
+
     fn point_setting_error(
         &mut self,
         node: NodeId,
@@ -2256,10 +2461,102 @@ impl Planning<'_> {
             d.attribute = Some(attr);
             self.ar.report(d);
         }
-        let written = match self.rd.ref_value_kind(&self.ar, t, p) {
+        self.words_setting_of(t, e, a, p, name, choices)
+    }
+
+    /// The word of `choices` that text `p` says, in any case, `true` and
+    /// `false` none of them; their first where it says none
+    /// (ATTRIBUTES-1.4).
+    pub(super) fn word_of_text(
+        &mut self,
+        wiring: &mut ElemWiring,
+        p: RefId,
+        choices: &'static [&'static str],
+    ) -> Source {
+        let default = self.choice_text(choice_value(choices[0]));
+        let mut inputs = vec![wiring.hidden(Source::reference(p)), wiring.hidden(default)];
+        let mut n = 0u8;
+        for (k, v) in setting_words(choices) {
+            for word in [k, v] {
+                let word = self.choice_text(word);
+                inputs.push(wiring.hidden(word));
+            }
+            n += 1;
+        }
+        Source::computed(
+            crate::program::OpSpec::Sym(crate::program::SymKind::TextChoice { n }),
+            inputs,
+        )
+    }
+
+    /// The word of `choices` that boolean `p` stands for (ATTRIBUTES-1.4);
+    /// None where `true` or `false` is none of them.
+    pub(super) fn word_of_boolean(
+        &mut self,
+        wiring: &mut ElemWiring,
+        p: RefId,
+        choices: &'static [&'static str],
+    ) -> Option<Source> {
+        let stands = |b: &str| {
+            choices.iter().find_map(|c| match c.split_once('=') {
+                Some((k, v)) if k == b => Some(v),
+                _ => None,
+            })
+        };
+        let (no, yes) = (stands("false")?, stands("true")?);
+        let at = wiring.hidden(Source::reference(p));
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at, 1.0));
+        let (no, yes) = (self.choice_text(no), self.choice_text(yes));
+        let (no, yes) = (wiring.hidden(no), wiring.hidden(yes));
+        Some(Source::computed(
+            OpSpec::Vec(VecOp::Choose { n: 2 }),
+            vec![pick, no, yes],
+        ))
+    }
+
+    /// The value setting `name` of words `choices`, written at attribute
+    /// `a` of element `e` of template `t`, reads from reference `p`
+    /// (ATTRIBUTES-1.4): a text compared with the words, a boolean the word
+    /// it stands for where the words take `true` and `false`; any other
+    /// type is none of them, an error at the reference. Read as not written
+    /// where it is none.
+    pub(super) fn words_setting_of(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        a: AttrId,
+        p: RefId,
+        name: &str,
+        choices: &'static [&'static str],
+    ) -> Result<Source> {
+        let Elem {
+            node,
+            name_scope: scope,
+            component_type,
+            ..
+        } = *self.rd.own_row(t, e);
+        let default = choice_value(choices[0]);
+        let m = self.ar.refs[p.index()].node;
+        // One that takes `true` and `false` among its words (`grid`), where
+        // a boolean stands for one; of words only, a boolean is none.
+        let takes_booleans = choices
+            .iter()
+            .any(|&c| c.split_once('=').map_or(c, |(k, _)| k) == "true");
+        let kind = self.rd.ref_value_kind(&self.ar, t, p);
+        // A text is compared with the words alone: `true` and `false` are
+        // none of them (ATTRIBUTES-1.4, #5711). One that can't change and
+        // is none is a warning at the attribute, read as not written.
+        if kind == Some(ValueKind::Text)
+            && let Some(text) = self.rd.fixed_text(t, scope, self.rd.dast.attr_children(a))
+            && !is_setting_word(&text, choices)
+        {
+            self.say_text_not_a_word(node, a, &text, choices);
+            return Ok(self.choice_text(default));
+        }
+        let written = match kind {
             Some(ValueKind::Text) => Source::reference(p),
             // A boolean is the text `true` or `false`.
-            Some(ValueKind::Boolean) => {
+            Some(ValueKind::Boolean) if takes_booleans => {
                 let at = self.hide(t, e, Source::reference(p));
                 let pick = self.hide(t, e, Source::computed_k(OpSpec::Add, at, 1.0));
                 let no = self.choice_text("false");
@@ -2275,11 +2572,12 @@ impl Planning<'_> {
                 self.point_setting_error(node, component_type, a, m);
                 return Ok(self.choice_text(default));
             }
+            // Another type is none of its words: a type mix at the
+            // reference, and the attribute read as not written
+            // (ATTRIBUTES-1.4, VALUES-1.4, #5713).
             _ => {
-                return Err(Error::Unsupported(format!(
-                    "{name}=\"{}\": only a literal or a reference to a text or a boolean is modelled",
-                    self.rd.dast.macro_display(m)
-                )));
+                self.setting_type_mix(m, name);
+                return Ok(self.choice_text(default));
             }
         };
         let mut inputs = vec![written, self.choice_text(default)];
@@ -2287,8 +2585,12 @@ impl Planning<'_> {
         for &c in choices {
             let (k, v) = c.split_once('=').unwrap_or((c, c));
             // What the attribute is written bare is no text a reference
-            // holds; the marker is no value.
-            if k.is_empty() || c.starts_with('#') {
+            // holds; the marker is no value. A text's `true` and `false`
+            // are no words; a boolean's are.
+            if k.is_empty()
+                || c.starts_with('#')
+                || kind == Some(ValueKind::Text) && matches!(k, "true" | "false")
+            {
                 continue;
             }
             inputs.push(self.choice_text(k));
@@ -2301,6 +2603,63 @@ impl Planning<'_> {
             ports,
         ))
     }
+}
+
+/// The message and arguments of `doenet-w0279` at attribute `attr` of
+/// words `choices`, read from text `text`, which can't change and is none
+/// of them (ATTRIBUTES-1.4).
+pub(crate) fn text_not_a_word(
+    attr: &str,
+    text: &str,
+    choices: &'static [&'static str],
+) -> (String, Vec<(&'static str, String)>) {
+    let mut words: Vec<&str> = Vec::new();
+    for (_, v) in setting_words(choices) {
+        if !words.contains(&v) {
+            words.push(v);
+        }
+    }
+    let words: Vec<String> = words.iter().map(|w| format!("`{w}`")).collect();
+    let words = match words.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        Some((last, _)) => last.clone(),
+        None => String::new(),
+    };
+    let value = text.trim().to_string();
+    let is_empty = value.is_empty();
+    let message = format!(
+        "`{attr}` is read from {}, which is not {words}, so `{attr}` is read as if it weren't written. To test a text for true or false, write a comparison such as `$t = true`.",
+        match is_empty {
+            true => "an empty text".to_string(),
+            false => format!("the text `{value}`"),
+        }
+    );
+    let args = vec![
+        ("attribute", attr.to_string()),
+        ("canChange", "false".to_string()),
+        ("isEmpty", is_empty.to_string()),
+        ("value", value),
+        ("words", words),
+    ];
+    (message, args)
+}
+
+/// Whether `text`, trimmed and in any case, is one of the words a setting
+/// of `choices` takes, `true` and `false` aside (ATTRIBUTES-1.4).
+pub(crate) fn is_setting_word(text: &str, choices: &'static [&'static str]) -> bool {
+    let text = text.trim().to_ascii_lowercase();
+    setting_words(choices).any(|(k, _)| k == text)
+}
+
+/// The words a setting of `choices` takes, as written and as they stand:
+/// none for the attribute written bare, the marker, `true` or `false`.
+pub(crate) fn setting_words(
+    choices: &'static [&'static str],
+) -> impl Iterator<Item = (&'static str, &'static str)> {
+    choices.iter().filter_map(|&c| {
+        let (k, v) = c.split_once('=').unwrap_or((c, c));
+        (!k.is_empty() && !c.starts_with('#') && !matches!(k, "true" | "false")).then_some((k, v))
+    })
 }
 
 /// A choice entry saying the setting may instead be two positive numbers,
@@ -2632,4 +2991,11 @@ fn echo_kind(echo: crate::components::derived::Echo) -> Option<ValueKind> {
 /// settings it may take.
 fn written_extend(d: &crate::dast::Dast, node: NodeId) -> bool {
     d.attr(node, "extend").is_some() || d.attr(node, "copy").is_some()
+}
+
+/// Whether element `node` writes a `<title>` child.
+fn has_title_child(d: &crate::dast::Dast, node: NodeId) -> bool {
+    d.children(node)
+        .iter()
+        .any(|&c| d.kind(c) == NodeKind::Element && d.str(c).eq_ignore_ascii_case("title"))
 }

@@ -45,15 +45,39 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::IonicCompound);
     let mut ions = Vec::new();
+    let mut statics = Vec::new();
+    let mut stray = false;
     for piece in &attrs.children {
+        if matches!(piece, ListPiece::Text(_) | ListPiece::Math(_)) {
+            stray = true;
+            continue;
+        }
         match super::chemical_child(ctx, piece)? {
-            Some(child) => ions.push(child),
+            Some(child) => {
+                statics.push(super::static_charge(ctx, piece));
+                ions.push(child);
+            }
             None => {
                 return Err(Error::Unsupported(
                     "<ionicCompound> with children other than ions and atoms".into(),
                 ));
             }
         }
+    }
+    if stray {
+        super::warn_content_ignored(ctx, "ionicCompound");
+    }
+    // Two ions whose charges the DoenetML gives, which aren't one of each
+    // sign, make no compound: a warning at it (#5529, DIAGNOSTICS-2.8).
+    if let [a, b] = &statics[..]
+        && let (Some(ca), Some(cb)) = (a, b)
+        && ca * cb >= 0.0
+    {
+        ctx.warn_with(
+            "cells-no-ionic-compound",
+            "These two make no ionic compound: it takes a positive ion and a negative one, so it is shown as invalid.",
+            &[("componentType", "ionicCompound".into())],
+        );
     }
     let mut inputs = Vec::with_capacity(4);
     if ions.len() == 2 {

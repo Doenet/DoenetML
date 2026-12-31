@@ -406,6 +406,26 @@ impl<'a> Planning<'a> {
             let spares = self.all_but_bounds(t, e);
             by.push(HoldBy { flag, spares });
         }
+        // A prop that takes no change is held always, whatever holds the
+        // rest (ATTRIBUTES, Tier 3, #5337), where a reference names one: a
+        // hold on every math is memory for nothing where none does.
+        let defs = component_type.prop_defs();
+        if self.unchanging_named
+            && defs
+                .iter()
+                .enumerate()
+                .any(|(pi, d)| d.takes_no_change && pi < n_props)
+        {
+            let spares = (defs.iter().enumerate())
+                .filter(|(_, d)| !d.takes_no_change)
+                .map(|(i, _)| i as u16)
+                .chain([crate::compile::ir::SPARES_PAST_TABLE])
+                .collect();
+            by.push(HoldBy {
+                flag: HoldFlag::Always,
+                spares,
+            });
+        }
         // What spares a flag spares the ports it is made of, so what fixed
         // an element can release it.
         for by in &mut by {
@@ -1121,7 +1141,7 @@ impl<'a> Planning<'a> {
     /// each to an entry of a list (`<list>$pl[1] $pl[2]</list>`), followed
     /// to the component written there (INHERITANCE-1.6, #3844). `depth`
     /// lists deep.
-    fn written_entry_ref(
+    pub(super) fn written_entry_ref(
         &mut self,
         t: TemplateId,
         holder: RefId,
@@ -1618,12 +1638,19 @@ impl<'a> Planning<'a> {
         holder.entries.clear();
         holder.prop = None;
         if let Some(i) = item {
-            // What a collect gathers is a component of its own, the
-            // copy's source (INHERITANCE-1.7).
-            if matches!(plan.steps[i], Step::Item(Collection::Gathered, _)) {
-                return true;
-            }
             holder.steps.truncate(i);
+            // What a collect gathers is a component of its own, the
+            // copy's source (INHERITANCE-1.7): one that writes the flag
+            // decides it; where none does, where the copy sits does
+            // (#5802). One that can't be told is taken to.
+            if let Step::Item(Collection::Gathered, ix) = &plan.steps[i] {
+                let k = ix
+                    .constant_value()
+                    .filter(|_| i + 1 == plan.steps.len() && plan.entries.is_empty())
+                    .and_then(|k| usize::try_from(k).ok());
+                let holder = self.ar.push_ref(holder);
+                return self.gathered_writes(t, holder, k, name);
+            }
         }
         let holder = self.ar.push_ref(holder);
         if self.referent_writes(t, holder, name) {
@@ -1657,6 +1684,33 @@ impl<'a> Planning<'a> {
         self.entry_by_literal(p)
             .and_then(|(list, k)| self.written_entry_ref(t, list, k, 0))
             .is_some()
+    }
+
+    /// Whether a component collect `p` names may gather writes `name`,
+    /// its `k`th where an index is known: true where what it gathers is
+    /// not known, or one is a reference.
+    fn gathered_writes(&mut self, t: TemplateId, p: RefId, k: Option<usize>, name: &str) -> bool {
+        let Some((ct, ce)) = self.rd.static_target(&self.ar, t, p) else {
+            return true;
+        };
+        let Some(members) = self.rd.gathered_members(&mut self.ar, ct, ce) else {
+            return true;
+        };
+        let members = match k {
+            Some(k) => match members.get(k.wrapping_sub(1)) {
+                Some(&m) => vec![m],
+                // Past what it gathers: nothing, no flag.
+                None => return false,
+            },
+            None => members,
+        };
+        members.iter().any(|&(mt, me)| {
+            let row = self.rd.own_row(mt, me);
+            row.extend.is_some()
+                || row.node == NodeId::NONE
+                || self.rd.dast.kind(row.node) != NodeKind::Element
+                || self.rd.dast.attr_peek(row.node, name).is_some()
+        })
     }
 
     /// [`Self::referent_writes`], `depth` extends deep: what a linked

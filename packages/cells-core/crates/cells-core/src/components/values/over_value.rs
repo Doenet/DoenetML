@@ -87,7 +87,10 @@ macro_rules! over_value {
                 // those pieces (#4106), not the source's value.
                 let (extend, children) = match ctx.copied_list_pieces() {
                     Some(pieces) => (None, pieces?),
-                    None => (attrs.extend, attrs.children.to_vec()),
+                    None => match ctx.linked_list() {
+                        Some(p) => (Some(p), Vec::new()),
+                        None => (attrs.extend, attrs.children.to_vec()),
+                    },
                 };
                 let (expr, count, tails) =
                     plan_over(ctx, &mut wiring, extend, &children, at.expr, max)?;
@@ -139,6 +142,11 @@ fn plan_over(
     value: Port,
     max: f64,
 ) -> Result<(Wire, Wire, Wire)> {
+    // A copy's `maxNumber` is its source's, unless it writes its own.
+    let max = match ctx.held_copy() {
+        Some(p) if max == f64::INFINITY => ctx.copied_max_number(p).unwrap_or(max),
+        _ => max,
+    };
     // The value read through `maxNumber` (ACTIONS-1.4): at most that many
     // items shown, and a write of more dropped.
     let max = if max.is_finite() && max >= 0.0 {
@@ -531,6 +539,14 @@ pub(crate) fn is_over_value(ty: crate::components::ComponentType) -> bool {
     )
 }
 
+/// Whether `ty` is a list over a math value of maths or numbers, not of
+/// points or vectors: one holding a list input is that input's list
+/// (`<list type="math">$i</list>`, #5779).
+pub(crate) fn is_over_value_of_values(ty: crate::components::ComponentType) -> bool {
+    use crate::components::ComponentType as C;
+    matches!(ty, C::OverValueMathList | C::OverValueNumberList)
+}
+
 /// What prop `name` of a `ty`, a math holding points or a vector, is drawn
 /// as in a graph (CORE-REQUESTS row 221), and how many indices may follow
 /// it there: a function's or a curve's lists of points, one of which an
@@ -621,6 +637,7 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
         z,
         numDimensions: Wire::computed(OpSpec::Sym(SymKind::Count), vec![e]),
         x4: coord(4.0),
+        open: Wire::constant(0.0),
     }
 }
 

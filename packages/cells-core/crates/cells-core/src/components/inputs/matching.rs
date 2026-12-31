@@ -180,6 +180,7 @@ pub(crate) mod premise {
 
 /// `<response>`: what a premise is matched to, its content shown.
 pub(crate) mod response {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
@@ -190,7 +191,24 @@ pub(crate) mod response {
         flags: [container, internal],
         props {
             hide: display,
+            // Its content's text joined, as a premise's.
+            text: by_planner { text, derived },
         }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
     }
 }
 

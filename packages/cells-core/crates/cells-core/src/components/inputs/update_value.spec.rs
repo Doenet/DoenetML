@@ -569,4 +569,43 @@ spec! {
         act("y", "updateValue")
         expect { "s.value" = "4, 5 | 4, 5, 6", "a.value" = 4.0 }
     }
+
+    // A triggerWith naming a value that is no action or input waits on
+    // nothing: an error at it (DIAGNOSTICS-2.8, #5234).
+    case "a triggerWith naming a text is an error at it" {
+        doenet r#"<text name="v">c</text><number name="n">0</number>
+                  <updateValue target="$n" newValue="$n+1" triggerWith="$v"/>
+                  <updateValue name="u" target="$n" newValue="$n+1"/><updateValue target="$n" newValue="$n+2" triggerWith="$u"/>"#;
+        diagnostics["cells-bad-attribute-value"]
+        expect { "n.value" = 0 }
+    }
+
+    // The coordinates as a list take a list, its numbers apart by spaces
+    // or commas; one tuple, or one coordinate, is an error at load
+    // (ACTIONS-1.4, INTERACTION-1.6, #5419, #4120).
+    case "the xs of a point or a vector is set as a list, and a tuple is an error at load" {
+        doenet r#"<setup><point name="P">(1,2)</point><vector name="v">(1,2)</vector></setup>
+                  <updateValue name="a" target="$P.xs" newValue="3 4"/><updateValue name="b" target="$P.xs" newValue="(5,6)"/>
+                  <updateValue name="c" target="$v.xs" newValue="3 4"/><updateValue name="e" target="$P.xs" newValue="7, 8"/>
+                  <updateValue name="f" target="$v.xs" newValue="3"/>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts"]
+        expect { "P.x" = 1, "v.x" = 1 }
+        act("a", "updateValue")
+        expect { "P.x" = 3, "P.y" = 4 }
+        act("c", "updateValue")
+        expect { "v.x" = 3, "v.y" = 4 }
+        act("e", "updateValue")
+        expect { "P.x" = 7, "P.y" = 8 }
+    }
+
+    // A number written as arithmetic on constants depends on nothing: a
+    // change sets it, as one written as a number (#4157).
+    case "a number written as arithmetic on constants is set by an action" {
+        doenet r#"<number name="t">-4pi</number> <number name="u">2+3</number>
+                  <updateValue name="a" target="$t" newValue="1"/><updateValue name="b" target="$u" newValue="1"/>"#;
+        expect { "t.value" = -12.566370614359172, "u.value" = 5 }
+        act("a", "updateValue")
+        act("b", "updateValue")
+        expect { "t.value" = 1, "u.value" = 1 }
+    }
 }

@@ -649,6 +649,21 @@ scalar_ops! {
         drops,
         range: Range::UNIT,
     }
+    /// 1 while `a`, how much of an axis is drawn (0 none, 1 all, 2 or 3 a
+    /// half), draws some (graph.half-axis, #5630); a missing `a`, read from
+    /// a text that is none (a conditional showing nothing), is as if not
+    /// written: all of it. Asked to draw, it keeps what is drawn, all of it
+    /// where none is; asked not to, none.
+    Drawn(a) {
+        missing: reads,
+        eval: bit(a > 0.0 || a.is_nan()),
+        exact |d| (!d.is_nan()).then(|| (A, match holds(d) {
+            true if a > 0.0 => a,
+            true => 1.0,
+            false => 0.0,
+        })),
+        range: Range::UNIT,
+    }
     /// 1 when `a` does not hold.
     Not(a) {
         // `not ＿` is true (VALUES-1.3).
@@ -913,10 +928,14 @@ impl Op {
             let mut inp = [0.0f64; crate::limits::MAX_VEC_IN];
             gather(cells, operands, &mut inp);
             v.eval(&inp[..n_in], out);
-        } else {
+        } else if n_in <= crate::limits::MAX_WIDE_VEC_IN {
             let mut inp = [0.0f64; crate::limits::MAX_WIDE_VEC_IN];
             gather(cells, operands, &mut inp);
             v.eval(&inp[..n_in], out);
+        } else {
+            // A polygon's center and measures, over up to `MAX_VERTICES`.
+            let inp: Vec<f64> = operands.iter().map(|c| cells[c.index()]).collect();
+            v.eval(&inp, out);
         }
         // An operator's value is no symbolic number but an input it
         // passes on as it is (ADR 0139).

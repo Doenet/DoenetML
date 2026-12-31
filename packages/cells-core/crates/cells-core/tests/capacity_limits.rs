@@ -43,9 +43,9 @@ fn points(n: usize) -> String {
 #[test]
 fn a_polygon_of_more_vertices_than_the_core_holds_is_an_error() {
     one_error(
-        &format!(r#"<graph><polygon vertices="{}"/></graph>"#, points(101)),
+        &format!(r#"<graph><polygon vertices="{}"/></graph>"#, points(1001)),
         "cells-unsupported",
-        "more than 100 vertices",
+        "more than 1000 vertices",
     );
 }
 
@@ -54,11 +54,45 @@ fn a_rigid_polygon_of_more_vertices_than_the_core_moves_is_an_error() {
     one_error(
         &format!(
             r#"<graph><polygon rigid vertices="{}"/></graph>"#,
-            points(31)
+            points(127)
         ),
         "cells-unsupported",
-        "more than 30 vertices",
+        "more than 126 vertices",
     );
+}
+
+/// As many as it holds, a polyline too:
+/// its
+/// measures, its center, and what an answer records of it.
+#[test]
+fn a_polygon_of_as_many_vertices_as_it_holds_is_whole() {
+    // Two rows of 500, a unit apart.
+    let vs: String = (0..500)
+        .map(|i| format!("({i},0) "))
+        .chain((0..500).rev().map(|i| format!("({i},1) ")))
+        .collect();
+    let src = format!(
+        r#"<graph><polygon name="p" vertices="{vs}"/><polyline name="l" vertices="{vs}"/></graph>
+        <answer><considerAsResponses><polygon name="r" vertices="{vs}"/></considerAsResponses><award><when>$p.area > 1</when></award></answer>"#
+    );
+    assert_eq!(errors(&with_after(&src)), []);
+    let doc = load(&src).unwrap();
+    let at = |prop: &str| doc.value("p", prop);
+    assert_eq!(at("numVertices"), Some(1000.0));
+    assert_eq!(at("perimeter"), Some(1000.0));
+    assert_eq!(at("area"), Some(499.0));
+    assert_eq!(at("cx"), Some(249.5));
+    assert_eq!(doc.value("l", "numVertices"), Some(1000.0));
+}
+
+/// Each vertex of one kept in shape follows the drag of another.
+#[test]
+fn a_rigid_polygon_of_as_many_vertices_as_it_moves_is_whole() {
+    let src = format!(
+        r#"<graph><polygon name="p" rigid vertices="{}"/></graph>"#,
+        points(126)
+    );
+    assert_eq!(errors(&with_after(&src)), []);
 }
 
 #[test]

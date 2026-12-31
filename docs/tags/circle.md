@@ -800,12 +800,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "center=\"( , )\""'
             - 'after the load: no warning at "through=\"(,1)\""'
-    cells:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
-        fails:
-            - 'after the load: no warning at "center=\"( , )\""'
-            - 'after the load: no warning at "through=\"(,1)\""'
 ```
 
 ```yaml case
@@ -3052,11 +3046,6 @@ expectedFailures:
         reason: "no info at load where a reader could make the radius negative"
         fails:
             - 'no info at "radius=\"$pX\""'
-    cells:
-        ref: "#5486"
-        reason: "no info at load where a reader could make the radius negative"
-        fails:
-            - 'no info at "radius=\"$pX\""'
 ```
 
 ```yaml case
@@ -3179,11 +3168,6 @@ steps:
               - { ref: $rn, value: 1 }
 expectedFailures:
     js:
-        ref: "#5486"
-        reason: "no info at load where a reader could make the radius negative"
-        fails:
-            - 'no info at "radius=\"$pX\""'
-    cells:
         ref: "#5486"
         reason: "no info at load where a reader could make the radius negative"
         fails:
@@ -3351,8 +3335,8 @@ expectedFailures:
         fails:
             - 'no info at "through=\"$A $B $C\""'
     cells:
-        ref: "#4168, #5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#4168, #5180, #5887"
+        reason: "no info at load where a reader could cause it; whether one belongs, against the case of two points on one grid, is #5887"
         fails:
             - 'no info at "through=\"$A $B $C\""'
 ```

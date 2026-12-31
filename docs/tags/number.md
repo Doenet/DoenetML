@@ -400,12 +400,6 @@ expect:
     references:
         - { ref: $a.renderAsMath, value: true }
         - { ref: $b.renderAsMath, value: false }
-expectedFailures:
-    cells:
-        ref: "#5812"
-        reason: "it is drawn as text"
-        fails:
-            - 'after the load: renders p: values'
 ```
 
 ## Properties
@@ -646,14 +640,6 @@ expectedFailures:
     js:
         ref: "#3311, #3210"
         reason: "a warning, with no error box; a number computed from a blank is NaN"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "$b"'
-            - 'unexpected warning doenet-w0203 at "$b"'
-            - 'after step 1 (typeMath): p shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
         fails:
             - 'after the load: p shows'
             - 'no error at "$b"'

@@ -194,7 +194,7 @@ spec! {
                     <point name="P"/>
                     <intersection name="int">$l $P</intersection>
                   </graph>"#;
-        diagnostics["cells-limit-reached"]
+        diagnostics["doenet-w0107"]
         expect { "int.numPoints" = 0 }
     }
 }

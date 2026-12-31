@@ -34,11 +34,6 @@ expectedFailures:
         reason: "shown with the absolute value's bars"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5197"
-        reason: "shown with the absolute value's bars"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

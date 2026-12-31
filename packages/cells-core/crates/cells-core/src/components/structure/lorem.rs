@@ -4,7 +4,7 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::{ComponentDef, TextKind, prop};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::program::SymKind;
 use crate::program::lorem::Unit;
 
@@ -67,6 +67,34 @@ pub(crate) const LOREM: ComponentDef = DEFINITION.text(TextKind::Separated(" "))
 /// and `generateWords` given, and its draw.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    // Text written for a count that is no number is an error at the
+    // attribute, and nothing is written (lorem.count, ATTRIBUTES-1.1,
+    // #5549).
+    for name in ["generateParagraphs", "generateSentences", "generateWords"] {
+        if let Some(text) = ctx.written_attr_text(name)
+            && crate::compile::ir::expr::number_as_math(text.trim()).is_none()
+            // An expression (`2+1`) is read as the number it comes to.
+            && !text.chars().any(|c| c.is_ascii_digit())
+        {
+            return Err(Error::AtAttr {
+                attr: name.into(),
+                error: Box::new(Error::BadValue {
+                    attr: name.into(),
+                    text,
+                }),
+            });
+        }
+    }
+    // Told no count, it writes nothing: an attribute it can't work
+    // without, an error at it, boxing it (DIAGNOSTICS-2.1, #5557).
+    let counts = ["generateParagraphs", "generateSentences", "generateWords"];
+    if !ctx.extends() && counts.iter().all(|&n| ctx.written_attr_nodes(n).is_none()) {
+        return Err(Error::MissingAttribute {
+            tag: "lorem".into(),
+            attr: "generateParagraphs, generateSentences or generateWords".into(),
+            why: "told how many of none, it writes nothing".into(),
+        });
+    }
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ctx.component_type());
     // The text depends on the parameters the table gives, and on nothing

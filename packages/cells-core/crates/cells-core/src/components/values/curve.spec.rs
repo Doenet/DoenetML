@@ -399,4 +399,13 @@ spec! {
         request { "P.x" = 5 }
         expect { "P.y" = 6 }
     }
+
+    // A function holding an unknown tag is in error: a blank where it is
+    // evaluated, nothing more reported (DIAGNOSTICS-2.4, #5080).
+    case "a function holding an unknown tag is a blank where it is evaluated" {
+        doenet r#"<setup><function name="f"><foo/></function></setup>
+                  <text name="t">[$$f(2)]</text><evaluate name="e" function="$f" input="2"/>"#;
+        diagnostics["doenet-e0002"]
+        expect { "t.value" = "[＿]", "e.value" = crate::program::MISSING }
+    }
 }

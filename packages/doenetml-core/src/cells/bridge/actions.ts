@@ -807,10 +807,11 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         updateRawValue: (t, c, args) => MATH_BOX.updateRawValue(t, c, args),
         updateValue: (t, c, args) => MATH_BOX.updateValue(t, c, args),
     },
-    // A click on or a focus of a text, a number, a label or an image: the
+    // A click on or a focus of a text, a number, a math, a label or an image: the
     // core's action of that name, which a button may wait on (ADR 0092).
     text: coreActs(["textClicked", "textFocused"]),
     number: coreActs(["numberClicked", "numberFocused"]),
+    math: coreActs(["mathClicked", "mathFocused"]),
     label: coreActs(["labelClicked", "labelFocused"]),
     image: coreActs(["imageClicked", "imageFocused"]),
     // markup-text group
@@ -1097,25 +1098,16 @@ for (const [type, name] of [
     ["regularPolygon", "polygon"],
     ["polyline", "polyline"],
     ["curve", "curve"],
-]) {
-    RENDERER_ACTIONS[type] = {
-        ...RENDERER_ACTIONS[type],
-        ...coreActs([`${name}Clicked`, `${name}Focused`]),
-    };
-}
-// Drawn by the point's and the line's renderers, which send their clicks,
-// these types have no click of their own in the core: a click changes
-// nothing.
-for (const [type, name] of [
+    // Drawn by the point's, the line's and the curve's renderers.
     ["endpoint", "point"],
     ["equilibriumPoint", "point"],
     ["bestFitLine", "line"],
     ["equilibriumLine", "line"],
+    ["equilibriumCurve", "curve"],
 ]) {
     RENDERER_ACTIONS[type] = {
         ...RENDERER_ACTIONS[type],
-        [`${name}Clicked`]: () => ({ kind: "none" }),
-        [`${name}Focused`]: () => ({ kind: "none" }),
+        ...coreActs([`${name}Clicked`, `${name}Focused`]),
     };
 }
 
@@ -1197,13 +1189,21 @@ for (const [type, name] of [
         "rectangle",
         sized(1, "height"),
     );
-    // A regular polygon's radius: its vertices scaled about its center.
+    // A regular polygon's radius: its vertices scaled about its center. As
+    // the current core's changeRadius (`Math.max(1e-15, radius)`), one
+    // taken to 0 keeps a size, so it can grow back (#5282), and a negative
+    // one is that size too. Its vertices are all the bridge has of it, so
+    // that size is one whose direction a vertex keeps beside its center:
+    // 1e-15 beside a center at (2, 1) is two steps of a double, and its
+    // angle is lost. A billionth of the center's size, or of 1, is drawn
+    // as 0 and keeps the angle to about 1e-7.
     RENDERER_ACTIONS.regularPolygon.changeRadius = placeVertices(
         "regularPolygon",
         ([x, y], [cx, cy], { radius }) => {
             const r0 = Math.hypot(x - cx, y - cy);
-            if (!finite(radius) || radius < 0 || r0 === 0) return [x, y];
-            const k = radius / r0;
+            if (!finite(radius) || r0 === 0) return [x, y];
+            const least = 1e-9 * Math.max(1, Math.abs(cx), Math.abs(cy));
+            const k = Math.max(least, radius) / r0;
             return [cx + (x - cx) * k, cy + (y - cy) * k];
         },
     );

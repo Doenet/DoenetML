@@ -3347,17 +3347,6 @@ steps:
     - { do: typeMath, name: l, value: "1, 6", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0.5 0.5 0" }] } }
     - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 0.5 0.5 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5719"
-        reason: "`or` gives 1 as soon as a part earns some credit, not the credit of the best part"
-        fails:
-            - 'after step 2 (submit): p shows'
-            - 'after step 3 (submit): p shows'
-            - 'after step 5 (submit): p shows'
-            - 'after step 6 (submit): p shows'
-            - 'after step 8 (submit): p shows'
-            - 'after step 9 (submit): p shows'
 ```
 
 ```yaml case
@@ -3374,13 +3363,6 @@ steps:
     - { do: typeMath, name: i, value: "3", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.75 0" }] } }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0.75 0.25" }] } }
-expectedFailures:
-    cells:
-        ref: "#5719"
-        reason: "`or` gives 1 as soon as a part earns some credit, not the credit of the best part"
-        fails:
-            - 'after step 3 (submit): p shows'
-            - 'after step 4 (submit): p shows'
 ```
 
 ```yaml case
@@ -5133,14 +5115,6 @@ expectedFailures:
             - 'no error at "$z"'
             - 'no warning at "credit=\"$z\""'
             - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>"'
-            - 'after step 4 (submit): shows'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - 'after the load: shows'
-            - 'no error at "$z"'
-            - 'unexpected warning doenet-w0203 at "$z"'
             - 'after step 4 (submit): shows'
 ```
 
@@ -9194,15 +9168,6 @@ doenetML: |
     <answer name="e"><label>E</label><mathInput name="mi"/><award>1</award></answer><answer name="c3" copy="$e"><label>E2</label></answer>
     <setup><module name="mm"><answer name="ans"><label>Estimate <em>p</em></label><award>1</award></answer></module></setup><module name="m" copy="$mm"/>
 expect: { renders: { src: { label: Source }, ext: { label: Extends }, cp: { label: Copies }, same: { label: Source }, s2: { label: "" }, c2: { label: Shown }, e.mi: { label: E }, c3.mi: { label: E2 }, m.ans: { label: Estimate p } } }
-expectedFailures:
-    cells:
-        ref: "#5792"
-        reason: "the input is labeled by the source's label"
-        fails:
-            - "after the load: renders ext: label"
-            - "after the load: renders cp: label"
-            - "after the load: renders c2: label"
-            - "after the load: renders c3.mi: label"
 ```
 
 ### answer.focused: an answer is focused while one of its inputs is

@@ -78,9 +78,12 @@ spec! {
         expect { "c.numbers" = [1, 2, 3], "x.value" = 3 }
     }
 
+    // One that doesn't parse is a blank, with a warning at the list
+    // (LISTS-1.8, VALUES-2.3, #5770).
     case "a piece that is math reads as the number it is" {
         doenet r#"<list type="number" name="l">5 1+1 8/2 pi @</list>"#;
-        expect { "l.numbers" = [5.0, 2.0, 4.0, std::f64::consts::PI, f64::NAN] }
+        expect { "l.numbers" = [5.0, 2.0, 4.0, std::f64::consts::PI, crate::program::MISSING] }
+        diagnostics["cells-bad-math"]
     }
 
     case "an element child is an entry" {

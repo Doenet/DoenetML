@@ -226,3 +226,90 @@ fn a_changeable_value_beside_a_formula_that_cant_be_undone_isnt_written() {
     assert_eq!(drag(&mut doc, "p", 60.0, 0.0), 0);
     assert_eq!(doc.value("c", "value"), Some(54.0));
 }
+
+/// A sum over a repeat is a changeable value beside another (#5926): a drag
+/// that leaves the coordinate where it was asked doesn't write the other.
+#[test]
+fn a_changeable_value_beside_a_sum_over_a_repeat_isnt_written() {
+    let repeat = r#"<setup><repeatForSequence name="r" from="1" to="5" valueName="d"><number>floor($p/(25$d))</number></repeatForSequence></setup>"#;
+    let items = r#"<setup><list name="r">$p 3</list></setup>"#;
+    for before in [repeat, items] {
+        for s in [
+            r#"<number name="s">sum($r)</number>"#,
+            r#"<sum name="s">$r</sum>"#,
+            r#"<mean name="s">$r</mean>"#,
+            r#"<max name="s">$r</max>"#,
+            r#"<count name="c">$r</count><number name="s">$p^2</number>"#,
+        ] {
+            for y in ["100$s/$n", "$s + $n", "$n - $s", "$n $s", "2 + 3$n $s"] {
+                let mut doc = load(&format!(
+                    r#"<number name="p">60</number><number name="n">5</number>{before}{s}
+                    <number name="y">{y}</number><graph><point name="P" x="$p" y="$y"/></graph>"#
+                ))
+                .unwrap();
+                let y0 = doc.value("P", "y").unwrap();
+                drag(&mut doc, "P", 95.71, y0);
+                assert_eq!(doc.value("p", "value"), Some(95.71), "{s} {y}");
+                assert_eq!(doc.value("n", "value"), Some(5.0), "{s} {y}");
+                drag(&mut doc, "P", 95.71, y0 + 7.0);
+                assert_eq!(doc.value("n", "value"), Some(5.0), "{s} {y}");
+            }
+        }
+    }
+    // A sum over constants is a constant, and `$n` takes the change.
+    let mut doc = load(
+        r#"<number name="n">5</number><setup><repeatForSequence name="r" from="1" to="3" valueName="d"><number>2$d</number></repeatForSequence></setup>
+        <number name="s">sum($r)</number><graph><point name="P" x="$s + $n" y="0"/></graph>"#,
+    )
+    .unwrap();
+    drag(&mut doc, "P", 20.0, 0.0);
+    assert_eq!(doc.value("n", "value"), Some(8.0));
+}
+
+/// Whether `$n`, beside `$s`, takes a drag of `$s + $n` by 1.
+fn takes_beside(s: &str) -> bool {
+    let mut doc = load(&format!(
+        r#"<number name="p">5</number><number name="n">5</number>{s}
+        <graph><point name="P" x="$s + $n" y="0"/></graph>"#
+    ))
+    .unwrap();
+    let x = doc
+        .value("P", "x")
+        .unwrap_or_else(|| panic!("{s}: {:?}", doc.diagnostics()));
+    drag(&mut doc, "P", x + 1.0, 0.0);
+    assert_eq!(doc.value("p", "value"), Some(5.0), "{s}");
+    match doc.value("n", "value") {
+        Some(6.0) => true,
+        Some(5.0) => false,
+        n => panic!("{s}: {n:?}"),
+    }
+}
+
+/// Beside a value computed from another, `$n` isn't the one changeable
+/// value, whatever computes it (#5926); beside one drawn or selected, or
+/// computed from literals alone, it is.
+#[test]
+fn a_changeable_value_beside_a_computed_value() {
+    for s in [
+        r#"<list name="l">$p 3</list><sum name="s">$l</sum>"#,
+        r#"<list name="l" fixed>1 2 3 4 5 6 7 8</list><number name="s">$l[$p]</number>"#,
+        r#"<number name="s"><conditionalContent><case condition="$p > 3">1</case><else>2</else></conditionalContent></number>"#,
+        r#"<boolean name="b">$p > 3</boolean><number convertBoolean name="s">$b</number>"#,
+        r#"<function name="f">x^2</function><number name="s">$$f($p)</number>"#,
+        r#"<polygon name="g" vertices="(0,0) ($p,0) (0,1)"/><number name="s">$g.area</number>"#,
+        r#"<point name="Q" x="$p" y="0"/><line name="l" through="$Q (0,1)"/><number name="s">$l.slope</number>"#,
+        r#"<clampNumber name="s" lowerValue="$p" upperValue="20">3</clampNumber>"#,
+    ] {
+        assert!(!takes_beside(s), "{s}");
+    }
+    for s in [
+        r#"<selectFromSequence name="s" from="1" to="4"/>"#,
+        r#"<selectRandomNumbers name="s" from="1" to="4"/>"#,
+        r#"<sampleRandomNumbers name="s" from="1" to="4"/>"#,
+        r#"<sum name="s">4 3</sum>"#,
+        r#"<number name="s" fixed>4</number>"#,
+        r#"<repeatForSequence name="r" from="1" to="3" valueName="d"><number>2$d</number></repeatForSequence><sum name="s">$r</sum>"#,
+    ] {
+        assert!(takes_beside(s), "{s}");
+    }
+}

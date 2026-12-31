@@ -45,12 +45,18 @@ export type CellsDiagnostic = {
 function attributePosition(element: any, name: string): Position | undefined {
     const attributes = element?.attributes;
     if (!attributes || typeof attributes !== "object") return undefined;
+    const entries = Object.entries<any>(attributes).map(
+        ([key, attr]) =>
+            [typeof attr?.name === "string" ? attr.name : key, attr] as const,
+    );
+    // The attribute written as the diagnostic names it, then one written in
+    // another case: of `name="a" NAME="b"`, an error at `NAME` is at
+    // `NAME="b"`, not at the first written (#5094).
+    const exact = entries.find(([written]) => written === name);
+    if (exact) return exact[1]?.position;
     const lower = name.toLowerCase();
-    for (const [key, attr] of Object.entries<any>(attributes)) {
-        const written = typeof attr?.name === "string" ? attr.name : key;
-        if (written.toLowerCase() === lower) return attr?.position;
-    }
-    return undefined;
+    return entries.find(([written]) => written.toLowerCase() === lower)?.[1]
+        ?.position;
 }
 
 /** The cells core's code for one of the parser's error nodes that names

@@ -109,4 +109,12 @@ spec! {
         dropped(4)
         expect { "r.through" = (3, 4) }
     }
+
+    // Parts with different numbers of coordinates: no value, with an error
+    // at the ray (DIAGNOSTICS-2.8, #5234).
+    case "parts with different numbers of coordinates are an error at the ray" {
+        doenet r#"<graph><ray name="a" through="(1,2)" endpoint="(3,4,5)"/></graph>"#;
+        diagnostics["doenet-w0006"]
+        expect { "a.numDimensions" = crate::program::MISSING }
+    }
 }

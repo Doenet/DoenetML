@@ -16,7 +16,7 @@ component! {
     /// drawn: the walk is the renderer's, which reads the attributes as
     /// written and the props.
     tags: ["annotation"],
-    flags: [container],
+    flags: [container, gathered_whole],
     // Not drawn (`view::kinds` omits it), but placed in a graph, so its
     // texts and settings are outputs the graph's `annotations` reads
     // (CORE-REQUESTS row 188).

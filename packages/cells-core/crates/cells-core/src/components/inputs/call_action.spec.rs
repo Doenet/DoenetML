@@ -88,4 +88,38 @@ spec! {
         doenet r#"<number name="n">0</number><updateValue name="uv" target="$n" newValue="$n+1"/><callAction name="roll_dice" target="$uv" actionName="updateValue" labelIsName/><triggerSet name="go_now" labelIsName><updateValue target="$n" newValue="$n+1"/></triggerSet><text name="t">$roll_dice.label|$go_now.label</text>"#;
         expect { "t.value" = "roll dice|go now" }
     }
+
+    // A deleteChildren on an extend removes what was added to the extend,
+    // never what was added to its source, which it shows (#5335).
+    case "deleteChildren on an extend removes only the extend's additions" {
+        doenet r#"<tabular name="t"><row><cell>a</cell></row></tabular><tabular name="t2" extend="$t"/>
+                  <callAction name="add" target="$t" actionName="addChildren"><label>1</label><row><cell>b</cell></row></callAction>
+                  <callAction name="add2" target="$t2" actionName="addChildren"><label>2</label><row><cell>c</cell></row></callAction>
+                  <callAction name="del2" target="$t2" actionName="deleteChildren" number="1"><label>3</label></callAction>
+                  <text name="n"><count><collect from="$t" componentType="row"/></count> <count><collect from="$t2" componentType="row"/></count></text>"#;
+        act("add", "callAction")
+        expect { "n.value" = "2 2" }
+        act("del2", "callAction")
+        expect { "n.value" = "2 2" }
+        act("add2", "callAction")
+        expect { "n.value" = "2 3" }
+        act("del2", "callAction")
+        expect { "n.value" = "2 2" }
+    }
+
+    // Cells added to an extend of a spreadsheet are the extend's own, and
+    // an extend of that shows them; the source doesn't have them (#5319).
+    case "cells added to an extend of a spreadsheet are its own" {
+        doenet r#"<spreadsheet name="s" minNumRows="1" minNumColumns="3"><cell>a</cell></spreadsheet><spreadsheet extend="$s" name="s2"/><spreadsheet extend="$s2" name="s3"/>
+                  <callAction name="add" target="$s2" actionName="addChildren"><label>A</label><cell rowNum="1" colNum="B">x</cell></callAction>
+                  <callAction name="add0" target="$s" actionName="addChildren"><label>B</label><cell rowNum="1" colNum="C">y</cell></callAction>
+                  <callAction name="del" target="$s2" actionName="deleteChildren" number="1"><label>D</label></callAction>
+                  <text name="t">$s.cellB1 $s.cellC1 | $s2.cellB1 $s2.cellC1 | $s3.cellB1 $s3.cellC1</text>"#;
+        act("add", "callAction")
+        expect { "t.value" = " | x | x " }
+        act("add0", "callAction")
+        expect { "t.value" = " y | x y | x y" }
+        act("del", "callAction")
+        expect { "t.value" = " y | y | y" }
+    }
 }

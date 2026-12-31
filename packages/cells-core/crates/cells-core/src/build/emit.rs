@@ -760,6 +760,16 @@ impl Emit<'_> {
             .into_iter()
             .map(|(c, list, base, s)| (c, (list, base, slot_to_cell[s.index()])))
             .collect();
+        self.x.components.chosen_links = std::mem::take(&mut self.x.link_chosen_slots)
+            .into_iter()
+            .map(|(c, attr, base, cells, of)| {
+                let index = cells
+                    .into_iter()
+                    .map(|(s, neg)| (slot_to_cell[s.index()], neg))
+                    .collect();
+                (c, attr, crate::document::ChosenSettings { base, index, of })
+            })
+            .collect();
         let settings = std::mem::take(&mut self.x.settings_slots);
         let chosen = std::mem::take(&mut self.x.chosen_slots);
         [self.x.components.settings_by_cell, self.x.components.chosen] =

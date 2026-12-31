@@ -53,7 +53,9 @@ export function fieldFunction(
     const call = (args: Record<string, number>) => {
         try {
             const value = Number(evaluate(args));
-            return Number.isFinite(value) ? value : NaN;
+            // An infinite slope is a value (an upright mark); only a
+            // computation with no value (`0/0`) is none.
+            return Number.isNaN(value) ? NaN : value;
         } catch {
             return NaN;
         }
@@ -195,10 +197,15 @@ export function slopeFieldData(
     const dataY: number[] = [];
     forEachLatticePoint(sampling, (x, y) => {
         const slope = f(x, y);
-        if (!Number.isFinite(slope)) {
+        if (Number.isNaN(slope)) {
+            // No value here (outside the domain, `0/0`): no mark.
             return;
         }
-        const d = scaled(1, slope, sampling.scale, sampling.markLength);
+        // Where the slope is `∞` or `-∞` the mark is upright, as a line of
+        // that slope is (`slopeField.marks`, decided on #3250, Dec 30).
+        const d = Number.isFinite(slope)
+            ? scaled(1, slope, sampling.scale, sampling.markLength)
+            : scaled(0, 1, sampling.scale, sampling.markLength);
         if (d === null) {
             return;
         }

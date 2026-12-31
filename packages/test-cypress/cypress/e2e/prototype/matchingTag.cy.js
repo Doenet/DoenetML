@@ -624,7 +624,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "a matching's submission sends no submitted event (the core's result lists no answer for it) (CORE-REQUESTS row 102)",
+        "an unnamed matching's submitted event names it by an opaque id that changes each load, so its count isn't found after the reload (CORE-REQUESTS row 260)",
         "the response count button is keyed by the submitted event's name",
         () => {
             // An unnamed matching's DOM id is its index; its `submitted` event

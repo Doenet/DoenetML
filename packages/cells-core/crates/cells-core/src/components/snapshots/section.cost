@@ -41,3 +41,4 @@ an extend of a section takes its aggregateScores by a reference: cells 133 · es
 a weight unused by an aggregateScores that references a fixed false: cells 42 · essential 6 · constant 32 · instrs 3 · components 8
 a section's completedColorRequiresCredit, submitLabel and an aside's ownNumber: cells 61 · essential 5 · constant 56 · instrs 0 · components 10
 renameTo on a section or a problem is an error, and the division is made without it: cells 35 · essential 2 · constant 33 · instrs 0 · components 6
+aggregateScores false on an extend or a copy of a section with section-wide check work is a warning: cells 202 · essential 45 · constant 41 · instrs 101 · components 16

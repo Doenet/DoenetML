@@ -24,3 +24,6 @@ all its control vectors, and points, are a list of points: cells 737 · essentia
 the graph of an interpolated function: cells 699 · essential 8 · constant 71 · instrs 19 · components 7
 control vectors a list holds: cells 489 · essential 26 · constant 23 · instrs 33 · components 6
 a list with attributes among control vectors is an error: cells 20 · essential 4 · constant 16 · instrs 0 · components 3
+a parMin or a parMax that is no number is read as not written: cells 848 · essential 4 · constant 434 · instrs 10 · components 5
+a pointNumber that is no positive whole number names no point: cells 1808 · essential 71 · constant 52 · instrs 69 · components 16
+a pointNumber a reader decides is refused: cells 35 · essential 11 · constant 20 · instrs 4 · components 6

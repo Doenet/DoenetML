@@ -5,8 +5,10 @@ use crate::spec;
 spec! {
     boolean_list;
 
+    // A word that is neither is an error at the list (VALUES-1.4, #5734).
     case "true is 1 whatever its case, and anything else false" {
         doenet r#"<list type="boolean" name="l">true False TRUE no</list>"#;
+        diagnostics["doenet-w0203"]
         expect { "l.booleans" = [1, 0, 1, 0], "l.numComponents" = 4 }
     }
 

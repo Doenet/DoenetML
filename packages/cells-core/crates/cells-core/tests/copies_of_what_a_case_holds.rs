@@ -58,3 +58,26 @@ fn what_is_no_one_value_is_refused() {
     );
     assert!(has(&load(&own).unwrap(), "cells-unsupported"));
 }
+
+/// An extend that writes an attribute of its own, of a component every case
+/// or option names, is made case by case (#5776), and is what its name
+/// reaches: an extend of it, and one in a copied container, too.
+#[test]
+fn an_extend_writes_over_each_case() {
+    let cases = r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point name="l">(1,2)</point></case><else><point name="l">(3,4)</point></else></conditionalContent>"#;
+    let options = r#"<select name="cc"><option><point name="l">(3,4)</point></option><option><point name="l">(3,4)</point></option></select>"#;
+    for held in [cases, options] {
+        let src = format!(
+            r#"<setup>{held}</setup><graph name="g"><point name="k">(9,0)</point><point name="f" extend="$cc.l" x="$k.x"/><point name="h" extend="$f" y="1"/></graph><graph name="gg" extend="$g"/><graph name="gc" copy="$g"/><p name="p">$f|$h|$gg.f|$gg.h|$gc.f|$gc.h</p>"#
+        );
+        let mut doc = load(&src).unwrap();
+        assert!(!has(&doc, "cells-unsupported"));
+        assert!(!has(&doc, "cells-unsupported-attribute"));
+        assert_eq!(text(&doc, "p"), "(9, 4)|(9, 1)|(9, 4)|(9, 1)|(9, 4)|(9, 1)");
+        // The copy's reads the copy's `k`, and `y` is the case's for all.
+        common::move_point(&mut doc, "f", 5.0, 6.0);
+        assert_eq!(text(&doc, "p"), "(5, 6)|(5, 1)|(5, 6)|(5, 1)|(9, 6)|(9, 1)");
+        common::move_point(&mut doc, "gc.f", 7.0, 8.0);
+        assert_eq!(text(&doc, "p"), "(5, 8)|(5, 1)|(5, 8)|(5, 1)|(7, 8)|(7, 1)");
+    }
+}
