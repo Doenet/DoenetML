@@ -134,13 +134,6 @@ expect:
         u: { widths: [50, 50] }
         v: { widths: [30, 10] }
         w: { widths: [30, 10] }
-expectedFailures:
-    cells:
-        ref: "#5752"
-        reason: "an extend has the layout of the group its source is in"
-        fails:
-            - 'after the load: renders t: widths is [20,60], expected [50,50]'
-            - 'after the load: renders v: widths is [20,60], expected [30,10]'
 ```
 
 ```yaml case
@@ -155,13 +148,6 @@ expect:
     showsOf:
         - { name: ps, shows: "20, 20, 5, 10, top, top|30, 10, 8, 8, bottom, middle" }
         - { name: pc, shows: "20, 20, 1, 3, top, top|25, 15, 8, 8, middle, top" }
-expectedFailures:
-    cells:
-        ref: "#5752"
-        reason: "the side by sides have the source group's layout"
-        fails:
-            - 'after the load: ps shows'
-            - 'after the load: pc shows'
 ```
 
 ```yaml case
@@ -176,12 +162,6 @@ expect:
     showsOf:
         - { name: p, shows: "30, 30, middle, middle|30, 30, middle, middle" }
         - { name: q, shows: "30, 30, 10, 10, middle, middle|30, 30, 5, 5, middle, middle" }
-expectedFailures:
-    cells:
-        ref: "#5752"
-        reason: "the group's own widths and alignments are those of a group that writes none"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -193,12 +173,6 @@ doenetML: |
     <p name="p">$k.widths, $k.margins, $k.vAligns|$k.s.widths, $k.s.margins, $k.s.vAligns|$k.t.widths, $k.t.margins, $k.t.vAligns</p>
 expect:
     showsOf: [{ name: p, shows: "7, 85, 1, 3, top, bottom|20, 20, 1, 3, top, top|7, 61, 8, 8, top, bottom" }]
-expectedFailures:
-    cells:
-        ref: "#5752"
-        reason: "the last extend loses the margins, and the side by sides have the first group's layout"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case

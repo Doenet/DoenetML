@@ -185,6 +185,7 @@ pub(crate) fn counted_name(
 
 /// The definition of `<sbsGroup>`.
 mod sbs_group {
+    use super::super::side_by_side;
     use super::super::table_layout::{
         fit_panels, margins_written, valigns_written, widths_written,
     };
@@ -232,83 +233,53 @@ mod sbs_group {
         let ty = ComponentType::SbsGroup;
         let count = ctx.most_held_by(ComponentType::SideBySide);
         let mut wiring = ElemWiring::with_list(ty, count.unwrap_or(0));
-        let mut live = false;
-        let mut read = |name: &str| {
-            let text = ctx.layout_setting_read(name, &mut wiring)?;
-            live |= text.is_some();
-            Ok::<_, crate::error::Error>(text.map_or_else(Wire::absent, Wire::from))
-        };
-        let (widths_read, width_read) = (read("widths")?, read("width")?);
-        let (margins_read, valigns_read) = (read("margins")?, read("vAligns")?);
-        let valign_read = read("vAlign")?;
+        let own = side_by_side::own_layout(ctx, &mut wiring)?;
+        let reads = side_by_side::read_props(&own);
         let Some(n) = count else {
-            wiring.set_planned(Planned {
-                widthsRead: widths_read,
-                widthRead: width_read,
-                marginsRead: margins_read,
-                vAlignsRead: valigns_read,
-                vAlignRead: valign_read,
-                margin1: Wire::absent(),
-                margin2: Wire::absent(),
-                gapWidth: Wire::absent(),
-            });
+            wiring.set_planned(planned(reads, [(); 3].map(|()| Wire::absent())));
             return Ok(wiring);
         };
-        if live {
-            let own = super::super::side_by_side::LAYOUT
-                .map(|name| ctx.live_layout_text(name).unwrap_or_else(Source::absent));
-            let none = own.iter().map(|_| Source::absent()).collect::<Vec<_>>();
-            let [margin1, margin2, gap] =
-                super::super::side_by_side::live_layout(ctx, &mut wiring, n, own, none)?;
-            wiring.set_planned(Planned {
-                widthsRead: widths_read,
-                widthRead: width_read,
-                marginsRead: margins_read,
-                vAlignsRead: valigns_read,
-                vAlignRead: valign_read,
-                margin1,
-                margin2,
-                gapWidth: gap,
-            });
+        if (own.iter()).any(|given| matches!(given, Some(LayoutGiven::Read(_)))) {
+            let own = side_by_side::own_texts(ctx, own);
+            let none = own.each_ref().map(|_| Source::absent());
+            let edges = side_by_side::live_layout(ctx, &mut wiring, n, own, none)?;
+            wiring.set_planned(planned(reads, edges));
             return Ok(wiring);
         }
-        let written = |name: &str| ctx.written_attr_text(name);
-        let widths: Vec<Option<f64>> =
-            widths_written(written("widths").as_deref(), written("width").as_deref(), n)
-                .into_iter()
-                .map(Option::flatten)
-                .collect();
-        let margins =
-            margins_written(written("margins").as_deref()).unwrap_or_else(|| vec![None, None]);
-        let valigns = valigns_written(
-            written("valigns").as_deref(),
-            written("valign").as_deref(),
-            n,
-        );
+        let [widths, width, margins, valigns, valign] = own.map(|g| g.and_then(LayoutGiven::text));
+        let widths: Vec<Option<f64>> = widths_written(widths.as_deref(), width.as_deref(), n)
+            .into_iter()
+            .map(Option::flatten)
+            .collect();
+        let margins = margins_written(margins.as_deref()).unwrap_or_else(|| vec![None, None]);
+        let valigns = valigns_written(valigns.as_deref(), valign.as_deref(), n);
         let (widths, margins, gap) = fit_panels(n, &widths, &margins);
         wiring.set_sequence("widths", widths.into_iter().map(Wire::constant).collect());
         let valigns = valigns
             .iter()
-            .map(|v| {
-                super::super::side_by_side::fixed_text(
-                    ctx,
-                    &mut wiring,
-                    v.as_deref().unwrap_or("top"),
-                )
-            })
+            .map(|v| side_by_side::fixed_text(ctx, &mut wiring, v.as_deref().unwrap_or("top")))
             .collect();
         wiring.set_sequence("vAligns", valigns);
-        wiring.set_planned(Planned {
-            widthsRead: widths_read,
-            widthRead: width_read,
-            marginsRead: margins_read,
-            vAlignsRead: valigns_read,
-            vAlignRead: valign_read,
-            margin1: Wire::constant(margins[0]),
-            margin2: Wire::constant(margins[1]),
-            gapWidth: Wire::constant(gap),
-        });
+        let edges = [margins[0], margins[1], gap].map(Wire::constant);
+        wiring.set_planned(planned(reads, edges));
         Ok(wiring)
+    }
+
+    /// Its planned props: the texts of its attributes written with a
+    /// reference, its two margins and its gap.
+    fn planned(reads: [Wire; 5], edges: [Wire; 3]) -> Planned {
+        let [widths, width, margins, valigns, valign] = reads;
+        let [margin1, margin2, gap] = edges;
+        Planned {
+            widthsRead: widths,
+            widthRead: width,
+            marginsRead: margins,
+            vAlignsRead: valigns,
+            vAlignRead: valign,
+            margin1,
+            margin2,
+            gapWidth: gap,
+        }
     }
 }
 

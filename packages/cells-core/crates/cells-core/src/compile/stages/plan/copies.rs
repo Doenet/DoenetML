@@ -2944,9 +2944,12 @@ impl<'a> Planning<'a> {
         // bare extend of one is planned (#3001). So does a section, where
         // what it extends tells its tag (PROPERTIES-2.2, #4377).
         let own_type = self.rd.own_row(t, e).component_type;
-        let own_number = own_type.says_a_figure_number()
+        let plans_its_own = own_type.says_a_figure_number()
             || own_type.says_a_section_number()
                 && extend.is_some_and(|p| self.extends_a_written_tag(t, p))
+            // So is a side by side in another `<sbsGroup>` than its source's,
+            // whose layout it has (#5752).
+            || extend.is_some_and(|p| self.laid_out_where_it_stands(t, e, p))
             // So are the rows of a copied display, which its LaTeX tags with
             // their numbers.
             || self.rd.own_row(t, e).component_type.def().flags.tags_rows && extend.is_some_and(|p| self.extend_referent(t, p).is_some());
@@ -2974,7 +2977,7 @@ impl<'a> Planning<'a> {
             && own_attrs.is_empty()
             && !has_children
             && bare
-            && !own_number
+            && !plans_its_own
             && !extend.is_some_and(|p| self.samples_in_another_graph(t, e, p))
         {
             self.plan_bare_copy(t, e);
@@ -2990,7 +2993,7 @@ impl<'a> Planning<'a> {
         if extend.is_some_and(|p| self.extend_referent(t, p).is_some())
             && !has_children
             && bare
-            && !own_number
+            && !plans_its_own
             && !own_attrs.is_empty()
             && own_attrs.iter().all(|o| {
                 (o.eq_ignore_ascii_case("fixed") || o.eq_ignore_ascii_case("fixLocation"))
@@ -3054,7 +3057,7 @@ impl<'a> Planning<'a> {
             && extend.is_some_and(|p| self.extend_referent(t, p).is_some())
             && !has_children
             && bare
-            && !own_number
+            && !plans_its_own
             && !own_attrs.is_empty()
             && own_settings
         {
@@ -3104,7 +3107,7 @@ impl<'a> Planning<'a> {
         if let Some(p) = extend
             && !has_children
             && bare
-            && !(own_number && own_attrs.is_empty() && self.clone_referent(t, p).is_some())
+            && !(plans_its_own && own_attrs.is_empty() && self.clone_referent(t, p).is_some())
             && match self.extend_referent(t, p) {
                 None => !self.ar.refs[p.index()].names_nothing(),
                 Some(r) => {

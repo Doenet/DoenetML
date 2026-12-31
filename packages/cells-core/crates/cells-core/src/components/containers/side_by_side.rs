@@ -26,9 +26,9 @@ component! {
         gapWidth: by_planner { rendered },
         // Sizes are percents here, as the current core's always are.
         absoluteMeasurements: echo("false"),
-        // The text each reads where it is written with a reference and the
-        // panels are counted only by a build (#4032), which the view lays
-        // them out by; else not made.
+        // The text each reads where it is written with a reference (#4032),
+        // which an extend of it reads, and which the view lays the panels
+        // out by where only a build counts them; else not made.
         widthsRead: by_planner { text, rendered, private },
         widthRead: by_planner { text, rendered, private },
         marginsRead: by_planner { text, rendered, private },
@@ -69,64 +69,32 @@ pub(crate) fn refuse_unreadable(ctx: &mut PlanCtx<'_, '_>) {
 /// panel, the margins and the gap. Panels it can't count here (a repeat
 /// with no written count, a case among its children) leave each absent.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    // One read from what a reader enters may be no value it takes, read
-    // as not written, whole: an info at it, at load (DIAGNOSTICS-2.9,
-    // #5180).
     let count = ctx.panel_count();
-    for name in LAYOUT.into_iter().filter(|_| count.is_some()) {
-        ctx.info_if_reader_can_unset(name);
-    }
     refuse_unreadable(ctx);
+    let mut wiring = ElemWiring::with_list(ComponentType::SideBySide, count.unwrap_or(0));
+    // What it doesn't write, what it is made from writes (REFERENCES-1.5),
+    // as the view reads it; then its `<sbsGroup>`'s. One written with a
+    // reference (`widths="$(w1)% $(w2)%"`, ATTRIBUTES-1.3, #3010) is an info
+    // at it where a reader can enter no value it takes, read as not written,
+    // whole (DIAGNOSTICS-2.9, #5180).
+    let own = own_layout(ctx, &mut wiring)?;
+    let reads = read_props(&own);
     let Some(n) = count else {
-        let mut wiring = ElemWiring::with_list(ComponentType::SideBySide, 0);
-        let mut read = |name: &str| {
-            let text = ctx.layout_setting_read(name, &mut wiring)?;
-            Ok::<_, crate::error::Error>(text.map_or_else(Wire::absent, Wire::from))
-        };
-        let widths_read = read("widths")?;
-        let width_read = read("width")?;
-        let margins_read = read("margins")?;
-        let valigns_read = read("vAligns")?;
-        let valign_read = read("vAlign")?;
-        wiring.set_planned(Planned {
-            widthsRead: widths_read,
-            widthRead: width_read,
-            marginsRead: margins_read,
-            vAlignsRead: valigns_read,
-            vAlignRead: valign_read,
-            margin1: Wire::absent(),
-            margin2: Wire::absent(),
-            gapWidth: Wire::absent(),
-        });
+        wiring.set_planned(planned(reads, [(); 3].map(|()| Wire::absent())));
         return Ok(wiring);
     };
-    // Written with a reference, by it or by its `<sbsGroup>` (`widths="$(w1)% $(w2)%"`, ATTRIBUTES-1.3,
-    // #3010): the layout follows it as the document runs.
-    let of_group = |ctx: &PlanCtx<'_, '_>, name: &str| {
-        ctx.enclosing_attr(|ty| ty == ComponentType::SbsGroup, name)
-    };
-    if LAYOUT.iter().any(|&name| {
-        ctx.written_attr_text(name).is_none() && ctx.written_attr_nodes(name).is_some()
-            || of_group(ctx, name) == Some(None)
-    }) {
-        return plan_live(ctx, n);
+    let group = LAYOUT.map(|name| ctx.group_layout(name));
+    // The layout follows a reference as the document runs.
+    if (own.iter().chain(&group)).any(|given| matches!(given, Some(LayoutGiven::Read(_)))) {
+        let own = own_texts(ctx, own);
+        let group = group.map(|given| given_source(ctx, given));
+        let edges = live_layout(ctx, &mut wiring, n, own, group)?;
+        wiring.set_planned(planned(reads, edges));
+        return Ok(wiring);
     }
-    // What it doesn't write, what it extends writes (REFERENCES-1.5), as
-    // the view reads it.
-    let own = |name: &str| {
-        ctx.written_attr_text(name).or_else(|| {
-            ctx.written_attr_nodes(name)
-                .is_none()
-                .then(|| ctx.extend_attr_text(name))
-                .flatten()
-        })
-    };
-    let group = |name: &str| {
-        ctx.enclosing_attr(|ty| ty == ComponentType::SbsGroup, name)
-            .flatten()
-    };
-    let (widths, width) = (own("widths"), own("width"));
-    let (g_widths, g_width) = (group("widths"), group("width"));
+    let [widths, width, margins, valigns, valign] = own.map(|g| g.and_then(LayoutGiven::text));
+    let [g_widths, g_width, g_margins, g_valigns, g_valign] =
+        group.map(|g| g.and_then(LayoutGiven::text));
     let group_widths = widths_written(g_widths.as_deref(), g_width.as_deref(), n);
     let specified_widths: Vec<Option<f64>> = widths_written(widths.as_deref(), width.as_deref(), n)
         .into_iter()
@@ -136,98 +104,93 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             None => group_widths.get(i).copied().flatten().flatten(),
         })
         .collect();
-    let specified_margins = margins_written(own("margins").as_deref())
-        .or_else(|| margins_written(group("margins").as_deref()))
+    let specified_margins = margins_written(margins.as_deref())
+        .or_else(|| margins_written(g_margins.as_deref()))
         .unwrap_or_else(|| vec![None, None]);
-    let group_valigns = valigns_written(group("valigns").as_deref(), group("valign").as_deref(), n);
-    let valigns: Vec<String> =
-        valigns_written(own("valigns").as_deref(), own("valign").as_deref(), n)
-            .into_iter()
-            .enumerate()
-            .map(|(i, v)| {
-                v.or_else(|| group_valigns.get(i).cloned().flatten())
-                    .unwrap_or_else(|| "top".into())
-            })
-            .collect();
+    let group_valigns = valigns_written(g_valigns.as_deref(), g_valign.as_deref(), n);
+    let valigns: Vec<String> = valigns_written(valigns.as_deref(), valign.as_deref(), n)
+        .into_iter()
+        .enumerate()
+        .map(|(i, v)| {
+            v.or_else(|| group_valigns.get(i).cloned().flatten())
+                .unwrap_or_else(|| "top".into())
+        })
+        .collect();
     let (widths, margins, gap) = fit_panels(n, &specified_widths, &specified_margins);
-    let mut wiring = ElemWiring::with_list(ComponentType::SideBySide, n);
     wiring.set_sequence("widths", widths.into_iter().map(Wire::constant).collect());
     let valigns = valigns
         .iter()
         .map(|v| fixed_text(ctx, &mut wiring, v))
         .collect();
     wiring.set_sequence("vAligns", valigns);
-    wiring.set_planned(Planned {
-        widthsRead: Wire::absent(),
-        widthRead: Wire::absent(),
-        marginsRead: Wire::absent(),
-        vAlignsRead: Wire::absent(),
-        vAlignRead: Wire::absent(),
-        margin1: Wire::constant(margins[0]),
-        margin2: Wire::constant(margins[1]),
-        gapWidth: Wire::constant(gap),
-    });
+    let edges = [margins[0], margins[1], gap].map(Wire::constant);
+    wiring.set_planned(planned(reads, edges));
     Ok(wiring)
+}
+
+/// Its planned props: the texts of its attributes written with a reference
+/// ([`LAYOUT`]'s order), its two margins and its gap.
+fn planned(reads: [Wire; 5], edges: [Wire; 3]) -> Planned {
+    let [widths, width, margins, valigns, valign] = reads;
+    let [margin1, margin2, gap] = edges;
+    Planned {
+        widthsRead: widths,
+        widthRead: width,
+        marginsRead: margins,
+        vAlignsRead: valigns,
+        vAlignRead: valign,
+        margin1,
+        margin2,
+        gapWidth: gap,
+    }
 }
 
 /// The layout attributes, in the order `SymKind::PanelLayout` reads them.
 pub(super) const LAYOUT: [&str; 5] = ["widths", "width", "margins", "vAligns", "vAlign"];
 
-/// Its layout from attributes one of which is written with a reference:
-/// each attribute's text, its references' values joined into it as a
-/// `<text>`'s are, and its `<sbsGroup>`'s as written, read as the document
-/// runs (`SymKind::PanelLayout`), as the view reads a layout written as
-/// literal text (`view/layout.rs`, which reads these props for it).
-fn plan_live(ctx: &mut PlanCtx<'_, '_>, n: usize) -> Result<ElemWiring> {
-    let mut wiring = ElemWiring::with_list(ComponentType::SideBySide, n);
-    let mut own = Vec::with_capacity(LAYOUT.len());
-    let mut group = Vec::with_capacity(LAYOUT.len());
-    for name in LAYOUT {
-        own.push(
-            match (ctx.written_attr_text(name), ctx.written_attr_nodes(name)) {
-                (Some(text), _) => given_text(ctx, &text),
-                (None, None) if let Some(text) = ctx.extend_attr_text(name) => {
-                    given_text(ctx, &text)
-                }
-                (None, Some(nodes)) => {
-                    let children = crate::compile::ir::record::ValueChildren {
-                        nodes: nodes.into(),
-                        value: crate::compile::ir::record::ChildValue::Math,
-                        element: None,
-                        references: 1,
-                    };
-                    ctx.content_joined(
-                        &children,
-                        &mut wiring,
-                        crate::components::values::text::text_of,
-                    )?
-                    .unwrap_or_else(Source::absent)
-                }
-                (None, None) => Source::absent(),
-            },
-        );
-        let is_group = |ty| ty == ComponentType::SbsGroup;
-        group.push(match ctx.enclosing_attr(is_group, name) {
-            Some(Some(text)) => given_text(ctx, &text),
-            // Its private prop's, a reference's in it (#4032).
-            Some(None) => table_layout::read_prop(name)
-                .and_then(|read| ctx.ancestor_prop(is_group, read).flatten())
-                .unwrap_or_else(Source::absent),
-            None => Source::absent(),
-        });
+/// Each of [`LAYOUT`] as the element, a side-by-side or an sbsGroup, or what
+/// it is made from writes it.
+pub(super) fn own_layout(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+) -> Result<[Option<LayoutGiven>; 5]> {
+    let mut own = [const { None }; 5];
+    for (given, name) in own.iter_mut().zip(LAYOUT) {
+        *given = ctx.own_layout(name, wiring)?;
     }
-    let [margin1, margin2, gap] = live_layout(ctx, &mut wiring, n, own, group)?;
-    wiring.set_planned(Planned {
-        widthsRead: Wire::absent(),
-        widthRead: Wire::absent(),
-        marginsRead: Wire::absent(),
-        vAlignsRead: Wire::absent(),
-        vAlignRead: Wire::absent(),
-        margin1,
-        margin2,
-        gapWidth: gap,
-    });
-    Ok(wiring)
+    Ok(own)
+}
+
+/// The element's private props that hold what the references in its layout
+/// attributes read (#4032), which its `<sbsGroup>`'s side-by-sides, what is
+/// made from it and the view read; each absent where it holds none.
+pub(super) fn read_props(own: &[Option<LayoutGiven>; 5]) -> [Wire; 5] {
+    own.each_ref().map(|given| match given {
+        Some(LayoutGiven::Read(read)) => read.clone().into(),
+        _ => Wire::absent(),
+    })
+}
+
+/// The texts the layout is worked out from: a literal, or the prop of the
+/// element that holds what a reference reads ([`read_props`]).
+pub(super) fn own_texts(ctx: &mut PlanCtx<'_, '_>, own: [Option<LayoutGiven>; 5]) -> [Source; 5] {
+    let mut at = LAYOUT.into_iter();
+    own.map(|given| {
+        let name = at.next().expect("one of each");
+        match given {
+            Some(LayoutGiven::Read(_)) => (ctx.layout_read_at(name))
+                .map_or_else(Source::absent, |at| Source::own(Port::saturating(at))),
+            given => given_source(ctx, given),
+        }
+    })
+}
+
+fn given_source(ctx: &mut PlanCtx<'_, '_>, given: Option<LayoutGiven>) -> Source {
+    match given {
+        Some(LayoutGiven::Text(text)) => given_text(ctx, &text),
+        Some(LayoutGiven::Read(read)) => read,
+        None => Source::absent(),
+    }
 }
 
 /// The layout of `n` panels, read as the document runs from the texts

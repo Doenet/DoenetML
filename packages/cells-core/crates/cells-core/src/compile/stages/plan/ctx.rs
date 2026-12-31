@@ -9,7 +9,7 @@ use crate::components::ConstrainTarget;
 use crate::dast::choice_cases::ChoiceCase;
 
 mod table;
-pub(crate) use table::{ColumnSetting, LayoutSetting};
+pub(crate) use table::{ColumnSetting, LayoutGiven, LayoutSetting};
 
 /// What an equation written for a line says of it
 /// ([`PlanCtx::linear_equation`]).
