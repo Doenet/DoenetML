@@ -20,7 +20,8 @@ Performance comes second to parity (limit: a load no slower than 1.2 times the J
 
 ## Tests
 
-- **Never change a spec test:** the case files under `docs/` (`principles/*.md`, `tags/*.md`), `inputBoxes.test.ts`, the case runners and shared principle runner tests (such as `visibility.test.ts` and `divisions.ts`), `events.test.ts`, `runCase.test.ts`. You may remove a `cells` marker, or re-record one to match what cells does now. If a spec test looks wrong, report it to the orchestrator and move on.
+- **Never change a test in `docs/`:** the case files (`principles/*.md`, `tags/*.md`) are the spec. You may remove a `cells` marker, or re-record one to match what cells does now. If a case looks wrong, report it to the orchestrator and move on.
+- **Tests and test runners outside `docs/`** (the maintainer's decision of 2026-12-31), such as `visibility.test.ts`, `events.test.ts`, `runCase.test.ts`, `inputBoxes.test.ts` and `pretext-export.test.ts`, may be corrected without asking, where the test and not the code is wrong: it contradicts a spec case or principle, or its document breaks a newer rule. Keep the change as small as possible, name the spec case or principle in the commit message, and tell the orchestrator what the test expected before and after. If you are not sure that the test is wrong, ask first.
 - **Cells-internal tests** (`tests/*.rs`, `*.spec.rs`, `snapshots/*.cost`, counted guards such as `PLAN_CTX_METHODS`, performance counts, and bridge tests written for cells, such as `packages/doenetml-core/test/bridgeAsView.test.ts`) may change only for a real reason, given in the commit message with the spec case or issue.
 - Never loosen, skip, disable or quarantine a test to get green.
 
