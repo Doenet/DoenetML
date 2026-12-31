@@ -2430,7 +2430,18 @@ impl<'a> Planning<'a> {
             props[pi] = self.collect_hide(t, e);
         }
         if let Some(pi) = own_type.prop_index("maxNumber") {
-            props[pi] = Source::constant(self.collect_max(max_node)?);
+            // Its own `maxNumber`'s references are read where it stands.
+            let own = (max_node == node).then_some(scope);
+            let source = self.collect_max(t, e, max_node, own)?;
+            // A number, as math such as `2$m` gives one (#3832).
+            props[pi] = match source {
+                Source::Flow(Flow::Math(id)) if !self.ar.arena.is_numeric(id) => {
+                    let held = Port::table(props.len());
+                    props.push(Source::sym_expr(id, crate::program::Post::None));
+                    Source::computed(OpSpec::Sym(crate::program::SymKind::Evaluate), vec![held])
+                }
+                source => source,
+            };
         }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.from = Some(p);
@@ -2601,28 +2612,87 @@ impl<'a> Planning<'a> {
         self.repeat_hide(t, e)
     }
 
-    /// A collect's `maxNumber`: a literal number, since how many it
-    /// gathers is the document's structure; NaN for no maximum.
-    fn collect_max(&mut self, el: NodeId) -> Result<f64> {
+    /// A collect's `maxNumber`: a literal number, or one reference, whose
+    /// value can change, and how many it gathers with it (#3832); NaN for
+    /// no maximum.
+    fn collect_max(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+        scope: Option<ElemId>,
+    ) -> Result<Source> {
         let d = self.rd.dast;
         let Some(a) = d.attr(el, "maxNumber") else {
-            return Ok(crate::compile::ir::NO_VALUE);
+            return Ok(Source::constant(crate::compile::ir::NO_VALUE));
         };
-        let text = self.rd.attr_text(a).ok_or_else(|| {
-            Error::Banned(
-                "'maxNumber' of a <collect> must be a literal number: how many it gathers is the document's structure".into(),
-            )
-        })?;
+        let Some(text) = self.rd.attr_text(a) else {
+            // One of the collect it is made from, read where that stands.
+            let Some(scope) = scope else {
+                return Err(Error::Unsupported(
+                    "a <collect> made from another whose 'maxNumber' is a reference".into(),
+                ));
+            };
+            let nodes = d.attr_children(a).to_vec();
+            let value = self.rd.value_children(&mut self.ar, t, scope, nodes)?;
+            let source =
+                self.plan_value_children(t, e, scope, &value, attrs::TextRead::default())?;
+            // What a reader enters can make it gather nothing: an info at
+            // load (DIAGNOSTICS-2.9).
+            if self.reads_an_input(t, &source) {
+                let mut info = crate::Diagnostic::info(
+                    "cells-parameter-may-empty",
+                    Some(el),
+                    "`maxNumber` is read from what a reader enters, which can make this `<collect>` gather nothing.".into(),
+                );
+                info.attribute = Some("maxNumber".into());
+                info.args = crate::diagnostics::texts(vec![
+                    ("attribute", "maxNumber".into()),
+                    ("componentType", "collect".into()),
+                ]);
+                self.ar.report(info);
+            }
+            return Ok(source);
+        };
         match text.trim().parse::<f64>() {
             // Written as 0, which can't be used: lint's error at it, and
             // read as not written (DIAGNOSTICS-2.8, #5234).
-            Ok(0.0) => Ok(crate::compile::ir::NO_VALUE),
-            Ok(v) if !v.is_nan() => Ok(v),
+            Ok(0.0) => Ok(Source::constant(crate::compile::ir::NO_VALUE)),
+            Ok(v) if !v.is_nan() => Ok(Source::constant(v)),
             _ => Err(Error::BadValue {
                 attr: "maxNumber".into(),
                 text: text.trim().into(),
             }),
         }
+    }
+
+    /// Whether value `source` reads an input directly, or a value of one
+    /// a reader sets, as `PlanCtx::input_read_by` finds one.
+    fn reads_an_input(&mut self, t: TemplateId, source: &Source) -> bool {
+        let refs: Vec<RefId> = match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, _))) => vec![*p],
+            Source::Flow(Flow::Op(_, args)) => args
+                .iter()
+                .filter_map(|a| match a {
+                    Arg::Ref(p, _) => Some(*p),
+                    _ => None,
+                })
+                .collect(),
+            Source::Flow(Flow::Math(id)) => {
+                let mut refs = Vec::new();
+                self.ar.arena.cell_leaves(*id, &mut refs);
+                refs
+            }
+            _ => Vec::new(),
+        };
+        refs.into_iter()
+            .any(|p| match self.ar.refs[p.index()].prop {
+                Some(prop) => {
+                    prop.of.is_input() && ctx::READER_SET.contains(&&*prop.of.sel_name(prop.sel))
+                }
+                None => (self.rd.ref_target_type(&self.ar, t, p).ok().flatten())
+                    .is_some_and(|ty| ty.is_input()),
+            })
     }
 
     /// What the element's own `Component` and `After` attributes name, and

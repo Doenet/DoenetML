@@ -911,7 +911,8 @@ impl ComponentType {
 
     /// How many of the `n` components a gathering element of this type
     /// (a collect), planned with `props`, finds it gathers: at most its
-    /// literal `maxNumber`, the first ones; all of them without one.
+    /// literal `maxNumber`, the first ones; all of them without one, or
+    /// with one that can change, which the build applies (#3832).
     pub(crate) fn gathered(self, props: &[crate::compile::ir::Source], n: usize) -> usize {
         use crate::compile::ir::{Leaf, Source};
         match self.prop_index("maxNumber").and_then(|pi| props.get(pi)) {

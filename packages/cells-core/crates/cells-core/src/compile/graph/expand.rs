@@ -1151,6 +1151,20 @@ impl<'c> Stamp<'c> {
                 }
             }
         }
+        // A `maxNumber` that can change decides how many it gathers when
+        // built (#3832).
+        let own_type = tpl.row(e).component_type;
+        if let Some(pi) = own_type.prop_index("maxNumber")
+            && !matches!(
+                tpl.plan(e).props.get(pi),
+                None | Some(Source::Leaf(Leaf::Const(_)))
+            )
+        {
+            let max = self.g.port(t, e, pi);
+            counts.push(max);
+            // Read once the collect is built (`Built::structure_settled`).
+            self.g.view_reads.push(max);
+        }
         // With none, the number gathered is a constant at every count;
         // otherwise a counted value, which reads its repeats' counts.
         let follows = !counts.is_empty();

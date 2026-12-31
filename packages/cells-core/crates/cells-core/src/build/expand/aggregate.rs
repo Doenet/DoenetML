@@ -503,6 +503,27 @@ impl<'c> Builder<'c> {
         }
         let ty = tpl.row(inst.elem).component_type;
         found.truncate(ty.gathered(&tpl.plan(inst.elem).props, found.len()));
+        // A `maxNumber` that can change: at most what it holds when built,
+        // and built again when it changes (#3832), as a list's live length
+        // is (`Built::structure_settled`).
+        if let Some(pi) = ty.prop_index("maxNumber")
+            && !matches!(
+                tpl.plan(inst.elem).props.get(pi),
+                None | Some(Source::Leaf(Leaf::Const(_)))
+            )
+        {
+            let key = (inst.scope, tpl.row(inst.elem).node);
+            let gathered = self.counts.get(key.0, key.1);
+            if !self.lengths.iter().any(|l| l.key == key) {
+                self.lengths.push(Length {
+                    list: comp,
+                    prop: pi,
+                    key,
+                    gathered,
+                });
+            }
+            found.truncate(gathered as usize);
+        }
         let mut copies = Vec::with_capacity(found.len());
         for &c in &found {
             // Created without a type, the root standing in, so `copy_into`
