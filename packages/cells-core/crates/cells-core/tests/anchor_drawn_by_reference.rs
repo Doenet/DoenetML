@@ -110,3 +110,22 @@ fn an_entry_names_a_value_written_outside_the_graph() {
         [json!([5.0, 6.0]), json!([0.0, 0.0])]
     );
 }
+
+/// The pieces of a text a graph draws are at the origin, as a value with no
+/// anchor is (graph.anchor, #5799).
+#[test]
+fn the_pieces_of_a_text_are_at_the_origin() {
+    for src in [
+        r#"<graph><split>ab</split></graph>"#,
+        r#"<split name="s">ab</split><graph>$s</graph>"#,
+        r#"<split name="s">ab</split><graph><split extend="$s"/></graph>"#,
+        r#"<graph><text name="t">ab</text></graph><graph>$t.characters</graph>"#,
+    ] {
+        let found = anchors(src, "text");
+        assert!(found.len() >= 2, "{src}: {found:?}");
+        assert!(
+            found.iter().all(|a| *a == json!([0.0, 0.0])),
+            "{src}: {found:?}"
+        );
+    }
+}

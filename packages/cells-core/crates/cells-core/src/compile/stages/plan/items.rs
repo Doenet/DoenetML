@@ -304,6 +304,17 @@ impl Planning<'_> {
                 }
                 _ => continue,
             };
+            let mut props = props;
+            // One a graph draws (a piece of a `<split>`) is at the origin,
+            // as a value of no anchor is (graph.anchor, #5799).
+            if let Some(at) = ty.anchor_props()
+                && (at.iter()).any(|&pi| props.get(pi).is_some_and(super::fix::is_absent))
+                && (self.rd.under_graph(t, e) || self.drawn_by_reference(t, e))
+            {
+                for pi in at {
+                    props[pi] = Source::constant(0.0);
+                }
+            }
             self.tables[sub.index()].plans[i].props = props;
             // An item of a repeat that writes `fixed` is held by it, as
             // what is written inside a container is (a sequence's entry

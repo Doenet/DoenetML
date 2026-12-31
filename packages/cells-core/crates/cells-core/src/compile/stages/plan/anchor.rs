@@ -27,7 +27,7 @@ impl Planning<'_> {
     /// an anchor, a clone of it so drawn in a copied container or a row of
     /// a repeat rebuilt for an extend, a bare `$name` of it directly in a
     /// graph, or a collect in a graph from what holds it.
-    fn drawn_by_reference(&mut self, t: TemplateId, e: ElemId) -> bool {
+    pub(super) fn drawn_by_reference(&mut self, t: TemplateId, e: ElemId) -> bool {
         if self.drawn_by_reference.is_none() {
             let mut drawn = HashSet::default();
             let mut collected = Vec::new();
