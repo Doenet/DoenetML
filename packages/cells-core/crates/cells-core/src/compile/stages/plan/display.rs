@@ -1168,6 +1168,11 @@ impl Planning<'_> {
         let Ok(q) = self.rd.plan_with_prop(&mut self.ar, t, p, name) else {
             return Ok(None);
         };
+        // Spelled by the compile, so not given stays not given: decimals its
+        // source has none of are not the 2 an author's `$m.displayDecimals`
+        // reads, which would show more digits than it does (#2978).
+        let spelled = format!("{}.{name}", self.ar.ref_display(self.rd.dast, p));
+        self.ar.ref_mut(q).display = RefDisplay::Spelled(spelled.into());
         Ok(Some(Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
             Arg::Ref(q, Sel::Whole),
         )))))
