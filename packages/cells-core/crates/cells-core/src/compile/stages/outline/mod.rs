@@ -231,10 +231,13 @@ impl<'a> Outlining<'a> {
             }
             // A label in a text is its content (CORE-REQUESTS row 122), and
             // so is one in a list of texts, an entry of its text (#3163), or
-            // of booleans, where it is false with a warning (#4970).
+            // of booleans, where it is false with a warning (#4970), and
+            // one among the items of a sort or a shuffle, which is content
+            // there (LISTS-2.5, #5765).
             if list_of_texts(dast, n, 0)
                 || ComponentType::from_tag(dast.str(n)).is_some_and(|ty| {
-                    ty.def().flags.joins_elements && ty.prop_index("label").is_none()
+                    (ty.def().flags.joins_elements || ty.resolve_prop("componentOrder").is_some())
+                        && ty.prop_index("label").is_none()
                 })
             {
                 for &c in dast.children(n) {

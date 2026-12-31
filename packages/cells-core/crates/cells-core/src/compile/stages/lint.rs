@@ -2789,6 +2789,9 @@ fn misplaced_tables_and_descriptions(
             }
             "label"
                 if matches!(o_tag, Some("p" | "div"))
+                    // One among the items of a sort or a shuffle is one of
+                    // them, content (LISTS-2.5, #5765).
+                    && !up(n).and_then(el).is_some_and(|t| matches!(t, "sort" | "shuffle"))
                     && d.attr_peek(n, "for").is_none()
                     && d.attr_peek(n, "forObject").is_none()
                     // One made from another shows that one's words.
