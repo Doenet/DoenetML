@@ -954,23 +954,6 @@ steps:
       name: A
       to: [0, -1]
       expect: { renders: { a: { arc: [270, 0] } }, references: [{ ref: $a.degrees, value: 90 }] }
-expectedFailures:
-    cells:
-        ref: "#5428"
-        reason: "a reference is an error at the attribute, and the angle isn't made"
-        fails:
-            - "after the load: renders a: it is not drawn"
-            - "after the load: $a.degrees is"
-            - "after the load: $a.chooseReflexAngle is"
-            - 'unexpected error doenet-e0090 at "chooseReflexAngle=\"$t\""'
-            - "after step 1 (click): $a.degrees is"
-            - "after step 1 (click): $a.chooseReflexAngle is"
-            - "after step 2 (drag): renders a: it is not drawn"
-            - "after step 2 (drag): $a.degrees is"
-            - "after step 3 (click): $a.degrees is"
-            - "after step 3 (click): $a.chooseReflexAngle is"
-            - "after step 4 (drag): renders a: it is not drawn"
-            - "after step 4 (drag): $a.degrees is"
 ```
 
 ```yaml case
@@ -1396,14 +1379,6 @@ expect:
         - { level: warning, marks: 'betweenLines="$l1 $l2 $l3"' }
 expectedFailures:
     js:
-        ref: "#5433"
-        reason: "no angle, and an info at the whole tag"
-        fails:
-            - "after the load: renders a: vertex"
-            - "after the load: renders a: arc"
-            - 'after the load: no warning at "betweenLines=\"$l1 $l2 $l3\""'
-            - 'after the load: unexpected info doenet-i0017 at "<angle name=\"a\" betweenLines=\"$l1 $l2 $l3\"/>"'
-    cells:
         ref: "#5433"
         reason: "no angle, and an info at the whole tag"
         fails:

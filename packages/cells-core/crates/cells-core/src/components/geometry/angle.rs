@@ -8,12 +8,12 @@
 //! simplified, and each unit's number evaluates its expression.
 
 use crate::compile::api::*;
-use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::components::operators::over_math::{self, Kind};
+use crate::components::{ComponentType, OrRef};
 use crate::dast::NodeId;
 use crate::error::{Error, Result};
-use crate::program::{Figure, Post, Reflex, VecOp};
+use crate::program::{Figure, Post, Reflex, SymKind, VecOp};
 use std::f64::consts::PI;
 
 component! {
@@ -63,7 +63,7 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        chooseReflexAngle: echo_choice(&["never", "allowed", "always"]),
+        chooseReflexAngle: by_planner,
         inDegrees: echo("false"),
     }
     combined_props {
@@ -79,7 +79,7 @@ component! {
         through: PlanarPoints,
         radians: Math,
         degrees: Math,
-        chooseReflexAngle: Text,
+        chooseReflexAngle: ChoiceOrRef(&REFLEX),
         betweenLines: Entries,
         radius: Math,
         emphasizeRightAngle: Flag(true),
@@ -89,6 +89,65 @@ component! {
     params { MEASURE, MEASURE_ENTERED }
     children: Math,
     planner: Plan(plan),
+}
+
+/// What `chooseReflexAngle` takes, the default first.
+const REFLEX: [&str; 3] = ["never", "allowed", "always"];
+
+/// What gives which of an angle's two measures it has: the word written,
+/// or, where a reference gives it (ATTRIBUTES-1.2, #5428), its text and its
+/// place among [`REFLEX`] from 1.
+enum Chosen {
+    Written(Reflex),
+    Followed { place: Port },
+}
+
+/// [`Chosen`] of an angle's `chooseReflexAngle`, `given`, and its text.
+fn chosen_reflex(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    given: Option<OrRef<&'static str>>,
+) -> (Chosen, Wire) {
+    const NAME: &str = "chooseReflexAngle";
+    let p = match given {
+        Some(OrRef::Ref(p)) => p,
+        written => {
+            let word = match written {
+                Some(OrRef::Literal(word)) => word,
+                _ => REFLEX[0],
+            };
+            let reflex = match word {
+                "allowed" => Reflex::Allowed,
+                "always" => Reflex::Always,
+                _ => Reflex::Never,
+            };
+            let id = ctx.intern(word);
+            let text = Wire::given_text(GivenId::Attr(attr::chooseReflexAngle, 0), id);
+            return (Chosen::Written(reflex), text);
+        }
+    };
+    ctx.info_if_reader_decides(
+        NAME,
+        crate::diagnostics::Meanwhile::Default(REFLEX[0]),
+        "`chooseReflexAngle` is read from what a reader enters. While that is none of its words, it is `never`.",
+    );
+    let word = crate::components::values::math::word_of(ctx, wiring, NAME, p, &REFLEX);
+    let word = wiring.hidden(word);
+    let mut is = |k: usize| {
+        let id = ctx.intern(REFLEX[k]);
+        let one = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))));
+        let equals = OpSpec::Sym(SymKind::TextEquals {
+            case_insensitive: false,
+            matching: crate::program::TextMatch::Whole,
+            blanks: true,
+        });
+        wiring.hidden(Source::computed(equals, vec![word, one]))
+    };
+    let (allowed, always) = (is(1), is(2));
+    let always = wiring.hidden(Source::computed_k(OpSpec::Mul, always, 2.0));
+    let place = wiring.hidden(Source::computed(OpSpec::Add, vec![allowed, always]));
+    let place = wiring.hidden(Source::computed_k(OpSpec::Add, place, 1.0));
+    (Chosen::Followed { place }, Wire::own(word))
 }
 
 /// A measure's expression, how it is kept, and whether it is written as
@@ -164,17 +223,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     super::info_if_position_from_input(ctx, Some("through"));
     let attrs = Attrs::of(ctx.record());
-    let reflex = match attrs
-        .chooseReflexAngle
-        .as_deref()
-        .map(|t| t.trim().to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("allowed") => Reflex::Allowed,
-        Some("always") => Reflex::Always,
-        _ => Reflex::Never,
-    };
     let mut wiring = ElemWiring::of(ComponentType::Angle);
+    let (reflex, reflex_text) = chosen_reflex(ctx, &mut wiring, attrs.chooseReflexAngle);
     // An extend is its source's angle, placed by what it writes itself
     // (angle.extend, #5659): see [`Extending`].
     let extending = ctx.extended_whole().map(|(p, ty)| extending(ctx, p, ty));
@@ -302,7 +352,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         let mut args = vec![at.x1, at.y1, at.x2, at.y2];
         args.extend(p3);
-        let [radians] = ElemWiring::vector([at.radians], VecOp::AngleAt { reflex }, args);
+        let radians = match reflex {
+            Chosen::Written(reflex) => {
+                let [radians] = ElemWiring::vector([at.radians], VecOp::AngleAt { reflex }, args);
+                radians
+            }
+            Chosen::Followed { place } => {
+                let mut among = vec![place];
+                for reflex in [Reflex::Never, Reflex::Allowed, Reflex::Always] {
+                    among.extend(wiring.hidden_vector(VecOp::AngleAt { reflex }, args.clone()));
+                }
+                Source::vector(VecOp::Choose { n: 3 }, among).into()
+            }
+        };
         (false, radians, None)
     } else {
         // Nothing gives the measure: a blank (VALUES-2.3), where the
@@ -395,6 +457,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         radius,
         radiusExpr: radius_expr,
         emphasizeRightAngle: emphasize,
+        chooseReflexAngle: reflex_text,
         x3,
         y3,
         radians,
@@ -477,7 +540,7 @@ fn written(ctx: &PlanCtx<'_, '_>, name: &str) -> bool {
 
 /// A warning at what an angle, not an extend, of `points` points and
 /// `lines` lines doesn't use (angle.overspecified, DIAGNOSTICS-2.8, #4071):
-/// points past the third; `degrees` beside `radians`; `through` beside
+/// points past the third; lines past the second (#5433); `degrees` beside `radians`; `through` beside
 /// `betweenLines`; and the second side three points or two lines give,
 /// beside a measure, which gives it instead; and `chooseReflexAngle`
 /// beside a measure written, in an attribute or as its `content`.
@@ -511,6 +574,16 @@ fn warn_unused(ctx: &mut PlanCtx<'_, '_>, points: usize, lines: usize, content: 
     }
     let has_lines = written(ctx, "betweenLines");
     let has_points = written(ctx, "through");
+    if has_lines && lines > 2 {
+        let mut args = ignored("betweenLines", "extra");
+        args.push(("used", "2".to_string()));
+        ctx.warn_at_attribute(
+            "betweenLines",
+            IGNORED,
+            "Only the first 2 lines written in `betweenLines` are used. The rest are ignored.",
+            &args,
+        );
+    }
     if has_lines && has_points {
         ctx.warn_at_attribute(
             "through",
@@ -531,7 +604,7 @@ fn warn_unused(ctx: &mut PlanCtx<'_, '_>, points: usize, lines: usize, content: 
     // The side a measure gives in place of the one the points or the lines
     // would (angle.partly-placed).
     let side = match (has_lines, has_points) {
-        (true, _) if lines == 2 => Some("betweenLines"),
+        (true, _) if lines >= 2 => Some("betweenLines"),
         (false, true) if points >= 3 => Some("through"),
         _ => None,
     };
@@ -624,8 +697,8 @@ struct BetweenLines {
 /// the vertex is where they meet, and the first and third points are a
 /// step along each line from it; along one line the vertex is its point
 /// nearest the origin and the first point a unit along it, the measure
-/// turning the third from it. More lines define no angle (an info, as in
-/// the current core): every point is missing.
+/// turning the third from it. Lines past the second are not used
+/// ([`warn_unused`]).
 fn between_lines(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -699,7 +772,7 @@ fn between_lines(
                 third: None,
             }
         }
-        [l1, l2] => {
+        [l1, l2, ..] => {
             let line = Figure::Line { segment: false };
             let mut args: Vec<Port> = l1.to_vec();
             args.extend(l2);
@@ -712,17 +785,7 @@ fn between_lines(
                 third: Some(third),
             }
         }
-        more => {
-            let warned = ctx.warn(
-                "doenet-i0017",
-                &format!("Cannot define an angle between {} lines.", more.len()),
-            );
-            let none = wiring.hidden(Source::undefined(warned));
-            BetweenLines {
-                points: [none; 4],
-                third: Some([none, none]),
-            }
-        }
+        [] => unreachable!("there is a piece"),
     }))
 }
 
