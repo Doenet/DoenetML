@@ -125,3 +125,40 @@ fn points_written_at_one_place_give_a_blank_and_a_warning() {
         }
     }
 }
+
+/// A coordinate a reader sets, through an input it names or one bound to the
+/// value it names, is one info at the attribute (DIAGNOSTICS-2.9, #5180;
+/// principles/interaction.md, "a drag of a rigid shape that is refused").
+#[test]
+fn a_shape_with_a_coordinate_a_reader_enters_has_one_info() {
+    let codes = |src: &str| -> Vec<String> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Info)
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    let shapes = |x: &str| {
+        [
+            format!(r#"<angle through="({x},1) (0,0) (1,0)"/>"#),
+            format!(r#"<polygon vertices="({x},1) (0,0) (1,0)"/>"#),
+            format!(r#"<polyline vertices="({x},1) (0,0) (1,0)"/>"#),
+            format!(r#"<circle center="({x},1)"/>"#),
+        ]
+    };
+    for shape in shapes("$x") {
+        for by in [
+            r#"<mathInput name="x"/>"#,
+            r#"<math name="x">3</math><mathInput bindValueTo="$x"/>"#,
+        ] {
+            let src = format!("<p>{by}</p><graph>{shape}</graph>");
+            assert_eq!(codes(&src), ["cells-position-from-input"], "{src}");
+        }
+        for by in [r#"<math name="x">3</math>"#, r#"<slider name="x"/>"#] {
+            let src = format!("<p>{by}</p><graph>{shape}</graph>");
+            assert_eq!(codes(&src), [""; 0], "{src}");
+        }
+    }
+}

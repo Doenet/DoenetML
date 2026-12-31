@@ -10297,6 +10297,10 @@ impl<'a> PlanCtx<'_, 'a> {
         let nodes: Vec<NodeId> = written.iter().copied().filter(|&n| reads(n)).collect();
         let scope = rd.own_row(self.t, self.e).name_scope;
         rd.values_read_an_input(self.t, scope, &nodes)
+            // The cases of a `<point>` whose coordinate an input is bound to
+            // give no info (tags/module.md, principles/lists.md).
+            || self.component_type().tag() != "point"
+                && rd.names_a_value_an_input_sets(self.t, scope, &nodes)
     }
 
     /// [`Self::info_at_attribute`] at attribute `name` where what a reader

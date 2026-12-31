@@ -3635,6 +3635,25 @@ impl<'a> SourceReader<'a> {
         self.reads_an_input_past(t, scope, nodes, true)
     }
 
+    /// Whether one of `nodes`, in the scope of element `scope` of template
+    /// `t`, is a reference to a value an input is bound to, which a reader
+    /// sets through the input (`vertices="($x,1) (0,0)"` beside
+    /// `<mathInput bindValueTo="$x"/>`, DIAGNOSTICS-2.9).
+    pub(in crate::compile) fn names_a_value_an_input_sets(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> bool {
+        let d = self.dast;
+        nodes.iter().any(|&n| {
+            d.kind(n) == NodeKind::Macro
+                && matches!(d.macro_path(n), &[name]
+                    if matches!(self.lookup_in_doc(t, scope, name, 0, n), Ok(Some((hops, e)))
+                        if self.bound_by_input(self.elem(self.template_up(t, hops), e))))
+        })
+    }
+
     fn reads_an_input_past(
         &self,
         t: TemplateId,
