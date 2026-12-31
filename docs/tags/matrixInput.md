@@ -749,11 +749,6 @@ expectedFailures:
             - 'no info at "$f[2][1]"'
             - 'no info at "<math name=\"x\">1</math>"'
             - 'unexpected warning doenet-w0194 at "<matrix name=\"N\">'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$f[2][1]"'
 ```
 
 ```yaml case
