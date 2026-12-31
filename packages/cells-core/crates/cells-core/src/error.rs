@@ -312,6 +312,16 @@ pub enum Error {
         /// What reads it ("a `<math>`").
         reader: String,
     },
+    /// A reference to a boolean as a number a selection reads (its
+    /// `numToSelect`): no number (VALUES-1.4), so the selection selects
+    /// nothing; marked at the reference (#5426).
+    #[error(
+        "`{shown}` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>{shown}</number>` outside this attribute, give it a name, and refer to it here."
+    )]
+    BooleanAsCount {
+        /// The reference as written.
+        shown: String,
+    },
     /// A reference copies a component whose type cannot be copied.
     #[error("cannot copy a <{0}>")]
     UncopyableType(String),
@@ -1053,6 +1063,18 @@ pub enum Error {
         attr: String,
         /// What it can't analyse, as written.
         part: String,
+    },
+    /// A load-time choice whose parameter reads a text another selection
+    /// picks, which is no number for some pick: it can't be made in every
+    /// variant, an error at the choice (CHOICES-2.5, #5426).
+    #[error("<{tag}> can't always select as written: when {when}, `{attr}` isn't a number")]
+    ChoiceNotANumber {
+        /// The choice's tag.
+        tag: String,
+        /// The parameter.
+        attr: String,
+        /// The pick that makes it no number, such as "`$x` = x".
+        when: String,
     },
     /// A load-time choice that some draw or some scope could not make
     /// (ADR 0014, ADR 0037).

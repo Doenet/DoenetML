@@ -7907,6 +7907,13 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Where an error about reference `p` is marked, when the author wrote
+    /// it, and it as written, for its message.
+    pub(crate) fn ref_mark(&self, p: RefId) -> (Option<NodeId>, String) {
+        let node = self.p.ar.refs[p.index()].node;
+        ((node != NodeId::NONE).then_some(node), self.ref_written(p))
+    }
+
     /// Reference `p` as the author wrote it, its indices with it (`$l[1]`),
     /// for a message that suggests writing it elsewhere.
     pub(crate) fn ref_written(&self, p: RefId) -> String {

@@ -3875,7 +3875,9 @@ mod tests {
         // a list of maths is the math there (#4695).
         // `gathered_item_refs`: a sort's operands, what a collect written
         // in it gathers (#5528).
-        const PLAN_CTX_METHODS: usize = 384;
+        // `ref_mark`: a boolean as a selection's count is an error at the
+        // reference (#5426).
+        const PLAN_CTX_METHODS: usize = 385;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

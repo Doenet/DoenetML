@@ -551,6 +551,87 @@ impl<'a, 'c> Constants<'a, 'c> {
         r
     }
 
+    /// A text that node `n` reads, through a text another selection picks,
+    /// that is no number, where another it may pick is one: the choice
+    /// that reads it can't be made for that pick (CHOICES-2.5, #5426).
+    fn picked_no_number(&self, n: GraphNode) -> Option<String> {
+        let mut seen: FxMap<GraphNode, ()> = FxMap::default();
+        let mut stack = vec![n];
+        while let Some(u) = stack.pop() {
+            if seen.insert(u, ()).is_some() || seen.len() > 256 {
+                continue;
+            }
+            let defs = std::iter::once(&self.g.defs[u.index()]).chain(
+                self.later
+                    .get(&u)
+                    .into_iter()
+                    .flatten()
+                    .map(|&i| &self.g.later[i].1),
+            );
+            for def in defs {
+                if let Def::Op(op) = def
+                    && let GraphOp::Spec(OpSpec::Sym(SymKind::TextAsNumber {
+                        latex: false, ..
+                    })) = **op
+                    && let [x] = op.inputs()[..]
+                {
+                    let mut texts = Vec::new();
+                    if self.texts_of(u, x, &mut texts, 0) {
+                        let bad = texts.iter().find(|&&v| self.text_number(v) == Range::Top);
+                        let good = texts.iter().any(|&v| self.text_number(v) != Range::Top);
+                        if let (Some(&v), true) = (bad, good)
+                            && v >= 0.0
+                            && (v as usize) < self.c.dast.strings.len()
+                        {
+                            let id = crate::dast::StrId::from_value(v);
+                            return Some(self.c.dast.strings.get(id).trim().to_string());
+                        }
+                    }
+                    continue;
+                }
+                match def {
+                    Def::VecOut(head, _) => stack.push(*head),
+                    def => stack.extend_from_slice(def.reads()),
+                }
+            }
+        }
+        None
+    }
+
+    /// The texts, as their string ids, that node `v`, read by `u`, may
+    /// hold: its one value, or each a selection it reads may pick, through
+    /// aliases. False when that isn't known.
+    fn texts_of(&self, u: GraphNode, v: GraphNode, out: &mut Vec<f64>, depth: u32) -> bool {
+        if depth > 16 {
+            return false;
+        }
+        if let Some(p) = self.read(u, v).as_point() {
+            out.push(p);
+            return true;
+        }
+        if let Some(members) = self.g.select_reads.get(&v) {
+            return members.iter().all(|&m| self.texts_of(v, m, out, depth + 1));
+        }
+        match &self.g.defs[v.index()] {
+            Def::Alias(w) if !self.later.contains_key(&v) => self.texts_of(v, *w, out, depth + 1),
+            _ => false,
+        }
+    }
+
+    /// The number the text with string id `v` writes, as math reads it:
+    /// a number, or constant math (`1+1`, #5426); ⊤ for any other.
+    fn text_number(&self, v: f64) -> Range {
+        if !(v >= 0.0 && v.fract() == 0.0 && (v as usize) < self.c.dast.strings.len()) {
+            return Range::Top;
+        }
+        let id = crate::dast::StrId::from_value(v);
+        let text = self.c.dast.strings.get(id).trim();
+        crate::compile::ir::expr::number_as_math(text)
+            .or_else(|| crate::compile::stages::plan::display::constant_math(text))
+            .filter(|v| v.is_finite())
+            .map_or(Range::Top, Range::point)
+    }
+
     /// The range definition `def` gives node `u`.
     fn def_range(&self, u: GraphNode, def: &Def) -> Range {
         match def {
@@ -569,21 +650,22 @@ impl<'a, 'c> Constants<'a, 'c> {
                 },
                 // A constant text is the number it writes, as math reads
                 // it (VALUES-1.4, #5342): a parameter may read one.
+                // Of a text another selection picks, each it may pick
+                // (#5426).
                 GraphOp::Spec(OpSpec::Sym(SymKind::TextAsNumber { latex: false, .. })) => {
                     match op.inputs()[..] {
-                        [x] => match self.read(u, x).as_point() {
-                            Some(v)
-                                if v >= 0.0
-                                    && v.fract() == 0.0
-                                    && (v as usize) < self.c.dast.strings.len() =>
-                            {
-                                let id = crate::dast::StrId::from_value(v);
-                                let text = self.c.dast.strings.get(id).trim();
-                                crate::compile::ir::expr::number_as_math(text)
-                                    .map_or(Range::Top, Range::point)
+                        [x] => {
+                            let mut texts = Vec::new();
+                            if self.texts_of(u, x, &mut texts, 0) {
+                                texts
+                                    .into_iter()
+                                    .map(|v| self.text_number(v))
+                                    .reduce(Range::hull)
+                                    .unwrap_or(Range::Top)
+                            } else {
+                                Range::Top
                             }
-                            _ => Range::Top,
-                        },
+                        }
                         _ => Range::Top,
                     }
                 }
@@ -1186,6 +1268,28 @@ fn unbounded(
 ) -> Error {
     if k.changeable(n).is_some() {
         not_constant(k, c, tag, node, attr, n)
+    } else if let Some(text) = k.picked_no_number(n) {
+        // A text another selection picks, which is no number for some
+        // pick: the choice can't be made in every variant (CHOICES-2.5,
+        // #5426).
+        let d = c.dast;
+        let reference = (!node.is_none())
+            .then(|| d.attr(node, attr))
+            .flatten()
+            .and_then(|a| {
+                d.attr_children(a)
+                    .iter()
+                    .find(|&&m| d.kind(m) == crate::dast::NodeKind::Macro)
+                    .map(|&m| format!("${}", d.macro_written(m)))
+            });
+        Error::ChoiceNotANumber {
+            tag: tag.into(),
+            attr: attr.into(),
+            when: match reference {
+                Some(r) => format!("`{r}` = {text}"),
+                None => format!("it reads {text}"),
+            },
+        }
     } else {
         not_analysable(c, node, tag, attr)
     }

@@ -683,29 +683,31 @@ pub(super) fn plan_draws_with(
         .chain(&excludes)
         .map(|s| !s.gives_document_constant())
         .collect();
+    // A parameter or an exclude read from a text is the number it writes,
+    // never the text's own cell (VALUES-1.4, #5342, #5426).
+    let text_as_number = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, s: Source| match s {
+        Source::Flow(Flow::Alias(Arg::Ref(p, _))) if ctx.ref_kind(p) == Some(ValueKind::Text) => {
+            let text = wiring.hidden(s);
+            Some(Source::computed(
+                OpSpec::Sym(crate::program::SymKind::TextAsNumber {
+                    nan: false,
+                    latex: false,
+                }),
+                vec![text],
+            ))
+        }
+        _ => None,
+    };
     let excludes: Vec<Source> = excludes
         .into_iter()
-        .map(|s| ctx.as_number(&mut wiring, s))
+        .map(|s| match text_as_number(ctx, &mut wiring, s.clone()) {
+            Some(number) => number,
+            None => ctx.as_number(&mut wiring, s),
+        })
         .collect();
-    // A parameter read from a text is the number it writes, never the
-    // text's own cell (VALUES-1.4, #5342).
     let params: Vec<Source> = params
         .into_iter()
-        .map(|s| match s {
-            Source::Flow(Flow::Alias(Arg::Ref(p, _)))
-                if ctx.ref_kind(p) == Some(ValueKind::Text) =>
-            {
-                let text = wiring.hidden(s);
-                Source::computed(
-                    OpSpec::Sym(crate::program::SymKind::TextAsNumber {
-                        nan: false,
-                        latex: false,
-                    }),
-                    vec![text],
-                )
-            }
-            s => s,
-        })
+        .map(|s| text_as_number(ctx, &mut wiring, s.clone()).unwrap_or(s))
         .collect();
     let inputs: Vec<Port> = params
         .into_iter()
@@ -725,8 +727,26 @@ pub(super) fn plan_draws_with(
     // `n` (ADR 0129), how many it draws, each past it missing and its row
     // hidden.
     // A count read from a math (a math input's) is the number it holds.
+    // A boolean is no count (VALUES-1.4): the selection selects nothing,
+    // an error at the reference (#5426).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &live
+        && ctx.ref_kind(*p) == Some(ValueKind::Boolean)
+    {
+        let (mark, shown) = ctx.ref_mark(*p);
+        let error = Error::BooleanAsCount { shown };
+        return Err(match mark {
+            Some(mark) => Error::AtNode {
+                mark,
+                error: Box::new(error),
+            },
+            None => error,
+        });
+    }
     let live = live.map(|source| {
-        let source = ctx.as_number(&mut wiring, source);
+        let source = match text_as_number(ctx, &mut wiring, source.clone()) {
+            Some(number) => number,
+            None => ctx.as_number(&mut wiring, source),
+        };
         let count = wiring.hidden(source);
         // Rounded as a written one is (`draw_count`), as the current core
         // reads it as an `<integer>` (#5393).

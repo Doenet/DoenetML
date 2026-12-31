@@ -740,6 +740,18 @@ impl Error {
                 Vec::from([("reason", kind.to_string()), ("text", text)])
             }
             Error::TooLarge(_) => Vec::from([("reason", "load".to_string())]),
+            Error::ChoiceNotANumber { tag, attr, when } => Vec::from([
+                ("componentType", tag.clone()),
+                ("kind", "number".to_string()),
+                ("when", when.clone()),
+                ("attribute", attr.clone()),
+            ]),
+            Error::BooleanAsCount { shown } => Vec::from([
+                ("reason", "booleanAsNumber".to_string()),
+                ("form", "reference".to_string()),
+                ("place", "attribute".to_string()),
+                ("source", shown.clone()),
+            ]),
             Error::GraphBoundsEqual(axes) => {
                 Vec::from([("axes", axes.to_string()), ("bounds", "equal".to_string())])
             }
@@ -1254,7 +1266,7 @@ impl Error {
             CollectionHasNoProp { .. } => "doenet-w0200",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
-            NoValueToRead { .. } => "doenet-w0203",
+            NoValueToRead { .. } | BooleanAsCount { .. } => "doenet-w0203",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
             // component-action-unavailable
@@ -1360,7 +1372,7 @@ impl Error {
             OnlyFromItsTag { .. } => "doenet-e0071",
             ChoiceNotConstant(c) if c.changeable.is_some() => "doenet-e0070",
             ChoiceNotConstant(_) => "cells-choice-not-constant",
-            ChoiceDomain { .. } => "doenet-e0073",
+            ChoiceDomain { .. } | ChoiceNotANumber { .. } => "doenet-e0073",
             ChoiceNotAnalysable { .. } => "doenet-e0074",
             SelectTooFewValues { .. } => "doenet-e0036",
             UnusableParameters { code, .. } => code,

@@ -2720,13 +2720,6 @@ expectedFailures:
             - 'after the load: no error at "to=\"$z\""'
             - 'after the load: unexpected info doenet-i0014 at "<selectFromSequence to=\"$z\"/>"'
             - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence to=\"$z\"/>"'
-    cells:
-        ref: "#5426"
-        reason: "a text is refused, or not read, in most number parameters"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0074 at "exclude=\"$k\""'
-            - 'after the load: unexpected error doenet-e0074 at "from=\"$w\""'
 ```
 
 ```yaml case
@@ -2745,15 +2738,12 @@ variants: [1, 2, 3]
 expect: { showsOf: [{ name: ps, shows: "true 2 3 «u»" }, { name: w1.p, shows: "c, d, e" }, { name: w2.p, shows: "b, c, d" }] }
 expectedFailures:
     cells:
-        ref: "#5426, #5396"
-        reason: "a text another selection picks is refused, a letters sequence's `to` keeps the module's own text, and one whose length reads an index is refused"
+        ref: "#5396"
+        reason: "a letters sequence whose length reads an index is refused"
         fails:
-            - 'after the load (variant 1): ps shows'
-            - 'unexpected error doenet-e0073 at "<selectFromSequence name=\"s\" to=\"5\" numToSelect=\"$a\" exclude=\"$a\"/>"'
-            - 'unexpected error doenet-e0074 at "to=\"$k+$a\""'
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
-            - 'after the load (variant 2): ps shows'
-            - 'after the load (variant 3): ps shows'
+            - 'after the load (variant 1): unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
+            - 'after the load (variant 2): unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
+            - 'after the load (variant 3): unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"$b\" length=\"$i+2\"/>"'
 ```
 
 ```yaml case
@@ -2769,13 +2759,6 @@ expect:
         - { level: error, marks: '<selectFromSequence from="$x" to="$x+3"/>' }
         - { level: error, marks: '<selectFromSequence type="letters" from="$b"/>' }
         - { level: error, marks: '<selectFromSequence type="letters" to="$c" length="3"/>' }
-expectedFailures:
-    cells:
-        ref: "#5426"
-        reason: "the error is at the attribute, for any text"
-        fails:
-            - 'no error at "<selectFromSequence from=\"$x\" to=\"$x+3\"/>"'
-            - 'unexpected error doenet-e0074 at "from=\"$x\""'
 ```
 
 ```yaml case
@@ -2796,12 +2779,6 @@ expectedFailures:
             - 'no error at "$k"'
             - 'unexpected warning doenet-w0203 at "$k"'
             - 'unexpected error doenet-e0074 at "numToSelect=\"$k\""'
-    cells:
-        ref: "#3311, #5426"
-        reason: "no error, and no error box; it is counted as 1, with no diagnostic"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "$k"'
 ```
 
 ```yaml case
