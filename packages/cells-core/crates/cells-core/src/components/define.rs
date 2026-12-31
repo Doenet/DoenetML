@@ -337,7 +337,10 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     Collection::Iterations | Collection::Gathered
                 )
                 | (
-                    AggOp::Products | AggOp::PointsMean { .. } | AggOp::PointsMeasure { .. },
+                    AggOp::Products
+                        | AggOp::PointsMean { .. }
+                        | AggOp::PointsMeasure { .. }
+                        | AggOp::Rigid(_),
                     Collection::Iterations
                 )
         ),

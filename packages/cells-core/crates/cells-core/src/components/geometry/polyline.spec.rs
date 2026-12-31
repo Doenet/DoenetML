@@ -99,15 +99,14 @@ spec! {
         expect { "p.numVertices" = 2, "p[2].x" = 4, "q.numVertices" = 0 }
     }
 
-    case "a vertex beside a repeat's that reads its count refuses a request on that coordinate of every vertex (#4852)" {
+    case "a vertex beside a repeat's that reads its count changes it, and a vertex that can't move stays (#4852)" {
         doenet r#"<math name="n">2</math>
                   <graph>
                     <repeatForSequence name="r" from="1" to="$n" valueName="v"><point>($v,0)</point></repeatForSequence>
                     <polygon name="p" vertices="($n,5) (0,6) $r"/>
                   </graph>"#;
-        // A request writes one cell of the vertex the shape's iterations
-        // share: one that could change how many there are is refused.
-        diagnostics["cells-request-reaches-its-source-twice"]
+        // No request is refused for it at load: the pick of a vertex's
+        // place reads the count once.
         expect { "p.numVertices" = 4, "p[1].x" = 2, "p[4].x" = 2 }
         request { "p[3].x" = 5 }
         dropped(1)

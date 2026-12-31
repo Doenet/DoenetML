@@ -65,6 +65,15 @@ macro_rules! over_iterations {
                     // points; an index names the vertex itself (#4852).
                     vertices: aggregate(Values { first: None }, Iterations) { derived },
                     $($props)*
+                    // How a drag may move it, as `rigid` decides them over
+                    // what is written.
+                    preserveSimilarity: by_planner { boolean },
+                    allowDilation: by_planner { boolean },
+                    // Attributes read back as the current core shows them
+                    // (ADR 0124).
+                    rigid: echo("false"),
+                    allowRotation: echo("true"),
+                    allowTranslation: echo("true"),
                     // Shown or not, a display setting (ADR 0071, #2982).
                     hide: display,
                 }

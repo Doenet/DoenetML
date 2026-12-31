@@ -13,7 +13,7 @@
 //! choice is a scope constant the graph does not hold (ADR 0037).
 
 use super::*;
-use crate::aggregate::{AggregateTree, Counter, Fill};
+use crate::aggregate::{AggregateTree, Counter, Fill, rigid_opts, rigid_vertex};
 use crate::components::{AggOp, Aggregate, Collection, Scored};
 use crate::program::SymKind;
 
@@ -66,6 +66,7 @@ impl<'c> Stamp<'c> {
         self.num_columns_all();
         self.grids();
         self.value_lists();
+        self.rigid_shapes();
         self.point_measures();
         self.spreadsheets();
     }
@@ -268,6 +269,51 @@ impl<'c> Stamp<'c> {
                     SymKind::ListOfMath
                 };
                 self.set(s, Def::op(GraphOp::Spec(OpSpec::Sym(kind)), inputs));
+            }
+        }
+    }
+
+    /// The instruction of each rigid shape over its iterations' points
+    /// ([`AggOp::Rigid`]), over what its one stamped iteration's are given,
+    /// and those points its outputs, each a counted value.
+    fn rigid_shapes(&mut self) {
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let row = self.c.plans.templates[t.index()].row(e);
+            let Body::Repeat { template } = row.body else {
+                continue;
+            };
+            let props = &self.c.plans.templates[t.index()].plan(e).props;
+            let Some((at, opts)) = props.iter().enumerate().find_map(rigid_opts) else {
+                continue;
+            };
+            let c = Comp::Elem(t, e);
+            let mut vertices = Vec::new();
+            let mut given = Vec::new();
+            for item in self.wrapped(template) {
+                let Comp::Elem(it, ie) = item else { continue };
+                for (pi, p) in
+                    (self.c.plans.templates[it.index()].plan(ie).props.iter()).enumerate()
+                {
+                    if let Some(of) = rigid_vertex(p) {
+                        vertices.push(self.slot(item, pi));
+                        given.push(self.slot(item, of));
+                    }
+                }
+            }
+            let n = crate::limits::byte(vertices.len() / 2);
+            given.extend((1..=3).map(|k| self.slot(c, at + k)));
+            let head = self.slot(c, at);
+            self.g.counted.push(head);
+            let spec = OpSpec::Vec(crate::program::VecOp::Shape { n, opts });
+            self.set(head, Def::op(GraphOp::Spec(spec), given));
+            for (k, s) in vertices.into_iter().enumerate() {
+                let def = match crate::limits::byte(k) {
+                    0 => Def::Alias(head),
+                    k => Def::VecOut(head, k),
+                };
+                self.g.counted.push(s);
+                self.set(s, def);
             }
         }
     }

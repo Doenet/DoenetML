@@ -180,11 +180,10 @@ names. The item picks its coordinates by its iteration with a `Choose`:
 
 A request writes through the pick to the branch it shows: the literal's
 cell, the named point, or the repeat's point. The vertices share one
-template. So a request a coordinate of one vertex can't take is refused
-for that coordinate of every vertex: when a vertex reads the count
-(`($n,5)`), a request on any vertex's `x` reaches `n` twice
-(`cells-request-reaches-its-source-twice`). Still not done:
-- `rigid` and the other attributes such a shape lacks;
+template. A vertex may read the count (`($n,5)`): the pick of its place
+reads the count once, so a request on it is not refused, and moving it
+changes how many there are. Still not done:
+- the attributes such a shape lacks (`allowReflection`, a `label`);
 - a collect, a list a value sizes, or a math of points beside other
   points;
 - such a repeat beside points elsewhere (a curve's `through`), which
@@ -221,3 +220,13 @@ flags of its own, which what extends it reads. Still an error: `$pl.vertices`
 beside other points, or read as points elsewhere (a line's `through`, a
 best-fit line's `data`). Tested by
 `tests/what_a_shape_over_a_repeat_measures.rs`.
+
+2026-12-31 (#4852): such a shape may be `rigid` or keep its similarity, with
+the attributes that go with them, as a polygon of points written out. The
+build wires one `Shape` instruction over the coordinates its iterations'
+points are given (`AggOp::Rigid`, a hidden port of the shape's with the
+pivot and the least shrink after it), and each vertex is one of its outputs
+(`AggOp::RigidVertex`), so a drag, a snap and a mirror of it are a written
+polygon's. The template graph wires the same over its one iteration. One of
+more vertices than an instruction takes (126) is an error at the shape once
+its count reaches that. Tested by `tests/a_rigid_shape_over_a_repeat.rs`.

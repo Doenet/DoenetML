@@ -32,15 +32,6 @@ fn a_shape_takes_points_before_and_after_a_repeat_a_value_counts() {
 }
 
 #[test]
-fn rigid_stays_refused_on_a_shape_over_a_repeats_points() {
-    let errors = errors(r#"<polygon name="pg" rigid vertices="($n,5) (0,6) $r"/>"#);
-    assert!(
-        matches!(&errors[..], [("cells-unsupported-attribute", m)] if m.contains("'rigid'")),
-        "{errors:?}"
-    );
-}
-
-#[test]
 fn elsewhere_a_repeat_a_value_counts_beside_points_is_refused_naming_why() {
     let errors = errors(r#"<curve name="c" through="(2,5) $r"/>"#);
     assert!(

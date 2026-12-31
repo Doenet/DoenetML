@@ -1833,3 +1833,27 @@ pub(crate) trait AggregateTree {
         }
     }
 }
+
+/// Where in its plan a rigid shape over its iterations' points has its
+/// instruction ([`AggOp::Rigid`]), and how it moves.
+pub(crate) fn rigid_opts((at, p): (usize, &Source)) -> Option<(usize, crate::program::RigidOpts)> {
+    match p {
+        Source::Flow(Flow::Aggregate(Aggregate {
+            op: AggOp::Rigid(opts),
+            ..
+        })) => Some((at, *opts)),
+        _ => None,
+    }
+}
+
+/// The port holding what a vertex of such a shape is given, where `p` is
+/// one of its coordinates ([`AggOp::RigidVertex`]).
+pub(crate) fn rigid_vertex(p: &Source) -> Option<usize> {
+    match p {
+        Source::Flow(Flow::Aggregate(Aggregate {
+            op: AggOp::RigidVertex { given },
+            ..
+        })) => Some(usize::from(*given)),
+        _ => None,
+    }
+}

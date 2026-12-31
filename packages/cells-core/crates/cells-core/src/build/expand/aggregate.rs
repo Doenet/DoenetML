@@ -9,7 +9,7 @@
 
 use super::*;
 
-use crate::aggregate::{AggregateTree, Counter, Fill};
+use crate::aggregate::{AggregateTree, Counter, Fill, rigid_opts, rigid_vertex};
 use crate::components::{AggOp, Aggregate, ArgFrom, Collection, PropFrom, Scored};
 use crate::program::SymKind;
 
@@ -64,6 +64,7 @@ impl<'c> Builder<'c> {
         self.number_all(root);
         self.num_columns_all();
         self.grid_sources()?;
+        self.rigid_shapes()?;
         self.value_lists();
         self.point_measures();
         self.spreadsheet_sources();
@@ -370,6 +371,69 @@ impl<'c> Builder<'c> {
                 self.fill_aggregate(s, op, source);
             }
         }
+    }
+
+    /// Materialize each rigid shape over its iterations' points
+    /// ([`AggOp::Rigid`]): the instruction a rigid polygon of as many
+    /// points written out has, its outputs the points of its iterations.
+    /// One of more points than an instruction takes is refused.
+    fn rigid_shapes(&mut self) -> Result<()> {
+        for c in CompIdx::below(self.components.len()) {
+            let i = self.comp_instance[c.index()];
+            if i.is_none() {
+                continue;
+            }
+            let inst = self.instances[i.index()];
+            let templates = &self.compiled.plans.templates;
+            let props = &templates[inst.template.index()].plan(inst.elem).props;
+            let Some((at, opts)) = props.iter().enumerate().find_map(rigid_opts) else {
+                continue;
+            };
+            let mut vertices: Vec<(SlotId, AggOp)> = Vec::new();
+            let mut given = Vec::new();
+            for item in self.shown_child_comps(c) {
+                let i = self.comp_instance[item.index()];
+                if i.is_none() {
+                    continue;
+                }
+                let own = self.instances[i.index()];
+                let props = &templates[own.template.index()].plan(own.elem).props;
+                for (pi, p) in props.iter().enumerate() {
+                    if let Some(of) = rigid_vertex(p) {
+                        let op = AggOp::RigidVertex {
+                            given: crate::limits::two_bytes(of),
+                        };
+                        vertices.push((self.slot(item, pi), op));
+                        given.push(self.slot(item, of));
+                    }
+                }
+            }
+            let n = vertices.len() / 2;
+            if n > crate::limits::MAX_RIGID_VERTICES {
+                self.fail_at_written(c);
+                return Err(Error::TooLarge(format!(
+                    "a rigid polygon with more than {} vertices",
+                    crate::limits::MAX_RIGID_VERTICES
+                )));
+            }
+            let head = self.slot(c, at);
+            if n == 0 {
+                self.fill_aggregate(head, AggOp::Rigid(opts), BuiltSource::Const(f64::NAN));
+                continue;
+            }
+            given.extend((1..=3).map(|k| self.slot(c, at + k)));
+            let n = crate::limits::byte(n);
+            let shape = self.op_source(OpSpec::Vec(VecOp::Shape { n, opts }), &given);
+            self.fill_aggregate(head, AggOp::Rigid(opts), shape);
+            for (k, (s, op)) in vertices.into_iter().enumerate() {
+                let source = match crate::limits::byte(k) {
+                    0 => BuiltSource::Alias(head),
+                    k => BuiltSource::VecOut(head, k),
+                };
+                self.fill_aggregate(s, op, source);
+            }
+        }
+        Ok(())
     }
 
     /// Materialize what is measured of the points a component's iterations

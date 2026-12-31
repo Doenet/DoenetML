@@ -6,7 +6,14 @@
 
 use super::Planning;
 use crate::compile::*;
+use crate::components::geometry::polygon::{pivot, rotates_about_point};
 use crate::components::prop::polygon::attr;
+use crate::program::RigidOpts;
+
+/// Whether a shape may be dilated, as `allowDilation` reads back, and, of a
+/// rigid or similar one, how it moves, the point it turns about, and how far
+/// it may shrink.
+type Moves = (bool, Option<(RigidOpts, [Source; 2], f64)>);
 
 /// Planning, a shape over a repeat's points. Reads its own row and its
 /// source's (the referent of its one reference), never another element's
@@ -50,7 +57,8 @@ impl Planning<'_> {
     pub(super) fn plan_over_iterations(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let source = self.over_iterations_source(t, e)?;
         let beside = self.points_beside(t, e, source)?;
-        self.plan_over(t, e, source, beside, false)
+        let moves = self.moves_over_iterations(t, e, false)?;
+        self.plan_over(t, e, source, beside, moves, false)
     }
 
     /// Clone `e` of template `t`, in a copy, of shape `original`: its props
@@ -77,7 +85,8 @@ impl Planning<'_> {
                 *q = remap.reference(&mut self.ar, *q);
             }
         }
-        self.plan_over(t, e, source, (before, after), true)
+        let moves = self.moves_over_iterations(wt, w, true)?;
+        self.plan_over(t, e, source, (before, after), moves, true)
     }
 
     /// [`Self::plan_over_iterations`], over what `source` names with the
@@ -89,6 +98,7 @@ impl Planning<'_> {
         e: ElemId,
         source: RefId,
         (before, after): (Vec<GivenPoint>, Vec<GivenPoint>),
+        (dilates, rigid): Moves,
         planned: bool,
     ) -> Result<()> {
         let internal = || Error::Internal("a shape over a repeat's points names one".into());
@@ -275,6 +285,26 @@ impl Planning<'_> {
                 Source::constant(1.0)
             };
         }
+        // A rigid one's shape after its props, over the coordinates its
+        // iterations are given (#4852).
+        let is_rigid = rigid.is_some();
+        // How it may move, as `rigid` decides it over what is written.
+        for (name, set) in [
+            ("preserveSimilarity", rigid.is_some()),
+            ("allowDilation", dilates),
+        ] {
+            if let Some(port) = own_ty.prop_index(name) {
+                props[port] = Source::constant(f64::from(u8::from(set)));
+            }
+        }
+        if let Some((opts, about, min_shrink)) = rigid {
+            props.push(Source::aggregate(crate::components::Aggregate {
+                op: crate::components::AggOp::Rigid(opts),
+                over: crate::components::Collection::Iterations,
+            }));
+            props.extend(about);
+            props.push(Source::constant(min_shrink));
+        }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         if !planned {
             plan.props = props;
@@ -413,7 +443,6 @@ impl Planning<'_> {
             // r = (i - b - 1) mod m:
             // choice = i - [b < i](i - b - 1 - r) + [b + n < i](i - b - n + m - 1 - r)
             let past_before = wiring.hidden(Source::computed(OpSpec::Lt, vec![b0, i]));
-            let past_repeat = wiring.hidden(Source::computed(OpSpec::Lt, vec![bn, i]));
             let mut d1 = wiring.hidden(Source::computed(OpSpec::Sub, vec![i, b1]));
             let mut d2 = wiring.hidden(Source::computed(OpSpec::Sub, vec![i, bn]));
             if several > 1 {
@@ -425,7 +454,21 @@ impl Planning<'_> {
                 d2 = wiring.hidden(Source::computed(OpSpec::Add, vec![d2, rest]));
             }
             let t1 = wiring.hidden(Source::computed(OpSpec::Mul, vec![past_before, d1]));
-            let t2 = wiring.hidden(Source::computed(OpSpec::Mul, vec![past_repeat, d2]));
+            // `n` reaches it once, so a request on a vertex that reads the
+            // count (`($n,5)`) isn't refused for it: of one point an
+            // iteration, `max(i - b - n, 0)`; of several, picked.
+            let zero = wiring.hidden(Source::constant(0.0));
+            let t2 = if several == 1 {
+                Source::computed(OpSpec::Max, vec![d2, zero])
+            } else {
+                let past_repeat = wiring.hidden(Source::computed(OpSpec::Lt, vec![bn, i]));
+                let past = wiring.hidden(Source::computed_k(OpSpec::Add, past_repeat, 1.0));
+                Source::computed(
+                    OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                    vec![past, zero, d2],
+                )
+            };
+            let t2 = wiring.hidden(t2);
             let c0 = wiring.hidden(Source::computed(OpSpec::Sub, vec![i, t1]));
             let choice = wiring.hidden(Source::computed(OpSpec::Add, vec![c0, t2]));
             let mut pick = |of: usize, j: Option<usize>, other: f64| {
@@ -469,6 +512,19 @@ impl Planning<'_> {
                 pick(4, None, NO_VALUE),
             ]
         };
+        // A rigid shape's vertices are its instruction's outputs over them.
+        let [x, y] = [x, y].map(|given| {
+            if !is_rigid {
+                return given;
+            }
+            let port = wiring.hidden(given);
+            Source::aggregate(crate::components::Aggregate {
+                op: crate::components::AggOp::RigidVertex {
+                    given: crate::limits::two_bytes(port.index()),
+                },
+                over: crate::components::Collection::Iterations,
+            })
+        });
         let x4 = Wire::from(x4);
         wiring.set_planned(prop::point::Planned {
             x: Wire::from(x),
@@ -495,6 +551,76 @@ impl Planning<'_> {
         // and its flags read by what extends it.
         self.tables[sub.index()].plans[0].hold = self.plan_hold(sub, ElemId::from_index(0))?;
         Ok(())
+    }
+
+    /// How shape `e` of template `t` moves where it is written `rigid` or
+    /// `preserveSimilarity`, the point it turns about (absent, unless it
+    /// names one) and how far it may shrink, as a polygon of points written
+    /// out reads them (`plan_vertices`). Of a
+    /// shape whose props are `planned`, no point. A setting that isn't
+    /// written as a value is left unread, so it is refused where it is.
+    fn moves_over_iterations(&mut self, t: TemplateId, e: ElemId, planned: bool) -> Result<Moves> {
+        let row = self.rd.own_row(t, e);
+        let (node, scope, draws) = (
+            row.node,
+            row.name_scope,
+            row.component_type.def().renders == crate::components::Renders::InGraph,
+        );
+        let d = self.rd.dast;
+        if !draws || node == NodeId::NONE || d.kind(node) != crate::dast::NodeKind::Element {
+            return Ok((true, None));
+        }
+        let rd = *self.rd;
+        let text = |name: &str| {
+            let text = d.attr_peek(node, name).and_then(|a| rd.attr_text(a))?;
+            d.attr(node, name);
+            Some(text)
+        };
+        let flag = |name: &str, unwritten: bool| {
+            text(name).map_or(unwritten, |s| {
+                s.trim().is_empty() || s.trim().eq_ignore_ascii_case("true")
+            })
+        };
+        let number = |name: &str, unwritten: f64| {
+            text(name)
+                .and_then(|s| s.trim().parse().ok())
+                .unwrap_or(unwritten)
+        };
+        let (rigid, similar) = (flag("rigid", false), flag("preserveSimilarity", false));
+        let (dilate, rotate) = (flag("allowDilation", true), flag("allowRotation", true));
+        let translate = flag("allowTranslation", true);
+        let (vertex, min_shrink) = (number("rotationVertex", 1.0), number("minShrink", 0.1));
+        let around = text("rotateAround").unwrap_or_default();
+        let about = match d.attr(node, "rotationCenter") {
+            Some(a) if (rigid || similar) && rotates_about_point(&around) => Some(a),
+            _ => None,
+        };
+        if !rigid && !similar {
+            return Ok((dilate, None));
+        }
+        let opts = RigidOpts {
+            dilate: !rigid && dilate,
+            rotate,
+            translate,
+            pivot: pivot(&around, vertex, about.is_some()),
+        };
+        let mut center = [Source::absent(), Source::absent()];
+        if let Some(a) = about.filter(|_| !planned) {
+            let points = rd.plan_point_list(
+                &mut self.ar,
+                t,
+                scope,
+                node,
+                a,
+                PointDims::Planar,
+                false,
+                None,
+            )?;
+            if let [p] = &points[..] {
+                center = [p.coord(0), p.coord(1)];
+            }
+        }
+        Ok((opts.dilate, Some((opts, center, min_shrink))))
     }
 
     /// The points shape `e` of template `t` writes before and after

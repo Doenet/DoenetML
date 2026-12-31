@@ -2064,6 +2064,19 @@ pub enum AggOp {
         /// Whether it is the area.
         area: bool,
     },
+    /// The shape its iterations' points move as
+    /// ([`VecOp::Shape`](crate::program::VecOp::Shape)), over the coordinates
+    /// each is given: a rigid polygon over a repeat's points (#4852). Its
+    /// value is the first vertex's x; the ports after it hold the point it
+    /// turns about, x and y, and how far it may shrink.
+    Rigid(crate::program::RigidOpts),
+    /// A coordinate of a vertex of the shape around it ([`Self::Rigid`]),
+    /// which that shape's instruction gives.
+    RigidVertex {
+        /// The position of the vertex's own port holding the coordinate it
+        /// is given.
+        given: u16,
+    },
 }
 
 impl AggOp {

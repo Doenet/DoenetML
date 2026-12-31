@@ -420,7 +420,7 @@ fn response_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, cx: Option<
 
 /// Whether `rotateAround` names a point: as a flag (bare, or `true`) or as
 /// the word `point`.
-pub(super) fn rotates_about_point(rotate_around: &str) -> bool {
+pub(crate) fn rotates_about_point(rotate_around: &str) -> bool {
     let r = rotate_around.trim();
     r.is_empty() || r.eq_ignore_ascii_case("true") || r == "point"
 }
@@ -428,7 +428,7 @@ pub(super) fn rotates_about_point(rotate_around: &str) -> bool {
 /// What a rigid or similar shape turns and scales about: the vertex
 /// `rotationVertex` (1-based, 1 when it is no count), the point
 /// `rotationCenter` where one is given, else its centroid.
-pub(super) fn pivot(rotate_around: &str, rotation_vertex: f64, has_point: bool) -> Pivot {
+pub(crate) fn pivot(rotate_around: &str, rotation_vertex: f64, has_point: bool) -> Pivot {
     match rotate_around.trim() {
         "vertex" => {
             let k = if rotation_vertex.is_finite() && rotation_vertex >= 1.0 {
