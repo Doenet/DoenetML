@@ -4,6 +4,8 @@
 //! (`docs/tags/tabular.md`): the words each setting takes, how many columns
 //! a cell covers, and the column a `<column>` lands at.
 
+use crate::compile::api::LayoutSetting;
+
 /// The vertical alignments a row or a tabular takes, the default first.
 pub(crate) const VALIGNS: &[&str] = &["middle", "top", "bottom"];
 /// The horizontal alignments, the default first.
@@ -260,6 +262,92 @@ pub(crate) fn setting_words(name: &str) -> Option<&'static [&'static str]> {
         "topborder" | "startborder" | "bottomborder" | "endborder" => Some(BORDERS),
         _ => None,
     }
+}
+
+/// The private prop that holds the text a setting written with a reference
+/// reads (`hAlign="$a"`, #4032), of a tabular, a row, a column or a cell;
+/// none for a name that is no setting.
+pub(crate) fn read_prop(name: &str) -> Option<&'static str> {
+    Some(match name.to_ascii_lowercase().as_str() {
+        "halign" => "hAlignRead",
+        "valign" => "vAlignRead",
+        "topborder" => "topBorderRead",
+        "startborder" => "startBorderRead",
+        "bottomborder" => "bottomBorderRead",
+        "endborder" => "endBorderRead",
+        _ => return None,
+    })
+}
+
+/// The element's own setting `name`: the wire of its [`read_prop`], planned
+/// at `read`, not made where its attribute holds no reference; and what it
+/// gives, first of what [`settled`] looks through.
+pub(crate) fn own_setting(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    wiring: &mut crate::compile::api::ElemWiring,
+    name: &str,
+    read: crate::compile::api::Port,
+) -> crate::error::Result<(crate::compile::api::Wire, Vec<LayoutSetting>)> {
+    use crate::compile::api::{Source, Wire};
+    if let Some(text) = ctx.layout_setting_read(name, wiring)? {
+        return Ok((
+            Wire::from(text),
+            vec![LayoutSetting::Text(Source::own(read))],
+        ));
+    }
+    let word = ctx.own_layout_setting(name).map(LayoutSetting::Word);
+    Ok((Wire::absent(), word.into_iter().collect()))
+}
+
+/// The word setting `name` is by `given`, what gives it in the order it is
+/// looked for: the first word, one a reference reads when it is a word
+/// `name` takes (`tabular.cell-halign`), else `default`.
+pub(crate) fn settled(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    wiring: &mut crate::compile::api::ElemWiring,
+    name: &str,
+    given: Vec<LayoutSetting>,
+    default: &'static str,
+) -> crate::compile::api::Wire {
+    use crate::compile::api::{Leaf, Port, Source, Wire};
+    use crate::program::{OpSpec, SymKind};
+    let mut texts = Vec::new();
+    let mut word = default;
+    for setting in given {
+        match setting {
+            LayoutSetting::Text(text) => texts.push(text),
+            LayoutSetting::Word(w) => {
+                word = w;
+                break;
+            }
+        }
+    }
+    let written = |ctx: &mut crate::compile::api::PlanCtx<'_, '_>, w: &str| {
+        Source::Leaf(Leaf::GivenText(Some(ctx.intern(w))))
+    };
+    let mut source = written(ctx, word);
+    // Not read: not made (ADR 0127).
+    if texts.is_empty() || !ctx.reads_prop(name) {
+        return Wire::from(source);
+    }
+    let values = setting_words(name).unwrap_or(&[]);
+    let words: Vec<Port> = values
+        .iter()
+        .map(|w| {
+            let word = written(ctx, w);
+            wiring.hidden(word)
+        })
+        .collect();
+    let n = values.len() as u8;
+    for text in texts.into_iter().rev() {
+        let mut asked = vec![wiring.hidden(text)];
+        asked.extend(&words);
+        let place = Source::computed(OpSpec::Sym(SymKind::TextPlace { n }), asked);
+        let mut chosen = vec![wiring.hidden(place), wiring.hidden(source)];
+        chosen.extend(&words);
+        source = Source::computed(OpSpec::Sym(SymKind::PlaceText { n }), chosen);
+    }
+    Wire::from(source)
 }
 
 /// `x` rounded to the nearest whole number, a half up (NAMES-1.3).

@@ -1,6 +1,6 @@
 its layout attributes are presentation: cells 10 · essential 0 · constant 10 · instrs 0 · components 10
 an input in a cell: cells 26 · essential 7 · constant 13 · instrs 6 · components 8
-a reference in a layout attribute is refused: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
+a reference in its alignment is read, and followed: cells 31 · essential 6 · constant 19 · instrs 6 · components 8
 an attribute nothing reads is an error, and the tag is made without it: cells 8 · essential 0 · constant 8 · instrs 0 · components 5
 its content as text, and whether its row is a header: cells 9 · essential 0 · constant 9 · instrs 0 · components 9
 its one element child's value as math and as a number: cells 11 · essential 0 · constant 11 · instrs 0 · components 6

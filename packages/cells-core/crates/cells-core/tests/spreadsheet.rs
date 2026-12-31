@@ -226,10 +226,12 @@ fn a_cells_prefill_may_hold_references() {
 
     let doc = load(
         r#"<text name="a">left</text><tabular><row><cell name="c" hAlign="$a">B</cell></row></tabular>
-        <text name="x">$c.text</text>"#,
+        <text name="x">$c.text $c.hAlign</text>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().iter().any(|d| d.code == "cells-banned"));
+    // An alignment may be a reference too (#4032): one that is no
+    // alignment is read as not written.
+    assert_eq!(doc.rendered_text(doc.resolve_path("x").unwrap()), "B start");
 }
 
 /// What is typed into a copied range lands on the source's places, a

@@ -295,6 +295,11 @@ mod col {
             hAlign: by_planner { text, derived },
             topBorder: by_planner { text, derived },
             endBorder: by_planner { text, derived },
+            // The text a setting written with a reference reads (#4032),
+            // which the view and the cells fall back on; else not made.
+            hAlignRead: by_planner { text, rendered, private },
+            topBorderRead: by_planner { text, rendered, private },
+            endBorderRead: by_planner { text, rendered, private },
         }
         presentation { colNum, width, halign, topBorder, endBorder }
         planner: Plan(plan),
@@ -322,22 +327,38 @@ mod col {
             table_layout::written_size(ctx, "width")?
                 .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
         };
-        let mut own = |name: &str| {
-            if !ctx.reads_prop(name) {
-                return Wire::absent();
-            }
-            let word = table_layout::setting_words(name)
-                .zip(ctx.written_attr_text(name))
-                .and_then(|(values, text)| table_layout::vocabulary(&text, values))
-                .unwrap_or("");
-            Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))))
+        let own = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &str, read| {
+            let text = ctx.layout_setting_read(name, wiring)?;
+            let given: Vec<_> = if text.is_some() {
+                vec![LayoutSetting::Text(Source::own(read))]
+            } else {
+                // A word it doesn't take is the cells' error that read it.
+                (table_layout::setting_words(name).zip(ctx.written_attr_text(name)))
+                    .and_then(|(values, text)| table_layout::vocabulary(&text, values))
+                    .map(LayoutSetting::Word)
+                    .into_iter()
+                    .collect()
+            };
+            let read = text.map_or_else(Wire::absent, Wire::from);
+            let word = if ctx.reads_prop(name) {
+                table_layout::settled(ctx, wiring, name, given, "")
+            } else {
+                Wire::absent()
+            };
+            Ok::<_, crate::error::Error>((read, word))
         };
-        let (h_align, top_border, end_border) = (own("hAlign"), own("topBorder"), own("endBorder"));
+        let at = Props::PORTS;
+        let (h_align_read, h_align) = own(ctx, &mut wiring, "hAlign", at.hAlignRead)?;
+        let (top_border_read, top_border) = own(ctx, &mut wiring, "topBorder", at.topBorderRead)?;
+        let (end_border_read, end_border) = own(ctx, &mut wiring, "endBorder", at.endBorderRead)?;
         wiring.set_planned(Planned {
             width,
             hAlign: h_align,
             topBorder: top_border,
             endBorder: end_border,
+            hAlignRead: h_align_read,
+            topBorderRead: top_border_read,
+            endBorderRead: end_border_read,
         });
         Ok(wiring)
     }
@@ -581,6 +602,11 @@ pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool 
     if component_type == C::SideBySide {
         return false;
     }
+    // The alignment and the borders of a tabular, a row, a column or a cell
+    // follow a reference too (ATTRIBUTES-1.2, #4032).
+    if component_type != C::SbsGroup && super::table_layout::setting_words(attr).is_some() {
+        return false;
+    }
     lays_out(component_type)
         && component_type
             .def()
@@ -720,7 +746,7 @@ mod tests {
     fn a_reference_in_a_layout_attribute_is_refused() {
         for src in [
             r#"<text name="w">40%</text><sbsGroup name="s" widths="$w"><sideBySide><p>a</p></sideBySide></sbsGroup>"#,
-            r#"<text name="a">end</text><tabular><row><cell name="s" hAlign="$a">B</cell></row></tabular>"#,
+            r#"<number name="a">2</number><tabular><row><cell name="s" colSpan="$a">B</cell></row></tabular>"#,
             r#"<text name="w">40%</text><tabular><column name="s" width="$w"/><row><cell>B</cell></row></tabular>"#,
         ] {
             let doc = load(src).unwrap();

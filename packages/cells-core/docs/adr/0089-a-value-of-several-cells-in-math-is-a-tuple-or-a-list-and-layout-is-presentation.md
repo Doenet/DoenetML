@@ -103,6 +103,16 @@ none of their 38 tests.
      the widths, `doenet-w0019` for the margins), which lint gives
      (`layout::absolute_sizes`).
 
+   *Amended (#4032, ATTRIBUTES-1.2):* the alignment and the borders of a
+   `<tabular>`, a `<row>`, a `<column>` and a `<cell>` may hold a
+   reference. The text it reads is a private text prop of the element
+   (`hAlignRead`, `table_layout::read_prop`), not made where the setting is
+   written as a literal, which the view and the cells' public properties
+   read, each falling back while it is no word the setting takes. A
+   `<sideBySide>`'s layout and a `<row>`'s `header` follow a reference too.
+   The sizes, `colSpan`, `rowNum` and `colNum`, and an `<sbsGroup>`'s
+   layout are still read as written, and a reference in one is refused.
+
 ## Considered options
 
 - **Spelling the cells into the math's text when compiled** (`$P` as

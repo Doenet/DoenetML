@@ -8,7 +8,7 @@ use crate::components::ConstrainTarget;
 use crate::dast::choice_cases::ChoiceCase;
 
 mod table;
-pub(crate) use table::ColumnSetting;
+pub(crate) use table::{ColumnSetting, LayoutSetting};
 
 /// What a planner is given: the element's record (its own attributes and
 /// children merged over its `extend` referent's), the planning of what the

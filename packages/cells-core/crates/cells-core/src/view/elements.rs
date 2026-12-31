@@ -498,7 +498,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "tabular",
                 Contract {
-                    props: Some(|r, c| props_of(layout::tabular_props(r.doc, c))),
+                    props: Some(|r, c| props_of(layout::tabular_props(r, c))),
                     ..Contract::default()
                 },
             ),

@@ -614,16 +614,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "hAlign=\"$a\""'
-    cells:
-        ref: "#4032, #5180"
-        reason: "a reference in a layout attribute is cells-banned, and the cell an error box with no hAlign; no info at load where a reader could cause it"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: $c.hAlign is'
-            - 'after step 1 (typeText): shows'
-            - 'after step 1 (typeText): $c.hAlign is'
-            - 'no info at "hAlign=\"$a\""'
-            - 'unexpected error cells-banned at "<cell name=\"c\" hAlign=\"$a\">A</cell>"'
 ```
 
 ```yaml case

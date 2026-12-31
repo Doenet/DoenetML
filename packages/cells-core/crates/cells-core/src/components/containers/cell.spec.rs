@@ -1,6 +1,6 @@
 //! `<cell>` of a row: its alignment, borders and span are presentation, as
-//! written (ADR 0089), so a reference in one is refused; what it holds
-//! computes and inverts as anywhere else. Its content reads as text, math
+//! written (ADR 0089), its alignment and borders following a reference
+//! (#4032); what it holds computes and inverts as anywhere else. Its content reads as text, math
 //! and a number, its `prefill` when it holds nothing, and `inHeader` says
 //! whether its row is a header.
 
@@ -27,11 +27,16 @@ spec! {
         expect { "d.expr" = "2 y" }
     }
 
-    case "a reference in a layout attribute is refused" {
-        doenet r#"<text name="a">end</text><tabular><row><cell name="s" hAlign="$a">B</cell></row></tabular>
-                  <number name="n">1</number>"#;
-        expect { "n.value" = 1 }
-        diagnostics["cells-banned"]
+    // ATTRIBUTES-1.2, #4032: one that is no word it takes is read as not
+    // written.
+    case "a reference in its alignment is read, and followed" {
+        doenet r#"<textInput name="a" prefill="end"><label>a</label></textInput><tabular><row><cell name="s" hAlign="$a">B</cell></row></tabular><p>$s.hAlign</p>"#;
+        expect { "s.hAlign" = "end" }
+        request { "a.value" = " Center " }
+        expect { "s.hAlign" = "center" }
+        request { "a.value" = "left" }
+        expect { "s.hAlign" = "start" }
+        diagnostics["cells-setting-default"]
     }
 
     case "an attribute nothing reads is an error, and the tag is made without it" {

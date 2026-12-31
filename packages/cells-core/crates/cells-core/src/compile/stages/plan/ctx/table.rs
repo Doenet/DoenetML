@@ -1,10 +1,10 @@
 //! Planning, a tabular's layout (#4023, `docs/tags/tabular.md`): the
 //! settings a tabular, a row, a cell and a column write, and where a cell
-//! and a column land, read as written. Layout settings are literals (ADR
-//! 0089: a reference in one is refused), so each property they make is
-//! settled when planned, from the element and the tabular around it, as
-//! the view draws them (`view/layout.rs`), by the rules both read
-//! ([`table_layout`]).
+//! and a column land, read as written. A setting written as a literal is
+//! settled when planned (ADR 0089), from the element and the tabular
+//! around it, and one written with a reference follows it as the document
+//! runs (#4032), as the view draws them (`view/layout.rs`), by the rules
+//! both read ([`table_layout`]).
 
 use super::*;
 use crate::components::TablePart;
@@ -24,14 +24,23 @@ enum CellColumn {
 
 /// What the `<column>`s of the tabular around a cell set, as planning sees
 /// them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub(crate) enum ColumnSetting {
-    /// No `<column>` sets it at that column.
-    Unset,
-    /// The `<column>` at that column sets it so.
-    Set(&'static str),
+    /// What each `<column>` at that column sets it to, the one that wins
+    /// first; empty when none sets it.
+    Set(Vec<LayoutSetting>),
     /// Only a build knows.
     Varies,
+}
+
+/// A layout setting as an element gives it.
+#[derive(Debug, Clone)]
+pub(crate) enum LayoutSetting {
+    /// A word it writes.
+    Word(&'static str),
+    /// The text an attribute that holds a reference reads
+    /// (ATTRIBUTES-1.2, #4032), which may be no word.
+    Text(Source),
 }
 
 impl PlanCtx<'_, '_> {
@@ -52,18 +61,48 @@ impl PlanCtx<'_, '_> {
         word
     }
 
-    /// Setting `name` as the element's row writes it, valid: its nearest
-    /// ancestor that is no structure, when that is a `<row>`.
-    pub(crate) fn row_layout_setting(&self, name: &str) -> Option<&'static str> {
-        let (t, e) = self.layout_parent(self.t, self.e, TablePart::Row)?;
-        self.layout_attr(t, e, name)
+    /// The text the element's own layout setting `name` reads, where its
+    /// attribute holds a reference (`hAlign="$a"`, ATTRIBUTES-1.2, #4032),
+    /// for its private prop [`table_layout::read_prop`]; None where it
+    /// holds none. An info at it where a reader decides it
+    /// (DIAGNOSTICS-2.9).
+    pub(crate) fn layout_setting_read(
+        &mut self,
+        name: &str,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Source>> {
+        if self.written_attr_text(name).is_some() {
+            return Ok(None);
+        }
+        let Some(nodes) = self.written_attr_nodes(name) else {
+            return Ok(None);
+        };
+        self.info_if_reader_decides(
+            name,
+            crate::diagnostics::Meanwhile::Unwritten,
+            &format!("`{name}` is read from what a reader enters. While that is no value it takes, it is read as not written."),
+        );
+        let children = ValueChildren {
+            nodes: nodes.into(),
+            value: ChildValue::Math,
+            element: None,
+            references: 1,
+        };
+        self.content_joined(&children, wiring, crate::components::values::text::text_of)
     }
 
-    /// Setting `name` as the tabular around the element writes it, valid:
-    /// the element's nearest ancestor that is no structure, or its row's.
-    pub(crate) fn tabular_layout_setting(&self, name: &str) -> Option<&'static str> {
+    /// Setting `name` as the element's row gives it: its nearest ancestor
+    /// that is no structure, when that is a `<row>`.
+    pub(crate) fn row_layout_setting(&mut self, name: &str) -> Option<LayoutSetting> {
+        let (t, e) = self.layout_parent(self.t, self.e, TablePart::Row)?;
+        self.setting_of(t, e, name)
+    }
+
+    /// Setting `name` as the tabular around the element gives it: the
+    /// element's nearest ancestor that is no structure, or its row's.
+    pub(crate) fn tabular_layout_setting(&mut self, name: &str) -> Option<LayoutSetting> {
         let (t, e) = self.tabular_around()?;
-        self.layout_attr(t, e, name)
+        self.setting_of(t, e, name)
     }
 
     /// The column the cell starts in and how many it covers: after the
@@ -113,31 +152,33 @@ impl PlanCtx<'_, '_> {
     /// the one at the column it starts in, or at the last it covers when
     /// `last`, the later of two at one column winning
     /// (`tabular.column-placement`).
-    pub(crate) fn cell_column_setting(&self, name: &str, last: bool) -> ColumnSetting {
+    pub(crate) fn cell_column_setting(&mut self, name: &str, last: bool) -> ColumnSetting {
         let column = self.cell_column();
         if column == CellColumn::Outside {
-            return ColumnSetting::Unset;
+            return ColumnSetting::Set(Vec::new());
         }
         let Some(columns) = self.tabular_columns() else {
             return ColumnSetting::Varies;
         };
-        let written: Vec<(usize, &'static str)> = columns
+        let written: Vec<(usize, LayoutSetting)> = columns
             .iter()
-            .filter_map(|&(landed, t, e)| Some((landed?, self.layout_attr(t, e, name)?)))
+            .filter_map(|&(landed, t, e)| Some((landed?, self.setting_of(t, e, name)?)))
             .collect();
         if written.is_empty() {
-            return ColumnSetting::Unset;
+            return ColumnSetting::Set(Vec::new());
         }
         let CellColumn::At { start, span } = column else {
             return ColumnSetting::Varies;
         };
         let at = if last { start + span - 1 } else { start };
-        written
-            .iter()
-            .filter(|&&(landed, _)| landed == at)
-            .map(|&(_, word)| word)
-            .next_back()
-            .map_or(ColumnSetting::Unset, ColumnSetting::Set)
+        ColumnSetting::Set(
+            written
+                .into_iter()
+                .rev()
+                .filter(|&(landed, _)| landed == at)
+                .map(|(_, setting)| setting)
+                .collect(),
+        )
     }
 
     /// Whether the document reads the element's prop `name` (ADR 0127): a
@@ -268,17 +309,48 @@ impl PlanCtx<'_, '_> {
         None
     }
 
-    /// Layout setting `name` as element `e` of template `t` writes it, a
-    /// word of its vocabulary; none otherwise.
-    fn layout_attr(&self, t: TemplateId, e: ElemId, name: &str) -> Option<&'static str> {
+    /// Layout setting `name` as element `e` of template `t` gives it, the
+    /// tabular around the element, its row or one of its `<column>`s: a
+    /// word of its vocabulary, or the text a reference in it reads; none
+    /// otherwise.
+    fn setting_of(&mut self, t: TemplateId, e: ElemId, name: &str) -> Option<LayoutSetting> {
         let rd = &self.p.rd;
         let values = table_layout::setting_words(name)?;
-        let node = rd.own_row(t, e).attr_node(rd.dast, name);
+        let row = rd.own_row(t, e);
+        let node = row.attr_node(rd.dast, name);
         if node == NodeId::NONE {
             return None;
         }
-        let text = rd.attr_text(rd.dast.attr_peek(node, name)?)?;
-        table_layout::vocabulary(&text, values)
+        if let Some(text) = rd.attr_text(rd.dast.attr_peek(node, name)?) {
+            return table_layout::vocabulary(&text, values).map(LayoutSetting::Word);
+        }
+        let ty = row.component_type;
+        let prop = table_layout::read_prop(name)?;
+        let at = ty.prop_index(prop)?;
+        // How many templates up `t` is: the element is under the tabular.
+        let (mut hops, mut from) = (0u32, (self.t, self.e));
+        while from.0 != t {
+            let (at, ae, _) = rd.enclosing_row(from.0, from.1)?;
+            hops += u32::from(at != from.0);
+            from = (at, ae);
+        }
+        let plan = RefPlan {
+            then: None,
+            hops,
+            steps: vec![Step::Elem(e)],
+            prop: Some(RefProp::of(
+                ty,
+                crate::components::PropSel::At(crate::components::PropAt::Position(at)),
+            )),
+            entries: Vec::new(),
+            display: RefDisplay::Spelled(
+                format!("(the {name} of the enclosing <{}>)", ty.tag()).into(),
+            ),
+            node: NodeId::NONE,
+        };
+        Some(LayoutSetting::Text(Source::reference(
+            self.p.ar.push_ref(plan),
+        )))
     }
 }
 
