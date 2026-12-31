@@ -5112,14 +5112,6 @@ steps:
     - { do: drag, name: V, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 0, 0) (5, 6, \\pi) | (0, 0, 0) (5, 6, \\pi)" }] } }
     - { do: drag, name: u, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)" }] } }
     - { do: drag, name: T, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (1, 1, a) (1, 2, \\pi)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5322"
-        reason: "the symbol is a number in the head"
-        fails:
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): q shows"
-            - "after step 4 (drag): q shows"
 ```
 
 ```yaml case
@@ -5136,17 +5128,6 @@ steps:
     - { do: drag, name: V, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, -a + \\pi) (5, 6, \\pi) | (0, 1, -a + \\pi) (5, 6, \\pi)" }] } }
     - { do: drag, name: u, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, a + \\pi) | (0, 0, a) (1, 2, a + \\pi)" }] } }
     - { do: drag, name: T, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, a + \\pi) | (1, 1, a) (1, 2, a + \\pi)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5322, #5326"
-        reason: "a symbol is a number in the head, and the end not dragged follows the other"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): q shows"
-            - "after step 4 (drag): q shows"
 ```
 
 ```yaml case

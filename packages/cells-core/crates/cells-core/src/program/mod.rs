@@ -312,6 +312,22 @@ fn exact_at(
     is_number_of(engine, held, v).then_some(held)
 }
 
+/// The coordinate cell `c` holds as math, for arithmetic with one that is a
+/// symbolic number (ADR 0139): the exact number beside it (`π`, #5322), else
+/// what `Engine::coordinate_expr` gives.
+fn coordinate_at(
+    exact: &crate::fx::FxMap<CellIdx, Exact>,
+    engine: &mut Engine,
+    cells: &[f64],
+    c: CellIdx,
+) -> Option<math_expressions::Expr> {
+    let v = match exact_at(exact, engine, cells, c) {
+        Some(held) => engine.symbolic_number(held.number()),
+        None => cells[c.index()],
+    };
+    engine.coordinate_expr(v)
+}
+
 /// Whether `v`, a number or a symbolic one, is the number of `held`.
 fn is_number_of(engine: &mut Engine, held: Exact, v: f64) -> bool {
     match symbolic_handle(v) {
@@ -499,7 +515,7 @@ impl Program {
                 && buf[..n].iter().any(|x| x.is_nan())
             {
                 let inputs = &self.operands[ins.op.operand_range()];
-                symbolic_pair(sym.engine, by, dim as usize, cells, inputs, &mut buf[..n]);
+                symbolic_pair(sym, by, dim as usize, cells, inputs, &mut buf[..n]);
             }
             if let Op::Vec(_, _, v, _) = ins.op
                 && let op @ (VecOp::Centroid { .. }
@@ -509,7 +525,7 @@ impl Program {
                 && buf[..n].iter().any(|x| x.is_nan())
             {
                 let inputs = &self.operands[ins.op.operand_range()];
-                symbolic_measures(sym.engine, op, cells, inputs, &mut buf[..n]);
+                symbolic_measures(sym, op, cells, inputs, &mut buf[..n]);
             }
             if let Op::Vec(_, _, v, _) = ins.op
                 && let op @ (VecOp::PolarSlope | VecOp::PolarDirection { .. }) =
@@ -517,7 +533,7 @@ impl Program {
                 && buf[..n].iter().any(|x| x.is_nan())
             {
                 let inputs = &self.operands[ins.op.operand_range()];
-                symbolic_polar(sym.engine, op, cells, inputs, &mut buf[..n]);
+                symbolic_polar(sym, op, cells, inputs, &mut buf[..n]);
             }
             match changed {
                 Some(changed) => {
@@ -535,8 +551,7 @@ impl Program {
             if let Op::SubCoord(a, b) | Op::MulCoord(a, b) = ins.op
                 && new.is_nan()
             {
-                let ab = [cells[a.index()], cells[b.index()]];
-                new = symbolic_arithmetic(sym.engine, ins.op, ab, new);
+                new = symbolic_arithmetic(sym, ins.op, cells, [a, b], new);
             }
             match changed {
                 Some(changed) => {
@@ -1009,7 +1024,7 @@ fn shaped(engine: &mut Engine, cells: &[f64], inputs: &[CellIdx]) -> Option<Hand
 #[cold]
 #[inline(never)]
 fn symbolic_pair(
-    engine: &mut Engine,
+    sym: &mut SymRun,
     by: PairBy,
     d: usize,
     cells: &[f64],
@@ -1021,14 +1036,15 @@ fn symbolic_pair(
         if symbolic_handle(p).is_none() && symbolic_handle(q).is_none() {
             continue;
         }
-        let (Some(p), Some(q)) = (engine.coordinate_expr(p), engine.coordinate_expr(q)) else {
+        let mut at = |k: usize| coordinate_at(&sym.state.exact, sym.engine, cells, inputs[k]);
+        let (Some(p), Some(q)) = (at(j), at(d + j)) else {
             continue;
         };
         let (a, b) = vector::pair_math(by, p, q);
         let v = VecOp::Pair { by, dim: d as u8 };
         for (k, e) in [(j, a), (d + j, b)] {
             if v.passes(k).is_none() && out[k].is_nan() {
-                out[k] = engine.coordinate_value(&e);
+                out[k] = sym.engine.coordinate_value(&e);
             }
         }
     }
@@ -1041,7 +1057,7 @@ fn symbolic_pair(
 #[cold]
 #[inline(never)]
 fn symbolic_measures(
-    engine: &mut Engine,
+    sym: &mut SymRun,
     op: VecOp,
     cells: &[f64],
     inputs: &[CellIdx],
@@ -1059,12 +1075,17 @@ fn symbolic_measures(
             return;
         }
         let squares = xs.iter().map(|&x| {
-            let x = engine.coordinate_expr(x)?;
+            // The input it is, whose exact number it reads.
+            let at = inp.iter().position(|v| v.to_bits() == x.to_bits());
+            let x = match at {
+                Some(k) => coordinate_at(&sym.state.exact, sym.engine, cells, inputs[k])?,
+                None => sym.engine.coordinate_expr(x)?,
+            };
             Some(Expr::Pow(Box::new(x), Box::new(number(2.0))))
         });
         if let Some(squares) = squares.collect::<Option<Vec<Expr>>>() {
             let length = crate::sym::engine::apply("sqrt", Expr::Add(squares));
-            out[0] = engine.coordinate_value(&length);
+            out[0] = sym.engine.coordinate_value(&length);
         }
         return;
     }
@@ -1078,7 +1099,7 @@ fn symbolic_measures(
     // Every coordinate as math, or nothing: a blank one is no number to
     // compute with.
     let Some(xs) = (0..2 * n)
-        .map(|k| engine.coordinate_expr(v(k)))
+        .map(|k| coordinate_at(&sym.state.exact, sym.engine, cells, inputs[k]))
         .collect::<Option<Vec<Expr>>>()
     else {
         return;
@@ -1091,7 +1112,7 @@ fn symbolic_measures(
                 if out[j].is_nan() {
                     let sum = Expr::Add((0..n).map(|i| xs[2 * i + j].clone()).collect());
                     let mean = Expr::Div(Box::new(sum), Box::new(number(n as f64)));
-                    out[j] = engine.coordinate_value(&mean);
+                    out[j] = sym.engine.coordinate_value(&mean);
                 }
             }
         }
@@ -1102,7 +1123,9 @@ fn symbolic_measures(
                     pow2(minus(&xs[2], &xs[0])),
                     pow2(minus(&xs[3], &xs[1])),
                 ]);
-                out[k] = engine.coordinate_value(&crate::sym::engine::apply("sqrt", sum));
+                out[k] = sym
+                    .engine
+                    .coordinate_value(&crate::sym::engine::apply("sqrt", sum));
             }
         }
     }
@@ -1154,13 +1177,7 @@ pub(crate) fn translate_as_math(
 /// direction gives no displacement for stays.
 #[cold]
 #[inline(never)]
-fn symbolic_polar(
-    engine: &mut Engine,
-    op: VecOp,
-    cells: &[f64],
-    inputs: &[CellIdx],
-    out: &mut [f64],
-) {
+fn symbolic_polar(sym: &mut SymRun, op: VecOp, cells: &[f64], inputs: &[CellIdx], out: &mut [f64]) {
     let mut from: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
     let first = [from[0], from[1]];
     if first.iter().all(|&x| symbolic_handle(x).is_none()) {
@@ -1173,11 +1190,13 @@ fn symbolic_polar(
     for k in 0..2 {
         if out[k].is_nan()
             && let (Some(x), Some(d)) = (
-                engine.coordinate_expr(first[k]),
-                engine.coordinate_expr(moved[k]),
+                coordinate_at(&sym.state.exact, sym.engine, cells, inputs[k]),
+                sym.engine.coordinate_expr(moved[k]),
             )
         {
-            out[k] = engine.coordinate_value(&math_expressions::Expr::Add(vec![x, d]));
+            out[k] = sym
+                .engine
+                .coordinate_value(&math_expressions::Expr::Add(vec![x, d]));
         }
     }
 }
@@ -1187,13 +1206,15 @@ fn symbolic_polar(
 /// computed, where neither is or one is no coordinate.
 #[cold]
 #[inline(never)]
-fn symbolic_arithmetic(engine: &mut Engine, op: Op, [a, b]: [f64; 2], nan: f64) -> f64 {
+fn symbolic_arithmetic(sym: &mut SymRun, op: Op, cells: &[f64], at: [CellIdx; 2], nan: f64) -> f64 {
     use crate::sym::engine::number;
     use math_expressions::{Expr, MathConst};
+    let [a, b] = at.map(|c| cells[c.index()]);
     if symbolic_handle(a).is_none() && symbolic_handle(b).is_none() {
         return nan;
     }
-    let (Some(x), Some(y)) = (engine.coordinate_expr(a), engine.coordinate_expr(b)) else {
+    let [x, y] = at.map(|c| coordinate_at(&sym.state.exact, sym.engine, cells, c));
+    let (Some(x), Some(y)) = (x, y) else {
         return nan;
     };
     let e = match op {
@@ -1210,7 +1231,7 @@ fn symbolic_arithmetic(engine: &mut Engine, op: Op, [a, b]: [f64; 2], nan: f64) 
         }
         _ => Expr::Add(vec![x, Expr::Neg(Box::new(y))]),
     };
-    engine.coordinate_value(&e)
+    sym.engine.coordinate_value(&e)
 }
 
 /// The entry a cell of value `x` gives a tuple or a list, `math` where the
