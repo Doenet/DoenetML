@@ -10,7 +10,7 @@ use crate::components::values::typed_sequence::{
     SeqKind, TypedParams, choose, letter_run, letters_to_number, math_port, math_values_probed,
 };
 use crate::error::{Error, Result};
-use crate::limits::{MAX_VEC_IN, byte};
+use crate::limits::{MAX_WIDE_VEC_IN, byte};
 use crate::program::{
     Avoid, Dist, Order, VecOp, sequence_count, sequence_index, sequence_parameters,
 };
@@ -591,10 +591,11 @@ fn plan_typed(
                 ctx.error_not_boxing(e);
             }
             run.interned(ctx)?;
-            if 5 + run.exclude.len() > MAX_VEC_IN {
+            // A vector operator reads as many as the wide width (#5447).
+            if 5 + run.exclude.len() > MAX_WIDE_VEC_IN {
                 return Err(Error::Unsupported(format!(
                     "<{tag}> excluding more than {} values",
-                    MAX_VEC_IN - 5
+                    MAX_WIDE_VEC_IN - 5
                 )));
             }
             let order = order(attrs.sort)?;
@@ -804,10 +805,11 @@ fn one_pick(
     to: Source,
     exclude: Vec<Source>,
 ) -> Result<ElemWiring> {
-    if 4 + exclude.len() > MAX_VEC_IN {
+    // A vector operator reads as many as the wide width (#5447).
+    if 4 + exclude.len() > MAX_WIDE_VEC_IN {
         return Err(Error::Unsupported(format!(
             "<selectFromSequence> excluding more than {} values",
-            MAX_VEC_IN - 4
+            MAX_WIDE_VEC_IN - 4
         )));
     }
     // A literal parameter is a constant: never state, as no request
