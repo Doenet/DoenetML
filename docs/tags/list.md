@@ -173,13 +173,6 @@ expect:
         - { level: warning, marks: "<intervalList>(1,2) <interval>[3,4)</interval></intervalList>", code: doenet-w0267 }
         - { level: warning, marks: "<intervalList>(1,2) <group>[3,4]</group></intervalList>", code: doenet-w0267 }
         - { level: warning, marks: "<mathList><group><math>x</math></group> 8</mathList>", code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4443"
-        reason: "a group among a list's pieces is an error at the list (cells-no-default-prop)"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-no-default-prop"
 ```
 
 ```yaml case

@@ -1043,12 +1043,6 @@ expectedFailures:
             - 'after the load: no warning at "expandOnCompare=\"true\""'
             - 'after the load: unexpected warning doenet-w0071 at "<boolean simplifyOnCompare=\"numbers\">x+x=2x</boolean>"'
             - 'after the load: unexpected warning doenet-w0071 at "<boolean expandOnCompare=\"true\">x+x=2x</boolean>"'
-    cells:
-        ref: "#5292"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "simplifyOnCompare=\"numbers\""'
-            - 'after the load: no warning at "expandOnCompare=\"true\""'
 ```
 
 ### boolean.case-insensitive: `caseInsensitiveMatch` ignores letter case
@@ -1267,16 +1261,6 @@ expect: { showsOf: [{ name: p, shows: "false false false" }, { name: q, shows: "
 steps:
     - { do: setBoolean, name: u, value: true, expect: { showsOf: [{ name: p, shows: "true true true" }, { name: q, shows: "true true" }, { name: w, shows: "true true true" }] } }
     - { do: setBoolean, name: u, value: false, expect: { showsOf: [{ name: p, shows: "false false false" }, { name: q, shows: "true true" }, { name: w, shows: "false false false" }] } }
-expectedFailures:
-    cells:
-        ref: "#5413"
-        reason: "an extend or a copy of an unordered list is compared in order"
-        fails:
-            - "after the load: q shows"
-            - "after step 1 (setBoolean): p shows"
-            - "after step 1 (setBoolean): q shows"
-            - "after step 1 (setBoolean): w shows"
-            - "after step 2 (setBoolean): q shows"
 ```
 
 ```yaml case
@@ -1292,17 +1276,6 @@ steps:
       name: u
       value: false
       expect: { showsOf: [{ name: p, shows: "false false false false false" }, { name: q, shows: "false false false" }] }
-expectedFailures:
-    cells:
-        ref: "#5468"
-        reason: "a list of intervals has no unordered property, and the input isn't followed"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'unexpected error doenet-e0106 at "$a.unordered"'
-            - 'unexpected error doenet-e0106 at "$c.unordered"'
-            - 'unexpected error doenet-e0106 at "$d.unordered"'
-            - "after step 1 (setBoolean): q shows"
 ```
 
 ```yaml case
@@ -1387,12 +1360,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "true true true true true true" }] }
 steps:
     - { do: setBoolean, name: u, value: false, expect: { showsOf: [{ name: p, shows: "false false false false false false" }] } }
-expectedFailures:
-    cells:
-        ref: "#5413"
-        reason: "an extend and a copy are compared in order"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### boolean.intervals: an interval is the set of the reals in it

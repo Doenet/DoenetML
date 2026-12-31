@@ -10288,12 +10288,6 @@ expect:
     diagnostics:
         - { level: info, marks: "<list>(1,2) (3,4)</list>", quotes: ['type="point"'] }
         - { level: warning, marks: "<mathList>red, green</mathList>" }
-expectedFailures:
-    cells:
-        ref: "#5317"
-        reason: "the hint for the name of a Greek letter"
-        fails:
-            - 'unexpected info doenet-i0062 at "<list>pi, alpha</list>"'
 ```
 
 ```yaml case
