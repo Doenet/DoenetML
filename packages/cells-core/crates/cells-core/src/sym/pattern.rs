@@ -159,6 +159,18 @@ fn placeholders(pattern: &Expr, parameters: Option<&Expr>) -> (Value, Vec<String
     (tree, names)
 }
 
+/// Whether `parameter`, a variable, stands nowhere in `pattern`, so that
+/// what it matches is a blank. False for one that is no variable.
+pub(crate) fn is_absent(pattern: &Expr, parameter: &Expr) -> bool {
+    let parameter = to_js(parameter);
+    let mut found = !is_variable(&parameter);
+    replace(&to_js(pattern), &mut |node| {
+        found |= *node == parameter;
+        None
+    });
+    !found
+}
+
 /// Whether `tree` names a variable, as the current core's
 /// `isValidVariable` reads one: a name other than the blank, or a name
 /// with a subscript that is a name or a number.

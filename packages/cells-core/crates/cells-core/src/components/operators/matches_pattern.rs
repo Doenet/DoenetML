@@ -5,7 +5,7 @@
 use super::math_operand::held;
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::components::values::curve::variables_of;
+use crate::components::values::curve::{Variable, variables_of};
 use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{Post, SymKind};
@@ -114,11 +114,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let pattern = pattern.unwrap_or_else(|| absent(&mut wiring));
     // The parameters, each a variable's math cell, as one list.
-    let parameters: Vec<Wire> = variables_of(ctx, "parameters", attrs.parameters)?
+    let variables: Vec<_> = variables_of(ctx, "parameters", attrs.parameters)?
         .into_iter()
         .flatten()
-        .map(|v| v.wire)
         .collect();
+    if let Some(children) = &attrs.pattern
+        && let ChildValue::Text { text, .. } = &children.value
+        && children.element.is_none()
+    {
+        warn_of_absent(ctx, text, &variables);
+    }
+    let parameters: Vec<Wire> = variables.into_iter().map(|v| v.wire).collect();
     // Written empty (`parameters=""`), an empty list: no placeholders, and
     // each blank matched as written, unlike none written (#5246).
     let parameters = if parameters.is_empty() && ctx.written_attr_text("parameters").is_some() {
@@ -182,6 +188,38 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ),
     });
     Ok(wiring)
+}
+
+/// A parameter written in `variables` that the pattern written as `text`
+/// doesn't have matches a blank: a warning at `parameters`, naming each
+/// (matchesPattern.parameter-warnings, #4904).
+fn warn_of_absent(ctx: &mut PlanCtx<'_, '_>, text: &str, variables: &[Variable]) {
+    let mut names: Vec<&str> = variables.iter().filter_map(|v| v.name.as_deref()).collect();
+    if names.is_empty() {
+        return;
+    }
+    let mut seen = Vec::new();
+    names.retain(|n| {
+        !seen.contains(n) && {
+            seen.push(*n);
+            true
+        }
+    });
+    let absent = crate::sym::Engine::new().absent_from_pattern(text, &names);
+    if absent.is_empty() {
+        return;
+    }
+    let message = format!(
+        "The pattern doesn't have `{}`, so a blank is what it matches",
+        absent.join("`, `")
+    );
+    ctx.warn_listing_at_attribute(
+        "parameters",
+        "doenet-w0117",
+        &message,
+        &[],
+        Vec::from([("parameters", absent)]),
+    );
 }
 
 /// The list of `wires` (math cells) as one math cell, through hidden

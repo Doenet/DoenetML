@@ -914,6 +914,23 @@ impl Engine {
         Ok(self.push(e))
     }
 
+    /// Those of the variables `names` a `<matchesPattern>`'s pattern
+    /// written `text` doesn't have; none where it is no math.
+    pub(crate) fn absent_from_pattern(&mut self, text: &str, names: &[&str]) -> Vec<String> {
+        let Ok(pattern) = self.convert_text(text) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for name in names {
+            if let Ok(p) = self.convert_text(name)
+                && super::pattern::is_absent(&pattern, &p)
+            {
+                out.push(name.to_string());
+            }
+        }
+        out
+    }
+
     /// The number LaTeX `latex` writes, for a number made from a `<latex>`;
     /// the missing value where it is none.
     pub fn number_of_latex(&mut self, latex: &str) -> f64 {

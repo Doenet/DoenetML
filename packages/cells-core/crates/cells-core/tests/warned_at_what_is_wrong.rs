@@ -48,3 +48,36 @@ fn a_boolean_is_the_threshold_its_word_is() {
         assert_eq!(common::text(&doc, "p"), shown);
     }
 }
+
+/// A parameter the pattern lacks matches a blank, warned of at
+/// `parameters` (#4904): one that heads a call, has a Greek letter's other
+/// spelling or stands beside a blank is one the pattern has.
+#[test]
+fn a_parameter_the_pattern_lacks_is_warned_of() {
+    for (pattern, parameters, lacks) in [
+        ("ax", "a b", vec!["b"]),
+        ("ax", "a b c b", vec!["b", "c"]),
+        ("sin(x)", "s x", vec!["s"]),
+        ("f(x)", "f", vec![]),
+        ("alpha+x_1", "α x_1", vec![]),
+        ("a+()", "a", vec![]),
+        ("int_a^b f dx", "a b", vec![]),
+    ] {
+        let doc = load(&format!(
+            r#"<matchesPattern pattern="{pattern}" parameters="{parameters}">3x</matchesPattern>"#
+        ))
+        .unwrap();
+        let found: Vec<_> = (doc.diagnostics().iter())
+            .map(|d| (d.code, d.attribute.as_deref(), format!("{:?}", d.args)))
+            .collect();
+        let expected = match lacks.is_empty() {
+            true => vec![],
+            false => vec![(
+                "doenet-w0117",
+                Some("parameters"),
+                format!(r#"{{"parameters": List({lacks:?})}}"#),
+            )],
+        };
+        assert_eq!(found, expected, "{pattern} | {parameters}");
+    }
+}
