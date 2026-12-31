@@ -12,6 +12,7 @@ import { pointStyleAttributes, styleAttributes } from "../style";
 import type { DiagnosticRecord } from "../../diagnostics/types";
 import {
     autoAxisBounds,
+    pastBounds,
     reconcileBounds,
     tickStepForBounds,
     type ChartSeriesValues,
@@ -188,8 +189,8 @@ export function computePointChartGeometry({
     const [yMin, yMax] = reconcileBounds(
         yMinAttr,
         yMaxAttr,
-        autoYMin,
-        autoYMax,
+        [autoYMin, autoYMax],
+        wholeY,
     );
 
     if (!numericAxis) {
@@ -236,8 +237,8 @@ export function computePointChartGeometry({
     const [xMin, xMax] = reconcileBounds(
         xMinAttr,
         xMaxAttr,
-        autoXMin,
-        autoXMax,
+        [autoXMin, autoXMax],
+        wholeX,
     );
 
     return {
@@ -299,6 +300,42 @@ function pointInBounds(
     return (
         point.x >= xMin && point.x <= xMax && point.y >= yMin && point.y <= yMax
     );
+}
+
+/**
+ * Whether anything of a series is drawn: a point of it in the box or, on a line
+ * chart, a segment that isn't wholly past one of the box's sides.
+ */
+export function pointSeriesSeen(
+    points: ChartPointMark[],
+    bounds: PointChartGeometry["bounds"],
+    shape: PointChartShape,
+): boolean {
+    if (points.some((point) => pointInBounds(point, bounds))) {
+        return true;
+    }
+    if (shape === "scatter") {
+        return false;
+    }
+    const [xMin, yMin, xMax, yMax] = bounds;
+    return points.some((to, ind) => {
+        const from = points[ind - 1];
+        return (
+            from !== undefined &&
+            !pastBounds(
+                Math.min(from.x, to.x),
+                Math.max(from.x, to.x),
+                xMin,
+                xMax,
+            ) &&
+            !pastBounds(
+                Math.min(from.y, to.y),
+                Math.max(from.y, to.y),
+                yMin,
+                yMax,
+            )
+        );
+    });
 }
 
 /**
@@ -375,7 +412,7 @@ export function createPointChartPrefigureXML({
     pointsBySeries.forEach((seriesPoints, seriesIndex) => {
         const selectedStyle = seriesRendering[seriesIndex]?.selectedStyle;
 
-        if (drawLine && seriesPoints.length > 0) {
+        if (drawLine && pointSeriesSeen(seriesPoints, geometry.bounds, shape)) {
             // `includeFill: false`, because a polyline is a stroke: a fill on an
             // open path is painted across the region the path would enclose if
             // it were closed, which for a line chart is the area under it.

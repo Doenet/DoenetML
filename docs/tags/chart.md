@@ -978,37 +978,13 @@ expect:
 expectedFailures:
     js:
         ref: "#5585"
-        reason: "the bound is ignored, and there is no info"
+        reason: "no info"
         fails:
-            - 'after the load: renders a: yRange is [0,5], expected [6,7]'
-            - 'after the load: renders a: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders b: yRange is [0,5], expected [-4,-3]'
-            - 'after the load: renders b: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders d: xRange is [0,4], expected [9,10]'
-            - 'after the load: renders d: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders e: xRange is [0,4], expected [-10,-9]'
-            - 'after the load: renders e: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders f: yRange is [0,5], expected [5,6]'
-            - 'after the load: renders f: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
             - 'after the load: no info at "<chart name=\"a\" type=\"bar\" yMin=\"6\">4</chart>"'
             - 'after the load: no info at "<chart name=\"b\" type=\"bar\" yMax=\"-3\">4</chart>"'
             - 'after the load: no info at "<series x=\"1 2 3\">4 9 2</series>"'
             - 'after the load: no info at "<series x=\"1 2 3\">4 9 2</series>"'
             - 'after the load: no info at "<chart name=\"f\" type=\"bar\" yMin=\"5\">4</chart>"'
-    cells:
-        ref: "#5585"
-        reason: "the bound is ignored"
-        fails:
-            - 'after the load: renders a: yRange is [0,5], expected [6,7]'
-            - 'after the load: renders a: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders b: yRange is [0,5], expected [-4,-3]'
-            - 'after the load: renders b: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders d: xRange is [0,4], expected [9,10]'
-            - 'after the load: renders d: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders e: xRange is [0,4], expected [-10,-9]'
-            - 'after the load: renders e: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
-            - 'after the load: renders f: yRange is [0,5], expected [5,6]'
-            - 'after the load: renders f: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
 ```
 
 ```yaml case
@@ -1051,9 +1027,8 @@ expect:
 expectedFailures:
     js:
         ref: "#5585"
-        reason: "no error, and the bound beside it is ignored too"
+        reason: "no error"
         fails:
-            - 'after the load: renders b: yRange is [0,5], expected [0,8]'
             - 'after the load: no error at "yMax=\"Infinity\""'
             - 'after the load: no error at "yMin=\"-Infinity\""'
 ```
@@ -1080,23 +1055,11 @@ expect:
 expectedFailures:
     js:
         ref: "#5585"
-        reason: "its value is printed and said, its series has a legend entry, and there is no info"
+        reason: "no info"
         fails:
-            - 'after the load: renders c: printed: 4 drawn ([{"text":"4","at":[0.8,4],"side":"top"},{"text":"9","at":[1.8,9],"side":"top"},{"text":"2","at":[1.2,2],"side":"top"},{"text":"1","at":[2.2,1],"side":"top"}]), expected 1'
-            - 'after the load: renders c: legend.entries: 2 drawn ([{"swatch":"rectangle","label":"a","color":"#1f5dff"},{"swatch":"rectangle","label":"b","color":"#D4042D"}]), expected 1'
-            - 'after the load: renders c: spoken is [{"series":"a","marks":["A: 4","B: 9"]},{"series":"b","marks":["A: 2","B: 1"]}], expected [{"series":"a","marks":["B: 9"]},{"series":"b","marks":[]}]'
-            - 'after the load: renders d: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
             - 'after the load: no info at "<series><label>a</label>4 9</series>"'
             - 'after the load: no info at "<series><label>b</label>2 1</series>"'
             - 'after the load: no info at "<series><label>a</label>4 2</series>"'
-    cells:
-        ref: "#5585"
-        reason: "its value is printed and said, and its series has a legend entry"
-        fails:
-            - 'after the load: renders c: printed: 4 drawn ([{"text":"4","at":[0.8,4],"side":"top"},{"text":"9","at":[1.8,9],"side":"top"},{"text":"2","at":[1.2,2],"side":"top"},{"text":"1","at":[2.2,1],"side":"top"}]), expected 1'
-            - 'after the load: renders c: legend.entries: 2 drawn ([{"swatch":"rectangle","label":"a","color":"#1f5dff"},{"swatch":"rectangle","label":"b","color":"#D4042D"}]), expected 1'
-            - 'after the load: renders c: spoken is [{"series":"a","marks":["A: 4","B: 9"]},{"series":"b","marks":["A: 2","B: 1"]}], expected [{"series":"a","marks":["B: 9"]},{"series":"b","marks":[]}]'
-            - 'after the load: renders d: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
 ```
 
 ```yaml case
@@ -1336,11 +1299,6 @@ expectedFailures:
         reason: "a warning about the marker of a third series"
         fails:
             - 'after the load: unexpected warning doenet-w0093 at "<chart name=\"c\" type=\"box\">\n    <series><label>morning</label>52 61 63 68 70 71 75 78 84 91</series>\n    <series><label>group <m>x</m></label></series>\n    <series>60 62 64 65 66 68 70</series>\n</chart>"'
-    cells:
-        ref: "#5617"
-        reason: "showLegend is true"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -1555,11 +1513,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "legend"'
             - 'after the load: no warning at "legendPosition=\"outsideBottom\""'
-    cells:
-        ref: "#5617"
-        reason: "showLegend is true"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ### chart.series-summary: `$s.minimum`, `$s.quartile1`, `$s.median`, `$s.quartile3`, `$s.maximum` and `$s.outliers` summarize a series
@@ -1584,12 +1537,6 @@ expect:
         - { name: p, shows: "1 2.25 3.5 4.75 6" }
         - { name: q, shows: "1 2.25 3.5 4.75 6" }
         - { name: r, shows: "3.5|＿ ＿ ＿ ＿ ＿|[]" }
-expectedFailures:
-    cells:
-        ref: "#5617"
-        reason: "the summary of no numbers is NaN"
-        fails:
-            - 'after the load: r shows'
 ```
 
 ```yaml case
@@ -2028,23 +1975,6 @@ expect:
     renders:
         a: { kind: chart, printed: [{ text: "4", at: [1, 4], side: top }, { text: "9", at: [2, 5], side: bottom }] }
         b: { kind: chart, printed: [{ text: "-8", at: [1, -5], side: top }, { text: "3", at: [2, 3], side: top }] }
-expectedFailures:
-    js:
-        ref: "#5585"
-        reason: "it is printed where the whole bar would end"
-        fails:
-            - 'after the load: renders a: printed[2].at is [2,9], expected [2,5]'
-            - 'after the load: renders a: printed[2].side is "top", expected "bottom"'
-            - 'after the load: renders b: printed[1].at is [1,-8], expected [1,-5]'
-            - 'after the load: renders b: printed[1].side is "bottom", expected "top"'
-    cells:
-        ref: "#5585"
-        reason: "it is printed where the whole bar would end"
-        fails:
-            - 'after the load: renders a: printed[2].at is [2,9], expected [2,5]'
-            - 'after the load: renders a: printed[2].side is "top", expected "bottom"'
-            - 'after the load: renders b: printed[1].at is [1,-8], expected [1,-5]'
-            - 'after the load: renders b: printed[1].side is "bottom", expected "top"'
 ```
 
 ### chart.spoken: a screen reader steps through a chart's marks, each by its name and its value
@@ -2136,15 +2066,9 @@ expect:
 expectedFailures:
     js:
         ref: "#5585"
-        reason: "it is said, and there is no info"
+        reason: "no info"
         fails:
             - 'after the load: no info at "<chart name=\"c\" type=\"box\" yMin=\"0\" yMax=\"10\">44 55 58 60 62 65 66 70 72 96</chart>"'
-            - 'after the load: renders c: spoken is ["1: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96"], expected []'
-    cells:
-        ref: "#5585"
-        reason: "it is said"
-        fails:
-            - 'after the load: renders c: spoken is ["1: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96"], expected []'
 ```
 
 ### chart.size: a chart is as wide as a graph of its `size`, and one and a half times as wide as tall
@@ -2401,11 +2325,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<math>x</math>"'
             - 'after the load: unexpected warning doenet-w0144 at "<chart name=\"c\" type=\"bar\"><series><label>a</label><math>x</math></series></chart>"'
-    cells:
-        ref: "#5250, #5584"
-        reason: "showLegend is false for a pie and true for a series with nothing drawn"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -2437,18 +2356,6 @@ doenetML: |
 expect:
     renders: { c: { kind: chart, bars: [{ y: [0, 0] }, { y: [0, 0] }], legend: null } }
     showsOf: [{ name: p, shows: "false" }]
-expectedFailures:
-    js:
-        ref: "#5585"
-        reason: "a legend for a series with no values"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: renders c: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
-    cells:
-        ref: "#5585"
-        reason: "a legend for a series with no values"
-        fails:
-            - 'after the load: renders c: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
 ```
 
 ### chart.series-style: the series take consecutive style numbers from the chart's, unless one writes its own

@@ -281,27 +281,65 @@ export function autoAxisBounds({
 }
 
 /**
- * The author's bounds when they describe a box there is room to draw in, and
- * the automatic ones otherwise.
+ * The ends of an axis: the author's bounds where they wrote them, and `auto`
+ * otherwise.
  *
- * A box of zero or negative height has no drawing in it to be worth honoring
- * the author's request over. `NaN` fails the comparison on its own, but an
- * infinity does not: `yMin="-Infinity"` compares as below every `yMax` and
- * would reach `formatNumber`, which answers `null` for anything non-finite and
- * would write the literal `null` into the bounding box.
+ * A bound that isn't finite is read as not written, whatever is written beside
+ * it, and so are two that are reversed or equal, since a box of zero or
+ * negative height has no drawing in it. One written alone, at or past the end
+ * the axis would have had, is kept, and the other end follows it to where the
+ * axis of values all at that bound ends, so a bound written is always the
+ * bound drawn. `wholeValues` says whether the data along the axis are whole.
  */
 export function reconcileBounds(
     requestedMin: number | null,
     requestedMax: number | null,
-    autoMin: number,
-    autoMax: number,
+    [autoMin, autoMax]: [number, number],
+    wholeValues: boolean,
 ): [number, number] {
-    const min = requestedMin ?? autoMin;
-    const max = requestedMax ?? autoMax;
-    if (!Number.isFinite(min) || !Number.isFinite(max) || !(min < max)) {
-        return [autoMin, autoMax];
+    const min =
+        requestedMin !== null && Number.isFinite(requestedMin)
+            ? requestedMin
+            : null;
+    const max =
+        requestedMax !== null && Number.isFinite(requestedMax)
+            ? requestedMax
+            : null;
+
+    if (min !== null && max !== null) {
+        return min < max ? [min, max] : [autoMin, autoMax];
     }
-    return [min, max];
+
+    /** The axis of values that are all at `bound`. */
+    const around = (bound: number) =>
+        autoAxisBounds({
+            low: bound,
+            high: bound,
+            minStep: wholeValues && Number.isInteger(bound) ? 1 : 0,
+            baseline: null,
+        });
+    let bounds: [number, number] = [min ?? autoMin, max ?? autoMax];
+    if (min !== null && !(min < autoMax)) {
+        bounds = [min, around(min)[1]];
+    } else if (max !== null && !(max > autoMin)) {
+        bounds = [around(max)[0], max];
+    }
+    // At either end of the double range there is no number for the other end
+    // to follow to.
+    return bounds[0] < bounds[1] ? bounds : [autoMin, autoMax];
+}
+
+/**
+ * Whether what reaches from `low` to `high` lies wholly past an end of the
+ * axis from `min` to `max`, and so isn't seen. What only touches an end is.
+ */
+export function pastBounds(
+    low: number,
+    high: number,
+    min: number,
+    max: number,
+): boolean {
+    return high < min || low > max;
 }
 
 /**

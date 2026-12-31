@@ -9,6 +9,7 @@ import { styleAttributes } from "../style";
 import type { DiagnosticRecord } from "../../diagnostics/types";
 import {
     autoAxisBounds,
+    pastBounds,
     reconcileBounds,
     saturatingAdd,
     snapNumber,
@@ -120,13 +121,7 @@ function segmentHeight(base: number, top: number): number {
  * — otherwise the axis would collapse and the chart would look broken rather
  * than empty.
  *
- * Bounds that do not describe a finite positive range — `yMin` at or above
- * `yMax`, or either of them not a finite number — are dropped in favor of the
- * automatic ones: a box of zero or negative height has no drawing in it to be
- * worth honoring the author's request over. `NaN` fails the comparison on its
- * own, but an infinity does not: `yMin="-Infinity"` compares as below every
- * `yMax` and would reach `formatNumber`, which answers `null` for anything
- * non-finite and would write the literal `null` into the bounding box.
+ * What the author's bounds come to is `reconcileBounds`'s to say.
  */
 export function computeBarChartGeometry({
     series,
@@ -293,8 +288,8 @@ export function computeBarChartGeometry({
     const [yMin, yMax] = reconcileBounds(
         yMinAttr,
         yMaxAttr,
-        autoYMin,
-        autoYMax,
+        [autoYMin, autoYMax],
+        wholeValues,
     );
 
     const slots: BarChartGeometry["slots"] = [];
@@ -321,6 +316,18 @@ export function computeBarChartGeometry({
         tickStep: tickStepForBounds(yMin, yMax, wholeValues),
         undrawnValues,
     };
+}
+
+/**
+ * Whether any of a bar lies in the box. The value of one wholly past a bound
+ * isn't printed or said, and it is nothing for a legend to name.
+ */
+export function barSeen(
+    bar: BarGeometry,
+    [, yMin, , yMax]: BarChartGeometry["bounds"],
+): boolean {
+    const bottom = bar.lowerLeft[1];
+    return !pastBounds(bottom, bottom + bar.dimensions[1], yMin, yMax);
 }
 
 /**
@@ -395,8 +402,9 @@ export function createBarChartPrefigureXML({
     const valueLabelElements: string[] = [];
 
     for (const bar of geometry.bars) {
+        const seen = barSeen(bar, geometry.bounds);
         const handle = `bar-${bar.seriesIndex + 1}-${bar.slot}`;
-        if (seriesKeyHandles[bar.seriesIndex] === null) {
+        if (seen && seriesKeyHandles[bar.seriesIndex] === null) {
             seriesKeyHandles[bar.seriesIndex] = handle;
         }
 
@@ -418,25 +426,32 @@ export function createBarChartPrefigureXML({
             `<rectangle at="${escapeXml(handle)}" lower-left="${escapeXml(lowerLeft)}" dimensions="${escapeXml(barDimensions)}" cliptobbox="yes"${barAttrs ? ` ${barAttrs}` : ""} />`,
         );
 
+        if (!seen) {
+            continue;
+        }
+
         if (displayValues) {
             // At the far end of the bar, outside it: above a bar that grows up
             // and below one that hangs down. Anchoring every label at zero
             // instead would print a negative bar's value on the horizontal
             // axis, a whole bar away from the end it belongs to. Under
             // `stacked` the bar does not start at zero, so the end is where the
-            // rectangle ends rather than at its own value.
-            const alignment = bar.value < 0 ? "south" : "north";
-            const barTop =
-                bar.value < 0
-                    ? bar.lowerLeft[1]
-                    : bar.lowerLeft[1] + bar.dimensions[1];
+            // rectangle ends rather than at its own value. A bar cut off at
+            // that end has its value at the edge it is cut at, inside the box.
+            const down = bar.value < 0;
+            const barTop = down
+                ? bar.lowerLeft[1]
+                : bar.lowerLeft[1] + bar.dimensions[1];
+            const cut = down ? barTop < yMin : barTop > yMax;
+            const alignment = down === cut ? "north" : "south";
+            const anchorY = cut ? (down ? yMin : yMax) : snapNumber(barTop);
             const anchorX = bar.lowerLeft[0] + bar.dimensions[0] / 2;
             // Snapped for the reason the bars' own corners are: both are
             // reached by adding the geometry back up, and the dust that leaves
             // would be written into the XML — a grouped bar of three series
             // would be labeled at `0.7333333333334999`, and the top of a stack
             // of 0.1, 0.2 and 0.3 at `0.6000000000000001`.
-            const anchor = `(${formatNumber(snapNumber(anchorX))},${formatNumber(snapNumber(barTop))})`;
+            const anchor = `(${formatNumber(snapNumber(anchorX))},${formatNumber(anchorY)})`;
             valueLabelElements.push(
                 `<label anchor="${escapeXml(anchor)}" alignment="${alignment}" ${THEME_AWARE_LABEL_COLOR_ATTR}>${escapeXml(formatNumber(bar.value) ?? "")}</label>`,
             );
