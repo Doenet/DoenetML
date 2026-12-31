@@ -4047,7 +4047,9 @@ mod tests {
         // are placed through a group, a select or a conditional (#5381).
         // `values_written_in`, and `place_written`: what a chart
         // says of the values it does not draw, at each (#5581, #5585).
-        const PLAN_CTX_METHODS: usize = 402;
+        // `flag_param`: a selection's `withReplacement` or `coprime` is a
+        // constant or another selection's pick (#5347).
+        const PLAN_CTX_METHODS: usize = 403;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

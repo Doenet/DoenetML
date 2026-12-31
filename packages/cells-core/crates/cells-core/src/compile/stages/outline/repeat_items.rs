@@ -1033,6 +1033,8 @@ impl Outlining<'_> {
             num_to_select: Some(1),
             count_at: None,
             with_replacement: false,
+            replacement_at: None,
+            replacement_by: None,
             weights: vec![1.0; n],
             for_variants: Vec::new(),
             iface: HashMap::default(),

@@ -140,7 +140,7 @@ component! {
         // The digits its credit shows where a reference reads it.
         displayDigitsForCreditAchieved: Text,
         aggregateScores: OptFlag,
-        includeParentNumber: LiteralFlag,
+        includeParentNumber: OptFlag,
         asList: LiteralFlag,
         renameTo: Text,
         // Which words its title shows (ADR 0058); the renderer reads them
@@ -374,11 +374,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         check.literal,
         at.sectionWideCheckWork,
     );
-    let include = flag(
-        "includeParentNumber",
-        attrs.includeParentNumber,
-        section_tag.includes_parent_number,
-    )?;
+    let include = attrs
+        .includeParentNumber
+        .clone()
+        .unwrap_or_else(|| Source::constant(f64::from(section_tag.includes_parent_number)));
     let as_list = flag("asList", attrs.asList, section_tag.as_list)?;
     if as_list != 0.0 {
         ctx.warn_beside_list_items()?;
@@ -405,7 +404,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx,
         &mut wiring,
         at.number,
-        include != 0.0 && !section_tag.list_item,
+        match section_tag.list_item {
+            true => IncludeParent::Told(false),
+            false => IncludeParent::of(&include, at.includeParentNumber),
+        },
     );
     // An author's `renameTo` passes through in every language; else the
     // host's word for the document's language, else the English.
@@ -426,7 +428,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         weightWritten: weight_written,
         aggregateScores: aggregate,
-        includeParentNumber: Wire::constant(include),
+        includeParentNumber: include.into(),
         label: Wire::constant(label as f64),
         listItem: Wire::constant(f64::from(section_tag.list_item)),
         asList: Wire::constant(as_list),
@@ -504,6 +506,25 @@ pub(super) fn join_with(n: usize, sep: Sep) -> OpSpec {
     })
 }
 
+/// Whether a section's full number includes its parent's.
+pub(in crate::components::containers) enum IncludeParent {
+    /// As its tag or a literal says.
+    Told(bool),
+    /// As the value at a port of its own says at the moment
+    /// (ATTRIBUTES-1.2, #5348).
+    Reads(Port),
+}
+
+impl IncludeParent {
+    /// What `source`, an `includeParentNumber` held at `port`, says.
+    pub(super) fn of(source: &Source, port: Port) -> Self {
+        match source {
+            Source::Leaf(Leaf::Const(v) | Leaf::Given(v, _)) => IncludeParent::Told(*v != 0.0),
+            _ => IncludeParent::Reads(port),
+        }
+    }
+}
+
 /// A section's full number as text, as `Document::section_number` composes
 /// it: its `number`, after its nearest numbered ancestor's full number when
 /// it includes it and is no item of its parent's list (`include`, from its
@@ -513,12 +534,14 @@ pub(super) fn section_number(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     number: Port,
-    include: bool,
+    include: IncludeParent,
 ) -> Source {
     let own = Source::computed(join_with(1, Sep::Dot), vec![number]);
-    if !include {
-        return own;
-    }
+    let included = match include {
+        IncludeParent::Told(false) => return own,
+        IncludeParent::Told(true) => None,
+        IncludeParent::Reads(port) => Some(port),
+    };
     let parent = match ctx.ancestor_prop(|ty| ty.def().numbered.is_some(), "sectionNumber") {
         None => return own,
         Some(Some(parent)) => wiring.hidden(parent),
@@ -546,16 +569,23 @@ pub(super) fn section_number(
         ty.prop_index("asList")
             .is_some_and(|i| ty.prop_defs()[i].derived)
     });
-    match as_list {
+    let with_parent = match as_list {
         Some(Some(as_list)) if !echo => {
             let as_list = wiring.hidden(as_list);
             let pick = wiring.hidden(Source::computed_k(OpSpec::Add, as_list, 1.0));
             let with_parent = wiring.hidden(with_parent);
-            let own = wiring.hidden(own);
+            let own = wiring.hidden(own.clone());
             Source::vector(VecOp::Choose { n: 2 }, vec![pick, with_parent, own])
         }
         _ => with_parent,
-    }
+    };
+    let Some(included) = included else {
+        return with_parent;
+    };
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, included, 1.0));
+    let own = wiring.hidden(own);
+    let with_parent = wiring.hidden(with_parent);
+    Source::vector(VecOp::Choose { n: 2 }, vec![pick, own, with_parent])
 }
 
 /// A section's title as the current core's `title` reads it: its last

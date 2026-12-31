@@ -553,6 +553,25 @@ impl<'c> Builder<'c> {
                 return Ok(options);
             }
         }
+        // Another selection's pick, in the nearest scope of its template
+        // around this one, says whether an option may come twice.
+        let mut with_replacement = def.with_replacement;
+        if let Some((at, says)) = &def.replacement_by {
+            let (mut s, mut u) = (scope, t);
+            while u != at.0 {
+                s = self.scopes[s].0;
+                u = (self.compiled.plans.templates[u.index()].parent)
+                    .ok_or_else(Self::draws_unknown)?
+                    .0;
+            }
+            let Body::Choice(by) = self.compiled.plans.templates[u.index()].row(at.1).body else {
+                return Ok(Vec::new());
+            };
+            let picked = self.pick(by, s)?;
+            with_replacement = (picked.first())
+                .and_then(|&b| says.get(b).copied())
+                .unwrap_or(false);
+        }
         let mut weights = def.weights.clone();
         let mut picks = Vec::with_capacity(num_to_select as usize);
         for _ in 0..num_to_select {
@@ -568,7 +587,7 @@ impl<'c> Builder<'c> {
                 r -= w;
             }
             picks.push(b);
-            if !def.with_replacement {
+            if !with_replacement {
                 weights[b] = 0.0;
             }
         }

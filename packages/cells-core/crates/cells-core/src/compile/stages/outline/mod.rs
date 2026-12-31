@@ -557,6 +557,7 @@ impl<'a> Outlining<'a> {
         }
         self.settle_clones_outlined();
         self.settle_case_clones();
+        self.settle_replacements();
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
         self.report_superseded();

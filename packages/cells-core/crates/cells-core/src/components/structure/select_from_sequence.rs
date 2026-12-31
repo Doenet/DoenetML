@@ -2,7 +2,9 @@
 
 use super::combinations::{self, ComboEntry};
 use super::select_prime_numbers::order;
-use super::select_random_numbers::{draw_count, picks, plan_draws_avoiding, plan_draws_with};
+use super::select_random_numbers::{
+    Decides, draw_count, picks, plan_draws_avoiding, plan_draws_with,
+};
 use crate::compile::api::*;
 use crate::compile::ir::Sel;
 use crate::components::define::*;
@@ -68,7 +70,7 @@ component! {
         r#type: Text,
         exclude: Entries,
         excludeCombinations: Entries,
-        coprime: Bool(false),
+        coprime: Flag(false),
         sort: TextOrRef,
         withReplacement: Flag(false),
         hide: Flag(false),
@@ -250,23 +252,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let combos = combinations::parse(ctx, written, n)?;
     // `coprime` is the current core's warning, and ignored, beside
     // `excludeCombinations` and on letters or math (ADR 0079).
-    let mut coprime = attrs.coprime;
-    if coprime && kind != SeqKind::Number {
+    let mut coprime = Decides::of(ctx, "coprime", &attrs.coprime)?;
+    if coprime.at_hardest(true) && kind != SeqKind::Number {
         ctx.warn_at_attribute(
             "coprime",
             "doenet-w0051",
             "coprime ignored since not selecting numbers",
             &[],
         );
-        coprime = false;
-    } else if coprime && has_combos {
+        coprime = false.into();
+    } else if coprime.at_hardest(true) && has_combos {
         ctx.warn_at_attribute(
             "coprime",
             "doenet-w0052",
             "coprime ignored since excludeCombinations specified",
             &[],
         );
-        coprime = false;
+        coprime = false.into();
     }
     if kind != SeqKind::Number {
         return plan_typed(ctx, attrs, kind, n, combos);
@@ -275,20 +277,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let bounds = bounds(&attrs)?;
     let order = order(ctx, attrs.sort)?;
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
-    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
+    let replace = Decides::of(ctx, "withReplacement", &attrs.withReplacement)?;
     let (from, step, to) = match bounds {
         Bounds::Ready(from, step, to) => (from, step, to),
         Bounds::Written(given) => {
-            if has_combos || coprime {
+            if has_combos || coprime.at_hardest(true) {
                 return Err(Error::Unsupported(
                     "<selectFromSequence> with excludeCombinations or coprime, and a `length`, or no `to`, read from elsewhere".into(),
                 ));
             }
-            let dist = Dist::Sequence {
+            let dist = replace.dists(false, |replace| Dist::Sequence {
                 replace,
                 order,
                 avoid: Avoid::Nothing,
-            };
+            });
             let mut wiring = plan_draws_with(
                 ctx,
                 dist,
@@ -314,24 +316,46 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     // One number drawn has no factor in common with another: `coprime`
     // does nothing, a warning at it (#3933).
-    if coprime && live.is_none() && n <= 1 {
+    if coprime.at_hardest(true) && live.is_none() && n <= 1 {
         ctx.warn_at_attribute("coprime", COPRIME_ONE.0, COPRIME_ONE.1, &[]);
-        coprime = false;
+        coprime = false.into();
+    }
+    if let (Decides::Picked(_), Decides::Picked(_)) = (&coprime, &replace) {
+        return Err(Error::Unsupported(
+            "<selectFromSequence> whose coprime and withReplacement are each a selection's".into(),
+        ));
     }
     // With a count read from elsewhere, whether its values can be
     // coprime is the check's, by every count it can take (ADR 0129).
-    let avoid = if coprime && live.is_some() {
+    let hard = coprime.at_hardest(true);
+    let avoid = if hard && live.is_some() {
         Avoid::Factor
     } else {
-        avoid_numbers(&combos, coprime, n, replace, (&from, &step, &to), &exclude)?
+        avoid_numbers(
+            &combos,
+            hard,
+            n,
+            replace.at_hardest(false),
+            (&from, &step, &to),
+            &exclude,
+        )?
     };
     let mut wiring = if n == 1 && avoid == Avoid::Nothing && live.is_none() {
         one_pick(ctx, from, step, to, exclude)?
     } else {
-        let dist = Dist::Sequence {
-            replace,
-            order,
-            avoid,
+        // Where a pick says whether they are coprime, any of them when
+        // it doesn't.
+        let dist = match (coprime, replace) {
+            (Decides::Known(_), replace) => replace.dists(false, |replace| Dist::Sequence {
+                replace,
+                order,
+                avoid,
+            }),
+            (coprime, replace) => coprime.dists(true, |coprime| Dist::Sequence {
+                replace: replace.at_hardest(false),
+                order,
+                avoid: if coprime { avoid } else { Avoid::Nothing },
+            }),
         };
         let combos = combinations::sources(&combos, |t| t.parse().ok())?;
         let params = vec![from, step, to];
@@ -594,7 +618,7 @@ fn plan_typed(
         })
         .collect();
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
-    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
+    let replace = Decides::of(ctx, "withReplacement", &attrs.withReplacement)?;
     // One letter drawn is a text, as the current core reads it: beside a
     // `<text>` in a branch interface, the two join (CORE-REQUESTS row 71).
     if kind == SeqKind::Letters && n == 1 {
@@ -619,7 +643,7 @@ fn plan_typed(
             let order = order(ctx, attrs.sort)?;
             let letters = |t: &str| letters_to_number(t);
             let numbers = run.numbers()?;
-            avoid_typed(&combos, letters, &numbers, replace, n)?;
+            avoid_typed(&combos, letters, &numbers, replace.at_hardest(false), n)?;
             let combos = combinations::sources(&combos, letters)?;
             let combos = all_reading(&mut wiring, combos, &combo_reads);
             let picks = draws(&mut wiring, n, replace, order, combos, |w| {
@@ -651,7 +675,7 @@ fn plan_typed(
                 Some(places[k].map_or(0.0, |i| (i + 1) as f64))
             };
             let places: Vec<f64> = (1..=trees.len()).map(|k| k as f64).collect();
-            avoid_typed(&combos, place, &places, replace, n)?;
+            avoid_typed(&combos, place, &places, replace.at_hardest(false), n)?;
             let combos = combinations::sources(&combos, place)?;
             let combos = all_reading(&mut wiring, combos, &combo_reads);
             let values: Vec<Port> = trees
@@ -779,7 +803,7 @@ fn avoid_typed(
 fn draws(
     wiring: &mut ElemWiring,
     n: usize,
-    replace: bool,
+    replace: Decides,
     order: Order,
     combos: Vec<Source>,
     params: impl FnOnce(&mut ElemWiring) -> Vec<Port>,
@@ -798,20 +822,22 @@ fn draws(
             m: byte(combos.len() / n),
         }
     };
-    let op = VecOp::Draws {
-        dist: Dist::Sequence {
-            replace,
-            order,
-            avoid,
-        },
+    let n_exclude = byte(params.len() - 3);
+    let dists = replace.dists(false, |replace| Dist::Sequence {
+        replace,
+        order,
+        avoid,
+    });
+    let op = |dist| VecOp::Draws {
+        dist,
         n: byte(n),
-        n_exclude: byte(params.len() - 3),
+        n_exclude,
         counted: false,
     };
     let mut args = vec![draw];
     args.extend(params);
     args.extend(combos.into_iter().map(|s| wiring.hidden(s)));
-    wiring.hidden_vector(op, args)
+    dists.drawn(wiring, op, args)
 }
 
 /// One pick: a `VecOp::SequencePick`, as every select of one number has

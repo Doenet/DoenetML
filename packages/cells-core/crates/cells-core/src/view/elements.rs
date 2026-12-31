@@ -643,13 +643,15 @@ fn shown_title(r: &mut Reader<'_>, c: CompIdx) -> Option<u32> {
 }
 
 /// A section's full number ("2.1"), as the core composes it (ADR 0054).
-/// The `number` cells of it and its numbered ancestors are read, so a
-/// count that changes describes it again.
+/// The `number` and `includeParentNumber` cells of it and its numbered
+/// ancestors are read, so one that changes describes it again.
 fn section_number(r: &mut Reader<'_>, c: CompIdx) -> String {
     let mut p = Some(c);
     while let Some(at) = p {
         if is_tag(r.doc, at, "section") || is_tag(r.doc, at, "aside") {
             r.num(at, "number");
+            // A value may say whether it includes its parent's (#5348).
+            r.num(at, "includeParentNumber");
         }
         p = r.doc.parent(at);
     }

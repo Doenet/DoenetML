@@ -94,46 +94,57 @@ impl Outlining<'_> {
         })
     }
 
-    /// The boolean attribute `a`, one reference alone, names, where its
-    /// text is known at load: a `<boolean>` that writes `true` or `false`
-    /// alone, with no extend or copy. None for any other.
-    fn known_flag(&mut self, t: TemplateId, scope: ElemId, a: crate::dast::AttrId) -> Option<bool> {
-        let d = self.dast;
-        let &[m] = d.attr_children(a) else {
-            return None;
-        };
-        if d.kind(m) != NodeKind::Macro {
-            return None;
+    /// Settle whether each select picks with replacement, where its
+    /// `withReplacement` is no literal, now that every element is made: a
+    /// constant, or one other selection's pick (CHOICES-2.6, #5347). One
+    /// that is neither is an error where the select is planned.
+    pub(super) fn settle_replacements(&mut self) {
+        let mut looping = Vec::new();
+        for i in 0..self.settled.choices.len() {
+            let Some((a, (t, e))) = self.settled.choices[i].replacement_at else {
+                continue;
+            };
+            let scope = self.outlined(t).elems[e.index()].name_scope;
+            let says = self
+                .rd()
+                .flag_param(&self.ar, t, scope, self.dast.attr_children(a));
+            let def = &mut self.settled.choices[i];
+            match says {
+                FlagParam::Known(b) => def.with_replacement = b,
+                FlagParam::Picked(at, options) => def.replacement_by = Some((at, options)),
+                _ => {}
+            }
         }
-        let p = Reader::new(self.dast, &self.settled)
-            .plan_ref(&mut self.ar, t, scope, m)
-            .ok()?;
-        let plan = &self.ar.refs[p.index()];
-        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
-            return None;
+        // A pick that a chain of these leads back to itself is a cycle, an
+        // error where the first of it is, and no pick is made of it.
+        for i in 0..self.settled.choices.len() {
+            let mut seen = vec![self.settled.choices[i].at];
+            let mut next = self.settled.choices[i].replacement_by.as_ref().map(|r| r.0);
+            while let Some((t, e)) = next.filter(|at| !seen.contains(at)) {
+                seen.push((t, e));
+                next = match self.outlined(t).elems[e.index()].body {
+                    Body::Choice(cid) => {
+                        let def = &self.settled.choices[cid.index()];
+                        def.replacement_by.as_ref().map(|r| r.0)
+                    }
+                    _ => None,
+                };
+            }
+            if next == Some(seen[0]) {
+                looping.push(i);
+            }
         }
-        let (at, x) = self.rd().static_target(&self.ar, t, p)?;
-        let row = &self.outlined(at).elems[x.index()];
-        let node = row.node;
-        if row.extend.is_some()
-            || row.cloned
-            || node == NodeId::NONE
-            || d.kind(node) != NodeKind::Element
-            || d.str(node) != "boolean"
-            || !d
-                .attrs(node)
-                .all(|a| matches!(d.attr_name(a), "name" | "hide"))
-        {
-            return None;
-        }
-        let kids = d.children(node);
-        let text: String = (kids.iter())
-            .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
-            .collect::<Option<String>>()?;
-        match text.trim() {
-            t if t.eq_ignore_ascii_case("true") => Some(true),
-            t if t.eq_ignore_ascii_case("false") => Some(false),
-            _ => None,
+        for i in looping {
+            let (t, e) = self.settled.choices[i].at;
+            self.settled.choices[i].replacement_by = None;
+            let at = self.rd().elem_label(t, e);
+            self.boxes.box_in_place(
+                &self.settled.templates,
+                &mut self.tables,
+                t,
+                e,
+                Error::Cycle(at),
+            );
         }
     }
 
@@ -453,8 +464,8 @@ impl Outlining<'_> {
         // one option a select picks (`$s.x`); any other is planned with
         // the choice and evaluated by the check, which also checks the
         // select can draw its picks (ADR 0037).
-        let (num_to_select, count_at, with_replacement) = if reactive {
-            (Some(1), None, false)
+        let (num_to_select, count_at, with_replacement, replacement_at) = if reactive {
+            (Some(1), None, false, None)
         } else {
             // A select's `type` is the type the parser's normalizer wrapped
             // each piece of its bare text in, one option a piece
@@ -528,21 +539,24 @@ impl Outlining<'_> {
             if let Some(num) = num.filter(|&n| n > crate::limits::MAX_PICKS as f64) {
                 return Err(crate::limits::too_many_picks(num));
             }
-            // One reference to a boolean whose text is known at load is
-            // that boolean (#3004); one a build alone knows is an error at
-            // it, as the draws are planned by it.
-            let with_replacement = match d.attr(replacement_node, "withReplacement") {
-                Some(a) if self.rd().attr_text(a).is_none() => {
-                    let scope = self.outlined(t).elems[e.index()].name_scope;
-                    self.known_flag(t, scope, a).ok_or_else(|| {
-                        Error::AttributeWrittenAsReference {
-                            attr: "withReplacement".into(),
-                        }
-                    })?
-                }
-                _ => self.rd().attr_flag(replacement_node, "withReplacement"),
-            };
-            (num.map(|n| n as u32), count_at, with_replacement)
+            // One that is no literal is settled once every name is made
+            // (`settle_replacements`).
+            let written = d.attr(replacement_node, "withReplacement");
+            let text = written.map(|a| self.rd().attr_text(a));
+            let replacement_at = written.filter(|_| text == Some(None)).map(|a| (a, (t, e)));
+            // A comparison of numbers is a constant too (`1>0`).
+            let said = text.flatten().and_then(|s| constant_condition(&s));
+            let with_replacement = replacement_at.is_none()
+                && said.map_or_else(
+                    || self.rd().attr_flag(replacement_node, "withReplacement"),
+                    |v| v.holds,
+                );
+            (
+                num.map(|n| n as u32),
+                count_at,
+                with_replacement,
+                replacement_at,
+            )
         };
         let mut templates = Vec::with_capacity(branches.len());
         written_in.resize(branches.len(), None);
@@ -706,6 +720,8 @@ impl Outlining<'_> {
             num_to_select,
             count_at,
             with_replacement,
+            replacement_at,
+            replacement_by: None,
             weights: branches.iter().map(|b| b.2).collect(),
             for_variants: if for_variants.iter().any(|v| !v.is_empty()) {
                 for_variants
@@ -1601,6 +1617,8 @@ impl Outlining<'_> {
             num_to_select: Some(1),
             count_at: None,
             with_replacement: false,
+            replacement_at: None,
+            replacement_by: None,
             weights: vec![1.0],
             for_variants: Vec::new(),
             iface: HashMap::default(),
@@ -1794,7 +1812,9 @@ impl Outlining<'_> {
                     self.settled.choices[mine.index()].count_at = theirs.count_at;
                 }
                 if !writes("withReplacement") {
-                    self.settled.choices[mine.index()].with_replacement = theirs.with_replacement;
+                    let mine = &mut self.settled.choices[mine.index()];
+                    mine.with_replacement = theirs.with_replacement;
+                    mine.replacement_at = theirs.replacement_at;
                 }
             }
             // A select made again takes its referent's picks, as one in an
@@ -2032,10 +2052,15 @@ impl Outlining<'_> {
             let theirs = &self.settled.choices[theirs.index()];
             let (count, at) = (theirs.num_to_select, theirs.count_at);
             let again = theirs.with_replacement;
+            let again_at = theirs.replacement_at;
             let mine = &mut self.settled.choices[mine.index()];
             mine.num_to_select = count;
             mine.count_at = at;
             mine.with_replacement = again;
+            // The same attribute is read where the clone is.
+            if again_at.map(|(a, _)| a) != mine.replacement_at.map(|(a, _)| a) {
+                mine.replacement_at = again_at;
+            }
         }
         // The case a copy holds since it was made is the clone's too, not
         // the one its conditions choose now (COPIES-1.1).

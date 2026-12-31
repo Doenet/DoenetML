@@ -84,7 +84,7 @@ component! {
     attributes {
         // The digits its credit shows where a reference reads it.
         displayDigitsForCreditAchieved: Text,
-        includeParentNumber: LiteralFlag,
+        includeParentNumber: OptFlag,
         // Which words its untitled heading shows (ADR 0058), as a
         // section's: the view composes the heading from them too.
         includeAutoName: LiteralFlag,
@@ -119,20 +119,11 @@ fn title_word(_label: usize) -> &'static str {
     "Aside"
 }
 
-/// An aside's `includeParentNumber`, a literal (off unless given), and its
+/// An aside's `includeParentNumber` (off unless given), and its
 /// `label`, which has one word.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let include = match attrs.includeParentNumber {
-        None => 0.0,
-        Some(Some(on)) => f64::from(on),
-        Some(None) => {
-            return Err(crate::error::Error::Unsupported(
-                "'includeParentNumber' on an <aside> must be a literal: it decides how it is numbered"
-                    .into(),
-            ));
-        }
-    };
+    let include = (attrs.includeParentNumber.clone()).unwrap_or_else(|| Source::constant(0.0));
     super::section::refuse_as_list(attrs.asList, "aside")?;
     let mut wiring = ElemWiring::of(ComponentType::Aside);
     if let Some(boxed) = super::section::unwritten_boxed(ctx, "aside", false)? {
@@ -148,8 +139,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let (w, correctness, aggregate, weight_written) =
         super::check_work::sectioning_scoring!(ctx, &mut wiring, attrs, at);
-    let section_number =
-        super::section::section_number(ctx, &mut wiring, at.number, include != 0.0);
+    let section_number = super::section::section_number(
+        ctx,
+        &mut wiring,
+        at.number,
+        super::section::IncludeParent::of(&include, at.includeParentNumber),
+    );
     let title = title(ctx, &mut wiring, words);
     wiring.set_planned(Planned {
         sectionNumber: section_number.into(),
@@ -169,7 +164,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         creditAchievedForCheckWork: w.credit_for_check_work,
 
         title: title.into(),
-        includeParentNumber: Wire::constant(include),
+        includeParentNumber: include.into(),
         label: Wire::constant(0.0),
         collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
         openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),

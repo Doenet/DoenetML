@@ -424,7 +424,7 @@ pub(crate) mod proof {
             ctx,
             &mut wiring,
             at.number,
-            false,
+            crate::components::containers::section::IncludeParent::Told(false),
         );
         if let Some(boxed) =
             crate::components::containers::section::unwritten_boxed(ctx, "proof", false)?

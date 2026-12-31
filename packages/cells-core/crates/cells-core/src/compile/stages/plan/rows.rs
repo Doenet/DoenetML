@@ -145,6 +145,24 @@ impl<'a> Rows<'a> {
         self.whole.module_attr_scope(ar, t, e)
     }
 
+    /// The nodes of an attribute's condition as the author wrote it
+    /// ([`Reader::condition_written`]).
+    pub(super) fn condition_written<'n>(&'n self, nodes: &'n [NodeId]) -> &'n [NodeId] {
+        self.whole.condition_written(nodes)
+    }
+
+    /// What a boolean parameter of a selection says
+    /// ([`Reader::flag_param`]).
+    pub(super) fn flag_param(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> FlagParam {
+        self.whole.flag_param(ar, t, scope, nodes)
+    }
+
     /// The component of module `module`'s `<moduleAttributes>` that
     /// declares attribute `name` ([`Reader::module_declared`]).
     pub(super) fn module_declared(

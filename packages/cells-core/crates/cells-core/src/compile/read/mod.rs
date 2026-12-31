@@ -24,6 +24,7 @@
 mod answer;
 // markup-text group
 mod doenetml;
+mod flag_param;
 mod flat_path;
 mod maths;
 // structure-pages group
@@ -53,6 +54,7 @@ pub(in crate::compile) use super::ir::expr::spelled;
 pub(in crate::compile) use answer::{
     AnswerType, AwardForm, TEXT_READS, ValueKey, records_on_submit,
 };
+pub(in crate::compile) use flag_param::FlagParam;
 pub(in crate::compile) use flat_path::Place;
 pub(crate) use maths::Numbers;
 pub(in crate::compile) use maths::no_value_in_math;

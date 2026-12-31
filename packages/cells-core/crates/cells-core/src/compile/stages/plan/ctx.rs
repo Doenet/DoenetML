@@ -6596,6 +6596,30 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((shown, one))
     }
 
+    /// What boolean parameter `attr` of a selection says (CHOICES-2.6):
+    /// None where one other selection's pick says it. A number or a text is
+    /// no boolean (VALUES-1.4): a warning at the reference, and false.
+    pub(crate) fn flag_param(&mut self, attr: &str) -> Result<Option<bool>> {
+        // Where it is written: here, or on what this one extends or copies.
+        let (mut t, mut e) = (self.t, self.e);
+        for _ in 0..32 {
+            let row = self.p.rd.referent_row(t, e);
+            let node = row.attr_node(self.p.rd.dast, attr);
+            if node != NodeId::NONE
+                && self.p.rd.dast.kind(node) == NodeKind::Element
+                && let Some(a) = self.p.rd.dast.attr_peek(node, attr)
+            {
+                return self.p.flag_param(a, (t, e), attr);
+            }
+            let next = row
+                .extend
+                .and_then(|p| self.p.rd.static_target(&self.p.ar, t, p));
+            let Some(next) = next else { break };
+            (t, e) = next;
+        }
+        Err(Error::AttributeWrittenAsReference { attr: attr.into() })
+    }
+
     /// The value reference `p` names, as it is written: the text of a
     /// `<number>`, `<math>`, `<text>` or `<boolean>` that writes text alone, one that
     /// extends or holds another such, or a list's entry written so. None

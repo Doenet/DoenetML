@@ -755,12 +755,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "length=\"$n\""'
-    cells:
-        ref: "#3798, #5348"
-        reason: "`includeParentNumber` from a value is refused, and what reads that section's number reports nothing of its own"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<subsection name=\"s2\" includeParentNumber=\"$b\"/>"'
-            - 'after the load: no error at "to=\"$s2.sectionNumber\"" quoting ["$s2.sectionNumber"]'
 ```
 
 ```yaml case
@@ -2270,15 +2264,6 @@ expect:
     diagnostics:
         - { level: error, marks: '<select numToSelect="$a1" withReplacement="$b1">u</select>' }
         - { level: error, marks: 'withReplacement="$x2 > 0"', quotes: ['$x2 > 0'] }
-expectedFailures:
-    cells:
-        ref: "#5347, #5397"
-        reason: "any reference is an error at the attribute, which doesn't name the part"
-        fails:
-            - 'after the load: no error at "<select numToSelect=\"$a1\" withReplacement=\"$b1\">u</select>"'
-            - 'after the load: no error at "withReplacement=\"$x2 > 0\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$b1\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$x2 > 0\""'
 ```
 
 ```yaml case
@@ -2396,14 +2381,6 @@ expectedFailures:
             - 'unexpected error doenet-e0036 at "<selectFromSequence to=\"2\" numToSelect=\"3\" withReplacement=\"$n10\"/>"'
             - 'unexpected info doenet-i0014 at "<selectFromSequence to=\"$k\"/>"'
             - 'unexpected error doenet-e0036 at "<selectFromSequence to=\"$k\"/>"'
-    cells:
-        ref: "#5347"
-        reason: "a withReplacement written with a reference is refused"
-        fails:
-            - 'after the load (variant 1): no error at "$n10"'
-            - 'after the load (variant 1): unexpected error doenet-e0090 at "withReplacement=\"$n10\""'
-            - 'after the load (variant 2): no error at "$n10"'
-            - 'after the load (variant 2): unexpected error doenet-e0090 at "withReplacement=\"$n10\""'
 ```
 
 ```yaml case
@@ -2672,15 +2649,6 @@ expectedFailures:
             - 'unexpected error doenet-e0073 at "<select name=\"s\" numToSelect=\"$a\" withReplacement=\"$o\" type=\"text\">u</select>"'
             - "after the load (variant 2): p shows"
             - "after the load (variant 2): r shows"
-    cells:
-        ref: "#5347, #5446"
-        reason: "any selection is refused there"
-        fails:
-            - "after the load (variant 1): p shows"
-            - "after the load (variant 1): r shows"
-            - 'unexpected error doenet-e0090 at "withReplacement=\"$o\""'
-            - "after the load (variant 2): p shows"
-            - "after the load (variant 2): r shows"
 ```
 
 ```yaml case
@@ -2775,21 +2743,6 @@ doenetML: |
     <p name="ps"><select numToSelect="3" withReplacement="$t" type="text">u u</select>|<select numToSelect="3" withReplacement="$c" type="text">u u</select>|<select numToSelect="3" withReplacement="$cmp" type="text">u u</select>|<select numToSelect="3" withReplacement="$n > 1" type="text">u u</select>|<select numToSelect="3" withReplacement="1>0" type="text">u u</select></p>
     <p name="q"><selectFromSequence from="2" to="3" numToSelect="2" sort coprime="$t"/>|<selectFromSequence from="2" to="4" exclude="3" numToSelect="2" sort coprime="$f"/></p><module name="m1" copy="$m"/>
 expect: { showsOf: [{ name: ps, shows: "u, u, u|u, u, u|u, u, u|u, u, u|u, u, u" }, { name: q, shows: "2, 3|2, 4" }, { name: m1.p, shows: "u, u, u" }] }
-expectedFailures:
-    cells:
-        ref: "#5347"
-        reason: "`withReplacement` takes only a boolean written `true` or `false`, `coprime` no reference, and an expression with no reference is read as false"
-        fails:
-            - "after the load: ps shows"
-            - "after the load: q shows"
-            - "after the load: showsOf m1.p"
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$c\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$cmp\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$n > 1\""'
-            - 'after the load: unexpected error doenet-e0035 at "<select numToSelect=\"3\" withReplacement=\"1>0\" type=\"text\">u u</select>"'
-            - 'after the load: unexpected error doenet-e0090 at "coprime=\"$t\""'
-            - 'after the load: unexpected error doenet-e0090 at "coprime=\"$f\""'
-            - 'after the load: unexpected error doenet-e0090 at "<module name=\"m1\" copy=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -2805,15 +2758,6 @@ expect:
         - { level: error, marks: '<select numToSelect="$a" withReplacement="$c">u</select>' }
         - { level: error, marks: '<select numToSelect="$a" withReplacement="$n > 1">u</select>' }
         - { level: error, marks: '<select numToSelect="3" withReplacement="$f">u v</select>' }
-expectedFailures:
-    cells:
-        ref: "#5347"
-        reason: "a constant is refused at the attribute"
-        fails:
-            - 'after the load: no error at "<select numToSelect=\"$a\" withReplacement=\"$c\">u</select>"'
-            - 'after the load: no error at "<select numToSelect=\"$a\" withReplacement=\"$n > 1\">u</select>"'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$c\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$n > 1\""'
 ```
 
 ```yaml case
@@ -2835,15 +2779,6 @@ expectedFailures:
             - 'no error at "$x"'
             - 'unexpected warning doenet-w0203 at "withReplacement=\"$n\""'
             - 'unexpected warning doenet-w0203 at "withReplacement=\"$x\""'
-    cells:
-        ref: "#3311, #5347"
-        reason: "no error, and no error box; it is refused at the attribute"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "$n"'
-            - 'no error at "$x"'
-            - 'unexpected error doenet-e0090 at "withReplacement=\"$n\""'
-            - 'unexpected error doenet-e0090 at "withReplacement=\"$x\""'
 ```
 
 ```yaml case
@@ -2902,15 +2837,6 @@ expect:
     diagnostics:
         - { level: error, marks: 'coprime="$b"' }
         - { level: error, marks: 'withReplacement="$b"' }
-expectedFailures:
-    cells:
-        ref: "#5347"
-        reason: "one from another selection is an error"
-        fails:
-            - 'after the load: p3 shows'
-            - 'after the load: p4 shows'
-            - 'after the load: unexpected error doenet-e0090 at "coprime=\"$s\""'
-            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$s\""'
 ```
 
 ```yaml case

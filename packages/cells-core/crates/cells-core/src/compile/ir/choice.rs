@@ -56,6 +56,14 @@ pub(crate) struct ChoiceDef {
     /// select it is made from; None when no one wrote it.
     pub(crate) count_at: Option<AttrId>,
     pub(crate) with_replacement: bool,
+    /// Its `withReplacement`, where no literal, and the element its names
+    /// are read from; settled into `with_replacement` or `replacement_by`
+    /// once every name is made.
+    pub(crate) replacement_at: Option<(AttrId, (TemplateId, ElemId))>,
+    /// The select whose pick says whether it picks with replacement, by its
+    /// place, and what each of its options says (CHOICES-2.6);
+    /// `with_replacement` is then false, the stricter.
+    pub(crate) replacement_by: Option<((TemplateId, ElemId), Vec<bool>)>,
     pub(crate) weights: Vec<f64>,
     /// Load-time: each option's `selectForVariants`, lower case, the
     /// variant names it is picked for (ADR 0085); empty when no option

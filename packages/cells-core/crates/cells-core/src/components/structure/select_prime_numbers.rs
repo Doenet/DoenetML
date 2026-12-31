@@ -2,7 +2,7 @@
 //! `<samplePrimeNumbers>` shares with it ([`plan_primes`]).
 
 use super::combinations::{self, ComboEntry};
-use super::select_random_numbers::{draw_count, picks, plan_draws_avoiding};
+use super::select_random_numbers::{Decides, draw_count, picks, plan_draws_avoiding};
 use crate::compile::api::*;
 use crate::components::OrRef;
 use crate::components::define::*;
@@ -116,7 +116,7 @@ pub(super) fn plan_primes(
     ctx: &mut PlanCtx<'_, '_>,
     n: usize,
     (from, to, exclude): (Option<Source>, Option<Source>, Vec<Source>),
-    replace: bool,
+    replace: Decides,
     order: Order,
     combos: Vec<Vec<ComboEntry>>,
     on: DrawOn,
@@ -138,7 +138,7 @@ pub(super) fn plan_primes(
             .map(|&p| p as f64)
             .filter(|p| !ex.contains(p))
             .collect();
-        if combinations::none_left(lits, left.len() as f64, &left, replace, n) {
+        if combinations::none_left(lits, left.len() as f64, &left, replace.at_hardest(false), n) {
             return Err(combinations::refused(
                 "doenet-e0051",
                 "Excluded over 70% of combinations in selectPrimeNumbers",
@@ -155,11 +155,11 @@ pub(super) fn plan_primes(
     let combos = combinations::sources(&combos, number)?;
     plan_draws_avoiding(
         ctx,
-        Dist::Primes {
+        replace.dists(false, |replace| Dist::Primes {
             replace,
             order,
             avoid,
-        },
+        }),
         n,
         vec![from, to],
         exclude,
@@ -204,7 +204,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         children: false,
         resample: None,
     };
-    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
+    let replace = Decides::of(ctx, "withReplacement", &attrs.withReplacement)?;
     let mut wiring = plan_primes(ctx, n, range, replace, order, combos, on, live)?;
     super::select_random_numbers::written_over_if_fixed(ctx, &mut wiring);
     wiring.set_planned(Planned {});
