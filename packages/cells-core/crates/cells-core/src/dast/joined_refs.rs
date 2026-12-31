@@ -9,6 +9,7 @@
 use super::{Dast, DastWriter, NodeId, NodeKind};
 use crate::components::ComponentType;
 use crate::components::values::list::{brackets_balance, is_list, joined_as};
+use crate::fx::HashSet;
 
 /// A list's children, entries of them joined.
 pub(crate) struct JoinedRefs {
@@ -34,10 +35,37 @@ enum Kid {
 impl Dast {
     /// The lists with an entry to join.
     pub(crate) fn joined_refs(&self) -> Vec<JoinedRefs> {
-        self.elements().filter_map(|n| self.joined_in(n)).collect()
+        let mut texts = None;
+        self.elements()
+            .filter_map(|n| self.joined_in(n, &mut texts))
+            .collect()
     }
 
-    fn joined_in(&self, list: NodeId) -> Option<JoinedRefs> {
+    /// The names that only `<text>`s have.
+    fn names_of_texts(&self) -> HashSet<&str> {
+        let (mut texts, mut others) = (HashSet::default(), HashSet::default());
+        for n in self.elements() {
+            if let Some(a) = self.attr_peek(n, "name")
+                && let &[t] = self.attr_children(a)
+                && self.kind(t) == NodeKind::Text
+            {
+                let of = if self.str(n) == "text" {
+                    &mut texts
+                } else {
+                    &mut others
+                };
+                of.insert(self.str(t).trim());
+            }
+        }
+        texts.retain(|name| !others.contains(name));
+        texts
+    }
+
+    fn joined_in<'a>(
+        &'a self,
+        list: NodeId,
+        texts: &mut Option<HashSet<&'a str>>,
+    ) -> Option<JoinedRefs> {
         let kids = self.children(list);
         // A reference with something written against it, a cheap test.
         let refs = |&k: &NodeId| self.kind(k) == NodeKind::Macro || self.is_from_function_macro(k);
@@ -48,7 +76,20 @@ impl Dast {
             &[t] if self.kind(t) == NodeKind::Text => Some(self.str(t)),
             _ => None,
         });
-        let tag = joined_as(self.str(list), written)?;
+        let mut tag = joined_as(self.str(list), written)?;
+        // One of no written type is of texts where all it names are.
+        let untyped = tag == "math" && written.is_none() && self.str(list) != "mathList";
+        if untyped {
+            let texts = texts.get_or_insert_with(|| self.names_of_texts());
+            let mut named = kids.iter().filter(|k| refs(k));
+            if named.all(|&k| {
+                self.kind(k) == NodeKind::Macro
+                    && !self.macro_has_index(k)
+                    && matches!(self.macro_path(k), &[name] if texts.contains(self.strings.get(name).trim()))
+            }) {
+                tag = "text";
+            }
+        }
         let made = self.joined_entries(kids, tag)?;
         (made.iter().any(|k| matches!(k, Kid::Joined(_)))).then_some(JoinedRefs {
             list,

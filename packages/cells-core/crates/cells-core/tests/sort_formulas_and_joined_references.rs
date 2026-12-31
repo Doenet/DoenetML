@@ -1,8 +1,8 @@
 //! In a `<sort>` or `<shuffle>` of numbers an item written as a formula
 //! is the number it evaluates to (#5690), and references written side by
 //! side are one item, their product, as in a list (LISTS-1.6, #5686);
-//! texts side by side are joined in a sort of texts, and references to
-//! points are items of their own, as are those in a sort of no type.
+//! texts side by side are joined, in a sort of no type too, and references
+//! to points are items of their own.
 
 use cells_core::testing::test_utils::load;
 
@@ -34,11 +34,11 @@ fn references_side_by_side_are_their_product() {
 }
 
 #[test]
-fn of_points_or_of_no_type_each_is_its_own() {
+fn texts_are_joined_and_points_are_not() {
     assert_eq!(
         shown(
             r#"<sort>$P$Q</sort>; <sort>$t$u</sort>; <sort type="text">$t$u</sort>; <sort>$b$b</sort>"#
         ),
-        "(0, 5), (1, 2); a, b; ba; true, true"
+        "(0, 5), (1, 2); ba; ba; true, true"
     );
 }
