@@ -18,7 +18,7 @@ export type CoreWorker = Comlink.Remote<DoenetCoreWorker>;
  * (`createDoenetStore`), which its thunks get as their `extra` argument.
  * Two `DoenetML`s on one page so share nothing.
  */
-export type StateSaveHoldReason = "host" | "refused" | "loading";
+export type StateSaveHoldReason = "asked" | "host" | "refused" | "loading";
 
 export type DoenetInstance = {
     /** The host's attempt and callbacks; `PageViewer` puts the latest here. */
@@ -49,9 +49,13 @@ export type DoenetInstance = {
         held?: ScoreAndStateReport;
         /** Why: the host could not give the saved work (`"host"`), or the
          * worker refused the state it gave (`"refused"`), which each load
-         * finds again, or it is loading a state it may yet refuse
-         * (`"loading"`, `endLoadingHold`). */
+         * finds again; or, for a while only (`endStateSaveHold`), the
+         * host has not answered yet whether it has any (`"asked"`), or
+         * the worker is loading a state it may yet refuse (`"loading"`). */
         reason: StateSaveHoldReason;
+        /** Called once the host has answered, or has had its time to:
+         * what waits for an `"asked"` hold to end (`whenHostAnswered`). */
+        answered?: () => void;
     };
     /**
      * Counts the loads started (`setSourceAndStartWorker`). A load holds

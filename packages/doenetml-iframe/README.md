@@ -462,7 +462,9 @@ booted yet) — equally safe to unmount. The one exception is a viewer holding
 its saves after a failed restore (see
 [A failed restore holds saving](#a-failed-restore-holds-saving)): it still
 acknowledges, but sends no report, so what the student did since the failure
-is lost on unmount, as the notice beside the document warns them.
+is lost on unmount, as the notice beside the document warns them. And a viewer
+still waiting for your answer to `SPLICE.getState` acknowledges only once that
+wait is over (see [Reports wait for the answer](#reports-wait-for-the-answer)).
 
 > **Note:** Wrap the round-trip in a retry/timeout — the viewer's listener
 > registers on mount, so a request posted moments after mounting can land
@@ -480,7 +482,9 @@ phone no longer strands up to a minute of work. The flushed work arrives on
 your window as an ordinary `SPLICE.reportScoreAndState` message, so a host
 that already persists those saves it with no extra code. Nothing is torn
 down on the way, so a page that comes back — a re-foregrounded tab, a
-back/forward-cache restore — carries on with its state already saved.
+back/forward-cache restore — carries on with its state already saved. (Not
+while the viewer
+[waits for your answer to `SPLICE.getState`](#reports-wait-for-the-answer).)
 
 > **Important:** for this to survive a real unload, your listener has to
 > persist **synchronously**. The report is handed over by dispatching the
@@ -513,7 +517,10 @@ viewer asks the host for saved state when it boots:
 ```
 
 The viewer does not block on a reply — it boots fresh immediately and
-**reboots seeded with the state** if a response arrives. If you have saved
+**reboots seeded with the state** if a response arrives. It does hold back
+its reports until you answer (see
+[Reports wait for the answer](#reports-wait-for-the-answer)), so **always
+answer**, also when nothing is saved. If you have saved
 state for this document (an object previously received from
 `reportScoreAndState`, whose `cid` matches the request),
 respond:
@@ -529,7 +536,13 @@ second attempt at the same document, or that document opened twice on a
 page, carries the identical `cid`. An unaddressed answer would be restored
 by all of them.
 
-If there is no saved state, no response is needed. To surface a load
+If there is no saved state, say so with `state: null`:
+
+```js
+{ subject: "SPLICE.getState.response", message_id, state: null }
+```
+
+To surface a load
 failure to the student instead, respond with
 `{ subject: "SPLICE.getState.response", error: { code, message } }`,
 either quoting the request's `message_id` or leaving it out — an error is
@@ -569,15 +582,42 @@ logged to the console instead:
 
 A request has a single answer: the **first** response carrying state this
 viewer can restore from is the one it reboots from, and every response after
-that — errors included — is ignored. A response with no state, state for a
-different `cid`, or state written in a saved-state format this version cannot
-read does not count as that answer, so a listener with nothing usable cannot
-shut out one still in flight. Answer once, out of durable
+that — errors included — is ignored. A response with no state or state for a
+different `cid` does not count as that answer, so a listener with nothing
+usable cannot shut out one still in flight. Answer once, out of durable
 storage: a host that replies from an in-memory cache first and from storage
 afterwards keeps the cache's answer.
 
 Passing `initialState` yourself (or `initialState: null` for "start
 fresh") skips this request entirely.
+
+#### Reports wait for the answer
+
+The document that boots fresh is blank, and reporting it would store it over
+saved work that you are still fetching. So from the request on, the viewer
+sends no `SPLICE.reportScoreAndState` and does not call
+`reportScoreAndStateCallback`, until
+
+- you answer with `state: null`: what was held is reported at once;
+- you answer with state: the viewer reports again once the restored document
+  has loaded, and the blank one is never reported;
+- you answer with an error: see
+  [A failed restore holds saving](#a-failed-restore-holds-saving);
+- about 10 seconds pass with no answer: what was held is then reported. An
+  answer later than that is still restored, but the blank document may have
+  been stored over your copy by then, so read it before you store a report.
+
+While the viewer waits:
+
+- `SPLICE.flushState` is acknowledged only once the wait is over, after the
+  held report, so allow for up to 10 seconds if you don't answer `getState`.
+- A page that goes away sends nothing, because the viewer can't tell whether
+  that would replace saved work. What a student did in that time is lost. A
+  page that is only hidden and comes back reports it as usual.
+- Unmounting the viewer without a flush loses the same.
+
+Only answering quickly, with `state: null` when nothing is saved, keeps this
+window short.
 
 #### A failed restore holds saving
 

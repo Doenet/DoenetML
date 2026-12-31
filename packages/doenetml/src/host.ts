@@ -197,8 +197,11 @@ export function holdStateSaves(
 ) {
     const hold = instance.stateSaveHold;
     if (hold) {
-        // One that lasts takes over from the load's own.
-        if (hold.reason === "loading") hold.reason = reason;
+        // One that lasts takes over from one that ends by itself.
+        if (hold.reason === "loading" || hold.reason === "asked") {
+            hold.reason = reason;
+            hold.answered?.();
+        }
         return;
     }
     instance.stateSaveHold = { held: instance.pendingStateReport, reason };
@@ -214,20 +217,52 @@ export function releaseStateSaveHold(
     instance: DoenetInstance,
     reason?: StateSaveHoldReason,
 ) {
-    if (reason === undefined || instance.stateSaveHold?.reason === reason) {
+    const hold = instance.stateSaveHold;
+    if (reason === undefined || hold?.reason === reason) {
         instance.stateSaveHold = undefined;
+        hold?.answered?.();
     }
 }
 
 /**
- * End the hold a load had up until its saved state was restored, and hand
- * the host what it kept back. A hold raised for another reason stays.
+ * The host gave saved work to restore: hold the reports until the document
+ * it restores loads (`coreThunks.setFlags`), dropping what the hold until
+ * then kept back, which is of the document started without that work.
  */
-export function endLoadingHold(instance: DoenetInstance) {
+export function holdUntilRestored(instance: DoenetInstance) {
+    releaseStateSaveHold(instance);
+    instance.stateSaveHold = { reason: "loading" };
+}
+
+/** Resolves once no `SPLICE.getState` holds the reports for its answer: the
+ * host has answered, or has had its time to. */
+function whenHostAnswered(instance: DoenetInstance): Promise<void> {
     const hold = instance.stateSaveHold;
-    if (hold?.reason !== "loading") return;
+    if (hold?.reason !== "asked") return Promise.resolve();
+    return new Promise((resolve) => {
+        const others = hold.answered;
+        hold.answered = () => {
+            others?.();
+            resolve();
+        };
+    });
+}
+
+/**
+ * End a hold that was up only for a while, and hand the host what it kept
+ * back: until a load had restored its saved state (`"loading"`), or until
+ * the host said that it has none, or had its time to answer (`"asked"`).
+ * One raised for another reason stays.
+ */
+export function endStateSaveHold(
+    instance: DoenetInstance,
+    reason: "asked" | "loading",
+) {
+    const hold = instance.stateSaveHold;
+    if (hold?.reason !== reason) return;
     instance.stateSaveHold = undefined;
     if (hold.held) receiveStateReport(instance, hold.held);
+    hold.answered?.();
 }
 
 /**
@@ -430,7 +465,10 @@ export function listenForSubmitAllAnswers(
  * the worker reports any state it holds back now, through the usual
  * `reportScoreAndState`, and then `SPLICE.flushState.response` tells the
  * host it may take the document away; `hadState` is whether a document
- * was loaded. Listens until the returned function is called.
+ * was loaded. While the reports are held for the answer to a
+ * `SPLICE.getState`, this waits for it too: an answer that nothing is saved,
+ * or none in time, sends what was held before the host is told. Listens
+ * until the returned function is called.
  */
 export function listenForFlushState(instance: DoenetInstance): () => void {
     const listener = (e: MessageEvent) => {
@@ -454,6 +492,7 @@ async function answerFlushState(instance: DoenetInstance, messageId: unknown) {
         success: true,
         hadState: false,
     };
+    await whenHostAnswered(instance);
     const worker = instance.worker;
     if (worker) {
         try {

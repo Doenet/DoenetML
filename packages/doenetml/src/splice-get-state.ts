@@ -6,11 +6,17 @@
  * usable answer restarts it from the saved state, which the worker
  * restores (with its own saved variant).
  *
+ * The reports are held back from the host until it answers, and until the
+ * document an answer restores has loaded, so that the clean document's first
+ * report isn't stored over saved work the host was slow to give. An answer
+ * with no state says that nothing is saved, and ends the hold at once; with
+ * no answer it ends after `ANSWER_WAIT_MS`. What was held is then reported.
+ *
  * An answer counts if it quotes the request's `message_id` and carries a
  * state saved for this source: its `cid`, which the prototype writes into
  * each state it reports, is the source's, as `DocViewer` requires. One
- * with no state (nothing saved) or a state for another source leaves the
- * request open for another answerer on the page, as `DocViewer` does.
+ * with no state or a state for another source leaves the request open for
+ * another answerer on the page, as `DocViewer` does.
  *
  * An error answer leaves it open too, and its message is a notice beside
  * the document (`StateLoadNotice`), as `DocViewer`'s (#1741), with the
@@ -31,7 +37,9 @@ import React from "react";
 import { cidFromText } from "@doenet/utils";
 import type { DoenetInstance } from "./state/instance";
 import {
+    endStateSaveHold,
     holdStateSaves,
+    holdUntilRestored,
     releaseStateSaveHold,
     replaceSavedState,
 } from "./host";
@@ -47,6 +55,10 @@ const NON_SPLICE_PLATFORM_ERROR_CODES = new Set([
     "wrong_origin",
     "bad_request",
 ]);
+
+/** How long the reports are held for a host that does not answer whether
+ * it has saved work. */
+export const ANSWER_WAIT_MS = 10_000;
 
 /** What `useSpliceSavedState` gives. */
 export type SpliceSavedState = {
@@ -110,7 +122,18 @@ export function useSpliceSavedState(
     const close = React.useRef<() => void>(undefined);
     const key = JSON.stringify(request);
     React.useEffect(() => {
+        // A hold raised for the last request ends here, not as that request
+        // is closed: a document taken away while it is up reports once more
+        // as its worker ends, which must not reach the host either. A
+        // rebuild asks again, and its own answer puts a hold back up if it
+        // is the same.
+        releaseStateSaveHold(instance);
         if (!enabled) return;
+        if (allowSaveState) holdStateSaves(instance, "asked");
+        const waited = setTimeout(
+            () => endStateSaveHold(instance, "asked"),
+            ANSWER_WAIT_MS,
+        );
         const messageId = newMessageId();
         let open = true;
         // Asked once the `cid` is known, so every answer can be checked.
@@ -143,12 +166,16 @@ export function useSpliceSavedState(
                 // One request, one answer: the first usable one. It ends an
                 // earlier answerer's notice, and the hold: nothing was lost.
                 stop();
-                releaseStateSaveHold(instance);
+                holdUntilRestored(instance);
                 setNotice(undefined);
                 setRestored({ key, state });
                 return;
             }
-            if (!e.data.error) return;
+            if (!e.data.error) {
+                // Nothing is saved.
+                if (state == null) endStateSaveHold(instance, "asked");
+                return;
+            }
             const error = e.data.error;
             const code = error.code;
             const message =
@@ -200,11 +227,8 @@ export function useSpliceSavedState(
         });
         return () => {
             stop();
+            clearTimeout(waited);
             if (close.current === stop) close.current = undefined;
-            // A rebuild asks again; its own answer puts a hold back up if
-            // it is the same. What was held belongs to the document going
-            // away.
-            releaseStateSaveHold(instance);
             setNotice(undefined);
         };
     }, [enabled, key, instance, allowSaveState]);

@@ -27,7 +27,7 @@ import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
-    endLoadingHold,
+    endStateSaveHold,
     holdStateSaves,
     receiveStateReport,
     releaseStateSaveHold,
@@ -268,6 +268,9 @@ export const coreThunks = {
                 instance.pendingStateReport = undefined;
                 releaseStateSaveHold(instance, "refused");
                 releaseStateSaveHold(instance, "loading");
+                if (instance.stateSaveHold) {
+                    instance.stateSaveHold.held = undefined;
+                }
                 // Accepted, but the core can still refuse it as it loads
                 // (`retrieveDast`), and reports a fresh document at once if
                 // it does.
@@ -343,7 +346,7 @@ export const coreThunks = {
                     const restore = await stateRestore(worker);
                     if (isStaleLoad(instance, generation)) return;
                     savedStateOutcome(dispatch, instance, flags, restore);
-                    endLoadingHold(instance);
+                    endStateSaveHold(instance, "loading");
                 }
             } catch (e) {
                 failLoad(dispatch, instance, generation, e);
