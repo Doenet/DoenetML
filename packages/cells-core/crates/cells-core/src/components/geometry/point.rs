@@ -381,6 +381,7 @@ pub(super) fn plan_as(
         Some(p)
             if any_dims
                 && ctx.ref_kind(p) == Some(ValueKind::Math)
+                && !ctx.names_one_number(p)
                 && (matches!(
                     ctx.reference_type(p)?,
                     Some(ComponentType::MathInput | ComponentType::MathChoiceInput)
@@ -428,6 +429,12 @@ pub(super) fn plan_as(
             PointAttr::OtherDims(coords, _) if any_dims => Some(given_coords(coords, |j| {
                 GivenId::Attr(attr::coords, j as u32)
             })),
+            // A math of one number (`coords="$c"`): one coordinate.
+            PointAttr::Point(GivenPoint::Ref(p)) if any_dims && ctx.names_one_number(p) => {
+                Some(given_coords(vec![Source::reference(p)], |j| {
+                    GivenId::Attr(attr::coords, j as u32)
+                }))
+            }
             coords => {
                 let p = coords.point()?;
                 // A list in place of coordinates is one blank coordinate.
@@ -488,7 +495,8 @@ pub(super) fn plan_as(
         // One reference to a point (or a `<point>` written there) of one
         // or three coordinates, fixed at the load: those (#2989); a
         // coordinate it doesn't give, the point's own.
-        // So is a `<math>` of one number: one coordinate, the math.
+        // So is a `<math>` or a `<coords>` of one number: one coordinate,
+        // the math.
         let other = match lone {
             Some(p) if any_dims && ctx.ref_kind(p) == Some(ValueKind::Point) => {
                 match ctx.referent_dims(p, component_type) {
@@ -496,15 +504,7 @@ pub(super) fn plan_as(
                     _ => None,
                 }
             }
-            Some(p)
-                if any_dims
-                    && ctx.ref_kind(p) == Some(ValueKind::Math)
-                    && ctx.ref_elem_type(p) == Some(ComponentType::Math)
-                    && !ctx.names_live_math(p)
-                    && ctx.ref_content_one_number(p, Numbers::Lowered) =>
-            {
-                Some((p, 0))
-            }
+            Some(p) if any_dims && ctx.names_one_number(p) => Some((p, 0)),
             // A number, written there or named whole: one coordinate, the
             // number, as on the tag written alone (COPIES-1.10, #4969).
             Some(p)

@@ -6278,6 +6278,18 @@ impl<'a> PlanCtx<'_, 'a> {
             .content_one_number(rt, scope, row.node, numbers, 8)
     }
 
+    /// Whether reference `p` names a `<math>` or a `<coords>` whose content
+    /// is one number: as a point, one coordinate (#2989).
+    pub(crate) fn names_one_number(&self, p: RefId) -> bool {
+        self.ref_kind(p) == Some(ValueKind::Math)
+            && match self.ref_elem_type(p) {
+                Some(ty) if ty.tag() == "coords" => true,
+                Some(ty) => ty.tag() == "math" && !self.names_live_math(p),
+                None => false,
+            }
+            && self.ref_content_one_number(p, Numbers::Lowered)
+    }
+
     /// The `<math>` reference `p` names, as math, where the build lowers it
     /// to numbers (ADR 0005): as written (math.content), its value written
     /// by a request, run back through its formula (INTERACTION-1.3). One
