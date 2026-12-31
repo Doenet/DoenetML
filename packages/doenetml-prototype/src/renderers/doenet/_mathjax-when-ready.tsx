@@ -129,6 +129,8 @@ export function MathJaxWhenReady({
 /** The math each MathJax is to typeset once this task's work is done. */
 type Batch = { elements: Set<HTMLElement>; done: Promise<unknown> };
 const batches = new WeakMap<StartedMathJax, Batch>();
+/** The elements React took away, whose math is not to be typeset any more. */
+const unmounted = new WeakSet<HTMLElement>();
 
 /**
  * Typeset `element` with the other math drawn in the same task, in one
@@ -155,10 +157,13 @@ function typesetSoon(
                 resolve(
                     fonts
                         ? fonts.then(() =>
-                              // Without what was taken away meanwhile, whose
-                              // record nothing would clear.
+                              // Without what was unmounted meanwhile, whose
+                              // record nothing would clear. One only detached
+                              // is typeset: a host may put it back.
                               mathJax.typesetPromise(
-                                  [...elements].filter((e) => e.isConnected),
+                                  [...elements].filter(
+                                      (e) => !unmounted.has(e),
+                                  ),
                               ),
                           )
                         : mathJax.typesetPromise([...elements]),
@@ -213,8 +218,12 @@ function AsyncMath({
     }, [children, mathJax]);
     React.useLayoutEffect(() => {
         const element = ref.current;
+        if (!element) return;
+        // Strict Mode runs this again for the same element.
+        unmounted.delete(element);
         return () => {
-            if (element) mathJax.typesetClear([element]);
+            unmounted.add(element);
+            mathJax.typesetClear([element]);
         };
     }, [mathJax]);
     return <span ref={ref} style={{ display: "inline" }} />;

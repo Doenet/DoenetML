@@ -96,6 +96,15 @@ describe("waiting for the text's font", () => {
         expect(textFont.elementFontsReady([regular])).toBeUndefined();
     });
 
+    it("waits for no other face of a font that takes too long", async () => {
+        const { fonts } = installFonts();
+        const ready = textFont.textFontReady();
+        await vi.advanceTimersByTimeAsync(TEXT_FONT_TIMEOUT_MS);
+        expect(await settled(ready)).toBe(true);
+        expect(textFont.elementFontsReady([bold])).toBeUndefined();
+        expect(fonts.load).toHaveBeenCalledTimes(1);
+    });
+
     it("waits for nothing where there are no web fonts", async () => {
         vi.stubGlobal("document", undefined);
         expect(await settled(textFont.textFontReady())).toBe(true);

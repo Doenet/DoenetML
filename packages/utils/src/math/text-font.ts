@@ -21,6 +21,8 @@ export const TEXT_FONT_TIMEOUT_MS = 1000;
 /** The faces already waited for, loaded or not, and those being waited for. */
 const waited = new Set<string>();
 const waiting = new Map<string, Promise<void>>();
+/** The families that took too long: their other faces aren't waited for. */
+const slowFamilies = new Set<string>();
 
 /** A face as `document.fonts` is asked for it, and as it is remembered here:
  * its size doesn't matter, and an `x` is drawn in the first family. */
@@ -28,6 +30,11 @@ function faceOf(style: string, weight: string, families: string): string {
     const family = families.split(",")[0].replace(/["']/g, "").trim();
     const number = { normal: "400", bold: "700" }[weight] ?? weight;
     return `${style} ${number} 16px "${family}"`;
+}
+
+/** The family of a face written by `faceOf`. */
+function familyOf(face: string): string {
+    return face.slice(face.indexOf('"'));
 }
 
 const REGULAR_FACE = faceOf("normal", "400", TEXT_FAMILY);
@@ -38,14 +45,15 @@ function pageFonts(): FontFaceSet | undefined {
 
 /**
  * Resolves once `face` has loaded, failed, or taken `TEXT_FONT_TIMEOUT_MS`;
- * `undefined` if there is nothing to wait for. A face is waited for once, so
- * one that never comes delays the page's math once.
+ * `undefined` if there is nothing to wait for. A face is waited for once, and
+ * once one takes too long, no other of its family is, so a font that never
+ * comes delays the page's math once.
  */
 function faceReady(
     fonts: FontFaceSet,
     face: string,
 ): Promise<void> | undefined {
-    if (waited.has(face)) {
+    if (waited.has(face) || slowFamilies.has(familyOf(face))) {
         return undefined;
     }
     let wait = waiting.get(face);
@@ -66,7 +74,10 @@ function faceReady(
                 waiting.delete(face);
                 resolve();
             };
-            const timer = setTimeout(done, TEXT_FONT_TIMEOUT_MS);
+            const timer = setTimeout(() => {
+                slowFamilies.add(familyOf(face));
+                done();
+            }, TEXT_FONT_TIMEOUT_MS);
             fonts.load(face).then(done, done);
         });
         waiting.set(face, wait);
