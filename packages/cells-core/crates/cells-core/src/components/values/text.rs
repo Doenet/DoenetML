@@ -392,6 +392,7 @@ fn of_reference(
         // #5184).
         None if ctx.names_a_whole_sequence(p) => Source::joined(p).into(),
         None if let Some(by) = ctx.ref_pieces(p) => pieces_joined(wiring, p, by).into(),
+        None if let Some(blank) = blank_in_error(ctx, p) => blank.into(),
         None => match kind_of(ctx, p) {
             Some(kind) => shown(ctx, wiring, p, kind)
                 .unwrap_or_else(|| Source::reference(p))
@@ -401,6 +402,16 @@ fn of_reference(
                 .into(),
         },
     }
+}
+
+/// The text of reference `p` to a math or a number in error, which keeps
+/// its type: a blank's (VALUES-1.2, DIAGNOSTICS-2.5, #3311).
+fn blank_in_error(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
+    if !ctx.names_error(p) || !matches!(kind_of(ctx, p)?, ValueKind::Math | ValueKind::Number) {
+        return None;
+    }
+    let blank = ctx.intern(crate::document::table::BLANK);
+    Some(Source::Leaf(Leaf::GivenText(Some(blank))))
 }
 
 /// The kind of the value `p` names, an entry of a `<sort>` by what it
@@ -502,6 +513,9 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
     let p = ctx.through_groups_of_one(p);
     // A line is its equation, as in a math (REFERENCES-2.2, #5187).
     ctx.read_as_its_equation(p);
+    if let Some(blank) = blank_in_error(ctx, p) {
+        return blank;
+    }
     if let Some(text) = label_as_text(ctx, wiring, p) {
         return text;
     }
