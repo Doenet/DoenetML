@@ -383,13 +383,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let bins_written = attrs.bins.clone();
     let (mut wiring, n) = plan_list(ctx, pieces, f64::INFINITY)?;
-    let (r#type, has_type) = match (written.as_deref(), type_ref) {
+    let r#type = match (written.as_deref(), type_ref) {
         (Some(t), _) => {
             let t = ctx.intern(t);
-            (
-                Wire::given_text(GivenId::Attr(attr::r#type, 0), t),
-                wiring.hidden(Source::constant(1.0)),
-            )
+            Wire::given_text(GivenId::Attr(attr::r#type, 0), t)
         }
         // Written with a reference: an error at the attribute, read as not
         // written, the one diagnostic, and the chart draws nothing (TYPES-2.5,
@@ -398,10 +395,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ctx.error_not_boxing(&Error::AttributeWrittenAsReference {
                 attr: "type".into(),
             });
-            (
-                Wire::from(Source::Leaf(Leaf::missing_text())),
-                wiring.hidden(Source::constant(0.0)),
-            )
+            Wire::from(Source::Leaf(Leaf::missing_text()))
         }
         // None written: an attribute it can't work without, an error at it,
         // boxing it (DIAGNOSTICS-2.1, #5235).
@@ -415,12 +409,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // One written that names no chart is the error at the attribute,
         // and one written empty the warning there, the one diagnostic
         // (DIAGNOSTICS-2.8, chart.md, #5250).
-        (None, None) => (
-            Wire::from(Source::Leaf(Leaf::missing_text())),
-            wiring.hidden(Source::constant(0.0)),
-        ),
+        (None, None) => Wire::from(Source::Leaf(Leaf::missing_text())),
     };
-    let show_legend = show_legend(ctx, &mut wiring, &label_holders, has_type)?;
     prefigure_warnings(ctx, written.as_deref());
     if written.as_deref() == Some("pie") {
         for p in axis_refs {
@@ -574,7 +564,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => own_values(&mut wiring, n),
     };
     let binned = wiring.hidden_wire(binned);
-    let bounds = axis_bounds(
+    let (bounds, drawn) = axis_bounds(
         ctx,
         &mut wiring,
         written.as_deref(),
@@ -583,6 +573,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         bins_written.clone(),
         bounds_written,
     )?;
+    let show_legend = show_legend(ctx, &mut wiring, &label_holders, drawn)?;
     let (bin_edges, bin_counts) =
         histogram_bins(ctx, &mut wiring, written.as_deref(), binned, bins_written)?;
     let extent = |source: Option<Source>| source.map_or(Wire::absent(), Wire::from);
@@ -630,10 +621,18 @@ fn own_values(wiring: &mut ElemWiring, n: usize) -> Wire {
     )
 }
 
+/// How a chart is drawn, and the inputs of [`SymKind::ChartBound`] it is
+/// drawn from.
+struct Drawn {
+    kind: crate::program::chart_scale::ChartKind,
+    args: Vec<Port>,
+}
+
 /// The extents its axes are drawn with (#2960), `[xMin, yMin, xMax,
 /// yMax]`, on a chart of `type` of the `<series>` `series` or, with none,
 /// its own values `values` (a list), `bins` written and `written` the extents asked
-/// for ([`SymKind::ChartBound`]); none on a pie or with no type.
+/// for ([`SymKind::ChartBound`]); none on a pie or with no type. With them,
+/// what it is drawn from; none with no type.
 fn axis_bounds(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -642,7 +641,7 @@ fn axis_bounds(
     values: Port,
     bins: Vec<ListPiece>,
     written: [Option<Source>; 4],
-) -> Result<[Wire; 4]> {
+) -> Result<([Wire; 4], Option<Drawn>)> {
     use crate::program::chart_scale::ChartKind;
     let written_lower = |ctx: &PlanCtx<'_, '_>, name: &str| {
         ctx.written_attr_text(name)
@@ -656,14 +655,11 @@ fn axis_bounds(
         Some("histogram") => ChartKind::Histogram {
             right: written_lower(ctx, "closed").as_deref() == Some("right"),
         },
-        Some("line" | "scatter") => ChartKind::Point,
+        Some("line") => ChartKind::Point { line: true },
+        Some("scatter") => ChartKind::Point { line: false },
+        Some("pie") => ChartKind::Pie,
         _ => {
-            return Ok([
-                Wire::missing(),
-                Wire::missing(),
-                Wire::missing(),
-                Wire::missing(),
-            ]);
+            return Ok(([(); 4].map(|()| Wire::missing()), None));
         }
     };
     let mut args = Vec::new();
@@ -693,12 +689,14 @@ fn axis_bounds(
             args.push(wiring.hidden_wire(x));
         }
     }
-    Ok([0u8, 1, 2, 3].map(|which| {
-        Wire::computed(
+    let bounds = [0u8, 1, 2, 3].map(|which| match kind {
+        ChartKind::Pie => Wire::missing(),
+        _ => Wire::computed(
             OpSpec::Sym(SymKind::ChartBound { kind, which }),
             args.clone(),
-        )
-    }))
+        ),
+    });
+    Ok((bounds, Some(Drawn { kind, args })))
 }
 
 /// A histogram's cut points and counts (#2960), of the values `binned`,
@@ -734,44 +732,56 @@ fn histogram_bins(
     ))
 }
 
-/// Whether it draws a legend (chart.legend): it has a type (`has_type`),
-/// `legend` isn't written false, and one of its series (`series`)
-/// holding values has a `<label>`, a label that isn't empty.
+/// Whether it draws a legend (chart.legend): it has a type (`drawn`),
+/// `legend` isn't written false, and something is drawn for one of its
+/// `series` whose `<label>` isn't empty; a pie names its slices, so any
+/// slice will do.
 fn show_legend(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     series: &[RefId],
-    has_type: Port,
+    drawn: Option<Drawn>,
 ) -> Result<Wire> {
+    use crate::program::chart_scale::ChartKind;
     let off = ctx
         .written_attr_text("legend")
         .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"));
-    if off || series.is_empty() {
+    let Some(Drawn { kind, args }) = drawn.filter(|d| !off && d.kind != ChartKind::Box) else {
         return Ok(Wire::constant(0.0));
+    };
+    let seen = |series: usize| {
+        let series = crate::limits::two_bytes(series);
+        let op = OpSpec::Sym(SymKind::ChartSeriesSeen { kind, series });
+        (op, args.clone())
+    };
+    if kind == ChartKind::Pie {
+        let (op, args) = seen(0);
+        return Ok(Wire::computed(op, args));
     }
     let empty = ctx.intern("");
     let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
-    let zero = wiring.hidden(Source::constant(0.0));
     let equals = OpSpec::Sym(SymKind::TextEquals {
         case_insensitive: false,
         matching: crate::program::TextMatch::Whole,
         blanks: true,
     });
-    let mut any = zero;
-    for &p in series {
-        let (Some(label), Some(n)) = (ctx.ref_prop(p, "label"), ctx.ref_prop(p, "numComponents"))
-        else {
+    let mut any = None;
+    for (k, &p) in series.iter().enumerate() {
+        let Some(label) = ctx.ref_prop(p, "label") else {
             continue;
         };
         let label = wiring.hidden(Source::reference(label));
         let unlabeled = wiring.hidden(Source::computed(equals, vec![label, empty]));
         let labeled = wiring.hidden(Source::computed(OpSpec::Not, vec![unlabeled]));
-        let n = wiring.hidden(Source::reference(n));
-        let holds = wiring.hidden(Source::computed(OpSpec::Lt, vec![zero, n]));
-        let both = wiring.hidden(Source::computed(OpSpec::Mul, vec![labeled, holds]));
-        any = wiring.hidden(Source::computed(OpSpec::Max, vec![any, both]));
+        let (op, args) = seen(k);
+        let seen = wiring.hidden(Source::computed(op, args));
+        let both = wiring.hidden(Source::computed(OpSpec::Mul, vec![labeled, seen]));
+        any = Some(match any {
+            None => both,
+            Some(any) => wiring.hidden(Source::computed(OpSpec::Max, vec![any, both])),
+        });
     }
-    Ok(Wire::computed(OpSpec::Mul, vec![any, has_type]))
+    Ok(any.map_or(Wire::constant(0.0), Wire::own))
 }
 
 /// The names of its positions, one per entry of its `n` values: those

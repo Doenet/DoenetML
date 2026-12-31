@@ -536,6 +536,15 @@ pub enum SymKind {
         /// Which bound: 0 `xMin`, 1 `yMin`, 2 `xMax`, 3 `yMax`.
         which: u8,
     },
+    /// Whether a series of a chart has something drawn for a legend to name,
+    /// 1 or 0, from the inputs of [`SymKind::ChartBound`]
+    /// ([`crate::program::chart_scale::series_seen`]).
+    ChartSeriesSeen {
+        /// How it is drawn.
+        kind: crate::program::chart_scale::ChartKind,
+        /// Which series, from 0.
+        series: u16,
+    },
     /// The value input 0 holds, read as a list's, its first `max` items
     /// where it has more: a list with `maxNumber` over a value (ACTIONS-1.4).
     /// Its inverse writes a value of at most `max` entries to input 0,
@@ -2672,7 +2681,7 @@ impl OpSpec {
                 datum: ChartDatum::Outliers,
             }) => 1,
             OpSpec::Sym(SymKind::ChartData { .. }) => 2,
-            OpSpec::Sym(SymKind::ChartBound { .. }) => usize::MAX,
+            OpSpec::Sym(SymKind::ChartBound { .. } | SymKind::ChartSeriesSeen { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::Interpolate { n, .. }) => {
                 3 + INTERPOLATE_POINT_CELLS * *n as usize
             }
@@ -2854,7 +2863,9 @@ impl OpSpec {
             // Its size, then any number of entries.
             OpSpec::Sym(SymKind::Grid) => n >= 2,
             // The four bounds and the bins, then two per series.
-            OpSpec::Sym(SymKind::ChartBound { .. }) => n >= 5 && (n - 5).is_multiple_of(2),
+            OpSpec::Sym(SymKind::ChartBound { .. } | SymKind::ChartSeriesSeen { .. }) => {
+                n >= 5 && (n - 5).is_multiple_of(2)
+            }
             // Any number of entries, none included.
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => true,
             // The variable and any number of pieces.
@@ -3135,8 +3146,12 @@ mod arity {
                 datum: ChartDatum::Outliers,
             }),
             OpSpec::Sym(SymKind::ChartBound {
-                kind: crate::program::chart_scale::ChartKind::Point,
+                kind: crate::program::chart_scale::ChartKind::Point { line: false },
                 which: 0,
+            }),
+            OpSpec::Sym(SymKind::ChartSeriesSeen {
+                kind: crate::program::chart_scale::ChartKind::Pie,
+                series: 0,
             }),
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
@@ -3568,6 +3583,7 @@ mod arity {
                     SymKind::TextListJoin { .. } => 153,
                     SymKind::ChartData { .. } => 170,
                     SymKind::ChartBound { .. } => 171,
+                    SymKind::ChartSeriesSeen { .. } => 180,
                     SymKind::TableSetting(_) => 179,
                 }
             }
@@ -3575,7 +3591,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 208;
+    const N_TAGS: usize = 209;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -3660,7 +3676,7 @@ mod arity {
                 OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
                 // The bounds and the bins, and one series.
-                OpSpec::Sym(SymKind::ChartBound { .. }) => 7,
+                OpSpec::Sym(SymKind::ChartBound { .. } | SymKind::ChartSeriesSeen { .. }) => 7,
                 OpSpec::Sym(
                     SymKind::EntriesList
                     | SymKind::EntriesVector

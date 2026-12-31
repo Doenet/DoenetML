@@ -1542,7 +1542,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let hs: Vec<Handle> = list.into_iter().map(|x| engine.num(x)).collect();
             out[0] = engine.list(&hs).to_value();
         }
-        SymKind::ChartBound { kind, which } => {
+        SymKind::ChartBound { kind: how, .. } | SymKind::ChartSeriesSeen { kind: how, .. } => {
             let mut numbers = |x: f64| -> Vec<f64> {
                 match handle(x) {
                     Some(h) => match engine.entries(h) {
@@ -1565,8 +1565,19 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     x: (!is_missing(v(i + 1))).then(|| numbers(v(i + 1))),
                 })
                 .collect();
-            let bound = chart_scale::bounds(kind, &series, written, &bins)[usize::from(which)];
-            out[0] = if bound.is_nan() { MISSING } else { bound };
+            out[0] = match kind {
+                SymKind::ChartSeriesSeen { series: which, .. } => {
+                    let seen = chart_scale::series_seen(how, &series, written, &bins);
+                    let seen = seen.get(usize::from(which)).copied().unwrap_or(false);
+                    f64::from(u8::from(seen))
+                }
+                SymKind::ChartBound { which, .. } => {
+                    let bound =
+                        chart_scale::bounds(how, &series, written, &bins)[usize::from(which)];
+                    if bound.is_nan() { MISSING } else { bound }
+                }
+                _ => unreachable!(),
+            };
         }
         SymKind::ListCount => {
             out[0] = match handle(v(0)) {
