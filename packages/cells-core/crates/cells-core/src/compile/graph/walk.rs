@@ -1035,8 +1035,14 @@ impl<'c> Stamp<'c> {
             "displayBlanks",
         ] {
             let setting = shows_by.and_then(|c| {
-                let pi = self.component_type(c).prop_index(name)?;
-                (pi < self.n_public(c)).then(|| self.slot(c, pi))
+                let ty = self.component_type(c);
+                match ty.prop_index(name) {
+                    Some(pi) => (pi < self.n_public(c)).then(|| self.slot(c, pi)),
+                    None => {
+                        let op = crate::components::derived::display_echo(ty, name)?;
+                        Some(self.echo_node(At::Comp(c), t, op, 0))
+                    }
+                }
             });
             settings.extend(setting);
             inputs.push(setting.unwrap_or(nan));

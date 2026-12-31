@@ -1975,6 +1975,12 @@ pub(crate) fn echoes_a_display_setting(op: u8) -> bool {
     crate::document::DISPLAY_SETTINGS.contains(&DERIVED[op as usize].name)
 }
 
+/// The row of the number display setting `name` that `ty` echoes, where it
+/// has no port of its own for it (a point's `displayDigits`).
+pub(crate) fn display_echo(ty: ComponentType, name: &str) -> Option<u8> {
+    (echoes_of(ty).find(|(_, d)| d.name == name)).map(|(op, _)| op)
+}
+
 /// The echoes no view reads: what an input starts from, what a sampler
 /// draws from.
 const GIVEN_VALUES: &[&str] = &["prefill", "prefillLatex", "from", "to", "step", "type"];

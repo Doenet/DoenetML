@@ -1165,10 +1165,23 @@ impl<'c> Builder<'c> {
             "avoidScientificNotation",
             "displayBlanks",
         ] {
-            let setting = shows_by.and_then(|c| {
-                let pi = self.components.component_type[c.index()].prop_index(name)?;
-                (pi < self.slots().n_public(c)).then(|| self.slot(c, pi))
-            });
+            let setting = match shows_by {
+                Some(c) => {
+                    let ty = self.components.component_type[c.index()];
+                    match ty.prop_index(name) {
+                        Some(pi) => (pi < self.slots().n_public(c)).then(|| self.slot(c, pi)),
+                        None => match crate::components::derived::display_echo(ty, name) {
+                            Some(op) => {
+                                let of = Resolved::Comp(c);
+                                let echo = self.echo_slot(of, op, plan, scope, 0)?;
+                                Some(echo.unwrap_or_else(|| self.echo_default(op)))
+                            }
+                            None => None,
+                        },
+                    }
+                }
+                None => None,
+            };
             inputs.push(setting.unwrap_or(nan));
         }
         let spec = OpSpec::Sym(SymKind::MathText {

@@ -397,9 +397,15 @@ pub(super) fn plan_as(
             "coeffvar2",
             "coeff0",
         ];
+        let points_named = may_be_math
+            && ["points", "point1", "point2"]
+                .iter()
+                .any(|n| ctx.names_part(n));
         let [a, b, c] = match written {
             Some(id)
-                if may_be_math && held.is_none() && named.iter().any(|n| ctx.names_part(n)) =>
+                if may_be_math
+                    && held.is_none()
+                    && (points_named || named.iter().any(|n| ctx.names_part(n))) =>
             {
                 let equation = wiring.hidden(Source::sym_expr(id, Post::None));
                 let [x, y] = [&vx, &vy].map(|name| ctx.symbol(name));
@@ -433,6 +439,32 @@ pub(super) fn plan_as(
             VecOp::LinePointsFromCoeffs,
             vec![at.coeffvar1, at.coeffvar2, at.coeff0],
         );
+        // Each its math too, where a reference names them.
+        let points = [
+            (x1, false, false),
+            (y1, false, true),
+            (x2, true, false),
+            (y2, true, true),
+        ];
+        let [x1, y1, x2, y2] = match points_named {
+            false => points.map(|(number, ..)| number),
+            true => {
+                let numbers = wiring.hidden_vector(
+                    VecOp::LinePointsFromCoeffs,
+                    vec![at.coeffvar1, at.coeffvar2, at.coeff0],
+                );
+                let mut numbers = numbers.into_iter();
+                points.map(|(_, second, y)| {
+                    let of = LineMath::Point { second, y };
+                    let math = wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::LineMath { of, coeffs: true }),
+                        vec![at.coeffvar1, at.coeffvar2, at.coeff0],
+                    ));
+                    let number = numbers.next().expect("four of them");
+                    Wire::computed(OpSpec::NumberOrMath, vec![number, math])
+                })
+            }
+        };
         let q = wiring.hidden(Source::computed(
             OpSpec::Div,
             vec![at.coeffvar1, at.coeffvar2],

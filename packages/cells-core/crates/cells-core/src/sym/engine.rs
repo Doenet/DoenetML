@@ -481,6 +481,14 @@ pub enum LineMath {
     B,
     /// The constant.
     C,
+    /// A coordinate of one of the two points it is drawn through where its
+    /// coefficients give it.
+    Point {
+        /// Of the second point, not the first.
+        second: bool,
+        /// Its vertical coordinate, not its horizontal one.
+        y: bool,
+    },
 }
 
 /// Whether `e` is the number 0.
@@ -1214,6 +1222,24 @@ impl Engine {
             LineMath::A => a,
             LineMath::B => b,
             LineMath::C => c,
+            LineMath::Point { second, y } => {
+                if is_zero(&a) && is_zero(&b) {
+                    return crate::program::MISSING;
+                }
+                let square = |e: &Expr| Expr::Mul(vec![e.clone(), e.clone()]);
+                let below = Expr::Add(vec![square(&a), square(&b)]);
+                // The point nearest the origin, and one or two along from it.
+                let along = Expr::Num(Number::Int(if second { 1 } else { 2 }));
+                let (along, near) = match y {
+                    false => (Expr::Mul(vec![along, b]), Expr::Mul(vec![a, c])),
+                    true => (
+                        Expr::Neg(Box::new(Expr::Mul(vec![along, a]))),
+                        Expr::Mul(vec![b, c]),
+                    ),
+                };
+                let above = Expr::Add(vec![along, Expr::Neg(Box::new(near))]);
+                Expr::Div(Box::new(above), Box::new(below))
+            }
         };
         self.number_or_symbolic(me::simplify(&e))
     }

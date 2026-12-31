@@ -428,7 +428,10 @@ fn a_line_of_an_equation_with_symbols_has_its_slope_as_math() {
         r#"<setup><mathInput name="i" prefill="2"/><mathInput name="e" prefill="y=c x+d"/></setup><graph><line name="l">y=a x+b</line><line name="m" equation="a x+b y=c"/><line name="n">y=$i x+3</line><line name="o" equation="$e"/></graph><p name="p">$l.slope|$l.xIntercept|$l.yIntercept|$l.points[1]|$m.slope|$m.coeff0|$m.coeffVar1|$m.coeffVar2</p><p name="q">$n.slope|$n.xIntercept|$n.coeffVar1|$o.slope|$o.yIntercept</p>"#,
     )
     .unwrap();
-    assert_eq!(p(&doc), "a|-b/a|b|(＿, ＿)|-a/b|-c|a|b");
+    assert_eq!(
+        p(&doc),
+        "a|-b/a|b|((-a b + 2)/(a² + 1), (2 a + b)/(a² + 1))|-a/b|-c|a|b"
+    );
     assert!(
         !(doc.diagnostics().iter()).any(|d| d.code == "doenet-w0004"),
         "{:?}",
@@ -510,4 +513,42 @@ fn the_constant_a_drag_gives_a_line_is_saved() {
     let mut again = load(doenetml).unwrap();
     again.restore_state(&state).unwrap();
     assert_eq!(p(&again), "2|-2");
+}
+
+/// The text of a point's coordinate, or of a circle's center, shows by the
+/// digits written on the point or the circle, as they change
+/// (INHERITANCE-1.8).
+#[test]
+fn the_text_of_a_property_shows_by_its_owners_settings() {
+    let mut doc = load(
+        r#"<mathInput name="dd" prefill="5"/><graph><point name="P" displayDigits="$dd">(1.23456789,2)</point><point name="Q" extend="$P"/><circle name="c" displayDigits="6" center="(1.23456789,2)"/><point name="T" displayDecimals="1">(1.23456789,2)</point><point name="U">(1.23456789,2)</point></graph><p name="p">$P.x.text|$Q.x.latex|$c.center.text|$T.x.text|$U.x.text</p>"#,
+    )
+    .unwrap();
+    assert_eq!(p(&doc), "1.2346|1.2346|(1.23457, 2)|1.2|1.23");
+    typed(&mut doc, "dd", "2");
+    assert_eq!(p(&doc), "1.2|1.2|(1.23457, 2)|1.2|1.23");
+}
+
+/// The points of a line whose coefficients are math are math, as they
+/// change, and numbers again once every symbol is one (#4066).
+#[test]
+fn the_points_of_a_line_with_symbols_are_math() {
+    let doc = load(
+        r#"<graph><line name="l">y=a x+3</line></graph><p name="p">$l.points[1]|$l.points[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        p(&doc),
+        "((-3 a + 2)/(a² + 1), (2 a + 3)/(a² + 1))|((-3 a + 1)/(a² + 1), (a + 3)/(a² + 1))"
+    );
+    let mut doc = load(
+        r#"<mathInput name="m" prefill="a"/><graph><line name="l">y=$m x</line></graph><p name="p">$l.points</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        p(&doc),
+        "(2/(a² + 1), 2 a/(a² + 1)), (1/(a² + 1), a/(a² + 1))"
+    );
+    typed(&mut doc, "m", "1");
+    assert_eq!(p(&doc), "(-1, -1), (-0.5, -0.5)");
 }

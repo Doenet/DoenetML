@@ -175,7 +175,14 @@ impl Planning<'_> {
             if shown_by && told.insert(row.name) {
                 self.info_rounding_from_input(t, scope, node, row.name);
             }
-            if !shown_by && !crate::compile::name_read(row.name) {
+            // One written is read by the text of a value of it too, where a
+            // reference names one (`$P.x.text`, INHERITANCE-1.8).
+            let shows_text = node != NodeId::NONE
+                && crate::document::DISPLAY_SETTINGS.contains(&row.name)
+                && ["text", "latex"].into_iter().any(crate::compile::name_read)
+                && (crate::document::DISPLAY_SETTINGS.iter())
+                    .any(|name| d.attr_peek(node, name).is_some());
+            if !shown_by && !shows_text && !crate::compile::name_read(row.name) {
                 continue;
             }
             if !self.planned.echo_defaults.contains_key(&op) {
