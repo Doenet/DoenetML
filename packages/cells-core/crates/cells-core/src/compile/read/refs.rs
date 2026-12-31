@@ -4336,9 +4336,148 @@ impl<'a> SourceReader<'a> {
         )
     }
 
+    /// The element that the first `parts` parts of reference `m` name, or
+    /// what they name in the first branch of a choice that holds it, with
+    /// its template. What reading them alone reports is dropped: it is the
+    /// reference's, already said or not.
+    fn head_target(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        parts: usize,
+    ) -> Option<(TemplateId, ElemId)> {
+        let (said, unnamed) = (ar.warnings.len(), ar.naming_nothing.clone());
+        // Its plan is dropped after: no branch reads it whole.
+        let planned = ar.refs.len();
+        let head = (self.walk_ref_upto(ar, t, scope, m, Some(parts)).ok())
+            .filter(|head| ar.refs[head.index()].prop.is_none());
+        let target = head.and_then(|head| {
+            let in_branch = || {
+                let plan = &ar.refs[head.index()];
+                let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+                    return None;
+                };
+                let &[id] = &path[..] else { return None };
+                (self.choice(*cid).branches.iter())
+                    .find_map(|&b| Some((b, self.names().entry(b, ROOT_SCOPE, id)?)))
+            };
+            self.static_target(ar, t, head).or_else(in_branch)
+        });
+        ar.truncate_refs(planned);
+        ar.warnings.truncate(said);
+        ar.naming_nothing = unnamed;
+        target
+    }
+
+    /// `$so.P` or `$so.P.x`, where `P` is an item of the sort, shuffle, list
+    /// or collect `so`, made there by a repeat or a select: the error that
+    /// suggests the index alone (LISTS-2.3, #5139). None for any other
+    /// reference.
+    fn item_named_after(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<Error> {
+        let names = self.dast.macro_path(m);
+        (1..names.len()).find_map(|parts| {
+            let (rt, x) = self.head_target(ar, t, scope, m, parts)?;
+            let el = &self.outlined(rt).elems[x.index()];
+            let ty = el.component_type;
+            let named = match el.body {
+                Body::Plain => {
+                    self.is_collection(rt, x)
+                        && !ty.is_input()
+                        && !ty.plays(Role::Group)
+                        && self.item_made_named(rt, &self.written_children(rt, x), names[parts], 0)
+                }
+                Body::Collect { .. } => self.gathers_named(ar, rt, x, names[parts]),
+                _ => false,
+            };
+            named.then(|| self.collection_lacks(m, parts, rt, x, ""))
+        })
+    }
+
+    /// Whether element `x` of template `t` is a collection: it lists items,
+    /// or is a `<list>`, `<sort>` or `<shuffle>` of any type.
+    fn is_collection(&self, t: TemplateId, x: ElemId) -> bool {
+        let ty = self.outlined(t).elems[x.index()].component_type;
+        ty.lists_items()
+            || ty.plays(Role::ItemList)
+            || matches!(&*self.written_tag(t, x), "sort" | "shuffle" | "list")
+    }
+
+    /// The children of element `e` of template `t`, or, of one that keeps
+    /// none in its outline (a sort), the elements written in it.
+    fn written_children(&self, t: TemplateId, e: ElemId) -> Vec<Child> {
+        let out = self.outlined(t);
+        let el = &out.elems[e.index()];
+        if !el.children.is_empty() || el.node == NodeId::NONE {
+            return el.children.to_vec();
+        }
+        let kids = self.dast.children(el.node);
+        (out.elems.iter().enumerate())
+            .filter(|(_, c)| c.node != NodeId::NONE && kids.contains(&c.node))
+            .map(|(i, _)| Child::Elem(ElemId::from_index(i)))
+            .collect()
+    }
+
+    /// Whether collect `x` of template `t` gathers a component named `name`.
+    fn gathers_named(&self, ar: &mut Arenas, t: TemplateId, x: ElemId, name: StrId) -> bool {
+        let text = |n: StrId| self.dast.strings.get(n).trim();
+        self.gathered_members(ar, t, x).is_some_and(|found| {
+            found.iter().any(|&(ft, f)| {
+                let n = self.elem(ft, f).name;
+                n != StrId::NONE && text(n) == text(name)
+            })
+        })
+    }
+
+    /// Whether `name` is that of a component a repeat, a select or a
+    /// conditional among `children` of template `t` makes, through a repeat
+    /// or a choice in it and groups.
+    fn item_made_named(
+        &self,
+        t: TemplateId,
+        children: &[Child],
+        name: StrId,
+        depth: usize,
+    ) -> bool {
+        let written = self.dast.strings.get(name).trim();
+        let within = |b: TemplateId| {
+            let out = self.outlined(b);
+            let named = |c: &Child| match c {
+                Child::Elem(x) => {
+                    let n = out.elems[x.index()].name;
+                    n != StrId::NONE && self.dast.strings.get(n).trim() == written
+                }
+                _ => false,
+            };
+            out.children.iter().any(named)
+                || self.item_made_named(b, &out.children, name, depth + 1)
+        };
+        depth < 16
+            && children.iter().any(|c| {
+                let Child::Elem(x) = c else { return false };
+                let el = &self.outlined(t).elems[x.index()];
+                match el.body {
+                    Body::Repeat { template } => within(template),
+                    Body::Choice(cid) => self.choice(cid).branches.iter().any(|&b| within(b)),
+                    _ => {
+                        el.component_type.plays(Role::Group)
+                            && self.item_made_named(t, &el.children, name, depth + 1)
+                    }
+                }
+            })
+    }
+
     /// `$l.x`, a prop the items of collection `l` have and it lacks: the
     /// error that suggests an index, in the items' spelling (LISTS-2.3,
-    /// #5139). None for any other reference.
+    /// #5139); also where a conditional shows `l`, named in it (`$dd.l.x`)
+    /// or the one thing it holds (`$dd.x`). None for any other reference.
     fn items_prop_after(
         &self,
         ar: &mut Arenas,
@@ -4347,33 +4486,24 @@ impl<'a> SourceReader<'a> {
         m: NodeId,
     ) -> Option<Error> {
         let d = self.dast;
-        let &[_, prop] = d.macro_path(m) else {
-            return None;
-        };
-        if d.macro_has_index(m) {
+        let (&prop, head) = d.macro_path(m).split_last()?;
+        if head.is_empty() || d.macro_has_index(m) {
             return None;
         }
-        // Reading `$l` alone says nothing of its own: what it reports is
-        // the reference's, already said or not.
-        // Its plan is dropped after: no branch reads it whole.
-        let (said, unnamed) = (ar.warnings.len(), ar.naming_nothing.clone());
-        let planned = ar.refs.len();
-        let head = self.walk_ref_upto(ar, t, scope, m, Some(1));
-        let target = head
-            .ok()
-            .filter(|head| ar.refs[head.index()].prop.is_none())
-            .and_then(|head| self.static_target(ar, t, head));
-        ar.truncate_refs(planned);
-        ar.warnings.truncate(said);
-        ar.naming_nothing = unnamed;
-        let (rt, x) = target?;
+        let parts = head.len();
+        let (mut rt, mut x) = self.head_target(ar, t, scope, m, parts)?;
+        if let Body::Choice(cid) = self.outlined(rt).elems[x.index()].body {
+            (rt, x) = (self.choice(cid).branches.iter())
+                .find_map(|&b| Some((b, self.single_child(b)?)))
+                .filter(|&(b, x)| self.is_collection(b, x))?;
+        }
         let ty = self.outlined(rt).elems[x.index()].component_type;
         // A group has errors of its own.
         if ty.plays(Role::Group) {
             return None;
         }
         let spelled = self.item_spelled(ar, rt, x, ty, d.strings.get(prop).trim())?;
-        Some(self.collection_lacks(m, 1, rt, x, &spelled))
+        Some(self.collection_lacks(m, parts, rt, x, &spelled))
     }
 
     fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
@@ -4385,7 +4515,18 @@ impl<'a> SourceReader<'a> {
                 .or_else(|| self.walk_entry_hide(ar, t, scope, m).map(Ok))
                 .or_else(|| self.walk_entry_words(ar, t, scope, m).map(Ok))
                 .or_else(|| self.walk_entry_prop(ar, t, scope, m).map(Ok))
-                .unwrap_or_else(|| Err(self.items_prop_after(ar, t, scope, m).unwrap_or(e))),
+                .unwrap_or_else(|| {
+                    Err(self
+                        .item_named_after(ar, t, scope, m)
+                        .or_else(|| self.items_prop_after(ar, t, scope, m))
+                        .unwrap_or(e))
+                }),
+            Err(e @ Error::CollectionHasNoProp { .. }) => {
+                Err(self.item_named_after(ar, t, scope, m).unwrap_or(e))
+            }
+            Err(e @ Error::UnknownName(_)) => {
+                Err(self.items_prop_after(ar, t, scope, m).unwrap_or(e))
+            }
             Ok(r)
                 if self.entry_reads_itself(ar, t, r, m)
                     || self.reads_its_collect(ar, t, r, m)
@@ -10498,7 +10639,8 @@ impl<'a> SourceReader<'a> {
     /// template `t`, after its first `parts` parts, with a name or a prop
     /// it lacks next (LISTS-2.3): the rest as written, and the reference to
     /// an item it suggests, the collection as written, `[1]`, and the rest,
-    /// its first name spelled `item` (#5139).
+    /// its first name spelled `item`, or left out where `item` is empty:
+    /// the name is an item's own (#5139).
     fn collection_lacks(
         &self,
         m: NodeId,
@@ -10536,9 +10678,10 @@ impl<'a> SourceReader<'a> {
                 let first = after.split('.').next().unwrap_or(after);
                 // An index written on the name stays on it.
                 let index = first.find('[').map_or("", |k| &first[k..]);
+                let dot = if item.is_empty() { "" } else { "." };
                 (
                     after.to_string(),
-                    format!("{dollar}{before}[1].{item}{index}{more}"),
+                    format!("{dollar}{before}[1]{dot}{item}{index}{more}"),
                 )
             }
             None => (item.to_string(), format!("${name}[1].{item}")),

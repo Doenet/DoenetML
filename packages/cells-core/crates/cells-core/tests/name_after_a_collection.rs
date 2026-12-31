@@ -63,3 +63,38 @@ fn an_items_prop_after_a_collection_suggests_it_in_the_items_spelling() {
         assert!(message.contains(&format!("`{suggestion}`")), "{message}");
     }
 }
+
+/// The name of an item of a collect, a sort, a shuffle or a list, made
+/// there by a repeat or a select, suggests the index alone, with what
+/// follows the name kept; a prop after a conditional that shows a list, or
+/// after the list named in it, suggests an index there.
+#[test]
+fn an_items_own_name_after_a_collection_suggests_the_index_alone() {
+    let doc = load(
+        r#"<setup><section name="sec"><point name="A">(1,2)</point></section><collect name="c" from="$sec" componentType="point"/>
+<sort name="so"><repeat for="3 1" valueName="v"><point name="P">($v,1)</point></repeat></sort>
+<shuffle name="sh"><select numToSelect="2"><option><text name="T">a</text></option><option><text>b</text></option></select></shuffle>
+<list name="l" type="point"><repeat for="1 2" valueName="v"><point name="P">($v,1)</point></repeat></list>
+<conditionalContent name="dd"><case condition="true"><list name="k" type="point">(1,2) (3,4)</list></case></conditionalContent></setup>
+<p>[$c.A] [$so.P] [$so.P.x] [$sh.T] [$l.P] [$l.P.x] [$dd.k.x] [$dd.x]</p>"#,
+    )
+    .unwrap();
+    let suggested = [
+        "$c[1]",
+        "$so[1]",
+        "$so[1].x",
+        "$sh[1]",
+        "$l[1]",
+        "$l[1].x",
+        "$dd.k[1].x",
+        "$dd[1].x",
+    ];
+    let found: Vec<_> = (doc.diagnostics().iter())
+        .map(|d| (d.code, d.message.clone()))
+        .filter(|(code, _)| *code == "doenet-w0200")
+        .collect();
+    assert_eq!(found.len(), suggested.len(), "{found:?}");
+    for ((_, message), suggested) in found.iter().zip(suggested) {
+        assert!(message.contains(&format!("`{suggested}`")), "{message}");
+    }
+}
