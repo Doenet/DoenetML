@@ -469,7 +469,7 @@ impl<'a> Outlining<'a> {
         let waits = self.find_copies_of_values();
         self.find_extends_in_cases();
         let templates = self.settled.templates.len();
-        self.add_pretzel_boxes();
+        self.add_unwritten_boxes();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");

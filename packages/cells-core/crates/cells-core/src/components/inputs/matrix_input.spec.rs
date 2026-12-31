@@ -227,6 +227,16 @@ spec! {
         expect { "mi.expr" = "[[p, ＿]]" }
     }
 
+    // In a copied container it extends the copy of its source, and its
+    // source itself where that wasn't copied (COPIES-1.4).
+    case "an extend in a copied section is its source's copy" {
+        doenet r#"<matrixInput name="out" prefill="1"/><section name="s"><matrixInput name="mi" prefill="2"/><matrixInput name="m2" extend="$mi"/><matrixInput name="o2" extend="$out"/></section>
+                  <section name="t" copy="$s"/>"#;
+        request { "t.m2[1][1][1].expr" = "p" }
+        request { "t.o2[1][1][1].expr" = "q" }
+        expect { "mi.expr" = "[[2]]", "t.mi.expr" = "[[p]]", "t.m2.expr" = "[[p]]", "out.expr" = "[[q]]", "t.o2.expr" = "[[q]]" }
+    }
+
     // Refused rather than boxes no typing reaches.
     case "an extend with a size of its own is refused" {
         doenet r#"<matrixInput name="mi" numColumns="2"/><matrixInput name="m2" extend="$mi" numRows="2"/>"#;

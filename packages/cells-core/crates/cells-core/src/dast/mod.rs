@@ -289,6 +289,9 @@ struct Rare {
     /// written and standing as the emptied ones do ([`Dast::take_out`]),
     /// each with its element and why.
     rejected: Vec<(NodeId, AttrId, Rejected)>,
+    /// The extends of a fraction input written as bound to it
+    /// ([`Dast::write_fraction_input_extends`]), in node order.
+    fraction_extends: Vec<NodeId>,
     /// The errors at the attributes taken out as [`Rejected::TypeMix`].
     mixed: Vec<crate::compile::diagnostics::Diagnostic>,
     /// The nodes such an attribute, or a condition made `false`, was
@@ -1864,8 +1867,8 @@ impl Dast {
     /// own (`<fractionInput extend="$fr"/>`) as one bound to it
     /// (`bindValueTo="$fr"`), with each attribute its source writes and it
     /// doesn't: the same input again (REFERENCES-1.3), with boxes of its
-    /// own, each a part of its source's value, which typing in either
-    /// writes (#4905). Outlining makes no boxes for an extend that writes
+    /// own, each its source's box again ([`Self::extends_fraction_input`]),
+    /// which typing in either writes (#4905). Outlining makes no boxes for an extend that writes
     /// nothing, which would be drawn with none.
     pub(crate) fn write_fraction_input_extends(&mut self) {
         let found = self.fraction_input_extends();
@@ -1873,6 +1876,7 @@ impl Dast {
             return;
         }
         self.keep_hash();
+        self.rare_mut().fraction_extends = found.iter().map(|&(n, ..)| n).collect();
         // A copy of such an extend is a copy of the input it is (COPIES-1.5):
         // of its source, with what the extend writes, and not one bound to
         // its source's value.
@@ -1914,6 +1918,13 @@ impl Dast {
                 )
             });
         }
+    }
+
+    /// Whether `n` was written as an `extend` of a fraction input, not as
+    /// one bound to it by its author
+    /// ([`Self::write_fraction_input_extends`]).
+    pub(crate) fn extends_fraction_input(&self, n: NodeId) -> bool {
+        (self.rare.as_ref()).is_some_and(|r| r.fraction_extends.binary_search(&n).is_ok())
     }
 
     /// The attributes `from`, a fraction input, writes and `n`, one made of

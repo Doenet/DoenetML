@@ -1383,6 +1383,45 @@ impl<'a> Planning<'a> {
         Some(Source::op(OpSpec::Sym(SymKind::Coordinate), vec![arg, arg]))
     }
 
+    /// The path to box `x` of the input `referent`, where that is in another
+    /// template.
+    fn box_path(&mut self, referent: Referent, x: ElemId) -> Option<RefId> {
+        let Referent::Path(p, ..) = referent else {
+            return None;
+        };
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.entries.clear();
+        plan.prop = None;
+        plan.steps.push(Step::Elem(x));
+        Some(self.ar.push_ref(plan))
+    }
+
+    /// The first `n` ports of each box of the fraction input that `p`, a
+    /// reference in template `t`, names; None where the templates name none.
+    pub(super) fn boxes_named(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        n: usize,
+    ) -> Option<Vec<Vec<Source>>> {
+        let referent = self.extend_referent(t, p)?;
+        let (rt, re) = match referent {
+            Referent::Here(r) => (t, r),
+            Referent::Path(_, rt, re) => (rt, re),
+        };
+        let boxes = boxes_of(&self.rd, rt, re);
+        Some(
+            (boxes.into_iter())
+                .map(|x| match self.box_path(referent, x) {
+                    None => (0..n)
+                        .map(|i| Source::alias(Arg::Elem(x, Port::table(i))))
+                        .collect(),
+                    Some(q) => (0..n).map(|i| Source::port_of(q, i)).collect(),
+                })
+                .collect(),
+        )
+    }
+
     /// The boxes of `e`, a `copyWithState` of the fraction input `referent`
     /// (what its owner is worked by, `ComponentType::seeded_with_owner`),
     /// each start as its source's box is when the copy is made (COPIES-1.2,
@@ -1394,28 +1433,14 @@ impl<'a> Planning<'a> {
             Referent::Here(r) => (t, r),
             Referent::Path(_, rt, re) => (rt, re),
         };
-        let boxes = |rd: &super::Rows<'_>, t, e| -> Vec<ElemId> {
-            let mut held = rd.elem_children(t, e);
-            held.retain(|&x| rd.own_row(t, x).component_type.seeded_with_owner());
-            held
-        };
-        let of = boxes(&self.rd, rt, re);
+        let of = boxes_of(&self.rd, rt, re);
         let written = ["prefillNumerator", "prefillDenominator"]
             .map(|a| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a)));
-        for (k, (x, rx)) in boxes(&self.rd, t, e).into_iter().zip(of).enumerate() {
+        for (k, (x, rx)) in boxes_of(&self.rd, t, e).into_iter().zip(of).enumerate() {
             if written[k] {
                 continue;
             }
-            let at = match referent {
-                Referent::Here(_) => None,
-                Referent::Path(p, ..) => {
-                    let mut plan = self.ar.refs[p.index()].clone();
-                    plan.entries.clear();
-                    plan.prop = None;
-                    plan.steps.push(Step::Elem(rx));
-                    Some(self.ar.push_ref(plan))
-                }
-            };
+            let at = self.box_path(referent, rx);
             // It starts with what is being typed in its source's box
             // entered, and none typed in its own (SAVING-2.4, #5820).
             let ty = self.rd.own_row(t, x).component_type;
@@ -4537,6 +4562,14 @@ enum CopiedEntry {
     /// No one element's: text, a tuple, or an entry of a list a reference
     /// names, read as the value it is.
     Value,
+}
+
+/// The boxes of fraction input `e` of template `t`, in order: what its owner
+/// is worked by (`ComponentType::seeded_with_owner`).
+fn boxes_of(rd: &super::Rows<'_>, t: TemplateId, e: ElemId) -> Vec<ElemId> {
+    let mut held = rd.elem_children(t, e);
+    held.retain(|&x| rd.own_row(t, x).component_type.seeded_with_owner());
+    held
 }
 
 #[cfg(test)]

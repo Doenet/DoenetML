@@ -380,7 +380,7 @@ impl Planning<'_> {
     /// What makes repeat `e`: itself, or the element that makes the row it
     /// is ([`ItemCtx::maker_nodes`], [`ItemCtx::maker_source`],
     /// [`ItemCtx::maker_copies_state`]).
-    fn maker_of(&self, t: TemplateId, e: ElemId) -> (Vec<NodeId>, Option<(RefId, u32)>, bool) {
+    fn maker_of(&mut self, t: TemplateId, e: ElemId) -> (Vec<NodeId>, Option<(RefId, u32)>, bool) {
         let made = |t: TemplateId, e: ElemId| {
             let row = self.rd.own_row(t, e);
             row.node == NodeId::NONE && row.source() == NodeId::NONE && row.extend.is_none()
@@ -394,13 +394,29 @@ impl Planning<'_> {
         }
         let row = self.rd.own_row(t, e);
         let copies_state = row.extend.is_some() && row.copy == crate::dast::CopyKind::CopyWithState;
-        let source = row.extend.filter(|&p| {
-            let plan = &self.ar.refs[p.index()];
-            !row.copy.unlinked()
-                && !plan.names_nothing()
-                && plan.prop.is_none()
-                && plan.entries.is_empty()
-        });
+        let linked = |ar: &Arenas, row: &Elem| {
+            row.extend.filter(|&p| {
+                let plan = &ar.refs[p.index()];
+                !row.copy.unlinked()
+                    && !plan.names_nothing()
+                    && plan.prop.is_none()
+                    && plan.entries.is_empty()
+            })
+        };
+        let mut source = linked(&self.ar, row);
+        // An extend's clone in a copied container (`<section copy="$s"/>`)
+        // is an extend in the copy: of the clone of what its original
+        // extends, or of that itself where it wasn't copied (COPIES-1.4).
+        if source.is_none()
+            && row.cloned
+            && row.copy.unlinked()
+            && let Some(((wt, w), maps)) = self.clones.origin(t, e)
+            && let Some(p) = linked(&self.ar, self.rd.own_row(wt, w))
+        {
+            let maps = maps.into_iter().cloned().collect();
+            let mut remap = super::remap::Remap::new(*self.rd, maps, true);
+            source = Some(remap.reference(&mut self.ar, p));
+        }
         let mut nodes = Vec::new();
         for _ in 0..64 {
             let row = self.rd.referent_row(t, e);

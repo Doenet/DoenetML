@@ -40,13 +40,15 @@ impl Outlining<'_> {
         self.add_inner_inputs_of(|el| (el.extend.is_none() || copied_sheet(el)) && is_sheet(el));
     }
 
-    /// Add the box of each pretzel's problem, before copies are made: the
-    /// normalizer doesn't write it, as it does a fraction input's, and a
-    /// copy of the pretzel has the boxes its original has by then.
-    pub(super) fn add_pretzel_boxes(&mut self) {
+    /// Add the boxes the normalizer doesn't write, before copies are made,
+    /// so a copy has the boxes its original has by then: a pretzel's
+    /// problem's, and those of an extend of a fraction input (#4905).
+    pub(super) fn add_unwritten_boxes(&mut self) {
+        let dast = self.dast;
         self.add_inner_inputs_of(|el| {
             el.component_type
                 .plays(crate::components::Role::PretzelProblem)
+                || el.node != NodeId::NONE && dast.extends_fraction_input(el.node)
         });
     }
 

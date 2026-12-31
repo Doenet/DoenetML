@@ -11460,6 +11460,21 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(n)
     }
 
+    /// The first `n` ports of each box of the fraction input `p` names,
+    /// in order, which an extend's boxes are; None where the element is no
+    /// `extend` of it but bound to it by its author.
+    pub(crate) fn boxes_extended(&mut self, p: RefId, n: usize) -> Option<Vec<Vec<Source>>> {
+        let row = self.elem();
+        let node = match row.node {
+            NodeId::NONE => row.source(),
+            node => node,
+        };
+        if node == NodeId::NONE || !self.p.rd.dast.extends_fraction_input(node) {
+            return None;
+        }
+        self.p.boxes_named(self.t, p, n)
+    }
+
     // The inputs the element owns (ADR 0045).
 
     /// The `k`-th input the element owns, as its type declares them
