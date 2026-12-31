@@ -470,6 +470,9 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         outlineOffset: "2px",
         outlineColor: creditColor,
         outlineWidth: "2px",
+        // The ring a reader finds the focused field by: MathQuill's own is the
+        // shadow taken off above.
+        ...(focused ? { outlineStyle: "solid" } : {}),
         backgroundColor: "var(--canvas)",
         minWidth: `${minWidth > 0 ? minWidth : 0}px`,
         // Disabled, as `DoenetViewer`'s: border and background one muted
