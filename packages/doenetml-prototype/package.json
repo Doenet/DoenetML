@@ -120,6 +120,9 @@
                 "../virtual-keyboard:build",
                 "../i18n:build"
             ]
+        },
+        "dev": {
+            "command": "node ../../scripts/copy-test-code.ts && vite"
         }
     },
     "peerDependencies": {
