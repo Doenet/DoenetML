@@ -139,7 +139,7 @@ pub struct View {
     /// while a tick describes them.
     before: Option<BTreeMap<u32, Option<Element>>>,
     /// Each component's html id in this build, by component index.
-    html_id_of: Vec<Option<String>>,
+    html_id_of: Rc<[Option<String>]>,
     /// The opaque html ids handed out, for the life of the view.
     opaque: ids::Opaque,
     /// What is being typed into each math input (#3359), and the inputs
@@ -547,7 +547,7 @@ impl View {
             }
         }
         self.ids = ids.into();
-        self.html_id_of = self.html_ids(doc, &keys);
+        self.html_id_of = self.html_ids(doc, &keys).into();
     }
 
     /// Record that element `id` is described again this tick: what it was

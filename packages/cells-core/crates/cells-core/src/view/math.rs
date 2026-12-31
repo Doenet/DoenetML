@@ -11,7 +11,7 @@ use crate::program::ValueType;
 use super::elements::{Contract, Props, atom_prop_name, props};
 use super::graph::insert_text_style;
 use super::read::{BLANK, Reader, prop_cell};
-use super::values::{embedded_input, holds_rows, number_latex};
+use super::values::{embedded_input, holds_rows, md_rows, number_latex};
 
 /// Whether the cell of `c`'s prop `name` holds text (the bridge's
 /// `cell_holds(cell) === "text"`).
@@ -282,6 +282,16 @@ fn insert_template(template: Option<(String, Vec<u32>)>, out: &mut Props) {
     }
 }
 
+/// The html id of each row `<md>` or `<mdn>` `c` shows, in order: its rows
+/// are no elements of their own, and a `<ref>` to one links to its id.
+fn insert_row_ids(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let rows = md_rows(r, c);
+    let ids: Vec<&str> = rows.iter().filter_map(|&row| r.html_id(row)).collect();
+    if !ids.is_empty() && ids.len() == rows.len() {
+        out.insert("rowHtmlIds".into(), ids.into());
+    }
+}
+
 /// What a display keeps of its children: an input written in it (an
 /// `<me>`'s), or a row that holds one (an `<md>`'s), those of what stands as
 /// its children (a repeat's) too.
@@ -434,6 +444,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                         ("renderMode", if rows { "align" } else { "display" }.into()),
                     ]);
                     insert_template(r.md_template(c), &mut out);
+                    insert_row_ids(r, c, &mut out);
                     insert_text_style(r, c, &mut out);
                     out
                 })
@@ -481,6 +492,7 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                         ("renderMode", "align".into()),
                     ]);
                     insert_template(r.md_template(c), &mut out);
+                    insert_row_ids(r, c, &mut out);
                     insert_text_style(r, c, &mut out);
                     out
                 })
