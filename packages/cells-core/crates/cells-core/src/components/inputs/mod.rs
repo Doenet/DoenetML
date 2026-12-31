@@ -1193,7 +1193,9 @@ pub(crate) mod slider {
                 .and_then(|t| t.trim().parse::<f64>().ok())
                 .filter(|v| v.is_finite())
         };
-        super::item_slider::warn_text(ctx)?;
+        if (ctx.content_written()?.iter()).any(|w| matches!(w, Written::Text)) {
+            super::item_slider::warn_text(ctx);
+        }
         let step = ctx.written_attr_text("step").map(|t| t.trim().to_string());
         let step_ok = !literal(ctx, "step").is_some_and(|v| v <= 0.0);
         if !step_ok {

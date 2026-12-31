@@ -1762,8 +1762,8 @@ impl Dast {
         }
     }
 
-    /// Each `<matrixInput>` with no `bindValueTo` whose one child is a
-    /// reference, or a `<math>` where the input is written among content
+    /// Each `<matrixInput>` with no `bindValueTo`, and no `extend`, which
+    /// takes no content (REFERENCES-1.9), whose one child is a reference, or a `<math>` where the input is written among content
     /// (`write_before_in_setup`), with that child.
     pub(crate) fn matrix_input_children(&self) -> Vec<(NodeId, NodeId)> {
         NodeId::below(self.len())
@@ -1771,11 +1771,13 @@ impl Dast {
                 self.kind(n) == NodeKind::Element
                     && self.str(n) == "matrixInput"
                     && self.attr(n, "bindValueTo").is_none()
+                    && self.attr_peek(n, "extend").is_none()
             })
             .filter_map(|n| {
-                // Its label and descriptions aside.
+                // Its label and descriptions aside, and text, which it
+                // doesn't take.
                 let mut held = self.children(n).iter().copied().filter(|&c| {
-                    !(self.kind(c) == NodeKind::Text && self.str(c).trim().is_empty())
+                    self.kind(c) != NodeKind::Text
                         && !(self.kind(c) == NodeKind::Element
                             && matches!(self.str(c), "label" | "shortDescription" | "description"))
                 });

@@ -4140,7 +4140,7 @@ mod tests {
         // curve's at its point (#5266).
         // `entry_row_type`: an input bound to a coordinate of an entry of
         // a list of vectors takes it as a vector's (#5313).
-        // `writes_other_than`: a `<matrixInput>` holding what it doesn't
+        // `writes_beside`: a `<matrixInput>` holding what it doesn't
         // take is refused, not left out (#4937).
         // `entry_may_be_one_coordinate`: a point's content an input picks
         // from a list, beside `x`, is an info at load (#4608).

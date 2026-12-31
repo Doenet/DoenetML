@@ -213,6 +213,9 @@ pub(crate) mod bound {
 
     /// Its size and its boxes read from the value it is bound to.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        if ctx.writes_beside(super::BESIDE).0 {
+            super::super::item_slider::warn_text(ctx);
+        }
         let attrs = Attrs::of(ctx.record());
         let p = attrs.bindValueTo.ok_or_else(|| {
             Error::Unsupported("<matrixInput bindValueTo> with no reference".into())
@@ -343,6 +346,9 @@ pub(crate) mod cell {
     }
 }
 
+/// What a matrix input holds beside what it is bound to.
+const BESIDE: &[&str] = &["label", "shortDescription", "description"];
+
 /// The grid of the boxes' expressions, `rows` by `cols` (ADR 0045); with
 /// `immediate`, of what is being typed in each (#5820).
 fn grid(rows: Port, cols: Port, immediate: bool) -> Aggregate {
@@ -360,13 +366,17 @@ fn grid(rows: Port, cols: Port, immediate: bool) -> Aggregate {
 /// boxes' expressions.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // One reference, or one `<math>`, as its child is its `bindValueTo`
-    // (`Dast::write_matrix_input_children`, #4937); anything else written
-    // in it is refused rather than left out.
-    if ctx.writes_other_than(&["label", "shortDescription", "description"]) {
+    // (`Dast::write_matrix_input_children`, #4937); text is no child of
+    // its; anything else written in it is refused rather than left out.
+    let (text, other) = ctx.writes_beside(BESIDE);
+    if other {
         return Err(Error::Unsupported(
             "a <matrixInput> holding other than one reference: write the reference, or bindValueTo"
                 .into(),
         ));
+    }
+    if text {
+        super::item_slider::warn_text(ctx);
     }
     let attrs = Attrs::of(ctx.record());
     let opts = super::boxes_reading(

@@ -1989,9 +1989,13 @@ impl<'a> Planning<'a> {
         // functions in it, as they are.
         // So do a sortIndices, of the numbers in it, and an intersection, of
         // the objects in it (#4986); and a pretzel, of its problems (#5500).
+        // A matrix input is bound to what it holds (#4937).
         let orders = ty.resolve_prop("componentOrder").is_some()
             || ty.plays(crate::components::Role::PiecewiseFunction)
-            || matches!(d.str(row.node), "sortIndices" | "intersection" | "pretzel");
+            || matches!(
+                d.str(row.node),
+                "sortIndices" | "intersection" | "pretzel" | "matrixInput"
+            );
         // A list's `type` decides how its entries are read, which an extend,
         // the same list again, can't change: an error at it, even naming
         // the source's type (LISTS-2.8, #3075).

@@ -9638,13 +9638,19 @@ impl<'a> PlanCtx<'_, 'a> {
         ))
     }
 
-    /// Whether the element writes a child other than blank text and the
-    /// elements tagged `tags` (a `<label>`): content it doesn't take.
-    pub(crate) fn writes_other_than(&self, tags: &[&str]) -> bool {
+    /// Whether text, and whether anything else, is written in the element
+    /// beside its children named by `tags`.
+    pub(crate) fn writes_beside(&self, tags: &[&str]) -> (bool, bool) {
         let d = self.p.rd.dast;
-        self.content_nodes()
-            .into_iter()
-            .any(|n| !(d.kind(n) == crate::dast::NodeKind::Element && tags.contains(&d.str(n))))
+        let mut found = (false, false);
+        for n in self.content_nodes() {
+            match d.kind(n) {
+                NodeKind::Text => found.0 = true,
+                NodeKind::Element if tags.contains(&d.str(n)) => {}
+                _ => found.1 = true,
+            }
+        }
+        found
     }
 
     pub(crate) fn writes_child(&self, tag: &str) -> bool {

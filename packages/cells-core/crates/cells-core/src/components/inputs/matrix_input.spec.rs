@@ -227,6 +227,20 @@ spec! {
         expect { "mi.expr" = "[[p, ＿]]" }
     }
 
+    // Text is no child of its (#4937): a warning, and the rest is read.
+    case "text written in it is left out, with a warning" {
+        doenet r#"<matrixInput name="m">(1,2)</matrixInput><matrixInput name="p" prefill="7">x<label>L</label></matrixInput><matrixInput name="b">$p and 3</matrixInput><matrixInput name="c" bindValueTo="$p">y</matrixInput>"#;
+        diagnostics["doenet-w0107", "doenet-w0107", "doenet-w0107", "doenet-w0107"]
+        expect { "m.expr" = "[[＿]]", "p.expr" = "[[7]]", "b.expr" = "[[7]]", "c.expr" = "[[7]]" }
+        request { "m[1][1][1].expr" = "3" }
+        expect { "m.expr" = "[[3]]" }
+    }
+
+    case "an extend takes no content" {
+        doenet r#"<math name="a">3</math><matrixInput name="m"/><matrixInput extend="$m">x</matrixInput><matrixInput extend="$m">$a</matrixInput>"#;
+        diagnostics["doenet-e0057", "doenet-e0057"]
+    }
+
     // In a copied container it extends the copy of its source, and its
     // source itself where that wasn't copied (COPIES-1.4).
     case "an extend in a copied section is its source's copy" {

@@ -175,7 +175,9 @@ fn values(ctx: &mut PlanCtx<'_, '_>) -> Result<Vec<Written>> {
             value => out.push(value),
         }
     }
-    warn_text(ctx)?;
+    if (ctx.content_written()?.iter()).any(|w| matches!(w, Written::Text)) {
+        warn_text(ctx);
+    }
     Ok(out)
 }
 
@@ -187,21 +189,20 @@ fn several() -> Error {
     )
 }
 
-/// Text written in a slider, which it doesn't take, a warning at it, as the
-/// current core gives (DIAGNOSTICS-2.1).
-pub(super) fn warn_text(ctx: &mut PlanCtx<'_, '_>) -> Result<()> {
-    if (ctx.content_written()?.iter()).any(|w| matches!(w, Written::Text)) {
-        ctx.warn_with(
-            "doenet-w0107",
-            "Invalid children for `<slider>`: Found invalid children: string",
-            &[
-                ("componentType", "slider".into()),
-                ("children", "string".into()),
-                ("rowOfTabular", "false".into()),
-            ],
-        );
-    }
-    Ok(())
+/// Text written in an input that doesn't take it (a slider, a matrix
+/// input), a warning at the input, as the current core gives
+/// (DIAGNOSTICS-2.1).
+pub(super) fn warn_text(ctx: &mut PlanCtx<'_, '_>) {
+    let tag = ctx.component_type().tag();
+    ctx.warn_with(
+        "doenet-w0107",
+        &format!("Invalid children for `<{tag}>`: Found invalid children: string"),
+        &[
+            ("componentType", tag.into()),
+            ("children", "string".into()),
+            ("rowOfTabular", "false".into()),
+        ],
+    );
 }
 
 /// The number a slider is bound to by `p`: a text's is the one it writes,
