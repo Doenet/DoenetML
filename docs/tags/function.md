@@ -1901,12 +1901,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<function name=\"f\" maxima=\"(2,3)\">x^2</function>"'
             - 'after the load: no warning at "<function name=\"g\" through=\"(0,0) (1,1)\">x^2</function>"'
-    cells:
-        ref: "#5870"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no warning at "<function name=\"f\" maxima=\"(2,3)\">x^2</function>"'
-            - 'after the load: no warning at "<function name=\"g\" through=\"(0,0) (1,1)\">x^2</function>"'
 ```
 
 ### function.interpolated-points: `minima`, `maxima` and `extrema` say where it turns, and may leave a coordinate out

@@ -551,6 +551,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-legend-label-unpaired": "legend-label-not-drawn",
     "cells-limit-reached": "cells-limit-reached",
     "cells-line-one-point": "line-through-one-point-twice",
+    "cells-function-formula-ignored": "function-formula-ignored",
     "cells-angle-lines-never-meet": "angle-lines-make-no-angle",
     "cells-list-may-be-one": "list-compared-may-be-one",
     "cells-list-never-equal": "list-compared-never-equal",

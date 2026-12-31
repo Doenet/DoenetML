@@ -3954,6 +3954,9 @@ angle-lines-make-no-angle =
        *[fixed] The lines of `betweenLines` are parallel, the same line, or one has no value, so they make no angle: the `<angle>` is blank.
     }
 
+function-formula-ignored =
+    The formula of this `<function>` is ignored: `through`, `minima`, `maxima` or `extrema` give its values. Remove the formula or those attributes.
+
 line-through-one-point-twice =
     The two points this `<line>` goes through are the same point, so they do not make a line.
 

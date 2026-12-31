@@ -4225,7 +4225,12 @@ impl<'a> PlanCtx<'_, 'a> {
     /// container's value props read as its content (a `<cell>`'s `text`,
     /// `math`). None written for a clone.
     pub(crate) fn content_nodes(&self) -> Vec<NodeId> {
-        let node = self.node();
+        self.content_nodes_of(self.node())
+    }
+
+    /// [`Self::content_nodes`] of the element written at `node`, a member
+    /// the element plans.
+    pub(crate) fn content_nodes_of(&self, node: NodeId) -> Vec<NodeId> {
         if node == NodeId::NONE {
             return Vec::new();
         }
