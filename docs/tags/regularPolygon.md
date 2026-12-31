@@ -298,12 +298,6 @@ expectedFailures:
             - "after the load: renders c: vertices"
             - 'after the load: no warning at "center=\"\""'
             - 'after the load: no warning at "radius=\"\""'
-    cells:
-        ref: "#4169"
-        reason: "an empty measure is a blank, with no warning"
-        fails:
-            - "after the load: renders c: vertices"
-            - 'after the load: no warning at "radius=\"\""'
 ```
 
 ### regularPolygon.overspecified: what its placement doesn't use is ignored, with a warning
@@ -477,13 +471,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "vertices=\"3\""'
             - 'after the load: no error at "center=\"3\""'
-    cells:
-        ref: "#4070"
-        reason: "a number for the center is an error at the whole tag, and the polygon isn't made"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "center=\"3\""'
-            - 'after the load: unexpected error cells-bad-math at "<regularPolygon name=\"b\" numVertices=\"4\" center=\"3\"/>"'
 ```
 
 ```yaml case

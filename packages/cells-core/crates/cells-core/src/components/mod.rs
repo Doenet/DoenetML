@@ -3283,7 +3283,19 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         Some(_) => return false,
         None => match ty.combined_names().find(|n| n.eq_ignore_ascii_case(attr)) {
             Some(n) => n,
-            None => return false,
+            // One another prop's name stands for (a regular polygon's
+            // `radius`, its circumradius, #4169).
+            None => match (ty.def().attributes.iter())
+                .any(|a| a.name.eq_ignore_ascii_case(attr))
+                .then(|| {
+                    ty.alternate_names()
+                        .find(|(from, _)| from.eq_ignore_ascii_case(attr))
+                })
+                .flatten()
+            {
+                Some((_, to)) => to,
+                None => return false,
+            },
         },
     };
     match ty.prop_type(name) {

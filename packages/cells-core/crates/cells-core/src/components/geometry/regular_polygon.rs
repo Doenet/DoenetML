@@ -282,7 +282,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         at.draggable,
     );
     warn_unused(ctx, attrs.vertices.len(), attrs.center.is_some());
-    let center = super::in_plane(ctx, "center", attrs.center)?;
+    let center = match super::number_for_a_point(ctx, "center", &attrs.center) {
+        Some(blank) => Some(blank),
+        None => super::in_plane(ctx, "center", attrs.center)?,
+    };
     let vertices = attrs.vertices;
     if let (None, [v1, v2, ..]) = (&center, &vertices[..]) {
         super::warn_if_one_place(ctx, "vertices", &[[v1, v2]]);

@@ -113,6 +113,31 @@ fn warn_if_one_place(ctx: &mut PlanCtx<'_, '_>, attr: &str, pairs: &[[&GivenPoin
     ctx.warn_at_attribute(attr, "cells-shape-points-coincide", message, &args);
 }
 
+/// The blank point that attribute `name` gives where a number is written
+/// for it (`center="3"`), a point of one coordinate: an error at the
+/// attribute, and the shape is made, not drawn (#4070). None for any other.
+fn number_for_a_point(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &'static str,
+    given: &Option<PointAttr>,
+) -> Option<GivenPoint> {
+    use crate::Error;
+    let Some(PointAttr::OtherDims(coords, Error::BadMath { text, .. })) = given else {
+        return None;
+    };
+    if coords.len() != 1 || text.trim().parse::<f64>().is_err() {
+        return None;
+    }
+    let error = Error::BadMath {
+        text: text.clone(),
+        reason: crate::error::NO_POINT.into(),
+    };
+    ctx.error_not_boxing(&error.at_attr(name));
+    // The blank, which shows as one (ADR 0046).
+    let blank = || Source::constant(crate::program::MISSING);
+    Some(GivenPoint::Tuple([blank(), blank()]))
+}
+
 /// The point `given` for attribute `name` of a shape drawn in the plane:
 /// one of three coordinates, written or named by a reference, loses its
 /// third, with a warning at the attribute (#2989, #4072).
