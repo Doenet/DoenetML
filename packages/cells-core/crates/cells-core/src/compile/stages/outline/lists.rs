@@ -163,6 +163,13 @@ impl Outlining<'_> {
                     &orders,
                     &held,
                 );
+                // One made from itself is a cycle, not a mix with what it
+                // holds (NAMES-1.7, #5414).
+                if matches!(r, Err(Error::ListKindsMix { .. }))
+                    && let Some(cycle) = self.list_cycle(t, e)
+                {
+                    r = Err(cycle);
+                }
                 let item = r.as_ref().ok().and_then(|s| s.item);
                 if held.get(&(t, e)).copied() != item {
                     changed = true;
@@ -1086,6 +1093,55 @@ impl Outlining<'_> {
             .zip(own)
             .map(|(w, own)| if own { None } else { w })
             .collect()
+    }
+
+    /// The cycle `<list>` `e` of template `t` is on, made from itself by an
+    /// extend or a reference among its items, through other lists too
+    /// (NAMES-1.7, #5414); marked at the list's own reference on it.
+    fn list_cycle(&self, t: TemplateId, e: ElemId) -> Option<Error> {
+        let d = self.dast;
+        let rd = self.rd();
+        // The references list `x` is made from, with what each names whole.
+        let made_from = |(xt, x): (TemplateId, ElemId)| {
+            let node = self.outlined(xt).elems[x.index()].node;
+            let is_list = node != NodeId::NONE && d.str(node) == "list";
+            let extend = is_list
+                .then(|| d.attr_peek(node, "extend"))
+                .flatten()
+                .and_then(|a| rd.single_macro(a));
+            let kids = if is_list { d.children(node) } else { &[] };
+            let items = kids.iter().copied();
+            let items = items.filter(|&n| d.kind(n) == NodeKind::Macro);
+            (extend.into_iter().chain(items))
+                .filter_map(|m| {
+                    let [name] = d.macro_path(m) else {
+                        return None;
+                    };
+                    if d.macro_has_index(m) {
+                        return None;
+                    }
+                    let (hops, y) = rd.lookup_in_doc(xt, x, *name, 0, m).ok().flatten()?;
+                    Some((m, (rd.template_up(xt, hops), y)))
+                })
+                .collect::<Vec<_>>()
+        };
+        made_from((t, e)).into_iter().find_map(|(m, first)| {
+            let mut seen = HashSet::default();
+            let mut stack = vec![first];
+            while let Some(at) = stack.pop() {
+                if at == (t, e) {
+                    return Some(Error::CycleAt {
+                        label: format!("${}", d.macro_written(m)),
+                        marks: vec![m],
+                        boxes: Vec::new(),
+                    });
+                }
+                if seen.insert(at) {
+                    stack.extend(made_from(at).into_iter().map(|(_, y)| y));
+                }
+            }
+            None
+        })
     }
 
     /// What `<list>` `e` of template `t` settles as, its references `refs`,

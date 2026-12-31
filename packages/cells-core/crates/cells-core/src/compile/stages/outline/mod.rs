@@ -1223,6 +1223,14 @@ impl<'a> Outlining<'a> {
     fn add_elem_inner(&mut self, t: TemplateId, el: NodeId, name_scope: ElemId) -> Result<ElemId> {
         let d = self.dast;
         let tag = d.str(el);
+        // A case, an else or an option extended outside its choice, which
+        // reads its own (REFERENCES-1.9, #4990).
+        if d.attr_peek(el, "extend").is_some()
+            && d.copy_kind(el) == Some(CopyKind::Extend)
+            && let Some(error) = part_of_a_choice(tag)
+        {
+            return Err(error);
+        }
         // What the parent declares a child of the tag is, else the tag's
         // own type (ADR 0055).
         let parent = (name_scope != ROOT_SCOPE)

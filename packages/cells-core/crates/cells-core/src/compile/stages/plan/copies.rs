@@ -2299,6 +2299,58 @@ impl<'a> Planning<'a> {
         None
     }
 
+    /// Plan element `e` of template `t`, an extend of an entry of a list of
+    /// points or vectors written as text (`$vl[2]`), that writes only
+    /// attributes `own`: the entry again, with what can be dragged, its
+    /// hold, its label name and its style its own (REFERENCES-1.5, #5311). False for
+    /// any other attribute.
+    fn plan_entry_extended(&mut self, t: TemplateId, e: ElemId, own: &[String]) -> bool {
+        const DRAGS: [&str; 3] = ["draggable", "headDraggable", "tailDraggable"];
+        let row = self.rd.own_row(t, e);
+        let (ty, node) = (row.component_type, row.node);
+        let d = self.rd.dast;
+        let drags: Vec<&str> = (DRAGS.iter().copied())
+            .filter(|n| own.iter().any(|o| o.eq_ignore_ascii_case(n)))
+            .collect();
+        // One written with a reference is read by the type's planner.
+        let literal = |n: &&str| {
+            d.attr(node, n)
+                .is_none_or(|a| self.rd.attr_text(a).is_some())
+        };
+        if !drags.iter().all(literal)
+            || !own.iter().all(|o| {
+                DRAGS.iter().any(|n| o.eq_ignore_ascii_case(n))
+                    || o.eq_ignore_ascii_case("labelIsName")
+                    // Held, as a bare extend of an element is (#4557).
+                    || (o.eq_ignore_ascii_case("fixed") || o.eq_ignore_ascii_case("fixLocation"))
+                        && self.rd.attr_flag(node, o)
+                        && (HOLD_PROPS.iter().position(|h| h.eq_ignore_ascii_case(o)))
+                            .is_some_and(|k| !self.flags_named[k])
+                    || ty.prop_defs().iter().any(|def| {
+                        matches!(def.from, PropFrom::Display | PropFrom::Style)
+                            && def.name.eq_ignore_ascii_case(o)
+                    })
+            })
+        {
+            return false;
+        }
+        let set: Vec<(usize, bool)> = DRAGS
+            .iter()
+            .filter_map(|n| {
+                // The head and the tail go as the whole does.
+                let by = if drags.contains(n) { n } else { &DRAGS[0] };
+                (drags.contains(by))
+                    .then(|| Some((ty.prop_index(n)?, self.rd.attr_flag(node, by))))?
+            })
+            .collect();
+        self.plan_bare_copy(t, e);
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        for (pi, on) in set {
+            props[pi] = Source::constant(if on { 1.0 } else { 0.0 });
+        }
+        true
+    }
+
     /// The clone in a copied container that reference `p` of template `t`
     /// names, where it was cloned from an element the author wrote: in `t`,
     /// or along a path to another template (a `<case>` or an iteration in
@@ -2822,6 +2874,14 @@ impl<'a> Planning<'a> {
                 return Ok(());
             }
         }
+        if let Some(p) = extend
+            && copy == CopyKind::Extend
+            && !has_children
+            && let Some(CopiedEntry::Text) = self.copied_entry(t, p)
+            && self.plan_entry_extended(t, e, &own_attrs)
+        {
+            return Ok(());
+        }
         let mut record = self.parsed.record(t, e)?;
         if !starts.is_empty() {
             record = record.without(ty, starts);
@@ -2854,8 +2914,21 @@ impl<'a> Planning<'a> {
                 // clone (`<p extend="$a">B</p>` in an extend of the group
                 // holding `a`) takes the clone's, as a copy of it does
                 // (#4897).
+                // So does one of an entry of a list of points or vectors
+                // the element written there (REFERENCES-1.5, #5311).
                 let r = (self.copied_referent(t, copy, p))
                     .or_else(|| self.clone_referent(t, p))
+                    .or_else(|| match self.copied_entry(t, p) {
+                        Some(CopiedEntry::Element(x)) => Some(Referent::Here(x)),
+                        _ => None,
+                    })
+                    // And of an entry of a collect.
+                    .or_else(|| {
+                        (self.names_collected(p))
+                            .then(|| self.entry_written_at(t, p))
+                            .flatten()
+                            .map(Referent::Here)
+                    })
                     .ok_or_else(|| {
                     Error::Unsupported(format!(
                         "attributes or children on an extend of '${}', which names no element; a bare extend of it works",

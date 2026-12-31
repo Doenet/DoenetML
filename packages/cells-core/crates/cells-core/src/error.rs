@@ -344,6 +344,17 @@ pub enum Error {
         /// The tag of the extending element.
         component_type: String,
     },
+    /// An extend of, or a reference to, a case, an else or an option, which
+    /// is no component of its own (`doenet-e0061`, REFERENCES-1.9).
+    #[error(
+        "`<{tag}>` is part of a `<{parent}>`, and means something only there, so it can't be extended."
+    )]
+    PartOfAChoice {
+        /// The part's tag.
+        tag: String,
+        /// The tag it is part of.
+        parent: &'static str,
+    },
     /// An element's `extend` names a component no chain of relations makes
     /// one of the element's type (ADR 0076 §3): which relation is missing,
     /// and the form that works (DIAGNOSTICS-2.3).

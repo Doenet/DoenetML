@@ -4612,15 +4612,6 @@ expect:
         - { level: error, marks: type="math", quotes: ["$a", copy], code: doenet-e0056 }
         - { level: error, marks: type="text", quotes: ["$b", copy], code: doenet-e0056 }
         - { level: error, marks: type="number", quotes: ["$c", copy], code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#4988"
-        reason: "a type other than the source's is another error, at the tag"
-        fails:
-            - 'after the load: no error at "type=\"text\""'
-            - 'after the load: no error at "type=\"number\""'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$b\" type=\"text\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$c\" type=\"number\"/>"'
 ```
 
 ```yaml case
@@ -4668,16 +4659,6 @@ expect:
         - { level: error, marks: '<else extend="$e"/>', quotes: [<else>, <conditionalContent>], code: doenet-e0061 }
         - { level: error, marks: '<option extend="$o"/>', quotes: [<option>, <select>], code: doenet-e0061 }
         - { level: error, marks: '$o', quotes: [<option>, <select>], code: doenet-e0061 }
-expectedFailures:
-    cells:
-        ref: "#4990"
-        reason: "an else is no tag, and an option's name is unknown"
-        fails:
-            - 'after the load: no error at "<else extend=\"$e\"/>"'
-            - 'after the load: no error at "<option extend=\"$o\"/>"'
-            - 'after the load: no error at "$o"'
-            - 'after the load: unexpected error doenet-e0002 at "<else extend=\"$e\"/>"'
-            - "after the load: unexpected error doenet-e0104 at \"$o\""
 ```
 
 ```yaml case

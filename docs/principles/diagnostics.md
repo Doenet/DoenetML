@@ -4685,15 +4685,6 @@ expect:
         - { level: error, marks: <shuffle name="sh"><number>3</number><text>a</text></shuffle> }
         - { level: error, marks: <sortIndices name="si"><number>3</number><text>a</text></sortIndices> }
         - { level: error, marks: <list name="l"><math>1</math><text>a</text></list> }
-expectedFailures:
-    cells:
-        ref: "#5766"
-        reason: "a math made from the sort, the shuffle or the list has an error of its own"
-        fails:
-            - "after the load: r shows"
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$s\"/>"'
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$sh\"/>"'
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$l\"/>"'
 ```
 
 ```yaml case

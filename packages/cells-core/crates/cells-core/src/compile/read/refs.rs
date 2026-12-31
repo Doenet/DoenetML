@@ -8950,7 +8950,8 @@ impl<'a> SourceReader<'a> {
                 // groups of one (LISTS-2.4, #4584).
                 while let At::Elem(e) = at
                     && prop.is_none()
-                    && let Some(x) = self.group_one_elem(cur_t, e)
+                    && let Some(x) = (self.group_one_elem(cur_t, e))
+                        .or_else(|| self.module_one_elem(cur_t, e))
                     // A math written with no entries takes no index: the
                     // group's error, at the reference (NAMES-1.3).
                     && self.entries_of_original(ar, cur_t, x)? != Some(0)
@@ -9086,6 +9087,41 @@ impl<'a> SourceReader<'a> {
                         return Ok(p);
                     }
                     steps.pop();
+                }
+                // `$cc[2]` where a branch holds nothing: the index is each
+                // other branch's, read through the elements made for it,
+                // and names nothing while that one is shown (#5514).
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && prop.is_none()
+                    && d.part_indices(part).count() == 1
+                    && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    && self.nothing_in_some(cid)
+                    && let Some(rest) = self.names_after(m, first + i)
+                    && let index = self.plan_index(ar, t, scope, expr, display)?
+                    && let Some(id) = self.branch_item(ar, cid, &[], &index, &rest, hops, &steps)
+                {
+                    let (branch, shown) = if self.choice(cid).reactive {
+                        ("case", "shown")
+                    } else {
+                        steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+                        ("option", "picked")
+                    };
+                    steps.push(Step::Iface(cid, Box::new([id])));
+                    let message = format!(
+                        "'${}' names nothing while the {branch} {shown} holds nothing: it shows a blank then",
+                        d.macro_written(m)
+                    );
+                    ar.warn(self.extend_mark(m), "doenet-i0054", &message);
+                    return Ok(ar.push_ref(RefPlan {
+                        then: None,
+                        hops,
+                        steps,
+                        prop: None,
+                        entries: Vec::new(),
+                        display: RefDisplay::Written,
+                        node: m,
+                    }));
                 }
                 // `$cc[2]` of a conditional whose cases don't each hold one
                 // component of one type: an error at the reference, decided
@@ -11120,20 +11156,28 @@ impl<'a> SourceReader<'a> {
         if ar.prop_sel(self.dast, ty, name).is_some() {
             return None;
         }
-        // A module holding one component, its attributes and a setup
-        // aside, stands for it as a group of one does (LISTS-2.4, #5276).
-        let el = &self.outlined(t).elems[e.index()];
-        if el.component_type.plays(Role::Module) && matches!(el.body, Body::Plain) {
-            let mut held = el.children.iter().filter(|c| match c {
-                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                c => !self.never_shown(t, c),
-            });
-            return match (held.next(), held.next()) {
-                (Some(&Child::Elem(k)), None) => Some(k),
-                _ => None,
-            };
+        if ty.plays(Role::Module) {
+            return self.module_one_elem(t, e);
         }
         self.one_held(t, e)
+    }
+
+    /// The one component plain module `e` of template `t` holds, its
+    /// attributes and a setup aside, which it stands for as a group of one
+    /// does (LISTS-2.4, #5276, #5286). None for anything else.
+    fn module_one_elem(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.component_type.plays(Role::Module) || !matches!(el.body, Body::Plain) {
+            return None;
+        }
+        let mut held = el.children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            c => !self.never_shown(t, c),
+        });
+        match (held.next(), held.next()) {
+            (Some(&Child::Elem(k)), None) => Some(k),
+            _ => None,
+        }
     }
 
     /// Whether element `e` of template `t` is a select written with nothing
@@ -14735,6 +14779,101 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// The conditional or the select of one pick that is all branch `b` of
+    /// a choice shows, through groups of one.
+    pub(in crate::compile) fn choice_shown(&self, b: TemplateId) -> Option<ChoiceId> {
+        let x = self.stood_for(b, self.one_elem(b)?);
+        match self.outlined(b).elems[x.index()].body {
+            Body::Choice(c) if self.shows_one_branch(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    /// Whether choice `c` shows one of its branches at a time: a
+    /// conditional, or a select that picks one.
+    fn shows_one_branch(&self, c: ChoiceId) -> bool {
+        self.choice(c).reactive || self.choice(c).num_to_select == Some(1)
+    }
+
+    /// Whether branch `b` of a choice shows nothing, whatever is chosen: it
+    /// is empty, or holds one empty group, or a choice whose every branch
+    /// is so (VALUES-1.7).
+    pub(in crate::compile) fn shows_nothing(&self, b: TemplateId) -> bool {
+        if self.components(b, &self.outlined(b).children).is_empty() {
+            return true;
+        }
+        if let Some(c) = self.choice_shown(b) {
+            return self
+                .choice(c)
+                .branches
+                .iter()
+                .all(|&ib| self.shows_nothing(ib));
+        }
+        let Some(x) = self.one_elem(b) else {
+            return false;
+        };
+        let x = self.stood_for(b, x);
+        let el = &self.outlined(b).elems[x.index()];
+        el.component_type.plays(Role::Group)
+            && matches!(el.body, Body::Plain)
+            && !self.is_container_copy_pending(b, x)
+            && self.components(b, &el.children).is_empty()
+    }
+
+    /// Whether group `x` of template `b` is made from another, whose
+    /// content it may not hold yet.
+    fn is_container_copy_pending(&self, b: TemplateId, x: ElemId) -> bool {
+        let el = &self.outlined(b).elems[x.index()];
+        el.extend.is_some()
+            || el.node != NodeId::NONE
+                && ["extend", "copy", "copyWithState"]
+                    .iter()
+                    .any(|a| self.dast.attr_peek(el.node, a).is_some())
+    }
+
+    /// Whether choice `cid`, which shows one branch at a time, has one that
+    /// shows nothing, itself or through a choice inside it, and otherwise
+    /// one component in each, of types that join: an index after it reads
+    /// into the one shown, and names nothing while there is none
+    /// (CHOICES-1.5, VALUES-1.7, #5514).
+    pub(in crate::compile) fn nothing_in_some(&self, cid: ChoiceId) -> bool {
+        let (mut types, mut nothing) = (Vec::new(), false);
+        self.types_shown(cid, 0, &mut types, &mut nothing)
+            && nothing
+            && !types.is_empty()
+            && (types.iter().all(|&ty| ty == types[0])
+                || crate::components::types::join(&types).is_some())
+    }
+
+    /// The types of the one component each branch of choice `cid` shows,
+    /// pushed on `types`, and whether any shows nothing; false where one
+    /// holds other than one element.
+    fn types_shown(
+        &self,
+        cid: ChoiceId,
+        depth: u32,
+        types: &mut Vec<ComponentType>,
+        nothing: &mut bool,
+    ) -> bool {
+        depth < 8
+            && self.shows_one_branch(cid)
+            && self.choice(cid).branches.iter().all(|&b| {
+                if self.shows_nothing(b) {
+                    *nothing = true;
+                    return true;
+                }
+                if let Some(c) = self.choice_shown(b) {
+                    return self.types_shown(c, depth + 1, types, nothing);
+                }
+                let Some(x) = self.one_elem(b) else {
+                    return false;
+                };
+                let ty = self.outlined(b).elems[self.stood_for(b, x).index()].component_type;
+                types.push(ty);
+                !ty.plays(Role::Group)
+            })
+    }
+
     /// The type branches `branches` each holding one component show as
     /// one: the type theirs join in, or the one type every branch's
     /// component has (a repeat in each, a list in each). None when they
@@ -15135,6 +15274,22 @@ impl<'a> SourceReader<'a> {
                 tag: d.str(n).to_string(),
             };
         }
+        // The branch itself, named whole (`$o`), is no component
+        // (REFERENCES-1.9, #4990).
+        if !indexed
+            && d.macro_path(m).len() == 1
+            && let Some(n) = crate::compile::Names::default().only(d, name)
+            && let Some(error) = crate::compile::part_of_a_choice(match d.str(n) {
+                // An `<else>` is read as a case with no condition.
+                "case" if d.attr_peek(n, "condition").is_none() => "else",
+                tag => tag,
+            })
+        {
+            return Error::AtNode {
+                mark: m,
+                error: Box::new(error),
+            };
+        }
         Error::UnknownName(name.into())
     }
 
@@ -15306,6 +15461,20 @@ struct Reached {
     /// Whether `steps` end with a name every branch of a choice declares
     /// (`$cc.x`), `e` the first branch's.
     after_iface: bool,
+}
+
+/// The error of an extend of, or a reference to, a `<tag>` that is part of
+/// a choice; None for any other tag.
+pub(in crate::compile) fn part_of_a_choice(tag: &str) -> Option<Error> {
+    let parent = match tag {
+        "option" => "select",
+        "case" | "else" => "conditionalContent",
+        _ => return None,
+    };
+    Some(Error::PartOfAChoice {
+        tag: tag.to_string(),
+        parent,
+    })
 }
 
 /// Whether planning a reference failed because it names nothing, which is an

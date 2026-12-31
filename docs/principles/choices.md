@@ -7860,14 +7860,6 @@ expectedFailures:
         reason: "the info goes once the index names an entry"
         fails:
             - 'no info at "$cc[1]"'
-    cells:
-        ref: "#5514"
-        reason: "an error, which counts the empty branch as holding several"
-        fails:
-            - 'after the load: p shows'
-            - 'no info at "$cc[1]"'
-            - 'unexpected error doenet-e0095 at "$cc[1]"'
-            - 'after step 1 (setBoolean): p shows'
 ```
 
 ```yaml case
@@ -7896,20 +7888,6 @@ expectedFailures:
             - 'after step 6 (load): p shows'
             - 'after step 6 (load): no error at "$s[1]"'
             - 'after step 6 (load): unexpected warning doenet-w0188 at "$s[1]"'
-    cells:
-        ref: "#5514"
-        reason: "an error, which counts the empty option as holding several"
-        fails:
-            - 'after the load: no info at "$s[1]"'
-            - 'after the load: unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 1 (load): no info at "$s[1]"'
-            - 'after step 1 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 2 (load): no info at "$s[1]"'
-            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 3 (load): no info at "$s[1]"'
-            - 'after step 3 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 4 (load): no info at "$s[1]"'
-            - 'after step 4 (load): unexpected error doenet-e0095 at "$s[1]"'
 ```
 
 ```yaml case

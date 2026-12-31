@@ -974,14 +974,21 @@ impl Outlining<'_> {
                         }
                         continue;
                     }
-                    if !self.settled.choices[c].reactive {
-                        continue;
-                    }
                     let own = el.name != StrId::NONE
                         && self.settled.names.id_of(d, el.name) == Some(id)
                         || groups
                             .get_or_insert_with(|| self.groups_of_a_choice())
                             .contains(&(cid, id));
+                    if own
+                        && let read = self.choice_followed(cid)
+                        && self.rd().nothing_in_some(read)
+                    {
+                        self.make_shown_item(read, m, i, expr, &rest);
+                        continue;
+                    }
+                    if !self.settled.choices[c].reactive {
+                        continue;
+                    }
                     let path: Box<[NameId]> = if own { Box::new([]) } else { Box::new([id]) };
                     self.make_member_clones(cid, &path);
                     if self.rd().iface_indexable_by(cid, &path, !rest.is_empty()) {
@@ -1040,6 +1047,38 @@ impl Outlining<'_> {
     }
 
     /// Make what index `expr`, at place `i` of reference `m` with names
+    /// `rest` after it, reads after choice `cid`, a branch of which holds
+    /// nothing ([`SourceReader::nothing_in_some`]), those of the choices its
+    /// branches show first, which its own read (#5514).
+    fn make_shown_item(&mut self, cid: ChoiceId, m: NodeId, i: usize, expr: &[NodeId], rest: &str) {
+        for b in self.settled.choices[cid.index()].branches.clone() {
+            if let Some(inner) = self.rd().choice_shown(b)
+                && self.rd().nothing_in_some(inner)
+            {
+                self.make_shown_item(inner, m, i, expr, rest);
+            }
+        }
+        let at = self.settled.choices[cid.index()].at;
+        let scope = self.outlined(at.0).elems[at.1.index()].name_scope;
+        self.make_branch_item(cid, Box::new([]), scope, m, i, expr, rest);
+    }
+
+    /// The conditional an index after the group holding `cid`, made for a
+    /// reference to one (`<group>$cc</group>`), reads: the one named; else
+    /// `cid`.
+    fn choice_followed(&self, cid: ChoiceId) -> ChoiceId {
+        let (t, e) = self.settled.choices[cid.index()].at;
+        let named = self.outlined(t).elems[e.index()]
+            .extend
+            .and_then(|p| self.rd().static_target(&self.ar, t, p))
+            .map(|(ot, oe)| self.outlined(ot).elems[oe.index()].body.clone());
+        match named {
+            Some(Body::Choice(c)) => c,
+            _ => cid,
+        }
+    }
+
+    /// Make what index `expr`, at place `i` of reference `m` with names
     /// `rest` after it, reads after interface path `path` of `cid`, whose
     /// conditional sees the names of scope `scope`.
     #[allow(clippy::too_many_arguments)]
@@ -1093,6 +1132,9 @@ impl Outlining<'_> {
         let given: Vec<Given> = branches
             .iter()
             .map(|&b| {
+                if path.is_empty() && self.rd().shows_nothing(b) {
+                    return Given::Nothing;
+                }
                 let Some(x) = self.rd().iface_member(b, &path) else {
                     return Given::Unread;
                 };

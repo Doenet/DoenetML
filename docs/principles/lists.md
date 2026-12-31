@@ -5500,14 +5500,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$Q[2]"'
             - 'after the load: unexpected warning doenet-w0104 at "$L[3]"'
             - 'after the load: unexpected warning doenet-w0104 at "$D[1]"'
-    cells:
-        ref: "#5286"
-        reason: "an error: a module takes no index"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-not-indexable at "$Q[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$L[3]"'
-            - 'after the load: unexpected error cells-not-indexable at "$D[1]"'
 ```
 
 ```yaml case
@@ -14536,18 +14528,6 @@ doenetML: |
     <graph><point name="A" extend="$pl[1]" labelIsName/><point name="B" extend="$pl[1]"/><vector name="V" extend="$vl[2]" draggable="false"/><vector name="W" extend="$vl[1]" draggable="false" tailDraggable="true"/></graph><graph><point name="A2" extend="$A"/></graph>
 expect:
     renders: { A: { label: A }, A2: { label: A }, B: { label: P }, V: { movable: false, headMovable: false, tailMovable: false }, W: { movable: false, headMovable: false, tailMovable: true } }
-expectedFailures:
-    cells:
-        ref: "#5311"
-        reason: "an attribute on an extend of an entry is refused"
-        fails:
-            - "after the load: renders A: it"
-            - "after the load: renders A2: label"
-            - "after the load: renders V: it"
-            - "after the load: renders W: it"
-            - 'unexpected error cells-unsupported at "<point name=\"A\" extend=\"$pl[1]\" labelIsName/>"'
-            - 'unexpected error cells-unsupported at "<vector name=\"V\" extend=\"$vl[2]\" draggable=\"false\"/>"'
-            - 'unexpected error cells-unsupported at "<vector name=\"W\" extend=\"$vl[1]\" draggable=\"false\" tailDraggable=\"true\"/>"'
 ```
 
 ```yaml case

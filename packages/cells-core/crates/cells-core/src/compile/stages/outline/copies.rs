@@ -3856,6 +3856,27 @@ impl Outlining<'_> {
             r.steps = vec![Step::Nothing];
             r.hops = 0;
         }
+        // A label made from a text, whole or by a property
+        // (`$m.value`), shows it as one holding a text made from it does
+        // (INHERITANCE-1.9, REFERENCES-2.2, #5815).
+        if component_type.container()
+            && component_type.default_prop() == Some("value")
+            && self.ar.refs[p.index()].entries.is_empty()
+            && let Typed::Is(crate::components::PropType::Is(rt)) =
+                self.rd().ref_type(&self.ar, t, p)
+            && rt.plays(Role::TextValue)
+            // Named whole, a text itself: another label, or an input,
+            // reads as a text but is none.
+            && (self.ar.refs[p.index()].prop.is_some()
+                || matches!(
+                    self.rd().ref_target(&self.ar, t, p),
+                    Ok((Some(whole), _)) if whole.plays(Role::TextValue)
+                ))
+        {
+            self.expanded.insert((t, e));
+            self.copy_value_named_in_cases(t, e, p, Role::TextValue.ty(), StrId::NONE)?;
+            return Ok(None);
+        }
         if component_type.container()
             && self.ar.refs[p.index()].prop.is_none()
             && let Some(kind) = self.several_of(t, p, component_type)
@@ -4024,10 +4045,39 @@ impl Outlining<'_> {
                 ExtendAs::Copy | ExtendAs::NotBuilt | ExtendAs::NotA(_)
             ) && let Some(kind) = self.several_of(t, p, component_type)
             {
+                if let Ok((_, Some((lt, le)))) = self.rd().ref_target(&self.ar, t, p) {
+                    let node = self.outlined(t).elems[e.index()].node;
+                    self.boxes.made_of_a_list(node, lt, le);
+                }
                 return Err(Error::ExtendsSeveral {
                     referent,
                     kind,
                     component_type: component_type.tag().into(),
+                });
+            }
+            // A list's `type` decides how its entries are read: naming
+            // another type is an error at it, as naming the source's own is
+            // (LISTS-2.8, #4988).
+            if matches!(made, ExtendAs::NotBuilt | ExtendAs::NotA(_))
+                && self.dast.str(node) == "list"
+                && !self.outlined(t).elems[e.index()].copy.unlinked()
+                && let Some(a) = self.dast.attr_peek(node, "type")
+                && (rt.plays(Role::ItemList) || rt.list().is_some())
+                && let Some((rt_t, re)) = at
+            {
+                let of = &self.outlined(rt_t).elems[re.index()];
+                let written = of.node != NodeId::NONE
+                    && self.dast.str(of.node) == "list"
+                    && self.dast.attr_peek(of.node, "extend").is_none();
+                let attribute = self.dast.attr_name(a).to_string();
+                return Err(Error::AtAttr {
+                    attr: attribute.clone(),
+                    error: Box::new(Error::ExtendAttributeChangesContent {
+                        attribute,
+                        referent: format!("${referent}"),
+                        tag: "list".into(),
+                        source_is_list: Some(written),
+                    }),
                 });
             }
             match made {

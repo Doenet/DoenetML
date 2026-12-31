@@ -42,7 +42,7 @@ mod refs;
 pub(in crate::compile) use answer::IterationRecord;
 pub(crate) use refs::names_responses;
 pub(in crate::compile) use refs::{
-    ItemMade, Written, is_names_nothing, response_names, same_index,
+    ItemMade, Written, is_names_nothing, part_of_a_choice, response_names, same_index,
 };
 pub(in crate::compile) mod same_as;
 mod source;

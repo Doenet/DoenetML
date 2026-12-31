@@ -846,6 +846,10 @@ impl Error {
             | Error::SelectVariantNotPossible(variant) => {
                 Vec::from([("variantName", variant.clone())])
             }
+            Error::PartOfAChoice { tag, parent } => Vec::from([
+                ("componentType", tag.clone()),
+                ("parentType", parent.to_string()),
+            ]),
             // The cells core suggests no other spelling of a name.
             Error::UnknownName(name) => Vec::from([
                 ("reference", format!("${name}")),
@@ -1335,6 +1339,7 @@ impl Error {
             ExtendsSeveral { .. } => "doenet-e0064",
             // The principles' code (`type-change-input-from-value`).
             InputFromValue { .. } => "doenet-e0062",
+            PartOfAChoice { .. } => "doenet-e0061",
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             ResponsesByIndex { .. } => "cells-banned",

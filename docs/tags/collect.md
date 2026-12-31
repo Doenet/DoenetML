@@ -665,13 +665,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#5311"
-        reason: "an attribute on an extend of an entry is refused"
+        reason: "fixed=\"false\" on an extend of an entry whose source is fixed leaves it fixed, as INHERITANCE-1.6 says"
         fails:
-            - 'after the load: renders Q: it'
-            - 'after the load: renders D: it'
-            - 'unexpected error cells-unsupported at "<point name=\"Q\" extend=\"$c[1]\" fixed=\"false\"><label>Q</label></point>"'
-            - 'unexpected error cells-unsupported at "<point name=\"D\" extend=\"$c[2]\" draggable=\"true\"/>"'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
+            - 'after the load: renders Q: movable'
 ```
 
 ```yaml case
