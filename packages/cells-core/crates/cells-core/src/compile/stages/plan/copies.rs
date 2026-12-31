@@ -1372,6 +1372,39 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// What the boxes of `e`, a `copyWithState` of the matrix input
+    /// `referent`, start as: the matrix its source's boxes make when the
+    /// copy is made, what is being typed in one entered (COPIES-1.2,
+    /// SAVING-2.4, #5826), saved as state of the copy's. A box added to it
+    /// later isn't there, so it starts as the default entry. Its size is
+    /// seeded as a given value is. One bound to a value reads that value,
+    /// and has no boxes of its own to start.
+    fn seed_matrix(&mut self, t: TemplateId, e: ElemId, referent: Referent) {
+        let (rt, re) = match referent {
+            Referent::Here(r) => (t, r),
+            Referent::Path(_, rt, re) => (rt, re),
+        };
+        let ty = self.rd.own_row(t, e).component_type;
+        let typed = self
+            .rd
+            .own_row(rt, re)
+            .component_type
+            .prop_index("immediateValue");
+        let (Some(typed), Some(held)) = (typed, ty.prop_index("copiedEntries")) else {
+            return;
+        };
+        let arg = match referent {
+            Referent::Here(r) => Arg::Elem(r, Port::table(typed)),
+            Referent::Path(p, ..) => Arg::Ref(p, Sel::Port(typed as u16)),
+        };
+        self.tables[t.index()].plans[e.index()].props[held] =
+            Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
+        self.planned.given.entry((t, e)).or_default().insert(
+            GivenId::Param(crate::components::inputs::matrix_input::param::COPIED_ENTRIES),
+            Port::table(held),
+        );
+    }
+
     /// Each port of planned element `e` that reads reference `p`, a seed of
     /// what it reads: a copy holds what it is made with (COPIES-1.5). Not
     /// how it is held or shown, which follows as written (LISTS-1.4).
@@ -3214,6 +3247,7 @@ impl<'a> Planning<'a> {
         self.hold_what_reads(t, e, &inherited.held);
         if seed && let Some(r) = referent.filter(|_| !has_children) {
             self.seed_boxes(t, e, r, &own_attrs);
+            self.seed_matrix(t, e, r);
         }
         // A copy of a list's entry holds the entry's value as made: a change
         // to it reaches nothing the entry was written with (COPIES-1.5).

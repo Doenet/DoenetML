@@ -6982,6 +6982,11 @@ impl<'a> PlanCtx<'_, 'a> {
         crate::compile::tuple_dims(&text)
     }
 
+    /// Whether the element is a `copyWithState`.
+    pub(crate) fn copies_state(&self) -> bool {
+        self.elem().copy == crate::dast::CopyKind::CopyWithState
+    }
+
     /// The tag of the `<vector>` or `<matrix>` this element, a matrix
     /// input, is bound to, whose size it keeps (#5249).
     pub(crate) fn matrix_input_fixed_bound(&self) -> Option<&'static str> {

@@ -1401,15 +1401,19 @@ impl<'a> Outlining<'a> {
             });
         }
         // An input made of boxes (a `<matrixInput>`): an extend's boxes are
-        // its source's, so it has no size or start of its own, and a
-        // `copyWithState`'s would start as the `prefill`, not as they are.
+        // its source's, so it has no size or start of its own. A
+        // `copyWithState`'s start as its source's are (`seed_matrix`,
+        // #5826), so it has no prefill of its own, and its source none that
+        // is followed: which of its boxes still follow it isn't copied.
         if repeats && component_type.is_input() {
             let own = ["numRows", "numColumns", "prefill", "defaultEntry"]
                 .into_iter()
                 .find(|n| d.attr_peek(el, n).is_some());
             match (d.copy_kind(el), own) {
-                (Some(CopyKind::CopyWithState), _) => {
-                    return Err(Error::Unsupported(format!("copyWithState of a <{tag}>")));
+                (Some(CopyKind::CopyWithState), _) if d.attr_peek(el, "prefill").is_some() => {
+                    return Err(Error::Unsupported(format!(
+                        "`prefill` on a copyWithState of a <{tag}>, whose boxes start as its source's"
+                    )));
                 }
                 (Some(CopyKind::Extend), Some(name)) => {
                     return Err(Error::Unsupported(format!(

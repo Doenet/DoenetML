@@ -35,6 +35,8 @@ pub(crate) struct ItemCtx<'p> {
     /// The component the maker is the same as (`extend`), as read from
     /// the maker, and how many bodies down from it the item is.
     maker_source: Option<(RefId, u32)>,
+    /// Whether the maker is a `copyWithState`.
+    maker_copies_state: bool,
 }
 
 impl ItemCtx<'_> {
@@ -69,6 +71,13 @@ impl ItemCtx<'_> {
             .is_some_and(|a| {
                 (self.dast.attr_children(a).iter()).any(|&n| self.dast.kind(n) == NodeKind::Macro)
             })
+    }
+
+    /// Whether the element that makes the item, through the rows it makes,
+    /// is a `copyWithState`, whose items start as its source's are when it
+    /// is made (a matrix input's boxes, #5826).
+    pub(crate) fn maker_copies_state(&self) -> bool {
+        self.maker_copies_state
     }
 
     /// Prop `name` of the item in this one's place in the component that
@@ -192,7 +201,7 @@ impl Planning<'_> {
         let owner_row = self.rd.own_row(t, e);
         let owner_ty = owner_row.component_type;
         let owner_node = owner_row.node;
-        let (maker_nodes, maker_source) = self.maker_of(t, e);
+        let (maker_nodes, maker_source, maker_copies_state) = self.maker_of(t, e);
         let owner_writes_fixed =
             owner_node != NodeId::NONE && self.rd.dast.attr_peek(owner_node, "fixed").is_some();
         // Or a container of it: what is inside takes the container's
@@ -226,6 +235,7 @@ impl Planning<'_> {
                         fixed_around,
                         maker_nodes: maker_nodes.clone(),
                         maker_source,
+                        maker_copies_state,
                     };
                     let wires = wire(&mut ctx);
                     let mut wiring = ctx.wiring;
@@ -357,8 +367,9 @@ impl Planning<'_> {
     }
 
     /// What makes repeat `e`: itself, or the element that makes the row it
-    /// is ([`ItemCtx::maker_nodes`], [`ItemCtx::maker_source`]).
-    fn maker_of(&self, t: TemplateId, e: ElemId) -> (Vec<NodeId>, Option<(RefId, u32)>) {
+    /// is ([`ItemCtx::maker_nodes`], [`ItemCtx::maker_source`],
+    /// [`ItemCtx::maker_copies_state`]).
+    fn maker_of(&self, t: TemplateId, e: ElemId) -> (Vec<NodeId>, Option<(RefId, u32)>, bool) {
         let made = |t: TemplateId, e: ElemId| {
             let row = self.rd.own_row(t, e);
             row.node == NodeId::NONE && row.source() == NodeId::NONE && row.extend.is_none()
@@ -366,11 +377,12 @@ impl Planning<'_> {
         let (mut t, mut e, mut depth) = (t, e, 1);
         while made(t, e) {
             let Some((up, maker)) = self.rd.outlined_parent(t) else {
-                return (Vec::new(), None);
+                return (Vec::new(), None, false);
             };
             (t, e, depth) = (up, maker, depth + 1);
         }
         let row = self.rd.own_row(t, e);
+        let copies_state = row.extend.is_some() && row.copy == crate::dast::CopyKind::CopyWithState;
         let source = row.extend.filter(|&p| {
             let plan = &self.ar.refs[p.index()];
             !row.copy.unlinked()
@@ -386,7 +398,7 @@ impl Planning<'_> {
             let Some(at) = next else { break };
             (t, e) = at;
         }
-        (nodes, source.map(|p| (p, depth)))
+        (nodes, source.map(|p| (p, depth)), copies_state)
     }
 
     /// Whether repeat `e` has an item in its body, element 0: it names

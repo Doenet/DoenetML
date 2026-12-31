@@ -233,9 +233,32 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    // Refused rather than boxes that forget what was typed.
-    case "a copyWithState is refused" {
-        doenet r#"<group name="g"><matrixInput name="mi"/></group><group copyWithState="$g"/><matrixInput copyWithState="$g.mi"/>"#;
-        diagnostics["cells-uncopyable-type", "cells-unsupported"]
+    // Its boxes and its size start as its source's are, and are its own
+    // (COPIES-1.2, #5826); a row it adds starts as the default entry.
+    case "a copyWithState starts as its source is" {
+        doenet r#"<matrixInput name="mi" prefill="(a,b)" defaultEntry="7"/><matrixInput name="mc" copyWithState="$mi"/>"#;
+        request { "mi[1][1][1].expr" = "x" }
+        expect { "mi.expr" = "[[x], [b]]", "mc.expr" = "[[a], [b]]", "mc.prefill" = "(a, b)" }
+        request { "mc[2][1][1].expr" = "y" }
+        request { "mc.numRows" = 3 }
+        expect { "mi.expr" = "[[x], [b]]", "mc.expr" = "[[a], [y], [7]]" }
+    }
+
+    case "a copyWithState may write a size and a default entry" {
+        doenet r#"<matrixInput name="mi" prefill="1"/><matrixInput name="mc" copyWithState="$mi" numRows="2" defaultEntry="8"/>"#;
+        expect { "mc.expr" = "[[1], [8]]" }
+    }
+
+    // Refused: which boxes still follow the prefill isn't copied; and a
+    // prefill would start boxes that start as the source's.
+    case "a copyWithState with a prefill, or of one that follows its prefill, is refused" {
+        doenet r#"<math name="y">3</math><matrixInput name="mi" prefill="($y,2)"/><matrixInput copyWithState="$mi"/><matrixInput name="m2"/><matrixInput copyWithState="$m2" prefill="5"/>"#;
+        diagnostics["cells-unsupported", "cells-unsupported"]
+    }
+
+    // A container copy holds no clone of a repeat-like type.
+    case "a copyWithState of a container holding one is refused" {
+        doenet r#"<group name="g"><matrixInput name="mi"/></group><group copyWithState="$g"/>"#;
+        diagnostics["cells-uncopyable-type"]
     }
 }
