@@ -120,12 +120,14 @@ const SETS = {
         [standalone],
         [
             ...files(standalone, ["doenet-standalone.js"]),
-            ...eagerModules(
-                standalone,
-                readFileSync(
-                    resolve(standalone, "doenet-standalone.js"),
-                    "utf8",
-                ).match(/["'`]\.\/(chunks\/index-[^"'`]+\.js)["'`]/)[1],
+            // Read only where it is built: CI's viewer-perf job skips this set.
+            ...files(standalone, ["doenet-standalone.js"]).flatMap((facade) =>
+                eagerModules(
+                    standalone,
+                    readFileSync(facade, "utf8").match(
+                        /["'`]\.\/(chunks\/index-[^"'`]+\.js)["'`]/,
+                    )[1],
+                ),
             ),
             ...files(standalone, [
                 "style.css",
