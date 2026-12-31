@@ -2409,12 +2409,11 @@ expect:
         - { level: info, marks: '$l[2]' }
 expectedFailures:
     cells:
-        ref: "#5341, #5378"
-        reason: "what is typed in a spreadsheet's cell doesn't go to the math it reads, and no diagnostic for a math made from one"
+        ref: "#5341"
+        reason: "what is typed in a spreadsheet's cell doesn't go to the math it reads"
         fails:
             - 'after the load: p shows'
             - 'after the load: no info at "$h[2]"'
-            - 'after the load: no info at "$l[2]"'
             - 'after the load: unexpected error cells-no-entry at "$h[2]"'
 ```
 
@@ -2784,14 +2783,6 @@ expectedFailures:
             - 'no error at "$c[2]"'
             - 'after the load: no info at "$f.d[2]"'
             - 'unexpected warning doenet-w0100 at "$c[2]"'
-    cells:
-        ref: "#5378"
-        reason: "no diagnostic where a text gives the math"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (setBoolean): p shows'
-            - 'no info at "$b[2]"'
-            - 'no error at "$c[2]"'
 
 ```
 

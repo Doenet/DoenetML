@@ -165,7 +165,7 @@ impl SourceReader<'_> {
 
     /// The element node that the first name of reference `m` names, with
     /// where it is.
-    fn source_named(
+    pub(super) fn source_named(
         &self,
         t: TemplateId,
         scope: ElemId,
