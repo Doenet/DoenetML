@@ -1335,6 +1335,16 @@ impl Outlining<'_> {
                     continue;
                 }
             }
+            // An object whose value is a math, named whole (`$M` of a
+            // `<matrix>`): of its tag (LISTS-2.5, #5151).
+            if self.ar.refs[p.index()].prop.is_none()
+                && self.ar.refs[p.index()].entries.is_empty()
+                && let Some(x) = rd.ref_target_type(&self.ar, t, p).ok().flatten()
+                && crate::components::values::list::listed_as_object(x)
+            {
+                items.push(x);
+                continue;
+            }
             // The value of a repeat, which is typed once the lists are: a
             // text or a boolean where its `for` tells it.
             if let Some(x) = self.item_of_for(t, p, orders) {
