@@ -2691,44 +2691,54 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         // An extend of a type whose drawn extend is bare (a choice input)
-        // that writes only how it is drawn, a
-        // `placeHolder` or `inline="false"`, and no choices: a bare copy, so
-        // it shares its source's choice and choices (#3692), its `inline`
-        // its own. An inline one keeps its planner, which refuses one whose
-        // source holds an input in a choice (REFERENCES-1.11).
-        // So is one that writes `disabled`, which holds it always, its own
-        // as the build keeps it: it is the same input again (REFERENCES-1.9,
-        // #4989). One that writes how it looks is not yet: the build gives
-        // such a copy every port of its source's.
+        // that writes only settings of how it is drawn, whether it shows and
+        // what holds it (`styleNumber`, `hide`, `disabled`, `inline`), and no
+        // choices: a bare copy, those settings its own, so it shares its
+        // source's choice and choices (REFERENCES-1.9, #3692, #4989).
         let ty = self.rd.own_row(t, e).component_type;
         let dast = self.rd.dast;
-        let disabled_written =
-            |o: &str| o.eq_ignore_ascii_case("disabled") && dast.attr_peek(el, o).is_some();
+        let own_setting = |o: &String| {
+            o.eq_ignore_ascii_case("placeHolder")
+                || o.eq_ignore_ascii_case("inline")
+                    && dast
+                        .attr_peek(el, o)
+                        .is_some_and(|a| self.rd.attr_text(a).is_some())
+                || ty.prop_defs().iter().any(|d| {
+                    matches!(d.from, PropFrom::Display | PropFrom::Style | PropFrom::Hold)
+                        && d.name.eq_ignore_ascii_case(o)
+                })
+        };
+        let own_settings = own_attrs.iter().all(own_setting);
         if ty.def().flags.drawn_extend_is_bare
             && extend.is_some_and(|p| self.extend_referent(t, p).is_some())
             && !has_children
             && bare
             && !own_number
             && !own_attrs.is_empty()
-            && own_attrs.iter().all(|o| {
-                o.eq_ignore_ascii_case("placeHolder")
-                    || (o.eq_ignore_ascii_case("inline")
-                        && self.rd.dast.attr(el, o).is_some()
-                        && !self.rd.attr_flag(el, o))
-                    || disabled_written(o)
-            })
+            && own_settings
         {
-            let own_disabled = (own_attrs.iter().any(|o| disabled_written(o)))
-                .then(|| self.rd.attr_flag(el, "disabled"));
-            self.plan_bare_copy(t, e);
-            if own_attrs.iter().any(|o| o.eq_ignore_ascii_case("inline"))
-                && let Some(pi) = ty.prop_index("inline")
-            {
-                self.tables[t.index()].plans[e.index()].props[pi] = Source::constant(0.0);
+            // Such a copy has no port of its own to compute one in.
+            if self.computes_a_setting(el, &own_attrs) {
+                return Err(Error::Unsupported(format!(
+                    "an extend of a <{}> with an attribute that is computed: give the attribute a value, or a reference to a boolean that computes it",
+                    ty.tag()
+                )));
             }
-            if let (Some(on), Some(pi)) = (own_disabled, ty.prop_index("disabled")) {
-                self.tables[t.index()].plans[e.index()].props[pi] =
-                    Source::constant(if on { 1.0 } else { 0.0 });
+            let writes = |n: &str| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(n));
+            let record = self.parsed.record(t, e)?;
+            let mut ctx = PlanCtx::new(self, t, e, record, Vec::new(), None);
+            crate::components::inputs::choice_input::check_extend_settings(&mut ctx)?;
+            self.plan_bare_copy(t, e);
+            let inline =
+                writes("inline").then(|| f64::from(u8::from(self.rd.attr_flag(el, "inline"))));
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            for (pi, def) in ty.prop_defs().iter().enumerate() {
+                if matches!(def.from, PropFrom::Display) && writes(def.name) {
+                    props[pi] = computed_or_absent(ty, pi);
+                }
+            }
+            if let (Some(on), Some(pi)) = (inline, ty.prop_index("inline")) {
+                props[pi] = Source::constant(on);
             }
             return Ok(());
         }

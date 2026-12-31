@@ -575,6 +575,10 @@ pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
             use crate::components::PropFrom;
             let source = plan.props.get(*pi);
             let own = match d.from {
+                // An input's `labelPosition`, a text (#4989).
+                PropFrom::Display if ty.def().flags.drawn_extend_is_bare && d.choices.is_some() => {
+                    return matches!(source, Some(Source::Leaf(Leaf::GivenText(Some(_)))));
+                }
                 PropFrom::Display | PropFrom::Hold => source.is_some_and(of_its_own),
                 // A style number it writes, computed from the literal; a
                 // constant is the default it takes where it writes none.

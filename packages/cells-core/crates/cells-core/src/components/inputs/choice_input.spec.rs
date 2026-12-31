@@ -241,6 +241,29 @@ spec! {
         expect { "ci.selectedIndex" = M }
     }
 
+    // An extend that writes only settings of its own, how it looks, whether
+    // it shows and what holds it, is its source again: the two share one
+    // selection, and each has its own setting (REFERENCES-1.9, #4989).
+    case "an extend that writes settings shares its source's selection" {
+        doenet r#"<choiceInput name="ci" disabled><choice>a</choice><choice>b</choice></choiceInput>
+                  <choiceInput extend="$ci" name="s" styleNumber="2" hide="false" disabled="false"/>
+                  <choiceInput extend="$ci" name="i" inline labelPosition="end"/>
+                  <choiceInput extend="$s" name="t" hide/>
+                  <text name="at">$i.labelPosition $ci.labelPosition</text>"#;
+        expect { "s.disabled" = 0, "ci.disabled" = 1, "s.styleNumber" = 2, "i.inline" = 1,
+                 "ci.inline" = 0, "at.value" = "end start", "t.hide" = 1 }
+        request { "s.selectedIndex" = 2 }
+        expect { "ci.selectedValue" = "b", "s.selectedValue" = "b", "i.selectedValue" = "b", "t.selectedValue" = "b" }
+    }
+
+    // One computed has no place of its own in such a copy: refused, never a
+    // choice input with a selection of its own.
+    case "an extend with a computed setting is refused" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" hide="$ci.selectedIndex=1"/>"#;
+        diagnostics["cells-unsupported"]
+        expect { "ci.selectedIndex" = M }
+    }
+
     case "an extend writing a label is no error" {
         doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput name="e" extend="$ci"><label>again</label></choiceInput>"#;
         act("e", "updateSelectedIndices", [2])
