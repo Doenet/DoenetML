@@ -1288,6 +1288,23 @@ function setPage(
     };
 }
 
+// The reader's focus entering or leaving an input: its `focused` (#3677). A
+// part of an input that has none of its own (a fraction's box) sends nothing.
+for (const type of ["textInput", "mathInput", "booleanInput", "choiceInput"]) {
+    RENDERER_ACTIONS[type] = {
+        ...RENDERER_ACTIONS[type],
+        focusChanged: (t, c, { focused }) =>
+            t.cell(c, "focused") === undefined
+                ? { kind: "none" }
+                : {
+                      kind: "act",
+                      component: c,
+                      action: "focusChanged",
+                      args: [focused ? 1 : 0],
+                  },
+    };
+}
+
 // A container's button submitting every answer it holds (ADR 0097): the
 // core's action of that name.
 for (const type of [

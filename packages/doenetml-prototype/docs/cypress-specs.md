@@ -372,8 +372,7 @@ reload/host cases, which move to family 7.
      `keyboardMathInputAndroid.cy.js` (34 cases, all passing).
    - **Ported** whole in `prototype/choiceInputTag.cy.js`: `tagSpecific/choiceinput.cy.js`,
      the menu placement cases too, with the viewer's scroll container `.doenet-viewer` read as
-     `.doenet-document`. The non-inline focus case is a known failure (no `focused` prop,
-     CORE-REQUESTS row 42).
+     `.doenet-document`.
    - **Ported** whole, with the original's reads of state variables left out:
      `prototype/booleanInputTag.cy.js` (`tagSpecific/booleaninput.cy.js`),
      `prototype/clickTargetTag.cy.js` (`tagSpecific/clickTarget.cy.js`; the prototype draws a

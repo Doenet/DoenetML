@@ -208,7 +208,7 @@ test("a reload shows the entry as typed, and a blur then sends nothing (row 92)"
         textarea.blur();
     });
     await settle();
-    expect(sent).toEqual([]);
+    expect(sent).toEqual(["focusChanged", "focusChanged"]);
     expect(field()).toBe("02x23");
 });
 
@@ -235,11 +235,13 @@ test("a field follows what is typed into another sharing its state, and a bound 
     // to its value shows the value.
     expect(shown("mi")).toBe("02x23");
     expect(shown("b")).toBe("2x23");
-    // And the first agrees with the core on it: a blur sends nothing.
+    // And the first agrees with the core on it: a blur commits
+    // nothing.
     sent.length = 0;
     const first = container.querySelectorAll("textarea")[0]!;
     await act(async () => first.focus());
     await act(async () => first.blur());
     await settle();
-    expect(sent).toEqual([]);
+    // Only the focus: leaving the second, then entering and leaving the first.
+    expect(sent).toEqual(["focusChanged", "focusChanged", "focusChanged"]);
 });

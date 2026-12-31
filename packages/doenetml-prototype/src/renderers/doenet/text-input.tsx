@@ -147,7 +147,10 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
             latestText.current = e.target.value;
             type(e.target.value);
         },
-        onFocus: () => slotEditing.setEditing(true),
+        onFocus: () => {
+            slotEditing.setEditing(true);
+            send("focusChanged", { focused: true });
+        },
         onBlur: () => {
             slotEditing.setEditing(false);
             if (edited.current && latestText.current !== committed.current) {
@@ -155,6 +158,8 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
             } else {
                 edited.current = false;
             }
+            // After the value is entered, as `DoenetViewer`'s.
+            send("focusChanged", { focused: false });
         },
         // As `DoenetViewer`'s, as Enter is pressed: in an expanded input,
         // before its line break is typed, so the value committed is the

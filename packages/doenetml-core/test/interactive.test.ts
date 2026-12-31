@@ -29,9 +29,16 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     textInput: {
         updateImmediateValue: [{ text: "3" }],
         updateValue: [{}],
+        focusChanged: [{ focused: true }],
     },
-    booleanInput: { updateBoolean: [{ boolean: true }] },
-    choiceInput: { updateSelectedIndices: [{ selectedIndices: [2] }] },
+    booleanInput: {
+        updateBoolean: [{ boolean: true }],
+        focusChanged: [{ focused: true }],
+    },
+    choiceInput: {
+        updateSelectedIndices: [{ selectedIndices: [2] }],
+        focusChanged: [{ focused: true }],
+    },
     line: {
         moveLine: [{ point1coords: [1, 1], point2coords: [2, 3] }],
     },
@@ -69,6 +76,7 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     mathInput: {
         updateValue: [{ text: "3" }],
         updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
+        focusChanged: [{ focused: true }],
     },
     hint: { toggle: [{ open: true }], revealHint: [{}], closeHint: [{}] },
     answer: { submitAnswer: [{}] },
@@ -626,6 +634,36 @@ describe("a renderer action requests only interactive cells", () => {
             args: { x: 1, y: 1 },
         });
         expect([value("P", "x"), value("P", "y")]).toEqual([1, 1]);
+    });
+
+    it("an input's focused follows the reader's focus, and is not saved (#3677)", async () => {
+        const source = `<p><textInput name="ti"/><mathInput name="mi"/>
+<booleanInput name="bi"/><choiceInput name="ci"><choice>a</choice></choiceInput></p>`;
+        const bridge = await load(source);
+        const before = bridge.core.save_state();
+        for (const [name, component] of [
+            ["ti", "textInput"],
+            ["mi", "mathInput"],
+            ["bi", "booleanInput"],
+            ["ci", "choiceInput"],
+        ]) {
+            const c = bridge.core.resolve_path(name);
+            const focused = () =>
+                bridge.table.value(bridge.table.cell(c, "focused")!);
+            const focusChanged = (focused: boolean) =>
+                bridge.dispatch({
+                    component,
+                    actionName: "focusChanged",
+                    componentIdx: bridge._idByComponent.get(c)!,
+                    args: { focused },
+                });
+            expect(focused(), name).toBe(0);
+            focusChanged(true);
+            expect(focused(), name).toBe(1);
+            expect(bridge.core.save_state(), name).toEqual(before);
+            focusChanged(false);
+            expect(focused(), name).toBe(0);
+        }
     });
 
     it("a regular polygon's radius control takes it to 0 and back (#5282)", async () => {

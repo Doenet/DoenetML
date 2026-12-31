@@ -128,6 +128,8 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
                 }
             });
     };
+    const onFocus = () => send("focusChanged", { focused: true });
+    const onBlur = () => send("focusChanged", { focused: false });
     const inputId = suffixedId(htmlId, "_input");
     // As `DoenetViewer`'s `<label>` component draws it: the label element
     // the view sends, with its markup and the author's ids, else its text
@@ -149,6 +151,8 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
                     checked={immediateValue}
                     disabled={disabled}
                     onChange={toggle}
+                    onFocus={onFocus}
+                    onBlur={onBlur}
                     aria-label={aria["aria-label"]}
                     aria-description={aria["aria-description"]}
                     aria-labelledby={hasLabel ? labelId : undefined}
@@ -208,6 +212,8 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
                     checked={immediateValue}
                     disabled={disabled}
                     onChange={toggle}
+                    onFocus={onFocus}
+                    onBlur={onBlur}
                     // Invisible and of no size, as `DoenetViewer`'s
                     // (booleanInput.css): the container's click toggles it.
                     aria-label={aria["aria-label"]}

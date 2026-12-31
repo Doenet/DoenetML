@@ -374,7 +374,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const endEditing = React.useCallback(() => {
         slotEditing.setEditing(false);
         commit();
-    }, [slotEditing, commit]);
+        send("focusChanged", { focused: false });
+    }, [slotEditing, commit, send]);
     const focusHandlers = useVirtualKeyboardFocus(getElement, endEditing);
 
     // The preview of the parsed expression (`showPreview`), as
@@ -582,6 +583,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                 onFocus={(e: React.FocusEvent<HTMLElement>) => {
                     setFocused(true);
                     slotEditing.setEditing(true);
+                    send("focusChanged", { focused: true });
                     focusHandlers.onFocus(e);
                 }}
                 onBlur={(e: React.FocusEvent<HTMLElement>) => {

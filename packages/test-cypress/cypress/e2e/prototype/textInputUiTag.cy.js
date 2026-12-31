@@ -471,29 +471,24 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
             .should("have.attr", "id", "tr-input-label");
     });
 
-    knownFailure(
-        "#3677",
-        "an input has no focused prop on the cells core",
-        "focused state variable updates on focus and blur",
-        () => {
-            loadPrototype(`
+    it("focused state variable updates on focus and blur", () => {
+        loadPrototype(`
     <p><textInput name="ti">
       <label>hello</label>
     </textInput></p>
     <p name="fv">focused: <boolean extend="$ti.focused" /></p>
     `);
 
-            cy.get("#fv").should("have.text", "focused: false");
+        cy.get("#fv").should("have.text", "focused: false");
 
-            cy.log("Focus the input: focused becomes true");
-            cy.get("#ti_input").focus();
-            cy.get("#fv").should("have.text", "focused: true");
+        cy.log("Focus the input: focused becomes true");
+        cy.get("#ti_input").focus();
+        cy.get("#fv").should("have.text", "focused: true");
 
-            cy.log("Blur the input: focused becomes false");
-            cy.get("#ti_input").blur();
-            cy.get("#fv").should("have.text", "focused: false");
-        },
-    );
+        cy.log("Blur the input: focused becomes false");
+        cy.get("#ti_input").blur();
+        cy.get("#fv").should("have.text", "focused: false");
+    });
 
     it("set value from immediateValue on reload", () => {
         const doenetML = `
@@ -518,39 +513,34 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#piv").should("have.text", "immediate value: hello");
     });
 
-    knownFailure(
-        "#2934",
-        "a textInput has no focused prop on the cells core (CORE-REQUESTS row 42)",
-        "focused state variable is not saved to database (doNotSave)",
-        () => {
-            const doenetML = `
+    it("focused state variable is not saved to database (doNotSave)", () => {
+        const doenetML = `
     <p><textInput name="ti">
       <label>hello</label>
     </textInput></p>
     <p name="fv">focused: <boolean extend="$ti.focused" /></p>
     <p name="piv">immediate value: <text extend="$ti.immediateValue" /></p>
     `;
-            setRunnerFlag("allowLocalState");
-            loadPrototype(doenetML);
+        setRunnerFlag("allowLocalState");
+        loadPrototype(doenetML);
 
-            cy.get("#fv").should("have.text", "focused: false");
-            cy.get("#piv").should("have.text", "immediate value: ");
+        cy.get("#fv").should("have.text", "focused: false");
+        cy.get("#piv").should("have.text", "immediate value: ");
 
-            cy.get("#ti_input").focus();
-            cy.get("#fv").should("have.text", "focused: true");
+        cy.get("#ti_input").focus();
+        cy.get("#fv").should("have.text", "focused: true");
 
-            cy.get("#ti_input").type("hello");
-            cy.get("#fv").should("have.text", "focused: true");
-            cy.get("#piv").should("have.text", "immediate value: hello");
+        cy.get("#ti_input").type("hello");
+        cy.get("#fv").should("have.text", "focused: true");
+        cy.get("#piv").should("have.text", "immediate value: hello");
 
-            cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the local state is saved after a debounce
 
-            cy.reload();
-            loadPrototype(doenetML);
+        cy.reload();
+        loadPrototype(doenetML);
 
-            // The immediate value is restored; whether it was focused is not.
-            cy.get("#piv").should("have.text", "immediate value: hello");
-            cy.get("#fv").should("have.text", "focused: false");
-        },
-    );
+        // The immediate value is restored; whether it was focused is not.
+        cy.get("#piv").should("have.text", "immediate value: hello");
+        cy.get("#fv").should("have.text", "focused: false");
+    });
 });

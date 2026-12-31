@@ -561,12 +561,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
             .should("have.attr", "id", "cir-label");
     });
 
-    knownFailure(
-        "#3677",
-        "a choice input has no focused prop on the cells core",
-        "focused state variable updates on focus and blur (inline)",
-        () => {
-            loadPrototype(`
+    it("focused state variable updates on focus and blur (inline)", () => {
+        loadPrototype(`
     <p><choiceInput name="ci" inline>
       <label>pick one</label>
       <choice>cat</choice>
@@ -575,13 +571,12 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     <p name="fv">focused: <boolean extend="$ci.focused" /></p>
     `);
 
-            cy.get("#fv").should("have.text", "focused: false");
-            cy.get("#ci_input").focus();
-            cy.get("#fv").should("have.text", "focused: true");
-            cy.get("#ci_input").blur();
-            cy.get("#fv").should("have.text", "focused: false");
-        },
-    );
+        cy.get("#fv").should("have.text", "focused: false");
+        cy.get("#ci_input").focus();
+        cy.get("#fv").should("have.text", "focused: true");
+        cy.get("#ci_input").blur();
+        cy.get("#fv").should("have.text", "focused: false");
+    });
 
     it("inline choiceInput options use their style text color", () => {
         loadPrototype(`
@@ -1132,16 +1127,12 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         });
     });
 
-    knownFailure(
-        "#3960",
-        "a choiceInput has no focused prop (CORE-REQUESTS row 42)",
-        "focused state variable updates on focus and blur (non-inline radio)",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("focused state variable updates on focus and blur (non-inline radio)", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <choiceInput name="ci">
       <label>pick one</label>
       <choice>cat</choice>
@@ -1149,24 +1140,23 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </choiceInput>
     <p name="fv">focused: <boolean extend="$ci.focused" /></p>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#fv").should("have.text", "focused: false");
+        cy.get("#fv").should("have.text", "focused: false");
 
-            cy.log("Focus the first radio input: focused becomes true");
-            cy.get("#ci_choice1_input").focus();
-            cy.get("#fv").should("have.text", "focused: true");
+        cy.log("Focus the first radio input: focused becomes true");
+        cy.get("#ci_choice1_input").focus();
+        cy.get("#fv").should("have.text", "focused: true");
 
-            cy.log("Tab to second radio: focused stays true");
-            cy.get("#ci_choice1_input").tab();
-            cy.get("#fv").should("have.text", "focused: true");
+        cy.log("Tab to second radio: focused stays true");
+        cy.get("#ci_choice1_input").tab();
+        cy.get("#fv").should("have.text", "focused: true");
 
-            cy.log("Blur the second radio input: focused becomes false");
-            cy.get("#ci_choice2_input").blur();
-            cy.get("#fv").should("have.text", "focused: false");
-        },
-    );
+        cy.log("Blur the second radio input: focused becomes false");
+        cy.get("#ci_choice2_input").blur();
+        cy.get("#fv").should("have.text", "focused: false");
+    });
 });

@@ -216,6 +216,8 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
         sendSelected(newSelectedIndices);
     }
 
+    const sendFocused = (focused: boolean) => send("focusChanged", { focused });
+
     const inputType = props.selectMultiple ? "checkbox" : "radio";
     // Its `<label>`, with its markup, as in `DoenetViewer`.
     const displayLabel = ownLabel(props);
@@ -260,6 +262,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 labelPosition={props.labelPosition}
                 externalLabelHtmlId={externalLabelHtmlId}
                 onSelect={sendSelected}
+                onFocusChanged={sendFocused}
             />
         );
     }
@@ -298,6 +301,16 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                     : named.description
             }
             aria-details={descriptionId}
+            onFocus={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    sendFocused(true);
+                }
+            }}
+            onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    sendFocused(false);
+                }
+            }}
         >
             {displayLabel ? (
                 <div id={labelId} style={{ paddingInline: "2px" }}>
@@ -549,6 +562,7 @@ function InlineChoiceInput({
     labelPosition,
     externalLabelHtmlId,
     onSelect,
+    onFocusChanged,
 }: {
     htmlId?: string;
     options: Option[];
@@ -567,6 +581,8 @@ function InlineChoiceInput({
     /** The id of a `<label for>` written apart from it. */
     externalLabelHtmlId?: string | null;
     onSelect: (selectedIndices: number[]) => void;
+    /** Focus enters the input, or leaves it for elsewhere. */
+    onFocusChanged: (focused: boolean) => void;
 }) {
     const darkMode = useAppSelector(darkModeSelector);
     // Flipped to have react-select place the open menu again; see
@@ -677,11 +693,13 @@ function InlineChoiceInput({
             onFocus={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget as Node)) {
                     slotEditing.setEditing(true);
+                    onFocusChanged(true);
                 }
             }}
             onBlur={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget as Node)) {
                     slotEditing.setEditing(false);
+                    onFocusChanged(false);
                 }
             }}
         >

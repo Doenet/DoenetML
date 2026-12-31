@@ -580,29 +580,24 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         );
     });
 
-    knownFailure(
-        "#3677",
-        "an input has no focused prop on the cells core",
-        "focused state variable updates on focus and blur",
-        () => {
-            loadPrototype(`
+    it("focused state variable updates on focus and blur", () => {
+        loadPrototype(`
     <p><mathInput name="mi">
       <label>hello</label>
     </mathInput></p>
     <p name="fv">focused: <boolean extend="$mi.focused" /></p>
     `);
 
-            cy.get("#fv").should("have.text", "focused: false");
+        cy.get("#fv").should("have.text", "focused: false");
 
-            cy.log("Focus the math input: focused becomes true");
-            cy.get("#mi textarea").focus();
-            cy.get("#fv").should("have.text", "focused: true");
+        cy.log("Focus the math input: focused becomes true");
+        cy.get("#mi textarea").focus();
+        cy.get("#fv").should("have.text", "focused: true");
 
-            cy.log("Blur the math input: focused becomes false");
-            cy.get("#mi textarea").blur();
-            cy.get("#fv").should("have.text", "focused: false");
-        },
-    );
+        cy.log("Blur the math input: focused becomes false");
+        cy.get("#mi textarea").blur();
+        cy.get("#fv").should("have.text", "focused: false");
+    });
 
     it("mathInput in a graph renders at its anchor, is editable, and binds its value", () => {
         postDoenetMLWithMathJaxPrimed(`
