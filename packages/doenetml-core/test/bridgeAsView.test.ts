@@ -3972,7 +3972,7 @@ describe("values, chemistry, markup and math operators", () => {
                 "<p>",
                 '<orbitalDiagram>[{"boxes":["UD"],"orbitalText":"1s"},{"boxes":["UD"],"orbitalText":"2s"},{"boxes":["UD","U","U"],"orbitalText":"2p"}]',
             ],
-            '<orbitalDiagram>[{"boxes":["UD","UD","UUU",""],"orbitalText":"a"},{"boxes":["U"],"orbitalText":""}]',
+            '<orbitalDiagram>[{"boxes":["UD","UD","",""],"orbitalText":"a"},{"boxes":["U"],"orbitalText":""}]',
         ]);
     });
 
