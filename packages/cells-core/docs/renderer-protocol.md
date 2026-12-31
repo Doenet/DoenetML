@@ -346,6 +346,11 @@ removed the element) is refused the same way with
 `cells-action-no-element`. With no element to tell it after, the
 prototype shows nothing for it.
 
+A `…Clicked` or `…Focused` action takes `gestureId`, a number, where a
+pointer sent it: the time of its event, the same for every object under the
+pointer, so that what waits on several of them is pressed once (#3346). One
+from a key has none.
+
 <!-- BEGIN GENERATED: renderer-actions -->
 
 | Element `type`            | Actions                                                                                                                                                                                             |
@@ -362,15 +367,18 @@ prototype shows nothing for it.
 | `cardSort`                | `clearMatches`, `setMatch`, `setMatchWith`, `submitAnswer`                                                                                                                                          |
 | `choiceInput`             | `updateSelectedIndices`                                                                                                                                                                             |
 | `circle`                  | `changeRadius`, `circleClicked`, `circleFocused`, `moveCircle`                                                                                                                                      |
+| `clampFunction`           | `curveClicked`, `curveFocused`                                                                                                                                                                      |
 | `cobwebPolyline`          | `movePolyline`                                                                                                                                                                                      |
 | `codeEditor`              | `updateImmediateValue`, `updateValue`                                                                                                                                                               |
 | `curve`                   | `changeVectorControlDirection`, `curveClicked`, `curveFocused`, `moveControlVector`, `moveThroughPoint`                                                                                             |
+| `derivative`              | `curveClicked`, `curveFocused`                                                                                                                                                                      |
 | `div`                     | `submitAllAnswers`                                                                                                                                                                                  |
 | `document`                | `submitAllAnswers`                                                                                                                                                                                  |
 | `endpoint`                | `move`, `pointClicked`, `pointFocused`, `switchPoint`                                                                                                                                               |
 | `equilibriumCurve`        | `changeVectorControlDirection`, `curveClicked`, `curveFocused`, `moveControlVector`, `moveThroughPoint`, `switchCurve`                                                                              |
 | `equilibriumLine`         | `lineClicked`, `lineFocused`, `moveLine`, `switchLine`                                                                                                                                              |
 | `equilibriumPoint`        | `move`, `pointClicked`, `pointFocused`, `switchPoint`                                                                                                                                               |
+| `function`                | `curveClicked`, `curveFocused`                                                                                                                                                                      |
 | `givenAnswer`             | `closeSolution`, `revealSolution`                                                                                                                                                                   |
 | `graph`                   | `changeBoundingBox`                                                                                                                                                                                 |
 | `hint`                    | `closeHint`, `revealHint`, `toggle`                                                                                                                                                                 |
@@ -390,7 +398,9 @@ prototype shows nothing for it.
 | `p`                       | `submitAllAnswers`                                                                                                                                                                                  |
 | `paginator`               | `setPage`                                                                                                                                                                                           |
 | `paginatorControls`       | `setPage`                                                                                                                                                                                           |
+| `parabola`                | `curveClicked`, `curveFocused`                                                                                                                                                                      |
 | `parsons`                 | `updateArrangement`                                                                                                                                                                                 |
+| `piecewiseFunction`       | `curveClicked`, `curveFocused`                                                                                                                                                                      |
 | `point`                   | `move`, `movePoint`, `pointClicked`, `pointFocused`                                                                                                                                                 |
 | `polygon`                 | `movePolygon`, `movePolygonCenter`, `polygonClicked`, `polygonFocused`, `reflectPolygon`                                                                                                            |
 | `polyline`                | `movePolyline`, `polylineClicked`, `polylineFocused`, `reflectPolyline`                                                                                                                             |
@@ -413,6 +423,7 @@ prototype shows nothing for it.
 | `updateValue`             | `updateValue`                                                                                                                                                                                       |
 | `vector`                  | `moveVector`, `moveVectorSinglePoint`, `vectorClicked`, `vectorFocused`                                                                                                                             |
 | `video`                   | `pauseVideo`, `playVideo`, `recordVideoCompleted`, `recordVideoPaused`, `recordVideoReady`, `recordVideoSkipped`, `recordVideoSourceChanged`, `recordVideoStarted`, `recordVideoWatched`, `setTime` |
+| `wrapFunctionPeriodic`    | `curveClicked`, `curveFocused`                                                                                                                                                                      |
 
 On any element with an anchor (`anchorX`, `anchorY`): `moveButton`, `moveImage`, `moveInput`, `moveLabel`, `moveMath`, `moveNumber`, `moveText`, each with the anchor's new `x` and `y`. On any element: `recordVisibilityChange`, which changes nothing.
 

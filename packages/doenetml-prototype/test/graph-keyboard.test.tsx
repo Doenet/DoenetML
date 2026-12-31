@@ -35,7 +35,12 @@ const SOURCE = `<graph name="g">
   <point name="A">(1,2)</point>
   <lineSegment name="s" endpoints="(3,4) (5,6)" />
   <math name="m" anchor="(7,8)">z</math>
+  <function name="f">x^2</function>
 </graph>
+<number name="both">0</number>
+<updateValue target="$both" newValue="$both+1" type="number" triggerWhenObjectsClicked="$m $f $A" hide />
+<number name="ff">0</number>
+<updateValue target="$ff" newValue="$ff+1" type="number" triggerWhenObjectsFocused="$f" hide />
 <number name="nA">0</number>
 <number name="ns">0</number>
 <updateValue target="$nA" newValue="$nA+1" type="number" triggerWhenObjectsClicked="$A" hide />
@@ -156,5 +161,46 @@ describe("a graph object pressed", () => {
         });
         await vi.waitFor(() => expect(value("cm")).toBe("1"));
         expect(value("fm")).toBe("1");
+    });
+
+    it("counts one click on several objects under the pointer once (#3346)", async () => {
+        const math = board.objectsList.find(
+            (o: any) => o.elType === "text" && o.evalVisProp("usemathjax"),
+        );
+        const curve = board.objectsList.find((o: any) => o.elType === "curve");
+        const point = board.objectsList.find(
+            (o: any) => o.elType === "point" && o.visProp.visible !== false,
+        );
+        const from = Number(value("both"));
+        const click = async (timeStamp: number) => {
+            const e = { clientX: 0, clientY: 0, timeStamp };
+            await act(async () => {
+                board.triggerEventHandlers(
+                    ["down"],
+                    [{ ...e, type: "pointerdown" }],
+                );
+                const up = { ...e, type: "pointerup" };
+                math.triggerEventHandlers(["up"], [up]);
+                curve.triggerEventHandlers(["up"], [up]);
+                point.triggerEventHandlers(["up"], [up]);
+            });
+        };
+        await click(1000);
+        await vi.waitFor(() => expect(value("both")).toBe(`${from + 1}`));
+        await new Promise((r) => setTimeout(r, 200));
+        expect(value("both")).toBe(`${from + 1}`);
+        // Another click is another.
+        await click(2000);
+        await vi.waitFor(() => expect(value("both")).toBe(`${from + 2}`));
+        await new Promise((r) => setTimeout(r, 200));
+        expect(value("both")).toBe(`${from + 2}`);
+        expect(value("ff")).toBe("0");
+        await act(async () => {
+            curve.triggerEventHandlers(
+                ["down"],
+                [{ type: "pointerdown", clientX: 0, clientY: 0 }],
+            );
+        });
+        await vi.waitFor(() => expect(value("ff")).toBe("1"));
     });
 });

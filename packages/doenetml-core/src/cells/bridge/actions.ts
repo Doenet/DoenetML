@@ -376,16 +376,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // point renderer does not send them yet.
     point: {
         move: movePoint,
-        pointClicked: (_t, c) => ({
-            kind: "act",
-            component: c,
-            action: "pointClicked",
-        }),
-        pointFocused: (_t, c) => ({
-            kind: "act",
-            component: c,
-            action: "pointFocused",
-        }),
+        ...coreActs(["pointClicked", "pointFocused"]),
     },
     graph: {
         changeBoundingBox: (t, c, { xMin, xMax, yMin, yMax }) => ({
@@ -1098,6 +1089,13 @@ for (const [type, name] of [
     ["regularPolygon", "polygon"],
     ["polyline", "polyline"],
     ["curve", "curve"],
+    // What a graph draws as a curve.
+    ["function", "curve"],
+    ["piecewiseFunction", "curve"],
+    ["derivative", "curve"],
+    ["clampFunction", "curve"],
+    ["wrapFunctionPeriodic", "curve"],
+    ["parabola", "curve"],
 ]) {
     RENDERER_ACTIONS[type] = {
         ...RENDERER_ACTIONS[type],
@@ -1301,15 +1299,22 @@ for (const type of [
     };
 }
 
-/** Renderer actions that are the core's actions of the same names. */
+/** Renderer actions that are the core's actions of the same names. A click
+ * or a focus takes the id of the pointer's gesture, a number, where it has
+ * one: what waits on several objects under the pointer is pressed once
+ * (#3346). */
 function coreActs(names: string[]): Record<string, Resolver> {
     return Object.fromEntries(
         names.map((action) => [
             action,
-            (_t: CellsTable, c: number): Effect => ({
+            (_t: CellsTable, c: number, { gestureId }): Effect => ({
                 kind: "act",
                 component: c,
                 action,
+                ...(typeof gestureId === "number" &&
+                /(Clicked|Focused)$/.test(action)
+                    ? { args: [gestureId] }
+                    : {}),
             }),
         ]),
     );

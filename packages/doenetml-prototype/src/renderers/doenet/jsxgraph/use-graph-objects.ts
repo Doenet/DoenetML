@@ -291,14 +291,28 @@ export function onClick(o: JSG.GeometryElement, handler: (e: unknown) => void) {
     });
 }
 
+/** The arguments of a click or a focus: the id of the gesture it is of, by
+ * which the core presses once what waits on several objects under the
+ * pointer (#3346). A key reaches the focused object alone, and is of no
+ * gesture, as `DoenetViewer`'s. */
+export function gestureArgs(e: unknown): { gestureId?: number } {
+    const { type, timeStamp } = (e ?? {}) as Partial<Event>;
+    return typeof timeStamp === "number" && !type?.startsWith("key")
+        ? { gestureId: timeStamp }
+        : {};
+}
+
+/** Sends a click's or a focus's action. */
+type Send = (actionName: string, args: { gestureId?: number }) => unknown;
+
 /** `send` once for one event, which JSXGraph hands to every object under
  * the pointer: a segment and its endpoint are one element. */
-function oncePerEvent(send: () => unknown) {
+function oncePerEvent(send: (args: { gestureId?: number }) => unknown) {
     let last: unknown;
     return (e: unknown) => {
         if (e !== undefined && e === last) return;
         last = e;
-        send();
+        send(gestureArgs(e));
     };
 }
 
@@ -308,10 +322,10 @@ function oncePerEvent(send: () => unknown) {
  * more of the element's objects, whose press with one of the first is one. */
 export function sendClicked(
     objects: JSG.GeometryElement[],
-    send: (actionName: string) => unknown,
+    send: Send,
     actionName: string,
 ) {
-    const once = oncePerEvent(() => send(actionName));
+    const once = oncePerEvent((args) => send(actionName, args));
     const add = (more: JSG.GeometryElement[]) => {
         for (const o of more) {
             onClick(o, once);
@@ -329,10 +343,10 @@ export function sendClicked(
  * `sendClicked`'s. */
 export function sendFocused(
     objects: JSG.GeometryElement[],
-    send: (actionName: string) => unknown,
+    send: Send,
     actionName: string,
 ) {
-    const once = oncePerEvent(() => send(actionName));
+    const once = oncePerEvent((args) => send(actionName, args));
     const add = (more: JSG.GeometryElement[]) => {
         for (const o of more) {
             o.on("down", once);
