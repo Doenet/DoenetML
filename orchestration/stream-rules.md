@@ -44,6 +44,7 @@ Spec cases and spec prose (`docs/principles/*.md` Status text included); math pa
 - Push small, finished pieces often. Containers are reclaimed, and unpushed work is lost: that has already happened once.
 - End commit messages with the attribution trailers your session gives you. Name no model anywhere in commits, comments or code.
 - Create no PR, merge nothing, close no issue or PR, publish nothing. Don't post on GitHub: the orchestrator posts the status comments.
+- **A rename from main (#5929):** `packages/doenetml` is now `packages/doenetml-legacy`; the npm name is still `@doenet/doenetml`. Once you have rebased over it, run `npm install` so that the workspace link follows, and write the new path in anything you add.
 
 ## Checks
 
