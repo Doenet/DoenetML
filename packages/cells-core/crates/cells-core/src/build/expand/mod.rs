@@ -2974,7 +2974,7 @@ impl<'c> Builder<'c> {
     /// `fixed` or `fixLocation` holds it by a constant (INHERITANCE-1.6,
     /// #5802). One that a value sets as the document runs is not followed:
     /// the copy is its source's then.
-    fn held_where_placed(&mut self, idx: CompIdx) {
+    pub(super) fn held_where_placed(&mut self, idx: CompIdx) {
         let ty = self.components.component_type[idx.index()];
         for k in 0..crate::components::DISABLED {
             let Some(pi) = ty
@@ -2988,12 +2988,14 @@ impl<'c> Builder<'c> {
             let mut set = false;
             while at != CompIdx::NONE {
                 let up = self.components.component_type[at.index()];
-                if let Some(ci) = up.hold_prop(k) {
-                    set = self.plan_of(at).and_then(|plan| plan.props.get(ci)).is_some_and(
-                        |source| {
-                            matches!(source, Source::Leaf(Leaf::Const(v)) if *v != 0.0 && !v.is_nan())
-                        },
-                    );
+                // One a reference made has no plan: it is held where it sits
+                // too.
+                let planned = up
+                    .hold_prop(k)
+                    .and_then(|ci| self.plan_of(at)?.props.get(ci));
+                if let Some(source) = planned {
+                    set =
+                        matches!(source, Source::Leaf(Leaf::Const(v)) if *v != 0.0 && !v.is_nan());
                     break;
                 }
                 at = self.components.parent[at.index()];

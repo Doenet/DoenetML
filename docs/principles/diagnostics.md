@@ -2605,15 +2605,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$g[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$h[2]"'
-    cells:
-        ref: "#5341"
-        reason: "a copy of a list's entry writes the list's math, and a copy of an extend of a point in a fixed graph can't be dragged"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$h[2]"'
-            - 'after the load: no info at "$j[2]"'
-            - 'after the load: unexpected info doenet-i0054 at "$h[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$j[2]"'
 ```
 
 ```yaml case

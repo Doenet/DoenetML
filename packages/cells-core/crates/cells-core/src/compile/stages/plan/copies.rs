@@ -615,11 +615,11 @@ impl<'a> Planning<'a> {
                 self.tables[t.index()].plans[e.index()].props = props;
                 return Ok(());
             }
-            // A vector of an entry of a list of vectors written as text: its
+            // A vector of an entry of a list of vectors that is a value: its
             // displacement and its tail, each held as it is when the copy is
             // made, so it moves on its own (COPIES-1.5, #5310).
             if let Some(ExtendValue::Attr("displacement")) = component_type.def().extend_value
-                && let Some(CopiedEntry::Text) = self.copied_entry(t, p)
+                && let Some(CopiedEntry::Value) = self.copied_entry(t, p)
                 && let decls = component_type.def().attributes
                 && let Some(di) = decls.iter().position(|d| d.name == "displacement")
                 && let Some(ti) = decls.iter().position(|d| d.name == "tail")
@@ -1455,6 +1455,46 @@ impl<'a> Planning<'a> {
         self.seed_reads_of(t, e, &|_, n| macros.contains(&n));
     }
 
+    /// The references and elements element `x` of template `t`, a point or
+    /// a vector, writes its value with, and those of what it extends: in
+    /// its content but its label, and in the attributes that place it.
+    fn value_nodes(&mut self, t: TemplateId, x: ElemId) -> Vec<NodeId> {
+        let d = self.rd.dast;
+        let mut found = Vec::new();
+        let (mut t, mut x) = (t, x);
+        for _ in 0..16 {
+            let row = self.rd.referent_row(t, x);
+            let (node, extend) = (row.node, row.extend);
+            let decls = row.component_type.def().attributes;
+            if node != NodeId::NONE && d.kind(node) == NodeKind::Element {
+                let mut stack = d.children(node).to_vec();
+                for decl in decls {
+                    if matches!(decl.kind, AttrKind::Point) || is_coordinate(decl.name) {
+                        let written = d.attr_peek(node, decl.name);
+                        stack.extend(written.into_iter().flat_map(|a| d.attr_children(a)));
+                    }
+                }
+                while let Some(n) = stack.pop() {
+                    match d.kind(n) {
+                        NodeKind::Macro => found.push(n),
+                        NodeKind::Element if d.str(n) != "label" => {
+                            found.push(n);
+                            stack.extend_from_slice(d.children(n));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            let Some(p) = extend else { break };
+            (t, x) = match self.extend_referent(t, p) {
+                Some(Referent::Here(r)) => (t, r),
+                Some(Referent::Path(_, rt, r)) => (rt, r),
+                None => break,
+            };
+        }
+        found
+    }
+
     /// Each port of planned element `e` that reads a reference `names`
     /// picks, a seed of what it reads.
     fn seed_reads_of(&mut self, t: TemplateId, e: ElemId, names: &dyn Fn(RefId, NodeId) -> bool) {
@@ -2284,11 +2324,10 @@ impl<'a> Planning<'a> {
     }
 
     /// What entry `p` (`$pl[2]`, a literal index) of a list of points or
-    /// vectors written in template `t` is, where each piece of the list
-    /// before it is text or an element child, so its place is known: an
-    /// element written there, or text. A copy of it is a copy of that
-    /// element, or holds the value as made, and moves on its own
-    /// (COPIES-1.5, #5310).
+    /// vectors written in template `t` is: an element, written there or
+    /// where a reference written there leads, or a value. A copy of it is a
+    /// copy of that element that holds its value, or holds the value as
+    /// made, and moves on its own (COPIES-1.5, #5310).
     fn copied_entry(&mut self, t: TemplateId, p: RefId) -> Option<CopiedEntry> {
         let plan = &self.ar.refs[p.index()];
         let (Some(Step::Item(Collection::ListPoints, ix)), None, true) = (
@@ -2313,16 +2352,23 @@ impl<'a> Planning<'a> {
         for piece in pieces {
             let here = at == k;
             match piece {
-                ListPiece::Text(_) if here => return Some(CopiedEntry::Text),
+                ListPiece::Text(_) | ListPiece::Math(_) if here => return Some(CopiedEntry::Value),
                 ListPiece::Element(q) if here => {
                     let x = self.rd.plan_elem_target(&self.ar, lt, q)?;
                     return Some(CopiedEntry::Element(x));
                 }
-                ListPiece::Text(_) | ListPiece::Element(_) => at += 1,
-                _ => return None,
+                ListPiece::Text(_) | ListPiece::Math(_) | ListPiece::Element(_) => at += 1,
+                // A reference can be to a list of several.
+                ListPiece::Reference(_) => break,
             }
         }
-        None
+        // One a reference puts there, through any other list: the component
+        // written where it leads, else the value it is.
+        let written = self
+            .entry_by_literal(p)
+            .and_then(|(list, k)| self.written_entry_ref(t, list, k, 0))
+            .and_then(|q| self.rd.plan_elem_target(&self.ar, t, q));
+        Some(written.map_or(CopiedEntry::Value, CopiedEntry::Element))
     }
 
     /// Plan element `e` of template `t`, an extend of an entry of a list of
@@ -2546,7 +2592,7 @@ impl<'a> Planning<'a> {
         if matches!(
             ty.def().extend_value,
             Some(ExtendValue::Point(_) | ExtendValue::Attr("displacement"))
-        ) && let Some(CopiedEntry::Text) = self.copied_entry(t, p)
+        ) && let Some(CopiedEntry::Value) = self.copied_entry(t, p)
         {
             return Some(p);
         }
@@ -2907,7 +2953,7 @@ impl<'a> Planning<'a> {
         if let Some(p) = extend
             && copy == CopyKind::Extend
             && !has_children
-            && let Some(CopiedEntry::Text) = self.copied_entry(t, p)
+            && let Some(CopiedEntry::Value) = self.copied_entry(t, p)
             && self.plan_entry_extended(t, e, &own_attrs)
         {
             return Ok(());
@@ -2917,6 +2963,7 @@ impl<'a> Planning<'a> {
             record = record.without(ty, starts);
         }
         let mut holds = None;
+        let mut entry_reads = Vec::new();
         // A copy with content of its own of a list's entry (`<point
         // copy="$pl[1]">(7,8)</point>`), which is no element: its content
         // is its value, the list's own unchanged (#3844).
@@ -2965,6 +3012,11 @@ impl<'a> Planning<'a> {
                         self.ar.ref_display(self.rd.dast, p)
                     ))
                 })?;
+                if copy.unlinked()
+                    && let Some(CopiedEntry::Element(x)) = self.copied_entry(t, p)
+                {
+                    entry_reads = self.value_nodes(t, x);
+                }
                 let (mut record, inherited) = self.inherit(t, e, p, r, record)?;
                 // An extend of an action is a new button: the referent's
                 // `triggerWhen` is not its own (ACTIONS-1.1).
@@ -3162,6 +3214,11 @@ impl<'a> Planning<'a> {
         self.hold_what_reads(t, e, &inherited.held);
         if seed && let Some(r) = referent.filter(|_| !has_children) {
             self.seed_boxes(t, e, r, &own_attrs);
+        }
+        // A copy of a list's entry holds the entry's value as made: a change
+        // to it reaches nothing the entry was written with (COPIES-1.5).
+        if !entry_reads.is_empty() {
+            self.seed_reads_of(t, e, &|_, n| entry_reads.contains(&n));
         }
         if let Some(p) = holds {
             self.seed_what_reads(t, e, p);
@@ -4212,12 +4269,18 @@ fn rereads_text(name: &str) -> bool {
         .any(|a| a.eq_ignore_ascii_case(name))
 }
 
+/// Whether attribute `name` of a point says a coordinate of it.
+fn is_coordinate(name: &str) -> bool {
+    matches!(name, "x" | "y" | "z" | "xs" | "coords")
+}
+
 /// What an entry of a list a copy names is ([`Planning::copied_entry`]).
 enum CopiedEntry {
     /// An element written in the list.
     Element(ElemId),
-    /// Text.
-    Text,
+    /// No one element's: text, a tuple, or an entry of a list a reference
+    /// names, read as the value it is.
+    Value,
 }
 
 #[cfg(test)]

@@ -1164,6 +1164,7 @@ impl<'c> Builder<'c> {
             let made =
                 self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
             self.copy_into(made, c);
+            self.held_where_placed(made);
             self.rows_of(made, &[], &[]);
             self.copy_children(made, c, scope);
             entries.push(ChildEntry::comp(made));
@@ -1192,6 +1193,7 @@ impl<'c> Builder<'c> {
             let made =
                 self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
             self.copy_into(made, c);
+            self.held_where_placed(made);
             self.rows_of(made, &[], &[]);
             self.copy_children(made, c, scope);
             entries.push(ChildEntry::comp(made));

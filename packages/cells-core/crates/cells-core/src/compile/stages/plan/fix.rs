@@ -890,10 +890,7 @@ impl<'a> Planning<'a> {
             if writes || row.cloned || row.copy.unlinked() || depth >= 16 {
                 return Ok(None);
             }
-            return Ok(match self.written_flag_at(rt, q, name, depth + 1)? {
-                Some(Some(flag)) => Some(Some(flag)),
-                _ => None,
-            });
+            return self.written_flag_at(rt, q, name, depth + 1);
         }
         let Some(attr) = self.rd.dast.attr(row.node, name) else {
             return Ok(Some(None));

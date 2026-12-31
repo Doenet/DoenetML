@@ -33,15 +33,11 @@ impl Document {
     /// A value drawn at its anchor has its `draggable` as an echo, planned
     /// where read or given by a value (`echo_cell`).
     pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
-        // Its own `fixed`, set: a reference fixed where it sits, whose
-        // cells are its source's, which that doesn't hold
+        // Its own `fixed` or `fixLocation`, set: a reference held where it
+        // sits, whose cells are its source's, which that doesn't hold
         // (INHERITANCE-1.6, #5802). Where the cells asked for are held, the
         // hold itself refuses the request, and says it is fixed.
-        if let Some(pi) = self.component_type(comp).hold_prop(0)
-            && let Some(&cell) = self.comp_cells(comp).get(pi)
-            && let v = self.cells[cell.index()]
-            && v != 0.0
-            && !v.is_nan()
+        if (self.flag_set(comp, 0) || self.flag_set(comp, 1) && self.locates(comp, prop))
             && !self.all_held(comp, prop)
         {
             return true;
@@ -58,6 +54,32 @@ impl Document {
                     && self.anchored_draggable(comp) == Some(false)
             }
         }
+    }
+
+    /// Whether hold flag `k` of `comp` (its `fixed`, its `fixLocation`) is
+    /// set now.
+    fn flag_set(&self, comp: CompIdx, k: usize) -> bool {
+        (self.component_type(comp).hold_prop(k))
+            .and_then(|pi| self.comp_cells(comp).get(pi))
+            .map(|&cell| self.cells[cell.index()])
+            .is_some_and(|v| v != 0.0 && !v.is_nan())
+    }
+
+    /// Whether prop `prop` of `comp` says where it is, which `fixLocation`
+    /// holds (INHERITANCE-1.2): any value of a located type but its settings
+    /// and its style, and the anchor of a value drawn at one.
+    fn locates(&self, comp: CompIdx, prop: &str) -> bool {
+        let ty = self.component_type(comp);
+        if !ty.located() {
+            return matches!(prop, "anchor" | "positionFromAnchor");
+        }
+        let setting = ty.prop_index(prop).is_some_and(|pi| {
+            matches!(
+                ty.prop_defs()[pi].from,
+                crate::components::PropFrom::Hold | crate::components::PropFrom::Style
+            )
+        });
+        !setting && !ty.holds_a_boolean(prop)
     }
 
     /// Whether every cell of prop `prop` of `comp`, and of each prop a
