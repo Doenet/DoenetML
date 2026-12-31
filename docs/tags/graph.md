@@ -6405,6 +6405,12 @@ doenetML: |
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: slopeField }, { kind: vectorField }], spoken: { about: 1, text: slopes } }
+expectedFailures:
+    cells:
+        ref: "#5643"
+        reason: "a warning at the second annotation, which can't be reached"
+        fails:
+            - 'after the load: unexpected warning cells-annotation-unread at "<annotation ref=\"$v\" text=\"arrows\"/>"'
 ```
 
 ### graph.prefigure-text: PreFigure draws a text, a math, a number and a label at its anchor

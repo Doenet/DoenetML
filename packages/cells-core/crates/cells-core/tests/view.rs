@@ -6761,6 +6761,7 @@ fn a_graph_sends_its_last_annotations_and_what_each_ref_names() {
         codes,
         [
             "cells-annotation-ref",
+            "cells-annotation-unread",
             "cells-bad-attribute-value",
             "doenet-i0020"
         ]

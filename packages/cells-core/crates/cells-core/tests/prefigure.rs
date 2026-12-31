@@ -157,7 +157,7 @@ fn a_triangle_marker_prefigure_draws_as_a_diamond_is_a_warning_at_it() {
 /// An annotation whose `ref` names several components, one outside the
 /// graph or one PreFigure doesn't draw is an error at the `ref`, and one with
 /// no text an error at it, in the graph's last `<annotations>` alone; one of
-/// what is always hidden is never read
+/// what is always hidden, and one after the first, are never read
 /// (docs/tags/annotations.md).
 #[test]
 fn an_annotation_prefigure_cannot_follow_is_told() {
@@ -179,6 +179,7 @@ fn an_annotation_prefigure_cannot_follow_is_told() {
       <annotation ref="$P"/>
       <annotation ref="$Q" text="fine"/>
     </annotation>
+    <annotation ref="$P" text="after the first"/>
   </annotations>
 </graph>"#,
     );
@@ -186,7 +187,8 @@ fn an_annotation_prefigure_cannot_follow_is_told() {
         .filter(|c| c.starts_with("cells-annotation") || *c == "cells-missing-attribute")
         .collect();
     let mut wanted = vec!["cells-annotation-ref"; 5];
-    wanted.extend(["cells-annotation-unread", "cells-missing-attribute"]);
+    wanted.extend(["cells-annotation-unread"; 2]);
+    wanted.push("cells-missing-attribute");
     let mut sorted = codes.clone();
     sorted.sort_unstable();
     assert_eq!(sorted, wanted, "{got:?}");

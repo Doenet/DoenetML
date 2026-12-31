@@ -89,11 +89,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<annotation text=\"second\"/>"'
-    cells:
-        ref: "#5643"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<annotation text=\"second\"/>"'
 ```
 
 ```yaml case

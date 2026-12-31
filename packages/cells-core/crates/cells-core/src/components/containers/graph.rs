@@ -1153,7 +1153,8 @@ fn formula_has_no_value(text: Option<&str>, attrs: &[Option<String>], several: b
 /// (`doenet-i0020`) (docs/tags/annotations.md, #5643). A `ref` that names
 /// several components, one outside the graph or one PreFigure doesn't draw is
 /// an error at it, and the annotation is read as one with none; one of what
-/// the DoenetML hides for good isn't read, a warning at it. A `ref` that names nothing is an error of
+/// the DoenetML hides for good isn't read, and nor is any after the first that
+/// isn't inside it: a warning at it. A `ref` that names nothing is an error of
 /// its own; one PreFigure finds by the run (in a repeat) is the run's, so
 /// nothing is said of it (ADR 0013).
 fn annotation_warnings(
@@ -1183,6 +1184,7 @@ fn annotation_warnings(
         );
     }
     let graph = ctx.own_elem();
+    let mut first_read = false;
     for (i, r) in reached.iter().enumerate() {
         if r.ty.tag() != "annotation" || !around(i).any(|w| w == j) {
             continue;
@@ -1223,9 +1225,17 @@ fn annotation_warnings(
                 &[("reason", reason.to_string())],
             );
         }
-        if hidden {
-            warn_unread(ctx, &r.inner, ("hidden", "what its `ref` names is hidden"));
-        }
+        // PreFigure's reader starts from the first alone.
+        let second = !hidden && r.within == Some(j + 1) && std::mem::replace(&mut first_read, true);
+        let unread = match (hidden, second) {
+            (true, _) => ("hidden", "what its `ref` names is hidden"),
+            (_, true) => (
+                "second",
+                "a reader starts from the first annotation and can't leave it",
+            ),
+            _ => continue,
+        };
+        warn_unread(ctx, &r.inner, unread);
     }
 }
 

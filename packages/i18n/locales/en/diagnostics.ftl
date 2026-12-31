@@ -4684,11 +4684,12 @@ annotation-ref-not-usable =
     }
 
 # The tags stay in English. $reason is `renderer` for `<annotations>` in a graph
-# not drawn by PreFigure, and `hidden` for an `<annotation>` whose `ref` names
-# what is always hidden.
+# not drawn by PreFigure, `second` for an `<annotation>` after the first, and
+# `hidden` for one whose `ref` names what is always hidden.
 annotation-never-read =
     { $reason ->
         [renderer] These `<annotations>` are never read: only a graph with `renderer="prefigure"` reads its annotations.
+        [second] This `<annotation>` can't be reached: a reader starts from the first one. Write one that holds the others.
        *[hidden] This `<annotation>` is never read, because what its `ref` names is hidden.
     }
 
