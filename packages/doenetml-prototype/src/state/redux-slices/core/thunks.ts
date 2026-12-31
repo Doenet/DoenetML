@@ -43,6 +43,9 @@ export type Attempt = {
     docId?: string;
     attemptNumber?: number;
     requestedVariantIndex?: number;
+    /** The number the document's first division on a counter takes
+     * (`DoenetML`'s `initializeCounters`, #3996). */
+    initializeCounters?: Record<string, number>;
     initialState?: Record<string, any> | null;
     /** The host's locale and the catalogs to render the document's words
      * with (`DoenetML`'s `documentLocale` and `localeResources`); a

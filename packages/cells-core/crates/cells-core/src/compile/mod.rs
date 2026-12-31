@@ -176,6 +176,9 @@ pub(crate) struct HostSettings {
     /// The host's `solutionDisplayMode` (`LoadOptions`): `Displayed` and
     /// `None` fix every solution's `open` (solution.display-mode).
     pub(crate) solution_display_mode: crate::api::SolutionDisplayMode,
+    /// Where the document's own counters of divisions start
+    /// (`LoadOptions::initialize_counters`).
+    pub(crate) counters_start: crate::components::containers::CountersStart,
     /// How many items the elements that read the first of a collection must
     /// read, where the document as it loads has more than they were
     /// compiled for (#3847).
@@ -228,6 +231,7 @@ impl Default for HostSettings {
             show_correctness: true,
             show_feedback: true,
             solution_display_mode: crate::api::SolutionDisplayMode::Button,
+            counters_start: Default::default(),
             live_needs: Default::default(),
         }
     }
@@ -1768,6 +1772,7 @@ impl Compiler {
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
         let live_needs = host.live_needs.clone();
+        let counters_start = host.counters_start;
         // What boxing records, handed to each stage that boxes.
         let (mut settled, tables, mut ar, mut boxes, mut work) =
             stages::outline::outline(dast, boxes);
@@ -1916,6 +1921,7 @@ impl Compiler {
                 })
                 .collect(),
             unscored: unscored.into_iter().collect(),
+            counters_start,
             responses_shown: dast.responses_written_through(),
             entry_flags,
             refs,

@@ -135,6 +135,10 @@ export type CellsLoadOptions = {
     /** The host's `solutionDisplayMode`: `displayed`, every solution's
      * `open` is true, and `none`, false (`button` by default). */
     solutionDisplayMode?: string;
+    /** The host's `initializeCounters`: the number the document's first
+     * division on a counter takes, by the type of a division it counts
+     * (`section`, `problem`), as the JavaScript core's (#3996). */
+    initializeCounters?: Record<string, number>;
     /** A seed of the load's own, apart from the variant's: what a sampler
      * without `variantDeterminesSeed` draws from, so a new load in the
      * same variant draws again (#3011). The host gives a fresh one per
@@ -148,6 +152,17 @@ export type CellsLoadOptions = {
      * saves or reports. */
     sites?: [reference: unknown, at: unknown | null][];
 };
+
+/** `initializeCounters` as the core takes it: the entries that are numbers,
+ * in their order, as the first for a counter is the one taken. */
+function startCounters(
+    given: Record<string, number> | undefined,
+): string | undefined {
+    const entries = Object.entries(given ?? {}).filter(([, first]) =>
+        Number.isFinite(first),
+    );
+    return entries.length > 0 ? JSON.stringify(entries) : undefined;
+}
 
 /** Load a document's normalized DAST into a new cells core, behind a bridge. */
 export async function loadCellsDocument(
@@ -178,6 +193,7 @@ export function loadCellsDocumentNow(
         showFeedback,
         solutionDisplayMode,
         loadSeed,
+        initializeCounters,
     }: CellsLoadOptions = {},
 ): CellsBridge {
     const start = performance.now();
@@ -206,6 +222,7 @@ export function loadCellsDocumentNow(
         showFeedback,
         loadSeed,
         solutionDisplayMode,
+        startCounters(initializeCounters),
     );
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);

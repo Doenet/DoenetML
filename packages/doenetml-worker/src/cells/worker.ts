@@ -212,6 +212,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         activityId,
         docId,
         attemptNumber,
+        initializeCounters,
     }: CoreInitializeOptions) {
         return this._run(async () => {
             this._attempt = { activityId, docId, attemptNumber };
@@ -247,6 +248,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 readOnly: flags.readOnly === true,
                 autoSubmit: flags.autoSubmit === true,
                 maxNumAttempts: attemptsCap(flags.maxNumAttempts),
+                initializeCounters,
                 display: displayFlags(flags),
                 // The JavaScript viewer's `force*` props, as flags: each
                 // only when true, so a host that passes none sees nothing

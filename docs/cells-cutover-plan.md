@@ -342,11 +342,10 @@ and returns
 ([PR 5](#pr-5-take-the-js-core-out-of-headless-the-pretext-export-and-vs-code)):
 that package only ever had dev builds, and its README covers them.
 
-Settle these two before the release. If either is still open then, the guide's
-section for embedding sites has to say so:
+Settle this before the release. If it is still open then, the guide's section
+for embedding sites has to say so:
 
-- The new viewer accepts `initializeCounters` and does nothing with it (#3996).
-- It doesn't call `generatedVariantCallback` for many documents (#3995).
+- The new viewer doesn't call `generatedVariantCallback` for many documents (#3995).
 
 ### PR 9. The switch
 

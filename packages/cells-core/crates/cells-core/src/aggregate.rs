@@ -221,6 +221,9 @@ pub(crate) trait AggregateTree {
     /// not be built is an item of weight 1 that earns nothing, so a document
     /// it is in never has full credit for want of it.
     fn written_answer(&self, c: Self::C) -> Option<bool>;
+    /// Where the document's own counters of divisions start
+    /// ([`Plans::counters_start`](crate::compile::ir::Plans)).
+    fn counters_start(&self) -> crate::components::containers::CountersStart;
     /// Every component an aggregate may sit on.
     fn all_components(&self) -> Vec<Self::C>;
     /// Whether any component's type is one `pred` takes, without listing
@@ -1102,6 +1105,13 @@ pub(crate) trait AggregateTree {
     /// Number the sections of the document `root`, and its equations.
     fn number_all(&mut self, root: Self::C) {
         let mut seq = self.fresh_seq(root);
+        // Only the document's own start where the host says (#3996).
+        let start = self.counters_start();
+        seq.div.known = start.sections;
+        seq.blocks.known = start.blocks;
+        if let Some(items) = seq.items.as_mut() {
+            items.counter.known = start.items;
+        }
         self.number_sections(root, None, &mut seq);
         let mut counters = [Counter::default(), Counter::default(), Counter::default()];
         self.number_equations(root, None, &mut counters);

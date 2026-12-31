@@ -172,6 +172,9 @@ pub(crate) struct Plans {
     /// were left with nothing to check by one, by node: no scored items
     /// (#4818).
     pub(crate) unscored: crate::fx::HashSet<crate::dast::NodeId>,
+    /// Where the document's own counters of divisions start, as the host
+    /// says (`LoadOptions::initialize_counters`, #3996).
+    pub(crate) counters_start: crate::components::containers::CountersStart,
     /// The references that name an answer's responses, which read them
     /// where no request reaches back: only an entry in its input, or a
     /// submission, changes one (answer.current-response, #3735). Only in a

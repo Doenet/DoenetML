@@ -215,6 +215,44 @@ fn is_block(label: usize) -> bool {
     )
 }
 
+/// How many the document's counters start past, for the numbers a host
+/// starts them at (`LoadOptions::initialize_counters`), each by the tag of
+/// a numbered division: the sections', the titled blocks' and the list
+/// items'. The first entry for a counter is the one taken, as in the
+/// current core; a tag that is no numbered division counts for nothing.
+pub(crate) fn counters_start(given: &[(String, f64)]) -> CountersStart {
+    let mut start = [None; 3];
+    for (tag, first) in given {
+        let label = SECTION_TAGS.iter().position(|s| s.tag == tag);
+        let block = match label {
+            Some(label) => is_block(label),
+            None if tag == "aside" => true,
+            None => continue,
+        };
+        if !first.is_finite() {
+            continue;
+        }
+        for counter in [usize::from(block), 2] {
+            start[counter].get_or_insert(first - 1.0);
+        }
+    }
+    let [sections, blocks, items] = start.map(|n| n.unwrap_or(0.0));
+    CountersStart {
+        sections,
+        blocks,
+        items,
+    }
+}
+
+/// Where the document's own counters of divisions start ([`counters_start`]):
+/// how many each has counted before its first.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct CountersStart {
+    pub(crate) sections: f64,
+    pub(crate) blocks: f64,
+    pub(crate) items: f64,
+}
+
 /// A tag that makes a `Section`, and its defaults.
 pub struct SectionTag {
     /// The tag, or a `<division>`'s `type`: `problem`.

@@ -1296,6 +1296,10 @@ impl AggregateTree for Builder<'_> {
             .then(|| self.compiled.plans.unscored.contains(&node))
     }
 
+    fn counters_start(&self) -> crate::components::containers::CountersStart {
+        self.compiled.plans.counters_start
+    }
+
     fn all_components(&self) -> Vec<CompIdx> {
         CompIdx::below(self.components.len()).collect()
     }
