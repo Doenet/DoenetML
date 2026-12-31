@@ -1529,12 +1529,14 @@ pub(crate) fn unwrap_parens(toks: &[Token]) -> Option<&[Token]> {
 /// Coefficients (of `vx`, of `vy`, constant) of an expression that is
 /// linear in the two symbols, each as an expression over the remaining
 /// leaves; `None` when it is not linear (a product of two variable terms,
-/// a variable in a denominator or exponent, another free symbol).
+/// a variable in a denominator or exponent, another free symbol unless
+/// `symbols`, which reads one as a constant, #4066).
 pub(crate) fn linear_coeffs<L: Copy + PartialEq + std::fmt::Debug>(
     arena: &mut Arena<L>,
     id: ExprId,
     vx: &str,
     vy: &str,
+    symbols: bool,
 ) -> Option<[ExprId; 3]> {
     fn is_zero<L: Copy + PartialEq + std::fmt::Debug>(a: &Arena<L>, e: ExprId) -> bool {
         matches!(a.get(e), Expr::Num(v) if *v == 0.0)
@@ -1588,6 +1590,7 @@ pub(crate) fn linear_coeffs<L: Copy + PartialEq + std::fmt::Debug>(
         id: ExprId,
         vx: &str,
         vy: &str,
+        symbols: bool,
     ) -> Option<[ExprId; 3]> {
         let zero = a.push(Expr::Num(0.0));
         let e = a.get(id).clone();
@@ -1597,24 +1600,25 @@ pub(crate) fn linear_coeffs<L: Copy + PartialEq + std::fmt::Debug>(
             Expr::Sym(s) if s == vy => [zero, a.push(Expr::Num(1.0)), zero],
             // Euler's number, a constant (ADR 0083).
             Expr::Sym(s) if named_constant(&s).is_some() => [zero, zero, id],
+            Expr::Sym(_) if symbols => [zero, zero, id],
             Expr::Sym(_) => return None,
             Expr::Neg(x) => {
-                let [p, q, r] = go(a, x, vx, vy)?;
+                let [p, q, r] = go(a, x, vx, vy, symbols)?;
                 [sub(a, zero, p), sub(a, zero, q), sub(a, zero, r)]
             }
             Expr::Add(x, y) => {
-                let [p1, q1, r1] = go(a, x, vx, vy)?;
-                let [p2, q2, r2] = go(a, y, vx, vy)?;
+                let [p1, q1, r1] = go(a, x, vx, vy, symbols)?;
+                let [p2, q2, r2] = go(a, y, vx, vy, symbols)?;
                 [add(a, p1, p2), add(a, q1, q2), add(a, r1, r2)]
             }
             Expr::Sub(x, y) => {
-                let [p1, q1, r1] = go(a, x, vx, vy)?;
-                let [p2, q2, r2] = go(a, y, vx, vy)?;
+                let [p1, q1, r1] = go(a, x, vx, vy, symbols)?;
+                let [p2, q2, r2] = go(a, y, vx, vy, symbols)?;
                 [sub(a, p1, p2), sub(a, q1, q2), sub(a, r1, r2)]
             }
             Expr::Mul(x, y) => {
-                let l = go(a, x, vx, vy)?;
-                let r = go(a, y, vx, vy)?;
+                let l = go(a, x, vx, vy, symbols)?;
+                let r = go(a, y, vx, vy, symbols)?;
                 let l_const = is_zero(a, l[0]) && is_zero(a, l[1]);
                 let r_const = is_zero(a, r[0]) && is_zero(a, r[1]);
                 if l_const {
@@ -1626,8 +1630,8 @@ pub(crate) fn linear_coeffs<L: Copy + PartialEq + std::fmt::Debug>(
                 }
             }
             Expr::Div(x, y) => {
-                let l = go(a, x, vx, vy)?;
-                let r = go(a, y, vx, vy)?;
+                let l = go(a, x, vx, vy, symbols)?;
+                let r = go(a, y, vx, vy, symbols)?;
                 if !(is_zero(a, r[0]) && is_zero(a, r[1])) {
                     return None;
                 }
@@ -1644,7 +1648,7 @@ pub(crate) fn linear_coeffs<L: Copy + PartialEq + std::fmt::Debug>(
             // A call is linear only when it is constant in both symbols.
             Expr::Call(_, args) => {
                 for arg in args {
-                    let [p, q, _] = go(a, arg, vx, vy)?;
+                    let [p, q, _] = go(a, arg, vx, vy, symbols)?;
                     if !(is_zero(a, p) && is_zero(a, q)) {
                         return None;
                     }
@@ -1654,8 +1658,8 @@ pub(crate) fn linear_coeffs<L: Copy + PartialEq + std::fmt::Debug>(
             // Never numeric, so no coefficient.
             Expr::Operator(_) | Expr::Shape(_) | Expr::Written(_) => return None,
             Expr::Pow(x, y) => {
-                let l = go(a, x, vx, vy)?;
-                let r = go(a, y, vx, vy)?;
+                let l = go(a, x, vx, vy, symbols)?;
+                let r = go(a, y, vx, vy, symbols)?;
                 if is_zero(a, l[0]) && is_zero(a, l[1]) && is_zero(a, r[0]) && is_zero(a, r[1]) {
                     [zero, zero, id]
                 } else {
@@ -1664,7 +1668,7 @@ pub(crate) fn linear_coeffs<L: Copy + PartialEq + std::fmt::Debug>(
             }
         })
     }
-    go(arena, id, vx, vy)
+    go(arena, id, vx, vy, symbols)
 }
 
 /// A `<function>`'s `variables`, split at spaces and commas; `x` when

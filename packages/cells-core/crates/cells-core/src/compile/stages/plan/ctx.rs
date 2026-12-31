@@ -10,6 +10,19 @@ use crate::dast::choice_cases::ChoiceCase;
 mod table;
 pub(crate) use table::{ColumnSetting, LayoutSetting};
 
+/// What an equation written for a line says of it
+/// ([`PlanCtx::linear_equation`]).
+pub(crate) enum LineEquation {
+    /// The coefficients `[a, b, c]` of `a x + b y + c = 0`, numbers, and
+    /// whether it reads math, which may give symbols.
+    Coeffs { of: [Source; 3], math: bool },
+    /// Linear, with symbols besides its variables: its coefficients are math
+    /// (#4066).
+    Symbolic,
+    /// Not linear in its variables.
+    NoLine,
+}
+
 /// What a planner is given: the element's record (its own attributes and
 /// children merged over its `extend` referent's), the planning of what the
 /// record holds, the port makers' facts, and `warn`; never the DAST, a
@@ -5249,7 +5262,8 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// An equation linear in `vx` and `vy`, `a vx + b vy + c = 0`, as sources
-    /// of `[a, b, c]`; `None` when it is not linear in them (or symbolic).
+    /// of `[a, b, c]`; one with symbols of its own (`y = m x + b`), or that
+    /// is not linear in them, says so.
     /// A referenced `<math>` carrying the variables is inlined first, so
     /// `$m = y` with `$m` standing for `2x` is linear. Math that is not
     /// one equation is an error.
@@ -5258,7 +5272,7 @@ impl<'a> PlanCtx<'_, 'a> {
         nodes: &[NodeId],
         vx: &str,
         vy: &str,
-    ) -> Result<Option<[Source; 3]>> {
+    ) -> Result<LineEquation> {
         let (t, e) = (self.t, self.e);
         let (toks, src) = self.math_tokens(nodes)?;
         let c = &mut *self.p;
@@ -5284,20 +5298,30 @@ impl<'a> PlanCtx<'_, 'a> {
             c.ar.arena.push(Expr::Sub(lhs, rhs))
         };
         let diff = c.inline_symbolic_maths(t, e, diff)?;
-        let Some([a, b, k]) = super::expr::linear_coeffs(&mut c.ar.arena, diff, vx, vy) else {
-            return Ok(None);
+        let arena = &mut c.ar.arena;
+        let numbers = super::expr::linear_coeffs(arena, diff, vx, vy, false);
+        let symbolic = numbers.is_none();
+        let Some([a, b, k]) =
+            numbers.or_else(|| super::expr::linear_coeffs(arena, diff, vx, vy, true))
+        else {
+            return Ok(LineEquation::NoLine);
         };
         // One written with neither variable left (`1 = 2`, `x = x`) holds
         // nowhere or everywhere: no line (DIAGNOSTICS-2.2, #4164).
         let zero = |id| super::display::constant_expr(&c.ar.arena, id) == Some(0.0);
         if zero(a) && zero(b) {
-            return Ok(None);
+            return Ok(LineEquation::NoLine);
         }
-        Ok(Some([
-            c.rd.plan_from_expr(&c.ar, a),
-            c.rd.plan_from_expr(&c.ar, b),
-            c.rd.plan_from_expr(&c.ar, k),
-        ]))
+        if symbolic {
+            return Ok(LineEquation::Symbolic);
+        }
+        let math = c.ar.arena.any_cell(diff, &|leaf| {
+            matches!(*c.ar.arena.get(leaf), Expr::Cell(p) if c.rd.coord_may_be_math(&c.ar, t, p))
+        });
+        Ok(LineEquation::Coeffs {
+            of: [a, b, k].map(|id| c.rd.plan_from_expr(&c.ar, id)),
+            math,
+        })
     }
 
     /// An equation whose math text is one reference and nothing else

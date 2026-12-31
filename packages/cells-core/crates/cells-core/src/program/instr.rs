@@ -570,6 +570,9 @@ pub enum SymKind {
     LineMath {
         /// Which of them.
         of: crate::sym::LineMath,
+        /// Of a line from its coefficients, inputs 0 to 2, not its two
+        /// points (`y = m x + b`, #4066).
+        coeffs: bool,
     },
     /// `vy = m vx + k` of a slope `m` (input 0) and an intercept `k`
     /// (input 1) in the variables inputs 2 and 3, as the current core's
@@ -1069,8 +1072,8 @@ pub enum SymKind {
     /// The coefficients `(a, b, c)` of `a v1 + b v2 + c = 0` that the
     /// equation input 0 holds, linear in the symbols inputs 1 and 2 hold
     /// (math cells): three outputs, `a`, `b` and `c`, each NaN when the
-    /// value is no such equation (no `=`, not linear in them, another
-    /// free symbol). A `<line>` whose equation is a math value, a math
+    /// value is no such equation (no `=`, not linear in them), and a
+    /// symbolic number where another symbol is in it (#4066). A `<line>` whose equation is a math value, a math
     /// input's.
     LineCoeffs,
     /// The best-fit line through the points the list input 0 holds, a
@@ -2610,6 +2613,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MathNumber) => 2,
             OpSpec::Sym(SymKind::MathIs { .. }) => 3,
             OpSpec::Sym(SymKind::AsWritten | SymKind::NumberAsWritten { .. }) => 3,
+            OpSpec::Sym(SymKind::LineMath { coeffs: true, .. }) => 3,
             OpSpec::Sym(SymKind::SlopeIntercept | SymKind::LineMath { .. }) => 4,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
                 if *coeffs {
@@ -3191,6 +3195,7 @@ mod arity {
             OpSpec::Sym(SymKind::SlopeIntercept),
             OpSpec::Sym(SymKind::LineMath {
                 of: crate::sym::LineMath::Slope,
+                coeffs: false,
             }),
             OpSpec::Sym(SymKind::NumberAsMath {
                 writes: false,

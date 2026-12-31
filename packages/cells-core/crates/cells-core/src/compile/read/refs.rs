@@ -6232,6 +6232,11 @@ impl<'a> SourceReader<'a> {
         {
             return None;
         }
+        // An entry's `value` is the entry (`$l[2].value.x`).
+        let value_of_entry = matches!(rest, [.., entry, value]
+            if of_value && !indexed(*value) && indexed(*entry))
+            && d.strings.get(*before.last()?).trim() == "value";
+        let before = &before[..before.len() - usize::from(value_of_entry)];
         // A plan dropped reads nothing: it would be a use of what it names.
         let planned = ar.refs.len();
         let r = self
@@ -6241,7 +6246,8 @@ impl<'a> SourceReader<'a> {
         // An entry of the component's own value: one of another property's
         // list (an eigenvalue) may be a number.
         let own = (plan.prop.as_ref()).is_some_and(|p| Some(p.sel) == p.of.default_sel());
-        if !(own && !plan.entries.is_empty() || of_value && plan.entries.is_empty())
+        if !(own && !plan.entries.is_empty()
+            || of_value && !value_of_entry && plan.entries.is_empty())
             || self.ref_value_kind(ar, t, r) != Some(ValueKind::Math)
         {
             ar.truncate_refs(planned);

@@ -417,3 +417,97 @@ fn a_radius_that_is_a_symbol_is_shown_as_it() {
     assert_eq!(entered("-2"), "1|2|1|b|(c, -b + 1)");
     assert_eq!(entered("k"), "k|2 k|k|b|(c, -b + 1)");
 }
+
+/// A line whose equation has symbols beside its variables, written or typed,
+/// has its slope, intercepts and coefficients as math, as the current core
+/// has (#4066), and is no malformed equation; one that isn't linear in its
+/// variables has none.
+#[test]
+fn a_line_of_an_equation_with_symbols_has_its_slope_as_math() {
+    let mut doc = load(
+        r#"<setup><mathInput name="i" prefill="2"/><mathInput name="e" prefill="y=c x+d"/></setup><graph><line name="l">y=a x+b</line><line name="m" equation="a x+b y=c"/><line name="n">y=$i x+3</line><line name="o" equation="$e"/></graph><p name="p">$l.slope|$l.xIntercept|$l.yIntercept|$l.points[1]|$m.slope|$m.coeff0|$m.coeffVar1|$m.coeffVar2</p><p name="q">$n.slope|$n.xIntercept|$n.coeffVar1|$o.slope|$o.yIntercept</p>"#,
+    )
+    .unwrap();
+    assert_eq!(p(&doc), "a|-b/a|b|(＿, ＿)|-a/b|-c|a|b");
+    assert!(
+        !(doc.diagnostics().iter()).any(|d| d.code == "doenet-w0004"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let mut entered = |name: &str, text: &str| {
+        let (i, value) = (
+            doc.resolve_path(name).unwrap(),
+            doc.parse_math(text).unwrap(),
+        );
+        doc.act(i, "updateImmediateValue", &[value]);
+        doc.act(i, "updateValue", &[]);
+        doc.rendered_text(doc.resolve_path("q").unwrap())
+    };
+    assert_eq!(entered("i", "4"), "4|-0.75|-4|c|d");
+    assert_eq!(entered("i", "k"), "k|-3/k|-k|c|d");
+    // Its variable typed as a coefficient: no line (line.not-a-line).
+    assert_eq!(entered("i", "x"), "＿|＿|＿|c|d");
+    assert_eq!(entered("e", "y=2x+1"), "＿|＿|＿|2|1");
+    assert_eq!(entered("e", "y=c x^2"), "＿|＿|＿|＿|＿");
+}
+
+/// The text of a value of an input or a component shows by the display
+/// settings its value brings, a math input's 10 digits among them
+/// (INHERITANCE-1.8).
+#[test]
+fn the_text_of_a_value_shows_by_its_settings() {
+    let mut doc = load(
+        r#"<setup><mathInput name="i" prefill="0.1234"/><mathInput name="j" prefill="0.1234567" displayDigits="$d"/><number name="d">2</number></setup><graph><line name="l" through="(0,0.123456) (1,1)" displayDecimals="1"/></graph><p name="p">$i.value.text|$i.value.latex|$i.immediateValue.text|$j.value.text|$l.yIntercept.text</p>"#,
+    )
+    .unwrap();
+    assert_eq!(p(&doc), "0.1234|0.1234|0.1234|0.12|0.1");
+    let (i, value) = (
+        doc.resolve_path("i").unwrap(),
+        doc.parse_math("1.00002").unwrap(),
+    );
+    doc.act(i, "updateImmediateValue", &[value]);
+    doc.act(i, "updateValue", &[]);
+    assert_eq!(p(&doc), "1.00002|1.00002|1.00002|0.12|0.1");
+}
+
+/// The `value` of an entry of a list is the entry, whose coordinate a name
+/// after it is; one it doesn't have is an error (PROPERTIES-1.3).
+#[test]
+fn a_coordinate_of_the_value_of_an_entry() {
+    let doc = load(
+        r#"<setup><list name="l" type="math">a (b,c) 3</list></setup><p name="p">$l[2].value.x|$l[2].value.y.text|$l[2].x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(p(&doc), "b|c|b");
+    let doc = load(
+        r#"<setup><list name="l" type="math">a (b,c)</list></setup><p name="p">$l[2].value.z</p>"#,
+    )
+    .unwrap();
+    assert!(
+        (doc.diagnostics().iter()).any(|d| d.code == "cells-no-entry"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// The constant a drag gives a line written with none is saved, though its
+/// intercept is named, which may be math (line.drag).
+#[test]
+fn the_constant_a_drag_gives_a_line_is_saved() {
+    let doenetml = r#"<mathInput name="a" prefill="2"/><graph><line name="l">y = $a x</line></graph><p name="p">$l.slope|$l.yIntercept</p>"#;
+    let mut doc = load(doenetml).unwrap();
+    assert_eq!(p(&doc), "2|0");
+    let l = doc.resolve_path("l").unwrap();
+    let ty = doc.component_type(l);
+    let to = [("x1", 0.6), ("y1", -0.8), ("x2", 0.8), ("y2", -0.4)];
+    let requests = to.map(|(prop, value)| cells_core::Request {
+        cell: doc.comp_cells(l)[ty.prop_index(prop).unwrap()],
+        value,
+    });
+    cells_core::testing::request_unchecked(&mut doc, &requests);
+    assert_eq!(p(&doc), "2|-2");
+    let state = doc.save_state();
+    let mut again = load(doenetml).unwrap();
+    again.restore_state(&state).unwrap();
+    assert_eq!(p(&again), "2|-2");
+}

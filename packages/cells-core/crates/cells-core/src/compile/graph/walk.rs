@@ -932,6 +932,10 @@ impl<'c> Stamp<'c> {
             At::Comp(c) if !self.c.plans.refs[p.index()].entries.is_empty() => Some(*c),
             _ => None,
         };
+        let of_component = match &at {
+            At::Comp(c) if !prop.is_some_and(|rp| rp.of.prop_is_integer(&rp.name())) => Some(*c),
+            _ => None,
+        };
         let (nodes, label) = match coords {
             Some((kind, inputs, label)) => {
                 let inputs: Vec<GraphNode> =
@@ -1015,6 +1019,10 @@ impl<'c> Stamp<'c> {
             self.label(s, expr, &label);
             return (vec![Some(s)], Label::new());
         }
+        // The settings of the list, not an entry of it, or of the component
+        // whose property it is, whose value brings them (`$P.x.text`, a math
+        // input's 10 digits, INHERITANCE-1.8).
+        let shows_by = of_list.or(of_component);
         let mut inputs = vec![expr, node];
         let mut settings = Vec::new();
         for name in [
@@ -1025,8 +1033,7 @@ impl<'c> Stamp<'c> {
             "avoidScientificNotation",
             "displayBlanks",
         ] {
-            // The list's own setting, not an entry of it.
-            let setting = of_list.and_then(|c| {
+            let setting = shows_by.and_then(|c| {
                 let pi = self.component_type(c).prop_index(name)?;
                 (pi < self.n_public(c)).then(|| self.slot(c, pi))
             });

@@ -3151,7 +3151,15 @@ impl VecOp {
                 out[1] = inp[1] + inp[4] * dy;
             }
             VecOp::LinePointsFromCoeffs => {
-                let [x1, y1, x2, y2] = line_points_from_coeffs(inp[0], inp[1], inp[2]);
+                // Math coefficients (`y = a x + b`) place it nowhere.
+                let symbolic = inp[..3]
+                    .iter()
+                    .any(|&v| super::symbolic_handle(v).is_some());
+                let [x1, y1, x2, y2] = if symbolic {
+                    [super::MISSING; 4]
+                } else {
+                    line_points_from_coeffs(inp[0], inp[1], inp[2])
+                };
                 out[0] = x1;
                 out[1] = y1;
                 out[2] = x2;

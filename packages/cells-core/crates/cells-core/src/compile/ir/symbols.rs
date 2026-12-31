@@ -39,7 +39,7 @@ impl Plans {
             Flow::VecOut(head, _) => each(Arg::Own(*head)),
             Flow::Op(op, args) => {
                 let read = match **op {
-                    OpSpec::Sym(SymKind::Coordinate) => return true,
+                    OpSpec::Sym(SymKind::Coordinate | SymKind::LineCoeffs) => return true,
                     OpSpec::Copy
                     | OpSpec::Shown
                     | OpSpec::ReadOnly

@@ -1170,7 +1170,7 @@ impl Engine {
         {
             return crate::program::MISSING;
         }
-        let Some([a, b, c]) = self.line_math_coeffs(p) else {
+        let Some(coeffs) = self.line_math_coeffs(p) else {
             // One point twice is no line: the blank, and coefficients of 0
             // where it is symbolic.
             let zero = matches!(of, LineMath::A | LineMath::B | LineMath::C);
@@ -1180,6 +1180,26 @@ impl Engine {
                 crate::program::MISSING
             };
         };
+        self.line_math_of(coeffs, of)
+    }
+
+    /// What the line `0 = a x + b y + c` of the coefficients `[a, b, c]` has,
+    /// as [`Engine::line_math`] gives it. A line whose coefficients are all
+    /// numbers has what the arithmetic says, and no line has the blank.
+    pub(crate) fn line_math_of_coeffs(&mut self, coeffs: [f64; 3], of: LineMath) -> f64 {
+        if coeffs.iter().any(|&v| crate::program::is_missing(v)) {
+            return crate::program::MISSING;
+        }
+        if !(coeffs.iter()).any(|&v| crate::program::symbolic_handle(v).is_some()) {
+            return f64::NAN;
+        }
+        match coeffs.map(|v| self.coordinate_expr(v)) {
+            [Some(a), Some(b), Some(c)] => self.line_math_of([a, b, c], of),
+            _ => crate::program::MISSING,
+        }
+    }
+
+    fn line_math_of(&mut self, [a, b, c]: [Expr; 3], of: LineMath) -> f64 {
         // `-(p/q)`: as the current core has each, but where `q` is 0 it is
         // the infinity a vertical line's slope is, or no value.
         let ratio = |p: Expr, q: Expr| Expr::Neg(Box::new(Expr::Div(Box::new(p), Box::new(q))));
@@ -1194,7 +1214,11 @@ impl Engine {
             LineMath::B => b,
             LineMath::C => c,
         };
-        let e = me::simplify(&e);
+        self.number_or_symbolic(me::simplify(&e))
+    }
+
+    /// The number `e` is, or the symbolic number of its math.
+    pub(crate) fn number_or_symbolic(&mut self, e: Expr) -> f64 {
         if let Expr::Num(_) = e
             && let Some(z) = evaluate_to_constant(&e)
         {

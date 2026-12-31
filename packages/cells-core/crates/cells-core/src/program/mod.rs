@@ -616,13 +616,17 @@ impl Program {
             } else {
                 run_sym(sym.engine, kind, cells, inputs, outs);
             }
-            // Only a coordinate, or what a line has of its points, makes a
+            // Only a coordinate, or what a line has of its points or its
+            // equation, makes a
             // symbolic number; a NaN any other
             // instruction computes is the plain one, whatever bits the
             // arithmetic left in it (ADR 0139).
             if !matches!(
                 kind,
-                SymKind::Coordinate | SymKind::EntryNumber | SymKind::LineMath { .. }
+                SymKind::Coordinate
+                    | SymKind::EntryNumber
+                    | SymKind::LineCoeffs
+                    | SymKind::LineMath { .. }
             ) {
                 for o in outs.iter_mut() {
                     *o = scalar::unsymbolic(*o);
@@ -1405,7 +1409,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     .to_value()
             };
         }
-        SymKind::LineMath { of } => out[0] = engine.line_math([v(0), v(1), v(2), v(3)], of),
+        SymKind::LineMath { of, coeffs } => {
+            out[0] = if coeffs {
+                engine.line_math_of_coeffs([v(0), v(1), v(2)], of)
+            } else {
+                engine.line_math([v(0), v(1), v(2), v(3)], of)
+            }
+        }
         SymKind::SlopeIntercept => {
             let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
             let (vx, vy) = (

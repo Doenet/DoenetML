@@ -1064,6 +1064,12 @@ impl<'c> Builder<'c> {
             }
             _ => None,
         };
+        let of_component = match &target {
+            Resolved::Comp(c) if !prop.is_some_and(|rp| rp.of.prop_is_integer(&rp.name())) => {
+                Some(*c)
+            }
+            _ => None,
+        };
         let slots = match coords {
             Some((kind, inputs)) => {
                 let s = self.op_slot(OpSpec::Sym(kind), &inputs, scope);
@@ -1144,6 +1150,10 @@ impl<'c> Builder<'c> {
             self.derived.insert(s, crate::program::ValueType::Text);
             return Ok(vec![s]);
         }
+        // The settings of the list, not an entry of it, or of the component
+        // whose property it is (INHERITANCE-1.8), as the template graph
+        // reads them.
+        let shows_by = of_list.or(of_component);
         let mut inputs = vec![expr, node];
         for name in [
             "displayDigits",
@@ -1153,8 +1163,7 @@ impl<'c> Builder<'c> {
             "avoidScientificNotation",
             "displayBlanks",
         ] {
-            // The list's own setting, not an entry of it.
-            let setting = of_list.and_then(|c| {
+            let setting = shows_by.and_then(|c| {
                 let pi = self.components.component_type[c.index()].prop_index(name)?;
                 (pi < self.slots().n_public(c)).then(|| self.slot(c, pi))
             });
