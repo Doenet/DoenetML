@@ -123,6 +123,8 @@ pub(crate) mod grid_row {
             },
             sheetTexts: by_planner { private, text, derived },
             sheetRow: by_planner { private, derived },
+            // How many rows the grid has, for its places' `columnLength`.
+            columnLength: by_planner { private, derived },
         }
         children: None,
     }
@@ -157,6 +159,10 @@ pub(crate) mod place {
             // only where a reference reads a point in a cell (ADR 0127).
             pointX: by_planner { derived },
             pointY: by_planner { derived },
+            // How many places its row and its column have: how many points
+            // a list of those of an indexed one holds (#2970).
+            rowLength: by_planner { private, derived },
+            columnLength: by_planner { private, derived },
         }
         combined_props {
             point: [pointX, pointY],
@@ -414,6 +420,11 @@ fn row(ctx: &mut ItemCtx<'_>) -> grid_row::Planned {
         } else {
             Wire::absent()
         },
+        columnLength: if crate::compile::reads_name("columnLength") {
+            Wire::own(ctx.owner(grid::Props::PORTS.numRows))
+        } else {
+            Wire::absent()
+        },
     }
 }
 
@@ -470,6 +481,15 @@ fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
     } else {
         (Wire::absent(), Wire::absent())
     };
+    let (row_length, column_length) = if crate::compile::reads_name("columnLength") {
+        let row = grid_row::Props::PORTS;
+        (
+            Wire::own(ctx.owner(row.numColumns)),
+            Wire::own(ctx.owner(row.columnLength)),
+        )
+    } else {
+        (Wire::absent(), Wire::absent())
+    };
     // As a cell's: NaN where its math has no number, a blank's too.
     let number = if crate::compile::reads_name("number") {
         let read = ctx.computed(OpSpec::Sym(SymKind::Evaluate), vec![own.math]);
@@ -481,6 +501,8 @@ fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
     place::Planned {
         pointX: point_x,
         pointY: point_y,
+        rowLength: row_length,
+        columnLength: column_length,
         typed: Source::Leaf(Leaf::GivenText(None)).into(),
         math: Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![own.text]),
         number,

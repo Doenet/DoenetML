@@ -3800,8 +3800,16 @@ impl Outlining<'_> {
             && let Some(places) =
                 Reader::new(self.dast, &self.settled).grid_point_refs(&mut self.ar, t, p)
         {
-            let places = places?;
-            let list_ty = crate::components::values::list::settled(Some("point"), &[])?.ty;
+            let (places, length) = places?;
+            let mut list_ty = crate::components::values::list::settled(Some("point"), &[])?.ty;
+            // As many as the row or column an index names has, one blank
+            // while it names none (LISTS-2.5).
+            if let Some(length) = length
+                && let Some(capped) = crate::components::values::list::capped_of(list_ty)
+            {
+                list_ty = capped;
+                self.settled.grid_line_lengths.insert((t, e), length);
+            }
             self.settled.grid_point_lists.insert((t, e), places);
             let el = &mut self.outlined_mut(t).elems[e.index()];
             el.component_type = list_ty;

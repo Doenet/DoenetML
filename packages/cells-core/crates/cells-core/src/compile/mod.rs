@@ -2533,7 +2533,7 @@ fn read_names(
                     && p.get(..8)
                         .is_some_and(|h| h.eq_ignore_ascii_case("pointsIn")) =>
                 {
-                    &["pointX", "pointY"]
+                    &["pointX", "pointY", "rowLength", "columnLength"]
                 }
                 _ => &[],
             };

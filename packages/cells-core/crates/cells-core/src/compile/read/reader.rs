@@ -531,6 +531,13 @@ impl<'a> SourceReader<'a> {
             .map(Vec::as_slice)
     }
 
+    /// The reference to how many places the row or column has whose points
+    /// list `e` of template `t` holds, where an index a value gives names it
+    /// (`Settled::grid_line_lengths`, #2970).
+    pub(in crate::compile) fn grid_line_length(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.settled.grid_line_lengths.get(&(t, e)).copied()
+    }
+
     /// Whether reference `m`, which an award's `referencesAreResponses`
     /// names, is one a `<list>` in its when holds alone, so the list is
     /// its response (#3668).

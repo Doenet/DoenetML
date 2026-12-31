@@ -5604,6 +5604,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.names_live_points(&self.p.ar, self.t, p)
     }
 
+    /// Where the element, a list, holds the points of a spreadsheet's row
+    /// or column that an index a value gives names: how many it has, one
+    /// blank while the index names none (LISTS-2.5), and how many of the
+    /// element's pieces, its first, are those points (#2970).
+    pub(crate) fn indexed_grid_line(&self) -> Option<(LiveCount, usize)> {
+        let of = self.p.rd.grid_line_length(self.t, self.e)?;
+        let n = self.p.rd.grid_point_list(self.t, self.e)?.len();
+        let count = LiveCount { of, by_index: true };
+        Some((count, n))
+    }
+
     /// The points of the repeat `p` names whole, one an iteration, as
     /// [`Self::capped_items`]: its count, and one to each of the first
     /// `cap`, or as many as the DoenetML fixes. None for anything else, and

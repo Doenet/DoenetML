@@ -491,3 +491,46 @@ fn a_graphs_list_of_a_cells_point_is_shown_in_a_paragraph() {
     assert_eq!(shows("q"), "(1, 2)");
     assert_eq!(shows("r"), "(x, q), (1, 2), ＿, ＿");
 }
+
+/// A list of the points of the row or column an index names holds one blank
+/// while the index names none, as the current core does (#2970).
+#[test]
+fn an_index_that_names_no_row_gives_one_blank() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="3" minNumColumns="2">
+          <row><cell>(1,2)</cell><cell>(3,4)</cell></row>
+        </spreadsheet><mathInput name="n"/>
+        <p name="r"><pointList name="l" extend="$s.pointsInRows[$n]"/></p>
+        <p name="c"><pointList name="m" extend="$s.pointsInColumns[$n]"/></p>
+        <p name="k">$l.numItems $m.numItems</p>
+        <p name="w"><pointList extend="$s.pointsInRows[$n]">(7,8)</pointList></p>
+        <p name="two"><pointList extend="$s.pointsInRows[1]"/></p>"#,
+    )
+    .unwrap();
+    let shows =
+        |doc: &cells_core::Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    let n = doc.resolve_path("n").unwrap();
+    for (typed, r, c, k, w) in [
+        ("", "＿", "＿", "1 1", "＿, (7, 8)"),
+        (
+            "1",
+            "(1, 2), (3, 4)",
+            "(1, 2), ＿, ＿",
+            "2 3",
+            "(1, 2), (3, 4), (7, 8)",
+        ),
+        ("4", "＿", "＿", "1 1", "＿, (7, 8)"),
+        ("0", "＿", "＿", "1 1", "＿, (7, 8)"),
+    ] {
+        if !typed.is_empty() {
+            let v = doc.parse_math_for(n, typed).unwrap();
+            doc.act(n, "updateImmediateValue", &[v]);
+            doc.act(n, "updateValue", &[]);
+        }
+        assert_eq!(shows(&doc, "r"), r, "{typed}");
+        assert_eq!(shows(&doc, "c"), c, "{typed}");
+        assert_eq!(shows(&doc, "k"), k, "{typed}");
+        assert_eq!(shows(&doc, "w"), w, "{typed}");
+        assert_eq!(shows(&doc, "two"), "(1, 2), (3, 4)");
+    }
+}

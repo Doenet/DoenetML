@@ -1967,6 +1967,9 @@ impl<'a> Planning<'a> {
         }
         // A list of a spreadsheet's places read as points: one each (#5253).
         if let Some(places) = self.rd.grid_point_list(t, x) {
+            if self.rd.grid_line_length(t, x).is_some() {
+                return None;
+            }
             return Some(places.len());
         }
         // A clone in a copied container (a module copy's `$a.binary`) has

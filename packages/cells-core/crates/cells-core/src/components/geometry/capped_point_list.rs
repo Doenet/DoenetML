@@ -86,7 +86,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // of a live length, with its count.
     let mut runs: Vec<(Vec<GivenPoint>, Option<LiveCount>)> = Vec::new();
     let mut together = Vec::new();
-    for piece in attrs.children {
+    let mut pieces = attrs.children.into_iter();
+    if let Some((count, n)) = ctx.indexed_grid_line() {
+        let places = pieces.by_ref().take(n).collect();
+        runs.push((super::list_points(ctx, places, f64::INFINITY)?, Some(count)));
+    }
+    for piece in pieces {
         let repeated = named(&piece).and_then(|p| ctx.repeated_points(p, cap));
         let live = named(&piece).filter(|&p| repeated.is_none() && ctx.names_live_points(p));
         if repeated.is_none() && live.is_none() {

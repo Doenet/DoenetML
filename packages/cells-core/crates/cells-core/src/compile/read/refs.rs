@@ -17115,13 +17115,14 @@ impl SourceReader<'_> {
     /// list extends it, `Arenas::whole_points`): a reference to each
     /// place's point, row by row (by column for `pointsInColumns`), a
     /// blank where it holds none (#5253). One place's is that place's.
-    /// None for a reference to anything else.
+    /// None for a reference to anything else. With them, for the places of
+    /// a row or column an index a value gives names, how many it has.
     pub(in crate::compile) fn grid_point_refs(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         p: RefId,
-    ) -> Option<Result<Vec<RefId>>> {
+    ) -> Option<Result<(Vec<RefId>, Option<RefId>)>> {
         use crate::components::containers::spreadsheet::placement::Part;
         let plan = ar.refs[p.index()].clone();
         let &name = self.dast.macro_path(plan.node).last()?;
@@ -17129,7 +17130,7 @@ impl SourceReader<'_> {
             .filter(|&(_, r)| r == ReadAs::Point)?;
         // One place (`$s.pointsInCellA2`, `$s.pointsInRow1[$n]`): its point.
         if (plan.prop.as_ref()).is_some_and(|prop| prop.name() == "point") {
-            return Some(Ok(vec![p]));
+            return Some(Ok((vec![p], None)));
         }
         let lines = match self.grid_lines(ar, t, p)? {
             Ok(lines) => lines,
@@ -17160,26 +17161,40 @@ impl SourceReader<'_> {
         if matches!(address, GridAddress::Columns) {
             places.order_by_key(|&(r, c)| (c, r));
         }
-        let refs = places
-            .into_iter()
-            .map(|(r, c)| {
-                let (row, col) = match (&at, part) {
-                    (Some(ix), Part::Row) => (ix.clone(), IndexPlan::constant(c)),
-                    (Some(ix), _) => (IndexPlan::constant(r), ix.clone()),
-                    (None, _) => (IndexPlan::constant(r), IndexPlan::constant(c)),
+        let mut one = |(r, c): (i64, i64), prop: RefProp| {
+            let (row, col) = match (&at, part) {
+                (Some(ix), Part::Row) => (ix.clone(), IndexPlan::constant(c)),
+                (Some(ix), _) => (IndexPlan::constant(r), ix.clone()),
+                (None, _) => (IndexPlan::constant(r), IndexPlan::constant(c)),
+            };
+            let mut one = plan.clone();
+            one.steps.extend([
+                Step::Iter(row),
+                Step::Elem(item),
+                Step::Iter(col),
+                Step::Elem(item),
+            ]);
+            one.prop = Some(prop);
+            ar.push_ref(one)
+        };
+        let length = match (&at, places.first()) {
+            (Some(ix), Some(&first)) if ix.constant_value().is_none() => {
+                let name = match part {
+                    Part::Row => "rowLength",
+                    _ => "columnLength",
                 };
-                let mut one = plan.clone();
-                one.steps.extend([
-                    Step::Iter(row),
-                    Step::Elem(item),
-                    Step::Iter(col),
-                    Step::Elem(item),
-                ]);
-                one.prop = Some(point);
-                ar.push_ref(one)
-            })
-            .collect();
-        Some(Ok(refs))
+                Some(one(
+                    first,
+                    RefProp::of(
+                        place_ty,
+                        PropSel::At(PropAt::Position(place_ty.prop_index(name)?)),
+                    ),
+                ))
+            }
+            _ => None,
+        };
+        let refs = places.into_iter().map(|at| one(at, point)).collect();
+        Some(Ok((refs, length)))
     }
 
     /// The rows and columns of spreadsheet `e` of template `t` when its

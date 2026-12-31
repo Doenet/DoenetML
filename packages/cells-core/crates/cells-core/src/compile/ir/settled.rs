@@ -325,6 +325,10 @@ pub(in crate::compile) struct Settled {
     /// spreadsheet read as points that a `<list extend="$s.pointsInCells">`
     /// holds, an entry each, row by row (#5253).
     pub(in crate::compile) grid_point_lists: HashMap<(TemplateId, ElemId), Vec<RefId>>,
+    /// Of those of the row or column an index a value gives names, the
+    /// reference to how many places it has, which names nothing while the
+    /// index names none (#2970).
+    pub(in crate::compile) grid_line_lengths: HashMap<(TemplateId, ElemId), RefId>,
     /// By (template, answer), each `<collect isResponse>` in its whens
     /// (#3668): one response of what it collects, counted as a response
     /// per component it collects.
