@@ -1218,6 +1218,15 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         let def = ty.def();
+        // An object with math to show, a line its equation, shows that
+        // (REFERENCES-2.2, #5187).
+        if def.default_prop.is_none()
+            && let Some(crate::components::types::StandsIn::Shows { prop, ty: shown }) =
+                ty.typing().and_then(|t| t.stands_in)
+            && crate::components::PropType::Is(shown).value_kind() == Some(ValueKind::Math)
+        {
+            return Ok(self.child_prop(k, prop).map(|p| show(self, wiring, p)));
+        }
         let mut listed = false;
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),
