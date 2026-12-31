@@ -4969,6 +4969,10 @@ impl<'a> Planning<'a> {
             self.plan_entry_response(t, r, items, None);
             return Ok(());
         }
+        // Past an end the DoenetML fixes (`$l[3] = c` alone in a condition),
+        // an error where it is written, though it is recorded as missing
+        // (DIAGNOSTICS-2.7, #2674).
+        self.error_past_fixed_end(t, p);
         // A list of texts or booleans is held entry by entry, where the
         // DoenetML gives its count.
         if self.rd.lists_words(&self.ar, t, p) {

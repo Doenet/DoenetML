@@ -1090,13 +1090,6 @@ expectedFailures:
             - 'no warning at "$Q.x1"'
             - 'no warning at "$P.x2"'
             - 'no error at "$P.x3"'
-    cells:
-        ref: "#2674"
-        reason: "an entry name that names nothing is no error, only the warning that it is an old name"
-        fails:
-            - "p shows"
-            - 'no error at "$P.x3"'
-            - 'unexpected warning cells-entry-name at "$P.x3"'
 ```
 
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value

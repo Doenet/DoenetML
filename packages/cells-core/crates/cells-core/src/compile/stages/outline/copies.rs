@@ -1623,6 +1623,23 @@ impl Outlining<'_> {
             .then_some((cases, ip))
     }
 
+    /// Whether reference `p` of template `t` names, by its place, an item
+    /// of a shuffle of groups of several (`$sh[1]`, LISTS-2.5, #3163).
+    fn names_a_group_shuffled(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let [before @ .., Step::Item(Collection::Items, _)] = &plan.steps[..] else {
+            return false;
+        };
+        let Some(&Step::Elem(x)) = before.last() else {
+            return false;
+        };
+        let st = self.rd().template_up(t, plan.hops);
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && before.iter().all(|s| matches!(s, Step::Elem(_)))
+            && self.rd().groups_shuffled(st, x).is_some()
+    }
+
     /// Make container `e` of template `t`, extending what an index a
     /// value gives names through reference `p`, one holding a conditional
     /// whose case `k` is a copy of what `cases[k]` reads with what `e`
@@ -5443,6 +5460,16 @@ impl Outlining<'_> {
                 && let Body::Repeat { template: it } = self.outlined(st).elems[x.index()].body
                 && !self.holds_one_value(it)
                 && self.rd().iterations_at_load(st, x).is_some()
+            {
+                return Some((p, Role::Group.ty()));
+            }
+            // An item of a shuffle of groups of several: a group copying
+            // the one its order gives there, as `<group extend="$sh[1]"/>`
+            // does.
+            if owner.is_none_or(|o| {
+                let ty = self.outlined(t).elems[o.index()].component_type;
+                ty.container() || ty.plays(Role::Root)
+            }) && self.names_a_group_shuffled(t, p)
             {
                 return Some((p, Role::Group.ty()));
             }

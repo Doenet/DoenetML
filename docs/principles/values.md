@@ -898,16 +898,6 @@ expectedFailures:
             - 'after the load: no error at "$r[2].P.y"'
             - 'after the load: no error at "$ev.z"'
             - 'after the load: no error at "$r2[2].Q.z"'
-    cells:
-        ref: "#2674"
-        reason: "a blank with no error"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: c shows'
-            - 'after the load: no error at "$ev.y"'
-            - 'after the load: no error at "$r[2].P.y"'
-            - 'after the load: no error at "$ev.z"'
-            - 'after the load: no error at "$r2[2].Q.z"'
 ```
 
 ```yaml case
@@ -2256,12 +2246,6 @@ expectedFailures:
             - 'after the load: no error at "$P.z"'
             - 'after the load: no error at "$P[3]"'
             - 'after the load: no error at "$P.xs[3]"'
-    cells:
-        ref: "#2674"
-        reason: "a blank with no error for $P.z"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$P.z"'
 ```
 
 ```yaml case

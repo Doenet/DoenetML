@@ -3607,20 +3607,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$g[1].list[0]"'
             - 'after the load: unexpected warning doenet-w0100 at "$g[1].list[2][1]"'
             - 'after the load: unexpected warning doenet-w0104 at "$w.list[0]"'
-    cells:
-        ref: "#2674"
-        reason: "an index past the end of a math's list or matrix, or into a number in one, is a blank with no error"
-        fails:
-            - "after the load: r shows"
-            - "after the load: s shows"
-            - 'after the load: no error at "$g[1].list[3]"'
-            - 'after the load: no error at "$g[1].list[2][1]"'
-            - 'after the load: no error at "$g[2].matrix[3]"'
-            - 'after the load: no error at "$g[2].matrix[1][3]"'
-            - 'after the load: no error at "$w.list[3]"'
-            - 'after the load: no error at "$w.list[2][1]"'
-            - 'after the load: no error at "$u.matrix[3]"'
-            - 'after the load: no error at "$u.matrix[1][3]"'
 ```
 
 ```yaml case
@@ -6038,15 +6024,6 @@ steps:
     - do: load
       variant: 2
       expect: { shows: "«≠a» «b2», «c2» «d2», «e2» «f2» 3 [«≠a» «b2»] «g2» «h2», «i2» «j2», «k2» «l2» «m2» «n2», «o2» «p2» 3 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare index into a shuffle of groups is refused (cells-unsupported)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "$sh[1]"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): unexpected error cells-unsupported at "$sh[1]"'
 ```
 
 ```yaml case

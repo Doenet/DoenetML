@@ -918,6 +918,11 @@ impl Error {
                 ("reference", format!("${written}")),
                 ("holds", "unknown".to_string()),
             ]),
+            Error::NoCoordinate { written, dims } => Vec::from([
+                ("reference", format!("${written}")),
+                ("holds", "some".to_string()),
+                ("count", dims.to_string()),
+            ]),
             Error::NoEntry {
                 display,
                 entry,
@@ -1368,7 +1373,7 @@ impl Error {
             IndexIntoSeveral { .. } => "doenet-w0188",
             // reference-index-use-property
             IndexThroughProp(..) => "doenet-w0182",
-            NoEntry { .. } | IndexPastEnd(_) => "cells-no-entry",
+            NoEntry { .. } | IndexPastEnd(_) | NoCoordinate { .. } => "cells-no-entry",
             AmbiguousIteration(..) => "cells-ambiguous-iteration",
             // collect-invalid-component-type
             BadCollectType(_) => "doenet-w0073",

@@ -626,6 +626,15 @@ pub enum Error {
     /// A literal index past an end the DoenetML fixes (DIAGNOSTICS-2.7).
     #[error("'${0}' names nothing: the index is past the end")]
     IndexPastEnd(String),
+    /// A coordinate by its name, past the ones the DoenetML gives a point
+    /// (`$P.z` of `<point name="P">(1,2)</point>`): it names nothing.
+    #[error("'${written}' names nothing: the last coordinate there is number {dims}")]
+    NoCoordinate {
+        /// The reference, as written without its `$`.
+        written: String,
+        /// How many coordinates there are.
+        dims: usize,
+    },
     /// A reference indexes a component that is neither a repeat nor a collect.
     #[error(
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"

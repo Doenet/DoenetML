@@ -2004,6 +2004,10 @@ impl<'a> SourceReader<'a> {
                 {
                     return Ok(self.nothing(ar, m));
                 }
+                if let Err(error) = self.check_entry_of_part(ar, t, r, m) {
+                    ar.error_at(m, &error);
+                    return Ok(self.nothing(ar, m));
+                }
                 let past_one = |ip: &IndexPlan| ip.constant_value().is_some_and(|k| k > 1);
                 let indexed = self.entry_read_of(t, scope, m).unwrap_or(r);
                 let plan = &ar.refs[indexed.index()];
@@ -2011,7 +2015,7 @@ impl<'a> SourceReader<'a> {
                     || plan
                         .steps
                         .iter()
-                        .any(|s| matches!(s, Step::Item(Collection::Gathered, ip) if past_one(ip)))
+                        .any(|s| matches!(s, Step::Item(Collection::Gathered | Collection::ListPoints, ip) if past_one(ip)))
                 {
                     ar.literal_indices.push((t, indexed));
                 }
@@ -9604,6 +9608,16 @@ impl<'a> SourceReader<'a> {
                     if index.constant_value().is_none() {
                         return Err(Error::DynamicIndex(display.to_string()));
                     }
+                    if let Some(n) = self.groups_shuffled(cur_t, e)
+                        && index.entry_in(n).is_none()
+                    {
+                        return Err(Error::NoEntry {
+                            display: display.to_string(),
+                            entry: index.constant_value().unwrap_or_default(),
+                            referent: self.elem_label(cur_t, e),
+                            has: crate::error::Holds::Items(n),
+                        });
+                    }
                     let q = ar.push_ref(RefPlan {
                         then: None,
                         hops,
@@ -12389,6 +12403,26 @@ impl<'a> SourceReader<'a> {
             Some((b, x)) => (Step::Iface(*cid, Box::new([made.list])), b, x),
             None => at,
         }
+    }
+
+    /// How many items shuffle `x` of template `t` has, where each is a group
+    /// of several written in it, moved whole (LISTS-2.5, #3163).
+    pub(in crate::compile) fn groups_shuffled(&self, t: TemplateId, x: ElemId) -> Option<usize> {
+        if !self.elem(t, x).component_type.orders_by_draw() {
+            return None;
+        }
+        let items = self.list_items(t, x);
+        (items.iter())
+            .all(|c| match *c {
+                Child::Elem(y) => {
+                    let el = self.elem(t, y);
+                    matches!(el.body, Body::Plain)
+                        && el.component_type.plays(Role::Group)
+                        && self.kept_whole(t, y)
+                }
+                _ => false,
+            })
+            .then_some(items.len())
     }
 
     /// The choice element `x` is, at the end of path `steps` from template
@@ -16630,6 +16664,59 @@ impl SourceReader<'_> {
         expr::tuple_entries(mt.tokens()).map(|e| e.len())
     }
 
+    /// The check of a literal index into the entries of a math by one of
+    /// its names for them (`$w.list[3]` of `(3,4)`, `$u.matrix[1][3]`),
+    /// against what the math is written with, as an index into the math
+    /// itself is checked (DIAGNOSTICS-2.7, #2674).
+    fn check_entry_of_part(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        m: NodeId,
+    ) -> Result<()> {
+        let plan = &ar.refs[p.index()];
+        let Some(part) = plan.prop.map(|rp| rp.name()) else {
+            return Ok(());
+        };
+        if plan.entries.is_empty() || !matches!(&*part, "list" | "vector" | "matrix" | "rows") {
+            return Ok(());
+        }
+        let lists = matches!(&*part, "list" | "vector");
+        let last = match plan.steps.last() {
+            Some(&Step::Elem(e)) if plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) => e,
+            _ => return Ok(()),
+        };
+        let at = (self.template_up(t, plan.hops), last);
+        let path: Option<Vec<usize>> = (plan.entries.iter())
+            .map(|x| usize::try_from(x.index.constant_value()?).ok())
+            .collect();
+        let Some(path) = path.filter(|path| !path.contains(&0)) else {
+            return Ok(());
+        };
+        // As it is written, without the indices after the name.
+        let written = self.dast.macro_written(m);
+        let shown = (path.iter()).fold(written.as_str(), |shown, _| {
+            shown.rsplit_once('[').map_or(shown, |(before, _)| before)
+        });
+        for (i, &k) in path.iter().enumerate() {
+            let inside = &path[..i];
+            let index = IndexPlan::constant(k as i64);
+            match self.written_entries_at(ar, at.0, at.1, inside) {
+                // One value is a list of itself.
+                Some(0) if i == 0 && lists => return Ok(()),
+                Some(n) => {
+                    let r = self.entry_written_at(&index, n, at.0, at.1, shown, inside);
+                    if r.is_err() {
+                        return self.unless_it_changes(ar, m, at, r);
+                    }
+                }
+                None => return Ok(()),
+            }
+        }
+        Ok(())
+    }
+
     /// `r`, the check of reference `m`'s literal index against the entries
     /// math `e` is written with: where it is past them, and the math is a
     /// value something can change, the graph says whether anything does
@@ -16670,7 +16757,8 @@ impl SourceReader<'_> {
 
     /// A literal index past the coordinates a point's DoenetML fixes
     /// (`$P.xs[3]` of `<point>(1,2)</point>`) names nothing in any state:
-    /// an error where it is written (DIAGNOSTICS-2.7, #2989).
+    /// an error where it is written (DIAGNOSTICS-2.7, #2989), and so does
+    /// one by its name (`$P.z`, #2674).
     fn check_coord_index(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) -> bool {
         let plan = &ar.refs[p.index()];
         // A literal index into `xs` is planned as that coordinate's place.
@@ -16691,7 +16779,7 @@ impl SourceReader<'_> {
                 Some(k) if k >= 1 => Some((*x, k as usize)),
                 _ => return false,
             },
-            steps if steps.iter().all(|s| matches!(s, Step::Elem(_))) => None,
+            steps if (steps.iter()).all(|s| matches!(s, Step::Elem(_) | Step::Iter(_))) => None,
             _ => return false,
         };
         let Some(xs) = RefProp::named(of, "xs").filter(|x| matches!(x.sel, PropSel::Parts { .. }))
@@ -16707,35 +16795,167 @@ impl SourceReader<'_> {
         }
         if let Some((x, k)) = item {
             let rt = self.template_up(t, plan.hops);
-            // Written as an index after the property (`.xs[3]`), not by
-            // name (`$pl[2].z`).
-            let written = self.dast.macro_written(m);
             if let Some(n) = self.written_list_piece_dims(rt, x, k, &[])
                 && j >= n
-                && written.matches('[').count() > 1
             {
-                ar.error_at(m, &Error::IndexPastEnd(written));
+                self.error_no_coordinate(ar, m, n, 1);
                 return true;
             }
             return false;
         }
-        let Some((rt, re)) = self.static_target(ar, t, p) else {
+        let Some((rt, re)) = self.target_in_iterations(ar, t, p) else {
             return false;
         };
         if self.elem(rt, re).component_type != of {
             return false;
         }
-        // Written as an index (`$P.xs[3]`), not by name (`$P.z`).
-        if let Some(n) = self.written_dims(rt, re)
+        // How many brackets hold an iteration's index (`$r[2].P.y`).
+        let iterations = (ar.refs[p.index()].steps.iter())
+            .filter(|s| matches!(s, Step::Iter(_)))
+            .count();
+        if let Some(n) = self.fixed_coordinates(ar, rt, re)
             && j >= n
         {
-            let written = self.dast.macro_written(m);
-            if written.contains('[') {
-                ar.error_at(m, &Error::IndexPastEnd(written));
-                return true;
-            }
+            self.error_no_coordinate(ar, m, n, iterations);
+            return true;
         }
         false
+    }
+
+    /// The error at reference `m`, to a coordinate past the `dims` there
+    /// are: by its index (`$P.xs[3]`), where more brackets are written than
+    /// the `before` the names before it take, else by its name (`$P.z`,
+    /// #2674), which then has no warning that the name is an old one.
+    fn error_no_coordinate(&self, ar: &mut Arenas, m: NodeId, dims: usize, before: usize) {
+        let written = self.dast.macro_written(m);
+        if written.matches('[').count() > before {
+            ar.error_at(m, &Error::IndexPastEnd(written));
+        } else {
+            ar.warnings
+                .retain(|w| w.node != Some(m) || w.code != "cells-entry-name");
+            ar.error_at(m, &Error::NoCoordinate { written, dims });
+        }
+    }
+
+    /// The count of coordinates of element `e` of template `t`, a point or
+    /// a vector, where the DoenetML fixes it: what it writes
+    /// ([`Self::written_dims`]), a tuple with a reference to one number in
+    /// it too (`($i, 2)`), or what one it only copies has.
+    fn fixed_coordinates(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Option<usize> {
+        let (mut t, mut e) = (t, e);
+        // Along the chain of its extends.
+        for _ in 0..64 {
+            if let Some(n) = self.written_dims(t, e) {
+                return Some(n);
+            }
+            let row = self.outlined(t).elems.get(e.index())?;
+            let (d, node) = (self.dast, row.node);
+            let gives = |a: &&str| node != NodeId::NONE && d.attr_peek(node, a).is_some();
+            // Its coordinates in one attribute, none by its own (`xs="3 1"`).
+            if node != NodeId::NONE
+                && row.extend.is_none()
+                && d.children(node).is_empty()
+                && !["coords", "x", "y", "z", "copy"].iter().any(gives)
+                && let Some(text) = d.attr_peek(node, "xs").and_then(|a| self.attr_text(a))
+                && !text.contains(['(', '[', '{', '⟨'])
+            {
+                let n = crate::components::values::list::split_pieces(&text)
+                    .iter()
+                    .filter(|p| !p.trim().is_empty())
+                    .count();
+                return (n > 0).then_some(n);
+            }
+            if let Some(at) = self.point_iterated(t, e) {
+                (t, e) = at;
+                continue;
+            }
+            if [
+                "coords",
+                "xs",
+                "x",
+                "y",
+                "z",
+                "head",
+                "tail",
+                "displacement",
+            ]
+            .iter()
+            .any(gives)
+            {
+                return None;
+            }
+            let children: &[NodeId] = match node {
+                NodeId::NONE => &[],
+                node => d.children(node),
+            };
+            if let Some(q) = row.extend {
+                if !children.is_empty() {
+                    return None;
+                }
+                (t, e) = self.target_in_iterations(ar, t, q)?;
+                continue;
+            }
+            matches!(
+                row.component_type.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+            .then_some(())?;
+            return self.tuple_of_numbers(t, children);
+        }
+        None
+    }
+
+    /// The one component each iteration of a repeat holds, where element
+    /// `e` of template `t` is the value of an iteration of a repeat over
+    /// that repeat's (`valueName="ev"` with `for="$r"`).
+    fn point_iterated(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
+        let d = self.dast;
+        let item = &self.outlined(t).elems[e.index()];
+        if !item.is_iteration_value() {
+            return None;
+        }
+        let (pt, pe) = self.outlined(t).parent?;
+        let over = &self.outlined(pt).elems[pe.index()];
+        let a = d.attr_peek(over.attr_node(d, "for"), "for")?;
+        let &[n] = d.attr_children(a) else {
+            return None;
+        };
+        if !d.is_macro(n) || d.macro_path(n).len() != 1 || d.macro_has_index(n) {
+            return None;
+        }
+        let (hops, r) = (self.lookup(pt, over.name_scope, d.macro_path(n)[0])).ok()??;
+        let rt = self.template_up(pt, hops);
+        let x = self.point_per_iteration(rt, r, item.component_type)?;
+        let Body::Repeat { template } = self.outlined(rt).elems[r.index()].body else {
+            return None;
+        };
+        Some((template, x))
+    }
+
+    /// The entries of the tuple `nodes` of template `t` write, text with no
+    /// reference in it but to a number.
+    fn tuple_of_numbers(&self, t: TemplateId, nodes: &[NodeId]) -> Option<usize> {
+        let d = self.dast;
+        let one_number = |n: NodeId| {
+            let path = d.macro_path(n);
+            path.len() == 1
+                && !d.macro_has_index(n)
+                && matches!(self.lookup(t, ROOT_SCOPE, path[0]), Ok(Some((hops, x)))
+                if {
+                    let row = &self.outlined(self.template_up(t, hops)).elems[x.index()];
+                    row.component_type.plays(Role::Index) && matches!(row.body, Body::Plain)
+                })
+        };
+        let read = |&n: &NodeId| match d.kind(n) {
+            NodeKind::Text => true,
+            NodeKind::Macro => one_number(n),
+            _ => false,
+        };
+        if nodes.is_empty() || !nodes.iter().all(read) {
+            return None;
+        }
+        let mt = self.math_text(nodes).ok()?;
+        expr::tuple_entries(mt.tokens()).map(|e| e.len())
     }
 
     /// The width of the next entry after `entries` an author's index names
@@ -16777,6 +16997,21 @@ impl SourceReader<'_> {
             || self.outlined(t).elems[e.index()].extend.is_some()
         {
             return None;
+        }
+        // A sort of plain words alone: whichever is there has none (#2674).
+        let row = &self.outlined(t).elems[e.index()];
+        if ordered
+            && inside.is_empty()
+            && row.node != NodeId::NONE
+            && self.written_text_only(row)
+            && (self.dast.children(row.node).iter()).all(|&c| {
+                self.dast
+                    .str(c)
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || c.is_whitespace())
+            })
+        {
+            return Some(0);
         }
         let mut items = Vec::new();
         let whole = self.entries_within(t, e, 0, &mut items);
@@ -16868,8 +17103,8 @@ impl SourceReader<'_> {
     /// A literal index past the two coordinates of a point of a shape's
     /// points or vertices (`$l.points[1][3]`, `$pg.vertices[1].xs[3]`),
     /// each two cells wide (ADR 0041), names nothing in any state: an
-    /// error where it is written (DIAGNOSTICS-2.7, #3075). Not a
-    /// coordinate by name (`.z`).
+    /// error where it is written (DIAGNOSTICS-2.7, #3075), by its name
+    /// (`$l.points[1].z`, #2674) too.
     fn check_shape_point_coord(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) -> bool {
         let plan = &ar.refs[p.index()];
         let (Some(rp), [entry]) = (plan.prop, &plan.entries[..]) else {
@@ -16900,11 +17135,9 @@ impl SourceReader<'_> {
             && matches!(plan.steps.last(), Some(&Step::Elem(e))
                 if self.elem(rt, e).component_type == rp.of
                     && self.written_given_dims(rt, e) == Some(2));
-        let written = self.dast.macro_written(m);
-        // An index after the point's, or after its `xs`.
-        let indexed = written.matches('[').count() > 1;
-        if point && indexed && entry.index.constant_value().is_some_and(|k| k > 2) {
-            ar.error_at(m, &Error::IndexPastEnd(written));
+        // By an index after the point's or after its `xs`, or by its name.
+        if point && entry.index.constant_value().is_some_and(|k| k > 2) {
+            self.error_no_coordinate(ar, m, 2, 1);
             return true;
         }
         false

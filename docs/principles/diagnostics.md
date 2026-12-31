@@ -6220,14 +6220,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$g[1][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$h[1][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$i[1][1]"'
-    cells:
-        ref: "#2674"
-        reason: "no error past the end of a point's xs, nor at an index into an entry of a sort"
-        fails:
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - 'after the load: no error at "$P.xs[3]"'
-            - 'after the load: no error at "$i[1][1]"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning

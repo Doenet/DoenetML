@@ -1432,12 +1432,6 @@ expect:
 name: a wrapper of several under a tag that shows its items is content, inputs and all
 doenetML: <shuffle><group><mathInput/> text</group></shuffle>
 expect: { shows: "[] text" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <shuffle> of a <group> is refused"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
