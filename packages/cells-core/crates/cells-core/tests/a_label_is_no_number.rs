@@ -1,7 +1,8 @@
 //! A label's text is a text's where a text is read and nowhere else: in a
 //! `<number>`, a `<math>` or an `<integer>` a label is a blank, with an error
 //! at it, by reference or written there alone (REFERENCES-2.2, VALUES-1.4,
-//! #4976).
+//! #4976); so too in an operator, a function's argument and an attribute that
+//! takes a number.
 
 mod common;
 
@@ -33,6 +34,45 @@ fn a_label_in_a_number_or_a_math_is_a_blank_with_an_error() {
     }
     assert_eq!(shown("<math>1+$k</math>"), ("1 + ＿".into(), 1));
     assert_eq!(shown("<number>1+$k</number>"), ("＿".into(), 1));
+}
+
+#[test]
+fn an_operator_and_a_function_read_no_label() {
+    for (content, want) in [
+        ("<sum>$k 1</sum>", "＿ + 1"),
+        ("<mean>$k 1</mean>", "(＿ + 1)/2"),
+        ("<max>$k 1</max>", "max(＿, 1)"),
+        ("<sum>$g 1</sum>", "＿ + 1"),
+        ("<abs>$k</abs>", "|＿|"),
+        ("<round>$k</round>", "＿"),
+        ("$$f($k)", "＿²"),
+        ("<point>($k,1)</point>", "(＿, 1)"),
+        // A boolean alone, as among others.
+        ("<floor>$b</floor>", "floor(＿)"),
+    ] {
+        let written = format!(
+            r#"{content}<setup><function name="f">x^2</function><boolean name="b">true</boolean></setup>"#
+        );
+        assert_eq!(shown(&written), (want.into(), 1), "{content}");
+    }
+}
+
+#[test]
+fn an_attribute_given_a_label_is_as_if_not_written() {
+    for (content, want) in [
+        (r#"<sequence to="$k"/>"#, "1, 2, 3, 4, 5, 6, 7, 8, 9, 10"),
+        (r#"<sequence from="$k" to="2"/>"#, "1, 2"),
+        (r#"<number displayDigits="$k">1.23456</number>"#, "1.23"),
+        (r#"<round numDecimals="$k">1.2345</round>"#, "1"),
+        (r#"<point x="$k" y="1"/>"#, "(0, 1)"),
+    ] {
+        assert_eq!(shown(content), (want.into(), 1), "{content}");
+    }
+    // A label's property is a text, which these read.
+    assert_eq!(
+        shown(r#"<sequence to="$k.value"/> <sum>$P.label 1</sum>"#),
+        ("1, 2, 3 6".into(), 0)
+    );
 }
 
 #[test]

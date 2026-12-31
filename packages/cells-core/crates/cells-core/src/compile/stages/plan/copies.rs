@@ -985,7 +985,7 @@ impl<'a> Planning<'a> {
                     let read = self
                         .rd
                         .plan_value(&mut self.ar, t, scope, name, &nodes, None)?;
-                    let read = self.rd.number_of_text_ref(&self.ar, t, read);
+                    let read = self.rd.number_of_text_ref(&mut self.ar, t, read);
                     (given_value(ty, value), read, number_op)
                 }
                 Some(ExtendValue::Expr(_)) => {

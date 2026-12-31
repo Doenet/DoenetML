@@ -4625,7 +4625,7 @@ impl<'a> Planning<'a> {
                 let nodes = d.attr_children(c);
                 let v = (self.rd).plan_value(&mut self.ar, t, a, "credit", nodes, None)?;
                 // A text is the number it spells, else no credit (#5739).
-                let v = self.rd.number_of_text_ref(&self.ar, t, v);
+                let v = self.rd.number_of_text_ref(&mut self.ar, t, v);
                 if let Some(&at) = els.iter().find(|&&el| d.attr_peek(el, "credit").is_some()) {
                     self.rd.warn_credit_of_blank(&mut self.ar, t, at, &v);
                     crate::compile::diagnostics::credit_out_of_range(&mut self.ar, d, at);

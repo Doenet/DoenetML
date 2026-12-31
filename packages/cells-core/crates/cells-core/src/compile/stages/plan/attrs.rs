@@ -195,7 +195,7 @@ impl<'a> Planning<'a> {
                                     .prop_type(def.name)
                                     .is_some_and(PropType::is_number)
                                 {
-                                    let v = self.rd.number_of_text_ref(&self.ar, site.t, v);
+                                    let v = self.rd.number_of_text_ref(&mut self.ar, site.t, v);
                                     self.number_of_math_ref(site.t, v)
                                 } else {
                                     v
@@ -416,7 +416,7 @@ impl<'a> Planning<'a> {
                     .prop_type(def.name)
                     .is_some_and(PropType::is_number)
                 {
-                    self.rd.number_of_text_ref(&self.ar, site.t, fallback)
+                    self.rd.number_of_text_ref(&mut self.ar, site.t, fallback)
                 } else {
                     fallback
                 };

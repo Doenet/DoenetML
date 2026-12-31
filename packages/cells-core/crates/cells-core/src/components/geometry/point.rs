@@ -822,8 +822,13 @@ pub(super) fn plan_as(
 /// (`($ml[1], 2)`), whose cell may hold math, the number that math is, or
 /// the math itself when it is none, as a `<math>`'s is (LISTS-1.2, #4440);
 /// a text, the math it writes.
-fn as_coordinate(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) -> Source {
+fn as_coordinate(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) -> Source {
     match coord {
+        Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))
+            if ctx.blank_label(p) =>
+        {
+            Source::constant(crate::program::MISSING)
+        }
         Source::Flow(Flow::Alias(arg @ Arg::Ref(p, crate::compile::ir::Sel::Whole)))
             if matches!(
                 ctx.entry_kind(&ListEntry::Ref(p)),

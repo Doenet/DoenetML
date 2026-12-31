@@ -705,9 +705,9 @@ impl<'a> SourceReader<'a> {
         }
     }
 
-    /// Number `v` as an attribute reads it: one reference to a boolean is
-    /// a type mix, the blank with a warning at it, as in a number's content
-    /// (VALUES-1.4, #4541).
+    /// Number `v` as an attribute reads it: one reference to a boolean, or
+    /// to a label, is a type mix, the blank with an error at it, as in a
+    /// number's content (VALUES-1.4, #4541, #4976).
     pub(in crate::compile) fn no_boolean(
         &self,
         ar: &mut Arenas,
@@ -721,6 +721,9 @@ impl<'a> SourceReader<'a> {
                 let node = ar.refs[p.index()].node;
                 let message = boolean_as_number(&self.dast.macro_display(node));
                 ar.type_mix(node, &message)
+            }
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
+                self.label_as_number(ar, t, p).unwrap_or(v)
             }
             v => v,
         }
@@ -916,7 +919,7 @@ impl<'a> SourceReader<'a> {
     /// read as a number. Anything else is `source` itself.
     pub(in crate::compile) fn number_of_text_ref(
         &self,
-        ar: &Arenas,
+        ar: &mut Arenas,
         t: TemplateId,
         source: Source,
     ) -> Source {
@@ -924,6 +927,11 @@ impl<'a> SourceReader<'a> {
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
                 if self.ref_value_kind(ar, t, p) == Some(ValueKind::Text) =>
             {
+                // A label's text is a text's where a text is read and
+                // nowhere else (REFERENCES-2.2, #4976).
+                if let Some(mix) = self.label_as_number(ar, t, p) {
+                    return mix;
+                }
                 Source::op(
                     OpSpec::Sym(SymKind::TextAsNumber {
                         nan: true,
@@ -934,6 +942,22 @@ impl<'a> SourceReader<'a> {
             }
             source => source,
         }
+    }
+
+    /// The type mix of a reference an author wrote that names a label (or
+    /// a `<title>`), read where a number is: the blank, with an error at it.
+    fn label_as_number(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> Option<Source> {
+        let ty = self.names_what_shows_its_text(ar, t, p)?;
+        let node = ar.refs[p.index()].node;
+        if node == NodeId::NONE || !self.dast.is_macro(node) {
+            return None;
+        }
+        let shown = format!("${}", self.dast.macro_display(node));
+        let message = format!(
+            "{shown} is a <{}>, which has no value a number is read from. To read one of its properties, name it, as {shown}.prop",
+            ty.tag()
+        );
+        Some(ar.type_mix(node, &message))
     }
 
     /// The items of `atoms`, the runs of a list of scalars, split at each

@@ -2526,6 +2526,12 @@ impl Reader<'_> {
                         _ => None,
                     };
                     match v {
+                        // A label, a type mix (#4976).
+                        _ if let Some(p) = named
+                            && self.names_what_shows_its_text(ar, t, p).is_some() =>
+                        {
+                            v = self.no_boolean(ar, t, v);
+                        }
                         _ if let Some(p) = named
                             && self.coord_may_be_math(ar, t, p)
                             && !self.names_a_list_value(ar, t, p) =>

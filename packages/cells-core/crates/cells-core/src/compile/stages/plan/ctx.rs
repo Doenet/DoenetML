@@ -2706,8 +2706,8 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// `source`, a reference to a text the number the text writes.
-    pub(crate) fn number_of_text(&self, source: Source) -> Source {
-        self.p.rd.number_of_text_ref(&self.p.ar, self.t, source)
+    pub(crate) fn number_of_text(&mut self, source: Source) -> Source {
+        self.p.rd.number_of_text_ref(&mut self.p.ar, self.t, source)
     }
 
     /// Math text that is a pair, `(a, b)`, as its two coordinates.
@@ -9228,6 +9228,9 @@ impl<'a> PlanCtx<'_, 'a> {
             };
             return Some(self.type_mix(Some(p), &message));
         }
+        if node != NodeId::NONE && self.blank_label(p) {
+            return Some(Source::constant(crate::program::MISSING));
+        }
         let what = self.p.rd.argument_not_a_value(&self.p.ar, self.t, p)?;
         if node == NodeId::NONE {
             return None;
@@ -9286,6 +9289,31 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whether reference `p` names nothing, as an item in error does.
     pub(crate) fn is_nothing(&self, p: RefId) -> bool {
         self.p.ar.refs[p.index()].names_nothing()
+    }
+
+    /// Whether reference `p`, read where a number or math is, names a label
+    /// or a `<title>`, whose text is a text's where a text is read and
+    /// nowhere else (REFERENCES-2.2, #4976): a type mix at it, and it names
+    /// nothing from here on.
+    pub(crate) fn blank_label(&mut self, p: RefId) -> bool {
+        let rd = &self.p.rd;
+        let Some(ty) = rd.names_what_shows_its_text(&self.p.ar, self.t, p) else {
+            return false;
+        };
+        let reader = self.component_type().tag();
+        let node = self.p.ar.refs[p.index()].node;
+        let message = if node == NodeId::NONE || !self.p.rd.dast.is_macro(node) {
+            format!("a <{}> has no value a <{reader}> can read", ty.tag())
+        } else {
+            let shown = self.ref_shown(p);
+            format!(
+                "{shown} is a <{}>, which has no value a <{reader}> can read. To read one of its properties, name it, as {shown}.prop",
+                ty.tag()
+            )
+        };
+        self.type_mix(Some(p), &message);
+        self.names_nothing(p);
+        true
     }
 
     /// Reference `p` made to name nothing: the blank wherever it is read.

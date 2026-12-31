@@ -151,6 +151,9 @@ pub(crate) fn operands_up_to(
         .into_iter()
         .map(|piece| {
             let wire = match piece {
+                ListEntry::Ref(p) if !matches!(kind, PieceKind::Boolean) && ctx.blank_label(p) => {
+                    Source::constant(crate::program::MISSING).into()
+                }
                 // A boolean is no number (VALUES-1.4, ADR 0076 §4): a type mix,
                 // the missing value in its place.
                 ListEntry::Ref(p)

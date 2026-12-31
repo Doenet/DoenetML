@@ -575,7 +575,7 @@ impl Planning<'_> {
                         def.name,
                         "displayDigits" | "displayDecimals" | "displaySmallAsZero"
                     ) {
-                        self.rd.number_of_text_ref(&self.ar, t, v)
+                        self.rd.number_of_text_ref(&mut self.ar, t, v)
                     } else {
                         v
                     }
@@ -2014,7 +2014,7 @@ impl Planning<'_> {
                 Ok(if kind == Some(ValueKind::Boolean) {
                     self.fit_boolean(t, source)
                 } else {
-                    self.rd.number_of_text_ref(&self.ar, t, source)
+                    self.rd.number_of_text_ref(&mut self.ar, t, source)
                 })
             }
             _ => {

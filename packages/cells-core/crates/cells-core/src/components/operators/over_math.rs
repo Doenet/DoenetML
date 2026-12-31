@@ -488,6 +488,8 @@ pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result
     let blank = ListEntry::Text(0, String::new());
     let read = match ctx.entry_kind(entry) {
         Some(ValueKind::Boolean) => &blank,
+        // Nor is a label (#4976).
+        _ if matches!(*entry, ListEntry::Ref(p) if ctx.blank_label(p)) => &blank,
         _ => entry,
     };
     let id = match ctx.entry_math(read) {
@@ -612,9 +614,24 @@ fn one_input(
         }
         _ => None,
     };
+    // A label or a boolean is no number: a type mix, the blank in its place
+    // (VALUES-1.4, REFERENCES-2.2, #4976).
+    let mixed = match children.value {
+        ChildValue::Reference(p) if ctx.ref_kind(p) == Some(ValueKind::Boolean) => {
+            let message = ctx.boolean_as_number(p);
+            ctx.type_mix(Some(p), &message);
+            true
+        }
+        ChildValue::Reference(p) => ctx.blank_label(p),
+        _ => false,
+    };
     let source = ctx.reading_one_value(|ctx| -> Result<Source> {
         if let Some(whole) = listed {
             return Ok(Source::Flow(Flow::Math(whole)));
+        }
+        if mixed {
+            let blank = ctx.math_read_with(&[], crate::sym::ParseOpts::default())?;
+            return Ok(Source::math(blank));
         }
         Ok(match children.value {
             // Text read as a `<math>`'s own text is, with the element's
