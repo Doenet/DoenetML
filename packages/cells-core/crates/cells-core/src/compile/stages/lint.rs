@@ -4,7 +4,6 @@
 //! needs a `<shortDescription>` child or `decorative`; an input needs one,
 //! or a `<label>` child, a `label` attribute or `labelIsName` with a name
 //! (a child that is blank counts for nothing, ADR 0096); and a
-//! side-by-side's sizes in absolute units, read as relative (ADR 0089);
 //! and what the parser's error nodes say (ADR 0096).
 //! Lint reads attributes with [`Dast::attr_peek`], which records no read.
 
@@ -51,9 +50,6 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
         if !described.contains(&n) {
             list.extend(accessibility(dast, &names, n, t, &labeled));
         }
-        let mut sizes = crate::diagnostics::Sink::new();
-        crate::components::containers::layout::absolute_sizes(dast, n, t, &mut sizes);
-        list.extend(sizes.into_found());
     }
     list.extend(parsed);
     list.extend(misplaced_messages(dast, &shown));

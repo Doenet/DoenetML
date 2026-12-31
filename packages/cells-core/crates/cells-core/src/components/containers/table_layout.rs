@@ -31,11 +31,13 @@ pub(crate) fn parse_size(text: &str) -> Option<Size> {
     })
 }
 
-/// The sizes a list attribute writes, separated by spaces or commas.
+/// The sizes a side by side's list attribute writes, separated by spaces or
+/// commas: none for a length, as its sizes are percentages
+/// (`sideBySide.widths`, #5284).
 pub(crate) fn size_list(text: &str) -> Vec<Option<Size>> {
     text.split(|c: char| c.is_whitespace() || c == ',')
         .filter(|word| !word.is_empty())
-        .map(parse_size)
+        .map(|size| parse_size(size).filter(|s| !s.is_absolute))
         .collect()
 }
 

@@ -1,8 +1,7 @@
 //! `<sideBySide>`: its children in columns. Its `width`, `widths`,
 //! `margins`, `valign` and `valigns` are presentation (ADR 0089): the
 //! renderer resolves them from the attributes as written, so a reference
-//! in one is refused, and a size in absolute units is read as relative,
-//! with the current core's warning.
+//! in one is refused, and a size in absolute units is an error.
 
 use crate::program::MISSING as M;
 use crate::spec;
@@ -32,16 +31,18 @@ spec! {
         expect { "n.value" = 1 }
     }
 
-    case "absolute sizes are read as relative, with a warning" {
-        doenet r#"<sideBySide width="100px" margins="1px"><p>a</p><p><number name="n">1</number></p></sideBySide>"#;
-        expect { "n.value" = 1 }
-        diagnostics["doenet-w0018", "doenet-w0019"]
+    // Its sizes are percentages: a length is an error at it, read as not
+    // written (`sideBySide.widths`, #5284).
+    case "absolute sizes are errors, read as not written" {
+        doenet r#"<sideBySide name="s" width="100px" margins="1px"><p>a</p><p>b</p></sideBySide>"#;
+        expect { "s.widths" = [50, 50], "s.margins" = [0, 0] }
+        diagnostics["cells-bad-size", "cells-bad-size"]
     }
 
     case "a width with no unit is absolute" {
-        doenet r#"<sideBySide widths="30 70"><p>a</p><p><number name="n">1</number></p></sideBySide>"#;
-        expect { "n.value" = 1 }
-        diagnostics["doenet-w0018"]
+        doenet r#"<sideBySide name="s" widths="30 70"><p>a</p><p>b</p></sideBySide>"#;
+        expect { "s.widths" = [50, 50] }
+        diagnostics["cells-bad-size"]
     }
 
     // Written with a reference, its layout follows it (ATTRIBUTES-1.3,

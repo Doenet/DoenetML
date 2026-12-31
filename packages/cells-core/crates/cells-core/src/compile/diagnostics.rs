@@ -729,6 +729,7 @@ impl Error {
             Error::AttributeWrittenAsReference { attr }
             | Error::BadKeyword { attr, .. }
             | Error::BadSize { attr, .. }
+            | Error::BadPercentage { attr, .. }
             | Error::BadNumber { attr, .. }
             | Error::BadParameter { attr, .. }
             | Error::BadStyleValue { attr, .. }
@@ -1154,7 +1155,9 @@ impl Error {
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),
             ]),
-            Error::BadNumber { attr, text } | Error::BadSize { attr, text } => {
+            Error::BadNumber { attr, text }
+            | Error::BadSize { attr, text }
+            | Error::BadPercentage { attr, text } => {
                 Vec::from([("attribute", attr.clone()), ("value", text.clone())])
             }
             Error::BadValue { attr, text } => Vec::from([
@@ -1365,7 +1368,7 @@ impl Error {
             BadKeyword { .. } => "cells-bad-keyword",
             NoElement { .. } => "cells-no-element",
             EmptyAttribute { .. } => "doenet-e0072",
-            BadSize { .. } => "cells-bad-size",
+            BadSize { .. } | BadPercentage { .. } => "cells-bad-size",
             // As the current core words it, but an error (DIAGNOSTICS-2.8).
             BadNumber { .. } => "doenet-i0051",
             SliderEmptyRange { .. } => "cells-slider-empty-range",

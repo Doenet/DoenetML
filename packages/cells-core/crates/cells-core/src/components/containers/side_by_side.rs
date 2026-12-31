@@ -58,7 +58,7 @@ pub(crate) fn refuse_unreadable(ctx: &mut PlanCtx<'_, '_>) {
                     allowed: "top, middle, bottom".into(),
                 }
             } else {
-                crate::error::Error::BadSize { attr, text }
+                crate::error::Error::BadPercentage { attr, text }
             });
         }
     }
