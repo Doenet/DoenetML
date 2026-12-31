@@ -819,6 +819,7 @@ impl View {
         if !pieces {
             items.retain(|item| !item.is_empty());
         }
+        let count = items.len();
         let shapes = doc
             .component_type(k)
             .plays(crate::components::Role::ItemList);
@@ -838,9 +839,23 @@ impl View {
             ApiChild::Text(_) => false,
         });
         out.extend(lead);
-        for (i, item) in items.into_iter().enumerate() {
+        for (i, mut item) in items.into_iter().enumerate() {
+            let commas = !block && !pieces;
             if i > 0 && !block {
                 out.push(ApiChild::Text(", ".into()));
+            }
+            // So does the space in a text beside a comma (`-6 $s`).
+            if commas
+                && i > 0
+                && let Some(ApiChild::Text(t)) = item.first_mut()
+            {
+                *t = t.trim_start().to_string();
+            }
+            if commas
+                && i + 1 < count
+                && let Some(ApiChild::Text(t)) = item.last_mut()
+            {
+                *t = t.trim_end().to_string();
             }
             out.extend(item);
         }
