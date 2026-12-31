@@ -347,14 +347,6 @@ expect:
         - { level: error, marks: '<choiceInput extend="$sp[1]" shuffleOrder/>', code: doenet-e0059 }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: *e } }
-expectedFailures:
-    cells:
-        ref: "#5086"
-        reason: "the extend of the pick is made, with no error"
-        fails:
-            - 'after the load: no error at "<choiceInput extend=\"$sp[1]\" shuffleOrder/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): no error at "<choiceInput extend=\"$sp[1]\" shuffleOrder/>"'
 ```
 
 ```yaml case

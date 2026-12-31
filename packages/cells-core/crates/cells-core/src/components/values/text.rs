@@ -73,6 +73,12 @@ pub(crate) fn a_number_of_text(ty: ComponentType, referent: ComponentType) -> bo
         && matches!(referent, ComponentType::Text | ComponentType::TextInput)
 }
 
+/// Whether a `ty` extending a `referent` reads the text it holds as math: a
+/// `<math>` or an `<angle>` of a `<text>` (REFERENCES-2.2, #4336).
+pub(crate) fn a_math_of_text(ty: ComponentType, referent: ComponentType) -> bool {
+    matches!(ty, ComponentType::Math | ComponentType::Angle) && referent == ComponentType::Text
+}
+
 /// Whether a `ty` extending a `referent` reads what the referent holds as
 /// LaTeX, for a number: a `<number>` or an `<integer>` of a `<latex>`
 /// (VALUES-2.7, #4516).

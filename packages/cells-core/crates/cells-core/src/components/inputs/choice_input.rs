@@ -561,6 +561,12 @@ pub(crate) fn matches_partial(record: &Record) -> bool {
     Attrs::of(record).matchPartial
 }
 
+/// Whether an extend of a `ty` can't write `shuffleOrder`: a choice input
+/// shares its selection, in its referent's order (REFERENCES-1.9, #5086).
+pub(crate) fn extend_takes_no_order(ty: ComponentType) -> bool {
+    ty == ComponentType::ChoiceInput
+}
+
 /// What an `extend` of a choice input can't write (REFERENCES-1.9): it
 /// shares its selection with its referent, so it takes neither choices
 /// of its own (`doenet-e0058`) nor `shuffleOrder` (`doenet-e0059`).

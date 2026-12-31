@@ -7253,13 +7253,6 @@ expectedFailures:
         reason: "no info at the math"
         fails:
             - 'after the load: no info at "<math extend=\"$t\"/>"'
-    cells:
-        ref: "#4336, #4515"
-        reason: "isLatex is refused, and there is no info"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no info at "<angle extend=\"$t\"/>"'
-            - 'after the load: no info at "<math extend=\"$t\"/>"'
 ```
 
 ```yaml case

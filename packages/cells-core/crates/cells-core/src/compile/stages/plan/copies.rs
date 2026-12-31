@@ -2439,6 +2439,22 @@ impl<'a> Planning<'a> {
     ) -> Result<()> {
         let d = self.rd.dast;
         let el = self.rd.own_row(t, e).node;
+        // An order an extend can't write is an error, whatever it extends:
+        // a select's pick, in a case not shown too (REFERENCES-1.9, #5086).
+        if el != NodeId::NONE
+            && self.rd.own_row(t, e).copy == CopyKind::Extend
+            && let Some(p) = extend
+            && crate::components::inputs::choice_input::extend_takes_no_order(
+                self.rd.own_row(t, e).component_type,
+            )
+            && d.attr_peek(el, "shuffleOrder").is_some()
+        {
+            let referent = d
+                .attr_peek(el, "extend")
+                .map(|a| d.source(d.attr_children(a)).trim().to_string())
+                .unwrap_or_else(|| format!("${}", self.ar.ref_display(d, p)));
+            return Err(Error::ExtendChoiceInputShuffleOrder { referent });
+        }
         // Own attributes other than name and extend, or children, override
         // the referent's; with none, the copy aliases every public prop.
         // A clone (one a module's attribute gives content, ADR 0117) writes

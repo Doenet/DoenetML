@@ -117,7 +117,9 @@ fn measure(
         // A reference in degrees is an expression too, a number of them
         // among them (`degrees="$d"` of a `<math>90</math>` is `pi/2`
         // radians), as the current core has it.
-        [Token::Cell(_)] => ctx.operand_expr(&source).map(|id| {
+        // A text is read as math, as LaTeX where it is (a `<text isLatex>`,
+        // VALUES-2.7, #4336), as a math written of it reads it.
+        [Token::Cell(_)] if !names_a_text(ctx, &source) => ctx.operand_expr(&source).map(|id| {
             let kind = if in_degrees {
                 Kind::Symbolic
             } else {
@@ -128,6 +130,12 @@ fn measure(
         _ => Some((ctx.sym_math(nodes, &mt)?, Kind::Symbolic, true)),
     };
     Ok((Wire::scalar(ctx.number_of_text(source), given), expr))
+}
+
+/// Whether `source` is one reference to a text.
+fn names_a_text(ctx: &PlanCtx<'_, '_>, source: &Source) -> bool {
+    matches!(source, Source::Flow(Flow::Alias(Arg::Ref(p, _)))
+        if ctx.entry_kind(&ListEntry::Ref(*p)) == Some(ValueKind::Text))
 }
 
 /// Plans an angle from its `radians`, its `degrees`, its children (a

@@ -3523,6 +3523,33 @@ impl Outlining<'_> {
                     return Ok(Some(p));
                 }
             }
+            // A math or an angle of a text written as text no math reads
+            // (LaTeX with no `isLatex`) is missing, with an info at it
+            // (REFERENCES-2.2, `doenet-i0053`, #4336).
+            if let Some((rt_t, re)) = at
+                && crate::components::values::text::a_math_of_text(component_type, rt)
+                && {
+                    let node = self.outlined(rt_t).elems[re.index()].node;
+                    node != NodeId::NONE && self.dast.attr_peek(node, "isLatex").is_none()
+                }
+                && let Some(text) = self.written_text_of(rt_t, re)
+                && !text.trim().is_empty()
+                && crate::components::inputs::literal_math(&text, &crate::sym::ParseOpts::default())
+                    .is_err()
+            {
+                let message = format!(
+                    "`${referent}` holds `{}`, which is no math: {} <{}> of it is missing",
+                    text.trim(),
+                    if component_type.tag().starts_with('a') {
+                        "an"
+                    } else {
+                        "a"
+                    },
+                    component_type.tag()
+                );
+                let node = self.outlined(t).elems[e.index()].node;
+                self.ar.warn(node, "doenet-i0053", &message);
+            }
             // A `<math>` extending a `<mathInput list>`: a list is not one
             // value, so it is the blank, as on the current core (LISTS-1.7,
             // CORE-REQUESTS row 147). A copy of one is still refused.
