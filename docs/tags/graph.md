@@ -6080,19 +6080,6 @@ doenetML: <graph name="g" renderer="prefigure"><function>x^(1/3)</function></gra
 expect:
     renders:
         g: { kind: prefigure, draws: [{ kind: curve, passesThrough: [[8, 2], [-8, -2]] }] }
-expectedFailures:
-    js:
-        ref: "#5674"
-        reason: "none of it is drawn, as it starts at a complex number"
-        fails:
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 8, expected 2'
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = -8, expected -2'
-    cells:
-        ref: "#5674"
-        reason: "none of it is drawn, as it starts at a complex number"
-        fails:
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = 8, expected 2'
-            - 'after the load: renders g: draws[1].passesThrough: it isn''t drawn at x = -8, expected -2'
 ```
 
 ```yaml case

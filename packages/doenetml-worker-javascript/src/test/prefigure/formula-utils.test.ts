@@ -332,6 +332,17 @@ describe("PreFigure formula translation @group4", () => {
         },
     );
 
+    it("writes a real odd root of a negative number", () => {
+        const text = (formula: string) => fromText(formula).expression;
+        expect(text("x^(1/3)")).eq("copysign(abs(x)^(1/3), x)");
+        expect(text("x^(-1/3)")).eq("copysign(abs(x)^(-(1/3)), x)");
+        expect(text("(x-1)^(2/6)")).eq("copysign(abs(x - 1)^(2/6), x - 1)");
+        expect(text("2x^(2/3)+1")).eq("2*abs(x)^(2/3) + 1");
+        for (const other of ["x^(1/2)", "x^(3/4)", "x^(3/6)", "8^(1/3)"]) {
+            expect(text(other)).eq(other);
+        }
+    });
+
     it("gives Python keywords another name", { tags: ["internal"] }, () => {
         expect(fromText("lambda^2").expression).eq("lambda_^2");
         expect(astToVariableName("lambda")).eq("lambda_");

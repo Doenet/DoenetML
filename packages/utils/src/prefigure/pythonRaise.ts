@@ -1,5 +1,5 @@
 import me from "math-expressions";
-import { resolveAppliedFunctionName } from "./formulaUtils";
+import { oddRootNumerator, resolveAppliedFunctionName } from "./formulaUtils";
 
 /**
  * Where PreFigure raises while evaluating a formula written by
@@ -20,7 +20,7 @@ import { resolveAppliedFunctionName } from "./formulaUtils";
  * Not modelled: Python integers, which `floor` returns and which never
  * overflow (a power of them is taken to overflow as a float's would), and
  * the value of a complex number, which a Python power of a negative number
- * gives (`sin(x)^(1/3)`). A Python complex number is followed only so far as
+ * gives (`sin(x)^(1/2)`). A Python complex number is followed only so far as
  * to know that a `math` function, a comparison in `min` or `max` with
  * another Python number, or a division by zero raises on it; `abs` of one is a real number whose value
  * is not followed. Arithmetic with a numpy number on its left (or a numpy
@@ -372,14 +372,32 @@ function compile(ast: unknown, variableNames: string[]): Evaluate {
             return (x, y) => divide(numerator(x, y), denominator(x, y));
         }
         case "^": {
-            const [base, exponent] = operands.map(sub);
-            return (x, y) => power(base(x, y), exponent(x, y));
+            return compilePower(sub(operands[0]), operands[1], variableNames);
         }
         case "apply":
             return compileApply(operands[0], operands[1], variableNames);
     }
     const value = { value: NaN, python: true, kind: "unknown" as const };
     return () => value;
+}
+
+/** `base` to a power: an odd root is `copysign(abs(x)^(1/3), x)`, or
+ * `abs(x)^(2/3)`. */
+function compilePower(
+    base: Evaluate,
+    exponentAst: unknown,
+    variableNames: string[],
+): Evaluate {
+    const exponent = compile(exponentAst, variableNames);
+    const numerator = oddRootNumerator(exponentAst);
+    if (numerator === null) {
+        return (x, y) => power(base(x, y), exponent(x, y));
+    }
+    return (x, y) => {
+        const a = base(x, y);
+        const size = power(absolute(a), exponent(x, y));
+        return numerator === "even" ? size : applyMath2(copysign, size, a);
+    };
 }
 
 const ONE: Evaluate = () => python(1);
@@ -398,8 +416,7 @@ function compileApply(
         resolveAppliedFunctionName(fn) === null
     ) {
         const base = compileApply(fn[1], argumentAst, variableNames);
-        const exponent = sub(fn[2]);
-        return (x, y) => power(base(x, y), exponent(x, y));
+        return compilePower(base, fn[2], variableNames);
     }
     // `log_b(x)` is written `log(x, b)`.
     if (Array.isArray(fn) && fn[0] === "_" && fn[1] === "log") {

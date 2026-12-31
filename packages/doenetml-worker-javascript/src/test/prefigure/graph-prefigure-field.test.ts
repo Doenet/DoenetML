@@ -682,17 +682,17 @@ describe("Graph prefigure renderer slope and vector fields @group4", () => {
             maxNaN: "<slopeField>floor(max(x, y/y))</slopeField>",
             divisionFirst: "<slopeField>(csc(x)^2)!</slopeField>",
             gammaLarge: "<slopeField>sin((x/100+170.5)!)</slopeField>",
-            sinComplex: "<slopeField>sin(sin(x)^(1/3))</slopeField>",
-            absComplex: "<slopeField>abs(sin(x)^(1/3))</slopeField>",
-            complexPlusNumpy: "<slopeField>sin(sin(y)^(1/3) + x)</slopeField>",
-            numpyPlusComplex: "<slopeField>sin(x + sin(y)^(1/3))</slopeField>",
+            sinComplex: "<slopeField>sin(sin(x)^(1/2))</slopeField>",
+            absComplex: "<slopeField>abs(sin(x)^(1/2))</slopeField>",
+            complexPlusNumpy: "<slopeField>sin(sin(y)^(1/2) + x)</slopeField>",
+            numpyPlusComplex: "<slopeField>sin(x + sin(y)^(1/2))</slopeField>",
             numpyTimesComplex:
-                "<slopeField>max(x sin(y)^(1/3), 1)</slopeField>",
-            complexOverNumpy: "<vectorField>(sin(x)^(1/3)/y, 1)</vectorField>",
+                "<slopeField>max(x sin(y)^(1/2), 1)</slopeField>",
+            complexOverNumpy: "<vectorField>(sin(x)^(1/2)/y, 1)</vectorField>",
             complexPlusNumpyComplex:
-                "<slopeField>sin(sin(y)^(1/3) + x sin(y)^(1/3))</slopeField>",
-            maxComplexPython: "<slopeField>max(sin(x)^(1/3), 1)</slopeField>",
-            maxComplexNumpy: "<slopeField>max(sin(x)^(1/3), y)</slopeField>",
+                "<slopeField>sin(sin(y)^(1/2) + x sin(y)^(1/2))</slopeField>",
+            maxComplexPython: "<slopeField>max(sin(x)^(1/2), 1)</slopeField>",
+            maxComplexNumpy: "<slopeField>max(sin(x)^(1/2), y)</slopeField>",
             zeroToMinusInfinity:
                 "<vectorField>(sin(pi x)^(-exp(1/x^2)), 1)</vectorField>",
         };
