@@ -235,7 +235,10 @@ export const coreThunks = {
                     const held = flags.allowSaveState !== false;
                     if (held) holdStateSaves(instance, "refused");
                     dispatch(
-                        _coreReducerActions._setSavedStateRefused({ held }),
+                        _coreReducerActions._setSavedStateRefused({
+                            held,
+                            reason: "otherVersion",
+                        }),
                     );
                 } else {
                     releaseStateSaveHold(instance, "refused");
@@ -322,7 +325,24 @@ export const coreThunks = {
             // (`lazy-renderers.ts`), so that each draws on the first frame
             // it is in. They arrive long before the worker answers.
             await lazyRenderersSettled();
+            // A saved state this core should read but could not restore
+            // (ADR 0148), known only now that the document is loaded: the
+            // worker has reported nothing yet, and the reports are held from
+            // here, before the reader has a document to change.
+            const restore = await (
+                worker as unknown as { stateRestore?: () => Promise<string> }
+            ).stateRestore?.();
             if (isStaleLoad(instance, generation)) return;
+            if (restore === "unrestorable") {
+                const held = flags.allowSaveState !== false;
+                if (held) holdStateSaves(instance, "refused");
+                dispatch(
+                    _coreReducerActions._setSavedStateRefused({
+                        held,
+                        reason: "unrestorable",
+                    }),
+                );
+            }
             dispatch(_dastReducerActions._setFlatDastRoot(flatDast));
             await dispatch(
                 coreThunks._reportLoad({

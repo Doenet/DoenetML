@@ -24,11 +24,18 @@ export interface CoreState {
     /**
      * Set when the worker refused the saved state it was given because
      * another core or release of the core wrote it (`stateRestore`), so the
-     * document started fresh (#1944): the page says so beside it, and
-     * `held` is whether the reports are held back meanwhile (#2759).
+     * document started fresh (#1944), or because the core could not restore
+     * it (ADR 0148): the page says so beside it, and `held` is whether the
+     * reports are held back meanwhile (#2759).
      */
-    savedStateRefused: { held: boolean } | null;
+    savedStateRefused: SavedStateRefused | null;
 }
+
+/** Why the saved state was refused, and whether the reports are held. */
+export type SavedStateRefused = {
+    held: boolean;
+    reason: "otherVersion" | "unrestorable";
+};
 
 // Define the initial state using that type
 const initialState: CoreState = {
@@ -59,7 +66,7 @@ const coreSlice = createSlice({
         },
         _setSavedStateRefused: (
             state,
-            action: PayloadAction<{ held: boolean } | null>,
+            action: PayloadAction<SavedStateRefused | null>,
         ) => {
             state.savedStateRefused = action.payload;
         },

@@ -459,8 +459,42 @@ describe("a failed restore", () => {
             expect(container.textContent).not.toContain(HELD);
         });
 
+        it("holds the reports for a state the core could not restore, known once it has loaded (ADR 0148)", async () => {
+            const { worker, posted, container } = await mount(
+                { flags: { allowLoadState: true }, initialState: saved },
+                (w) => {
+                    // As the worker: it says so only after the load.
+                    let loaded = false;
+                    const load = w.returnDast.getMockImplementation()!;
+                    w.returnDast.mockImplementation(async () => {
+                        loaded = true;
+                        return load();
+                    });
+                    w.stateRestore.mockImplementation(async () =>
+                        loaded ? "unrestorable" : "restored",
+                    );
+                },
+            );
+            await vi.waitFor(() =>
+                expect(container.textContent).toContain(HELD),
+            );
+            expect(container.textContent).toContain(
+                "Your saved work could not be loaded.",
+            );
+            expect(container.textContent).not.toContain("earlier version");
+            const { report } = reporters(worker);
+            report({ score: 0, state: { coreState: "fresh work" } });
+            expect(reports(posted)).toHaveLength(0);
+
+            await act(async () => replaceButton(container)!.click());
+            expect(reports(posted).map((m) => m.state.coreState)).toEqual([
+                "fresh work",
+            ]);
+            expect(container.textContent).not.toContain(HELD);
+        });
+
         it("doesn't for a state that is restored, nor for none", async () => {
-            for (const restore of ["restored", "none", "unrestorable"]) {
+            for (const restore of ["restored", "none"]) {
                 const { worker, posted, container } = await mount(
                     { flags: { allowLoadState: true }, initialState: saved },
                     (w) => w.stateRestore.mockResolvedValue(restore),

@@ -1003,9 +1003,29 @@ describe("saved state, local and the host's", () => {
         await check(host.worker, host.root, true);
         await host.worker.flushState();
         const broken = { ...host.reports[0].state, state: "not a state" };
-        const { worker, props } = await open({}, broken);
+        // Not `open`, which flushes and drops the load's own report.
+        const worker = await start(SOURCE);
+        const reports: CellsScoreAndState[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({
+            flags: { ...FLAGS },
+            ...ATTEMPT,
+            initialState: broken,
+        });
+        const root = await worker.returnDast();
+        // After any report the load queued.
         expect(await worker.stateRestore()).toBe("unrestorable");
-        expect(props("boolean").value).toBe(false);
+        expect(
+            (root.elements as any[]).find((e) => e?.name === "boolean").data
+                .props.value,
+        ).toBe(false);
+        // It reports nothing of its own accord, which would replace the
+        // saved work before the viewer holds its reports (ADR 0148).
+        expect(reports).toHaveLength(0);
+        // What the reader does is reported, for the viewer to keep back.
+        await check(worker, root, true);
+        await worker.flushState();
+        expect(reports).toHaveLength(1);
     });
 
     it("restores the host's state when the local one cannot be restored", async () => {

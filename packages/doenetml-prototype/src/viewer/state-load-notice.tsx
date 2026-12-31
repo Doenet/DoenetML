@@ -13,7 +13,8 @@ import {
  * that work. While the reports are held back so that the work isn't
  * overwritten (#2759), it says so and offers the way out. Saved work the
  * worker refused as another core's or release's (#1944) is told of here
- * too, as `DocViewer` tells of a state in an older format.
+ * too, as `DocViewer` tells of a state in an older format, and so is saved
+ * work the core could not restore (ADR 0148), with no reason given.
  *
  * `DoenetViewer`'s one `role="status"` region, which the document draws
  * first inside `div.doenet-viewer` (`Document`), always on the page, and
@@ -47,13 +48,15 @@ export function StateLoadNotice() {
     const refused = useAppSelector(coreSelector).savedStateRefused;
     const shown =
         message ??
-        (refused !== null
+        (refused?.reason === "otherVersion"
             ? t(
                   "saved-state-from-older-version",
                   undefined,
                   "It was saved by an earlier version of Doenet, so this activity has started fresh.",
               )
-            : null);
+            : refused !== null
+              ? ""
+              : null);
     const shownHeld = held || (refused?.held ?? false);
     const replace = () => {
         dispatch(_coreReducerActions._setSavedStateRefused(null));

@@ -140,6 +140,13 @@ An attempt is pinned to its minor release, not its build. A patch
 reaches it at its next load. A new minor release still reaches a student
 only through a new attempt, as ADR 0017's step 6 said of every release.
 
+A snapshot that passes this check and still fails to restore, which breaks
+the contract, must not cost the student their work (decided by the
+maintainer, 2026-12-31). The document loads fresh, the worker reports
+nothing for that load, and the viewer says so and holds its saves until
+the student chooses to replace the saved work, as it does for a refused
+release. The snapshot then still restores once a patch fixes the failure.
+
 A change that cannot meet steps 1 and 2 is not a patch. It goes in a
 minor release.
 

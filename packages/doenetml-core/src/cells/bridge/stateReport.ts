@@ -106,8 +106,7 @@ export type StateRefusal =
 /**
  * The state to restore from a host's `initialState`, or why it is refused.
  * A refused state is never applied: the document loads fresh, and the
- * worker's `stateRestore()` says why, for a viewer to tell the reader (the
- * prototype tells nothing yet).
+ * worker's `stateRestore()` says why, for a viewer to tell the reader.
  */
 export function readInitialState(
     initialState: unknown,

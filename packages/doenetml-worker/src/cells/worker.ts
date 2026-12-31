@@ -337,7 +337,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * tell the reader their saved work could not be loaded. A local state
      * that cannot be restored is ignored, as the JavaScript viewer ignores
      * its own: the load then restores the host's state, as if there were
-     * no local one.
+     * no local one. A state the core could not follow is known only once
+     * the document is loaded: until then it is `"restored"`.
      */
     stateRestore() {
         return this._run(() => this._restore);
@@ -475,14 +476,22 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 }
             } else if (this._cells.unrestorable !== null) {
                 this._restore = "unrestorable";
+            } else if (this._restore === "unrestorable") {
+                // An earlier load of this state failed to restore it.
+                this._restore = "restored";
             }
             this._lastReported = this._cells.saveState();
             this._lastKept = this._lastReported;
             // As the current core (`Core.generateDast`): a load that
             // restored no state reports it once, after the load's reply, so
             // the host has the attempt's state and score from the start.
-            // Not under `readOnly`, which saves and reports nothing.
-            if (this._restore !== "restored" && !this._cells._readOnly) {
+            // Not under `readOnly`, which saves and reports nothing. Nor
+            // for a state that could not be restored, known only now: the
+            // report would replace the reader's saved work before the
+            // viewer could ask (`stateRestore`) and hold it (ADR 0148).
+            if (this._restore === "unrestorable") {
+                this._lastReported = undefined;
+            } else if (this._restore !== "restored" && !this._cells._readOnly) {
                 this._lastReported = undefined;
                 this._run(() => this._report(false)).catch((err) =>
                     console.error("the cells worker could not report", err),
