@@ -153,7 +153,9 @@ export function useSubmitWithPending(submit: () => unknown) {
  * correctness is hidden; a spinner while a slow submission is checked.
  * `showText` adds the words to the icon; without it the button is the
  * compact one beside an input. What a screen reader hears of a verdict
- * is announced as it changes. The attempts left follow it.
+ * is announced as it changes. The attempts left follow it. Showing a
+ * verdict, a press does nothing: what is entered was submitted already, and
+ * a container's would use an attempt (answer.resubmit, #3973).
  */
 export function CheckWorkButton({
     id,
@@ -280,7 +282,7 @@ export function CheckWorkButton({
                 tabIndex={buttonDisabled ? -1 : 0}
                 disabled={buttonDisabled}
                 aria-disabled={pending ? true : undefined}
-                onClick={onSubmit}
+                onClick={state === "unvalidated" ? onSubmit : undefined}
             >
                 <span aria-hidden={true}>
                     {icon}

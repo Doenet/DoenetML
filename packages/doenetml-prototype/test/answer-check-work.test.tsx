@@ -305,6 +305,29 @@ describe("an answer's check-work button", () => {
         expect(container.querySelector("#ans_button")).toBeNull();
         expect(shown(button("sec_button"))).toBe("Check Work");
     });
+
+    test("a section's, showing its verdict, uses no attempt when pressed again (#3973)", async () => {
+        const doc = await open(
+            `<section name="sec" sectionWideCheckWork maxNumAttempts="2"><answer name="ans"><mathInput name="mi"/><award><math>x</math></award></answer></section>`,
+        );
+        const b = button("sec_button");
+        const left = () =>
+            container.querySelector("[data-test=attempts-remaining]")!
+                .textContent;
+        doc.type("y");
+        await click(b);
+        expect(shown(b)).toBe("Incorrect");
+        expect(left()).toContain("1 attempt remaining");
+        await click(b);
+        expect(left()).toContain("1 attempt remaining");
+        expect(b.disabled).toBe(false);
+        // Changed, even back to what was submitted, it is submitted.
+        doc.type("z");
+        doc.type("y");
+        await click(b);
+        expect(left()).toContain("no attempts remaining");
+        expect(b.disabled).toBe(true);
+    });
 });
 
 describe("an answer's description", () => {

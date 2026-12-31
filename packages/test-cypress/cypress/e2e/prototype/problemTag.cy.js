@@ -23,7 +23,7 @@ import {
     verifyListItemNumbersAlign,
     verifySectionNumberSharesRowWith,
 } from "../tagSpecific/utils/listItemNumberAlignment";
-import { knownFailure, loadPrototype, setRunnerFlag } from "./prototype";
+import { loadPrototype, setRunnerFlag } from "./prototype";
 
 function shows(selector, kind) {
     cy.get(selector).should("have.class", `check-work-${kind}`);
@@ -264,38 +264,33 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         shows("#theProblem_button", "correct");
     });
 
-    knownFailure(
-        "#3973",
-        "pressing a checked section's button again uses an attempt",
-        "pressing a section's checked button again submits nothing more",
-        () => {
-            loadPrototype(`
+    it("pressing a section's checked button again submits nothing more", () => {
+        loadPrototype(`
         <problem sectionWideCheckWork maxNumAttempts="2" name="theProblem">
         <p>2x: <answer name="twox">2x</answer></p>
         <p>3x: <answer name="threex">3x</answer></p>
       </problem>
     `);
 
-            const button = "#theProblem_button";
-            cy.get(twox).type("y{enter}", { force: true });
-            cy.get("#threex textarea").type("y{enter}", { force: true });
-            cy.get(button).click();
-            shows(button, "incorrect");
-            cy.get("[data-test=attempts-remaining]").should(
-                "contain.text",
-                "1 attempt remaining",
-            );
+        const button = "#theProblem_button";
+        cy.get(twox).type("y{enter}", { force: true });
+        cy.get("#threex textarea").type("y{enter}", { force: true });
+        cy.get(button).click();
+        shows(button, "incorrect");
+        cy.get("[data-test=attempts-remaining]").should(
+            "contain.text",
+            "1 attempt remaining",
+        );
 
-            cy.get(button).click();
-            cy.wait(500);
-            shows(button, "incorrect");
-            cy.get("[data-test=attempts-remaining]").should(
-                "contain.text",
-                "1 attempt remaining",
-            );
-            cy.get(button).should("not.be.disabled");
-        },
-    );
+        cy.get(button).click();
+        cy.wait(500);
+        shows(button, "incorrect");
+        cy.get("[data-test=attempts-remaining]").should(
+            "contain.text",
+            "1 attempt remaining",
+        );
+        cy.get(button).should("not.be.disabled");
+    });
 
     it("section wide check work shows the attempts remaining", () => {
         loadPrototype(`
