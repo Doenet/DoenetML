@@ -3707,7 +3707,7 @@ impl Engine {
     /// included (`max_digits: Infinity`), as the current core's
     /// `checkEquality` normalizes, so a response written `6.28318` can be
     /// matched within an allowed error to a `2π` (#3712).
-    fn before_compare(&mut self, h: Handle, opts: CompareOpts) -> Handle {
+    pub(crate) fn before_compare(&mut self, h: Handle, opts: CompareOpts) -> Handle {
         use crate::program::{Post, Simplify, SimplifyLevel as L};
         let post = Post::of_level(opts.simplify, opts.expand);
         if post == Post::None {

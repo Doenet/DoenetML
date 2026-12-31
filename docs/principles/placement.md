@@ -356,12 +356,6 @@ expect: { showsOf: [{ name: p, shows: "0" }] }
 steps:
     - { do: typeMath, name: mj, value: x, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5091"
-        reason: "the award gives no credit"
-        fails:
-            - 'after step 2 (submit): p shows'
 ```
 
 ```yaml case

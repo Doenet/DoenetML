@@ -27,9 +27,9 @@ mod vector;
 pub use constrain::Target;
 pub use instr::{
     BEZIER_POINT_CELLS, ChartDatum, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr,
-    InstrIdx, MemoIdx, ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify,
-    SimplifyLevel, SymEntry, SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, sample_at,
-    simplify_level, substitute_post,
+    InstrIdx, MemoIdx, NormalizeFor, ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES,
+    Simplify, SimplifyLevel, SymEntry, SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain,
+    sample_at, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -2860,16 +2860,25 @@ fn run_text(
             let word = bezier_controls::word(v(0));
             out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
         }
-        SymKind::NormalizeBy { expand } => {
+        SymKind::NormalizeBy { expand, to } => {
             let text = texts.as_deref().and_then(|t| t.get(v(1))).unwrap_or("none");
             let level = simplify_level(text).unwrap_or(Simplify::None);
             // Expanded rather than simplified when both are asked, as a
             // math whose `simplify` is written (`math::level_post`).
             let post = match level {
-                Simplify::Full if expand => Post::Expand,
+                Simplify::Full if expand && to == NormalizeFor::Math => Post::Expand,
                 level => Post::of_level(level, expand),
             };
             out[0] = match handle(v(0)) {
+                Some(h) if to == NormalizeFor::Content => {
+                    let opts = crate::sym::CompareOpts {
+                        syntactic: true,
+                        simplify: level,
+                        expand,
+                        ..Default::default()
+                    };
+                    engine.before_compare(h, opts).to_value()
+                }
                 Some(h) => post.apply(engine, h).to_value(),
                 None => v(0),
             };

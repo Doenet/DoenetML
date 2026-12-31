@@ -763,12 +763,6 @@ steps:
               - { ref: $P.addControls, value: none }
               - { ref: $P.draggable, value: false }
               - { ref: $m.simplify, value: none }
-expectedFailures:
-    cells:
-        ref: "#5714"
-        reason: "a `simplifyOnCompare` of false simplifies"
-        fails:
-            - "after step 1 (setBoolean): p shows"
 ```
 
 ```yaml case
@@ -972,11 +966,6 @@ expectedFailures:
             - 'after the load: no warning at "addControls=\"$f\""'
             - 'after the load: no warning at "simplify=\"$t\""'
             - 'after the load: no warning at "simplifyOnCompare=\"$t\""'
-    cells:
-        ref: "#5711, #5714"
-        reason: "a simplifyOnCompare from a reference simplifies whatever it reads"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1124,10 +1113,9 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"$t\">x+x</math>"'
             - 'after the load: unexpected info doenet-i0048 at "<boolean symbolicEquality simplifyOnCompare=\"$t\"><math>x+x</math> = <math>2x</math></boolean>"'
     cells:
-        ref: "#5713, #5656, #5714"
-        reason: "no diagnostic at a size or a line style, and a simplifyOnCompare from a reference simplifies whatever it reads"
+        ref: "#5713"
+        reason: "no diagnostic at a size or a line style"
         fails:
-            - "after the load: p shows"
             - 'after the load: no warning at "size=\"$t\""'
             - 'after the load: no warning at "lineStyle=\"$t\""'
 ```

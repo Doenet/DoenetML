@@ -4,7 +4,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::{ComponentType, OrRef, Settle};
 use crate::error::{Error, Result};
-use crate::program::{Post, SymKind, VecOp};
+use crate::program::{Post, SymKind};
 
 /// What a math's `simplify` takes (ADR 0095), as the current core shows
 /// it: `full` written bare or `true`, `none` written `false`.
@@ -480,10 +480,6 @@ pub(crate) fn word_of(
         Some((_, v)) => v,
         None => choices[0],
     };
-    let text = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, w: &str| {
-        let id = ctx.intern(w);
-        wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
-    };
     match ctx.ref_kind(p) {
         Some(ValueKind::Text) => {
             if let Some(fixed) = ctx.attr_fixed_text(attr)
@@ -493,33 +489,12 @@ pub(crate) fn word_of(
                 ctx.warn_at_attribute(attr, "doenet-w0279", &message, &args);
                 return Source::Leaf(Leaf::GivenText(Some(ctx.intern(default))));
             }
-            let mut inputs = vec![
-                wiring.hidden(Source::reference(p)),
-                text(ctx, wiring, default),
-            ];
-            let mut n = 0u8;
-            for (k, v) in setting_words(choices) {
-                inputs.push(text(ctx, wiring, k));
-                inputs.push(text(ctx, wiring, v));
-                n += 1;
-            }
-            Source::computed(OpSpec::Sym(SymKind::TextChoice { n }), inputs)
+            ctx.word_of_text(wiring, p, choices)
         }
-        Some(ValueKind::Boolean) => {
-            let stands = |b: &str| {
-                choices.iter().find_map(|c| match c.split_once('=') {
-                    Some((k, v)) if k == b => Some(v),
-                    _ => None,
-                })
-            };
-            let (Some(no), Some(yes)) = (stands("false"), stands("true")) else {
-                return mixed(ctx, attr, p, default);
-            };
-            let at = wiring.hidden(Source::reference(p));
-            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at, 1.0));
-            let (no, yes) = (text(ctx, wiring, no), text(ctx, wiring, yes));
-            Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, no, yes])
-        }
+        Some(ValueKind::Boolean) => match ctx.word_of_boolean(wiring, p, choices) {
+            Some(word) => word,
+            None => mixed(ctx, attr, p, default),
+        },
         _ => mixed(ctx, attr, p, default),
     }
 }
@@ -893,6 +868,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
             Source::computed(
                 OpSpec::Sym(SymKind::NormalizeBy {
                     expand: attrs.expand,
+                    to: crate::program::NormalizeFor::Math,
                 }),
                 vec![made, level],
             ),

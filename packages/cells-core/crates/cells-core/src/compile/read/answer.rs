@@ -1198,6 +1198,91 @@ impl SourceReader<'_> {
         self.shown_when_of(n, true)
     }
 
+    /// The `<when>` group `p` names shows (`<group name="g"><when>…</when>
+    /// </group>`, #3667), in the template the reference is planned in.
+    pub(in crate::compile) fn group_shown_when(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ElemId> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.static_target(ar, t, p)?;
+        if rt != t {
+            return None;
+        }
+        let el = &self.outlined(rt).elems[x.index()];
+        if !el.component_type.plays(Role::Group) || el.written() == NodeId::NONE {
+            return None;
+        }
+        let w_el = self.named_group_shown_when(el.written())?;
+        self.elem_children(rt, x)
+            .into_iter()
+            .find(|&k| self.outlined(rt).elems[k.index()].written() == w_el)
+    }
+
+    /// Award content `nodes` (of award `a`) that is one reference to a
+    /// group showing a `<when>`: that when ([`Self::group_shown_when`]).
+    pub(in crate::compile) fn content_group_when(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        a: ElemId,
+        nodes: &[NodeId],
+    ) -> Option<ElemId> {
+        let d = self.dast;
+        let mut kept = nodes.iter().copied().filter(|&n| !self.is_blank(n));
+        let (Some(m), None) = (kept.next(), kept.next()) else {
+            return None;
+        };
+        let scope = self.outlined(t).elems[a.index()].name_scope;
+        let p = match d.kind(m) {
+            NodeKind::Macro => self.plan_ref(ar, t, scope, m).ok()?,
+            // A copy of a group (`<group copy="$h"/>`): the group it copies.
+            NodeKind::Element if d.str(m) == "group" && d.attr_peek(m, "copy").is_some() => {
+                let mac = self.single_macro(d.attr_peek(m, "copy")?)?;
+                self.plan_ref(ar, t, scope, mac).ok()?
+            }
+            _ => return None,
+        };
+        self.group_shown_when(ar, t, p)
+    }
+
+    /// Reference `p` of template `t`, or, where it names a group that holds
+    /// one component or one reference and nothing else, what that is, which
+    /// the group stands for (LISTS-2.4): a response of an answer is that
+    /// component's (#5411).
+    pub(in crate::compile) fn through_groups_of_one(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Result<RefId> {
+        let mut p = self.through_groups_of_a_ref(ar, t, p)?;
+        loop {
+            let plan = &ar.refs[p.index()];
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                return Ok(p);
+            };
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return Ok(p);
+            }
+            let Some((rt, _)) = self.static_target(ar, t, p) else {
+                return Ok(p);
+            };
+            let group = self.outlined(rt).elems[x.index()].component_type;
+            let Some(k) = self.one_held(rt, x).filter(|_| group.plays(Role::Group)) else {
+                return Ok(p);
+            };
+            let mut plan = plan.clone();
+            *plan.steps.last_mut().expect("a step") = Step::Elem(k);
+            p = ar.push_ref(plan);
+        }
+    }
+
     fn shown_when_of(&self, n: NodeId, named: bool) -> Option<NodeId> {
         let d = self.dast;
         if d.kind(n) != NodeKind::Element {

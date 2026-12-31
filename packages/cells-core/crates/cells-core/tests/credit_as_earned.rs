@@ -1,0 +1,92 @@
+//! What an award earns, and what its answer records, where a value reaches
+//! it through a text, a group or a joined condition.
+
+mod common;
+
+use cells_core::testing::test_utils::load;
+use common::{text, type_into};
+
+/// `p` of `source` once each of `answers` is submitted, after typing.
+fn submitted(source: &str, typed: &[(&str, &str)], answers: &[&str]) -> String {
+    let mut doc = load(source).unwrap();
+    for (input, v) in typed {
+        type_into(&mut doc, input, v);
+    }
+    for a in answers {
+        let a = doc.resolve_path(a).unwrap();
+        doc.submit(a);
+    }
+    text(&doc, "p")
+}
+
+/// A `credit` read from a text is the number the text writes, and none
+/// where it writes none (#5739).
+#[test]
+fn a_credit_from_a_text_is_the_number_it_writes() {
+    let source = r#"<text name="t">foo</text><text name="u">0.5</text>
+        <answer name="a"><booleanInput/><award credit="$t"><when>true</when></award></answer>
+        <answer name="b"><booleanInput/><award credit="$u"><when>true</when></award></answer>
+        <p name="p">$a.creditAchieved $b.creditAchieved</p>"#;
+    assert_eq!(submitted(source, &[], &["a", "b"]), "0 0.5");
+}
+
+/// With `matchPartial`, an `or` earns its best part (#5719), a text
+/// comparison beside it too, and an `xor` or a `not` only what holds whole.
+#[test]
+fn a_part_that_earns_some_credit_does_not_hold() {
+    let source = r#"<mathInput name="l" list/><mathInput name="x"/><textInput name="ti"/>
+        <answer name="a"><award><when matchPartial>$l = <list>1 6</list> or $x = 3</when></award></answer>
+        <answer name="b"><award><when matchPartial>$l = <list>1 6</list> or $ti = hi</when></award></answer>
+        <answer name="c"><award><when matchPartial>$l = <list>1 6</list> xor $x = 3</when></award></answer>
+        <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>"#;
+    let after = |typed: &[(&str, &str)]| submitted(source, typed, &["a", "b", "c"]);
+    assert_eq!(after(&[("l", "1, 5")]), "0.5 0.5 0");
+    assert_eq!(after(&[("l", "1, 6")]), "1 1 1");
+    assert_eq!(after(&[("l", "1, 5"), ("x", "3")]), "1 0.5 1");
+}
+
+/// A group of one component stands for it (LISTS-2.4): a response is that
+/// component's, once, however it is named (#5411).
+#[test]
+fn a_group_of_one_is_that_component_s_response() {
+    let shown = "<p name=\"p\">$a.numSubmittedResponses $a.creditAchieved $a.submittedResponse</p>";
+    for (before, when) in [
+        (
+            r#"<group name="g"><math name="m">1</math></group>"#,
+            "$g = 1",
+        ),
+        (
+            r#"<math name="m">1</math><group name="h">$m</group><group name="g"><group>$h</group></group>"#,
+            "$g = $m",
+        ),
+        (
+            r#"<group name="g"><mathInput name="m" prefill="1"/></group>"#,
+            "$g = 1",
+        ),
+    ] {
+        let source = format!(
+            r#"{before}<answer name="a"><award><when>{when}</when></award></answer>{shown}"#
+        );
+        assert_eq!(submitted(&source, &[], &["a"]), "1 1 1", "{source}");
+    }
+    let named = r#"<group name="g"><math name="m">1</math></group><mathInput name="z"/>
+        <answer name="a"><award referencesAreResponses="$g"><when>$g = 1 and $z = 2</when></award></answer>
+        <answer name="b"><mathInput/><considerAsResponses>$g</considerAsResponses><award>1</award></answer>
+        <p name="p">$a.submittedResponse $b.numResponses</p>"#;
+    assert_eq!(submitted(named, &[], &["a"]), "1 2");
+}
+
+/// A group of a `<when>` named in an award is its condition, whether the
+/// input it reads is the answer's own or not (#5091).
+#[test]
+fn a_group_of_a_when_is_the_condition() {
+    let group = r#"<group name="g"><when>$mi = x</when></group>"#;
+    for answer in [
+        r#"<answer name="a"><mathInput name="mi"/><award>$g</award></answer>"#,
+        r#"<mathInput name="mi"/><answer name="a"><award>$g</award></answer>"#,
+    ] {
+        let source = format!(r#"{group}{answer}<p name="p">$a.creditAchieved</p>"#);
+        assert_eq!(submitted(&source, &[("mi", "x")], &["a"]), "1", "{source}");
+        assert_eq!(submitted(&source, &[("mi", "y")], &["a"]), "0", "{source}");
+    }
+}

@@ -108,7 +108,6 @@ const KNOWN_GAPS: Record<string, string> = {
         "sends no componentType, kind, source (principles/references.md)",
     "doenet-e0058": "sends no source (principles/references.md)",
     "doenet-e0059": "sends no source (principles/references.md)",
-    "doenet-e0060": "sends no attribute, source (principles/placement.md)",
     "doenet-e0062":
         "sends no componentType, hasPrefill, mix, source, sourceType (principles/references.md)",
     "doenet-e0063":

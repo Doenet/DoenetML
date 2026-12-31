@@ -1118,6 +1118,8 @@ pub enum SymKind {
     NormalizeBy {
         /// Whether the math is expanded too.
         expand: bool,
+        /// What it is simplified for, which says how.
+        to: NormalizeFor,
     },
     /// Inputs (math, assumptions): the math simplified under the
     /// assumptions (a relation, an `and` of them, or a list of either;
@@ -1456,6 +1458,21 @@ pub enum SimplifyLevel {
     /// Operands put in the default order, nothing folded
     /// (`normalizeOrder`).
     NormalizeOrder,
+}
+
+/// What [`SymKind::NormalizeBy`] simplifies a math for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NormalizeFor {
+    /// A `<math>`'s own value: expanded rather than simplified where both
+    /// are asked.
+    Math,
+    /// A side of a condition's symbolic comparison (`simplifyOnCompare`
+    /// written as a reference): simplified, then expanded, as a literal's.
+    Side,
+    /// A response or the content it is compared with, as a literal's
+    /// ([`Engine::before_compare`](crate::sym::Engine::before_compare)):
+    /// each number its float first, where numbers are folded.
+    Content,
 }
 
 /// How far a `simplify` or `simplifyOnCompare` value says to simplify.
@@ -3120,7 +3137,10 @@ mod arity {
             OpSpec::Sym(SymKind::Normalize {
                 post: Post::Simplify,
             }),
-            OpSpec::Sym(SymKind::NormalizeBy { expand: false }),
+            OpSpec::Sym(SymKind::NormalizeBy {
+                expand: false,
+                to: NormalizeFor::Math,
+            }),
             OpSpec::Sym(SymKind::MathOnBlank),
             // chemistry group
             OpSpec::Sym(SymKind::Chem {
