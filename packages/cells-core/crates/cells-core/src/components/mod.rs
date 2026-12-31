@@ -4035,7 +4035,9 @@ mod tests {
         // #4180).
         // `through_groups_of_one`: a `<text>` of a group of one reads the
         // conditional or the pick it holds (LISTS-2.4, #5350).
-        const PLAN_CTX_METHODS: usize = 396;
+        // `word_shown`: an attribute of words that names a conditional reads
+        // the word its case shows (#5713).
+        const PLAN_CTX_METHODS: usize = 397;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

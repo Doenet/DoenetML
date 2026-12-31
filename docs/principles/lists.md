@@ -3350,9 +3350,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$sh.T"'
     cells:
         ref: "#5140"
-        reason: "an index into a sort of a repeat's points is an error, though it shows its value"
+        reason: "a sort of a repeat's points takes no drag, and says so"
         fails:
-            - 'after the load: unexpected error cells-path-too-deep at "$so[2].x"'
             - 'after the load: unexpected warning cells-request-reaches-its-source-twice at ""'
 ```
 

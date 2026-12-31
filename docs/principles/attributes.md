@@ -1331,15 +1331,13 @@ expectedFailures:
             - 'unexpected info doenet-i0048 at "<point name=\"P\" draggable=\"$c\" addControls=\"$w\">(1,2)</point>"'
     cells:
         ref: "#5716, #5713"
-        reason: "a boolean is false, with no info, and the text a conditional gives addControls is a false error, so addControls never follows it"
+        reason: "a boolean is false, with no info, nor one at addControls"
         fails:
             - "after the load: renders g: border"
             - "after the load: $P.draggable is"
             - 'no info at "showBorder=\"$c\""'
             - 'no info at "draggable=\"$c\""'
             - 'no info at "addControls=\"$w\""'
-            - "after step 1 (setBoolean): $P.addControls is"
-            - 'unexpected error doenet-w0203 at "$w"'
 ```
 
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references
