@@ -714,6 +714,8 @@ impl View {
         let runs = super::tree::ordered_items(r, k, &all)
             .filter(|items| items.iter().any(|item| item.len() > 1));
         let mut last_scope = None;
+        let values = doc.component_type(k).list_entry().is_some();
+        let mut boxes: Vec<ApiChild> = Vec::new();
         if let Some(runs) = runs {
             for run in runs {
                 let mut part = Vec::new();
@@ -735,6 +737,17 @@ impl View {
                 };
                 let mut part = Vec::new();
                 self.child(r, child, &mut part, owner);
+                // An item of a list of values in error is a blank entry, its
+                // box after the list (DIAGNOSTICS-2.5, LISTS-1.7, #4280).
+                if let Child::Component(c) = child
+                    && values
+                    && doc.component_type(c).tag() == "_error"
+                {
+                    boxes.append(&mut part);
+                    items.push(vec![ApiChild::Text(super::read::BLANK.into())]);
+                    last_scope = scope;
+                    continue;
+                }
                 // A list's or a composite's own span that shows nothing is no
                 // item: it stays, with no comma of its own (LISTS-1.1).
                 if let Child::Component(c) = child
@@ -814,6 +827,7 @@ impl View {
             }
             out.extend(item);
         }
+        out.extend(boxes);
     }
 
     /// Whether composite `c` shows a block among what it holds, or what a
