@@ -418,11 +418,6 @@ expectedFailures:
         reason: "the measures are NaN, not blanks"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5449"
-        reason: "the measures are NaN, not blanks"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -457,11 +452,6 @@ expect:
         b: { vertices: [[null, null], [null, null], [null, null], [null, null]] }
 expectedFailures:
     js:
-        ref: "#5449"
-        reason: "the measures are NaN, not blanks"
-        fails:
-            - "after the load: p shows"
-    cells:
         ref: "#5449"
         reason: "the measures are NaN, not blanks"
         fails:
@@ -539,12 +529,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "vertices=\"(1,1) (1,1)\""'
-    cells:
-        ref: "#5449, #5455"
-        reason: "the measures are NaN, not blanks, and there is no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "vertices=\"(1,1) (1,1)\""'
 ```
 
 ```yaml case
@@ -571,12 +555,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "vertices=\"(1,1) $A\""'
-    cells:
-        ref: "#5449, #5455"
-        reason: "the area is NaN, not a blank, and there is no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "vertices=\"(1,1) $A\""'
 ```
 
 ```yaml case
@@ -598,12 +576,6 @@ steps:
           renders: { a: { vertices: [[null, null], [null, null], [null, null], [null, null]] } }
 expectedFailures:
     js:
-        ref: "#5449, #5455"
-        reason: "the area is NaN, not a blank, and there is no diagnostic"
-        fails:
-            - "after step 1 (drag): p shows"
-            - 'no info at "vertices=\"(1,1) $A\""'
-    cells:
         ref: "#5449, #5455"
         reason: "the area is NaN, not a blank, and there is no diagnostic"
         fails:

@@ -161,6 +161,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &format!("`{name}` is read from what a reader enters: while that is {when}, {what} is a blank"),
         );
     }
+    super::info_if_position_from_input(ctx, Some("through"));
     let attrs = Attrs::of(ctx.record());
     let reflex = match attrs
         .chooseReflexAngle
@@ -280,6 +281,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else if let Some(radians) = source_radians {
         (false, Wire::own(radians), None)
     } else if let Some(p3) = third {
+        if let (None, [first, vertex, other, ..]) = (&lines, &attrs.through[..]) {
+            super::warn_if_one_place(ctx, "through", &[[first, vertex], [other, vertex]]);
+        }
         let mut args = vec![at.x1, at.y1, at.x2, at.y2];
         args.extend(p3);
         let [radians] = ElemWiring::vector([at.radians], VecOp::AngleAt { reflex }, args);

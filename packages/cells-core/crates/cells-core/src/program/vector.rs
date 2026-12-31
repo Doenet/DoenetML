@@ -3268,16 +3268,24 @@ impl VecOp {
             VecOp::RegularFrame { by } => {
                 let ([cx, cy], [vx, vy]) = regular_center_vertex(inp[4], by, inp);
                 out[..4].copy_from_slice(&[cx, cy, vx, vy]);
+                // One given is as it is, a symbol too.
+                match by {
+                    RegularBy::CenterVertex => {}
+                    RegularBy::CenterOffset => blank_nans(&mut out[2..4]),
+                    RegularBy::VertexOffset | RegularBy::Adjacent => blank_nans(&mut out[..2]),
+                }
             }
             VecOp::RegularVertex => {
                 let [x, y] = regular_vertex(inp);
                 out[0] = x;
                 out[1] = y;
+                blank_nans(&mut out[..2]);
             }
             VecOp::RegularSizes => {
                 for (k, o) in out.iter_mut().enumerate() {
                     *o = regular_size(k as u8, inp[0], inp[1]);
                 }
+                blank_nans(out);
             }
             VecOp::RegularRadius { from } => {
                 out[0] = regular_radius(from, inp[0], inp[1]);
@@ -4097,12 +4105,14 @@ fn pair(by: PairBy, p: f64, q: f64) -> (f64, f64) {
 
 /// The angle at `(inp[2], inp[3])` from the ray through `(inp[0], inp[1])`
 /// counterclockwise to the ray through `(inp[4], inp[5])`, in `[0, 2π)`,
-/// then the one `reflex` chooses; NaN when a coordinate is not finite.
+/// then the one `reflex` chooses; a blank when a coordinate is not finite,
+/// or a ray's point is the vertex, which gives it no direction
+/// (angle.degenerate).
 fn angle_at(inp: &[f64], reflex: Reflex) -> f64 {
-    if inp[..6].iter().any(|v| !v.is_finite()) {
-        return f64::NAN;
-    }
     let (vx, vy) = (inp[2], inp[3]);
+    if inp[..6].iter().any(|v| !v.is_finite()) || inp[..2] == inp[2..4] || inp[4..6] == inp[2..4] {
+        return crate::program::MISSING;
+    }
     let mut r = fmath::atan2(inp[5] - vy, inp[4] - vx) - fmath::atan2(inp[1] - vy, inp[0] - vx);
     if r < 0.0 {
         r += TAU;
@@ -4111,6 +4121,14 @@ fn angle_at(inp: &[f64], reflex: Reflex) -> f64 {
         Reflex::Never if r > PI => TAU - r,
         Reflex::Always if r <= PI => TAU - r,
         _ => r,
+    }
+}
+
+/// Each of `xs` that is no number, a blank: a measure or a coordinate
+/// worked out from what is no number (VALUES-1.2).
+fn blank_nans(xs: &mut [f64]) {
+    for x in xs.iter_mut().filter(|x| x.is_nan()) {
+        *x = crate::program::MISSING;
     }
 }
 

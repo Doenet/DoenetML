@@ -734,12 +734,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3837"
-        reason: "the text of a paragraph that shows an iteration holding a repeat isn't known"
-        fails:
-            - 'after the load: $b.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\">$r|$r[1]|$rr[1]</p>"'
 ```
 
 ```yaml case

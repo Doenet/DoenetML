@@ -91,6 +91,28 @@ pub(crate) fn info_at_if_reader_clears(
     }
 }
 
+/// A warning at attribute `attr` where the points of one of `pairs` are
+/// written at one place, which leaves the side between them no direction,
+/// so the shape has no measure and isn't drawn (angle.degenerate,
+/// regularPolygon.degenerate).
+fn warn_if_one_place(ctx: &mut PlanCtx<'_, '_>, attr: &str, pairs: &[[&GivenPoint; 2]]) {
+    let same = |[p, q]: &[&GivenPoint; 2]| matches!((p.literal(), q.literal()), (Some(p), Some(q)) if p == q);
+    if !pairs.iter().any(same) {
+        return;
+    }
+    let tag = ctx.component_type().tag();
+    let message = match tag {
+        "angle" => {
+            "A point on a side of this `<angle>` is the same point as its vertex, so the angle has no measure and is not drawn."
+        }
+        _ => {
+            "The two vertices this `<regularPolygon>` is given are the same point, so they do not make a polygon."
+        }
+    };
+    let args = [("componentType", tag.to_string())];
+    ctx.warn_at_attribute(attr, "cells-shape-points-coincide", message, &args);
+}
+
 /// The point `given` for attribute `name` of a shape drawn in the plane:
 /// one of three coordinates, written or named by a reference, loses its
 /// third, with a warning at the attribute (#2989, #4072).

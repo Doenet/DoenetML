@@ -50,3 +50,78 @@ fn a_circle_whose_points_are_in_a_line_at_load_has_an_info() {
     assert_eq!(infos(&circle("(2,2)")), 1);
     assert_eq!(infos(&circle("(0,2)")), 0);
 }
+
+fn count(src: &str, kind: DiagnosticKind, code: &str) -> usize {
+    load(src)
+        .unwrap()
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == kind && d.code == code)
+        .count()
+}
+
+/// An angle's side and a regular polygon's, whose two points a reader can
+/// put at one place, one of them written there (#5455).
+#[test]
+fn an_angle_or_a_regular_polygon_whose_points_can_meet_has_an_info() {
+    for (point, other, says) in [
+        ("(1,1)", "(1,1)", 1),
+        ("(3,0)<constrainToGrid/>", "(1,1)", 1),
+        // Only a free drag brings it there, or nothing does.
+        ("(3,0)", "(1,1)", 0),
+        ("(3,0)<constrainToGrid/>", "(1.5,1)", 0),
+        (r#"(3,0)<constrainToGrid dx="0.5"/>"#, "(1.5,1)", 1),
+        (r#"(3,0)<constrainToGrid xOffset="0.5"/>"#, "(1,1)", 0),
+    ] {
+        for shape in [
+            format!(r#"<angle through="$A {other} (7,8)"/>"#),
+            format!(r#"<angle through="(7,8) {other} $A"/>"#),
+            format!(r#"<regularPolygon vertices="{other} $A"/>"#),
+            format!(r#"<line through="{other} $A"/>"#),
+        ] {
+            let src = format!(r#"<graph><point name="A">{point}</point>{shape}</graph>"#);
+            assert_eq!(infos(&src), says, "{src}");
+        }
+    }
+    // A measure written, or a center, needs neither side.
+    for shape in [
+        r#"<angle degrees="30" through="$A (1,1) (7,8)"/>"#,
+        r#"<regularPolygon center="(0,0)" vertices="(1,1) $A"/>"#,
+    ] {
+        let src = format!(r#"<graph><point name="A">(1,1)</point>{shape}</graph>"#);
+        assert_eq!(infos(&src), 0, "{src}");
+    }
+}
+
+/// Written at one place, they are a warning, and the measures blanks.
+#[test]
+fn points_written_at_one_place_give_a_blank_and_a_warning() {
+    for (shape, props) in [
+        (
+            r#"<angle name="s" through="(1,1) (1,1) (2,2)"/>"#,
+            &["radians", "degrees"][..],
+        ),
+        (
+            r#"<angle name="s" through="(1,-1) (0,0) (0,0)"/>"#,
+            &["radians", "degrees"],
+        ),
+        (
+            r#"<regularPolygon name="s" vertices="(1,1) (1,1)"/>"#,
+            &["area", "perimeter", "circumradius", "sideLength"],
+        ),
+    ] {
+        let src = format!("<graph>{shape}</graph>");
+        let warned = count(&src, DiagnosticKind::Warning, "cells-shape-points-coincide");
+        assert_eq!(warned, 1, "{src}");
+        let shown: Vec<String> = props.iter().map(|p| format!("$s.{p}")).collect();
+        let doc = load(&format!(
+            r#"{src}<text name="t">{}</text>"#,
+            shown.join(" ")
+        ))
+        .unwrap();
+        for p in props {
+            let v = doc.value("s", p).unwrap();
+            assert!(cells_core::program::is_missing(v), "{p} of {src}: {v}");
+        }
+    }
+}

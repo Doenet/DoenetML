@@ -582,6 +582,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-quotes-compared": "text-compared-with-quotes",
     "cells-ref-no-text": "ref-no-text",
     "cells-reader-unmakes-shape": "shape-reader-can-unmake",
+    "cells-shape-points-coincide": "shape-points-coincide",
     "cells-blank-coordinate": "point-blank-coordinate",
     "cells-radius-from-dragged-point": "radius-from-dragged-point",
     "cells-region-extra-function": "region-between-curves-function-ignored",

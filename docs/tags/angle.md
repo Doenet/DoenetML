@@ -1670,11 +1670,6 @@ expectedFailures:
         reason: "a warning at the pair"
         fails:
             - 'after the load: unexpected warning doenet-w0048 at "through=\"((1,2),1) (0,0) (1,5)\""'
-    cells:
-        ref: "#5435"
-        reason: "the measure is NaN, not a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1704,11 +1699,6 @@ expectedFailures:
         reason: "the info goes once the coordinate is a number"
         fails:
             - 'after step 1 (typeMath): no info at "through=\"($a,1) (0,0) (1,0)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"($a,1) (0,0) (1,0)\""'
 ```
 
 ### angle.degenerate: an angle with a side of no length is no angle, with a warning or an info
@@ -1747,16 +1737,6 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(1,1) (1,1) (2,2)\""'
             - 'after the load: no warning at "through=\"(1,1) (0,0) (0,0)\""'
             - 'after the load: no warning at "through=\"(1,-1) (0,0) (0,0)\""'
-    cells:
-        ref: "#5455"
-        reason: "a measure, two of them drawn, and no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders b: arc"
-            - "after the load: renders c: arc"
-            - 'after the load: no warning at "through=\"(1,1) (1,1) (2,2)\""'
-            - 'after the load: no warning at "through=\"(1,1) (0,0) (0,0)\""'
-            - 'after the load: no warning at "through=\"(1,-1) (0,0) (0,0)\""'
 ```
 
 ```yaml case
@@ -1782,12 +1762,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "through=\"$A (1,1) (2,1)\""'
-    cells:
-        ref: "#5455"
-        reason: "a measure while the points coincide, and no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "through=\"$A (1,1) (2,1)\""'
 ```
 
 ```yaml case
@@ -1808,12 +1782,6 @@ steps:
           renders: { a: { arc: null } }
 expectedFailures:
     js:
-        ref: "#5455"
-        reason: "a measure while the points coincide, and no diagnostic"
-        fails:
-            - 'no info at "through=\"$A (0,0) (0,1)\""'
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#5455"
         reason: "a measure while the points coincide, and no diagnostic"
         fails:

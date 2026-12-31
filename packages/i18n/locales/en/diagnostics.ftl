@@ -4303,8 +4303,18 @@ shape-reader-can-unmake =
        *[other]
             { $componentType ->
                 [circle] A reader can drag the three points this `<circle>` goes through into one line, where no circle goes through them: while they are in one line, the circle is blank.
+                [angle] A reader can move a point on a side of this `<angle>` to its vertex, where that side has no direction: while it is there, the angle has no measure and is not drawn.
+                [regularPolygon] A reader can move the two vertices this `<regularPolygon>` is given to one place, where they make no polygon: while they are there, the polygon is blank.
                *[other] A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank.
             }
+    }
+
+# Two points written at one place, which leave an <angle>'s side, or a
+# <regularPolygon>'s, no direction.
+shape-points-coincide =
+    { $componentType ->
+        [angle] A point on a side of this `<angle>` is the same point as its vertex, so the angle has no measure and is not drawn.
+       *[other] The two vertices this `<regularPolygon>` is given are the same point, so they do not make a polygon.
     }
 
 # An input bound to a graph's bound or scale, where the graph's `fixAxes` is
