@@ -2054,6 +2054,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 eval_function(engine, &vals[1..], &[vals[0]], out);
             }
         }
+        SymKind::EvalIterate => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let (x, f) = (vals[0], &vals[1..]);
+            // After a blank, or at a number where it isn't defined, a blank;
+            // after a NaN or a symbol, no number.
+            if is_blank_number(x) || !x.is_nan() && !defined_at(engine, f, x) {
+                out.fill(MISSING);
+            } else {
+                eval_function(engine, f, &[x], out);
+            }
+        }
         SymKind::NearestAlong { flipped } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = nearest_along(engine, &vals, flipped);
@@ -2170,7 +2181,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             for k in 1..=n as usize {
                 vals.push(entry(engine, before, k).map_or(MISSING, Handle::to_value));
             }
-            let next = Some(substitute_function(engine, &vals));
+            let next = substitute_function(engine, &vals);
+            // Read as numbers, one outside the domain is NaN and no tuple:
+            // every entry is a blank (VALUES-1.2).
+            let outside = vals[0] == 0.0
+                && engine.entry(next, 2.0).is_none()
+                && engine.evaluate(next, None).is_nan();
+            let next = (!outside).then_some(next);
             let blank = engine.blank();
             let entries: Vec<Handle> = (1..=n as usize)
                 .map(|k| {
@@ -3546,6 +3563,34 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
         for (&i, y) in taken.iter().zip(ys) {
             out[i] = y;
         }
+    }
+}
+
+/// Whether the function `f`, given as [`eval_function`] reads it, is
+/// defined at the number `x`: its domain holds `x`, and so does a piece's
+/// that has a formula there, down to the pieces of one that is pieces.
+fn defined_at(engine: &mut Engine, f: &[f64], x: f64) -> bool {
+    let (domain, pieces) = f.split_at(DOMAIN_CELLS);
+    if !in_domain(x, domain, false) {
+        return false;
+    }
+    let pieces = pieces.as_chunks::<PIECE_CELLS>().0;
+    let Some(piece) = pieces.iter().find(|p| in_domain(x, &p[2..], true)) else {
+        return false;
+    };
+    let (Some(h), Some(_)) = (
+        handle(piece[0]),
+        handle(piece[1]).and_then(|v| engine.variable_name(v)),
+    ) else {
+        return false;
+    };
+    match spline_pieces(engine, h, piece[1]) {
+        Some(spline) => {
+            let mut g = vec![f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
+            g.extend(spline);
+            defined_at(engine, &g, x)
+        }
+        None => true,
     }
 }
 

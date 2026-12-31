@@ -222,6 +222,11 @@ pub enum SymKind {
     // `<function>` is one piece on the whole line, its domain `D`.
     /// Input 1.. a function (`D`, then pieces) at input 0.
     EvalFunction,
+    /// [`Self::EvalFunction`] as an iterate, whose input is the iterate
+    /// before: the missing value where the function isn't defined at that
+    /// number, no piece holding it or there being none, and NaN only where
+    /// it is and gives no number, as with a symbol left in it (#5841).
+    EvalIterate,
     /// Inputs 6.. a function (`D`, then pieces): the parameter of its
     /// graph's point nearest (input 0, input 1), distances measured in the
     /// scales of inputs 2 and 3, over the range from input 4 to input 5
@@ -2633,6 +2638,7 @@ impl OpSpec {
             }
             OpSpec::Sym(
                 SymKind::EvalFunction
+                | SymKind::EvalIterate
                 | SymKind::Applied
                 | SymKind::NearestAlong { .. }
                 | SymKind::OnFunction { .. }
@@ -2813,7 +2819,7 @@ impl OpSpec {
             // A style number, then whether it is filled and its sides.
             OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
             // A domain and at least one piece, after the input or range.
-            OpSpec::Sym(SymKind::EvalFunction) => {
+            OpSpec::Sym(SymKind::EvalFunction | SymKind::EvalIterate) => {
                 n > 1 + DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
             OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
@@ -3021,6 +3027,7 @@ mod arity {
                 cap: 32,
             }),
             OpSpec::Sym(SymKind::EvalFunction),
+            OpSpec::Sym(SymKind::EvalIterate),
             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
             OpSpec::Sym(SymKind::OnFunction { flipped: false }),
             OpSpec::Sym(SymKind::NearestOnCurve),
@@ -3402,6 +3409,7 @@ mod arity {
                     SymKind::SampleQuadratic => 10,
                     SymKind::InstantiateBlank { .. } => 11,
                     SymKind::EvalFunction => 12,
+                    SymKind::EvalIterate => 180,
                     SymKind::SampleFunction => 13,
                     SymKind::DerivativeBy => 14,
                     SymKind::SampleBezier { .. } => 15,
@@ -3563,7 +3571,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 208;
+    const N_TAGS: usize = 209;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -3626,7 +3634,9 @@ mod arity {
         );
         for spec in ops {
             let n = match spec {
-                OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
+                OpSpec::Sym(SymKind::EvalFunction | SymKind::EvalIterate) => {
+                    1 + DOMAIN_CELLS + PIECE_CELLS
+                }
                 OpSpec::Sym(SymKind::Applied) => 3 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
                     6 + DOMAIN_CELLS + PIECE_CELLS
