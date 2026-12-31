@@ -288,7 +288,7 @@ pub(crate) mod control_vectors_tag {
         let mut wiring = ElemWiring::of(ComponentType::ControlVectors);
         // Those of its text, as its curve reads them, then its `<vector>`s.
         let written = match a.children.as_deref() {
-            Some(nodes) => vectors_in(&ctx.math_tokens(nodes)?.0).len(),
+            Some(nodes) => vectors_in(ctx, nodes)?.len(),
             None => 0,
         };
         // `symmetric` unless it says, as its curve reads it.
@@ -889,9 +889,8 @@ fn given_controls(
     let mut written: Vec<Written> = Vec::new();
     if controls_attrs.vectors.is_empty() && controls_attrs.entries.is_empty() {
         if let Some(nodes) = controls_attrs.children.as_deref() {
-            let (toks, _) = ctx.math_tokens(nodes)?;
-            for v in vectors_in(&toks) {
-                written.push((None, None, vec![vector(&v)?], None));
+            for v in vectors_in(ctx, nodes)? {
+                written.push((None, None, vec![v], None));
             }
         }
     } else {
@@ -916,9 +915,8 @@ fn given_controls(
                 continue;
             }
             if !run.is_empty() {
-                let (toks, _) = ctx.math_tokens(&run)?;
-                for v in vectors_in(&toks) {
-                    written.push((None, None, vec![vector(&v)?], None));
+                for v in vectors_in(ctx, &run)? {
+                    written.push((None, None, vec![v], None));
                 }
                 run.clear();
             }
@@ -1001,13 +999,10 @@ fn given_controls(
 /// What the `<controlVectors>` `member` writes for its point.
 fn control_vectors(ctx: &mut PlanCtx<'_, '_>, member: &Member) -> Result<Written> {
     let cv = control_vectors_tag::Attrs::of(&member.record);
-    let mut vs = Vec::new();
-    if let Some(nodes) = cv.children.as_deref() {
-        let (toks, _) = ctx.math_tokens(nodes)?;
-        for v in vectors_in(&toks) {
-            vs.push(vector(&v)?);
-        }
-    }
+    let mut vs = match cv.children.as_deref() {
+        Some(nodes) => vectors_in(ctx, nodes)?,
+        None => Vec::new(),
+    };
     for v in &cv.vectors {
         vs.push(vector_element(ctx, &v.record)?);
     }
@@ -1051,26 +1046,55 @@ fn vector_element(ctx: &mut PlanCtx<'_, '_>, record: &Record) -> Result<[Source;
     Ok([coord(v.x), coord(v.y)])
 }
 
-/// The vectors written in math text, `(3,1) (-1,5)`: each parenthesized
-/// pair's tokens, and each reference standing alone, which names a vector
-/// (`$c.controlVectors[1][2]`, ADR 0091).
-fn vectors_in(toks: &[Token]) -> Vec<Vec<Token>> {
+/// The vectors `nodes` write, each as any vector of a list of them is:
+/// `(3,1) (-1,5)`, a sum or a multiple (`2(2,-3)+(3,4)`, `3$P`), a formula
+/// in a coordinate, and a reference to one (`$c.controlVectors[1][2]`, ADR
+/// 0091) or to several (#5260). With brackets that don't balance, which are
+/// ignored (LISTS-1.6), those in the pairs that close.
+fn vectors_in(ctx: &mut PlanCtx<'_, '_>, nodes: &[NodeId]) -> Result<Vec<[Source; 2]>> {
     let mut out = Vec::new();
+    let (toks, _) = ctx.math_tokens(nodes)?;
     let mut depth = 0;
-    let mut start = 0;
+    let balanced = toks.iter().all(|t| {
+        depth += match t {
+            Token::LParen => 1,
+            Token::RParen => -1,
+            _ => 0,
+        };
+        depth >= 0
+    });
+    if !balanced || depth != 0 {
+        return closed_pairs(&toks).into_iter().map(vector).collect();
+    }
+    for piece in ctx.list_pieces(nodes)? {
+        // Text with no coordinates (`5`) is no vector, and is passed over.
+        let stray = matches!(&piece, ListPiece::Text(text) if !text.contains('('));
+        match ctx.point_entries(vec![piece], f64::INFINITY) {
+            Err(Error::BadMath { .. }) if stray => {}
+            vectors => out.extend(vectors?.iter().map(|v| [v.coord(0), v.coord(1)])),
+        }
+    }
+    Ok(out)
+}
+
+/// Each run of `toks` from a parenthesis to the one that closes it, outside
+/// any other, and each reference outside them.
+fn closed_pairs(toks: &[Token]) -> Vec<&[Token]> {
+    let mut out = Vec::new();
+    let (mut depth, mut start) = (0, 0);
     for (i, t) in toks.iter().enumerate() {
         match t {
-            Token::Cell(_) if depth == 0 => out.push(vec![t.clone()]),
+            Token::Cell(_) if depth == 0 => out.push(&toks[i..=i]),
             Token::LParen => {
                 if depth == 0 {
                     start = i;
                 }
                 depth += 1;
             }
-            Token::RParen => {
+            Token::RParen if depth > 0 => {
                 depth -= 1;
                 if depth == 0 {
-                    out.push(toks[start..=i].to_vec());
+                    out.push(&toks[start..=i]);
                 }
             }
             _ => {}
@@ -1085,22 +1109,18 @@ fn vector(toks: &[Token]) -> Result<[Source; 2]> {
     if let [Token::Cell(p)] = toks {
         return Ok([Source::coord(*p, 0), Source::coord(*p, 1)]);
     }
-    let entries = tuple_entries(toks)
-        .filter(|e| e.len() == 2)
-        .ok_or_else(|| Error::Unsupported("a control vector that is not (a, b)".into()))?;
-    let coord = |e: &[Token]| -> Result<Source> {
-        Ok(match e {
-            [Token::Num(v)] => Source::given(*v),
-            [Token::Op('-'), Token::Num(v)] => Source::given(-v),
-            [Token::Cell(p)] => Source::reference(*p),
-            _ => {
-                return Err(Error::Unsupported(
-                    "a control vector's coordinate that is not a number or a reference".into(),
-                ));
-            }
-        })
+    let coord = |e: &[Token]| match e {
+        [Token::Num(v)] => Some(Source::given(*v)),
+        [Token::Op('-'), Token::Num(v)] => Some(Source::given(-v)),
+        [Token::Cell(p)] => Some(Source::reference(*p)),
+        _ => None,
     };
-    Ok([coord(&entries[0])?, coord(&entries[1])?])
+    match tuple_entries(toks).as_deref() {
+        Some([x, y]) => Some([coord(x), coord(y)]),
+        _ => None,
+    }
+    .and_then(|[x, y]| Some([x?, y?]))
+    .ok_or_else(|| Error::Unsupported("a control vector that is not (a, b)".into()))
 }
 
 /// What a `<constrainTo>` naming a curve of record `record` makes of it

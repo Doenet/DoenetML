@@ -253,3 +253,47 @@ fn two_references_to_functions_are_a_parametrized_curve() {
         "parameterization parameterization function function"
     );
 }
+
+/// A control vector of a curve is written as any vector of a list is: a
+/// sum, a multiple, a formula in a coordinate, a list of them (#5260). A
+/// change to one follows what it is of.
+#[test]
+fn a_control_vector_is_written_as_any_vector() {
+    let mut doc = load(
+        r#"<graph><point name="P">(2,1)</point>
+          <curve name="a" through="(1,2) (3,4)"><bezierControls>2(2,-3)+(3,4) 3$P</bezierControls></curve>
+          <curve name="b" through="(1,2) (3,4)"><bezierControls><controlVectors>(1+1,3)</controlVectors><controlVectors>(-$P.x,1)</controlVectors></bezierControls></curve>
+          <list name="l" type="point">(7,8) (9,1)</list><curve name="c" through="(1,2) (3,4)"><bezierControls>$l</bezierControls></curve>
+        </graph>
+        <p name="p">$a.controlVectors[1][1] $a.controlVectors[2][1] | $b.controlVectors[1][1] $b.controlVectors[2][1] | $c.controlVectors</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p"),
+        "(7, -2) (6, 3) | (2, 3) (-2, 1) | (7, 8), (-7, -8), (9, 1), (-9, -1)"
+    );
+    move_point(&mut doc, "P", 5.0, 5.0);
+    assert_eq!(
+        text(&doc, "p"),
+        "(7, -2) (15, 15) | (2, 3) (-5, 1) | (7, 8), (-7, -8), (9, 1), (-9, -1)"
+    );
+}
+
+/// A copy of a pair is one in a sum of vectors, as the pair is, and brackets
+/// that don't balance leave the vectors that do (LISTS-1.6).
+#[test]
+fn a_control_vector_of_a_copy_or_beside_an_open_bracket() {
+    let doc = load(
+        r#"<math name="m">(-3,2)</math><math name="k" copy="$m" fixed/><graph><point name="P">(2,1)</point>
+          <curve name="a" through="(1,2) (3,4)"><bezierControls>$P+2$k $m</bezierControls></curve>
+          <polygon name="g" vertices="$P+2$k $m $P"/>
+          <curve name="b" through="(1,2) (3,4)"><bezierControls>(1,1) (2, 2</bezierControls></curve>
+        </graph>
+        <p name="p">$a.controlVectors | $g.vertices | $b.controlVectors[1][1]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p"),
+        "(-4, 5), (4, -5), (-3, 2), (3, -2) | (-4, 5), (-3, 2), (2, 1) | (1, 1)"
+    );
+}

@@ -1911,24 +1911,6 @@ steps:
           showsOf:
               - { name: p, shows: "(3, 5), (-3, -5), (9, -9), (-9, 9), (-3, 1), (3, -1), (-4, 3), (4, -3)" }
               - { name: q, shows: "(3, 1), (-3, -1), (9, -9), (-3, 1), (-4, 3), (4, -3)" }
-expectedFailures:
-    cells:
-        ref: "#5260"
-        reason: "each pair of brackets is read as a vector"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after step 1 (drag): p shows'
-            - 'after step 2 (drag): p shows'
-            - 'after step 2 (drag): q shows'
-            - 'after step 2 (drag): $P.x is'
-            - 'after step 2 (drag): $P.y is'
-            - 'after step 3 (drag): p shows'
-            - 'after step 3 (drag): q shows'
-            - 'after step 3 (drag): $P.x is'
-            - 'after step 3 (drag): $P.y is'
-            - 'after step 4 (drag): p shows'
-            - 'after step 4 (drag): q shows'
 ```
 
 ```yaml case
