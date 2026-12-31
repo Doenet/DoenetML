@@ -30,6 +30,33 @@ pub(in crate::compile) fn no_value_in_math(ty: ComponentType) -> String {
     )
 }
 
+/// The tokens of text in an interval, added to `toks`: `∞` a word.
+fn interval_tokens(text: &str, toks: &mut Vec<Token>) -> std::result::Result<(), String> {
+    expr::tokenize(&text.replace('\u{221e}', " infinity "), toks)
+}
+
+/// The infinity an endpoint of an interval writes (`-inf`); None for any
+/// other endpoint.
+fn infinite_end(toks: &[Token]) -> Option<f64> {
+    let (sign, name) = match toks {
+        [Token::Ident(name)] | [Token::Op('+'), Token::Ident(name)] => (1.0, name),
+        [Token::Op('-'), Token::Ident(name)] => (-1.0, name),
+        _ => return None,
+    };
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "infinity" | "inf" | "oo"
+    )
+    .then_some(sign * f64::INFINITY)
+}
+
+/// [`infinite_end`] of an endpoint's text.
+pub(in crate::compile) fn infinite_end_written(text: &str) -> Option<f64> {
+    let mut toks = Vec::new();
+    interval_tokens(text, &mut toks).ok()?;
+    infinite_end(&toks)
+}
+
 impl SourceReader<'_> {
     /// Tokenize math text with `$ref` children as cell leaves holding plan
     /// ids; with where the text came from, for an error.
@@ -1819,8 +1846,7 @@ impl SourceReader<'_> {
         for &n in nodes {
             match d.kind(n) {
                 NodeKind::Text => {
-                    let text = d.str(n).replace('\u{221e}', " infinity ");
-                    if expr::tokenize(&text, &mut toks).is_err() {
+                    if interval_tokens(d.str(n), &mut toks).is_err() {
                         return Ok(None);
                     }
                 }
@@ -1883,21 +1909,9 @@ impl SourceReader<'_> {
             return Ok(None);
         }
         let mut endpoint = |toks: &[Token]| -> Result<Source> {
-            let infinite = |name: &str| {
-                matches!(
-                    name.to_ascii_lowercase().as_str(),
-                    "infinity" | "inf" | "oo"
-                )
-            };
-            Ok(match toks {
-                [Token::Ident(name)] if infinite(name) => Source::constant(f64::INFINITY),
-                [Token::Op('+'), Token::Ident(name)] if infinite(name) => {
-                    Source::constant(f64::INFINITY)
-                }
-                [Token::Op('-'), Token::Ident(name)] if infinite(name) => {
-                    Source::constant(f64::NEG_INFINITY)
-                }
-                _ => {
+            Ok(match infinite_end(toks) {
+                Some(end) => Source::constant(end),
+                None => {
                     let id = self.parse_tokens(ar, toks, src)?;
                     // Its text for the engine, for a reader that keeps it
                     // as written (ADR 0043) and evaluates it.
