@@ -420,7 +420,7 @@ impl<'a> Planning<'a> {
                     .rd
                     .plan_value_ref(&mut self.ar, t, scope, n, "a condition"))
                 .is_ok_and(|p| self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text))
-            || self.names_what_holds_one(n)
+            || (self.names_what_holds_one(n) || self.rd.dast.names_in_a_case(n))
                 && (self.text_ref(t, scope, n)).is_ok_and(|p| {
                     // A conditional's, by what its cases hold.
                     let ty = self.rd.ref_type(&self.ar, t, p);

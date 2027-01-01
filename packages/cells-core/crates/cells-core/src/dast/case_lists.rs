@@ -163,6 +163,29 @@ impl Dast {
             .any(|n| self.str(n) == tag && self.written_name(n) == Some(name))
     }
 
+    /// Whether macro `m` names something a conditional's case or a
+    /// select's option holds (`$mi`, `$cc.mi`), told by name.
+    pub(crate) fn names_in_a_case(&self, m: NodeId) -> bool {
+        if self.kind(m) != NodeKind::Macro {
+            return false;
+        }
+        let path = self.macro_path(m);
+        let named = |n: NodeId| {
+            self.written_name(n)
+                .is_some_and(|name| path.iter().any(|&s| self.strings.get(s).trim() == name))
+        };
+        self.elements()
+            .filter(|&n| self.is_in(n, &["conditionalContent", "select"]))
+            .any(|n| self.holds_such(n, &named))
+    }
+
+    /// Whether an element under `n` is such.
+    fn holds_such(&self, n: NodeId, such: &dyn Fn(NodeId) -> bool) -> bool {
+        self.children(n)
+            .iter()
+            .any(|&k| self.kind(k) == NodeKind::Element && (such(k) || self.holds_such(k, such)))
+    }
+
     /// Whether the tree has a `<conditionalContent>`.
     #[inline(never)]
     fn has_conditional(&self) -> bool {
