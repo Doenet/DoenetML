@@ -362,9 +362,7 @@ impl<'a> Planning<'a> {
             let lacks = |n: NodeId| {
                 (d.attrs(n).map(|a| d.attr_name(a)))
                     .find(|&name| {
-                        !name.eq_ignore_ascii_case("name")
-                            && !crate::dast::is_extend_attr(name)
-                            && d.attr_peek(copy, name).is_none()
+                        d.is_setting_copied(copy, name) && d.attr_peek(copy, name).is_none()
                     })
                     .map(str::to_string)
             };

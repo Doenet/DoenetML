@@ -73,6 +73,15 @@ impl Dast {
             && (self.grading_attr(n).is_some() || self.has_content(n))
     }
 
+    /// Whether answer copy `copy` takes its source's attribute `name`, where
+    /// it doesn't write it: not its name or what it is made from, nor its
+    /// `type` where the copy writes an input, whose type is its own.
+    pub(crate) fn is_setting_copied(&self, copy: NodeId, name: &str) -> bool {
+        !(name.eq_ignore_ascii_case("name")
+            || super::is_extend_attr(name)
+            || name.eq_ignore_ascii_case("type") && self.holds_input(copy))
+    }
+
     fn is_answer(&self, n: NodeId) -> bool {
         ComponentType::from_tag(self.str(n))
             .is_some_and(|ty| ty.def().machinery == Some(Machinery::Answer))
@@ -112,8 +121,7 @@ impl Dast {
             for a in self.attrs(n) {
                 let name = self.attr_name(a);
                 let taken = |&b: &AttrId| self.attr_name(b).eq_ignore_ascii_case(name);
-                if !name.eq_ignore_ascii_case("name")
-                    && !super::is_extend_attr(name)
+                if self.is_setting_copied(copy, name)
                     && !self.attrs(copy).any(|b| taken(&b))
                     && !attrs.iter().any(taken)
                 {

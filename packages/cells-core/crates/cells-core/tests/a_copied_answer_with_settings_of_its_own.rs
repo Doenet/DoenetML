@@ -96,3 +96,24 @@ fn it_is_of_the_answer_its_name_gives() {
         }
     }
 }
+
+/// Of its source's `type` too, where it writes an award alone; an input it
+/// writes has the type it is of.
+#[test]
+fn it_is_of_its_sources_type_where_it_writes_no_input() {
+    let source = r#"<answer name="a" type="text"><textInput name="t"/><award>cat</award></answer><answer name="b" copy="$a"><award credit="0.5">dog</award></answer>
+<answer name="e" type="text">cat</answer><answer name="c" copy="$e"><mathInput name="i"/></answer>
+<p name="p">$b.creditAchieved $b.submittedResponse; $c.submittedResponses $c.numResponses</p>"#;
+    for load in [load, load_unpruned] {
+        let mut doc = load(source).unwrap();
+        assert!(doc.diagnostics().iter().all(|d| d.code != "doenet-e0092"));
+        type_into(&mut doc, "c.i", "z");
+        submit(&mut doc, "c");
+        let input = doc.resolve_path("b.t").unwrap();
+        let dog = doc.typed_text("dog");
+        doc.act(input, "updateImmediateValue", &[dog]);
+        doc.act(input, "updateValue", &[]);
+        submit(&mut doc, "b");
+        assert_eq!(text(&doc, "p"), "0.5 dog; z 1");
+    }
+}
