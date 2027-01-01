@@ -368,6 +368,36 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// A number an attribute writes of a list in a function's parentheses or
+    /// in brackets (`to="max($l)"`, `xMax="sum($l)+1"`): what the engine
+    /// evaluates, as a number's content of one is (LISTS-2.9).
+    fn evaluate_lists(&mut self, planned: &[(TemplateId, ElemId)]) {
+        if self.ar.list_brackets.is_empty() {
+            return;
+        }
+        for &(t, e) in planned {
+            let props = &self.tables[t.index()].plans[e.index()].props;
+            let lists: Vec<(usize, ExprId)> = (props.iter().enumerate())
+                .filter_map(|(pi, source)| match source {
+                    Source::Flow(Flow::Math(id)) => Some((pi, *id)),
+                    _ => None,
+                })
+                .filter(|&(_, id)| {
+                    // Math made from what is written (a line's slope, of its
+                    // equation) has no text for the engine.
+                    self.ar.sym_text.contains_key(&id) && self.reads_list_in_brackets(t, id)
+                })
+                .collect();
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            for (pi, id) in lists {
+                let held = Port::table(props.len());
+                props.push(Source::sym_expr(id, crate::program::Post::None));
+                props[pi] =
+                    Source::computed(OpSpec::Sym(crate::program::SymKind::Evaluate), vec![held]);
+            }
+        }
+    }
+
     /// Plan every element and every `$ref` child. What fails is boxed in
     /// place; a `$ref` child that cannot be planned gets a box as its plan.
     fn plan_all(
@@ -415,6 +445,7 @@ impl<'a> Planning<'a> {
             for (t, e) in last {
                 self.plan_elem(t, e);
             }
+            self.evaluate_lists(&to_plan);
             self.seed_rebuilt_iterations();
             self.refuse_stateful_extends(&to_plan);
             self.warn_style_zero();

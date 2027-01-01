@@ -298,11 +298,15 @@ impl<'a> Planning<'a> {
                 _ => None,
             })
             .filter_map(|p| {
+                let in_brackets = self.is_list_in_brackets(t, p);
+                let kind = (self.kind_in_condition(t, p))
+                    .or_else(|| in_brackets.then_some(ValueKind::List))?;
                 Some(RefKind {
                     p,
-                    kind: self.kind_in_condition(t, p)?,
+                    kind,
                     node: self.ar.refs[p.index()].node,
-                    list: self.rd.names_a_list(&self.ar, t, p)
+                    list: in_brackets
+                        || self.rd.names_a_list(&self.ar, t, p)
                         || self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::List),
                 })
             })
