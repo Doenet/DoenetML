@@ -2323,8 +2323,17 @@ pub(crate) fn matrix_line(op: u8) -> Option<bool> {
 }
 
 /// The prop that counts the maths prop `rp` holds as one value, a list of
-/// them: an eigenDecomposition's eigenvectors, a matrix's rows or columns.
+/// them: an eigenDecomposition's eigenvectors, a matrix's rows or columns, a
+/// function's extrema, their locations and their values.
 pub(crate) fn maths_count(rp: &crate::compile::api::RefProp) -> Option<&'static str> {
+    if EXTREMA_FUNCTIONS.contains(&rp.of) {
+        return match &*rp.name() {
+            "minima" | "minimumLocations" | "minimumValues" => Some("numMinima"),
+            "maxima" | "maximumLocations" | "maximumValues" => Some("numMaxima"),
+            "extrema" | "extremumLocations" | "extremumValues" => Some("numExtrema"),
+            _ => None,
+        };
+    }
     if let PropSel::Derived { op, .. } = rp.sel {
         return matrix_line(op).map(|columns| if columns { "numColumns" } else { "numRows" });
     }
