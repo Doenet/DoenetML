@@ -7460,7 +7460,7 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.7
-name: how a graph or a chart is drawn is no property of it, an error at each reference to one
+name: how a graph is drawn is no property of it, an error at each reference to one
 doenetML: |
     <graph name="g"/>
     <p name="p">$g.effectiveRenderer|$g.hasAuthorAnnotations|$g.prefigureXML</p>
