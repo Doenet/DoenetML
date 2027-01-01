@@ -5592,12 +5592,6 @@ doenetML: |
 expect:
     showsOf: [{ name: end, shows: end }]
     diagnostics: [{ level: error, marks: $m }, { level: error, marks: $b }, { level: error, marks: "$l[1]" }]
-expectedFailures:
-    cells:
-        ref: "#3010, #3535"
-        reason: "simplify from a reference is refused, and symbolicEquality isn't read"
-        fails:
-            - 'after the load: no error at "$b"'
 ```
 
 ```yaml case
