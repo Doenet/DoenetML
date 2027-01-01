@@ -36,8 +36,9 @@ struct Line {
 /// ignored), and one that takes nothing is dropped. A piece on the whole
 /// line is the last line, `otherwise`, taking over an earlier line of its
 /// formula; pieces of one formula share a line. The blank when no piece
-/// has a formula.
-pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
+/// has a formula. `drawn`, a piece with no formula to write is a blank on
+/// its line; else the whole is one.
+pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64], drawn: bool) -> Handle {
     let var = handle(var);
     let var_expr = var.map(|v| engine.expr(v).clone());
     let mut unused = Subset::whole_line();
@@ -59,8 +60,10 @@ pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
             let (Some(a), Some(b)) = (handle(piece[2]), handle(piece[3])) else {
                 continue;
             };
-            let Some(formula) = formula(engine, piece[0], piece[1], var) else {
-                continue;
+            let formula = match formula(engine, piece[0], piece[1], var) {
+                Some(formula) => formula,
+                None if drawn => blank(engine),
+                None => continue,
             };
             let x = var_expr.clone().unwrap_or_else(|| Expr::sym("x"));
             let (a, b) = (engine.expr(a).clone(), engine.expr(b).clone());
@@ -88,11 +91,15 @@ pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
         }
         // An interpolated piece (its pieces, a list) has no formula to
         // write, so the whole has none, as the current core's.
-        if handle(piece[0]).is_some_and(|h| matches!(engine.expr(h), Expr::Seq(SeqKind::List, _))) {
+        let interpolated =
+            handle(piece[0]).is_some_and(|h| matches!(engine.expr(h), Expr::Seq(SeqKind::List, _)));
+        if interpolated && !drawn {
             return engine.blank();
         }
-        let Some(formula) = formula(engine, piece[0], piece[1], var) else {
-            continue;
+        let formula = match formula(engine, piece[0], piece[1], var) {
+            Some(formula) => formula,
+            None if drawn => blank(engine),
+            None => continue,
         };
         let at = (lines.iter().rposition(|l| l.formula == formula)).filter(|&i| i >= open);
         if lo == f64::NEG_INFINITY && hi == f64::INFINITY {
@@ -188,6 +195,12 @@ fn formula(engine: &mut Engine, expr: f64, piece_var: f64, var: Option<Handle>) 
         _ => h,
     };
     Some(engine.expr(h).clone())
+}
+
+/// The blank, as an expression.
+fn blank(engine: &mut Engine) -> Expr {
+    let h = engine.blank();
+    engine.expr(h).clone()
 }
 
 /// The pieces `e` lists, each its expression, its domain's endpoints and

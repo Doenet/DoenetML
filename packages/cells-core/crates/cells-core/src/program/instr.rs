@@ -1150,6 +1150,10 @@ pub enum SymKind {
     /// `piecewise((f1, c1), (f2, c2), ..)`, each condition inequalities in
     /// the variable, `true` for otherwise ([`crate::sym::piecewise`]).
     PiecewiseCases,
+    /// The cases [`SymKind::PiecewiseCases`] gives, from its inputs, as they
+    /// are drawn: a piece with no formula to write (one made through
+    /// points) is a blank on its line, the other pieces as they are (#4828).
+    PiecewiseDrawn,
     /// What a `<piecewiseFunction>` evaluates numerically (ADR 0104), from
     /// the inputs [`SymKind::PiecewiseCases`] reads, each piece's `xScale`
     /// after it: a list of a tuple per
@@ -2496,6 +2500,7 @@ impl SymKind {
                 | SymKind::EntryAsMath { .. }
                 | SymKind::LatexAsMath
                 | SymKind::PiecewiseCases
+                | SymKind::PiecewiseDrawn
                 | SymKind::PiecewisePieces
                 | SymKind::PiecesIn
                 | SymKind::ExtractMath { .. }
@@ -2726,7 +2731,9 @@ impl OpSpec {
                 | SymKind::PointInSpace,
             ) => 2,
             OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
-            OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => usize::MAX,
+            OpSpec::Sym(
+                SymKind::PiecewiseCases | SymKind::PiecewiseDrawn | SymKind::PiecewisePieces,
+            ) => usize::MAX,
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::ChartData {
                 datum: ChartDatum::Outliers,
@@ -2926,7 +2933,9 @@ impl OpSpec {
             // Any number of entries, none included.
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => true,
             // The variable and any number of pieces.
-            OpSpec::Sym(SymKind::PiecewiseCases) => n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS),
+            OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewiseDrawn) => {
+                n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS)
+            }
             // Each with its `xScale`.
             OpSpec::Sym(SymKind::PiecewisePieces) => {
                 n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS + 1)
@@ -3325,6 +3334,7 @@ mod arity {
             OpSpec::Sym(SymKind::LineCoeffs),
             OpSpec::Sym(SymKind::FitPoints),
             OpSpec::Sym(SymKind::PiecewiseCases),
+            OpSpec::Sym(SymKind::PiecewiseDrawn),
             OpSpec::Sym(SymKind::PiecewisePieces),
             OpSpec::Sym(SymKind::PiecesIn),
             OpSpec::Sym(SymKind::Applied),
@@ -3555,6 +3565,7 @@ mod arity {
                     SymKind::ListAtMost { .. } => 59,
                     // 60 and 61 would be vector tags 88 and 89.
                     SymKind::PiecewiseCases => 62,
+                    SymKind::PiecewiseDrawn => 186,
                     SymKind::LettersLowercase => 63,
                     SymKind::ExtractMath { .. } => 64,
                     SymKind::MathOperator => 65,
@@ -3671,7 +3682,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 214;
+    const N_TAGS: usize = 215;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -3755,7 +3766,7 @@ mod arity {
                     ..
                 }) => 1 + DOMAIN_CELLS + PIECE_CELLS + 1,
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
-                OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
+                OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewiseDrawn) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewisePieces) => 1 + PIECE_CELLS + 1,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
                 // The bounds and the bins, and one series.

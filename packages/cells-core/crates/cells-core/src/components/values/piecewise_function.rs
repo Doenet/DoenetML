@@ -28,8 +28,11 @@ component! {
     roles: [PiecewiseFunction],
     default_prop: expr,
     props {
-        // Rendered: a renderer writes it in math notation (`<me>$f</me>`).
-        expr: by_planner { expr_of: expr, rendered },
+        expr: by_planner { expr_of: expr },
+        // Its formula as drawn, in math notation (`<me>$f</me>`): `expr`,
+        // but for a piece with no formula a blank on its line, where the
+        // whole `expr` is one (`SymKind::PiecewiseDrawn`, #4828).
+        drawn: by_planner { private, rendered },
         // The math cell holding its variable's symbol.
         variable: by_planner,
         domainMin: by_planner,
@@ -303,6 +306,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ComponentType::ClampFunction | ComponentType::WrapFunctionPeriodic
         )
     };
+    let mut shown = cases.clone();
+    for (k, piece) in children.iter().enumerate() {
+        if operator(piece.ty) {
+            shown[1 + k * crate::program::PIECE_CELLS] = wiring.hidden_wire(Wire::missing());
+        }
+    }
+    let drawn = Wire::computed(OpSpec::Sym(SymKind::PiecewiseDrawn), shown);
     let expr = if children.iter().any(|piece| operator(piece.ty)) {
         Wire::missing()
     } else {
@@ -388,6 +398,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     wiring.set_planned(Planned {
         expr,
+        drawn,
         variable,
         domainMin: d0,
         domainMax: d1,

@@ -1632,7 +1632,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::PiecewiseCases => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            out[0] = crate::sym::piecewise::cases(engine, vals[0], &vals[1..]).to_value();
+            out[0] = crate::sym::piecewise::cases(engine, vals[0], &vals[1..], false).to_value();
+        }
+        SymKind::PiecewiseDrawn => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = crate::sym::piecewise::cases(engine, vals[0], &vals[1..], true).to_value();
         }
         SymKind::PiecewisePieces => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
