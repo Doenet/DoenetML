@@ -1504,6 +1504,22 @@ impl Outlining<'_> {
                 }
             }
         }
+        // The condition of a group an award names (`<award>$g</award>`)
+        // reads its values live: each is a response all the same.
+        if !any_response {
+            for form in forms.iter().filter(|f| f.when.is_none()) {
+                let rd = Reader::new(self.dast, &self.settled);
+                let Some(w) = rd.content_group_when(&mut self.ar, t, form.e, &form.nodes) else {
+                    continue;
+                };
+                let macros = rd.when_macros(t, w, self.outlined(t).elems[w.index()].written());
+                for (m, scope) in macros {
+                    if let Some(one) = self.held_by(t, scope, m)? {
+                        self.hold_response(t, e, one, &mut keys, &mut values);
+                    }
+                }
+            }
+        }
         // An input `<considerAsResponses>` names is a response all the
         // same, after those its whens read; so is one `referencesAreResponses`
         // names that a when reads through an attribute (a `<math

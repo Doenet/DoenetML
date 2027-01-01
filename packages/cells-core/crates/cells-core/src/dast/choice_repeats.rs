@@ -546,6 +546,11 @@ impl Dast {
         if !copies.is_empty() {
             self.write_again(&mut |w| w.copied_awards(&copies));
         }
+        // Then, as the awards it writes are in cases.
+        let conditions = self.cases_of_conditions();
+        if !conditions.is_empty() {
+            self.write_again(&mut |w| conditions.iter().for_each(|c| w.conditions_in_cases(c)));
+        }
         // Then, so that an answer's content is told from its awards.
         let held = self.held_awards();
         if !held.is_empty() {

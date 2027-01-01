@@ -11,10 +11,10 @@ use crate::components::ComponentType;
 pub(crate) struct AnswerRuns {
     /// The answer.
     pub(crate) answer: NodeId,
-    /// Its first run of content, and whether awards are beside it, so that
-    /// it is written as one.
+    /// Its first run of content, and whether it is written as an award:
+    /// awards are beside it, or it is a `<when>`.
     run: Vec<NodeId>,
-    beside_awards: bool,
+    as_award: bool,
     /// The content after that run.
     pub(crate) after: Vec<NodeId>,
 }
@@ -39,6 +39,43 @@ impl Dast {
             .filter(|&n| self.kind(n) == NodeKind::Element && self.str(n) == "answer")
             .filter_map(|n| self.runs_of(n))
             .collect()
+    }
+
+    /// The `<conditionalContent>`s and `<select>`s of `<when>`s alone that
+    /// are all an answer compares, or all of an award of its with no
+    /// attribute: each `<when>` is the condition of an award of its own
+    /// (answer.when-condition). Each with the answer and the child of it
+    /// that is, or holds, the choice.
+    pub(crate) fn cases_of_conditions(&self) -> Vec<(NodeId, NodeId, NodeId)> {
+        let mut found = Vec::new();
+        let sole = |n: NodeId| {
+            let mut kids = (self.children(n).iter().copied()).filter(|&k| {
+                self.kind(k) != NodeKind::Other
+                    && !(self.kind(k) == NodeKind::Text && self.str(k).trim().is_empty())
+            });
+            kids.next().filter(|_| kids.next().is_none())
+        };
+        for answer in NodeId::below(self.len()) {
+            if self.kind(answer) != NodeKind::Element || self.str(answer) != "answer" {
+                continue;
+            }
+            let content: Vec<NodeId> = (self.children(answer).iter().copied())
+                .filter(|&k| self.part_of_answer(k) == Some(Part::Content))
+                .collect();
+            let awards = (self.children(answer).iter().copied()).filter(|&k| {
+                self.kind(k) == NodeKind::Element
+                    && self.str(k) == "award"
+                    && self.attrs(k).next().is_none()
+            });
+            let held = awards.filter_map(|a| Some((a, sole(a)?)));
+            let alone = (content.len() == 1).then(|| (content[0], content[0]));
+            found.extend(
+                (held.chain(alone))
+                    .filter(|&(_, choice)| self.cases_are_conditions(choice))
+                    .map(|(kid, choice)| (answer, kid, choice)),
+            );
+        }
+        found
     }
 
     /// The runs of answer `n`; None where it is read as it is written.
@@ -81,10 +118,14 @@ impl Dast {
                 }
             }
         }
-        (!after.is_empty() || beside_awards && !run.is_empty()).then_some(AnswerRuns {
+        // A condition that is all of it is its award's
+        // (answer.when-condition): written as the award, whose responses
+        // are what it reads (ANSWERS-2.1).
+        let as_award = beside_awards || matches!(run[..], [k] if self.shows_condition(k));
+        (!after.is_empty() || as_award && !run.is_empty()).then_some(AnswerRuns {
             answer: n,
             run,
-            beside_awards,
+            as_award,
             after,
         })
     }
@@ -107,9 +148,11 @@ impl Dast {
                     let held = |tag: &dyn Fn(&str) -> bool| within.iter().any(|t| tag(t));
                     match (held(&|t| t == "award"), held(&|t| t.ends_with("Input"))) {
                         (true, false) => Part::Award,
-                        // Content around an input (`<case><p><mathInput/>`)
-                        // is where a reader enters, compared with nothing.
                         (false, false) if !self.holds_input(k) => Part::Content,
+                        // One holding an input, in content or not
+                        // (`<case><p><mathInput/>`), is where a reader
+                        // enters, compared with nothing.
+                        (false, _) => Part::Input,
                         _ => return None,
                     }
                 }
@@ -121,6 +164,53 @@ impl Dast {
                 }
             },
         })
+    }
+
+    /// Whether child `k`, all an answer compares, is a condition: a
+    /// `<when>`, a group showing one alone, or a reference to such a group.
+    fn shows_condition(&self, k: NodeId) -> bool {
+        let group_of_one = |n: NodeId| {
+            let mut within = Vec::new();
+            self.shown_in(n, &mut within);
+            self.str(n) == "group" && within == ["when"]
+        };
+        match self.kind(k) {
+            NodeKind::Element => self.str(k) == "when" || group_of_one(k),
+            NodeKind::Macro if !self.macro_has_index(k) => {
+                let &[name] = self.macro_path(k) else {
+                    return false;
+                };
+                let name = self.strings.get(name).trim();
+                // The one component of that name, wherever it is.
+                let mut named = NodeId::below(self.len()).filter(|&n| {
+                    self.kind(n) == NodeKind::Element
+                        && (self.attr_peek(n, "name")).is_some_and(|a| {
+                            match self.attr_children(a) {
+                                &[t] => {
+                                    self.kind(t) == NodeKind::Text && self.str(t).trim() == name
+                                }
+                                _ => false,
+                            }
+                        })
+                });
+                let one = named.next().filter(|_| named.next().is_none());
+                one.is_some_and(group_of_one)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `k` is a `<conditionalContent>` or a `<select>` that shows
+    /// `<when>`s alone.
+    fn cases_are_conditions(&self, k: NodeId) -> bool {
+        let mut within = Vec::new();
+        if self.kind(k) != NodeKind::Element
+            || !matches!(self.str(k), "conditionalContent" | "select")
+        {
+            return false;
+        }
+        self.shown_in(k, &mut within);
+        !within.is_empty() && within.iter().all(|&t| t == "when")
     }
 
     /// Whether an input is written somewhere in `n`, not in an answer there.
@@ -152,7 +242,7 @@ impl Copier<'_> {
     /// where awards are beside it, and without the content after it.
     pub(super) fn answer_of_runs(&mut self, runs: &AnswerRuns) {
         let d = self.d;
-        let award = runs.run.first().filter(|_| runs.beside_awards).map(|&of| {
+        let award = runs.run.first().filter(|_| runs.as_award).map(|&of| {
             let tag = self.b.intern("award");
             let written = self.b.element(tag, Vec::new(), &runs.run);
             (of, self.wrote(written, of))
@@ -166,5 +256,40 @@ impl Copier<'_> {
             })
             .collect();
         self.b.set_children(runs.answer, &kids);
+    }
+
+    /// Writes the awards of `choice`'s conditions in it, and it in the
+    /// answer where the award that holds it is ([`Dast::cases_of_conditions`]).
+    pub(super) fn conditions_in_cases(
+        &mut self,
+        &(answer, kid, choice): &(NodeId, NodeId, NodeId),
+    ) {
+        self.awards_of_whens(choice);
+        if kid != choice {
+            let kids: Vec<NodeId> = (self.b.dast.children(answer).iter())
+                .map(|&k| if k == kid { choice } else { k })
+                .collect();
+            self.b.set_children(answer, &kids);
+        }
+    }
+
+    /// Writes each `<when>` composite `n` shows as an award holding it.
+    fn awards_of_whens(&mut self, n: NodeId) {
+        let d = self.d;
+        let kids: Vec<NodeId> = (d.children(n).iter())
+            .map(|&k| {
+                if d.kind(k) != NodeKind::Element {
+                    return k;
+                }
+                if d.str(k) != "when" {
+                    self.awards_of_whens(k);
+                    return k;
+                }
+                let tag = self.b.intern("award");
+                let written = self.b.element(tag, Vec::new(), &[k]);
+                self.wrote(written, k)
+            })
+            .collect();
+        self.b.set_children(n, &kids);
     }
 }
