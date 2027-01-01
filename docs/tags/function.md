@@ -837,6 +837,22 @@ expectedFailures:
             - "after the load: q shows"
 ```
 
+```yaml case
+name: a numerical function evaluating a function of several outputs has those outputs
+principle: evaluate.symbolic
+doenetML: |
+    <setup><function name="v">(2x, x^2)</function><function name="g" symbolic="false"><evaluate function="$v" input="x"/></function></setup>
+    <p name="p">$$g(3)</p>
+expect:
+    showsOf: [{ name: p, shows: "(6, 9)" }]
+expectedFailures:
+    cells:
+        ref: "#2851"
+        reason: "it is NaN, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+```
+
 ### function.formula-follows: a formula written from a value follows it, and a reload keeps it
 
 **Statement.** A formula that holds a reference (to a number, a math, a math input) is computed

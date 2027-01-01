@@ -9524,6 +9524,28 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<boolean>'
 ```
 
+```yaml case
+name: a property after a select, an option of which holds nothing, has an info in every variant
+principle: [DIAGNOSTICS-1.1, DIAGNOSTICS-2.2]
+variants: [1, 2]
+doenetML: <select name="s"><option><group/></option><option><point>(1,2)</point></option></select><p>[$s.x]</p>
+expect:
+    diagnostics: [{ level: info, marks: $s.x }]
+expectedFailures:
+    js:
+        ref: "#2854"
+        reason: "no info at the reference"
+        fails:
+            - 'after the load (variant 1): no info at "$s.x"'
+            - 'after the load (variant 2): no info at "$s.x"'
+    cells:
+        ref: "#2854"
+        reason: "no info at the reference"
+        fails:
+            - 'after the load (variant 1): no info at "$s.x"'
+            - 'after the load (variant 2): no info at "$s.x"'
+```
+
 ## Variants
 
 ### CHOICES-1.6: the same variant gives the same selections

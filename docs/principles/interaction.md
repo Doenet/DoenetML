@@ -7302,6 +7302,71 @@ expectedFailures:
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
 ```
 
+```yaml case
+name: a boolean equal to false, or unequal to true, runs backward as its not
+doenetML: |
+    <boolean name="a">false</boolean><boolean name="x">$a = false</boolean><booleanInput name="ai">$x</booleanInput>
+    <boolean name="b">false</boolean><boolean name="y">$b != true</boolean><booleanInput name="bi">$y</booleanInput>
+expect: { shows: "false true [true] false true [true]" }
+steps:
+    - { do: setBoolean, name: ai, value: false, expect: { shows: "true false [false] false true [true]" } }
+    - { do: setBoolean, name: bi, value: false, expect: { shows: "true false [false] true false [false]" } }
+expectedFailures:
+    js:
+        ref: "#3208"
+        reason: "neither runs backward: the input snaps back"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (setBoolean): shows"
+    cells:
+        ref: "#3208"
+        reason: "neither runs backward: the input snaps back, with a warning"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (setBoolean): shows"
+            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"ai\">$x</booleanInput>"'
+            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$y</booleanInput>"'
+```
+
+```yaml case
+name: a boolean or false runs backward as the boolean
+doenetML: <boolean name="b">false</boolean><boolean name="x">$b or false</boolean><booleanInput name="bi">$x</booleanInput>
+expect: { shows: "false false [false]" }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "true true [true]" } }
+expectedFailures:
+    js:
+        ref: "#3208"
+        reason: "the input snaps back"
+        fails:
+            - "after step 1 (setBoolean): shows"
+    cells:
+        ref: "#3208"
+        reason: "the input snaps back, with a warning"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$x</booleanInput>"'
+```
+
+```yaml case
+name: an implies whose first operand is true runs backward as its second
+doenetML: <boolean name="b">false</boolean><boolean name="x"><implies>true $b</implies></boolean><booleanInput name="bi">$x</booleanInput>
+expect: { shows: "false false [false]" }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "true true [true]" } }
+expectedFailures:
+    js:
+        ref: "#3208"
+        reason: "the input snaps back"
+        fails:
+            - "after step 1 (setBoolean): shows"
+    cells:
+        ref: "#3208"
+        reason: "the input snaps back"
+        fails:
+            - "after step 1 (setBoolean): shows"
+```
+
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins
 
 **Rule.** When one drag or one entry writes the same value through two paths (a point `($a,$a)`, a

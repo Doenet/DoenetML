@@ -2214,6 +2214,29 @@ expectedFailures:
             - "after step 3 (click): p shows"
 ```
 
+```yaml case
+name: a newValue written for a math that doesn't parse is an error at load, with an error box in the button's place
+principle: ACTIONS-1.2
+doenetML: <math name="m">y</math><updateValue name="uv" target="$m" newValue="x+)"/>
+expect:
+    shows: "y ⟦⟧"
+    diagnostics: [{ level: error, marks: '<updateValue name="uv" target="$m" newValue="x+)"/>' }]
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "no error, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\" target=\"$m\" newValue=\"x+)\"/>"'
+    cells:
+        ref: "#3190"
+        reason: "a warning, and the button stays"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\" target=\"$m\" newValue=\"x+)\"/>"'
+            - "after the load: unexpected warning cells-bad-math"
+```
+
 ### ACTIONS-1.4: a list target is set as a whole
 
 **Rule.** A list named as a target is one target, set as a whole: `newValue` is read as a list of

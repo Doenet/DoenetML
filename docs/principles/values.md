@@ -4879,6 +4879,49 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<implies>$t 1</implies>"'
 ```
 
+```yaml case
+name: a boolean asked whether it is in a set of numbers is a type mismatch, and the membership is false
+doenetML: <setup><boolean name="b">true</boolean></setup><p name="p"><boolean>$b elementof {1,2}</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false ⟦⟧" }]
+    diagnostics: [{ level: error, marks: $b }]
+expectedFailures:
+    js:
+        ref: "#3311, #2854"
+        reason: "false, with no error and no error box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$b"'
+    cells:
+        ref: "#2854"
+        reason: "it is true, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$b"'
+```
+
+```yaml case
+name: a group holding a boolean, read in a math by reference, is a type mismatch, with a blank in the boolean's place
+doenetML: <setup><group name="gr"><boolean>true</boolean><math>x</math></group></setup><p name="p"><math>$gr</math></p>
+expect:
+    showsOf: [{ name: p, shows: "＿ x ⟦⟧" }]
+    diagnostics: [{ level: error, marks: $gr }]
+expectedFailures:
+    js:
+        ref: "#3311, #2854"
+        reason: "the boolean is left out, with a warning at the math"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$gr"'
+            - 'after the load: unexpected warning doenet-w0107 at "<math>$gr</math>"'
+    cells:
+        ref: "#2854"
+        reason: "the boolean is read as 1, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$gr"'
+```
+
 ---
 
 ## What a value tag reads from what is written

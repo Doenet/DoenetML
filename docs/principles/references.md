@@ -479,6 +479,62 @@ expectedFailures:
             - 'no info at "grid=\"$a $n\""'
 ```
 
+```yaml case
+name: a sequence made from an iteration an input picks shows it again after the index has been past the end
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <setup><repeat name="rs" for="1 2" valueName="v"><sequence from="$v" to="3"/></repeat></setup>
+    <p name="p"><sequence extend="$rs[$n]"/>|$rs[$n]</p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2, 3|1, 2, 3" }]
+    diagnostics: &d [{ level: info, marks: '<sequence extend="$rs[$n]"/>' }, { level: info, marks: "$rs[$n]" }]
+steps:
+    - { do: typeMath, name: n, value: "5", expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: *d } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "1, 2, 3|1, 2, 3" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4993, #3949"
+        reason: "no info at load, and the extend stays empty once the index is back in range"
+        fails:
+            - 'no info at "<sequence extend=\"$rs[$n]\"/>"'
+            - 'no info at "$rs[$n]"'
+            - "after step 2 (typeMath): p shows"
+    cells:
+        ref: "#3811, #3794"
+        reason: "an iteration picked by a value is refused"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - 'no info at "<sequence extend=\"$rs[$n]\"/>"'
+            - 'no info at "$rs[$n]"'
+            - 'unexpected error doenet-e0065 at "<sequence extend=\"$rs[$n]\"/>"'
+```
+
+```yaml case
+name: a math made from a conditional whose case written empty is shown is missing, with an info
+doenetML: <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"></case><else><math>1</math></else></conditionalContent></setup><p name="p"><math extend="$cc"/></p>
+expect:
+    showsOf: [{ name: p, shows: "1" }]
+    diagnostics: &d [{ level: info, marks: '<math extend="$cc"/>' }]
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3235, #3949"
+        reason: "no info at the math"
+        fails:
+            - 'no info at "<math extend=\"$cc\"/>"'
+    cells:
+        ref: "#3235"
+        reason: "an error: this core cannot make it"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+            - 'no info at "<math extend=\"$cc\"/>"'
+            - 'unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
+```
+
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
 
 **Rule.** `$x` means `<T extend="$x"/>`, where T is the tag `$x` stands for: x's own tag, or an
@@ -8593,6 +8649,29 @@ expect:
         - { level: error, marks: '<selectFromSequence extend="$b"/>' }
         - { level: error, marks: '<selectFromSequence extend="$c"/>' }
         - { level: error, marks: '<selectFromSequence extend="$d"/>' }
+```
+
+```yaml case
+name: a number from the latex of a point's coordinate that isn't a number is missing, with an info
+principle: [DIAGNOSTICS-2.9, PROPERTIES-1.3]
+doenetML: <mathInput name="mi" prefill="x/2"/><setup><point name="v">($mi, 2)</point></setup><p name="p"><number extend="$v.x.latex"/></p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    diagnostics:
+        - { level: info, marks: '<point name="v">($mi, 2)</point>' }
+        - { level: info, marks: '<number extend="$v.x.latex"/>' }
+expectedFailures:
+    js:
+        ref: "#3235, #3949"
+        reason: "NaN is shown for the missing number, and no info at the point"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "<point name=\"v\">($mi, 2)</point>"'
+    cells:
+        ref: "#2852"
+        reason: "no info at the number"
+        fails:
+            - 'no info at "<number extend=\"$v.x.latex\"/>"'
 ```
 
 ## References inside an extend

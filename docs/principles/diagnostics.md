@@ -4081,6 +4081,26 @@ expectedFailures:
             - 'after the load: no warning at "<constrainToAngles>45 deg</constrainToAngles>"'
 ```
 
+```yaml case
+name: an unknown tag in a legend is one error at it, and the rest of the legend is drawn
+principle: DIAGNOSTICS-2.5
+doenetML: <graph><point name="P">(1,2)</point><legend name="lg"><label forObject="$P">a</label><bogus/></legend></graph><p>c</p>
+expect:
+    renders: { lg: { entries: [{ swatch: marker, label: a }] } }
+    diagnostics: [{ level: error, marks: <bogus/> }]
+expectedFailures:
+    js:
+        ref: "#2857"
+        reason: "the legend is the error"
+        fails:
+            - "after the load: renders lg:"
+    cells:
+        ref: "#2857"
+        reason: "the legend also warns at the unknown tag"
+        fails:
+            - 'after the load: unexpected warning doenet-w0107 at "<bogus/>"'
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
 **Rule.** The component in error shows its error box in its place, or beside what it can still show
@@ -8007,6 +8027,43 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "$cc[1]"'
+```
+
+```yaml case
+name: an index after a one-pick select of a list no case may show has an info at load, which stays
+principle: [CHOICES-1.5, CHOICES-1.8]
+doenetML: |
+    <mathInput name="k" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$k=1"><list name="x" type="math">a b</list></case><case condition="$k=3"><list name="x" type="math">c d e</list></case></conditionalContent>
+    <select name="s"><option>$cc.x</option></select>
+    <p name="p">[$s[2]] [$s[3]]</p>
+expect:
+    showsOf: [{ name: p, shows: "[b] [＿]" }]
+    diagnostics: &d
+        - { level: info, marks: $cc.x }
+        - { level: info, marks: "$s[2]" }
+        - { level: info, marks: "$s[3]" }
+steps:
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "[＿] [＿]" }], diagnostics: *d } }
+    - { do: typeMath, name: k, value: "3", expect: { showsOf: [{ name: p, shows: "[d] [e]" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4674"
+        reason: "infos missing at load, and a warning about a missing component once no case is shown"
+        fails:
+            - 'no info at "$cc.x"'
+            - 'no info at "$s[2]"'
+            - 'no info at "$s[3]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0180 at "$s[2]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0180 at "$s[2]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0180 at "$s[3]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0180 at "$s[3]"'
+    cells:
+        ref: "#4674"
+        reason: "no info at an index after the select"
+        fails:
+            - 'no info at "$s[2]"'
+            - 'no info at "$s[3]"'
 ```
 
 ---
