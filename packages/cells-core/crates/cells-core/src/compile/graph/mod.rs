@@ -467,6 +467,10 @@ pub(crate) struct TemplateGraph {
     /// written with, and the math's node: an error where that can't change,
     /// else an info (DIAGNOSTICS-2.7, #5341).
     pub(crate) past_written: Vec<(GraphNode, RefId)>,
+    /// Each of the plans' `written_ends`, by its index's node, with how many
+    /// entries there are and the nodes of a math named whole, which are to
+    /// be what nothing changes.
+    pub(crate) written_ends: Vec<(GraphNode, usize, Vec<GraphNode>, RefId)>,
     /// What each of the plans' `credit_refs` reads, with the reference's
     /// node.
     pub(crate) credits: Vec<(GraphNode, crate::dast::NodeId)>,
@@ -828,7 +832,7 @@ pub(super) struct Stamp<'c> {
     pub(super) elem_children: FxMap<(TemplateId, ElemId), Vec<Comp>>,
     /// What each expanded collect gathered (its copies) and whether its
     /// count follows the counts of repeats.
-    pub(super) collected: FxMap<(TemplateId, ElemId), (Vec<Comp>, bool)>,
+    pub(super) collected: FxMap<(TemplateId, ElemId), Gathered>,
     /// Whether every collect has gathered.
     pub(super) collects_done: bool,
     /// The copies of a type with a list that wait for the collects: of an
@@ -936,6 +940,94 @@ pub(super) struct Stamp<'c> {
     pub(super) walk_need: (Vec<Cond>, bool),
     /// The items the walk being resolved names by an iteration's position.
     pub(super) items: Items,
+}
+
+/// Where a component a collect gathers can come among all it gathers, from
+/// the cases and the iterations before it.
+#[derive(Clone, Copy)]
+pub(super) struct Place {
+    /// How many at least come before it.
+    least: usize,
+    /// How many at most do; None where iterations make as many as they do.
+    most: Option<usize>,
+}
+
+impl Place {
+    /// Whether it always has `at` before it.
+    fn is_at(self, at: usize) -> bool {
+        self.least == at && self.most == Some(at)
+    }
+
+    /// Whether it can have `at` before it.
+    pub(super) fn can_be(self, at: usize) -> bool {
+        self.least <= at && self.most.is_none_or(|most| at <= most)
+    }
+}
+
+/// What a collect gathers, as it is found.
+#[derive(Default)]
+pub(super) struct Gathering {
+    pub(super) found: Vec<Comp>,
+    /// Where each of `found` can come.
+    pub(super) places: Vec<Place>,
+    /// The cases what it gathers sits in, by whether each is shown.
+    pub(super) gates: Vec<GraphNode>,
+    /// The counts of what an indexed reference it gathers indexes.
+    pub(super) counts: Vec<GraphNode>,
+    /// How many every build has gathered so far, at least.
+    pub(super) sure: usize,
+    /// Whether a build may have more so far than were found, or in another
+    /// order: after iterations or picks.
+    pub(super) any_order: bool,
+}
+
+impl Gathering {
+    pub(super) fn take(&mut self, k: Comp) {
+        self.places.push(Place {
+            least: self.sure,
+            most: (!self.any_order).then_some(self.found.len()),
+        });
+        self.found.push(k);
+        self.sure += 1;
+    }
+
+    pub(super) fn gate(&mut self, shown: GraphNode) {
+        if !self.gates.contains(&shown) {
+            self.gates.push(shown);
+        }
+    }
+}
+
+/// What a collect gathered.
+#[derive(Clone)]
+pub(super) struct Gathered {
+    pub(super) copies: Vec<Comp>,
+    /// Where each of `copies` can come.
+    pub(super) places: Vec<Place>,
+    /// Whether how many it gathers follows a count or a case.
+    pub(super) follows: bool,
+}
+
+impl Gathered {
+    /// Whether every build gathers each of `copies`, in order.
+    pub(super) fn fixed(&self) -> bool {
+        !self.follows && (self.places.iter().enumerate()).all(|(i, p)| p.is_at(i))
+    }
+}
+
+/// How many of a component's children in the graph a build has.
+pub(super) enum Held {
+    All,
+    /// One iteration, standing for at least this many.
+    Iterations(usize),
+    /// Cases, no more than one of them shown, and always one if `one_shown`.
+    Cases {
+        one_shown: bool,
+    },
+    /// The options of a select, in the order picked.
+    Picks,
+    /// What another collect gathers, as many as it does.
+    Unknown,
 }
 
 /// What a walk names by an iteration's position among things written one by

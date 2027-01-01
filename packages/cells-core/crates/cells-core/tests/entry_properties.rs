@@ -31,20 +31,22 @@ fn an_item_and_its_number_show_by_the_entrys_settings() {
 }
 
 #[test]
-fn an_items_text_is_refused_not_rounded_wrong() {
-    let doc = load(
-        r#"<setup><list name="l" type="math"><math displayDigits="6">2.7182818</math> 3</list></setup>
-        <p name="t"><repeat for="$l" valueName="v">$v.text</repeat></p>"#,
-    )
-    .unwrap();
-    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0106"));
+fn an_items_text_has_its_entrys_digits() {
+    assert_eq!(
+        shows(
+            r#"<setup><list name="l" type="math"><math displayDigits="6">2.7182818</math> 3</list></setup>
+            <setup><list name="k" type="math" displayDigits="5">2.7182818 3.14159265</list></setup>
+            <p name="t"><repeat for="$l" valueName="v">$v.text</repeat>|<repeat for="$l" valueName="v">$v.latex</repeat>|<repeat for="$k" valueName="v">$v.text</repeat></p>"#
+        ),
+        "2.71828, 3|2.71828, 3|2.7183, 3.1416"
+    );
 }
 
 #[test]
 fn an_index_into_function_symbols_is_one_of_them() {
     assert_eq!(
         shows(
-            r#"<mathInput name="i" prefill="3"/><setup><math name="m" functionSymbols="f g h"/><math name="b"/><abs name="a" functionSymbols="p q">x</abs></setup>
+            r#"<mathInput name="i" prefill="3"/><setup><math name="m" functionSymbols="f g h"/><math name="b"/><interval name="a" functionSymbols="p q">(1,2)</interval></setup>
             <p name="t">$m.functionSymbols[2]|$m.functionSymbols[$i]|$m.functionSymbols[4]|$b.functionSymbols[1]|$a.functionSymbols[2]|<text>$m.functionSymbols[1] z</text></p>"#
         ),
         "g|h|＿|f|q|f z"
@@ -181,4 +183,73 @@ fn a_vector_from_an_entry_of_a_sort_of_vectors_has_its_operands_tail() {
         )),
         "(6, 6)"
     );
+}
+
+/// `$l[k].displayDigits` is what the entry shows by: what is written on
+/// the item, then on the list, then what the value brings (LISTS-1.5).
+#[test]
+fn an_entrys_display_settings_are_those_it_shows_by() {
+    for (list, read, expected) in [
+        (
+            r#"<numberList name="l" displayDigits="2">1.2345</numberList>"#,
+            "$l[1].displayDigits $l[1]",
+            "2 1.2",
+        ),
+        (
+            r#"<list name="l" type="math" displayDigits="2">1.2345</list>"#,
+            "$l[1].displayDigits $l[1]",
+            "2 1.2",
+        ),
+        (
+            r#"<sequence name="l" displayDigits="2" from="1.234" to="2"/>"#,
+            "$l[1].displayDigits",
+            "2",
+        ),
+        (
+            r#"<sort name="l" displayDigits="2">2.345 1.234</sort>"#,
+            "$l[1].displayDigits",
+            "2",
+        ),
+        (
+            r#"<numberList name="l" displayDecimals="1" padZeros>1 2</numberList>"#,
+            "$l[1].displayDecimals $l[1].padZeros $l[1]",
+            "1 true 1.0",
+        ),
+        (
+            r#"<numberList name="k" displayDigits="2">1.2345</numberList><numberList name="l" extend="$k"/>"#,
+            "$l[1].displayDigits",
+            "2",
+        ),
+        (
+            r#"<numberList name="k" displayDigits="2">1.2345</numberList><numberList name="l" extend="$k" displayDigits="4"/>"#,
+            "$l[1].displayDigits",
+            "4",
+        ),
+        (
+            r#"<number name="d">4</number><list name="l" type="number" displayDigits="$d">1.23456</list>"#,
+            "$l[1].displayDigits",
+            "4",
+        ),
+        (
+            r#"<numberList name="k" displayDigits="2">1.2345</numberList><number name="l" extend="$k[1]"/>"#,
+            "$l.displayDigits $l",
+            "2 1.2",
+        ),
+        (
+            r#"<number name="n" displayDigits="5">3.14159265</number><list name="l" displayDigits="3">$n <number displayDigits="5">3.14159265</number> 2</list>"#,
+            "$l[1].displayDigits $l[2].displayDigits $l[3].displayDigits",
+            "3 5 3",
+        ),
+        (
+            r#"<mathInput name="n" prefill="x"/><list name="l">$n 2</list>"#,
+            "$l[1].displayDigits $l[2].displayDigits",
+            "10 3",
+        ),
+    ] {
+        assert_eq!(
+            shows(&format!(r#"{list}<p name="t">{read}</p>"#)),
+            expected,
+            "{list}"
+        );
+    }
 }

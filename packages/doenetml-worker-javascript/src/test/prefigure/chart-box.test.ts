@@ -388,75 +388,47 @@ describe("chart box prefigure tests @group4", async () => {
     </chart>
     `);
 
-            // The quartiles of a column this narrow can come back out of
-            // order, and fences taken in that order would lie the wrong way
-            // round and put every observation outside them — a chart of three
-            // loose points saying that none of the three is typical.
+            // Three readings a rounding error apart: none of them is apart
+            // from the others, so there is a box and no loose point
+            // (docs/tags/chart.md, "a box plot of the largest numbers is
+            // drawn, and one of numbers a rounding error apart").
             expect(xml).toContain('<rectangle at="box-1"');
-            expect(xml.match(/<point /g)?.length).eq(1);
+            expect(xml).not.toContain("<point ");
         });
 
-        it("writes the box from its lower corner even where the quartiles came out inverted", async () => {
+        it("has its quartiles in order where the values are closer than a rounding error (#1895)", async () => {
             const xml = await chartXML(`
     <chart type="box" name="c">
-      <shortDescription>A column narrower than the comparison tolerance</shortDescription>
+      <shortDescription>A spread inside mathjs's comparison tolerance</shortDescription>
       <series><label>A</label>1E-16 2E-16 3E-16 4E-16</series>
     </chart>
     `);
 
-            // `quantileSeq` answers with a first quartile of 3.5e-16 above its
-            // third of 2.5e-16 on this column, and a rectangle written from
-            // that pair as it stands has its corner at the top and a negative
-            // height. Taken in order, so `lower-left` is the corner it says it
-            // is, over the same interval either way.
             expect(xml).toContain(
-                '<rectangle at="box-1" lower-left="(0.75,2.5e-16)" dimensions="(0.5,1e-16)"',
+                '<rectangle at="box-1" lower-left="(0.75,1.75e-16)" dimensions="(0.5,1.5e-16)"',
             );
-
-            // The annotation still reports the pair as it came out: it is
-            // saying what the statistic answered, not describing the shape.
             expect(xml).toContain(
-                "first quartile 3.5e-16, median 2.5e-16, third quartile 2.5e-16",
+                "first quartile 1.75e-16, median 2.5e-16, third quartile 3.25e-16",
             );
+            expect(xml).toContain('<line p1="(1,1.75e-16)" p2="(1,1e-16)"');
+            expect(xml).toContain('<line p1="(1,3.25e-16)" p2="(1,4e-16)"');
+            expect(xml).not.toContain("<point ");
         });
 
-        it("draws no whisker where no observation lies inside the fences", async () => {
+        it("draws no whisker where the quartile is the furthest observation", async () => {
             const xml = await chartXML(`
     <chart type="box" name="c">
-      <shortDescription>A column whose quartiles it has no observation near</shortDescription>
+      <shortDescription>A column whose lower half is one repeated value</shortDescription>
       <series><label>A</label>3E-16 2E-16 2E-16</series>
     </chart>
     `);
 
-            // Both quartiles come back as 2.5e-16, which this column does not
-            // contain, so the interquartile range is zero and every one of the
-            // three observations is outside the fences. Each whisker then falls
-            // back to its quartile and has no length to draw: the box's own
-            // edge is the mark, and all three observations are drawn as points.
-            expect(xml).toContain('dimensions="(0.5,0)"');
-            expect(xml.match(/<point /g)?.length).eq(3);
-            // The median alone — no whisker, and so no cap either.
-            expect(xml.match(/<line /g)?.length).eq(1);
-        });
-
-        it("draws both whiskers outward from a box whose quartiles inverted", async () => {
-            const xml = await chartXML(`
-    <chart type="box" name="c">
-      <shortDescription>A spread inside the comparison tolerance</shortDescription>
-      <series>1E-16 2E-16 3E-16 4E-16</series>
-    </chart>
-    `);
-
-            // `quantileSeq` compares with a tolerance, so this column's
-            // quartiles come back the wrong way round. The rectangle takes them
-            // in order, and so must the whiskers: paired with the quartiles as
-            // they came out, the lower one would start at the top of the box
-            // and run down past the bottom, and the upper one back up through
-            // it — two lines drawn through the box rather than out of it.
-            expect(xml).toContain('lower-left="(0.75,2.5e-16)"');
-            expect(xml).toContain('dimensions="(0.5,1e-16)"');
-            expect(xml).toContain('<line p1="(1,2.5e-16)" p2="(1,2e-16)"');
-            expect(xml).toContain('<line p1="(1,3.5e-16)" p2="(1,4e-16)"');
+            // The first quartile is the minimum, so only the upper whisker is
+            // drawn, and nothing is an outlier.
+            expect(xml).toContain('dimensions="(0.5,5e-17)"');
+            expect(xml).not.toContain("<point ");
+            // The median, the upper whisker and its cap.
+            expect(xml.match(/<line /g)?.length).eq(3);
         });
 
         it("draws nothing but the frame for a chart with no observations", async () => {

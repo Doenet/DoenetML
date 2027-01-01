@@ -117,7 +117,14 @@ export const dastThunks = {
                 throw new Error("No worker loaded");
             }
 
-            await mathWasmReady;
+            try {
+                await mathWasmReady;
+            } catch (e) {
+                // Without it, what draws math on this thread throws.
+                console.error("The math engine could not be started.", e);
+                failLoad(dispatch, instance, generation, e);
+                return;
+            }
             if (isStaleLoad(instance, generation)) return;
 
             try {

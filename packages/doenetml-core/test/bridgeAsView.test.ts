@@ -3252,7 +3252,7 @@ describe("a list over a math value (ADR 0063, LISTS-1.7)", () => {
         const bridge = await load(`<mathInput name="mi" list prefill="1, x, 3"/>
 <p><list>$mi</list></p>
 <p><sum>$mi</sum></p>
-<graph><function name="f">x^4-8x^2+8</function><list type="point" extend="$f.minima"/></graph>`);
+<graph><function name="f">x^4-8x^2+8</function><list extend="$f.minima"/></graph>`);
         let root = bridge.flatDast();
         // Each paragraph's drawn values, in order.
         const drawn = () => {
@@ -3315,7 +3315,7 @@ describe("sequences of letters and math, a literal repeat, a point list of an en
 
     it("draws a point list of the entry an index names, none past the list, rebuilt as it moves", async () => {
         const bridge = await load(`<mathInput name="n" prefill="2"/>
-<graph><line name="l" through="(2,-3) (3,4)"/><list type="point" extend="$l.points[$n]"/></graph>`);
+<graph><line name="l" through="(2,-3) (3,4)"/><list extend="$l.points[$n]"/></graph>`);
         let root = bridge.flatDast();
         // The line's two points are its own; the list's is a third.
         expect(byName(root, "point")).toHaveLength(1);
@@ -3750,9 +3750,9 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
             1,
         );
         expect(changed(payload, "cobwebPolyline", 1)).toBeUndefined();
-        // Nor one whose vertices may not be, though it still reads as
-        // draggable, as the current core's.
-        expect(props("cobwebPolyline", 2).draggable).toBe(true);
+        // Nor one whose vertices may not be, and it has no handle
+        // (cobwebPolyline.drag, #5559).
+        expect(props("cobwebPolyline", 2).draggable).toBe(false);
         payload = send(
             "cobwebPolyline",
             "movePolyline",

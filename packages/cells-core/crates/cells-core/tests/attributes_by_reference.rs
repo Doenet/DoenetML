@@ -391,3 +391,20 @@ fn a_boolean_of_a_conditional_that_shows_nothing_is_the_default() {
     doc.request(&[req(&doc, "i", "value", 1.0)]);
     assert_eq!(text(&doc, "p"), ["true"; 13].join(" "));
 }
+
+/// A conditional that can show nothing, given to a setting, has an info at
+/// it at load: it is read as not written then (VALUES-1.7, #5716).
+#[test]
+fn a_setting_from_a_conditional_that_may_show_nothing_has_an_info() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<booleanInput name="b"/><conditionalContent name="c" hide><case condition="$b"><boolean>false</boolean></case></conditionalContent><conditionalContent name="e" hide><case condition="$b"><boolean>false</boolean></case><else><boolean>true</boolean></else></conditionalContent>
+        <graph showBorder="$c" displayYAxis="$e"><point draggable="$c" hide="$e">(1,2)</point></graph>"#,
+    )
+    .unwrap();
+    let mut at: Vec<&str> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Info)
+        .filter_map(|d| d.attribute.as_deref())
+        .collect();
+    at.sort_unstable();
+    assert_eq!(at, ["draggable", "showBorder"]);
+}

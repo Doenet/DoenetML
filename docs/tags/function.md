@@ -314,12 +314,6 @@ expectedFailures:
         reason: "the function's variable is the text"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5354"
-        reason: "no diagnostic, and a blank"
-        fails:
-            - "after the load: p shows"
-            - 'no warning at "variables=\"$v\""'
 ```
 
 ### function.from-function: a function made from another is that function, in its variable unless one is written
@@ -1463,13 +1457,6 @@ doenetML: |
     <graph><shuffle name="s">$f</shuffle></graph>
 expect:
     renders: { "l[1]": { kind: curve, extent: [0, 2] }, "s[1]": { kind: curve, extent: [0, 2] } }
-expectedFailures:
-    cells:
-        ref: "#5639"
-        reason: "it is drawn as its formula"
-        fails:
-            - "after the load: renders l[1]: it is drawn as a math"
-            - "after the load: renders s[1]: it is drawn as a math"
 ```
 
 ```yaml case
@@ -2615,12 +2602,6 @@ doenetML: |
     <setup><function name="f" minima="(-7,7)" maxima="(120,9)"/><function name="g" minima="(500,1)" maxima="(-300,7)"/></setup>
     <p name="p">$f.minima|$f.maxima|$g.minima|$g.maxima</p>
 expect: { showsOf: [{ name: p, shows: "( -7, 7 )|( 120, 9 )|( 500, 1 )|( -300, 7 )" }] }
-expectedFailures:
-    cells:
-        ref: "#5227"
-        reason: "missed"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

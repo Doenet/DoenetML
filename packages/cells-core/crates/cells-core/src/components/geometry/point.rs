@@ -350,10 +350,12 @@ pub(super) fn plan_as(
 ) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(component_type);
     let attrs = Attrs::of(ctx.record());
-    // A type planned as this one but a point (an endpoint, an equilibrium
-    // point) has two coordinates (#2989), its `z` the blank its planner
-    // gives it.
-    let any_dims = component_type == ComponentType::Point;
+    // An endpoint, planned as this one, has two coordinates (#2989), its
+    // `z` the blank its planner gives it.
+    let any_dims = matches!(
+        component_type,
+        ComponentType::Point | ComponentType::EquilibriumPoint
+    );
     // What gives every coordinate, as the current core reads them:
     // `coords`, else `xs`, else the content, which a copy then shares;
     // `x`, `y` and `z` override each. A point has as many coordinates as
@@ -377,6 +379,7 @@ pub(super) fn plan_as(
         },
         _ => None,
     };
+    let lone = lone.map(|p| super::case_shown(ctx, p));
     let follows = match lone {
         Some(p)
             if any_dims
@@ -831,8 +834,8 @@ pub(super) fn plan_as(
         own.into_iter()
             .enumerate()
             // A type planned as this one without a label position, a label
-            // or a third coordinate of its own (an equilibrium point, an
-            // endpoint) has its own props there.
+            // or a third coordinate of its own (an endpoint) has its own
+            // props there.
             .filter(|&(i, _)| {
                 (i != Props::AT.labelPosition
                     || component_type.prop_index("labelPosition") == Some(i))
@@ -2223,7 +2226,9 @@ fn nearest_as_curve(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
         _ => None,
     };
     let written = match ty {
-        ComponentType::Curve | ComponentType::EquilibriumCurve => {
+        ComponentType::Curve
+        | ComponentType::CurveThroughLive
+        | ComponentType::EquilibriumCurve => {
             let attrs = plain::Attrs::of(&record);
             match (&attrs.nearestPointAsCurve, attrs.functions.first()) {
                 (None, Some(member)) => of_function(member.component_type, &member.record),
@@ -2325,7 +2330,12 @@ fn on_graph(
     let mut ends = [None; 2];
     if matches!(
         ctx.target_record(p)?,
-        Some((ComponentType::Curve | ComponentType::EquilibriumCurve, _))
+        Some((
+            ComponentType::Curve
+                | ComponentType::CurveThroughLive
+                | ComponentType::EquilibriumCurve,
+            _
+        ))
     ) {
         for (end, name) in ends.iter_mut().zip(["parMin", "parMax"]) {
             if ctx.target_writes_number(p, name) {
@@ -2505,6 +2515,15 @@ fn on_spline(
         };
         sides.push(side);
     }
+    // Of points a value counts, the first `n`, those past the count none of
+    // the spline's (#5262).
+    let live = ty.live_len().and_then(|i| {
+        let count = ctx.with_private_prop(p, ty, ty.prop_defs()[i].name)?;
+        Some(wiring.hidden(Source::reference(count)))
+    });
+    if let Some(live) = live {
+        wiring.caps(live, n, super::curve::MOST_LIVE);
+    }
     for k in 0..n {
         let points = [
             GivenPoint::Item(through, k),
@@ -2516,7 +2535,10 @@ fn on_spline(
                 args.push(Arg::Own(wiring.hidden(at.coord(j))));
             }
         }
-        args.push(Arg::Const(crate::program::bezier_controls::BOTH));
+        args.push(match live {
+            None => Arg::Const(crate::program::bezier_controls::BOTH),
+            Some(live) => Arg::Own(super::curve::within_live(wiring, k, live)),
+        });
     }
     let flags = ["extrapolateBackward", "extrapolateForward"];
     for name in flags {

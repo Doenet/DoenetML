@@ -450,7 +450,7 @@ fn differentiate(wiring: &mut ElemWiring, of: Port, by: &[Variable]) -> Wire {
 
 /// Whether `text` names a variable: a letter, then letters and digits,
 /// and perhaps a subscript of them (`x_1`).
-fn is_variable_name(text: &str) -> bool {
+pub(crate) fn is_variable_name(text: &str) -> bool {
     let (name, sub) = match text.split_once('_') {
         Some((name, sub)) => (name, Some(sub)),
         None => (text, None),
@@ -587,6 +587,32 @@ fn variables_reading(
                         .is_some_and(|ty| ty.is_input())
                 {
                     *input = Some(ctx.ref_shown(*q));
+                }
+                // A text that is no symbol (`x y`) gives no variable, a
+                // warning there, and the default stands in its place
+                // (function.variables, #5354).
+                if let ListEntry::Ref(q) = &entry
+                    && ctx
+                        .ref_elem_type(*q)
+                        .is_some_and(|ty| ty.def().extend_value.is_some() && !ty.is_input())
+                    && let Some((text, _)) = ctx.ref_written_content(*q)
+                    && !ctx.attr_reads_an_input(name)
+                    && !is_variable_name(text.trim())
+                {
+                    let error = Error::BadVariable {
+                        attr: name.to_string(),
+                        text: text.trim().to_string(),
+                    };
+                    let args = [("value", text.trim().to_string())];
+                    let (code, message) = (error.code(), error.to_string());
+                    match at {
+                        Some(n) => ctx.warn_at_attribute_of(n, Some(name), code, &message, &args),
+                        None => {
+                            ctx.warn_at_attribute(name, code, &message, &args);
+                        }
+                    }
+                    out.push(None);
+                    continue;
                 }
                 let id = ctx.entry_math(&entry).expect("a reference is math");
                 out.push(Some(Variable {

@@ -153,16 +153,26 @@ impl Outlining<'_> {
                 if pass > 0 && early[k] {
                     refs[k] = self.list_refs(t, e);
                 }
-                let mut r = self.list_settled(
-                    t,
-                    e,
-                    &refs[k],
-                    &inherited,
-                    &list_groups[k],
-                    settle,
-                    &orders,
-                    &held,
-                );
+                let settled = |itself: bool| {
+                    self.list_settled(
+                        t,
+                        e,
+                        &refs[k],
+                        &inherited,
+                        &list_groups[k],
+                        settle,
+                        &orders,
+                        &held,
+                        itself,
+                    )
+                };
+                // Content a reference names is a value where the items are
+                // values, and that content beside other content
+                // (REFERENCES-1.2, #5594).
+                let mut r = match settled(false) {
+                    Err(Error::ListKindsMix { .. }) => settled(true),
+                    r => r,
+                };
                 // One made from itself is a cycle, not a mix with what it
                 // holds (NAMES-1.7, #5414).
                 if matches!(r, Err(Error::ListKindsMix { .. }))
@@ -587,7 +597,11 @@ impl Outlining<'_> {
     /// Whether element `x` of template `t` is a conditional with no else,
     /// each case of which holds one component: a list of it alone has no
     /// items while it shows nothing (#4273).
-    fn shows_none_at_times(&self, t: TemplateId, x: ElemId) -> bool {
+    fn shows_none_at_times(&self, t: TemplateId, mut x: ElemId) -> bool {
+        // A group of one stands for it (LISTS-2.4).
+        while let Some(k) = self.rd().one_held(t, x) {
+            x = k;
+        }
         matches!(self.outlined(t).elems[x.index()].body, Body::Choice(cid)
             if self.rd().one_component_each_case(cid) && !self.rd().one_component_cases(cid))
     }
@@ -689,11 +703,11 @@ impl Outlining<'_> {
         if crate::components::values::list::brackets_balance(text) {
             return;
         }
+        let tag = crate::compile::stages::lint::tag_written(d, node);
         let message = format!(
-            "The brackets in the list of `<{}>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.",
-            d.str(node)
+            "The brackets in the list of `<{tag}>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children."
         );
-        let args = Vec::from([("componentType", d.str(node).to_string())]);
+        let args = Vec::from([("componentType", tag)]);
         if ty.list_entry() == Some(crate::components::EntryKind::Text) {
             self.ar.warn_with(node, "doenet-i0058", &message, args);
         } else {
@@ -760,11 +774,13 @@ impl Outlining<'_> {
                 }
             }
         }
+        let waiting = self.work.macros.len();
         for (t, e, macros) in found {
             if self.holds_components(t, e, &macros) {
                 self.add_item_refs(t, e);
             }
         }
+        self.copy_collections_in_lists(waiting);
     }
 
     /// Whether `el` is a sort that names the property it compares its items
@@ -809,8 +825,12 @@ impl Outlining<'_> {
         self.rd().elem_children(t, e).into_iter().all(|k| {
             held(self.outlined(t).elems[k.index()].component_type) || whole_group(self, t, k)
         }) && macros.iter().all(|&m| {
+            // A select of several is its picks.
+            self.ar.whole_select = true;
             let rd = Reader::new(self.dast, &self.settled);
-            let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, e, m) else {
+            let p = rd.plan_ref_naming(&mut self.ar, t, e, m);
+            self.ar.whole_select = false;
+            let Ok(p) = p else {
                 return false;
             };
             if self.ar.refs[p.index()].prop.is_some() {
@@ -820,10 +840,28 @@ impl Outlining<'_> {
                 Some((rt, x)) => {
                     held(self.outlined(rt).elems[x.index()].component_type)
                         || whole_group(self, rt, x)
+                        || self.picks_type(rt, x).is_some_and(held)
                 }
-                None => false,
+                // One pick, or what the option or the case shown names.
+                None => {
+                    (self.rd().ref_target_type(&self.ar, t, p).ok().flatten()).is_some_and(held)
+                }
             }
         })
+    }
+
+    /// The type of the one component each option of the `<select>` `x` of
+    /// template `t` holds.
+    fn picks_type(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return None;
+        };
+        let def = &self.settled.choices[cid.index()];
+        let each = def
+            .branches
+            .iter()
+            .all(|&b| self.rd().one_elem(b).is_some());
+        (!def.reactive && each).then(|| self.rd().iface_join(cid, &[]))?
     }
 
     /// List of components `e` of template `t` with its `$ref` children
@@ -860,16 +898,18 @@ impl Outlining<'_> {
         if let Some(a) = self.items_extended(t, e) {
             self.settled.extend_as_content.insert((t, e));
             let scope = self.outlined(t).elems[e.index()].name_scope;
-            kids.extend(self.add_children(t, Some(e), scope, d.attr_children(a), false));
+            let extended = self.add_children(t, Some(e), scope, d.attr_children(a), false);
+            // Before what is written in it (REFERENCES-1.9).
+            kids.splice(0..0, extended);
         }
         kids.extend(elems);
         self.outlined_mut(t).elems[e.index()].children = kids;
     }
 
     /// The `extend` of list `e` of template `t`, one of components, when it
-    /// names whole a repeat, a select of several, or a sort or a shuffle of
-    /// components: the list's items are those, the reference its content
-    /// (LISTS-1.8, #3840).
+    /// names whole a repeat, a select of several, a sort or a shuffle of
+    /// components, or one component: the list's items are those, the
+    /// reference its content (LISTS-1.8, #3840).
     fn items_extended(&mut self, t: TemplateId, e: ElemId) -> Option<crate::dast::AttrId> {
         let el = &self.outlined(t).elems[e.index()];
         let (node, scope) = (el.node, el.name_scope);
@@ -883,11 +923,27 @@ impl Outlining<'_> {
         let p = Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
         self.ar.whole_select = false;
         let named = p.is_ok_and(|p| {
-            self.components_named_whole(t, p).is_some() || self.names_components_ordered(t, p)
+            self.components_named_whole(t, p).is_some()
+                || self.names_components_ordered(t, p)
+                || self.names_one_component(t, p)
         });
         self.ar.truncate_refs(n);
         // Read as its content, so the attribute is not one nothing reads.
         named.then(|| self.dast.attr(node, "extend")).flatten()
+    }
+
+    /// Whether reference `p` of template `t` names one component that is no
+    /// list and no collection (an atom, `$a[2]` of a list of paragraphs),
+    /// which a list made from it holds alone (LISTS-1.8, #4579, #5320). Not
+    /// a name the cases of a conditional declare, which has its own list in
+    /// each (#3840).
+    fn names_one_component(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && !plan.steps.iter().any(|s| matches!(s, Step::Iface(..)))
+            && matches!(self.rd().ref_target_type(&self.ar, t, p), Ok(Some(ty))
+                if is_component(ty) && !ty.plays(Role::ItemList) && !ty.plays(Role::Group))
     }
 
     /// Whether reference `p` of template `t` names whole a sort or a
@@ -1174,7 +1230,8 @@ impl Outlining<'_> {
 
     /// What `<list>` `e` of template `t` settles as, its references `refs`,
     /// with `inherited` the type its source's `type` gives it, when it is
-    /// an extend with none of its own (`types_of_sources`).
+    /// an extend with none of its own (`types_of_sources`). `itself` says
+    /// whether content a reference names is that content, not its value.
     #[allow(clippy::too_many_arguments)]
     fn list_settled(
         &self,
@@ -1186,6 +1243,7 @@ impl Outlining<'_> {
         settle: super::ListSettle,
         orders: &SortOperands,
         held: &HeldItems,
+        itself: bool,
     ) -> crate::error::Result<Settled> {
         let rd = self.rd();
         let el = &self.outlined(t).elems[e.index()];
@@ -1429,11 +1487,24 @@ impl Outlining<'_> {
                 }
             }
             // An object whose value is a math, named whole (`$M` of a
-            // `<matrix>`): of its tag (LISTS-2.5, #5151).
+            // `<matrix>`): of its tag (LISTS-2.5, #5151). So is a function,
+            // whose formula only a value read takes (LISTS-1.8, #5639).
             if self.ar.refs[p.index()].prop.is_none()
                 && self.ar.refs[p.index()].entries.is_empty()
                 && let Some(x) = rd.ref_target_type(&self.ar, t, p).ok().flatten()
-                && crate::components::values::list::listed_as_object(x)
+                && (crate::components::values::list::listed_as_object(x) || x.is_function())
+            {
+                items.push(x);
+                continue;
+            }
+            // A component named whole that is no value here, though it has
+            // one to read.
+            if self.ar.refs[p.index()].prop.is_none()
+                && self.ar.refs[p.index()].entries.is_empty()
+                && let Some((rt, x)) = rd.static_target(&self.ar, t, p)
+                && let x = self.outlined(rt).elems[x.index()].component_type
+                && (itself && crate::components::values::list::content_with_a_value(x)
+                    || crate::components::values::list::is_a_text(x))
             {
                 items.push(x);
                 continue;
@@ -2630,18 +2701,20 @@ impl Outlining<'_> {
         out
     }
 
-    /// The references `<list>` `e` of template `t` reads as items: its
-    /// children's and its `extend`'s, each planned from where it is.
-    /// Whether a reference written in list `e` names an entry of a list
+    /// Whether a reference written in list `e`, or the one it extends, names an entry of a list
     /// whose type isn't settled yet, which planning refuses until it is.
     fn names_an_unsettled_entry(&mut self, t: TemplateId, e: ElemId) -> bool {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         let (node, scope) = (el.node, el.name_scope);
+        let rd = Reader::new(self.dast, &self.settled);
+        let extended = (d.attr_peek(node, "extend"))
+            .and_then(|a| rd.single_macro(a))
+            .filter(|&m| d.macro_has_index(m));
         let macros: Vec<NodeId> = (d.children(node).iter().copied())
             .filter(|&n| d.kind(n) == NodeKind::Macro)
+            .chain(extended)
             .collect();
-        let rd = Reader::new(self.dast, &self.settled);
         macros.into_iter().any(|m| {
             matches!(rd.plan_ref_naming(&mut self.ar, t, scope, m),
                 Err(crate::error::Error::Unsupported(why)) if why.ends_with("read before its type is settled"))
@@ -2722,6 +2795,8 @@ impl Outlining<'_> {
         Some(self.ar.push_ref(plan))
     }
 
+    /// The references `<list>` `e` of template `t` reads as items: its
+    /// children's and its `extend`'s, each planned from where it is.
     pub(super) fn list_refs(&mut self, t: TemplateId, e: ElemId) -> Vec<RefId> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
@@ -2829,19 +2904,14 @@ fn is_component(ty: ComponentType) -> bool {
     use crate::components::types::TypeKind;
     ty.plays(Role::ItemList)
         || (ty.response().is_none()
-            && ty.list_entry().is_none()
+            // A function is one, not its list of extrema (LISTS-1.8, #5639).
+            && (ty.list_entry().is_none() || ty.is_function())
             // No value a sort compares (a point's coordinates).
             && PropType::Is(ty).value_kind().is_none()
             && ty.resolve_prop("displacement").is_none()
             && ty
                 .typing()
                 .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content)))
-}
-
-/// Whether an object of type `ty` has a value its drawing says more than: a
-/// vector, whose displacement tells no tail.
-fn is_drawn_with_a_tail(ty: ComponentType) -> bool {
-    ty.resolve_prop("displacement").is_some() && ty.resolve_prop("tail").is_some()
 }
 
 /// Whether `el` is a `<list>` with no `type`, no `extend` and nothing

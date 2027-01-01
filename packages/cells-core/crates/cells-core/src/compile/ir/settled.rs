@@ -228,7 +228,7 @@ pub(in crate::compile) struct Settled {
     /// The conditionals whose cases each hold words alone, a text made of
     /// each (CHOICES-1.8, #5628): a condition compares them with a number
     /// or a math as a math, by [`Self::case_maths`].
-    pub(in crate::compile) word_cases: std::collections::HashSet<ChoiceId>,
+    pub(in crate::compile) word_cases: crate::fx::HashSet<ChoiceId>,
     /// By conditional, what an index into a collection every case declares
     /// reads (`$cc.x[2]`, #4584).
     pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,
@@ -307,7 +307,7 @@ pub(in crate::compile) struct Settled {
     /// each reading the one before (`x="$q.x + 1"`), is walked once, not
     /// once per element (DIAGNOSTICS-2.9). A cache.
     pub(in crate::compile) input_reads:
-        std::cell::RefCell<HashMap<(TemplateId, ElemId, bool), bool>>,
+        std::cell::RefCell<HashMap<(TemplateId, ElemId, InputWalk), bool>>,
     /// The names an input's `bindValueTo` names whole (`bindValueTo="$n"`):
     /// what they name a reader sets through the input (DIAGNOSTICS-2.9).
     /// Found the first time it is asked. A cache.
@@ -709,4 +709,15 @@ impl Clones {
             })
             .collect()
     }
+}
+
+/// Which ways a walk from a reference to an input takes.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(in crate::compile) enum InputWalk {
+    /// Every one, a value an input is bound to being what a reader enters.
+    Any,
+    /// Those that change a value, not how many there are.
+    Values,
+    /// Those to what is entered in an input, not to a value it is bound to.
+    Entered,
 }

@@ -2271,13 +2271,6 @@ expect:
         - { level: error, marks: '<select numToSelect="$n"><option selectForVariants="a b">u</option><option selectForVariants="a b">v</option></select>' }
         - { level: error, marks: '<select numToSelect="$n"><option selectForVariants="a">w</option></select>' }
         - { level: error, marks: '<select numToSelect="$z"><option selectForVariants="a">x</option><option selectForVariants="b">y</option></select>' }
-expectedFailures:
-    cells:
-        ref: "#5394"
-        reason: "no error for the two whose count doesn't match the options"
-        fails:
-            - 'no error at "<select numToSelect=\"$n\"><option selectForVariants=\"a b\">u</option><option selectForVariants=\"a b\">v</option></select>"'
-            - 'no error at "<select numToSelect=\"$z\"><option selectForVariants=\"a\">x</option><option selectForVariants=\"b\">y</option></select>"'
 ```
 
 ```yaml case
@@ -2291,13 +2284,6 @@ expect:
     showsOf: [{ name: p, shows: "A ⟦⟧ B" }, { name: q, shows: "C ＿ D" }]
     diagnostics:
         - { level: error, marks: '<select name="s"><option copy="$g[$k]"/><option selectForVariants="b">z</option></select>' }
-expectedFailures:
-    cells:
-        ref: "#5403"
-        reason: "errors at the collect and at the option's selectForVariants too"
-        fails:
-            - 'unexpected error cells-unsupported-attribute at "selectForVariants=\"a\""'
-            - 'unexpected error doenet-w0073 at "componentType=\"option\""'
 ```
 
 ```yaml case
@@ -2309,16 +2295,6 @@ variants: [1, 2, 3]
 expect:
     showsOf: [{ name: p, shows: "A x B" }]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#5403"
-        reason: "the select and the collect are refused"
-        fails:
-            - 'after the load (variant 1): p shows'
-            - 'after the load (variant 2): p shows'
-            - 'after the load (variant 3): p shows'
-            - 'unexpected error doenet-w0073 at "componentType=\"option\""'
-            - 'unexpected error cells-unsupported at "<select><option copy=\"$g[$k]\"/><option>x</option></select>"'
 ```
 
 ### CHOICES-2.6: a selection's parameters are in a form the load can check

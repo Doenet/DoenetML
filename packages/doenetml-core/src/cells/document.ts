@@ -49,7 +49,7 @@ import {
     resolveRendererAction,
     withValueChanged,
 } from "./bridge/actions";
-import { cellsWords } from "./bridge/words";
+import { cellsWords, nestedWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
     AnswerChange,
@@ -2050,6 +2050,7 @@ export class CellsDocument implements DoenetDocument {
     ): void {
         const dast = drawnAs(this._dast!, this._drawFlags());
         const words = cellsWords(dast, this._locale);
+        const nested = nestedWords(dast, this._locale);
         const options: CellsLoadOptions = {
             variant: this._variantIndex,
             state,
@@ -2066,6 +2067,7 @@ export class CellsDocument implements DoenetDocument {
             prune: this._prune && this._references.sites.length === 0,
             words: words.core,
             describe: words.describe,
+            nestedWords: nested,
             source: this._source,
             sites: this._references.sites,
             // A change of it is a new load (`setFlags`): the planners read
@@ -2109,6 +2111,7 @@ export class CellsDocument implements DoenetDocument {
         this._tickRefusals = [];
         this._generation = this._core.generation();
         bridge.words = words.bridge;
+        bridge.nestedWords = nested;
         this._applyFlags(bridge);
         if (this._styleOverrides !== undefined) {
             bridge.core.set_style_overrides(this._styleOverrides);
@@ -2129,6 +2132,7 @@ export class CellsDocument implements DoenetDocument {
             JSON.stringify(this._display()),
             JSON.stringify(bridge.words),
             this._salt,
+            bridge.nestedViewWords,
         );
     }
 

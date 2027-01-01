@@ -3472,11 +3472,6 @@ expectedFailures:
             - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
             - "after step 1 (click): p shows"
             - "after step 3 (click): p shows"
-    cells:
-        ref: "#5179"
-        reason: "the info comes with a click that is refused, not at load"
-        fails:
-            - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
 ```
 
 ```yaml case
@@ -4240,12 +4235,6 @@ expectedFailures:
             - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"a\" target=\"$l[1][5]\" newValue=\"7\"/>"'
             - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
             - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"d\" target=\"$k[1][5]\" newValue=\"7\"/>"'
-    cells:
-        ref: "#5214, #5180"
-        reason: "no diagnostic at load where a number gives the index or an input the entry, only an info at the action once it is clicked"
-        fails:
-            - 'no warning at "$l[1][$n]"'
-            - 'no info at "$k[1][5]"'
 ```
 
 ```yaml case

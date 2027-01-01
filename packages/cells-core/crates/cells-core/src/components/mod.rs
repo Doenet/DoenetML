@@ -561,6 +561,8 @@ component_types! {
     PolylineOverIterations => geometry::over_iterations::polyline::DEFINITION,
     /// A `<polygon>` whose vertices are a repeat's points (ADR 0075).
     PolygonOverIterations => geometry::over_iterations::polygon::DEFINITION,
+    /// A `<curve>` through points whose count a value gives (#5262).
+    CurveThroughLive => geometry::curve::THROUGH_LIVE,
     /// `<sortIndices>`: the positions of its operands in sorted order.
     SortIndices => operators::sort_indices::DEFINITION,
     /// `<binCounts>`: how many operands fall in each bin (ADR 0078).
@@ -2195,6 +2197,12 @@ impl ComponentType {
         self.def().default_prop
     }
 
+    /// The prop a container of this type draws in place of the one text
+    /// written in it ([`Flags::text_drawn`]).
+    pub(crate) fn drawn_text_prop(self) -> &'static str {
+        self.prop_index("text").map_or("value", |_| "text")
+    }
+
     /// The prop of this type that prop `name` of `as_type`, the type a
     /// bare reference to it reads as, aliases (ADR 0025): this type's
     /// default prop for `as_type`'s (a choice input's `selectedValue` for
@@ -2803,6 +2811,12 @@ impl ComponentType {
         self.prop_defs().get(pi)?.expr
     }
 
+    /// The prop of the expression its value stands for, if it has one.
+    pub(crate) fn expression_prop(self) -> Option<usize> {
+        let value = self.expr_of(self.prop_index(self.default_prop()?)?)?;
+        Some(usize::from(value.at))
+    }
+
     /// The expression a box of a grid stands for (ADR 0045): the prop its
     /// default prop stands for, or the default prop itself.
     /// With `immediate`, what is being typed in it (#5820).
@@ -2838,6 +2852,16 @@ impl ComponentType {
                     | ComponentType::Slider
                     | ComponentType::ItemSlider
                     | ComponentType::TextSlider
+            )
+    }
+
+    /// [`Self::is_input`], or an input whose value is a set or a diagram:
+    /// what a tag that reads its children can't read (REFERENCES-1.11).
+    pub fn is_shown_input(self) -> bool {
+        self.is_input()
+            || matches!(
+                self,
+                ComponentType::SubsetOfRealsInput | ComponentType::OrbitalDiagramInput
             )
     }
 
@@ -2992,7 +3016,12 @@ impl ComponentType {
     /// Whether a `<function>` written in an element of the type is its
     /// graph's, or one of its coordinates.
     pub fn draws_functions_written_in_it(self) -> bool {
-        matches!(self, ComponentType::Curve | ComponentType::EquilibriumCurve)
+        matches!(
+            self,
+            ComponentType::Curve
+                | ComponentType::CurveThroughLive
+                | ComponentType::EquilibriumCurve
+        )
     }
 
     /// Whether an element of the type is `holder`'s to read: `holder` owns
@@ -3153,6 +3182,17 @@ pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
     read.iter().any(|name| attr.eq_ignore_ascii_case(name))
 }
 
+/// Whether attribute `attr` of `<tag>` is one that is true or false, or one
+/// of words.
+pub(crate) fn attr_is_setting(tag: &str, attr: &str) -> bool {
+    attr_is_boolean(tag, attr)
+        || attr.eq_ignore_ascii_case("addControls")
+        || ComponentType::from_tag(tag).is_some_and(|ty| {
+            (ty.prop_defs().iter())
+                .any(|d| d.choices.is_some() && d.attr_name().eq_ignore_ascii_case(attr))
+        })
+}
+
 /// Whether attribute `attr` of a `<tag>` takes true or false.
 pub(crate) fn attr_is_boolean(tag: &str, attr: &str) -> bool {
     use crate::compile::api::ValueKind as K;
@@ -3211,8 +3251,10 @@ pub(crate) fn attr_is_flag(tag: &str, attr: &str) -> bool {
     !attr.eq_ignore_ascii_case("hide")
         && ComponentType::from_tag(tag).is_some_and(|ty| {
             ty.def().attributes.iter().any(|a| {
-                matches!(a.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
-                    && crate::dast::same_attr(attr, a.name)
+                matches!(
+                    a.kind,
+                    AttrKind::Flag { .. } | AttrKind::FlagOrWords(_) | AttrKind::OnOrRef
+                ) && crate::dast::same_attr(attr, a.name)
             })
         })
 }
@@ -3274,6 +3316,8 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
             // A number of no prop, as the tag is never a component (#5697).
             || (ty == ComponentType::AttractToAngles && attr.eq_ignore_ascii_case("threshold"))
             || (ty == ComponentType::Select && attr.eq_ignore_ascii_case("withReplacement"))
+            // Bare it is a medium grid; empty, none is asked for (#5656).
+            || (ty == ComponentType::Graph && attr.eq_ignore_ascii_case("grid"))
             // The one set or diagram it starts with, unlike a text or a
             // math input's, which an empty one is a value of (#5755).
             || (matches!(

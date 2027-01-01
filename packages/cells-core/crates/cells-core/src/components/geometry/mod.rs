@@ -10,6 +10,16 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::error::Result;
 
+/// What `p`, the one reference a point or a vector holds, names: where that
+/// is a group of a conditional, the case shown, as the conditional named
+/// itself is (LISTS-2.4, #4896).
+fn case_shown(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> RefId {
+    match ctx.ref_kind(p) {
+        None => ctx.stand_in(p).unwrap_or(p),
+        Some(_) => p,
+    }
+}
+
 /// Whether reference `p` names a `<math>` or a `<coords>` whose content is
 /// one number: as a point, one coordinate (#2989).
 fn names_one_number(ctx: &PlanCtx<'_, '_>, p: RefId) -> bool {

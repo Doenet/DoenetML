@@ -164,6 +164,10 @@ fn shown_label(label: &str) -> String {
 /// [`ignored`], [`ignored_beside`] and [`past_the`] fill.
 pub(crate) const IGNORED: &str = "cells-attribute-ignored";
 
+/// What is written and isn't used for a reason of the one tag it is on, a
+/// warning (DIAGNOSTICS-2.1): its entry's `reason` says which.
+pub(crate) const UNUSED: &str = "cells-not-used";
+
 /// The values of [`IGNORED`]'s entry for attribute `attr`, ignored for
 /// `reason`, one of the entry's.
 pub(crate) fn ignored(attr: &str, reason: &str) -> Vec<(&'static str, String)> {
@@ -1117,6 +1121,16 @@ impl Error {
             Error::ExtendModuleAttribute { referent, attr } => Vec::from([
                 ("source", shown_label(referent)),
                 ("attribute", attr.clone()),
+            ]),
+            Error::ExtendChildrenChangeContent {
+                referent,
+                tag,
+                written: Some(written),
+            } => Vec::from([
+                ("componentType", tag.clone()),
+                ("kind", "value".to_string()),
+                ("source", referent.clone()),
+                ("written", written.clone()),
             ]),
             Error::ExtendPresentationNotTaken {
                 referent,

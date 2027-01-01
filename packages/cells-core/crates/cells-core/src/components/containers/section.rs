@@ -139,7 +139,7 @@ component! {
         weight: Value,
         r#type: Text,
         // The digits its credit shows where a reference reads it.
-        displayDigitsForCreditAchieved: Text,
+        displayDigitsForCreditAchieved: Written,
         aggregateScores: OptFlag,
         includeParentNumber: OptFlag,
         asList: LiteralFlag,

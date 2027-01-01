@@ -21,6 +21,16 @@ mod variants;
 // Expansion state
 // ---------------------------------------------------------------------------
 
+/// What holds a seeded slot that takes its source's value as it is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(in crate::build) enum CopiedSeed {
+    /// A copy with state: what it captured is what it is written as.
+    WithState,
+    /// A copy of a value.
+    Value,
+    Other,
+}
+
 crate::index::index_type! {
     /// A position in the build's `op_inputs`, where an operator slot's
     /// input slots are listed: never a slot itself.
@@ -365,7 +375,7 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
     /// The seeded slots that are a copy with state's (ADR 0056): each takes
     /// its source's value as it is, of its own type.
-    pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    pub(in crate::build) copied_seeds: HashMap<SlotId, CopiedSeed>,
     /// Each seeded slot of a copy with state (ADR 0056): its component,
     /// the slot and its source slot.
     pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
@@ -495,6 +505,9 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) weights: Vec<(SlotId, (ScopeId, NodeId), u32)>,
     pub(in crate::build) sites: Vec<SiteComp>,
     pub(in crate::build) missing: Option<SlotId>,
+    /// A slot on a loop of slots that are each the next, or of constants
+    /// computed from each other, by its label: each is missing.
+    pub(in crate::build) cycle: Option<String>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
     pub(in crate::build) consts: HashMap<u64, SlotId>,
@@ -511,7 +524,7 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
     /// The seeded slots that are a copy with state's (ADR 0056): each takes
     /// its source's value as it is, of its own type.
-    pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    pub(in crate::build) copied_seeds: HashMap<SlotId, CopiedSeed>,
     /// Each seeded slot of a copy with state (ADR 0056): its component,
     /// the slot and its source slot.
     pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
@@ -751,6 +764,7 @@ impl<'c> Builder<'c> {
             weights,
             sites,
             missing,
+            cycle: None,
             consts,
             holds,
             style_texts,
@@ -1090,7 +1104,7 @@ impl<'c> Builder<'c> {
             holds: Vec::new(),
             seeds: Vec::new(),
             seed_entries: HashMap::default(),
-            copied_seeds: HashSet::default(),
+            copied_seeds: HashMap::default(),
             copy_makes: Vec::new(),
             arena: Arena::default(),
             root: CompIdx::new(0),
@@ -2525,6 +2539,12 @@ impl<'c> Builder<'c> {
             if entries {
                 self.note_shown_entry(idx, plan, scope);
             }
+        } else if let Some(rp) = &prop
+            && crate::components::derived::is_feedback_prop(&rp.name())
+        {
+            // A feedback of whichever one an index picks (`$aws[$i].feedback`)
+            // is drawn as a feedback too.
+            self.components.prop_of.insert(idx, rp.name());
         }
         match (target, prop) {
             // A missing point isn't drawn, nor a number in its place: a
@@ -4230,17 +4250,27 @@ impl<'c> Builder<'c> {
                 Leaf::Scope(ScopeConst::SeedOf(arg)) => {
                     let from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
                     self.seeds.push((s, from));
-                    self.copied_seeds.insert(s);
                     // A copy with state is made again when it is first
                     // shown (ADR 0056, decision 5).
                     let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+                    let of = match row.copy {
+                        crate::dast::CopyKind::CopyWithState => CopiedSeed::WithState,
+                        crate::dast::CopyKind::Copy if !matches!(row.body, Body::Choice(_)) => {
+                            CopiedSeed::Value
+                        }
+                        _ => CopiedSeed::Other,
+                    };
+                    self.copied_seeds.insert(s, of);
                     // So is the case a copy of a conditional holds, where
-                    // it is written in a case of another (COPIES-1.1).
+                    // it is written in a case of another (COPIES-1.1), and
+                    // the value a copy in a case holds (COPIES-1.5).
                     // So is a box of a fraction input, which is made with
                     // it (`Planning::seed_boxes`, #4905).
                     if row.copy == crate::dast::CopyKind::CopyWithState
                         || row.component_type.seeded_with_owner()
-                        || matches!(row.body, Body::Choice(_)) && self.in_a_case(comp)
+                        || (matches!(row.body, Body::Choice(_))
+                            || row.copy == crate::dast::CopyKind::Copy)
+                            && self.in_a_case(comp)
                     {
                         self.copy_makes.push((comp, s, from));
                     }

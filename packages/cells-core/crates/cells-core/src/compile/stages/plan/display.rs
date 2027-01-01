@@ -377,7 +377,23 @@ impl Planning<'_> {
                 d.attr_children(a),
                 self.rd.module_attr_scope(&self.ar, t, e),
             ),
-            None if node == NodeId::NONE => return Ok(()),
+            None if node == NodeId::NONE => {
+                // The hidden component of an entry whose property is read
+                // (`$l[1].displayDigits`): as the entry shows. That of a
+                // repeat's item, which a text of it (`$v.text`) shows by
+                // (#2987): as the item.
+                let of_item =
+                    (self.rd.own_row(t, e).extend).is_some_and(|p| self.names_an_items_value(t, p));
+                for (pi, def) in component_type.prop_defs().iter().enumerate() {
+                    if crate::document::DISPLAY_SETTINGS.contains(&def.name)
+                        && (of_item || crate::compile::name_read(def.name))
+                        && let Some(source) = self.extended_setting(t, e, def.name)?
+                    {
+                        self.tables[t.index()].plans[e.index()].props[pi] = source;
+                    }
+                }
+                return Ok(());
+            }
             None => (d.children(node), scope),
         };
         if node == NodeId::NONE {
@@ -691,6 +707,11 @@ impl Planning<'_> {
             _ => return source,
         };
         let node = self.ar.refs[p.index()].node;
+        // Said where the attribute was read: one mistake is one error
+        // (DIAGNOSTICS-1.2).
+        if (self.ar.warnings.iter()).any(|d| d.node == Some(node) && d.code == "doenet-w0203") {
+            return Source::constant(crate::program::MISSING);
+        }
         let message = crate::compile::read::not_a_boolean(&self.rd.dast.macro_display(node), kind);
         self.ar.type_mix(node, &message)
     }
@@ -1140,6 +1161,23 @@ impl Planning<'_> {
         Some(of)
     }
 
+    /// Whether `p` names the value of a repeat's item that is a math value:
+    /// what the component a property of the item is read of extends.
+    fn names_an_items_value(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let &[Step::Elem(item)] = &plan.steps[..] else {
+            return false;
+        };
+        let item = (item.index() == 0)
+            .then(|| self.rd.own_row(self.rd.template_up(t, plan.hops), item))
+            .filter(|row| row.node == NodeId::NONE && row.component_type.plays(Role::MathValue));
+        plan.entries.is_empty()
+            && item.is_some_and(|row| {
+                let value = row.component_type.def().default_prop;
+                value.and_then(|n| RefProp::named(row.component_type, n)) == plan.prop
+            })
+    }
+
     /// Setting `name` of the component element `e` extends whole, a
     /// reference to it: what `$y.displayDigits` of the extend reads, or of
     /// a copy, which shows by its source's too (COPIES-1.9, #5030).
@@ -1149,11 +1187,18 @@ impl Planning<'_> {
         e: ElemId,
         name: &'static str,
     ) -> Result<Option<Source>> {
-        let Some(p) = self.tables[t.index()].plans[e.index()].extend else {
+        // One of an entry of a list is made of its value, and is no copy.
+        let row = self.rd.own_row(t, e);
+        let entry = (row.extend).filter(|_| !row.copy.unlinked()).filter(|&p| {
+            !self.ar.refs[p.index()].entries.is_empty() || self.names_an_items_value(t, p)
+        });
+        let Some(p) = self.tables[t.index()].plans[e.index()].extend.or(entry) else {
             return Ok(None);
         };
         let plan = &self.ar.refs[p.index()];
-        if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
+        let of_entry = !plan.entries.is_empty();
+        let of_item = row.node == NodeId::NONE && self.names_an_items_value(t, p);
+        if plan.prop.is_some() && !of_entry && !of_item || plan.names_nothing() {
             return Ok(None);
         }
         // In a list, what the list writes comes before what the source
@@ -1163,12 +1208,21 @@ impl Planning<'_> {
         let (mut at, mut ae) = (t, e);
         while let Some((up, ue, row)) = self.rd.enclosing_row(at, ae) {
             let ty = row.component_type;
-            if ty.lists_items() || ty.lists_entries() {
+            if !of_item && (ty.lists_items() || ty.lists_entries()) {
                 return Ok(None);
             }
             (at, ae) = (up, ue);
         }
-        let whole = self.ar.refs[p.index()].clone();
+        if of_entry {
+            let at = (crate::document::DISPLAY_SETTINGS.iter())
+                .position(|&n| n == name)
+                .filter(|&at| self.settings_said[at] || self.digits_said);
+            return at.map_or(Ok(None), |at| self.entry_setting(t, p, name, at));
+        }
+        let mut whole = self.ar.refs[p.index()].clone();
+        if of_item {
+            whole.prop = None;
+        }
         let q = self.ar.push_ref(whole);
         self.setting_of(t, q, name, false, false)
     }
@@ -1248,12 +1302,36 @@ impl Planning<'_> {
         )))))
     }
 
+    /// Setting `name`, the `at`-th, the entry of a list reference `p` names
+    /// shows by (LISTS-1.5); none where nothing says.
+    fn entry_setting(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+        at: usize,
+    ) -> Result<Option<Source>> {
+        use super::lists::{Setting, ShownBy};
+        match self.shown_by(t, p) {
+            Some(ShownBy::Settings(by)) => Ok(by[at].map(|by| match by {
+                Setting::Written(v) => Source::constant(v),
+                Setting::Of(q) => Source::reference(q),
+            })),
+            Some(ShownBy::Itself(item)) => {
+                let item = self.ar.refs[item.index()].clone();
+                let item = self.ar.push_ref(item);
+                self.setting_of(t, item, name, true, false)
+            }
+            _ => Ok(None),
+        }
+    }
+
     /// Setting `name` of the component whose settings fill in element
     /// `e`'s ([`SettingsOf`]), or of the entry of a list it shows: what
     /// that holds, or what a type that holds none (a point) writes. The
     /// view finds it by itself; what reads the element's
     /// `text` or setting in the tick reads this.
-    fn owner_setting(
+    pub(super) fn owner_setting(
         &mut self,
         t: TemplateId,
         e: ElemId,
@@ -1291,19 +1369,7 @@ impl Planning<'_> {
             return Ok(None);
         }
         if let Some(p) = entry {
-            use super::lists::{Setting, ShownBy};
-            return match self.shown_by(t, p) {
-                Some(ShownBy::Settings(by)) => Ok(by[at].map(|by| match by {
-                    Setting::Written(v) => Source::constant(v),
-                    Setting::Of(q) => Source::reference(q),
-                })),
-                Some(ShownBy::Itself(item)) => {
-                    let item = self.ar.refs[item.index()].clone();
-                    let item = self.ar.push_ref(item);
-                    self.setting_of(t, item, name, true, false)
-                }
-                _ => Ok(None),
-            };
+            return self.entry_setting(t, p, name, at);
         }
         let mut owner = self.ar.refs[from.index()].clone();
         if owner
@@ -1369,8 +1435,9 @@ impl Planning<'_> {
 
     /// The display settings container `e` writes, which what is in it shows
     /// by (INHERITANCE-1.5, #3214), noted for the build, the template graph
-    /// and the view. Only literal ones: one a value gives is refused, at the
-    /// attribute.
+    /// and the view. Only ones the DoenetML fixes, literal or a number it
+    /// writes (`displayDigits="$k"`): one another value gives is refused, at
+    /// the attribute.
     pub(super) fn container_settings(&mut self, t: TemplateId, e: ElemId) {
         if !self.settings_said.contains(&true) {
             return;
@@ -1394,7 +1461,14 @@ impl Planning<'_> {
                 },
                 // One with settings of its own follows the value (a
                 // `<repeatForSequence>`).
-                None if row.component_type.prop_index(name).is_some() => continue,
+                None if row.component_type.prop_index(name).is_some() => {
+                    self.item_holds_repeats(t, e, name);
+                    continue;
+                }
+                None if let Some((_, k)) = self.rd.known_number_at(t, row.name_scope, a) => {
+                    (self.planned.container_settings.read).push((node, attr, k));
+                    continue;
+                }
                 None => Error::UnsupportedAttribute {
                     tag: self.rd.written_tag(t, e),
                     attr,
@@ -1404,11 +1478,11 @@ impl Planning<'_> {
         }
         let said = self.container_says(t, e);
         if !said.is_none() {
-            self.planned.container_settings.0.insert(node, said);
+            self.planned.container_settings.said.insert(node, said);
         }
     }
 
-    /// The literal display settings container `e` writes, and after them
+    /// The display settings the DoenetML fixes that container `e` writes, and after them
     /// what the container it is a copy of writes.
     fn container_says(&self, t: TemplateId, e: ElemId) -> crate::document::Settings {
         let d = self.rd.dast;
@@ -1422,10 +1496,16 @@ impl Planning<'_> {
             {
                 break;
             }
+            let own = row.component_type;
             let here = crate::document::DISPLAY_SETTINGS.map(|name| {
-                (d.attr_peek(row.node, name))
-                    .and_then(|a| self.rd.attr_text(a))
-                    .map_or(f64::NAN, |text| literal_setting(name, &text))
+                let Some(a) = d.attr_peek(row.node, name) else {
+                    return f64::NAN;
+                };
+                match self.rd.attr_text(a) {
+                    Some(text) => literal_setting(name, &text),
+                    None if own.prop_index(name).is_some() => f64::NAN,
+                    None => (self.rd.known_number(at.0, row.name_scope, a)).unwrap_or(f64::NAN),
+                }
             });
             said = said.or(&crate::document::Settings(here));
             let Some(of) = (row.extend).and_then(|p| self.rd.static_target(&self.ar, at.0, p))
@@ -2406,8 +2486,10 @@ impl Planning<'_> {
             return;
         };
         for def in ty.prop_defs() {
-            // Shown wherever it is (INHERITANCE-1.5).
-            let value = if def.name == "hide" {
+            // Shown wherever it is (INHERITANCE-1.5), and with no flag of its
+            // own (a text's `isLatex`) set.
+            let flag = def.boolean && matches!(def.from, PropFrom::ByPlanner);
+            let value = if def.name == "hide" || flag {
                 Some(0.0)
             } else if let Some(default) = def.echo
                 && !crate::compile::unread_derived(def)

@@ -492,7 +492,13 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
             )),
         });
     }
-    let entry = crate::components::types::join(items).ok_or_else(|| {
+    // A `<latex>` is a text, its LaTeX, whatever math it writes (#5594).
+    let of = |&t: &ComponentType| match is_a_text(t) {
+        true => ComponentType::Text,
+        false => t,
+    };
+    let joined: Vec<ComponentType> = items.iter().map(of).collect();
+    let entry = crate::components::types::join(&joined).ok_or_else(|| {
         let mut tags: Vec<&str> = items.iter().map(|t| t.tag()).collect();
         tags.dedup();
         // The first two types, in the order written.
@@ -512,6 +518,20 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
     out.ty = of_entry(entry).unwrap_or(ComponentType::ItemList);
     out.item = (out.ty == ComponentType::ItemList).then_some(entry);
     Ok(out)
+}
+
+/// Whether a component of type `ty` is content that has a value to read
+/// too (an `<m>`, a `<label>`).
+pub(crate) fn content_with_a_value(ty: ComponentType) -> bool {
+    (ty.typing()).is_some_and(|t| {
+        t.kind == crate::components::types::TypeKind::Content && t.stands_in.is_some()
+    })
+}
+
+/// Whether a component of type `ty` is a text among a list's items, though
+/// it is a math to what reads it: a `<latex>` (LISTS-2.5, #5594).
+pub(crate) fn is_a_text(ty: ComponentType) -> bool {
+    ty == ComponentType::Latex
 }
 
 /// Whether an item of type `ty`, though its value is a math, is an object
@@ -734,6 +754,13 @@ fn holds_components_of(ty: ComponentType) -> bool {
     !crate::components::containers::label::takes_a_label_for(ty)
         && ty != ComponentType::ControlVectors
         && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
+}
+
+/// Whether the next compile can give a list of type `ty` a live length
+/// (ADR 0143): one with a capped list, or a sequence, whose count then is
+/// one that follows a value.
+pub(crate) fn can_be_live(ty: ComponentType) -> bool {
+    capped_of(ty).is_some() || super::sequence::is_static_sequence(ty)
 }
 
 /// The capped list of typed list `ty` (ADR 0129, amended): a typed list

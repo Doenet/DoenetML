@@ -1122,7 +1122,7 @@ pub(crate) trait AggregateTree {
         if !self.any_component(&counted) {
             return;
         }
-        let mut reached = std::collections::HashSet::new();
+        let mut reached = crate::fx::HashSet::default();
         let mut stack = vec![root];
         while let Some(c) = stack.pop() {
             if reached.insert(c) {

@@ -110,3 +110,28 @@ fn a_tag_of_its_type_extends_an_item_by_its_place() {
     assert!(doc.hidden_value(doc.resolve_path("u").unwrap()));
     assert!(!doc.hidden_value(doc.resolve_path("v").unwrap()));
 }
+
+/// So is a `<feedback>`, bare or in a group, of a condition or of an award
+/// (#3767).
+#[test]
+fn a_feedback_is_an_item() {
+    let doc = of(
+        r#"<feedback name="f" condition="true">hi</feedback><p name="p"><shuffle name="sh"><m>a</m><feedback extend="$f"/><group><feedback condition="true">yes</feedback></group><feedback condition="false">no</feedback></shuffle></p><p name="q">$sh[1], $sh[2], $sh[3], $sh[4]</p>"#,
+    );
+    let shown = text(&doc, "p");
+    assert!(shown.contains("hi") && shown.contains("yes"), "{shown}");
+    assert_eq!(text(&doc, "q"), shown);
+
+    let mut doc = of(
+        r#"<answer name="ans"><mathInput name="i"/><award name="w" feedbackText="good"><math>x</math></award></answer><p name="p"><shuffle name="sh"><m>a</m><feedback extend="$w.feedback"/></shuffle></p><shuffle name="t" extend="$sh" hide/><p name="q">$sh[1], $sh[2]</p><p name="r">$t[1], $t[2]</p>"#,
+    );
+    assert!(!text(&doc, "q").contains("good"));
+    type_into(&mut doc, "i", "x");
+    let ans = doc.resolve_path("ans").unwrap();
+    doc.submit(ans);
+    let shown = text(&doc, "p");
+    assert!(shown.contains("good"), "{shown}");
+    assert_eq!(text(&doc, "q"), shown);
+    let copied = text(&doc, "r");
+    assert!(copied.contains("good") && copied.contains('a'), "{copied}");
+}

@@ -1058,6 +1058,34 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"<p>Pick one <em>no</em></p>"`);
     });
 
+    it("a hidden choice is left out, and the selected one keeps its mark", async () => {
+        const choices = `<choice>A</choice><choice hide>B</choice><choice>C</choice><choice>D</choice>`;
+        source = `<choiceInput preselectChoice="3">${choices}</choiceInput>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<ol><li>◯ A</li><li>⦿ C</li><li>◯ D</li></ol>`,
+        );
+
+        source = `<choiceInput selectMultiple preselectChoice="4">${choices}</choiceInput>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<ol><li>☐ A</li><li>☐ C</li><li>☑ D</li></ol>`,
+        );
+
+        source = `<p><choiceInput inline preselectChoice="3">${choices}</choiceInput></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<em>C</em>`,
+        );
+
+        // Shuffled, the one marked is the one the input's value names.
+        source = `<choiceInput name="c" shuffleOrder preselectChoice="3">${choices}</choiceInput><p>$c.selectedValue</p>`;
+        const shuffled = String(
+            await coreRunner.processToFlatDastAsFragment(source),
+        );
+        expect(shuffled).not.toContain("B");
+        const marked = shuffled.match(/⦿ (\w)/)?.[1];
+        expect(marked).toBeDefined();
+        expect(shuffled).toContain(`<p>${marked}</p>`);
+    });
+
     it("the label of a choice input that is not inline heads its list", async () => {
         // Where the list stands on its own, the label is a paragraph of its own above it.
         source = `<problem><choiceInput><label>Which <em>one</em>?</label><choice>A</choice><choice>B</choice></choiceInput></problem>`;

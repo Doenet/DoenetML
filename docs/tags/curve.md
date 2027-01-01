@@ -755,22 +755,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#5262"
-        reason: "the curve is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: renders c: it'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): renders c: it'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 2 (typeMath): renders c: it'
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 3 (typeMath): renders c: it'
-            - 'after the load: unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
 ```
 
 ```yaml case
@@ -797,14 +781,6 @@ expect:
         - { level: warning, marks: "<bezierControls>(1,1)</bezierControls>" }
 expectedFailures:
     js:
-        ref: "#5305"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "<function>x^2</function>"'
-            - 'no warning at "<curve name=\"b\" through=\"(1,2) (3,4)\">x^2</curve>"'
-            - 'no warning at "$f"'
-            - 'no warning at "<bezierControls>(1,1)</bezierControls>"'
-    cells:
         ref: "#5305"
         reason: "no diagnostic"
         fails:
@@ -2083,30 +2059,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "$c.controlPoints[$m][$n]"'
             - 'after step 2 (typeMath): no info at "$c.controlVectors[$m][$n]"'
             - 'after step 2 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-    cells:
-        ref: "#5265"
-        reason: "a second index that follows a value is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "$c.controlVectors[$m][$n]"'
-            - 'after the load: no info at "$c.controlPoints[$m][$n]"'
-            - 'after the load: unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after the load: unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): no info at "$c.controlVectors[$m][$n]"'
-            - 'after step 1 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): no info at "$c.controlVectors[$m][$n]"'
-            - 'after step 2 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
-            - "after step 3 (typeMath): p shows"
-            - 'after step 3 (typeMath): no info at "$c.controlVectors[$m][$n]"'
-            - 'after step 3 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-            - 'after step 3 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after step 3 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
 ```
 
 ```yaml case

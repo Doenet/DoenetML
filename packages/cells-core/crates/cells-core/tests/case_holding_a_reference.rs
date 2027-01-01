@@ -28,3 +28,31 @@ fn a_case_naming_a_maths_value_is_that_value() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(text(&doc, "p"), "(1, 2)");
 }
+
+/// A group of a conditional whose cases hold references stands for the case
+/// shown, as the conditional does (LISTS-2.4).
+#[test]
+fn a_group_of_a_conditional_of_references_is_the_case_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><setup><math name="m">(1,2)</math><math name="n">(5,6)</math><conditionalContent name="cc"><case condition="$b">$m</case><else>$n</else></conditionalContent><group name="g">$cc</group><group name="h"><group>$cc</group></group></setup><p name="p"><point extend="$g"/>|<point extend="$h"/></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "(5, 6)|(5, 6)");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "(1, 2)|(1, 2)");
+}
+
+/// Where the math the case shown names holds no tuple, such a point is
+/// missing, with an info at it (REFERENCES-1.1).
+#[test]
+fn a_point_of_such_a_group_is_missing_while_the_math_is_no_tuple() {
+    let doc = load(
+        r#"<mathInput name="mi" prefill="x"><label>x</label></mathInput><setup><math name="m">$mi</math><math name="m2">y</math><conditionalContent name="cc"><case condition="true">$m</case><else>$m2</else></conditionalContent><group name="g">$cc</group></setup><p name="p1"><point extend="$cc"/></p><p name="p2"><point extend="$g"/></p><p name="p3"><vector extend="$cc"/>|<vector extend="$g"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p1"), "＿");
+    assert_eq!(text(&doc, "p2"), "＿");
+    assert_eq!(text(&doc, "p3"), "＿|＿");
+    assert_eq!(doc.diagnostics().len(), 4, "{:?}", doc.diagnostics());
+}

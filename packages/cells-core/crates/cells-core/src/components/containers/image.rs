@@ -268,6 +268,11 @@ pub(crate) fn license_codes(
         .unwrap_or_default()
 }
 
+/// Whether `license`, one of [`LICENSES`], has versions.
+pub(crate) fn license_has_versions(license: &(&str, &str, &str)) -> bool {
+    license.2.contains("{v}")
+}
+
 /// Whether `licenseCodes` written as `text` holds a code that is no
 /// license's.
 fn bad_license_codes(text: &str) -> bool {

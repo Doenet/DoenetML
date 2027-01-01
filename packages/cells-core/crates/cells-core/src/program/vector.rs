@@ -688,6 +688,9 @@ pub enum VecOp {
         values: u8,
         /// Whether a bin holds its upper cut point instead of its lower.
         right: bool,
+        /// Whether one more input, the last, says how many of the cut points
+        /// there are: those after them are none, and the bins they end too.
+        counted: bool,
     },
     /// A point's constraints (ADR 0080): inputs the point's coordinates as
     /// asked, then a constraint program (`program/constrain.rs`), its
@@ -1586,7 +1589,8 @@ pub(crate) fn quantile(xs: &[f64], p: f64) -> f64 {
     let index = p * (xs.len() - 1) as f64;
     let frac = index.fract();
     let k = index.floor() as usize;
-    if frac == 0.0 {
+    // Two equal values are that value, not a rounding error away from it.
+    if frac == 0.0 || xs[k] == xs[k + 1] {
         xs[k]
     } else {
         xs[k] * (1.0 - frac) + xs[k + 1] * frac
@@ -2768,7 +2772,12 @@ impl VecOp {
             VecOp::SequenceCount { n_exclude } => 3 + n_exclude as usize,
             VecOp::SequenceEntry { n_exclude } => 4 + n_exclude as usize,
             VecOp::SequenceWritten => 6,
-            VecOp::BinCounts { edges, values, .. } => edges as usize + values as usize,
+            VecOp::BinCounts {
+                edges,
+                values,
+                counted,
+                ..
+            } => edges as usize + values as usize + counted as usize,
             VecOp::Constrain { n_in, .. } => n_in as usize,
         }
     }
@@ -3141,6 +3150,12 @@ impl VecOp {
             && !inp[..2].iter().any(|&x| crate::program::is_blank_number(x))
         {
             out[..2].copy_from_slice(&inp[..2]);
+            return;
+        }
+        // A slope that is no number (`slope="m"`) gives no second point: a
+        // blank, as the current core's.
+        if *self == VecOp::PolarSlope && inp[2].is_nan() {
+            out.fill(crate::program::MISSING);
             return;
         }
         if self.strict_in_missing() && inp.iter().any(|&x| crate::program::is_blank_number(x)) {
@@ -3589,8 +3604,18 @@ impl VecOp {
                 edges,
                 values,
                 right,
+                counted,
             } => {
-                let (cuts, vals) = inp.split_at(edges as usize);
+                let (mut cuts, vals) = inp.split_at(edges as usize);
+                let mut out = out;
+                if counted {
+                    // None of a count that is none.
+                    let n = (vals[values as usize] as usize).min(cuts.len());
+                    cuts = &cuts[..n];
+                    let (bins, past) = out.split_at_mut(n.saturating_sub(1));
+                    past.fill(crate::program::MISSING);
+                    out = bins;
+                }
                 bin_counts(cuts, &vals[..values as usize], right, out);
             }
             VecOp::Constrain { n_in, .. } => {
@@ -5593,6 +5618,13 @@ mod writes {
                 edges: 3,
                 values: 2,
                 right: false,
+                counted: false,
+            },
+            VecOp::BinCounts {
+                edges: 3,
+                values: 2,
+                right: false,
+                counted: true,
             },
             VecOp::Constrain { n_in: 7, axis: 0 },
         ]

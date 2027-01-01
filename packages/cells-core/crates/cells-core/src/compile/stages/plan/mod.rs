@@ -38,14 +38,14 @@ pub(crate) use ctx::Inner;
 pub(crate) use ctx::math_latex;
 pub(crate) use ctx::reads_as_condition;
 pub(crate) use ctx::{ColumnSetting, LayoutGiven, LayoutSetting};
-pub(crate) use ctx::{HeldFunction, Reached, Written};
+pub(crate) use ctx::{HeldFunction, LIVE_PIECES, Reached, Written};
 pub(crate) use ctx::{LineEquation, PlanCtx};
 pub(crate) use display::constant_math;
 pub(crate) use display::{is_setting_word, text_not_a_word};
 pub(crate) use items::ItemCtx;
 use lists::Splice;
-pub(in crate::compile) use lists::is_value_list;
 pub(crate) use lists::{ListEntry, LiveCount, Placed, Setting, ShownBy, WrittenText};
+pub(in crate::compile) use lists::{in_written_order, is_value_list};
 pub(crate) use may_hold::Together;
 pub(crate) use planner::Planner;
 pub(in crate::compile) use repeat_literal::{
@@ -101,6 +101,8 @@ struct Planning<'a> {
     tables: Vec<Tables>,
     /// What planning appends to.
     ar: Arenas,
+    /// The lists whose items are being counted (`written_count`).
+    lists_counted: Vec<NodeId>,
     /// What boxing records, planning's while it runs.
     boxes: Boxes<'a>,
     /// What planning makes for linking and sealing.
@@ -125,7 +127,7 @@ struct Planning<'a> {
     /// reference must not scan the document again.
     flags_written: [bool; 3],
     /// The components whose flag of [`HOLD_PROPS`] a reference may name.
-    flag_holders: [std::collections::HashSet<String>; 3],
+    flag_holders: [crate::fx::HashSet<String>; 3],
     /// Whether the source names `hide` in a reference anywhere (`$p.hide`):
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
@@ -170,7 +172,7 @@ struct Planning<'a> {
     style_written: bool,
     /// The components whose `styleNumber` a reference may name
     /// (`style::named_with`).
-    style_named: std::collections::HashSet<String>,
+    style_named: crate::fx::HashSet<String>,
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
     /// What each answer response planned reads of its input, by template
@@ -179,7 +181,7 @@ struct Planning<'a> {
     response_kinds: Vec<(TemplateId, ElemId, ResponseKind)>,
     /// The responses of a `<mathInput list>`, whose list of none is
     /// nothing entered (ANSWERS-1.9).
-    list_responses: std::collections::HashSet<(TemplateId, ElemId)>,
+    list_responses: crate::fx::HashSet<(TemplateId, ElemId)>,
     /// The clone being planned from its original, when one is.
     placing: Option<Placing>,
     /// What a module's attribute gives of what that original names.
@@ -344,6 +346,7 @@ impl<'a> Planning<'a> {
             collected_for_graphs: Vec::new(),
             listed_in_graphs: HashSet::default(),
             entry_flag_depth: 0,
+            lists_counted: Vec::new(),
             rd: Rows::new(rd),
             parsed,
             tables,
@@ -1733,16 +1736,6 @@ impl<'a> Planning<'a> {
         }
     }
 
-    /// Whether `node` is the document's root element: the `<document>`
-    /// the parser wraps the source in.
-    fn is_root_node(&self, node: NodeId) -> bool {
-        let d = self.rd.dast;
-        d.children(crate::dast::Dast::ROOT)
-            .iter()
-            .find(|&&n| d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == "document")
-            == Some(&node)
-    }
-
     /// Plans element `e`, and what holds it beside its plans, or the error
     /// that boxes it.
     fn plan_elem_body(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
@@ -1751,6 +1744,7 @@ impl<'a> Planning<'a> {
             return Err(error);
         }
         self.boolean_never_missing(t, e);
+        self.words_in_its_language(t, e);
         self.plan_anchor(t, e)?;
         self.hide_condition(t, e)?;
         self.hide_as_copied(t, e);
@@ -1904,25 +1898,6 @@ impl<'a> Planning<'a> {
         )))
     }
 
-    /// Whether reference `p` of template `t` names a list read whole, by
-    /// names alone: not a property (`$pg.vertices`), nor a repeat.
-    fn extends_a_list(&self, t: TemplateId, p: RefId) -> bool {
-        use crate::components::ChildrenKind;
-        let plan = &self.ar.refs[p.index()];
-        if plan.prop.is_some()
-            || !plan.entries.is_empty()
-            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-        {
-            return false;
-        }
-        let Some(&Step::Elem(x)) = plan.steps.last() else {
-            return false;
-        };
-        let rt = self.rd.template_up(t, plan.hops);
-        let ty = self.rd.referent_row(rt, x).component_type;
-        ty.def().children.kind == ChildrenKind::List && ty.list().is_some()
-    }
-
     /// Whether reference `p` of template `t` names a `<list>` written as
     /// one, no extend itself: one whose `type` could be written there
     /// (`sourceIsList` of `doenet-e0056`).
@@ -2030,6 +2005,51 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// A list's `type` (a chart's too) decides how its entries are read,
+    /// which an extend, the same list again, can't change: an error at it,
+    /// even naming the
+    /// source's type (LISTS-2.8, #3075), and at an extend of what is no
+    /// list written (a text's `words`, a `<sequence>`, a `<math>`), which
+    /// outlining may have made a list of it.
+    fn refuse_list_type(&self, t: TemplateId, e: ElemId) -> Result<()> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        if row.cloned
+            || row.node.is_none()
+            || d.kind(row.node) != crate::dast::NodeKind::Element
+            || d.copy_kind(row.node) != Some(CopyKind::Extend)
+            || !(d.str(row.node) == "list"
+                || crate::components::ComponentType::from_tag(d.str(row.node)).is_some_and(|w| {
+                    w.def().children.kind == crate::components::ChildrenKind::List
+                        && w.typing()
+                            .is_none_or(|t| t.kind != crate::components::types::TypeKind::Value)
+                }))
+        {
+            return Ok(());
+        }
+        let Some(a) = d.attr_peek(row.node, "type") else {
+            return Ok(());
+        };
+        let extend = row.extend;
+        if extend.is_some_and(|p| self.ar.refs[p.index()].names_nothing()) {
+            return Ok(());
+        }
+        let Some(m) = (d.attr_peek(row.node, "extend")).and_then(|x| self.rd.single_macro(x))
+        else {
+            return Ok(());
+        };
+        let attribute = d.attr_name(a).to_string();
+        Err(Error::AtAttr {
+            attr: attribute.clone(),
+            error: Box::new(Error::ExtendAttributeChangesContent {
+                attribute,
+                referent: format!("${}", d.macro_written(m)),
+                tag: d.str(row.node).to_string(),
+                source_is_list: Some(extend.is_some_and(|p| self.names_a_written_list(t, p))),
+            }),
+        })
+    }
+
     /// An `extend` written in the source, of a type whose value is made
     /// from its content (math text, a value, a list's entries, notation),
     /// with text or references of its own: `doenet-e0057` (REFERENCES-1.9).
@@ -2111,24 +2131,6 @@ impl<'a> Planning<'a> {
                 d.str(row.node),
                 "sortIndices" | "intersection" | "pretzel" | "matrixInput"
             );
-        // A list's `type` decides how its entries are read, which an extend,
-        // the same list again, can't change: an error at it, even naming
-        // the source's type (LISTS-2.8, #3075).
-        if written_list
-            && let Some(a) = d.attr_peek(row.node, "type")
-            && self.extends_a_list(t, p)
-        {
-            let attribute = d.attr_name(a).to_string();
-            return Err(Error::AtAttr {
-                attr: attribute.clone(),
-                error: Box::new(Error::ExtendAttributeChangesContent {
-                    attribute,
-                    referent: format!("${}", self.ar.ref_display(d, p)),
-                    tag: d.str(row.node).to_string(),
-                    source_is_list: Some(self.names_a_written_list(t, p)),
-                }),
-            });
-        }
         let makes_value = orders
             || value_of_list
             || !written_list
@@ -2177,9 +2179,28 @@ impl<'a> Planning<'a> {
             true => d.macro_written(node),
             false => self.ar.ref_display(d, p).to_string(),
         };
+        // The value a math or a text with it beside its referent is: an
+        // input there is its own error (REFERENCES-1.11, #5340).
+        let mut beside = Some(String::new());
+        for &k in d.children(row.node) {
+            match d.kind(k) {
+                crate::dast::NodeKind::Text => beside = beside.map(|s| s + d.str(k)),
+                crate::dast::NodeKind::Macro => {
+                    beside = beside.map(|s| s + "$" + &d.macro_written(k))
+                }
+                crate::dast::NodeKind::Other => {}
+                _ if crate::components::ComponentType::from_tag(d.str(k))
+                    .is_some_and(|ty| ty.is_input()) => {}
+                _ => beside = None,
+            }
+        }
+        let held = matches!(kind, ChildrenKind::Math | ChildrenKind::Value) && !written_list;
         Err(Error::ExtendChildrenChangeContent {
             referent: format!("${referent}"),
             tag: d.str(row.node).to_string(),
+            written: beside
+                .filter(|s| held && is_value(ty) && !s.trim().is_empty())
+                .map(|s| format!(" {}", s.trim())),
         })
     }
 
@@ -2293,20 +2314,11 @@ impl<'a> Planning<'a> {
 
     fn plan_elem_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).planned_as;
-        // A document has one root, the `<document>` around everything;
-        // another inside it would be a root with a parent, which nothing
-        // after planning can stand for.
-        let node = self.rd.own_row(t, e).node;
-        if component_type.plays(Role::Root) && !node.is_none() && !self.is_root_node(node) {
-            return Err(Error::Banned(format!(
-                "<{}> inside another element: a document has one, around everything",
-                component_type.tag()
-            )));
-        }
         // Content written inside an extend of a value would make another
         // value: an error, and the element boxed (REFERENCES-1.9).
         self.refuse_maker_of_a_choice(t, e)?;
         self.refuse_extend_attributes(t, e)?;
+        self.refuse_list_type(t, e)?;
         self.refuse_extend_children(t, e)?;
         // A list made from the list it is an item of would hold itself.
         let row = self.rd.own_row(t, e);
@@ -2562,7 +2574,7 @@ impl<'a> Planning<'a> {
                 }
                 (at, ae) = (pt, pe);
             }
-            let compare = self.compare_attrs(&els)?;
+            let compare = self.compare_attrs(t, e, &els)?;
             return self.plan_when(t, e, node, compare);
         }
         let (mut at, mut ae) = (t, e);
@@ -2707,7 +2719,11 @@ impl<'a> Planning<'a> {
                         .and_then(|a| self.rd.single_macro(a))
                         .ok_or_else(|| match written {
                             Some(a) => Error::BadCollect.at_attr(self.rd.dast.attr_name(a)),
-                            None => Error::BadCollect,
+                            // Something to gather written in it: an input's
+                            // error is at the input (REFERENCES-1.11).
+                            None => (self.rd)
+                                .only_an_input(self.rd.dast.children(node))
+                                .unwrap_or(Error::BadCollect),
                         })?;
                 let from = match self.gathered_in_branches(t, scope, m) {
                     Some((from, in_every)) => {
@@ -2797,6 +2813,7 @@ impl<'a> Planning<'a> {
             return Err(Error::ExtendChildrenChangeContent {
                 referent: format!("${written_as}"),
                 tag: d.str(node).to_string(),
+                written: None,
             });
         }
         Ok(())

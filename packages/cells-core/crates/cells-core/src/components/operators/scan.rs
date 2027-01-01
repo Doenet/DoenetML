@@ -163,11 +163,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
             let cap = ctx.live_cap();
             let mut live = live_count(&mut wiring, cap, n_pieces - cap, &counts);
             if scan == Scan::Differences {
-                // One fewer than its live operands, none for none.
-                let one = wiring.hidden(Source::constant(1.0));
-                let zero = wiring.hidden(Source::constant(0.0));
-                let less = wiring.hidden(Source::computed(OpSpec::Sub, vec![live, one]));
-                live = wiring.hidden(Source::computed(OpSpec::Max, vec![zero, less]));
+                live = one_fewer(&mut wiring, live);
             }
             // Past them nothing, not a sum of maths with a blank in it: a
             // sum of numbers is blank there already.
@@ -194,6 +190,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
         numComponents: live_len,
     });
     Ok(wiring)
+}
+
+/// One fewer than `live` operands, none for none.
+pub(super) fn one_fewer(wiring: &mut ElemWiring, live: Port) -> Port {
+    let one = wiring.hidden(Source::constant(1.0));
+    let zero = wiring.hidden(Source::constant(0.0));
+    let less = wiring.hidden(Source::computed(OpSpec::Sub, vec![live, one]));
+    wiring.hidden(Source::computed(OpSpec::Max, vec![zero, less]))
 }
 
 /// The reduction each entry of `scan` is of the items so far, where it is

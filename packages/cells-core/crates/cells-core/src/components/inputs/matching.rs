@@ -112,7 +112,7 @@ component! {
     presentation { submitLabel }
     attributes {
         // The digits its credit shows where a reference reads it.
-        displayDigitsForCreditAchieved: Text,
+        displayDigitsForCreditAchieved: Written,
         matchPartial: Bool(true),
         shuffleOrder: Bool(true),
         allowMultipleMatches: Bool(false),

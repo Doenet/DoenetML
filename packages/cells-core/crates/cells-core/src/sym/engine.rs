@@ -22,10 +22,10 @@ pub struct Engine {
     exprs: Vec<Expr>,
     /// Cell leaves of each expression used as a template, (cell, is math),
     /// found on first use.
-    leaves: HashMap<Handle, Vec<(u32, bool)>>,
+    leaves: crate::fx::HashMap<Handle, Vec<(u32, bool)>>,
     /// The handle of each stored expression by its hash, the first stored
     /// when two collide.
-    index: HashMap<u64, Handle>,
+    index: crate::fx::HashMap<u64, Handle>,
     hasher: RandomState,
     parser: TextToAst,
     eq: EqOptions,
@@ -36,9 +36,6 @@ pub struct Engine {
     wide_kinds: Vec<crate::program::texts::Kinds>,
     /// What reclaims the handles nothing holds (ADR 0142).
     reclaim: Reclaim,
-    /// The words for true and false in the document's language, where that
-    /// isn't English (#3537).
-    boolean_words: Option<std::sync::Arc<[String; 2]>>,
     /// The words a piecewise expression's cases are written with, `if`,
     /// `or` and `otherwise`, in the document's language, where that isn't
     /// English (#5573).
@@ -97,7 +94,6 @@ impl Clone for Engine {
             odes: self.odes.clone(),
             wide_kinds: self.wide_kinds.clone(),
             reclaim: self.reclaim.clone(),
-            boolean_words: self.boolean_words.clone(),
             piecewise_words: self.piecewise_words.clone(),
             words: self.words.clone(),
         }
@@ -599,15 +595,26 @@ fn input_math(engine: &mut Engine, x: f64) -> Handle {
 
 impl MatrixFit {
     /// Of the operator whose inputs `value` gives, by position, for a
-    /// matrix of `asked` rows and columns, each 0 where not written.
+    /// matrix of `written` rows and columns, each 0 where not written, or of
+    /// as many as the values `asked` say: one that is no size a matrix has
+    /// is as if not written.
     pub fn of(
         engine: &mut Engine,
         by: MatrixBy,
-        asked: (u32, u32),
+        written: (u32, u32),
+        asked: Option<(f64, f64)>,
         (lines, width): (u32, u32),
         value: &dyn Fn(usize) -> f64,
     ) -> MatrixFit {
-        let own = (asked.0.max(1), asked.1.max(1));
+        let own = (written.0.max(1), written.1.max(1));
+        let asked = asked.map_or(written, |(rows, cols)| {
+            let size = |v: f64| {
+                let n = crate::program::js_round(v);
+                let takes = (1.0..=crate::limits::MAX_MATRIX_ENTRIES as f64).contains(&n);
+                if takes { n as u32 } else { 0 }
+            };
+            (size(rows), size(cols))
+        });
         let mut fit = MatrixFit {
             by,
             lines: Vec::new(),
@@ -676,18 +683,10 @@ impl MatrixFit {
 }
 
 impl Engine {
-    /// Take the words of a document whose language isn't English: its words
-    /// for true and false (`boolean-true`, `boolean-false`), each English
-    /// where the host gives none.
+    /// Take the words of a document whose language isn't English, or of one
+    /// that holds a document whose language is its own.
     pub fn set_words(&mut self, words: &crate::Words) {
         let word = |id| words.get(id).map(str::to_string);
-        let (yes, no) = (word("boolean-true"), word("boolean-false"));
-        self.boolean_words = (yes.is_some() || no.is_some()).then(|| {
-            std::sync::Arc::new([
-                no.unwrap_or_else(|| "false".to_string()),
-                yes.unwrap_or_else(|| "true".to_string()),
-            ])
-        });
         self.words = (!words.is_empty()).then(|| std::sync::Arc::new(words.clone()));
         // A piecewise function's cases (`piecewise-condition-*`, #5573).
         let cases = [
@@ -707,19 +706,16 @@ impl Engine {
     }
 
     /// The word for `value`: DoenetML's, `true` or `false`, or with `local`
-    /// the one of the document's language.
-    pub fn boolean_word(&self, value: bool, local: bool) -> &str {
-        match self.boolean_words.as_deref() {
-            Some([no, yes]) if local => {
-                if value {
-                    yes
-                } else {
-                    no
-                }
-            }
-            _ if value => "true",
-            _ => "false",
-        }
+    /// the one of that document's language (`boolean-true`,
+    /// `boolean-false`), English where the host gives none.
+    pub fn boolean_word(&self, value: bool, local: Option<u16>) -> &str {
+        let (id, english) = match value {
+            true => ("boolean-true", "true"),
+            false => ("boolean-false", "false"),
+        };
+        (local.zip(self.words.as_deref()))
+            .and_then(|(language, words)| words.at(language).get(id))
+            .unwrap_or(english)
     }
 
     /// What `text` says, by either word of [`Self::boolean_word`], in any
@@ -727,7 +723,7 @@ impl Engine {
     pub fn boolean_of_word(&self, text: &str) -> Option<bool> {
         let text = text.trim().to_lowercase();
         [true, false].into_iter().find(|&value| {
-            [false, true]
+            [None, Some(0)]
                 .iter()
                 .any(|&local| self.boolean_word(value, local).to_lowercase() == text)
         })
@@ -742,14 +738,13 @@ impl Engine {
         Engine {
             // [`too_long`], in no index: `push` never finds it.
             exprs: vec![Expr::Blank],
-            leaves: HashMap::new(),
-            index: HashMap::new(),
+            leaves: Default::default(),
+            index: Default::default(),
             hasher: RandomState::new(),
             parser: parser(),
             eq: EqOptions::default(),
             odes: super::ode::Cache::default(),
             wide_kinds: Vec::new(),
-            boolean_words: None,
             piecewise_words: None,
             words: None,
             reclaim: Reclaim {
@@ -1081,10 +1076,8 @@ impl Engine {
     pub fn notation_text(&self, latex: &str, rows: bool) -> String {
         let display = super::Display::default();
         let text_of = |latex: &str| -> Option<String> {
-            let mut p = me::LatexToAst::new(latex_options());
             let wrapped = super::latex_input::wrap_words(latex, true, false);
-            let e = p
-                .convert(&wrapped)
+            let e = convert_latex(latex_options(), &wrapped)
                 .ok()
                 .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
                 .map(me::expr::flatten)?;
@@ -1138,8 +1131,8 @@ impl Engine {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
-            let mut p = me::LatexToAst::new(latex_options());
-            p.convert(&super::latex_input::wrap_words(latex, true, false))
+            let wrapped = super::latex_input::wrap_words(latex, true, false);
+            convert_latex(latex_options(), &wrapped)
                 .map(|e| super::workarounds::signs_apart(e, latex))
                 .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
                 .map(me::expr::flatten)
@@ -1658,8 +1651,7 @@ impl Engine {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
-            let mut p = me::LatexToAst::new(latex_options());
-            me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?)
+            me::expr::flatten(convert_latex(latex_options(), latex).map_err(|e| e.to_string())?)
         };
         to_tree(&e).ok_or_else(|| format!("'{latex}' is not supported in a math cell"))
     }
@@ -1668,8 +1660,8 @@ impl Engine {
     /// builder tree says it as written (an inequality, `x \ge 1`), as its
     /// intervals and points (`[1, \infty)`).
     pub fn latex_subset<L: Leaf>(&mut self, latex: &str, var: &str) -> Result<Tree<L>, String> {
-        let mut p = me::LatexToAst::new(latex_options());
-        let e = me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?);
+        let e = convert_latex(latex_options(), latex).map_err(|e| e.to_string())?;
+        let e = me::expr::flatten(e);
         let none = || format!("'{latex}' names no subset of the reals");
         let var = self.convert_text(var).unwrap_or_else(|_| Expr::sym(var));
         match super::subset::Subset::read(&me::to_intervals(&e), &var) {
@@ -1833,33 +1825,35 @@ impl Engine {
     }
 
     /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
-    /// each a matrix of one row; with `cols`, of its columns, each a matrix
-    /// of one column: a matrix's `rows` and `columns` (CORE-REQUESTS row
-    /// 73).
-    pub fn matrix_lines(&mut self, h: Handle, cols: bool) -> Handle {
+    /// each a vector of its entries; with `cols`, of its columns, each one
+    /// too: a matrix's `rows` and `columns` (math.entries, #3495). With
+    /// `matrices`, each is a matrix of that one row or column.
+    pub fn matrix_lines(&mut self, h: Handle, cols: bool, matrices: bool) -> Handle {
         let m = self.as_matrix(h);
         let lines = match &self.exprs[m.index()] {
             Expr::Matrix(m) => {
                 let (r, c) = (m.rows(), m.cols());
                 let at = |i: u32, j: u32| m.entries()[(i * c + j) as usize].clone();
-                if cols {
-                    (0..c)
-                        .map(|j| me::Mat::new(r, 1, (0..r).map(|i| at(i, j)).collect()))
-                        .collect::<Vec<_>>()
+                let lines: Vec<Vec<Expr>> = if cols {
+                    (0..c).map(|j| (0..r).map(|i| at(i, j)).collect()).collect()
                 } else {
-                    (0..r)
-                        .map(|i| me::Mat::new(1, c, (0..c).map(|j| at(i, j)).collect()))
-                        .collect()
-                }
+                    (0..r).map(|i| (0..c).map(|j| at(i, j)).collect()).collect()
+                };
+                lines
             }
             _ => Vec::new(),
         };
+        let line = |line: Vec<Expr>| {
+            let n = line.len() as u32;
+            let (rows, columns) = if cols { (n, 1) } else { (1, n) };
+            match me::Mat::new(rows, columns, line.clone()) {
+                Some(m) if matrices => Expr::Matrix(m),
+                _ => Expr::Seq(me::expr::SeqKind::Vector, line),
+            }
+        };
         let e = Expr::Seq(
             me::expr::SeqKind::List,
-            lines
-                .into_iter()
-                .map(|l| l.map(Expr::Matrix).unwrap_or(Expr::Blank))
-                .collect(),
+            lines.into_iter().map(line).collect(),
         );
         self.push(e)
     }
@@ -4011,6 +4005,8 @@ impl Engine {
             return crate::program::MISSING;
         }
         match var {
+            // The engine cancels `x/x` before it reads `x`.
+            Some(at) if has_zero_over_zero(e, at) => f64::NAN,
             Some((name, x)) => {
                 let mut b = HashMap::with_capacity(1);
                 b.insert(name.to_string(), x);
@@ -4415,6 +4411,44 @@ pub(crate) fn latex_options() -> me::LatexToAstOptions {
         parse_scientific_notation: false,
         ..Default::default()
     }
+}
+
+/// The functions LaTeX applies beyond the engine's own: DoenetML's
+/// ([`DOENET_APPLIED`]), and those the engine's text parser alone applies
+/// (math.functions, #5950).
+const LATEX_APPLIED: &[&str] = &["mod", "re", "im", "cbrt", "nthroot"];
+
+/// Those with a LaTeX command of their own, which the editor writes.
+const LATEX_COMMANDS: &[&str] = &["max", "min", "gcd"];
+
+/// `latex` read with `opts`, where `\operatorname{max}(x, 3)` is the
+/// function, as `max(x, 3)` is in text, and so is `\max(x, 3)`. With no
+/// argument after it a name is a symbol (`v_{\operatorname{max}}`), and a command
+/// is refused, as are those of another meaning (`\sum_{i=1}^n i`).
+pub(crate) fn convert_latex(
+    mut opts: me::LatexToAstOptions,
+    latex: &str,
+) -> Result<Expr, me::ParseError> {
+    let names = || DOENET_APPLIED.iter().chain(LATEX_APPLIED);
+    let mut rest = latex;
+    let mut refused = false;
+    while let Some(at) = rest.find('\\') {
+        let after = &rest[at + 1..];
+        let end = after.find(|c: char| !c.is_ascii_alphabetic());
+        let (name, next) = after.split_at(end.unwrap_or(after.len()));
+        if names().any(|n| *n == name) {
+            let next = next.trim_start();
+            let next = (next.strip_prefix("\\left")).map_or(next, str::trim_start);
+            refused |= !LATEX_COMMANDS.contains(&name) || !next.starts_with(['(', '{', '^']);
+        }
+        // A command of one character (`\\`) is that character.
+        let one = after.chars().next().map_or(0, char::len_utf8);
+        rest = &after[name.len().max(one)..];
+    }
+    if !refused {
+        (opts.function_symbols).extend(names().map(|n| n.to_string()));
+    }
+    me::LatexToAst::new(opts).convert(latex)
 }
 
 /// A number as math text the engine parses back to it: `-3`, `0.5`,
@@ -4955,6 +4989,14 @@ fn or_f64(v: f64, e: &Expr, var: Option<(&str, f64)>) -> f64 {
     } else {
         v
     }
+}
+
+/// Whether a quotient in `e` is `0/0` at the value `at` gives its variable,
+/// which has no value (VALUES-2.3, #5288).
+fn has_zero_over_zero(e: &Expr, at: (&str, f64)) -> bool {
+    let zero = |e: &Expr| super::workarounds::evaluate_f64(e, Some(at)) == 0.0;
+    matches!(e, Expr::Div(a, b) if zero(b) && zero(a))
+        || e.children().into_iter().any(|e| has_zero_over_zero(e, at))
 }
 
 fn real(c: Option<num_complex::Complex64>) -> f64 {

@@ -80,6 +80,12 @@ pub(in crate::compile) struct Arenas {
     /// written with, by node: each an error where nothing changes the math
     /// (DIAGNOSTICS-2.7, #5341).
     pub(in crate::compile) past_written: crate::fx::HashSet<NodeId>,
+    /// The references whose last index a value gives (`$l[1][$n]`), by
+    /// node, with how many entries what it indexes is written with, and
+    /// whether that is a math named whole, which something may change: past
+    /// them, where the load fixes the index, a warning (DIAGNOSTICS-2.2,
+    /// #5214).
+    pub(in crate::compile) written_ends: HashMap<NodeId, (usize, bool)>,
     /// The references that are the whole of a `credit`, by node, with the
     /// element it is written on, and whether it names a text (#5410).
     pub(in crate::compile) credit_refs: HashMap<NodeId, (NodeId, bool)>,

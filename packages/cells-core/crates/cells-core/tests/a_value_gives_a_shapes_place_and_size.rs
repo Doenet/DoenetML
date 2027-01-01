@@ -80,3 +80,79 @@ fn a_regular_polygon() {
         );
     }
 }
+
+/// Corner `k` of `shape` dragged by (0.1, 0.7), the opposite one asked to
+/// stay, leaves the value `v`, 3, at `want`, in a repeat and alone.
+fn corner_gives(shape: &str, k: usize, want: f64) {
+    let repeat = format!(
+        r#"<list type="number" name="n">2 3</list><graph><repeat name="r" for="$n" valueName="v">{shape}</repeat></graph><number name="t">$n[2]</number>"#
+    );
+    let alone =
+        format!(r#"<number name="v">3</number><graph>{shape}</graph><number name="t">$v</number>"#);
+    for (source, name) in [(repeat, "r[2].s"), (alone, "s")] {
+        let mut doc = load(&source).unwrap();
+        let c = doc.resolve_path(name).unwrap();
+        let cells = doc.prop_cells(c, "vertices").unwrap();
+        let at = |i: usize, by: [f64; 2]| PointRequest {
+            cells: [cells[2 * i], cells[2 * i + 1]],
+            values: [0, 1].map(|j| doc.cells[cells[2 * i + j].index()] + by[j]),
+        };
+        let asked = [at(k, [0.1, 0.7]), at((k + 2) % 4, [0.0, 0.0])];
+        doc.request_points(&asked);
+        let got = doc.value("t", "value").unwrap();
+        assert!(
+            (got - want).abs() < 1e-9,
+            "{shape}, corner {k} of {name}: {got}, not {want}"
+        );
+    }
+}
+
+/// A corner dragged changes the place and the size, which ask for different
+/// values of `v`: the place's, the first write, wins (INTERACTION-2.4).
+#[test]
+fn a_corner_dragged_writes_the_place() {
+    let corner = r#"<rectangle name="s" vertices="(1,$v/2)" width="4" height="$v"/>"#;
+    let center = r#"<rectangle name="s" center="(1,$v)" width="4" height="$v"/>"#;
+    corner_gives(corner, 0, 4.4);
+    corner_gives(corner, 2, 3.7);
+    for k in 0..4 {
+        corner_gives(center, k, 3.35);
+    }
+}
+
+/// Two corners, or a corner and the center, that read one value: what the
+/// corner dragged is written from takes the drop, and the opposite corner,
+/// which the value moves, doesn't move the drop further.
+#[test]
+fn a_corner_dragged_writes_its_own_coordinates() {
+    let corners = r#"<rectangle name="s" vertices="(1,$v/2) (5,$v)"/>"#;
+    for (k, want) in [(0, 4.4), (1, 4.4), (2, 3.7), (3, 3.7)] {
+        corner_gives(corners, k, want);
+    }
+    let center = r#"<rectangle name="s" vertices="(1,$v/2)" center="(3,$v)"/>"#;
+    for (k, want) in [(0, 4.4), (1, 4.4), (2, 3.35), (3, 3.35)] {
+        corner_gives(center, k, want);
+    }
+}
+
+/// An end of a vector whose displacement and head are one value: the drag of
+/// its tail changes it, though the head is asked to stay (INTERACTION-1.5).
+#[test]
+fn a_vector_written_from_its_own_displacement() {
+    for vector in [
+        r#"<vector name="h" head="$(h.displacement)" displacement="(3,4)"/>"#,
+        r#"<vector name="h" displacement="$(h.head)" head="(3,4)"/>"#,
+    ] {
+        let source = format!("<graph>{vector}</graph>");
+        let mut doc = load(&source).unwrap();
+        let h = doc.resolve_path("h").unwrap();
+        let [tail, head] = ["tail", "head"].map(|p| doc.prop_cells(h, p).unwrap());
+        let at = |c: &[cells_core::CellIdx], values| PointRequest {
+            cells: [c[0], c[1]],
+            values,
+        };
+        doc.request_points(&[at(&tail, [1.0, 1.0]), at(&head, [3.0, 4.0])]);
+        let now = [0, 1].map(|k| doc.cells[head[k].index()]);
+        assert!(now != [3.0, 4.0], "{vector}: {now:?}");
+    }
+}

@@ -4,6 +4,8 @@
 //! principle cases (`doenetml-worker-javascript/src/test/principles/
 //! viewParity.test.ts`).
 
+mod common;
+
 use std::collections::HashMap;
 
 use cells_core::api::{Child, Element, SolutionDisplayMode, Tree};
@@ -119,6 +121,66 @@ fn a_feedback_is_a_box_with_a_heading_while_its_condition_holds() {
     assert_eq!(shown(&root), ["document", "feedback", "p", "p"]);
     let yes = element(&root, &v, &doc, "yes");
     assert_eq!(props(yes)["heading"], Value::from("Feedback"));
+}
+
+/// A reference to feedbacks is a box for each one given, as a `<feedback>`
+/// is, and none while none is (`docs/tags/feedback.md`,
+/// feedback.answer-feedbacks, #5936). Read as a text it is their text.
+#[test]
+fn a_reference_to_feedbacks_is_a_box_for_each_given() {
+    let mut doc = load(
+        r#"<numberInput name="n"/>
+           <answer name="a" numAwardsCredited="2">
+             <award credit="0.4" feedbackText="A" name="w"><when>$n > 1</when></award>
+             <award credit="0.6" feedbackText="B"><when>$n > 2</when></award>
+           </answer>
+           <p name="all">$a.feedbacks</p><p name="one">$w.feedback</p>
+           <p name="first">$a.feedbacks[1]</p><p name="text"><text>$a.feedbacks</text></p>"#,
+    )
+    .unwrap();
+    let boxes = |root: &Tree, v: &View, doc: &Document, name: &str| -> Vec<String> {
+        let Element::Component { children, .. } = element(root, v, doc, name) else {
+            panic!("a paragraph");
+        };
+        let mut out = Vec::new();
+        for c in children {
+            if let Child::Element(id) = c
+                && let e @ Element::Component {
+                    component_type,
+                    children,
+                    ..
+                } = &root.elements[id]
+                && component_type == "feedback"
+            {
+                assert_eq!(props(e)["heading"], Value::from("Feedback"));
+                let [Child::Text(text)] = &children[..] else {
+                    panic!("a feedback's text");
+                };
+                out.push(text.clone());
+            }
+        }
+        out
+    };
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    for p in ["all", "one", "first", "text"] {
+        assert!(boxes(&root, &v, &doc, p).is_empty(), "{p} at load");
+    }
+    for (value, all, one) in [
+        (3.0, &["A", "B"][..], &["A"][..]),
+        (2.0, &["A"], &["A"]),
+        (0.0, &[], &[]),
+    ] {
+        let tick = common::set(&mut doc, "n", "value", value);
+        v.after_tick(&doc, &tick);
+        let tick = doc.submit(doc.resolve_path("a").unwrap());
+        // What the tick tells the viewer is what a fresh look shows.
+        v.after_tick(&doc, &tick);
+        let root = v.tree(&doc);
+        assert_eq!(boxes(&root, &v, &doc, "all"), all, "{value}");
+        assert_eq!(boxes(&root, &v, &doc, "one"), one, "{value}");
+        assert_eq!(boxes(&root, &v, &doc, "first"), one, "{value}");
+        assert!(boxes(&root, &v, &doc, "text").is_empty());
+    }
 }
 
 #[test]
@@ -3721,8 +3783,9 @@ fn a_math_inputs_show_preview_is_its_own_else_its_answers() {
 
 /// The names a math input's editor shows as functions: the defaults with
 /// `removedFunctionNames` taken out and `additionalFunctionNames` added,
-/// `resetFunctionNames` alone when written, and not sent where none is
-/// written (CORE-REQUESTS row 38).
+/// `resetFunctionNames` alone when written, and the defaults where none is
+/// written, without `lim` and the others no math reads as a function
+/// (CORE-REQUESTS row 38, #5945).
 #[test]
 fn a_math_inputs_function_names_are_sent() {
     let doc = load(
@@ -3745,7 +3808,9 @@ fn a_math_inputs_function_names_are_sent() {
         .collect();
     assert!(a.contains(&"erf") && a.contains(&"cos") && !a.contains(&"sin") && !a.contains(&"g"));
     assert_eq!(names("b"), Some(serde_json::json!(["erf", "sin"])));
-    assert_eq!(names("c"), None);
+    let c = names("c").unwrap();
+    let has = |n: &str| c.as_array().unwrap().iter().any(|v| v == n);
+    assert!(has("sin") && has("max") && has("nPr") && !has("lim") && !has("Pr"));
 }
 
 /// A choice its `hide` hides is sent hidden among its input's choices, in
@@ -8551,4 +8616,33 @@ fn a_label_holding_an_input_shows_its_value() {
             .is_some_and(|c| matches!(&c[..], [Child::Text(t)] if t == "5"))
     }));
     assert_eq!(labels(&v.tree(&doc)), ["1, 2", "5"]);
+}
+
+/// A `<problems>` lists the problems a repeat, a select, a conditional or a
+/// group in it makes (#5633).
+#[test]
+fn problems_made_by_a_composite_are_items_of_the_list() {
+    let doc = load(
+        r#"<problems name="ps"><problem><p>one</p></problem><group><problem><p>two</p></problem>stray</group><repeat for="1 2"><problem><p>three</p></problem></repeat><conditionalContent condition="true"><problem><p>four</p></problem></conditionalContent></problems>"#,
+    )
+    .unwrap();
+    let shown = format!("{:?}", view(&doc, DisplayFlags::default()).0);
+    for p in ["one", "two", "three", "four"] {
+        assert!(shown.contains(p), "{p}: {shown}");
+    }
+    assert!(!shown.contains("stray"), "{shown}");
+}
+
+/// A function in a list or a shuffle in a graph is drawn as its curve, not
+/// as its formula (#5639).
+#[test]
+fn a_function_in_a_list_in_a_graph_is_a_curve() {
+    for tag in ["list", "shuffle"] {
+        let doc = load(&format!(
+            r#"<function name="f">x/10</function><graph name="g"><{tag}>$f</{tag}></graph>"#
+        ))
+        .unwrap();
+        let shown = format!("{:?}", view(&doc, DisplayFlags::default()).0);
+        assert!(shown.contains("\"polyline\""), "{tag}: {shown}");
+    }
 }

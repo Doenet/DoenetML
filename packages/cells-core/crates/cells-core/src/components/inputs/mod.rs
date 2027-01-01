@@ -24,20 +24,31 @@ pub(crate) fn boxes_reading(
 }
 
 /// The least width of each box of a fraction or a matrix input
-/// (`minComponentWidth`): a size, in its normal form (`120px`), as a math
-/// input's `minWidth` (mathInput.min-width, #5192). Written as text, one
-/// that can't be read, is negative or is a percentage is an error at the
-/// attribute; written with a reference, it is what that reads where the
-/// document runs, as a text input's `width` (textInput.size). `20px` where
-/// none is written, or none is read.
+/// (`minComponentWidth`, #5192): `20px` where none is written, or none is
+/// read ([`least_width`]).
 pub(crate) fn min_component_width(
     ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
     wiring: &mut crate::compile::api::ElemWiring,
     written: Option<&crate::compile::api::ValueChildren>,
 ) -> crate::error::Result<crate::compile::api::Wire> {
+    least_width(ctx, wiring, "minComponentWidth", written, "20px")
+}
+
+/// The least width attribute `name` gives an input's box, a size in its
+/// normal form (`120px`; mathInput.min-width). Written as text, one
+/// that can't be read, is negative or is a percentage is an error at the
+/// attribute; written with a reference, it is what that reads where the
+/// document runs, as a text input's `width` (textInput.size). `default`
+/// where none is written, or none is read.
+pub(crate) fn least_width(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    wiring: &mut crate::compile::api::ElemWiring,
+    name: &str,
+    written: Option<&crate::compile::api::ValueChildren>,
+    default: &str,
+) -> crate::error::Result<crate::compile::api::Wire> {
     use crate::compile::api::{ChildValue, Leaf, Source};
     use crate::program::OpSpec;
-    const DEFAULT: &str = "20px";
     let literal = match written.map(|w| &w.value) {
         None => Some(None),
         Some(ChildValue::Text { text, .. }) => Some(Some(text.clone())),
@@ -45,13 +56,13 @@ pub(crate) fn min_component_width(
         Some(_) => None,
     };
     if let Some(text) = literal {
-        let size = text_input::length(ctx, "minComponentWidth", text.as_deref(), DEFAULT);
+        let size = text_input::length(ctx, name, text.as_deref(), default);
         return Ok(Source::Leaf(Leaf::GivenText(Some(ctx.intern(&size)))).into());
     }
     let written = written.expect("a reference is written");
     let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
     let text = wiring.hidden_wire(text);
-    let default = ctx.intern(DEFAULT);
+    let default = ctx.intern(default);
     let default = wiring.hidden(Source::constant(default.to_value()));
     Ok(Source::computed(
         OpSpec::Sym(crate::program::SymKind::SizeText { percent: false }),
@@ -868,23 +879,30 @@ pub mod choice {
             let at = Props::PORTS;
             let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at.submitted, 1.0));
             let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
-            let all = ctx.intern(&texts.join(" "));
-            let all = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(all))));
-            let entries = if reads_entries {
-                let each = ctx.intern(&texts.join(crate::program::texts::Sep::Entries.as_str()));
-                let each = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(each))));
-                Wire::from(Source::computed(
-                    OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
-                    vec![pick, none, each],
-                ))
-            } else {
-                Wire::absent()
+            let sep = match reads_entries {
+                true => crate::program::texts::Sep::Entries,
+                false => crate::program::texts::Sep::Words,
+            };
+            let given = ctx.intern(&texts.join(sep.as_str()));
+            let given = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(given))));
+            let given = Wire::from(Source::computed(
+                OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                vec![pick, none, given],
+            ));
+            // Told apart where the document reads them, and joined from
+            // those.
+            let (all, entries) = match reads_entries {
+                true => (
+                    Wire::from(Source::computed(
+                        crate::program::texts::words_joined(1),
+                        vec![at.feedbackEntries],
+                    )),
+                    given,
+                ),
+                false => (given, Wire::absent()),
             };
             (
-                Wire::from(Source::computed(
-                    OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
-                    vec![pick, none, all],
-                )),
+                all,
                 entries,
                 Wire::from(Source::computed_k(
                     OpSpec::Mul,

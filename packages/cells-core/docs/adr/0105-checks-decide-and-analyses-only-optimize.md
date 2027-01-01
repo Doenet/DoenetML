@@ -129,6 +129,13 @@ of a scalar showed the scalar. This follows what is written, the
 reference and the referent's own text, and asks nothing of any analysis,
 so §2 holds. A reference in the element's text still isn't followed.
 
+**Amended (2027-01-01, DIAGNOSTICS-2.2, #5378).** A `<math>` whose whole
+content is one reference (`<math name="mr">$m</math>`) has as many entries
+as what the reference names, where that many are written: `$mr[4]` is an
+error where `$m[4]` is. It is the same value, and the DoenetML proves the
+index names nothing. Content of more than one reference alone still isn't
+followed, and no analysis is asked, so §2 holds.
+
 ### 4. How the code holds the rule
 
 - **Modules.** Checks are `components/types*.rs` (declarations, `fit`),

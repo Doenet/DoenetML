@@ -697,12 +697,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0058 at "<textList name=\"tl\">a) apple, b) banana</textList>"'
             - 'after the load: unexpected warning doenet-i0058 at "<mathList name=\"ml\">f(a, b</mathList>"'
             - 'after the load: unexpected warning doenet-i0058 at "<tupleList name=\"tp\">(1, 2) (3, 4</tupleList>"'
-    cells:
-        ref: "#4691"
-        reason: "the info of a textList names it <list>"
-        fails:
-            - 'after the load: no info at "<textList name=\"tl\">a) apple, b) banana</textList>"'
-            - 'after the load: unexpected info doenet-i0058 at "<textList name=\"tl\">a) apple, b) banana</textList>"'
 ```
 
 ```yaml case

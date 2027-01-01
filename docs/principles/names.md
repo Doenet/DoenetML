@@ -3209,15 +3209,6 @@ steps:
       name: A.mi
       value: "7"
       expect: { showsOf: [{ name: A.m.p, shows: "-5, 7" }, { name: A.m2.p, shows: "-7, 15" }, { name: B.m.p, shows: "9, 9" }] }
-expectedFailures:
-    cells:
-        ref: "#5761"
-        reason: "an info at an attribute naming a math an input is bound to, as if it read the input"
-        fails:
-            - 'after the load: unexpected info cells-setting-default at "xmax=\"$xmax\""'
-            - 'after the load: unexpected info cells-setting-default at "xmin=\"-$xmax\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xmax=\"$xmax\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xmin=\"-$xmax\""'
 ```
 
 ```yaml case
@@ -3467,17 +3458,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "<math copy=\"$g\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<math copyWithState=\"$h\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
-    cells:
-        ref: "#5233"
-        reason: "each error is at the tag, not at the reference, and the math that reads the copy is a blank with none"
-        fails:
-            - 'after the load: no error at "$z"'
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$a"'
-            - 'after the load: no error at "$h"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" copyWithState=\"$z\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"a\" copyWithState=\"$b\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math copyWithState=\"$h\"/>"'
 ```
 
 ```yaml case
@@ -5592,12 +5572,6 @@ doenetML: |
 expect:
     showsOf: [{ name: end, shows: end }]
     diagnostics: [{ level: error, marks: $m }, { level: error, marks: $b }, { level: error, marks: "$l[1]" }]
-expectedFailures:
-    cells:
-        ref: "#3010, #3535"
-        reason: "simplify from a reference is refused, and symbolicEquality isn't read"
-        fails:
-            - 'after the load: no error at "$b"'
 ```
 
 ```yaml case
@@ -5878,12 +5852,6 @@ doenetML: <select><option><div name="q">Q<point>(1,2)<label>$w</label></point></
 expect:
     showsOf: [{ name: end, shows: end }]
     diagnostics: [{ level: error, marks: $w }, { level: error, marks: $q }]
-expectedFailures:
-    cells:
-        ref: "#5518"
-        reason: "a reference to a div named in an option is refused"
-        fails:
-            - 'after the load: unexpected error doenet-w0203 at "$w"'
 ```
 
 ```yaml case
@@ -5992,17 +5960,6 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "<collect name=\"c3\" from=\"$w3\" componentType=\"div\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c4\" from=\"$w4\" componentType=\"div\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c5\" from=\"$w5\" componentType=\"div\"/>"'
-    cells:
-        ref: "#5547, #5512"
-        reason: "a refused index on the way, or a type warning, stops the errors at the other references of that cycle"
-        fails:
-            - 'no error at "$w1"'
-            - 'no error at "$w4"'
-            - 'no error at "$v4"'
-            - 'no error at "$q4"'
-            - 'no error at "$c5"'
-            - 'no error at "$w5"'
-            - 'no error at "$q5"'
 ```
 
 ```yaml case
@@ -6178,17 +6135,6 @@ expect:
         - { level: error, marks: '<module name="n" extend="$m" t="y"/>' }
         - { level: error, marks: '<sort name="s"><div>$r</div><div>b</div></sort>' }
         - { level: error, marks: '<sort name="w"><div>$u</div><div>b</div></sort>' }
-expectedFailures:
-    cells:
-        ref: "#5517, #5512"
-        reason: "a cycle beside the error of the module's extend and of the sort, and a type warning at the collect"
-        fails:
-            - 'unexpected error doenet-e0005 at "$n"'
-            - 'unexpected error doenet-e0005 at "$q"'
-            - 'unexpected error doenet-e0005 at "$s"'
-            - 'unexpected error doenet-e0005 at "$r"'
-            - 'after the load: unexpected error doenet-e0005 at "$m"'
-            - 'after the load: unexpected error doenet-w0203 at "$c"'
 ```
 
 ## Tier 3

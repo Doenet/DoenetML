@@ -721,11 +721,6 @@ expectedFailures:
             - 'no info at "radians=\"$r\""'
             - 'no info at "degrees=\"$d\""'
             - 'no warning at "<mathInput name=\"i5\" bindValueTo=\"$t\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at an input that can never write"
-        fails:
-            - 'no warning at "<mathInput name=\"i5\" bindValueTo=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -6478,6 +6473,17 @@ steps:
     - { do: typeMath, name: ci, value: "(e, f, g)", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: ei, value: "\\{5\\}", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: wi, value: "y", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] y [y]" } }
+expectedFailures:
+    cells:
+        ref: "#3178"
+        reason: "`{$l}` of a list with no items has nothing in it that can change, so the input bound to it has the warning of INTERACTION-1.1 (\"a formula with nothing in it that can change, one of a list with no items, takes no entry, with a warning at the binding\")"
+        fails:
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
+            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
+            - 'after step 3 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
+            - 'after step 4 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
+            - 'after step 5 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
 ```
 
 ```yaml case
@@ -6636,13 +6642,6 @@ steps:
     - { do: typeMath, name: mi, value: "(5,7)", expect: { showsOf: [{ name: p, shows: '5 (5, 7)|1 (1, \frac{1}{2})|1 (1, \frac{1}{2})' }] } }
     - { do: typeMath, name: ki, value: "(6,8)", expect: { showsOf: [{ name: p, shows: '5 (5, 7)|6 (6, 8)|1 (1, \frac{1}{2})' }] } }
     - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: '5 (5, 7)|6 (6, 8)|3 (3, 4)' }] } }
-expectedFailures:
-    cells:
-        ref: "#5597"
-        reason: "typing into the LaTeX one snaps back"
-        fails:
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 3 (drag): p shows'
 ```
 
 ```yaml case
@@ -6695,11 +6694,6 @@ expectedFailures:
             - 'after step 1 (typeText): ti shows'
             - 'after step 2 (typeText): p shows'
             - 'after step 2 (typeText): ti shows'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding that can never write"
-        fails:
-            - 'no warning at "<textInput name=\"ti\">$t</textInput>"'
 ```
 
 ```yaml case
@@ -7183,11 +7177,6 @@ expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning at a binding that can never write"
-        fails:
-            - 'no warning at "<mathInput name=\"mi\"><math name=\"m\">($e) + x</math></mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding that can never write, where a list has no items"
         fails:
             - 'no warning at "<mathInput name=\"mi\"><math name=\"m\">($e) + x</math></mathInput>"'
 ```

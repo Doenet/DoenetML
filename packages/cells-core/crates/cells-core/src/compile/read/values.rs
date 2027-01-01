@@ -1019,9 +1019,9 @@ impl<'a> SourceReader<'a> {
     /// A list of scalars ([`AttrKind::Scalars`](crate::components::AttrKind::Scalars)): items separated by spaces, as
     /// DoenetML writes a list, each a literal number, one reference, or an
     /// expression of them (`xs="2$n+1 1"`, ATTRIBUTES-1.3, ADR 0113) recomputed
-    /// from its references. Spaces inside brackets, or around an operator
-    /// between two operands (`$a - $b`), do not end an item; `-$b` after a
-    /// space starts one. With a comma outside brackets, the commas end the
+    /// from its references. Spaces inside brackets do not end an item; one
+    /// that is half an expression, as the `-` of `$a - $b` is, is a warning
+    /// in a point's coordinates and refused among numbers (#5906). With a comma outside brackets, the commas end the
     /// items instead (LISTS-1.6). An empty item, or text that is no math,
     /// is refused.
     pub(in crate::compile) fn plan_scalar_list(
@@ -1029,6 +1029,7 @@ impl<'a> SourceReader<'a> {
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
+        node: NodeId,
         a: AttrId,
         exact: bool,
     ) -> Result<Vec<Source>> {
@@ -1081,8 +1082,7 @@ impl<'a> SourceReader<'a> {
         // A comma outside brackets separates the items, and then spaces
         // don't (LISTS-1.6, #5771): `xs="$a+$b, $b"` is two.
         let commas = Self::comma_items(&atoms);
-        // Else an item goes on across a space inside brackets and around
-        // an operator between operands.
+        // Else an item goes on across a space inside brackets alone.
         let mut items: Vec<ListAtom> = Vec::new();
         let mut depth = 0i32;
         for atom in atoms.into_iter().filter(|_| commas.is_none()) {
@@ -1090,12 +1090,9 @@ impl<'a> SourceReader<'a> {
                 x.toks.iter().filter(|k| k.opens()).count() as i32
                     - x.toks.iter().filter(|k| k.closes()).count() as i32
             };
-            let only_ops = atom.toks.iter().all(|k| matches!(k, Token::Op(_)));
             let delta = opens(&atom);
             match items.last_mut() {
-                Some(last)
-                    if depth > 0 || only_ops || matches!(last.toks.last(), Some(Token::Op(_))) =>
-                {
+                Some(last) if depth > 0 => {
                     last.toks.extend(atom.toks);
                     last.macros.extend(atom.macros);
                     last.word = None;
@@ -1132,6 +1129,29 @@ impl<'a> SourceReader<'a> {
                     }
                 }
                 _ => {
+                    if expr::dangling_operator(&item.toks) {
+                        if !exact {
+                            return Err(bad(self));
+                        }
+                        // One written with a reference is quoted by the
+                        // whole attribute.
+                        let text = (item.word.clone())
+                            .unwrap_or_else(|| self.value_text(nodes).trim().to_string());
+                        ar.warn_at_attribute(
+                            node,
+                            d.attr_name(a),
+                            expr::MISSING_OPERAND,
+                            &expr::missing_operand(&text),
+                            [("text", text.clone())].into(),
+                        );
+                        out.push(if item.macros.is_empty() {
+                            let id = ar.arena.push(Expr::Written(Vec::new()));
+                            self.plan_coord(ar, t, id, &item.toks)
+                        } else {
+                            Source::constant(crate::program::MISSING)
+                        });
+                        continue;
+                    }
                     let mt = MathText {
                         toks: item.toks,
                         macros: item.macros,

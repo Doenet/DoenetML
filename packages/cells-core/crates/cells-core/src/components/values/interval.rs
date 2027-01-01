@@ -53,7 +53,7 @@ component! {
     // (#2866).
     presentation { renderMode }
     attributes {
-        expand: On,
+        expand: OnOrRef,
         simplify: TextOrRef,
         createVectors: On,
         // What a full simplify assumes (ADR 0102).

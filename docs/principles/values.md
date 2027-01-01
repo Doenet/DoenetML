@@ -1594,12 +1594,6 @@ name: a computation with no one value, 0/0, 0^0, and with infinities one over an
 doenetML: |
     <p><number>-0/0</number> <number>0^0</number> <number>Infinity/Infinity</number> <number>Infinity-Infinity</number> <number>0*Infinity</number> <number>Infinity^0</number> <number>1^Infinity</number> <number><math>0/0</math></number> <number><number>0^0</number>^0</number></p>
 expect: { shows: NaN NaN NaN NaN NaN NaN NaN NaN NaN }
-expectedFailures:
-    cells:
-        ref: "#5840"
-        reason: "NaN to the power 0 is 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2915,12 +2909,6 @@ steps:
     - { do: drag, name: s, to: [[1, 1], [2, 4]], expect: { showsOf: [{ name: p, shows: "＿ (1, 2) ＿ (3, 4)" }, { name: a, shows: "[3, 4]" }], diagnostics: *w } }
 expectedFailures:
     js:
-        ref: "#5844"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "endpoints=\"$a (1,2)\""'
-            - 'no warning at "vertices=\"$a (1,2) (3,4)\""'
-    cells:
         ref: "#5844"
         reason: "no diagnostic"
         fails:
@@ -5047,12 +5035,6 @@ name: an attribute that takes one word from a text ignores the spaces at its end
 doenetML: |
     <text name="t"> upperLeft </text><graph><point name="P" labelPosition="$t">(1,2)<label>a</label></point></graph>
 expect: { renders: { P: { labelPosition: upperleft } } }
-expectedFailures:
-    cells:
-        ref: "#21"
-        reason: "the spaces are part of the word, so the position isn't read"
-        fails:
-            - 'after the load: renders P: labelPosition'
 ```
 
 ## Math operators

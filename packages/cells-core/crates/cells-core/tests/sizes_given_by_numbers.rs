@@ -63,11 +63,11 @@ fn a_setting_of_an_answer_that_can_t_follow_leaves_the_answer() {
 }
 
 #[test]
-fn a_matrix_whose_size_can_t_follow_is_made_without_it() {
+fn a_matrixs_size_follows_what_is_typed() {
     let doc = load(
         r#"<mathInput name="n" prefill="1"/><p name="p"><matrix numRows="$n"><row>1 2</row><row>3 4</row></matrix></p>"#,
     )
     .unwrap();
-    assert!(common::text(&doc, "p").contains('4'));
-    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0090"));
+    assert_eq!(common::text(&doc, "p"), "[[1, 2]]");
+    assert!(doc.diagnostics().iter().all(|d| d.code != "doenet-e0090"));
 }

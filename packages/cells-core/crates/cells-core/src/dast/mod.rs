@@ -21,9 +21,11 @@ pub(crate) mod choice_repeats;
 mod considered_lists;
 mod copied_awards;
 mod fixed_settings;
+mod grouped_labels;
 pub(crate) use fixed_settings::written_literally;
 pub(crate) mod held_awards;
 pub(crate) mod held_inputs;
+mod indexed_options;
 mod joined_refs;
 mod json;
 mod math_cases;
@@ -2120,6 +2122,44 @@ impl Dast {
             .collect()
     }
 
+    /// Whether element `n` is made (`extend`, `copy`, `copyWithState`) of
+    /// one of its own tag that writes attribute `attr`, or that is itself
+    /// made of one: the source is the one element of that tag with the name
+    /// the reference ends in (`$mi`, `$s.mi`).
+    pub(crate) fn made_of_one_writing(&self, n: NodeId, attr: &str) -> bool {
+        let mut at = n;
+        for _ in 0..crate::limits::MAX_WRITTEN_DEPTH {
+            let Some(source) = self.made_of(at) else {
+                return false;
+            };
+            if self.attr_peek(source, attr).is_some() {
+                return true;
+            }
+            at = source;
+        }
+        false
+    }
+
+    /// The element of `n`'s tag that `n` is made of, found by the last name
+    /// its reference writes. None where none or several have that name.
+    fn made_of(&self, n: NodeId) -> Option<NodeId> {
+        let a = self.attr_peek(n, "extend")?;
+        let &[m] = self.attr_children(a) else {
+            return None;
+        };
+        if self.kind(m) != NodeKind::Macro || self.macro_ends_in_index(m) {
+            return None;
+        }
+        let name = self.strings.get(*self.macro_path(m).last()?).trim();
+        let mut named = NodeId::below(self.len()).filter(|&x| {
+            x != n
+                && self.kind(x) == NodeKind::Element
+                && self.str(x) == self.str(n)
+                && self.written_name(x) == Some(name)
+        });
+        named.next().filter(|_| named.next().is_none())
+    }
+
     /// The name attribute `a` holds as one bare reference (`$fr`), if it
     /// does.
     fn bare_reference(&self, a: AttrId) -> Option<&str> {
@@ -2135,11 +2175,41 @@ impl Dast {
         Some(self.strings.get(*name).trim())
     }
 
+    /// Whether element `n` is written in one named `name`.
+    fn held_in_one_named(&self, n: NodeId, name: &str) -> bool {
+        let holds = |x: NodeId| {
+            let mut inside = self.children(x).to_vec();
+            while let Some(c) = inside.pop() {
+                if c == n {
+                    return true;
+                }
+                if self.kind(c) == NodeKind::Element {
+                    inside.extend_from_slice(self.children(c));
+                }
+            }
+            false
+        };
+        NodeId::below(self.len()).any(|x| {
+            self.kind(x) == NodeKind::Element && self.written_name(x) == Some(name) && holds(x)
+        })
+    }
+
+    /// Whether what `n` takes of `source`
+    /// ([`Self::attrs_not_written`]) holds no reference: one written in
+    /// what holds the source may name another thing where `n` is, or none.
+    fn taken_reads_nothing(&self, source: NodeId, n: NodeId) -> bool {
+        (self.attrs_not_written(source, n).into_iter()).all(|a| {
+            let start = self.attr_c_start[a] as usize;
+            (self.children[start..start + self.attr_c_count[a] as usize].iter())
+                .all(|&c| self.kind(c) == NodeKind::Text)
+        })
+    }
+
     /// What [`Self::write_fraction_input_extends`] writes again: each
     /// `<fractionInput>` with no content (its label and descriptions
-    /// aside) and no `bindValueTo` whose `extend` is one bare reference
-    /// naming the one `<fractionInput>` written with that name, with that
-    /// attribute and that input.
+    /// aside) and no `bindValueTo` whose `extend` is one reference to the
+    /// one `<fractionInput>` written with the name it gives, by that name
+    /// alone or through what holds it, with that attribute and that input.
     pub(crate) fn fraction_input_extends(&self) -> Vec<(NodeId, AttrId, NodeId)> {
         let inputs = || {
             NodeId::below(self.len())
@@ -2169,8 +2239,29 @@ impl Dast {
             })
             .filter_map(|n| {
                 let a = self.attrs(n).find(|&a| self.attr_name(a) == "extend")?;
-                match names.get(self.bare_reference(a)?) {
-                    Some(&(1, source)) if source != n => Some((n, a, source)),
+                if let Some(name) = self.bare_reference(a) {
+                    return match names.get(name) {
+                        Some(&(1, source)) if source != n => Some((n, a, source)),
+                        _ => None,
+                    };
+                }
+                // One reached in what holds it (`$r[2].fr`, `$s.fr`).
+                let &[m] = self.attr_children(a) else {
+                    return None;
+                };
+                let [first, .., last] = self.macro_path(m) else {
+                    return None;
+                };
+                let [first, last] = [first, last].map(|&s| self.strings.get(s).trim());
+                match names.get(last) {
+                    Some(&(1, source))
+                        if source != n
+                            && !self.macro_ends_in_index(m)
+                            && self.held_in_one_named(source, first)
+                            && self.taken_reads_nothing(source, n) =>
+                    {
+                        Some((n, a, source))
+                    }
                     _ => None,
                 }
             })

@@ -298,8 +298,11 @@ impl Document {
         // naming that input has a `response` for too: recorded once. In a
         // copied answer that one is a copy of the input. The answer's own,
         // first here, stands in its place, after the `kept` before it.
+        // So is a choice answer's, which reads the place chosen where the
+        // `response` beside a `<parsons>` reads its text.
         let mut before = None;
         let mut kept = 0;
+        let mut own_choice = None;
         let mut recorded: Vec<(CellIdx, Option<CompIdx>)> = responses
             .into_iter()
             .enumerate()
@@ -327,6 +330,16 @@ impl Document {
                     })
                     .or_else(|| found.first().copied())
                     .or_else(|| self.referents_input(answer, k));
+                let choice = input.filter(|&c| {
+                    let response = self.component_type(c).response();
+                    matches!(response, Some(ResponseKind::Index(_)))
+                });
+                if is_own {
+                    own_choice = choice;
+                } else if choice.is_some() && choice == own_choice {
+                    before.get_or_insert(kept);
+                    return None;
+                }
                 let entry =
                     (input.is_some() || !is_own || recorded_value).then_some((submitted, input));
                 kept += usize::from(entry.is_some());

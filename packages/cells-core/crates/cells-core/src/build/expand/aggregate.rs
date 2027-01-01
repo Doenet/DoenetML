@@ -38,9 +38,13 @@ impl<'c> Builder<'c> {
             if self.comp_instance[c.index()].is_none() {
                 continue;
             }
-            if let Some(Scored::Aggregates { .. }) =
-                self.components.component_type[c.index()].scored()
-            {
+            let ty = self.components.component_type[c.index()];
+            // A document in the document holds the credit of what is in it,
+            // which counts in the one around it on its own (#5574).
+            if c != root && ty.plays(Role::Root) {
+                self.credit(c);
+            }
+            if let Some(Scored::Aggregates { .. }) = ty.scored() {
                 if self.aggregates_scores(c).ever() {
                     self.credit(c);
                 } else {

@@ -898,18 +898,27 @@ impl Seal<'_> {
         elems: &[ElemId],
         blank: bool,
     ) -> bool {
-        if ty.default_sel() != Some(PropSel::At(PropAt::List)) {
-            return false;
+        // A sequence counted when compiled beside one counted when built.
+        let shown = self.lists_shown(branches, elems);
+        let any = |is: fn(ComponentType) -> bool| {
+            (shown.iter()).any(|&(b, x)| is(self.view(b).row(x).component_type))
+        };
+        if any(crate::components::values::sequence::is_static_sequence)
+            && any(ComponentType::counts_sequence_when_built)
+        {
+            return true;
         }
         // Capped ones: the stand-in's length is the shown one's.
         if ty.live_len().is_some() {
             return false;
         }
+        if ty.default_sel() != Some(PropSel::At(PropAt::List)) {
+            return false;
+        }
         // Each member a list of its own, written in the branch, or an
         // extend of one: one that stands for a list (a group, a choice) is
         // read through, as is.
-        let lens: Option<Vec<usize>> = self
-            .lists_shown(branches, elems)
+        let lens: Option<Vec<usize>> = shown
             .into_iter()
             .map(|(b, x)| {
                 let &(b, x) = self.list_chain(b, x).last()?;
@@ -1006,8 +1015,14 @@ impl Seal<'_> {
         for (b, x) in self.lists_shown(branches, elems) {
             for (t, x) in self.list_chain(b, x) {
                 let row = self.view(t).row(x);
+                // One with a live length already.
+                if row.component_type.live_len().is_some()
+                    || row.component_type.counts_sequence_when_built()
+                {
+                    continue;
+                }
                 if row.node == NodeId::NONE
-                    || crate::components::values::list::capped_of(row.component_type).is_none()
+                    || !crate::components::values::list::can_be_live(row.component_type)
                 {
                     return Vec::new();
                 }
@@ -1274,8 +1289,14 @@ impl Seal<'_> {
         };
         let def = &self.choices[cid.index()];
         let mut in_error = false;
+        let mut items = Vec::new();
         for &b in &def.branches {
-            in_error |= self.collect_or_collection(b, hit(b)?, name, 0)?;
+            in_error |= self.collect_or_collection(b, hit(b)?, name, 0, &mut items)?;
+        }
+        // Items that can be told, of types that don't join, are an error of
+        // their own.
+        if !items.is_empty() {
+            crate::components::types::join(&items)?;
         }
         in_error.then(|| self.reference_using(cid, name)).flatten()
     }
@@ -1283,13 +1304,15 @@ impl Seal<'_> {
     /// What element `x` of template `b`, named `name` in a branch, is to
     /// [`Self::boxed_in_a_branch`]: Some(true) a collect in error, or an
     /// unnamed choice holding one beside collections; Some(false) a
-    /// collection, or such a choice of collections; None anything else.
+    /// collection, or such a choice of collections; None anything else. Adds
+    /// to `items` the type of the items of each, where it can be told.
     fn collect_or_collection(
         &self,
         b: TemplateId,
         x: ElemId,
         name: &str,
         depth: u32,
+        items: &mut Vec<ComponentType>,
     ) -> Option<bool> {
         if self.collect_in_error(b, x) {
             return Some(true);
@@ -1304,11 +1327,100 @@ impl Seal<'_> {
                 let NameHit::One(z) = self.names.at(ib, ROOT_SCOPE, name) else {
                     return None;
                 };
-                in_error |= self.collect_or_collection(ib, z, name, depth + 1)?;
+                in_error |= self.collect_or_collection(ib, z, name, depth + 1, items)?;
             }
             return Some(in_error);
         }
-        self.collection_item(b, x).map(|_| false)
+        if let Some(item) = self.collection_item(b, x) {
+            items.push(item);
+            return Some(false);
+        }
+        if !self.gathers_what_is_in_error(b, x, 8) {
+            return None;
+        }
+        // The type a repeat writes is its items', whatever it reads.
+        if matches!(row.body, Body::Repeat { .. })
+            && row.node != NodeId::NONE
+            && let Some(a) = self.dast.attr_peek(row.node, "type")
+            && let &[n] = self.dast.attr_children(a)
+            && self.dast.kind(n) == NodeKind::Text
+            && let Some(item) = ComponentType::from_tag(self.dast.str(n).trim())
+        {
+            items.push(item);
+        }
+        Some(true)
+    }
+
+    /// Whether element `x` of template `t`, a group, a repeat or a select,
+    /// reads what is in error, in its content or in an attribute: a collect
+    /// with no `componentType`, or one in another such element (`<repeat
+    /// for="$q">`, `<group>$gq</group>`). What it holds can't be told then,
+    /// that error the one cause (DIAGNOSTICS-2.4, #4671).
+    fn gathers_what_is_in_error(&self, t: TemplateId, x: ElemId, depth: u32) -> bool {
+        let row = self.view(t).row(x);
+        if self.collect_in_error(t, x) {
+            return true;
+        }
+        let gathers = match row.body {
+            Body::Plain => row.component_type.plays(Role::Group),
+            _ => true,
+        };
+        if depth == 0 || !gathers {
+            return false;
+        }
+        let of_child = |t: TemplateId, c: &Child| match *c {
+            Child::Text(_) => false,
+            Child::Elem(y) => self.gathers_what_is_in_error(t, y, depth - 1),
+            Child::Macro(id) => match self.tables[t.index()].ref_child_plans[id.index()] {
+                RefChildPlan::Ref(p) => self.names_what_is_in_error(t, p, depth),
+                _ => false,
+            },
+        };
+        let of_template =
+            |b: TemplateId| (self.templates[b.index()].children.iter()).any(|c| of_child(b, c));
+        let held = match row.body {
+            Body::Repeat { template } => of_template(template),
+            Body::Choice(c) => (self.choices[c.index()].branches.iter()).any(|&b| of_template(b)),
+            _ => false,
+        };
+        if held
+            || (self.templates[t.index()].elems[x.index()].children.iter()).any(|c| of_child(t, c))
+        {
+            return true;
+        }
+        if row.node == NodeId::NONE || self.dast.kind(row.node) != NodeKind::Element {
+            return false;
+        }
+        let d = self.dast;
+        let read: Vec<NodeId> = (d.attrs(row.node))
+            .flat_map(|a| d.attr_children(a).iter().copied())
+            .filter(|&n| d.kind(n) == NodeKind::Macro)
+            .collect();
+        !read.is_empty()
+            && (self.ar.refs.iter().enumerate())
+                .filter(|(_, plan)| read.contains(&plan.node))
+                .any(|(i, _)| self.names_what_is_in_error(t, RefId::from_index(i), depth))
+    }
+
+    /// Whether reference `p`, written in template `t`, names what
+    /// [`Self::gathers_what_is_in_error`] finds in error, or an entry of a
+    /// collect that is, which names nothing.
+    fn names_what_is_in_error(&self, t: TemplateId, p: RefId, depth: u32) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let mut at = t;
+        for _ in 0..plan.hops {
+            match self.templates[at.index()].parent {
+                Some((up, _)) => at = up,
+                None => return false,
+            }
+        }
+        match plan.steps.last() {
+            Some(Step::Nothing) => true,
+            Some(&Step::Elem(y)) if plan.steps.len() == 1 => {
+                self.gathers_what_is_in_error(at, y, depth.saturating_sub(1))
+            }
+            _ => false,
+        }
     }
 
     /// Whether element `x` of template `b` is a collect in error for want

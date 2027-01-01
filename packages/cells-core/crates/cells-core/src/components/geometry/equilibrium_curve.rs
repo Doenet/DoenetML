@@ -86,6 +86,10 @@ component! {
         // point's two sides in turn (ADR 0091, amended).
         controlVectors: by_planner { derived, expr_when: controlVectors },
         controlPoints: by_planner { derived, expr_when: controlPoints },
+        // The same, each through point's two sides a pair, for a second
+        // index that a value gives (`$c.controlVectors[2][$n]`, #5265).
+        controlVectorSides: by_planner { derived, private, expr_when: controlVectors },
+        controlPointSides: by_planner { derived, private, expr_when: controlPoints },
         extrapolateBackwardMode: by_planner { text, derived },
         extrapolateForwardMode: by_planner { text, derived },
     }
@@ -176,7 +180,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx,
         &mut wiring,
         &mut wires.controls,
-        [at.controlVectors, at.controlPoints],
+        [
+            at.controlVectors,
+            at.controlPoints,
+            at.controlVectorSides,
+            at.controlPointSides,
+        ],
+        None,
     );
     let ends = wires.ends.take();
     plain::plan_spline_extras(

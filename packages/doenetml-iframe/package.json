@@ -106,6 +106,7 @@
                 "package.json",
                 "dist/iframe-viewer/*",
                 "dist/iframe-editor/*",
+                "../../scripts/check-declarations.ts",
                 "../../scripts/published-build-guard.ts"
             ],
             "output": [

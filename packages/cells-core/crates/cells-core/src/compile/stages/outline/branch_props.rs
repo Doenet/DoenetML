@@ -849,7 +849,11 @@ impl Outlining<'_> {
             let kept = match path.is_empty() {
                 // What the cases hold: lists of values of types that join.
                 true => self.rd().lists_of_one_type(cid, id),
-                false => self.rd().iface_collection(cid, &path).is_some(),
+                // A sort's item is no type until what it orders settles.
+                false => {
+                    self.rd().iface_collection(cid, &path).is_some()
+                        || self.rd().lists_of_one_type(cid, id)
+                }
             };
             if kept {
                 self.settled.case_lists.insert((cid, path), id);
@@ -1022,11 +1026,12 @@ impl Outlining<'_> {
         let d = self.dast;
         let branches = self.settled.choices[cid.index()].branches.clone();
         // A `<list>` is of a type only once the lists settle.
+        let ty = |b: TemplateId, x: ElemId| self.outlined(b).elems[x.index()].component_type;
         let all = branches.iter().all(|&b| {
             matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
                 if self.rd().collection_item(b, x).is_some()
-                    || crate::components::values::list::is_list(
-                        self.outlined(b).elems[x.index()].component_type))
+                    || crate::components::values::list::is_list(ty(b, x))
+                    || ty(b, x).is_listed())
         });
         // Points a repeat makes beside a list of points: lists of two types.
         let of = |b: TemplateId| match self.rd().iface_hit(b, &path) {
@@ -1043,7 +1048,8 @@ impl Outlining<'_> {
         let structural = copied
             || branches.iter().any(|&b| {
                 matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
-                if !matches!(self.outlined(b).elems[x.index()].body, Body::Plain))
+                if ty(b, x).is_listed()
+                    || !matches!(self.outlined(b).elems[x.index()].body, Body::Plain))
             });
         let list = d.case_lists().and_then(|made| {
             made.lists.iter().find(|(names, _)| {
@@ -1234,6 +1240,11 @@ impl Outlining<'_> {
                         {
                             self.make_branch_item(cid, Box::new([]), scope, m, i, expr, &rest);
                         }
+                        // And one into an iteration that is a conditional
+                        // showing lists of points (#4584).
+                        if self.rd().shows_lists_of_points(cid) && self.is_an_iteration(at, id) {
+                            self.make_branch_item(cid, Box::new([]), scope, m, i, expr, &rest);
+                        }
                         continue;
                     }
                     let own = el.name != StrId::NONE
@@ -1288,6 +1299,18 @@ impl Outlining<'_> {
             }
         }
         out
+    }
+
+    /// Whether element `e` of template `t` is all that an iteration of the
+    /// repeat named `id` holds.
+    fn is_an_iteration(&self, (t, e): (TemplateId, ElemId), id: NameId) -> bool {
+        self.rd().only_elem(t) == Some(e)
+            && self.outlined(t).parent.is_some_and(|(rt, re)| {
+                let repeat = &self.outlined(rt).elems[re.index()];
+                matches!(repeat.body, Body::Repeat { .. })
+                    && repeat.name != StrId::NONE
+                    && self.settled.names.id_of(self.dast, repeat.name) == Some(id)
+            })
     }
 
     /// Make the clones of each copied group interface path `path` names in

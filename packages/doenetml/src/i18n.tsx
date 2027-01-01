@@ -13,7 +13,7 @@ import {
     withDiagnosticPolicy,
 } from "./diagnostic-fallback";
 import React from "react";
-import type { DastRoot } from "@doenet/parser";
+import type { DastElement, DastRoot } from "@doenet/parser";
 import { useAppSelector, useAppStore } from "./state/hooks";
 import { sendDiagnostics } from "./state/instance";
 import {
@@ -189,26 +189,27 @@ export function useLocaleCatalogs(
  * `DocViewer` hands its core `availableCatalogs`. `undefined` when there
  * are none, so the host's `localeResources` alone go to the core.
  */
-export { localeResourceKey };
+export { directionOf, localeResourceKey };
 
 export const ContentCatalogsContext = React.createContext<
     Record<string, string> | undefined
 >(undefined);
 
 /**
- * The catalogs among `catalogs` that `contentLocale` reaches, as
+ * The catalogs among `catalogs` that `contentLocales` reach, as
  * `DocViewer`'s `contentCatalogsOnHand`: only the content's, so a change of
  * the chrome's language does not reload the document, and not English's.
  */
 export function contentCatalogsOf(
-    contentLocale: string,
+    contentLocales: string | string[],
     catalogs: Record<string, string> | null | undefined,
 ): Record<string, string> | undefined {
     // English is the core's own, so its catalog adds nothing, and would
     // reload every English document when it arrived.
-    const reachable = reachableCatalogLocales([contentLocale], catalogs).filter(
-        (tag) => tag !== DEFAULT_LOCALE,
-    );
+    const reachable = reachableCatalogLocales(
+        [contentLocales].flat(),
+        catalogs,
+    ).filter((tag) => tag !== DEFAULT_LOCALE);
     if (reachable.length === 0 || !catalogs) return undefined;
     return Object.fromEntries(reachable.map((tag) => [tag, catalogs[tag]]));
 }
@@ -266,7 +267,30 @@ export function authoredDocumentLang(dast: DastRoot): string | undefined {
     const document = dast.children.find(
         (child) => child.type === "element" && child.name === "document",
     );
-    if (document?.type !== "element") return undefined;
+    return document?.type === "element" ? authoredLang(document) : undefined;
+}
+
+/** The languages every `<document>` of `dast` writes, those inside another
+ * too (#5574), in order, joined by commas: a string stays the same from one
+ * render to the next. */
+function documentLangs(dast: DastRoot): string {
+    const langs = new Set<string>();
+    const visit = (node: DastRoot | DastElement) => {
+        for (const child of node.children) {
+            if (child.type !== "element") continue;
+            const lang =
+                child.name === "document" ? authoredLang(child) : undefined;
+            if (lang !== undefined)
+                langs.add(resolveDocumentLocale(lang, undefined));
+            visit(child);
+        }
+    };
+    visit(dast);
+    return [...langs].join(",");
+}
+
+/** A `<document>`'s `lang`: one text child, its name in any case. */
+function authoredLang(document: DastElement): string | undefined {
     const attributes = document.attributes ?? {};
     const name = Object.keys(attributes).find(
         (n) => n.toLowerCase() === "lang",
@@ -326,17 +350,26 @@ export function DocumentI18nProvider({
     const authored = useAppSelector((state) =>
         authoredDocumentLang(state.dast.dastFromSource),
     );
+    const dast = useAppSelector((state) => state.dast.dastFromSource);
+    const langsKey = React.useMemo(() => documentLangs(dast), [dast]);
     const contentLocale = resolveDocumentLocale(authored, documentLocale);
     const chromeLocale = resolveUiLocale(uiLocale, contentLocale);
+    // The catalogs of the documents in the document too.
+    const contentLocales = React.useMemo(
+        () => [
+            ...new Set([contentLocale, ...langsKey.split(",")].filter(Boolean)),
+        ],
+        [contentLocale, langsKey],
+    );
     const catalogs = useLocaleCatalogs(
-        [chromeLocale, contentLocale],
+        [chromeLocale, ...contentLocales],
         localeResources,
     );
     const contentCatalogsKey = localeResourceKey(
-        contentCatalogsOf(contentLocale, catalogs),
+        contentCatalogsOf(contentLocales, catalogs),
     );
     const contentCatalogs = React.useMemo(
-        () => contentCatalogsOf(contentLocale, catalogs),
+        () => contentCatalogsOf(contentLocales, catalogs),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [contentCatalogsKey],
     );
@@ -360,5 +393,29 @@ export function DocumentI18nProvider({
                 </ContentLocaleContext.Provider>
             </ContentI18nContext.Provider>
         </I18nContext.Provider>
+    );
+}
+
+/**
+ * What is inside a document in another language than the one around it
+ * (#5574): the words the viewer writes of the content are in `lang`, as
+ * `DocumentI18nProvider` has them in the outermost document's.
+ */
+export function NestedDocumentI18nProvider({
+    lang,
+    children,
+}: React.PropsWithChildren<{ lang: string }>) {
+    const catalogs = React.useContext(ContentCatalogsContext);
+    const content = useChromeI18n(lang, catalogs);
+    const locale = React.useMemo(
+        () => ({ locale: content.locale, dir: content.dir }),
+        [content.locale, content.dir],
+    );
+    return (
+        <ContentI18nContext.Provider value={content.translate}>
+            <ContentLocaleContext.Provider value={locale}>
+                {children}
+            </ContentLocaleContext.Provider>
+        </ContentI18nContext.Provider>
     );
 }

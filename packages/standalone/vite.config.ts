@@ -1,6 +1,10 @@
 import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
 import { viteStaticCopy } from "vite-plugin-static-copy";
+import {
+    BUNDLED_TYPES,
+    checkDeclarations,
+} from "../../scripts/check-declarations";
 import { createPackageJsonTransformer } from "../../scripts/transform-package-json";
 import { version } from "./package.json";
 import {
@@ -22,7 +26,18 @@ export default defineConfig({
     base: "./",
     plugins: [
         ignoreWireitCachesPlugin(),
-        dts({ rollupTypes: true }),
+        dts({
+            rollupTypes: true,
+            // As in `packages/doenetml/vite.config.ts`: the private packages'
+            // types, and the viewer's, are written into the declarations,
+            // which otherwise import them from paths in this repository.
+            pathsToAliases: false,
+            bundledPackages: ["@doenet/doenetml", ...BUNDLED_TYPES],
+            afterBuild: () =>
+                checkDeclarations("dist", (id) =>
+                    /^react(-dom)?(\/|$)/.test(id),
+                ),
+        }),
         viteStaticCopy({
             targets: [
                 {

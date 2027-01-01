@@ -1,6 +1,7 @@
 import React from "react";
 import { useChromeLangDir, useT } from "../../i18n";
 import { useMathJaxOutOfTabOrder } from "@doenet/doenetml-editor/mathjax-tab-order.js";
+import { DrawnDisabledContext } from "../../viewer/waiting-for-saved-work";
 
 /**
  * The control that opens and closes a disclosure (a collapsible section or
@@ -11,11 +12,16 @@ import { useMathJaxOutOfTabOrder } from "@doenet/doenetml-editor/mathjax-tab-ord
  * is drawn. MathJax makes each expression it typesets a tab stop, which
  * inside a button would be a second stop on the same control, so typeset
  * math in it is kept out of the tab order (#2927).
+ *
+ * While the viewer waits for the saved work it can't be pressed (#5943): it
+ * is grayed and `aria-disabled`, and stays a tab stop, so that what it
+ * heads can still be read.
  */
 export function DisclosureButton({
     open,
     contentId,
     children,
+    style,
     ...rest
 }: {
     open: boolean;
@@ -28,6 +34,7 @@ export function DisclosureButton({
     Record<`data-${string}`, string>) {
     const ref = React.useRef<HTMLButtonElement>(null);
     useMathJaxOutOfTabOrder(ref);
+    const held = React.useContext(DrawnDisabledContext);
     return (
         <button
             ref={ref}
@@ -36,11 +43,20 @@ export function DisclosureButton({
             aria-expanded={open}
             aria-controls={open ? contentId : undefined}
             {...rest}
+            {...(held ? { "aria-disabled": true } : {})}
+            style={held ? { ...style, ...HELD_STYLE } : style}
         >
             {children}
         </button>
     );
 }
+
+/** As the disabled buttons beside it. */
+const HELD_STYLE: React.CSSProperties = {
+    backgroundColor: "var(--mainGray)",
+    color: "black",
+    cursor: "not-allowed",
+};
 
 /**
  * The words after a disclosure's heading, "(click to open)" or "(click to

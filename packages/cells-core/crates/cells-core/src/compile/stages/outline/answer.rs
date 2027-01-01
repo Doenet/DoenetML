@@ -52,8 +52,21 @@ impl Outlining<'_> {
         }
     }
 
+    /// The clones of answers, in the order they were made.
+    pub(super) fn answer_clones(&self) -> Vec<(TemplateId, ElemId)> {
+        self.work
+            .to_plan
+            .iter()
+            .copied()
+            .filter(|&(t, e)| {
+                let el = &self.outlined(t).elems[e.index()];
+                el.cloned && el.component_type.def().machinery == Some(Machinery::Answer)
+            })
+            .collect()
+    }
+
     /// The children outlining made for each answer (its responses, an
-    /// implicit input), cloned into every clone of it a copy made, which
+    /// implicit input), cloned into each of `clones` of it a copy made, which
     /// was cloned before they were: an unlinked copy's (#4073), so
     /// planning, which plans the clone as its original and remaps what that
     /// writes, gives each to the clone's own, and the clone grades its own
@@ -62,17 +75,7 @@ impl Outlining<'_> {
     /// row 75).
     /// Clones of clones in the order they were made, so a clone's original
     /// has its own first.
-    pub(super) fn clone_answer_children(&mut self) {
-        let clones: Vec<(TemplateId, ElemId)> = self
-            .work
-            .to_plan
-            .iter()
-            .copied()
-            .filter(|&(t, e)| {
-                let el = &self.outlined(t).elems[e.index()];
-                el.cloned && el.component_type.def().machinery == Some(Machinery::Answer)
-            })
-            .collect();
+    pub(super) fn clone_answer_children(&mut self, clones: Vec<(TemplateId, ElemId)>) {
         for (t, ne) in clones {
             // A clone boxed already (one in a copy of what holds the copy,
             // a cycle: CORE-REQUESTS row 200) is planned as nothing, so
@@ -488,6 +491,64 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// The value recorder `x` (a `<parsons>`) records at a submission, as a
+    /// response, with where it is written.
+    fn held_recorder(&mut self, t: TemplateId, x: ElemId) -> Option<(NodeId, Held)> {
+        let el = &self.outlined(t).elems[x.index()];
+        let (ty, node) = (el.component_type, el.written());
+        let tag = self.dast.str(node).to_string();
+        let p = self.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(x)],
+            RefProp::named(ty, ty.canonical_prop("valueToRecordOnSubmit")),
+            RefDisplay::Spelled(format!("(the <{tag}> it records)").into()),
+        ));
+        let key = (self.rd().considered_key(&self.ar, t, p))
+            .or_else(|| self.rd().entries_key(&self.ar, t, p))?;
+        Some((node, Held::Value(key, p)))
+    }
+
+    /// Holds what each `<parsons>` in text, boolean or choice answer `e`, or naming
+    /// it with `forAnswer`, records, beside the input the answer compares
+    /// (ANSWERS-1.2): those outside it first, then in the order written.
+    fn hold_recorders(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        keys: &mut Vec<(InputKey, ElemId)>,
+        values: &mut Vec<(ValueKey, ElemId)>,
+    ) {
+        let mut recorders = (self.settled.for_answer_recorders.get(&(t, e)))
+            .cloned()
+            .unwrap_or_default();
+        let outside = recorders.len();
+        let mut own = None;
+        for k in self.rd().elem_children(t, e) {
+            let el = &self.outlined(t).elems[k.index()];
+            if el.component_type.records_on_submit() {
+                recorders.push(k);
+            } else if own.is_none() && el.component_type.response().is_some() {
+                own = Some((el.written(), Held::Input((0, k))));
+            }
+        }
+        if recorders.is_empty() {
+            return;
+        }
+        let mut held = Vec::new();
+        for (i, x) in recorders.into_iter().enumerate() {
+            if i == outside {
+                held.extend(own.take());
+            }
+            held.extend(self.held_recorder(t, x));
+        }
+        held.extend(own);
+        let inside = outside.min(held.len());
+        held[inside..].order_by_key(|&(at, _)| at.index());
+        for (_, one) in held {
+            self.hold_response(t, e, one, keys, values);
+        }
+    }
+
     /// The input or the value reference `m` names, as a response.
     fn held_by(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Result<Option<Held>> {
         let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m)?;
@@ -642,6 +703,7 @@ impl Outlining<'_> {
                 .plays(Role::ImplicitChoiceInput)
                 && self.outlined(t).elems[k.index()].written() == NodeId::NONE
         }) {
+            self.hold_recorders(t, e, &mut Vec::new(), &mut Vec::new());
             return Ok(());
         }
         self.settle_award_sources(t, e);
@@ -684,6 +746,7 @@ impl Outlining<'_> {
                     self.mark_award_values(t, a);
                 }
             }
+            self.hold_recorders(t, e, &mut Vec::new(), &mut Vec::new());
             return Ok(());
         }
         // A text answer with no input of its own types into one it makes
@@ -719,6 +782,7 @@ impl Outlining<'_> {
             }
             let (mut keys, mut values) = (Vec::new(), Vec::new());
             self.hold_named_in_content(t, e, &forms, &mut keys, &mut values)?;
+            self.hold_recorders(t, e, &mut keys, &mut values);
             return Ok(());
         }
         let mut inputs = Vec::new();
@@ -771,6 +835,7 @@ impl Outlining<'_> {
             }
         }
         if choice_inputs > 0 && inputs.len() == choice_inputs {
+            self.hold_recorders(t, e, &mut Vec::new(), &mut Vec::new());
             return Ok(());
         }
         // Those outside it naming it with `forAnswer`, first, in document
@@ -1223,21 +1288,7 @@ impl Outlining<'_> {
             }
         }
         for &x in &recorders {
-            let el = &self.outlined(t).elems[x.index()];
-            let ty = el.component_type;
-            let tag = d.str(el.written()).to_string();
-            let node = el.written();
-            let p = self.ar.push_ref(RefPlan::made(
-                0,
-                vec![Step::Elem(x)],
-                RefProp::named(ty, ty.canonical_prop("valueToRecordOnSubmit")),
-                RefDisplay::Spelled(format!("(the <{tag}> it records)").into()),
-            ));
-            if let Some(key) = (self.rd().considered_key(&self.ar, t, p))
-                .or_else(|| self.rd().entries_key(&self.ar, t, p))
-            {
-                held.push((node, Held::Value(key, p)));
-            }
+            held.extend(self.held_recorder(t, x));
         }
         if placeless && types.iter().any(|&ty| ty != types[0]) {
             self.settled.undecided_responses.insert((t, e), ());

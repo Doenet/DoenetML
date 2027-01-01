@@ -488,18 +488,6 @@ impl<'c> Stamp<'c> {
                             .into_iter()
                             .map(|n| (self.or_missing(n), label.clone()))
                             .collect();
-                        if targets
-                            .iter()
-                            .any(|&(n, _)| self.value_type(n) == PortType::Text)
-                        {
-                            self.fail(Error::UnsupportedFor {
-                                reason: "textInMath",
-                                message: format!(
-                                    "a text value (${}) inside math",
-                                    self.c.ref_display(p)
-                                ),
-                            });
-                        }
                         targets
                     }
                 }

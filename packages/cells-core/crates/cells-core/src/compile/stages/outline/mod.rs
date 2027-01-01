@@ -173,7 +173,7 @@ struct Outlining<'a> {
     /// The conditionals written directly in a `<boolean>` or a
     /// `<booleanInput>`: a case of text and references there is a boolean
     /// of its own, which a condition reads as the case shown (#5217).
-    boolean_choices: std::collections::HashSet<NodeId>,
+    boolean_choices: crate::fx::HashSet<NodeId>,
     /// Whether the element whose children are being outlined, or the
     /// nearest one that does not stand as its children, keeps blank text
     /// (ADR 0096).
@@ -558,13 +558,22 @@ impl<'a> Outlining<'a> {
         crate::trace::span("answer children").run(|| self.add_answer_children());
         self.settled.answers_outlined = true;
         self.make_branch_responses();
+        // One of a copy's own responses waits for the copy's.
+        let mut waiting = Vec::new();
         for (t, e) in std::mem::take(&mut self.response_extends) {
-            if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
-                self.boxes
-                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+            match self.with_clones(|cp| cp.plan_extend(t, e)) {
+                Ok(_) => {}
+                Err(crate::error::Error::NoResponse(_)) => waiting.push((t, e)),
+                Err(error) => {
+                    self.boxes
+                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error)
+                }
             }
         }
-        crate::trace::span("answer clones").run(|| self.clone_answer_children());
+        crate::trace::span("answer clones").run(|| {
+            let clones = self.answer_clones();
+            self.clone_answer_children(clones);
+        });
         // An extend of an answer: its clones, of the answer's children and
         // of those outlining made for it, and the clone it then is; or the
         // error at what it writes that it can't.
@@ -576,6 +585,9 @@ impl<'a> Outlining<'a> {
         }
         for (t, e) in std::mem::take(&mut self.answer_extends) {
             self.settle_answer_extend_clone(t, e);
+            // Made already, for what reads inside it: before its referent
+            // had its responses, which it then has none of.
+            let early = self.expanded.contains(&(t, e));
             // A failure boxes the extend itself.
             let _ = self.expand_container_copy(t, e);
             if self.outlined(t).elems[e.index()].extend.is_some()
@@ -591,7 +603,16 @@ impl<'a> Outlining<'a> {
                 {
                     let from = map.from;
                     self.work.clones.of.insert((t, e), ((from, r), e));
+                    if early {
+                        self.clone_answer_children(vec![(t, e)]);
+                    }
                 }
+            }
+        }
+        for (t, e) in waiting {
+            if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
+                self.boxes
+                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
             }
         }
         self.settle_clones_outlined();
@@ -1331,17 +1352,10 @@ impl<'a> Outlining<'a> {
                 },
                 None => Error::UnsupportedTag(tag.to_string()),
             })?;
-        // A `<document>` inside another is a transparent container, the
-        // outer one the root (CORE-REQUESTS 54); refused when it writes a
-        // language other than the one around it.
-        let component_type = if component_type.plays(Role::Root) && parent.is_some() {
-            nested_document_lang(d, el)?;
-            Role::Group.ty()
-        } else {
-            component_type
-        };
-        // `<matrixInput bindValueTo>` is a bound one.
-        let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
+        // `<matrixInput bindValueTo>` is a bound one, and so is one made of
+        // it (`extend`, REFERENCES-1.3; `copy`, COPIES-1.1).
+        let component_type = component_type
+            .rewritten(|attr| d.attr(el, attr).is_some() || d.made_of_one_writing(el, attr));
         // A sequence whose count follows a value is a structural one (ADR
         // 0041, decision 2), told from what its attributes hold: literal
         // numbers or constant math, or, for a sequence of letters or math,
@@ -1353,20 +1367,23 @@ impl<'a> Outlining<'a> {
             None => crate::components::values::typed_sequence::SeqKind::Number,
         };
         // One written with more values than a static sequence holds has them
-        // as one whose count follows a value does (#4348).
-        let long = crate::components::values::sequence::is_static_sequence(component_type) && {
-            let number = |attr| {
-                let text = d.attr_peek(el, attr).and_then(|a| self.rd().attr_text(a))?;
-                let text = text.trim();
-                text.parse::<f64>()
-                    .ok()
-                    .or_else(|| crate::compile::constant_math(text))
+        // as one whose count follows a value does (#4348), as has one an
+        // earlier compile found needs a live length (ADR 0143).
+        let live = self.boxes.live_lists.is_some_and(|l| l.contains(&el));
+        let long = live
+            || crate::components::values::sequence::is_static_sequence(component_type) && {
+                let number = |attr| {
+                    let text = d.attr_peek(el, attr).and_then(|a| self.rd().attr_text(a))?;
+                    let text = text.trim();
+                    text.parse::<f64>()
+                        .ok()
+                        .or_else(|| crate::compile::constant_math(text))
+                };
+                crate::components::values::sequence::is_long(
+                    typed,
+                    ["from", "to", "step", "length"].map(number),
+                )
             };
-            crate::components::values::sequence::is_long(
-                typed,
-                ["from", "to", "step", "length"].map(number),
-            )
-        };
         let component_type = component_type
             .laid_out(|attr| {
                 !long
@@ -2153,13 +2170,19 @@ impl<'a> Outlining<'a> {
     /// The settings math operator `el` gives the `<math>`s written in it:
     /// its literal ones, else those `around` gives it.
     fn operator_read_of(&self, el: NodeId, around: Option<OperatorRead>) -> OperatorRead {
+        use crate::components::operators::over_math;
         let d = self.dast;
         let text = |name: &str| d.attr_peek(el, name).and_then(|a| self.rd().attr_text(a));
         let flag = |name: &str| text(name).map(|s| !s.trim().eq_ignore_ascii_case("false"));
         let around = around.unwrap_or_default();
         OperatorRead {
             split: flag("splitSymbols").or(around.split),
-            function_symbols: text("functionSymbols").or(around.function_symbols),
+            // No attribute of a tag that computes with maths (#5898).
+            function_symbols: (ComponentType::from_tag(d.str(el)))
+                .is_none_or(|ty| !over_math::computes_with_maths(ty))
+                .then(|| text("functionSymbols"))
+                .flatten()
+                .or(around.function_symbols),
             scientific: flag("parseScientificNotation").or(around.scientific),
             // Read here: it reaches the `<math>`s in it.
             function_refs: d
@@ -2449,10 +2472,12 @@ impl<'a> Outlining<'a> {
                     }
                     // An input stands for no value: in a `<group>` a tag
                     // reads the values of, an error at it, and the group
-                    // is what else it holds (REFERENCES-1.11).
+                    // is what else it holds (REFERENCES-1.11). So it is in a
+                    // `<text>` (#5340).
                     if let Some(o) = owner
                         && ComponentType::from_tag(tag).is_some_and(ComponentType::is_input)
-                        && self.in_group_read_as_values(t, o)
+                        && (self.in_group_read_as_values(t, o)
+                            || self.outlined(t).elems[o.index()].component_type.tag() == "text")
                     {
                         if let Some(error) = self.rd().input_in_value(n) {
                             self.ar.error_at(n, &error);
@@ -2948,58 +2973,6 @@ impl<'a> Outlining<'a> {
             );
         }
     }
-}
-
-/// Check nested `<document>` `n`'s `lang`: none, or the language of the
-/// nearest `<document>` around it, which it then reads as its own. Another
-/// would be content in a language the core's words are not in (it has one
-/// set, the host's or the root's): refused rather than shown in the wrong
-/// language. Written around nothing (the host's language, unknown at
-/// compile), a language of its own is refused as well.
-fn nested_document_lang(d: &Dast, n: NodeId) -> Result<()> {
-    let lang_of = |k: NodeId| -> Option<String> {
-        let a = d.attr(k, "lang")?;
-        let text: String = d
-            .attr_children(a)
-            .iter()
-            .filter(|&&c| d.kind(c) == NodeKind::Text)
-            .map(|&c| d.str(c))
-            .collect();
-        let text = text.trim().to_ascii_lowercase();
-        (!text.is_empty()).then_some(text)
-    };
-    let Some(own) = lang_of(n) else {
-        return Ok(());
-    };
-    // The documents around `n`, outermost first, found from the root.
-    fn path_to(d: &Dast, at: NodeId, n: NodeId, docs: &mut Vec<NodeId>) -> bool {
-        if at == n {
-            return true;
-        }
-        let is_doc = at != Dast::ROOT && d.kind(at) == NodeKind::Element && d.str(at) == "document";
-        if is_doc {
-            docs.push(at);
-        }
-        for &k in d.children(at) {
-            if path_to(d, k, n, docs) {
-                return true;
-            }
-        }
-        if is_doc {
-            docs.pop();
-        }
-        false
-    }
-    let mut docs = Vec::new();
-    path_to(d, Dast::ROOT, n, &mut docs);
-    let around = docs.iter().rev().find_map(|&k| lang_of(k));
-    if around.as_deref() == Some(own.as_str()) {
-        return Ok(());
-    }
-    Err(Error::Unsupported(
-        "a nested document's lang must match its parent's; per-section languages are not supported yet"
-            .into(),
-    ))
 }
 
 /// Mark every attribute of element `n` and of the elements inside it read:

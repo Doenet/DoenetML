@@ -114,14 +114,18 @@ pub enum Error {
     /// An `extend` of a value writes children: the value is made from its
     /// content, so new content would make a different value, which an
     /// extend, the same thing again, can't be (REFERENCES-1.9).
-    #[error(
-        "this extend of '{referent}' has content of its own, but an extend is the same <{tag}> again, and one made with other content would be another; remove the content, or use copy to make a new <{tag}> from '{referent}'"
-    )]
+    #[error("{}", match written {
+        Some(written) => format!("Children written inside an `extend` of a `<{tag}>` would change what it holds, but an extend is the same `<{tag}>` as `{referent}`. To make a new `<{tag}>` from `{referent}` and more, write `<{tag}>{referent}{written}</{tag}>`."),
+        None => format!("this extend of '{referent}' has content of its own, but an extend is the same <{tag}> again, and one made with other content would be another; remove the content, or use copy to make a new <{tag}> from '{referent}'"),
+    })]
     ExtendChildrenChangeContent {
         /// The referent, as written.
         referent: String,
         /// The extend's tag.
         tag: String,
+        /// What is written in it, where it is text and references, which
+        /// a new value may hold beside the referent.
+        written: Option<String>,
     },
     /// An `extend` writes only a `<label>`, a `<shortDescription>` or a
     /// `<description>` that its tag takes no such child for: it can't be
@@ -334,9 +338,7 @@ pub enum Error {
     /// An element's `extend` names a component of another type that the
     /// build cannot make one of the element's type: a conversion REFERENCES-2.2
     /// allows that it does not run yet, or a pair only the build sees.
-    #[error(
-        "cannot extend a <{referent_type}> (extend=\"${referent}\") as a <{component_type}>: a <{referent_type}> is not a <{component_type}>, and this core cannot make one of it yet"
-    )]
+    #[error("{}", not_made_from(referent, referent_type, component_type))]
     ExtendTypeMismatch {
         /// The `extend` reference.
         referent: String,
@@ -1435,6 +1437,33 @@ fn choice_not_constant(c: &ChoiceNotConstant) -> String {
             "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
         ),
     }
+}
+
+/// Why a `<made>` can't be made from `$referent`, a `<from>`, and what to
+/// write (DIAGNOSTICS-2.3): a group or a paragraph is no kind of value, so
+/// it holds the reference.
+fn not_made_from(referent: &str, from: &str, made: &str) -> String {
+    use crate::components::ComponentType;
+    use crate::components::types::TypeKind;
+    let of = |ty: ComponentType, kind| ty.typing().is_some_and(|t| t.kind == kind);
+    let value = ComponentType::from_tag(from).is_some_and(|t| of(t, TypeKind::Value));
+    let holds = match ComponentType::from_tag(made) {
+        Some(ty) if ty.plays(crate::components::Role::Group) => {
+            format!(" To put it in a group, write `<{made}>${referent}</{made}>`.")
+        }
+        Some(ty) if value && crate::components::has_no_place_in_a_graph(ty) => {
+            format!(" To show it in one, write `<{made}>${referent}</{made}>`.")
+        }
+        Some(ty) if of(ty, TypeKind::Content) => String::new(),
+        _ => {
+            return format!(
+                "cannot extend a <{from}> (extend=\"${referent}\") as a <{made}>: a <{from}> is not a <{made}>, and this core cannot make one of it yet"
+            );
+        }
+    };
+    format!(
+        "A `<{made}>` can't be made from `${referent}`, a `<{from}>`: a `<{from}>` keeps its kind when a tag is made from it.{holds} To show it as it is, write `${referent}`."
+    )
 }
 
 /// Reference `written` before its last index.

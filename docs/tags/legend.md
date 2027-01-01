@@ -502,12 +502,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no error at "$gp[$five]"'
-    cells:
-        ref: "#5839"
-        reason: "the error is at the label"
-        fails:
-            - 'after the load: no error at "$gp[$five]"'
-            - 'after the load: unexpected error cells-unsupported at "<label forObject=\"$gp[$five]\">none</label>"'
 ```
 
 ## Placement

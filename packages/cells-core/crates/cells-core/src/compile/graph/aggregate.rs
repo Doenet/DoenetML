@@ -37,6 +37,10 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
+            // A document in the document (#5574).
+            if c != root && self.component_type(c).plays(Role::Root) {
+                self.credit(c);
+            }
             if let Some(Scored::Aggregates { .. }) = self.component_type(c).scored() {
                 if self.aggregates_scores(c).ever() {
                     self.credit(c);
@@ -196,7 +200,7 @@ impl<'c> Stamp<'c> {
                     Collection::Gathered => self
                         .collected
                         .get(&(t, e))
-                        .map(|(copies, _)| copies.clone())
+                        .map(|gathered| gathered.copies.clone())
                         .unwrap_or_default(),
                     _ => match self.c.plans.templates[t.index()].row(e).body {
                         // A function iterates': its item. A repeat's: the
@@ -482,7 +486,9 @@ impl<'c> Stamp<'c> {
     /// from.
     fn follows_counts(&self, c: Comp) -> bool {
         let Comp::Elem(t, e) = c else { return false };
-        self.collected.get(&(t, e)).is_some_and(|(_, f)| *f)
+        self.collected
+            .get(&(t, e))
+            .is_some_and(|gathered| gathered.follows)
     }
 
     /// Whether `c` is a load-time choice (a `<select>`), whose picks a

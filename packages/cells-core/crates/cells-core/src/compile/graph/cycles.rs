@@ -979,13 +979,33 @@ fn loop_references(
                 }
             }
         }
-        // A reference that makes the element (`extend`, `copy`) is
-        // marked at the element, the tag it makes (DIAGNOSTICS-2.5, #5013).
-        let makes: Vec<NodeId> = ["extend", "copy"]
+        // A copy writes its source again, so one whose source reads the
+        // copy (`<math name="a" copy="$b"/><math name="b">$a</math>`) is
+        // on the loop by both references, though its source is on none
+        // (NAMES-1.7, DIAGNOSTICS-2.5, #5233).
+        for m in ["copy", "copyWithState"]
             .into_iter()
             .filter_map(|name| d.attr_peek(node, name))
             .flat_map(|a| d.attr_children(a).iter().copied())
-            .collect();
+        {
+            let Some((xt, x)) = plan_of.get(&m).and_then(|p| target(t, p)) else {
+                continue;
+            };
+            let of = tpls[xt.index()].row(x).node;
+            if of == NodeId::NONE || elems.binary_search(&(xt, x)).is_ok() {
+                continue;
+            }
+            let back = (d.attrs(of).flat_map(|a| d.attr_children(a).iter().copied()))
+                .chain(d.children(of).iter().copied())
+                .filter(|k| {
+                    (plan_of.get(k).and_then(|p| target(xt, p)))
+                        .is_some_and(|y| elems.binary_search(&y).is_ok())
+                });
+            for k in back {
+                marks.extend([(false, m), (false, k)]);
+                holders.extend([(false, node), (false, of)]);
+            }
+        }
         for m in d
             .attrs(node)
             .flat_map(|at| d.attr_children(at).iter().copied())
@@ -1070,8 +1090,7 @@ fn loop_references(
             };
             let on_loop = |x: &(TemplateId, ElemId)| elems.binary_search(x).is_ok();
             if let Some(x) = plans.iter().find_map(|p| target(t, p).filter(on_loop)) {
-                let at = if makes.contains(&m) { node } else { m };
-                marks.push((declared(x), at));
+                marks.push((declared(x), m));
                 holders.push((declared(x), node));
             } else if let Some(x) = plans.iter().find_map(|p| indexed(t, p).filter(on_loop)) {
                 by_index.push((declared(x), m, node));
@@ -1082,8 +1101,7 @@ fn loop_references(
             }) {
                 // Through a conditional's case too (`<math extend="$c2"/>`
                 // of one whose case holds the next on the loop, #5013).
-                let at = if makes.contains(&m) { node } else { m };
-                by_holder.push((declared(x), at, node));
+                by_holder.push((declared(x), m, node));
             }
             // An index on the loop (`$l[$i]` in `i`): an error at it and at
             // the reference it is written in (NAMES-1.7).

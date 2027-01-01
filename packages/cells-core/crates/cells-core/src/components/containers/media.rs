@@ -155,6 +155,23 @@ fn settled(ctx: &mut PlanCtx<'_, '_>, size: &str) -> Layout {
     }
 }
 
+/// The text an attribute of `nodes`, text and references, writes.
+pub(crate) fn text_written(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+) -> crate::error::Result<Source> {
+    let children = ValueChildren {
+        references: 1,
+        nodes: nodes.into(),
+        value: ChildValue::Math,
+        element: None,
+    };
+    let text_of = crate::components::values::text::text_of;
+    let joined = ctx.content_joined(&children, wiring, text_of)?;
+    Ok(joined.unwrap_or_else(Source::absent))
+}
+
 /// The layout of an element whose `size` or `width` may be written with a
 /// reference, read as the document runs (ATTRIBUTES-1.2, 1.3,
 /// CORE-REQUESTS row 142): a size from a text, among `presets` (the first
@@ -264,18 +281,7 @@ pub(crate) fn layout_following(
             // from 1 the number of midpoints below it, plus 1.
             let written = match p {
                 Some(p) => Source::reference(p),
-                None => {
-                    let nodes = joined.unwrap_or_default();
-                    let children = ValueChildren {
-                        references: 1,
-                        nodes: nodes.into(),
-                        value: ChildValue::Math,
-                        element: None,
-                    };
-                    let text_of = crate::components::values::text::text_of;
-                    ctx.content_joined(&children, wiring, text_of)?
-                        .unwrap_or_else(Source::absent)
-                }
+                None => text_written(ctx, wiring, &joined.unwrap_or_default())?,
             };
             let mut w = wiring.hidden(written);
             // As written, for an image in a graph.

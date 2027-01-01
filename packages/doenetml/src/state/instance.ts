@@ -52,13 +52,10 @@ export type DoenetInstance = {
          * worker refused the state it gave (`"refused"`), which each load
          * finds again, or it is loading a state it may yet refuse
          * (`"loading"`, `endLoadingHold`), or the host was asked for the
-         * saved work and has not answered (`"asking"`, #5943), nor in the
-         * time it has, and the reader has done nothing to report
-         * (`"untouched"`, `noteReaderAction`). */
+         * saved work and has not answered (`"asking"`, #5943), or the reader
+         * started without it and has done nothing yet (`"untouched"`,
+         * `startWithoutSavedWork`). */
         reason: StateSaveHoldReason;
-        /** Called once this hold has ended or changed its reason: what
-         * waits for the host's answer (`whenHostAnswered`). */
-        ended?: () => void;
     };
     /**
      * Counts the loads started (`setSourceAndStartWorker`). A load holds
@@ -68,7 +65,10 @@ export type DoenetInstance = {
      * dropped, so it cannot overwrite the newer load's.
      */
     loadGeneration: number;
-    /** The load a reader has done something in (`noteReaderAction`). */
+    /** Whether the document can't be changed yet, as the host may still
+     * answer with the saved work (`useSpliceSavedState`, #5943). */
+    waitingForSavedWork?: boolean;
+    /** The load a reader has done something in (`takesAction`). */
     readerActedIn?: number;
     /** Called once when the load running now is overtaken
      * (`startNewLoad`): what is waiting on its worker gives up. */

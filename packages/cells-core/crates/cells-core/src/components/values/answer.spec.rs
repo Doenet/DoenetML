@@ -1909,7 +1909,7 @@ spec! {
         doenet r#"<document name="d"><section name="s" aggregateScores>
                   <answer><award><when><mathInput/> = 3</when></award></answer></section>
                   <answer name="b"><mathInput name="mi"/>3</answer></document>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["doenet-e0100"]
         expect { "s.creditAchieved" = 0, "d.creditAchieved" = 0 }
         request { "mi.expr" = "3" }
         act("b", "submitAnswer")

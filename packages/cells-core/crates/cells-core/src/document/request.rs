@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use super::{CellIdx, CompIdx, Document};
-use crate::program::SymRun;
+use crate::program::{Op, SymRun, VecOp};
 use crate::tick::eval::{DirtyClosure, Recompute};
 use crate::tick::invert::{PointRequest, invert_requests};
 use crate::tick::{Request, TickOutcome};
@@ -237,6 +237,7 @@ impl Document {
         let mut stores = self.credit_stores(&out.changed, out.rebuilt);
         // What is entered now is known once it has settled, too.
         stores.extend(self.entered_clears());
+        stores.extend(self.moved_from_written());
         if !stores.is_empty() {
             let (more, _) = self.tick_once(&stores, &[], false);
             if more.rebuilt {
@@ -252,6 +253,38 @@ impl Document {
             out.dropped.extend(more.dropped);
         }
         out
+    }
+
+    /// The writes that forget each value written into a sequence whose
+    /// `from` or `step` is no longer the one it was written at, so that it
+    /// doesn't come back when they change back (sequence.written-entry,
+    /// #5239).
+    fn moved_from_written(&self) -> Vec<Request> {
+        let program = &self.built.program;
+        let Some(k) = (program.vecs.iter()).position(|v| *v == VecOp::SequenceWritten) else {
+            return Vec::new();
+        };
+        let now = |c: CellIdx| cell_value(&self.built.cells, c);
+        (program.instrs.iter())
+            .filter_map(|ins| match ins.op {
+                Op::Vec(n, _, v, start) if v.index() == k => {
+                    Some(program.operands_at(start, n as usize))
+                }
+                _ => None,
+            })
+            .filter_map(|inputs| {
+                let &[own, written, was_from, was_step, from, step] = inputs else {
+                    return None;
+                };
+                // A select's is over the value it drew, its key.
+                let same = |a, b| now(a).to_bits() == now(b).to_bits();
+                let moved = !same(was_from, from) || !same(was_step, step);
+                (own != from && moved && !now(written).is_nan()).then_some(Request {
+                    cell: written,
+                    value: crate::compile::ir::NO_VALUE,
+                })
+            })
+            .collect()
     }
 
     /// One tick: the requests inverted and applied, and what they change
@@ -717,6 +750,50 @@ impl Document {
     pub(crate) fn overrules_latex(&self, comp: crate::document::CompIdx) -> bool {
         (self.components.dast_node.get(comp.index()))
             .is_some_and(|&node| self.loaded.literal_attrs.overrules_latex(node))
+    }
+
+    /// The `lang` component `comp` writes, in lower case, where it is a
+    /// document in another (#5574).
+    pub(crate) fn nested_lang(&self, comp: crate::document::CompIdx) -> Option<String> {
+        if !self
+            .component_type(comp)
+            .plays(crate::components::Role::Root)
+        {
+            return None;
+        }
+        self.parent(comp)?;
+        let lang = self.attr_through(comp, "lang")?.trim().to_lowercase();
+        (!lang.is_empty()).then_some(lang)
+    }
+
+    /// The language `comp`, a document in another, is marked as being in:
+    /// its own, where that isn't the one around it
+    /// (document.marked-language).
+    pub(crate) fn marked_lang(&self, comp: CompIdx) -> Option<String> {
+        self.nested_lang(comp)?;
+        let own = self.language_at(comp);
+        let around = self.language_at(self.parent(comp)?);
+        (!own.eq_ignore_ascii_case(&around)).then_some(own)
+    }
+
+    /// The language of the document component `comp` is, or is in: the
+    /// host's tag for it, else as written, else English.
+    fn language_at(&self, mut comp: CompIdx) -> String {
+        let words = self.math.engine.words();
+        let tag = |place| Some(words.as_deref()?.at(place).get("locale")?.to_string());
+        loop {
+            if let Some(lang) = self.nested_lang(comp) {
+                let place = words.as_deref().map_or(0, |w| w.place_of(&lang));
+                return (place != 0).then(|| tag(place)).flatten().unwrap_or(lang);
+            }
+            let Some(up) = self.parent(comp) else { break };
+            comp = up;
+        }
+        tag(0)
+            .or_else(|| self.attr_through(comp, "lang"))
+            .map(|lang| lang.trim().to_string())
+            .filter(|lang| !lang.is_empty())
+            .unwrap_or_else(|| "en".to_string())
     }
 
     /// [`Self::attr_text`] of `comp`, else of the nearest of its referents

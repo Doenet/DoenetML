@@ -10,7 +10,7 @@ an answer counts only while every case around it is active: cells 89 · essentia
 hidden answers still count: cells 80 · essential 27 · constant 26 · instrs 25 · components 8
 its locale is its lang, else en: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 with no lang its locale is en: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
-a nested document in its parent's language is a container: cells 11 · essential 0 · constant 11 · instrs 0 · components 6
-a nested document in another language is refused: cells 13 · essential 1 · constant 12 · instrs 0 · components 4
+a nested document in its parent's language is a container: cells 17 · essential 0 · constant 17 · instrs 0 · components 6
+a nested document in another language has that language: cells 21 · essential 1 · constant 20 · instrs 0 · components 6
 a document's title is its title child's text, else blank: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 a document's type is accepted: cells 7 · essential 0 · constant 7 · instrs 0 · components 2

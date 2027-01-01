@@ -105,15 +105,16 @@ fn whole_words_in_a_list_give_no_hint() {
     assert_eq!(hints("<list splitSymbols>xy yz</list>"), ["doenet-i0062"]);
 }
 
-/// How a number shows, written on what shows none, or given by a value to a
-/// container, which passes down only one written as a number (#3214): an
-/// error there, not silently ignored.
+/// How a number shows, written on what shows none, or given to a container by
+/// a value that can change, which it doesn't pass down (#3214): an error
+/// there, not silently ignored.
 #[test]
 fn a_display_setting_with_no_effect_is_refused() {
     let given = ["section", "p", "div", "problem", "group", "m"].map(|tag| (tag, "$n"));
     for (tag, digits) in given.into_iter().chain([("text", "2")]) {
-        let source =
-            format!(r#"<number name="n">2</number><{tag} displayDigits="{digits}">3</{tag}>"#);
+        let source = format!(
+            r#"<mathInput name="n" prefill="2"/><{tag} displayDigits="{digits}">3</{tag}>"#
+        );
         let doc = load(&source).unwrap();
         let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
         assert!(

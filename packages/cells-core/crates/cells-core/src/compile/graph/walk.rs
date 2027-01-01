@@ -221,6 +221,8 @@ impl<'c> Stamp<'c> {
                 // stands for entries that differ at other counts.
                 // How many there are, for an index a value gives.
                 let mut of = None;
+                // Where each that a collect gathers can come, where that varies.
+                let mut places: Option<Vec<Place>> = None;
                 let (entries, varies): (Vec<At>, bool) = match step {
                     Step::Iter(_) => {
                         let Comp::Elem(rt, re) = c else {
@@ -275,23 +277,27 @@ impl<'c> Stamp<'c> {
                             Comp::Elem(ct, ce) => self.collected.get(&(ct, ce)).cloned(),
                             Comp::Made(_) => None,
                         };
-                        let Some((items, follows)) = gathered else {
+                        let Some(gathered) = gathered else {
                             self.fail(Error::NotIndexable(self.display()));
                             return At::Missing;
                         };
                         let count = match c {
-                            Comp::Elem(ct, ce) if follows => {
+                            Comp::Elem(ct, ce) if gathered.follows => {
                                 let count = self
                                     .component_type(Comp::Elem(ct, ce))
                                     .aggregate_prop(AggOp::Count, Collection::Gathered)
                                     .expect("a collect counts what it gathers");
                                 Count::Node(self.g.port(ct, ce, count))
                             }
-                            _ => Count::Fixed(items.len() as u32),
+                            _ => Count::Fixed(gathered.copies.len() as u32),
                         };
                         of = counted(&count);
                         self.needs_index(count, ip, t);
-                        (items.into_iter().map(At::Comp).collect(), follows)
+                        if !gathered.fixed() {
+                            places = Some(gathered.places);
+                        }
+                        let items = gathered.copies.into_iter().map(At::Comp);
+                        (items.collect(), gathered.follows)
                     }
                     Step::Item(Collection::ListPoints | Collection::Items, ip) => {
                         if self.gathering
@@ -366,6 +372,21 @@ impl<'c> Stamp<'c> {
                     self.items.count = self.items.count.max(entries.len());
                 }
                 let k = self.index_value(ip, t);
+                // What is gathered from cases, or from iterations, may be any
+                // that can come at the index: which, only a build knows. So
+                // it is any of them.
+                if let Some(places) = &places {
+                    let at = ip.constant_value().map(|k| k.max(1) as usize - 1);
+                    let any: Vec<&At> = entries
+                        .iter()
+                        .zip(places)
+                        .filter(|(_, p)| at.is_none_or(|at| p.can_be(at)))
+                        .map(|(entry, _)| entry)
+                        .collect();
+                    self.items.count = self.items.count.max(any.len());
+                    let j = self.items.at.unwrap_or(0).min(any.len().saturating_sub(1));
+                    return any.get(j).copied().cloned().unwrap_or(At::Missing);
+                }
                 let item = match abstract_index(entries.len(), k, varies) {
                     Some(j) => entries[j].clone(),
                     None => At::Missing,
@@ -1480,6 +1501,11 @@ impl<'c> Stamp<'c> {
         {
             self.g.past_written.push((math, p));
         }
+        let end = self.c.plans.written_ends.get(&written_at).copied();
+        let whole = match end {
+            Some((_, true)) => nodes.iter().copied().flatten().collect(),
+            _ => Vec::new(),
+        };
         for (i, entry) in entries.iter().enumerate() {
             self.last_index = None;
             (nodes, label) = self.entry_of(&nodes, entry, label, t);
@@ -1488,6 +1514,12 @@ impl<'c> Stamp<'c> {
                 && let Some((index, n)) = self.last_index.take()
             {
                 self.g.value_indexes.push((index, n, live, p));
+            }
+            if i + 1 == entries.len()
+                && let Some((n, _)) = end
+                && let Some((index, _)) = self.last_index
+            {
+                self.g.written_ends.push((index, n, whole.clone(), p));
             }
             self.walking = p;
         }
@@ -1753,7 +1785,9 @@ impl<'c> Stamp<'c> {
         }
         let cell = if entry.index.is_dynamic() {
             let (index, index_label) = self.dynamic_index(&entry.index, t);
-            Some((self.or_missing(index), index_label))
+            let index = self.or_missing(index);
+            self.last_index = Some((index, usize::MAX));
+            Some((index, index_label))
         } else {
             None
         };

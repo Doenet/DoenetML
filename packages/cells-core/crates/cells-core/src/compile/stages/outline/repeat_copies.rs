@@ -373,6 +373,18 @@ impl Outlining<'_> {
         })
     }
 
+    /// Whether element `e` of template `t`, with no name, is all that a
+    /// `<group>` named in `names` holds, or a group all of that one holds:
+    /// the group stands for it (LISTS-2.4, #4896).
+    fn alone_in_a_group_named(&self, t: TemplateId, e: ElemId, names: &HashSet<StrId>) -> bool {
+        let elems = &self.outlined(t).elems;
+        elems[e.index()].name == StrId::NONE
+            && ElemId::below(elems.len()).any(|g| {
+                names.contains(&elems[g.index()].name)
+                    && self.rd().stands_in_element(t, g) == Some(e)
+            })
+    }
+
     /// The element [`Self::wrap_indexed_refs`] makes for `$ref` child `id`
     /// of template `t`, or None where it makes none.
     fn indexed_ref(
@@ -393,9 +405,11 @@ impl Outlining<'_> {
             || self.boxes.prior.contains(&m)
             || !matches!(of.body, Body::Repeat { .. } | Body::Choice(_))
             || !(indexed
-                || (in_a_function || whole.contains(&of.name))
-                    && matches!(of.body, Body::Choice(c)
-                        if self.settled.choices[c.index()].reactive))
+                || matches!(of.body, Body::Choice(c)
+                    if self.settled.choices[c.index()].reactive)
+                    && (in_a_function
+                        || whole.contains(&of.name)
+                        || self.alone_in_a_group_named(pt, pe, whole)))
             || self
                 .outlined(t)
                 .sites
@@ -1183,7 +1197,11 @@ pub(super) fn extend_changes_content(
             mark: m,
             error: Box::new(Error::UnknownName(d.macro_display(m))),
         }));
-        errors.push(Error::ExtendChildrenChangeContent { referent, tag });
+        errors.push(Error::ExtendChildrenChangeContent {
+            referent,
+            tag,
+            written: None,
+        });
     }
     match errors.len() {
         0 => Ok(()),

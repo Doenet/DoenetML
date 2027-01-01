@@ -384,13 +384,13 @@ pub(crate) fn differs(new: f64, old: f64) -> bool {
 }
 
 impl Program {
-    /// Orders `instrs` topologically. Returns the cell index of an output
-    /// involved in a cycle on failure.
+    /// Orders `instrs` topologically. Returns with the program the
+    /// instructions on a cycle, or reading one that is, which it leaves out.
     pub fn schedule(
         instrs: Vec<Instr>,
         n_cells: usize,
         operands: Operands,
-    ) -> std::result::Result<Program, CellIdx> {
+    ) -> (Program, Vec<Instr>) {
         let Operands {
             cells: operands,
             syms,
@@ -406,7 +406,7 @@ impl Program {
             })
         });
         if in_order {
-            return Ok(Program {
+            let program = Program {
                 instrs,
                 producer,
                 operands,
@@ -416,7 +416,8 @@ impl Program {
                 tapes: Vec::new(),
                 style_texts: Vec::new(),
                 holds: Holds::default(),
-            });
+            };
+            return (program, Vec::new());
         }
 
         // Kahn's algorithm over instructions, with the dependents lists in
@@ -463,12 +464,12 @@ impl Program {
                 }
             }
         }
+        let mut stuck = Vec::new();
         if order.len() != n {
-            let stuck = (0..n).find(|&i| indegree[i] > 0).unwrap();
-            return Err(instrs[stuck].out);
+            stuck.extend((0..n).filter(|&i| indegree[i] > 0).map(|i| instrs[i]));
         }
         let producer = Program::producers(&order, n_cells);
-        Ok(Program {
+        let program = Program {
             instrs: order,
             producer,
             operands,
@@ -478,7 +479,8 @@ impl Program {
             tapes: Vec::new(),
             style_texts: Vec::new(),
             holds: Holds::default(),
-        })
+        };
+        (program, stuck)
     }
 
     /// Evaluate one instruction into `cells`. With `changed`, outputs whose
@@ -1936,9 +1938,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => v(0),
             };
         }
-        SymKind::MatrixLines { cols } => {
+        SymKind::MatrixLines { cols, matrices } => {
             out[0] = match shaped(engine, cells, inputs) {
-                Some(h) => engine.matrix_lines(h, cols).to_value(),
+                Some(h) => engine.matrix_lines(h, cols, matrices).to_value(),
                 None => v(0),
             };
         }
@@ -1948,9 +1950,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             cols,
             lines,
             width,
+            sized,
         } => {
             use crate::sym::engine::MatrixFit;
-            let fit = MatrixFit::of(engine, by, (rows, cols), (lines, width), &v);
+            let n = OpSpec::Sym(kind).arity();
+            let asked = sized.then(|| (v(n - 2), v(n - 1)));
+            let fit = MatrixFit::of(engine, by, (rows, cols), asked, (lines, width), &v);
             out[0] = engine.fitted_matrix(&fit, &v).to_value();
         }
         SymKind::MatrixSizeList => {
@@ -2645,6 +2650,15 @@ fn run_text(
             {
                 joined = spaced;
             }
+            // A text of entries joined as words: a space between each two.
+            if let SymKind::JoinWith {
+                sep: texts::Sep::Words,
+                ..
+            } = kind
+                && joined.contains(texts::Sep::Entries.as_str())
+            {
+                joined = joined.replace(texts::Sep::Entries.as_str(), sep);
+            }
             out[0] = match texts.as_deref_mut() {
                 Some(t) => t.intern(&joined),
                 None => f64::NAN,
@@ -3313,9 +3327,9 @@ fn run_text(
             };
         }
         // chemistry group
-        SymKind::Chem { f } => {
+        SymKind::Chem { f, words } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            out[0] = crate::sym::chemistry::run(f, engine, texts, &vals);
+            out[0] = crate::sym::chemistry::run((f, words), engine, texts, &vals);
         }
         // math-operators group
         SymKind::SubstituteText => {
@@ -3951,6 +3965,9 @@ pub fn eval_function_at(
 /// current core's `controlVectors` directions `none`, `symmetric` or
 /// `both`, `previous` and `next`.
 pub mod bezier_controls {
+    /// No point of the spline, nor is any after it: one past the count of a
+    /// curve whose points a value counts (#5262).
+    pub const NO_POINT: f64 = -1.0;
     /// Both found from the spline, toward its neighbors.
     pub const NONE: f64 = 0.0;
     /// Both given.
@@ -4023,6 +4040,16 @@ fn spline_vector(
     })
 }
 
+/// The points of a Bézier spline ([`SymKind::SampleBezier`]'s inputs after
+/// the tension), to the first that is none ([`bezier_controls::NO_POINT`]).
+fn bezier_points_given(pts: &[f64]) -> &[f64] {
+    let n = pts
+        .chunks_exact(BEZIER_POINT_CELLS)
+        .take_while(|p| p[BEZIER_POINT_CELLS - 1] != bezier_controls::NO_POINT)
+        .count();
+    &pts[..n * BEZIER_POINT_CELLS]
+}
+
 /// The control vectors of each point of a Bézier spline
 /// ([`SymKind::SampleBezier`]'s inputs after the tension), toward the
 /// previous point and toward the next, as the current core's `<curve>`
@@ -4061,7 +4088,7 @@ pub fn bezier_control_vectors(tension: f64, uniform: bool, pts: &[f64]) -> Vec<[
 /// `i + 1`, leaving along point `i`'s control vector toward the next and
 /// arriving along point `i + 1`'s toward the previous.
 fn bezier_coeffs(f: &[f64], uniform: bool) -> Vec<[[f64; 4]; 2]> {
-    let pts = &f[1..];
+    let pts = bezier_points_given(&f[1..]);
     let n = pts.len() / BEZIER_POINT_CELLS;
     if n < 2 {
         return Vec::new();
@@ -4265,7 +4292,8 @@ fn extrapolates(flag: f64) -> bool {
 /// control vector toward the other; past an end, its quadratic
 /// ([`bezier_extrapolation`]).
 fn sample_bezier(f: &[f64], coord: usize, uniform: bool, ends: bool, out: &mut [f64]) {
-    let pts = (f.len() - 1 - if ends { 6 } else { 0 }) / BEZIER_POINT_CELLS;
+    let given = &f[1..f.len() - if ends { 6 } else { 0 }];
+    let pts = bezier_points_given(given).len() / BEZIER_POINT_CELLS;
     let len = pts.saturating_sub(1) as f64;
     let flag = |k: usize| ends && extrapolates(f[f.len() - 6 + k]);
     let (lo, hi) = (
@@ -4296,7 +4324,7 @@ fn bezier_at(f: &[f64], coord: usize, uniform: bool, ends: bool, ts: &[f64], out
             (f, &tail[2..], bits)
         }
     };
-    let pts = &f[1..];
+    let pts = bezier_points_given(&f[1..]);
     let n = pts.len() / BEZIER_POINT_CELLS;
     if n == 0 {
         out.fill(f64::NAN);

@@ -28,7 +28,8 @@ fn a_list_extends_or_copies_a_collect() {
         for list in [
             r#"<list extend="$r"/>"#.to_string(),
             r#"<list copy="$r"/>"#.to_string(),
-            format!(r#"<list type="{ty}" extend="$r"/>"#),
+            // (A `type` on the extend is an error, LISTS-2.8.)
+            format!(r#"<list type="{ty}" copy="$r"/>"#),
         ] {
             let (text, codes) = shown(&format!(r#"{source}<p name="p">{list}</p>"#));
             assert_eq!(text, want, "{list}");

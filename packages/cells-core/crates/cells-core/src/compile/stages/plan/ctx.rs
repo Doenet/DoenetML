@@ -137,7 +137,96 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
     /// `wiring` with the port [`Self::check_count`] asked for.
     pub(super) fn with_count_read(&mut self, mut wiring: ElemWiring) -> ElemWiring {
         wiring.count_read = self.count_read.take().map(|read| wiring.hidden(read));
+        self.done_while(&mut wiring);
         wiring
+    }
+
+    /// Where a reference gives the element's `expand`
+    /// ([`AttrKind::OnOrRef`]) or its `simplify`
+    /// ([`simplifies_after`](crate::components::operators::over_math::simplifies_after)):
+    /// the expression planned in `wiring` without them, simplified as the
+    /// word named says and expanded while the boolean named is true
+    /// (ATTRIBUTES-1.2, #3010).
+    fn done_while(&mut self, wiring: &mut ElemWiring) {
+        use crate::components::AttrKind;
+        use crate::components::operators::over_math::simplifies_after;
+        use crate::components::values::math::simplified_by;
+        use crate::program::{OpSpec, Simplify, SymKind, VecOp, simplify_level};
+        let ty = self.component_type();
+        let attributes = ty.def().attributes;
+        let declared = |i: usize| Attr::declared(attributes[i].name, i as u8);
+        let expand = (attributes.iter())
+            .position(|a| matches!(a.kind, AttrKind::OnOrRef))
+            .map(declared);
+        let on = expand.and_then(|a| self.record.scalar(a));
+        let after = (attributes.iter().position(|a| simplifies_after(ty, a))).and_then(|i| {
+            match self.record.text_or_ref(declared(i)) {
+                Some(crate::components::OrRef::Ref(p)) => Some(p),
+                _ => None,
+            }
+        });
+        if on.is_none() && after.is_none() {
+            return;
+        }
+        let Some(expr) = ty.expression_prop().map(Port::table) else {
+            return;
+        };
+        let simplify = (attributes.iter().position(|a| a.name == "simplify"))
+            .and_then(|i| self.record.text_or_ref(declared(i)));
+        let planned = wiring.take(expr);
+        if matches!(planned, Source::Leaf(Leaf::Const(v)) if v.to_bits() == crate::compile::NO_VALUE.to_bits())
+        {
+            wiring.replace(expr, planned);
+            return;
+        }
+        // A number where what it is over is all numbers, as with the word
+        // written, which none of them change.
+        let (held, planned) = match planned {
+            Source::Flow(Flow::MathHandle(id, post)) => {
+                let held = wiring.hidden(Source::math_handle(id, post));
+                (Some(held), Source::sym_expr(id, post))
+            }
+            other => (None, other),
+        };
+        let plain = wiring.hidden(planned);
+        let simplified = |ctx: &mut Self, wiring: &mut ElemWiring, p: RefId, expand: bool| {
+            let simplified = simplified_by(ctx, wiring, Wire::own(plain), p, expand);
+            wiring.hidden(simplified.source)
+        };
+        let off = match after {
+            Some(p) => {
+                let expand = on.is_none() && expand.is_some_and(|a| self.record.bool(a, false));
+                simplified(self, wiring, p, expand)
+            }
+            None => plain,
+        };
+        let done = match on {
+            None => off,
+            Some(on) => {
+                let expanded = match simplify {
+                    Some(crate::components::OrRef::Ref(p)) => simplified(self, wiring, p, true),
+                    written => {
+                        let level = match written {
+                            Some(crate::components::OrRef::Literal(text)) => simplify_level(&text),
+                            _ => None,
+                        };
+                        let level = level.unwrap_or(Simplify::None);
+                        let post = crate::program::Post::normalized(level, true);
+                        let op = OpSpec::Sym(SymKind::Normalize { post });
+                        wiring.hidden(Source::computed(op, vec![plain]))
+                    }
+                };
+                let on = wiring.hidden(on);
+                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
+                let choose = OpSpec::Vec(VecOp::Choose { n: 2 });
+                wiring.hidden(Source::computed(choose, vec![pick, off, expanded]))
+            }
+        };
+        let source = match held {
+            Some(held) => Source::held_by(held, done, held),
+            None => Source::own(done),
+        };
+        wiring.replace(expr, source);
     }
 }
 
@@ -3626,8 +3715,8 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// [`with_prop`](Self::with_prop) for a prop of the element `p` names,
     /// of type `ty`, that may be private, which no reference names: read
-    /// by its position. None where `p` names a prop, or `ty` has no
-    /// `prop`.
+    /// by its position. None where `p` names a prop, but for its whole list
+    /// of points (`$c.throughPoints`), or `ty` has no `prop`.
     pub(crate) fn with_private_prop(
         &mut self,
         p: RefId,
@@ -3635,7 +3724,8 @@ impl<'a> PlanCtx<'_, 'a> {
         prop: &'static str,
     ) -> Option<RefId> {
         let mut plan = self.p.ar.refs[p.index()].clone();
-        if plan.prop.is_some() || !plan.entries.is_empty() {
+        let list = PropSel::At(PropAt::List);
+        if plan.prop.is_some_and(|rp| rp.of != ty || rp.sel != list) || !plan.entries.is_empty() {
             return None;
         }
         let at = ty.prop_index(prop)?;
@@ -4731,8 +4821,11 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `<derivative>` written with no extend, copy or `derivVariables` and
     /// its content as text, its literal `numInputs`,
     /// else its `variables` (or `variable`) written as literal names, else
-    /// one. None where a reference or a value may decide it.
-    pub(crate) fn referent_num_inputs(&self, p: RefId) -> Option<usize> {
+    /// one. None where a reference or a value may decide it, but for
+    /// `variables` that are one reference (`variables="$v"`, #5354), to a
+    /// text or a math written as one symbol or to an input of one value:
+    /// one. And whether a reader gives it.
+    pub(crate) fn referent_num_inputs(&self, p: RefId) -> Option<(usize, bool)> {
         let plan = &self.p.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
@@ -4777,9 +4870,31 @@ impl<'a> PlanCtx<'_, 'a> {
             .and_then(|a| rd.attr_text(a))
             .and_then(|t| crate::components::values::curve::whole_inputs(&t));
         match (count, written("variables").or(written("variable"))) {
-            (Some(n), _) => Some(n),
-            (None, Some(a)) => names(a).filter(|&n| n > 0),
-            (None, None) => Some(1),
+            (Some(n), _) => Some((n, false)),
+            (None, Some(a)) if rd.attr_text(a).is_some() => {
+                names(a).filter(|&n| n > 0).map(|n| (n, false))
+            }
+            (None, Some(a)) => {
+                let m = rd.single_macro(a)?;
+                let &[name] = d.macro_path(m) else {
+                    return None;
+                };
+                let (hops, x) = rd.lookup(rt, row.name_scope, name).ok()??;
+                let given = rd.referent_row(rd.template_up(rt, hops), x);
+                if d.macro_has_index(m) || given.node == NodeId::NONE {
+                    return None;
+                }
+                if given.component_type.response().is_some() {
+                    return d
+                        .attr_peek(given.node, "list")
+                        .is_none()
+                        .then_some((1, true));
+                }
+                let (text, _) = self.written_content_of(given)?;
+                crate::components::values::curve::is_variable_name(text.trim())
+                    .then_some((1, false))
+            }
+            (None, None) => Some((1, false)),
         }
     }
 
@@ -5007,14 +5122,20 @@ impl<'a> PlanCtx<'_, 'a> {
     /// current core's maths fall back to their parent's `splitSymbols`,
     /// `functionSymbols` and `parseScientificNotation`.
     pub(crate) fn operator_attr_text(&self, name: &str) -> Option<String> {
-        if let Some(text) = self.written_attr_text(name) {
+        use crate::components::operators::over_math;
+        // `functionSymbols` is no attribute of a tag that computes with
+        // maths (#5898).
+        let takes = |ty| name != "functionSymbols" || !over_math::computes_with_maths(ty);
+        if takes(self.component_type())
+            && let Some(text) = self.written_attr_text(name)
+        {
             return Some(text);
         }
         let rd = &self.p.rd;
         // In a copy, as the copy's containers read it.
         let ((mut t, mut e), placed) = self.p.sits(self.t, self.e);
         while let Some((at, ae, row)) = rd.enclosing_row(t, e) {
-            if !crate::components::operators::over_math::gives_math_read(row.component_type)
+            if !over_math::gives_math_read(row.component_type)
                 || row.node == NodeId::NONE && !placed
             {
                 return None;
@@ -5023,9 +5144,10 @@ impl<'a> PlanCtx<'_, 'a> {
                 true => self.p.settings_writers(at, ae),
                 false => vec![row.node],
             };
-            if let Some(text) = (writers.into_iter())
-                .find_map(|node| rd.dast.attr_peek(node, name))
-                .and_then(|a| rd.attr_text(a))
+            if takes(row.component_type)
+                && let Some(text) = (writers.into_iter())
+                    .find_map(|node| rd.dast.attr_peek(node, name))
+                    .and_then(|a| rd.attr_text(a))
             {
                 return Some(text);
             }
@@ -5548,7 +5670,9 @@ impl<'a> PlanCtx<'_, 'a> {
 
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
         let scope = self.scope_for(nodes);
-        let compare = self.p.compare_attrs(&self.extend_chain_nodes())?;
+        let compare = self
+            .p
+            .compare_attrs(self.t, scope, &self.extend_chain_nodes())?;
         // Content that doesn't parse has that diagnostic alone.
         let planned = self
             .p
@@ -5771,19 +5895,59 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn indexed_grid_line(&self) -> Option<(LiveCount, usize)> {
         let of = self.p.rd.grid_line_length(self.t, self.e)?;
         let n = self.p.rd.grid_point_list(self.t, self.e)?.len();
-        let count = LiveCount { of, by_index: true };
+        let count = LiveCount {
+            of,
+            of_nothing: Some(1.0),
+            shown: false,
+            each: 1,
+        };
         Some((count, n))
     }
 
-    /// The points of the repeat `p` names whole, one an iteration, as
-    /// [`Self::capped_items`]: its count, and one to each of the first
-    /// `cap`, or as many as the DoenetML fixes. None for anything else, and
+    /// The points of the repeat `p` names whole, one or several an
+    /// iteration, as [`Self::capped_items`]: its count, and one to each of
+    /// the first `cap`, whole iterations of them (at least one), or as many as the DoenetML fixes. None for anything else, and
     /// for one whose count is written, whose points are read as they are.
+    /// Of a conditional that shows a point at times, that one.
     pub(crate) fn repeated_points(
         &mut self,
         p: RefId,
         cap: usize,
     ) -> Option<(LiveCount, Vec<RefId>)> {
+        if let Some(of) = self.p.shown_at_times(self.t, &[ListPiece::Reference(p)]) {
+            let count = LiveCount {
+                shown: true,
+                ..LiveCount::of(of)
+            };
+            return Some((count, vec![self.p.shown_item(self.t, p)?]));
+        }
+        if (self.p.rd).names_repeat_of_several_points(&mut self.p.ar, self.t, p) {
+            let point = crate::components::Role::ListPoint.ty();
+            let (st, se) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+            let points = self.p.rd.points_per_iteration(st, se, point)?;
+            let each = points.len();
+            // In math it reads the property that multiplies each iteration's.
+            let mut plan = self.p.ar.refs[p.index()].clone();
+            plan.prop = None;
+            let whole = self.p.ar.push_ref(plan.clone());
+            let of = self.items_count(whole)?;
+            let n = (cap / each).max(1);
+            let n = (self.written_items(whole)).map_or(n, |written| written.min(n));
+            let items = (1..=n as i64)
+                .flat_map(|k| points.iter().map(move |&x| (k, x)))
+                .map(|(k, x)| {
+                    let mut q = plan.clone();
+                    q.steps
+                        .extend([Step::Iter(IndexPlan::constant(k)), Step::Elem(x)]);
+                    self.p.ar.push_ref(q)
+                })
+                .collect();
+            let count = LiveCount {
+                each,
+                ..LiveCount::of(of)
+            };
+            return Some((count, items));
+        }
         if !(self.p.rd).names_repeat_of_points(&self.p.ar, self.t, p)
             || self.p.repeat_point_refs(self.t, p).is_some()
         {
@@ -6069,7 +6233,10 @@ impl<'a> PlanCtx<'_, 'a> {
         for step in &r.steps {
             match step {
                 Step::Elem(e) => last = Some(*e),
-                Step::Iter(_) if matches!(r.steps.last(), Some(Step::Elem(_))) => {
+                Step::Iter(_) | Step::Item(Collection::Picks, _)
+                    if matches!(step, Step::Item(..))
+                        || matches!(r.steps.last(), Some(Step::Elem(_))) =>
+                {
                     return self
                         .p
                         .rd
@@ -8255,6 +8422,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // the name (ADR 0143).
         // So is one list by an index into a repeat or a collect (`$r[$i]`).
         if self.names_in_cases(p) || by_index {
+            let whole = self.p.rd.whole_cases_list(r).is_some();
             let ty = self.named_type(p)?;
             let mut count = r.clone();
             count.prop = Some(RefProp::of(
@@ -8266,7 +8434,12 @@ impl<'a> PlanCtx<'_, 'a> {
             return Some((
                 LiveCount {
                     of: count,
-                    by_index,
+                    of_nothing: match whole {
+                        true => Some(0.0),
+                        false => by_index.then_some(1.0),
+                    },
+                    shown: false,
+                    each: 1,
                 },
                 items,
             ));
@@ -8371,6 +8544,17 @@ impl<'a> PlanCtx<'_, 'a> {
         p: RefId,
         cap: usize,
     ) -> Result<Option<(Option<LiveCount>, Vec<GivenPoint>)>> {
+        // A shape's over a repeat's points, that shape's iterations.
+        let p = if self.p.rd.names_a_shapes_vertices(&self.p.ar, self.t, p)
+            && (self.p.rd.static_target(&self.p.ar, self.t, p))
+                .is_some_and(|(t, e)| matches!(self.p.rd.own_row(t, e).body, Body::Repeat { .. }))
+        {
+            let mut shape = self.p.ar.refs[p.index()].clone();
+            shape.prop = None;
+            self.p.ar.push_ref(shape)
+        } else {
+            p
+        };
         let live = if let Some(repeated) = self.repeated_points(p, cap) {
             Some(repeated)
         } else if self.names_live_points(p) {
@@ -9829,23 +10013,11 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|node| self.p.rd.dast.attr_peek(node, name).is_some())
     }
 
-    /// `error` marked at the element as written, where one holding it (an
-    /// answer it is in) would otherwise be marked.
-    pub(crate) fn marked_here(&self, error: Error) -> Error {
-        match self.node() {
-            NodeId::NONE => error,
-            mark => Error::AtNode {
-                mark,
-                error: Box::new(error),
-            },
-        }
-    }
-
     /// The tag of an input written in a `<{child}>` of what the element is
     /// made from, followed through its copies and extends to the first that
     /// writes one: what an inline copy can't show as text
     /// (REFERENCES-1.11).
-    pub(crate) fn source_input_in(&self, child: &str) -> Option<String> {
+    fn source_input_in(&self, child: &str) -> Option<String> {
         let rd = &self.p.rd;
         let (mut t, mut p) = (self.t, self.elem().extend?);
         for _ in 0..32 {
@@ -9859,6 +10031,27 @@ impl<'a> PlanCtx<'_, 'a> {
             (t, p) = (rt, row.extend?);
         }
         None
+    }
+
+    /// The error of an inline copy or extend of a source with an input in a
+    /// `<{child}>`, which it would show as text (REFERENCES-1.11): marked
+    /// at the element as written, where one holding it (an answer it is in)
+    /// would otherwise be marked.
+    pub(crate) fn source_shows_no_input_in(&self, child: &'static str) -> Result<()> {
+        let Some(input) = self.source_input_in(child) else {
+            return Ok(());
+        };
+        let error = Error::InputNotShown {
+            input,
+            tag: child.into(),
+        };
+        Err(match self.node() {
+            NodeId::NONE => error,
+            mark => Error::AtNode {
+                mark,
+                error: Box::new(error),
+            },
+        })
     }
 
     /// An input written in a `<{child}>` of the element itself
@@ -11256,8 +11449,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// holds among them, in order: the pieces of a piecewise function (ADR
     /// 0049). Those the cases of a conditional, the options of a select and
     /// a repeat of a count the DoenetML tells hold are each in its place,
-    /// the missing value where it is not there (PLACEMENT-1.1, #5210).
-    /// Those of a repeat of any other count are refused, not left out.
+    /// the missing value where it is not there (PLACEMENT-1.1, #5210), and
+    /// of one of a count a value gives, so many of its first iterations.
     pub(crate) fn functions_held(&mut self) -> Result<Vec<HeldFunction>> {
         let mut out = Vec::new();
         self.functions_in(self.e, &mut out)?;
@@ -11381,15 +11574,19 @@ impl<'a> PlanCtx<'_, 'a> {
             None,
             RefDisplay::Spelled("(a child)".into()),
         ));
-        let mut placed = Vec::new();
+        let mut placing = super::lists::Placing {
+            live: self.live_cap_from(LIVE_PIECES),
+            ..Default::default()
+        };
         if !self
             .p
-            .place_within(self.t, p, (self.t, x), &[], &mut placed)
+            .place_within(self.t, p, (self.t, x), &[], &mut placing)
         {
             return false;
         }
         let mut told = false;
-        for one in placed {
+        let mut counts = placing.counts;
+        for one in placing.placed {
             let row = self.p.rd.own_row(one.at.0, one.at.1);
             let (ty, node) = (row.component_type, row.node);
             if node == NodeId::NONE && !ty.is_function() && ty.structure_kind().is_none() {
@@ -11412,6 +11609,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     placed: Some(one.piece),
                     cases: one.cases,
                     picked: one.picked,
+                    counts: std::mem::take(&mut counts),
                 });
             } else if ty.structure_kind().is_some() {
                 return false;
@@ -11430,7 +11628,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let tag = self.component_type().tag();
         let refused = |what: &str| {
             Err(Error::Unsupported(format!(
-                "`{what}` among a <{tag}>'s pieces: only functions written there, in a group, a select, a conditional or a repeat of a fixed length, or by a name of their own are"
+                "`{what}` among a <{tag}>'s pieces: only functions written there, in a group, a select, a conditional or a repeat, or by a name of their own are"
             )))
         };
         let scope = self.p.rd.child_scope(self.t, at);
@@ -11459,6 +11657,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             placed: None,
                             cases: Vec::new(),
                             picked: false,
+                            counts: Vec::new(),
                         });
                     } else if self.component_type().plays(Role::PiecewiseFunction)
                         && ty.tag() != "label"
@@ -12109,9 +12308,17 @@ pub(crate) struct HeldFunction {
     /// shows, and the one that holds it.
     pub(crate) cases: Vec<(RefId, usize)>,
     /// Whether it is in a select's option, all it gives then missing where
-    /// that isn't picked.
+    /// that isn't picked, or in an iteration that may be past the length of
+    /// its repeat.
     pub(crate) picked: bool,
+    /// The lengths, which values give, of the repeats it and the pieces
+    /// after it come from, told once.
+    pub(crate) counts: Vec<RefId>,
 }
+
+/// How many iterations a piecewise function reads of a repeat whose length a
+/// value gives, where the load finds no more.
+pub(crate) const LIVE_PIECES: usize = 8;
 
 /// A child [`PlanCtx::children_through`] reaches: the child, its type, its
 /// record as parsed (none for one that failed to parse), the place (from
@@ -12286,7 +12493,15 @@ impl PlanCtx<'_, '_> {
     /// The host's word for catalog message `id` in the document's language
     /// (`HostSettings::words`, #2945); None for the core's English.
     pub(crate) fn host_word(&self, id: &str) -> Option<String> {
-        self.p.host.words.get(id).map(str::to_string)
+        (self.p.words_at(self.t, self.e).get(id)).map(str::to_string)
+    }
+
+    /// The language of the document this is, or is in: the host's tag for
+    /// it, else as written, else English.
+    pub(crate) fn language(&self) -> String {
+        self.host_word("locale")
+            .or_else(|| (self.p.document_lang(self.t, self.e)).map(|(_, lang)| lang))
+            .unwrap_or_else(|| "en".to_string())
     }
 
     /// The host's cap on submissions (`HostSettings::max_num_attempts`).
@@ -12810,7 +13025,7 @@ impl Planning<'_> {
                     ("answer-submit-label", "Check Work"),
                 ]
                 .map(|(id, english)| {
-                    let word = self.host.words.get(id).unwrap_or(english).to_string();
+                    let word = self.words_at(t, e).get(id).unwrap_or(english).to_string();
                     let id = self.ar.intern_literal(d, &word);
                     wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
                 });
@@ -12841,10 +13056,7 @@ impl Planning<'_> {
             } else {
                 ("answer-submit-label-no-correctness", "Submit Response")
             };
-            self.host
-                .words
-                .get(id)
-                .map_or_else(|| english.to_string(), str::to_string)
+            (self.words_at(t, e).get(id)).map_or_else(|| english.to_string(), str::to_string)
         };
         Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, &text))))
     }

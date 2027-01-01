@@ -41,9 +41,9 @@ pub(in crate::compile) fn collect_as_points() -> Error {
 /// `through="(1,2) $r"`) where a value gives its count: not read as one
 /// point (#4852). A polygon's or a polyline's vertices take one, alone or
 /// beside other points: the shape is over its points (ADR 0075).
-pub(in crate::compile) fn repeat_beside_points(attr: &str) -> Error {
+pub(crate) fn repeat_beside_points(attr: &str) -> Error {
     Error::Unsupported(format!(
-        "a repeat whose count a value gives, read as points beside other points in `{attr}`: only a polygon's or a polyline's vertices take one there; write it alone in `{attr}`, or give the repeat a count the DoenetML fixes"
+        "a repeat whose count a value gives, read as points beside other points in `{attr}`: only a polygon's or a polyline's vertices take one there, and a curve's `through` as its last; write it alone in `{attr}`, or give the repeat a count the DoenetML fixes"
     ))
 }
 
@@ -98,6 +98,67 @@ struct Unplanned {
 /// Reading the source, point lists: an attribute's points and how many a list
 /// holds. Run by parsing, for an element's record.
 impl<'a> SourceReader<'a> {
+    /// `doenet-i0053` at attribute `a` of the element at `node` where `p`,
+    /// read there as a point, names a math written as what isn't coordinates
+    /// (`<math>[3,4]</math>`, #5844): a warning, or an info where a reader
+    /// can change the math (DIAGNOSTICS-2.2), said only with `changeable`.
+    pub(in crate::compile) fn say_array_named(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        node: NodeId,
+        a: AttrId,
+        p: RefId,
+        changeable: bool,
+    ) {
+        use crate::components::geometry::point::{not_coordinates, says_not_coordinates};
+        let d = self.dast;
+        let r = &ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return;
+        }
+        let Some((rt, e)) = self.static_target(ar, t, p) else {
+            return;
+        };
+        let el = self.elem(rt, e);
+        let input = match el.component_type.tag() {
+            "math" => false,
+            "mathInput" => true,
+            _ => return,
+        };
+        let (Some(ty), true) = (
+            ComponentType::from_tag(d.str(node)),
+            el.node != NodeId::NONE,
+        ) else {
+            return;
+        };
+        let text = match d.attr_peek(el.node, "prefill").filter(|_| input) {
+            Some(prefill) => self.attr_text(prefill),
+            None => (d.children(el.node).iter())
+                .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+                .collect(),
+        };
+        let Some((text, (kind, tuple))) =
+            text.and_then(|t| Some((t.clone(), not_coordinates(&t)?)))
+        else {
+            return;
+        };
+        let attr = d.attr_name(a);
+        let (message, args) = says_not_coordinates(ty, Some(attr), &text, kind, tuple);
+        let changes = input || self.bound_by_input(el) || self.action_writes(rt, e);
+        if changes && !changeable {
+            return;
+        }
+        let mut said = if changes {
+            Diagnostic::info("doenet-i0053", Some(node), message)
+        } else {
+            Diagnostic::warning("doenet-i0053", Some(node), message)
+        };
+        said.args = crate::diagnostics::texts(args.to_vec());
+        said.attribute = Some(attr.to_string());
+        ar.report(said);
+    }
+
     /// The points of attribute `a` of the element at `node`: bare
     /// references, parenthesized tuples (which may contain references), and
     /// references to list props (`$l.points`), which contribute one point
@@ -138,6 +199,7 @@ impl<'a> SourceReader<'a> {
                         && let Some((cur_t, e)) = self.static_target(ar, t, p)
                         && let ty = self.outlined(cur_t).elems[e.index()].component_type
                         && ty.plays(Role::PointValues)
+                        && !(live && counted.is_none() && self.names_live_points(ar, t, p))
                     {
                         let n = counted.ok_or_else(live_points)?;
                         for k in 1..=n {
@@ -186,6 +248,9 @@ impl<'a> SourceReader<'a> {
                     let items = self.array_items_of_plan(ar, t, p)?;
                     match items {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
+                        None if live && self.names_live_points(ar, t, p) => {
+                            out.push(GivenPoint::Ref(p));
+                        }
                         None if self.names_live_points(ar, t, p)
                             || self.names_points_by_index(ar, t, p) =>
                         {
@@ -218,7 +283,10 @@ impl<'a> SourceReader<'a> {
                         {
                             return Err(repeat_beside_points(d.attr_name(a)));
                         }
-                        None => out.push(GivenPoint::Ref(p)),
+                        None => {
+                            self.say_array_named(ar, t, node, a, p, true);
+                            out.push(GivenPoint::Ref(p));
+                        }
                     }
                 }
                 Token::LParen => {
@@ -1216,7 +1284,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// `f`, with the references it plans dropped after.
-    fn speculatively<T>(&self, ar: &mut Arenas, f: impl FnOnce(&mut Arenas) -> T) -> T {
+    pub(super) fn speculatively<T>(&self, ar: &mut Arenas, f: impl FnOnce(&mut Arenas) -> T) -> T {
         let n = ar.refs.len();
         let out = f(ar);
         ar.truncate_refs(n);
@@ -1310,7 +1378,7 @@ impl<'a> SourceReader<'a> {
     /// whatever its count; each iteration's when they hold points alone
     /// and a `<repeatForSequence>`'s literal parameters count them. None
     /// for any other reference.
-    fn repeat_iteration_points(
+    pub(in crate::compile) fn repeat_iteration_points(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
@@ -1322,16 +1390,10 @@ impl<'a> SourceReader<'a> {
         }
         let (rt, re) = self.static_target(ar, t, p)?;
         let el = &self.outlined(rt).elems[re.index()];
-        // Named whole, a repeat of several an iteration is read as the
-        // property a bare reference has: the reference names no property,
-        // its path ending at the repeat's own name.
-        if plan.prop.take().is_some()
-            && (plan.node == NodeId::NONE
-                || el.name == StrId::NONE
-                || self.dast.macro_path(plan.node).last() != Some(&el.name))
-        {
+        if !self.names_whole(&plan, el) {
             return None;
         }
+        plan.prop = None;
         let Body::Repeat { template } = el.body else {
             return None;
         };
@@ -1411,6 +1473,116 @@ impl<'a> SourceReader<'a> {
         )
     }
 
+    /// The path to the `k`th container, counting from 1, that collect `e` of
+    /// template `t` gathers, from the template it starts in: one written
+    /// under its source, in an iteration of a repeat of a written count, or
+    /// in a container a `$ref` there copies (#5547). None where a build
+    /// decides it.
+    pub(in crate::compile) fn gathered_container(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        k: usize,
+    ) -> Option<(TemplateId, Vec<Step>)> {
+        let el = &self.outlined(t).elems[e.index()];
+        let Body::Collect { component_type } = el.body else {
+            return None;
+        };
+        if !component_type.container()
+            || component_type.copyable()
+            || el.node == NodeId::NONE
+            || self.dast.attr_peek(el.node, "maxNumber").is_some()
+        {
+            return None;
+        }
+        let Some(Settle::CollectsByAttr(_, attr)) = el.component_type.def().settle else {
+            return None;
+        };
+        let m = self.single_macro(self.dast.attr_peek(el.node, attr)?)?;
+        self.speculatively(ar, |ar| {
+            let from = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
+            if ar.refs[from.index()].prop.is_some() {
+                return None;
+            }
+            let (ft, fe) = self.static_target(ar, t, from)?;
+            let mut left = k;
+            self.container_under(ar, (ft, &[]), ft, fe, component_type, &mut left)?
+        })
+    }
+
+    /// The container of type `ty` that `left` counts down to, in order, under
+    /// element `e` of template `t`, whose path from template `at.0` is
+    /// `at.1`; None within where there are fewer, and None where a build
+    /// decides it.
+    fn container_under(
+        &self,
+        ar: &mut Arenas,
+        at: (TemplateId, &[Step]),
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+        left: &mut usize,
+    ) -> Option<Option<(TemplateId, Vec<Step>)>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let (children, ct, n) = match el.body {
+            Body::Plain => (&el.children, t, None),
+            Body::Repeat { template } => {
+                let n = self.written_iterations(t, e)?;
+                (&self.outlined(template).children, template, Some(n))
+            }
+            _ => return None,
+        };
+        for k in 1..=n.unwrap_or(1) {
+            let mut path = at.1.to_vec();
+            if n.is_some() {
+                path.extend([Step::Elem(e), Step::Iter(IndexPlan::constant(k))]);
+            }
+            for ch in children {
+                let (at, xt, x) = match *ch {
+                    Child::Text(_) => continue,
+                    Child::Elem(x) => ((at.0, &path[..]), ct, x),
+                    Child::Macro(id) => {
+                        let m = self.outlined(ct).ref_children[id.index()].node;
+                        // In an iteration, what it names may be there too.
+                        if m == NodeId::NONE || !path.is_empty() {
+                            return None;
+                        }
+                        let p = self.plan_ref_naming(ar, ct, e, m).ok()?;
+                        let plan = &ar.refs[p.index()];
+                        if plan.prop.is_some()
+                            || !plan.entries.is_empty()
+                            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                        {
+                            return None;
+                        }
+                        let (rt, re) = self.static_target(ar, ct, p)?;
+                        ((rt, &[][..]), rt, re)
+                    }
+                };
+                let row = &self.outlined(xt).elems[x.index()];
+                if row.is_value() {
+                    continue;
+                }
+                if row.component_type == ty {
+                    *left = left.checked_sub(1)?;
+                    if *left == 0 {
+                        let mut steps = at.1.to_vec();
+                        steps.push(Step::Elem(x));
+                        return Some(Some((at.0, steps)));
+                    }
+                } else if !matches!(row.body, Body::Plain) || row.component_type.collected_through()
+                {
+                    let found = self.container_under(ar, at, xt, x, ty, left)?;
+                    if found.is_some() {
+                        return Some(found);
+                    }
+                }
+            }
+        }
+        Some(None)
+    }
+
     /// The element of type `item` each iteration of repeat-like element
     /// `e` of template `t` holds, when that is all it holds (ADR 0075): its
     /// element in the body template. A repeat whose body is one `<point>`,
@@ -1476,8 +1648,18 @@ impl<'a> SourceReader<'a> {
         (!points.is_empty()).then_some(points)
     }
 
-    /// Whether a shape whose vertices are what reference `p` of template
-    /// `t` names is over that repeat's points, several an iteration
+    /// Whether `plan` names repeat `el` whole. In math, a repeat of several
+    /// an iteration is read as the property a bare reference has: the
+    /// reference names no property, its path ending at the repeat's own name.
+    fn names_whole(&self, plan: &RefPlan, el: &Elem) -> bool {
+        plan.prop.is_none()
+            || plan.node != NodeId::NONE
+                && el.name != StrId::NONE
+                && self.dast.macro_path(plan.node).last() == Some(&el.name)
+    }
+
+    /// Whether what reference `p` of template `t` names is a repeat's
+    /// points, several an iteration, as a shape's vertices or a point list
     /// (#4852): one whose count a value gives. One the DoenetML counts is
     /// that many vertices, read as they are.
     pub(in crate::compile) fn names_repeat_of_several_points(
@@ -1487,14 +1669,15 @@ impl<'a> SourceReader<'a> {
         p: RefId,
     ) -> bool {
         let plan = &ar.refs[p.index()];
-        plan.prop.is_none()
-            && plan.entries.is_empty()
+        plan.entries.is_empty()
             && plan.then.is_none()
             && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
             && self.static_target(ar, t, p).is_some_and(|(rt, x)| {
                 let point = crate::components::Role::ListPoint.ty();
-                self.points_per_iteration(rt, x, point)
-                    .is_some_and(|points| points.len() > 1)
+                self.names_whole(plan, &self.outlined(rt).elems[x.index()])
+                    && self
+                        .points_per_iteration(rt, x, point)
+                        .is_some_and(|points| points.len() > 1)
             })
             && self.repeat_iteration_points(ar, t, p).is_none()
     }
@@ -1581,7 +1764,10 @@ impl<'a> SourceReader<'a> {
         // A shape holds the points its attribute gives, one by one or by a
         // list of them, up to its type's most: a circle's `through`, up to
         // three; its own number of them, a triangle's three.
-        if sel == Some(PropSel::At(PropAt::List)) && el.component_type.given_from().is_some() {
+        if sel == Some(PropSel::At(PropAt::List))
+            && el.component_type.given_from().is_some()
+            && el.component_type.live_len().is_none()
+        {
             return match self.points_held(ar, cur_t, e, 0) {
                 Ok(Some(n)) => Ok(Some(n)),
                 Ok(None) | Err(_) => Err(live_points()),
@@ -2157,7 +2343,8 @@ impl<'a> SourceReader<'a> {
         };
         let ty = self.outlined(rt).elems[x.index()].component_type;
         let whole = match plan.prop {
-            None => true,
+            // A curve named whole is not the points it goes through.
+            None => ty.given_from().is_none(),
             Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
         };
         if self.settled.point_orders.contains(&(rt, x)) {

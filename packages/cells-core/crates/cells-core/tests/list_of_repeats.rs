@@ -185,7 +185,7 @@ fn an_entry_of_a_list_of_repeats_of_points_is_dragged() {
 /// load failed at any past the first.
 #[test]
 fn an_item_of_a_list_over_a_repeat_is_extended() {
-    for list in ["type=\"point\">$b", "type=\"point\" extend=\"$b\">"] {
+    for list in ["type=\"point\">$b", "extend=\"$b\">"] {
         let mut doc = load(&format!(
             r#"<mathInput name="n" prefill="2"><label>n</label></mathInput>
             <graph name="G" decorative><repeatForSequence name="b" to="$n"><point>(1,2)</point></repeatForSequence><point name="D" extend="$l[2]"/></graph>

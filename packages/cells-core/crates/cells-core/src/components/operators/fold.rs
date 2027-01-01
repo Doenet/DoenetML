@@ -58,14 +58,11 @@ component! {
         // Whether its value is compared in any order, as a `<math>`'s: as
         // written, else a sole reference child's (ADR 0104).
         unordered: display,
-        // What a full simplify of its value assumes, as written, else the
-        // blank, as a `<math>`'s (ADR 0102); made only where read.
-        assumptions: by_planner { derived, expr_of: assumptions },
         ..anchor
     }
     attributes {
         // How its value is typeset, as a `<math>`'s.
-        renderMode: Choice(&["inline", "display"]),
+        renderMode: ChoiceOrRef(&["inline", "display"]),
         unordered: Flag(false),
         forceSymbolic: On,
         forceNumeric: On,
@@ -74,14 +71,11 @@ component! {
         // `format` they don't take, so it changes nothing.
         format: Text,
         splitSymbols: Bool(true),
-        functionSymbols: Text,
         parseScientificNotation: Bool(false),
         // Done to its value after the operator, as a `<math>`'s: a
         // simplify one of its levels (ADR 0095).
         simplify: Text,
-        expand: On,
-        // What a full simplify of its value assumes (ADR 0102).
-        assumptions: Math,
+        expand: OnOrRef,
         // Its value's tuples made vectors, its pairs intervals, after the
         // operator, as the current core's (#2866).
         createVectors: On,
@@ -184,12 +178,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     }
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
-    let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
+    // An operand in error, which names nothing, is a blank math among them
+    // (`＿+3`, VALUES-1.3, #4234): no operand's type says so, and as numbers
+    // the whole would be a blank.
+    let in_error = pieces
+        .iter()
+        .any(|p| matches!(p, ListEntry::Ref(q) if ctx.is_nothing(*q)));
+    let kind = match Kind::forced(attrs.forceSymbolic, attrs.forceNumeric) {
+        Kind::ByOperands if in_error => Kind::Symbolic,
+        kind => kind,
+    };
     let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
     let post = over_math::simplify_post(simplify, attrs.expand);
     let read = over_math::operand_reading(ctx);
     if let Fold::Reduce(op, spelled) = fold
-        && let Some([expr, value, assumptions]) = over_math::reduced_join(
+        && let Some([expr, value]) = over_math::reduced_join(
             ctx,
             &mut wiring,
             &pieces,
@@ -202,15 +205,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 },
                 simplify,
                 expand: attrs.expand,
-                assumptions: attrs.assumptions.as_deref(),
             },
         )?
     {
-        wiring.set_planned(Planned {
-            expr,
-            value,
-            assumptions,
-        });
+        wiring.set_planned(Planned { expr, value });
         return Ok(wiring);
     }
     // One reference to a math value: its entries are the operands,
@@ -257,18 +255,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
             Fold::Reduce(..) => None,
         };
         if let Some(value) = value {
-            let (_, assumptions) = over_math::assuming(
-                ctx,
-                &mut wiring,
-                attrs.assumptions.as_deref(),
-                None,
-                attrs.expand,
-                Wire::absent(),
-            )?;
             wiring.set_planned(Planned {
                 expr: Wire::absent(),
                 value,
-                assumptions,
             });
             return Ok(wiring);
         }
@@ -504,26 +493,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
             }
         }
     };
-    let (expr, assumptions) = over_math::assuming(
-        ctx,
-        &mut wiring,
-        attrs.assumptions.as_deref(),
-        (simplify == crate::program::Simplify::Full)
-            .then_some(symbolic)
-            .flatten(),
-        attrs.expand,
-        expr,
-    )?;
     let value = if with_point {
         numeric
     } else {
         over_math::value(&mut wiring, at.expr, numeric)
     };
-    wiring.set_planned(Planned {
-        expr,
-        value,
-        assumptions,
-    });
+    wiring.set_planned(Planned { expr, value });
     Ok(wiring)
 }
 

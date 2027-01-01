@@ -1385,9 +1385,9 @@ pub(crate) mod evaluate {
             // Done to its value after the function's own, as a math's
             // (the current core's `<evaluate>` is a math).
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
             // How its value is typeset, as a `<math>`'s.
-            renderMode: Choice(&["inline", "display"]),
+            renderMode: ChoiceOrRef(&["inline", "display"]),
             // A math's, which the current core's `<evaluate>` does not
             // apply (its value is the function's, a vector or not as it
             // is): accepted and read back (#2866).
@@ -1756,7 +1756,7 @@ pub(crate) mod evaluate {
         let attrs = Attrs::of(ctx.record());
         let at = Props::PORTS;
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let (mut given, count) = inputs(ctx, attrs.input)?;
+        let (mut given, mut count) = inputs(ctx, attrs.input)?;
         let k = given.len();
         let input = if k == 1 {
             given.remove(0)
@@ -1785,7 +1785,7 @@ pub(crate) mod evaluate {
         if count.fixed
             && !count.blank
             && k > 0
-            && let Some(takes) = ctx.referent_num_inputs(p)
+            && let Some((takes, by_reader)) = ctx.referent_num_inputs(p)
             && takes != k
         {
             // One input too many only while a conditional shows one.
@@ -1798,6 +1798,8 @@ pub(crate) mod evaluate {
                     "a function given a conditional that shows nothing in place of an input".into(),
                 ));
             }
+            // A reader gives its variable: an info (DIAGNOSTICS-2.2, #5354).
+            count.by_value |= by_reader;
             argument_count(ctx, k, takes, &count);
             // One math is one input even where its value is a list, which
             // the evaluation would take apart (LISTS-1.7).
@@ -1810,7 +1812,7 @@ pub(crate) mod evaluate {
             // then (DIAGNOSTICS-2.9, #5180).
             let takes = ctx
                 .referent_num_inputs(p)
-                .map_or("as many as it takes".to_string(), |n| n.to_string());
+                .map_or("as many as it takes".to_string(), |(n, _)| n.to_string());
             let message = format!(
                 "This `<evaluate>` gives the function a number of inputs that depends on what `{shown}` shows, which the document's values decide: while that is not {takes}, it is a blank."
             );
@@ -2275,7 +2277,7 @@ pub(crate) mod clamp_number {
         }
         attributes {
             // How its value is typeset, as a `<math>`'s.
-            renderMode: Choice(&["inline", "display"]),
+            renderMode: ChoiceOrRef(&["inline", "display"]),
             unordered: Flag(false),
             // How its text is read, as a `<math>`'s (ADR 0104):
             // `parseScientificNotation` reads `1E3` as one number. The
@@ -2285,9 +2287,8 @@ pub(crate) mod clamp_number {
             format: Text,
             parseScientificNotation: Bool(false),
             splitSymbols: Bool(true),
-            functionSymbols: Text,
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
             createVectors: On,
             createIntervals: On,
         }

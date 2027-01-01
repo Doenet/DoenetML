@@ -3445,11 +3445,6 @@ expectedFailures:
         reason: "an error with no box"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#4584"
-        reason: "an index into the list the case shows is a blank"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -3624,14 +3619,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "3|3|3|1, 1 1 1 1|true" }, { name: q, shows: "true, true" }] }
 steps:
     - { do: typeMath, name: a, value: x, expect: { showsOf: [{ name: p, shows: "x + 2|x + 2|x + 2|1, 1 1 1 1|false" }, { name: q, shows: "false, false" }] } }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a repeat's item over the results is a number, which has no isNumeric"
-        fails:
-            - "after the load: q shows"
-            - 'unexpected error doenet-e0106 at "$v.isNumeric"'
-            - "after step 1 (typeMath): q shows"
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -5841,13 +5828,6 @@ expect:
         - { name: l, shows: "a, x^2, cats, 123, +" }
         - { name: p, shows: "5" }
         - { name: q, shows: "a, b, c" }
-expectedFailures:
-    cells:
-        ref: "#5594"
-        reason: "an error of several types at the sort"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error doenet-e0076 at "<sort><latex>'
 ```
 
 ```yaml case
@@ -5878,14 +5858,6 @@ doenetML: |
     <div><list name="l"><p>a</p>$f $lb</list></div><div><list name="k"><p>a</p><displayDoenetML><p>b</p></displayDoenetML></list></div>
     <p name="p">$l.numItems $k.numItems</p>
 expect: { showsOf: [{ name: p, shows: "3 2" }] }
-expectedFailures:
-    cells:
-        ref: "#5594"
-        reason: "an error of several types at each list"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"><p>a</p>$f $lb</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"k\"><p>a</p><displayDoenetML>'
 ```
 
 ```yaml case
@@ -7608,13 +7580,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "xs=\"$a - $b\""'
             - 'after the load: no warning at "xs=\"$a + $b\""'
-    cells:
-        ref: "#5906"
-        reason: "with spaces around the operator it is one entry, the difference or the sum, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "xs=\"$a - $b\""'
-            - 'after the load: no warning at "xs=\"$a + $b\""'
 ```
 
 ```yaml case
@@ -7647,13 +7612,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$l"'
             - 'after the load: unexpected warning doenet-w0203 at "$l"'
-    cells:
-        ref: "#5845"
-        reason: "an error box in place of the point"
-        fails:
-            - "after the load: renders F: it is not drawn"
-            - 'after the load: no error at "$l"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"F\" x=\"0\" y=\"3\"><constrainToAngles>$l + 1, pi</constrainToAngles></point>"'
 ```
 
 ### LISTS-1.7: a math is one value; several values are a `<list>`
@@ -9138,12 +9096,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "variables=\"$vi\""'
-    cells:
-        ref: "#5354"
-        reason: "no diagnostic for the count"
-        fails:
-            - 'no warning at "$$f(2, 3)"'
-            - 'no info at "$$g(2, 3)"'
 ```
 
 ```yaml case
@@ -9440,12 +9392,6 @@ expectedFailures:
         reason: "the info at the `<textList>` names it `<list>`"
         fails:
             - 'after the load: no info at "<textList><text>x,y</text> z</textList>" quoting ["x,y","<textList>"]'
-            - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
-    cells:
-        ref: "#4653"
-        reason: "the info at a retired `<textList>` names it `<list>`, the tag the parser reads it as"
-        fails:
-            - 'after the load: no info at "<textList><text>x,y</text> z</textList>"'
             - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
 ```
 
@@ -9858,13 +9804,6 @@ expect:
         - { name: p, shows: "\\text{C}, \\text{H} 2 Carbon" }
         - { name: q, shows: "\\text{C} 1 Carbon" }
         - { name: t, shows: "2 two" }
-expectedFailures:
-    cells:
-        ref: "#5320"
-        reason: "an entry of a list of objects or content is refused in another list, or a property of it is"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$l2[1].name"'
 ```
 
 ```yaml case
@@ -12939,13 +12878,6 @@ principle: [VALUES-2.7, LISTS-2.9]
 name: a list of texts in brackets in a math is its texts read as maths
 doenetML: <setup><list name="tl" type="text"><text>1</text> <text>abc</text><text>3x</text></list></setup><p><math>($tl)</math>|<text>$tl</text></p>
 expect: { shows: "(1, a b c, 3 x)|1, abc, 3x" }
-expectedFailures:
-    cells:
-        ref: "#4279"
-        reason: "a text in a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>($tl)</math>"'
 ```
 
 ```yaml case

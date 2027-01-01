@@ -68,7 +68,7 @@ impl View {
             doc,
             self.ids.clone(),
             self.html_id_of.clone(),
-            self.words.clone(),
+            self.words_at(doc, c),
         );
         r.shows_correctness = self.flags.show_correctness;
         r.in_graph = in_graph;
@@ -322,7 +322,13 @@ impl View {
             {
                 continue;
             }
-            if as_list && !matches!(child, Child::Component(k) if is_list_item(doc, k)) {
+            // A group, a repeat, a selection or a conditional is looked
+            // through: what it puts in the list is filtered the same way
+            // (#5633).
+            if as_list
+                && !matches!(child, Child::Component(k) if is_list_item(doc, k)
+                    || doc.component_type(k).structure_kind().is_some())
+            {
                 continue;
             }
             // A graph draws no slider, which keeps its value, nor text, a
@@ -627,9 +633,70 @@ impl View {
             out.push(ApiChild::Text(doc.rendered_text(k)));
             return;
         }
+        if !child_in_graph(doc, owner, r.in_graph)
+            && !in_a_label(doc, k)
+            && self.feedback_boxes(r, k, out)
+        {
+            return;
+        }
         if let Some(id) = self.id_of(k) {
             out.push(element_ref(id));
         }
+    }
+
+    /// A reference to a feedback or to several (`$w.feedback`,
+    /// `$a.feedbacks`), into `out`: a box for each one given, as a
+    /// `<feedback>` is drawn, and nothing while none of several is (#5936).
+    /// Returns false for any other reference, and for a single feedback not
+    /// given, which is drawn as its blank. The boxes are of no component, so
+    /// their ids are kept by the reference's and their place.
+    fn feedback_boxes(&mut self, r: &mut Reader<'_>, k: CompIdx, out: &mut Vec<ApiChild>) -> bool {
+        let doc = r.doc;
+        let written = doc.components.dast_node[k.index()] != crate::dast::NodeId::NONE;
+        let (false, Some(name), Some(of)) =
+            (written, doc.components.prop_of.get(&k), self.id_of(k))
+        else {
+            return false;
+        };
+        if doc.component_type(k).tag() != "text"
+            || !crate::components::derived::is_feedback_prop(name)
+        {
+            return false;
+        }
+        // One not given is the blank, as any value a reader decides.
+        if r.missing(k, "value") {
+            return false;
+        }
+        let shown = r.text(k, "value");
+        // Several are told apart by the entries their text joins.
+        let entries = (name == "feedbacks")
+            .then(|| doc.components.settings_from.get(&k).copied())
+            .flatten()
+            .filter(|&a| prop_cell(doc, a, "feedbackEntries").is_some())
+            .filter(|&a| !r.missing(a, "feedbackEntries"))
+            .map(|a| r.text(a, "feedbackEntries"))
+            .filter(|t| !t.is_empty());
+        let texts = entries.as_deref().unwrap_or(&shown);
+        let sep = crate::program::texts::Sep::Entries.as_str();
+        for (i, text) in texts.split(sep).filter(|t| !t.is_empty()).enumerate() {
+            let id = self.id_for_key(format!("feedback:{of}:{i}"));
+            let heading = r.word("feedback", "Feedback");
+            let element = Element::Component {
+                id,
+                html_id: Some(format!("_id_{id}")),
+                node: dast_node_of(doc, k),
+                properties: super::elements::props([("heading", heading.into())]),
+                editable_properties: Vec::new(),
+                children: vec![ApiChild::Text(text.to_string())],
+                component_type: "feedback".to_string(),
+            };
+            if self.sent.get(&id) != Some(&element) {
+                self.note_before(id);
+                self.sent.insert(id, element);
+            }
+            out.push(element_ref(id));
+        }
+        true
     }
 
     /// The children of `k` in the order it shows them: a `<sort>` or
@@ -722,7 +789,13 @@ impl View {
         let mut items: Vec<Vec<ApiChild>> = Vec::new();
         // Empty spans before the first item.
         let mut lead: Vec<ApiChild> = Vec::new();
-        let children = self.in_order(r, k);
+        let children = match doc
+            .component_type(k)
+            .plays(crate::components::Role::ItemList)
+        {
+            true => doc.listed_children(k),
+            false => self.in_order(r, k),
+        };
         // Where each iteration's children are a run of the same length,
         // text included, each run is one item, as the core's text has it
         // (`iteration_chunks`): text has no scope of its own.

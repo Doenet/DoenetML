@@ -163,7 +163,7 @@ component! {
         selectMultiple: echo("false"),
         shuffleOrder: echo("false"),
         preserveLastChoice: echo("false"),
-        disableWrongChoices: echo("false"),
+        disableWrongChoices: echo("false") { read_by_action },
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
         expanded: echo("false"),
@@ -253,7 +253,7 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     // With `disableWrongChoices`, each choice submitted for less than
     // full credit is disabled (#3760).
     if view
-        .attr_text("disableWrongChoices")
+        .attr_through("disableWrongChoices")
         .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
     {
         for c in view.descendants_acting("disableIfWrong") {

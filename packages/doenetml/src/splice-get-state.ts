@@ -17,8 +17,20 @@
  * saved work by the time it reads it. A usable answer keeps the hold up
  * until the restored document has loaded, and drops what the clean one
  * reported; an answer with no state or an empty one ends it, and what it
- * kept back is reported. So does no answer for `GET_STATE_HOLD_MS`, once
- * the reader has done something (`hostAnswerOverdue`).
+ * kept back is reported.
+ *
+ * Until the host answers, the document can be read and not changed
+ * (`waiting-for-saved-work.tsx`), since the saved work would replace what
+ * was done. After `SAVED_WORK_MESSAGE_MS`, or at once when the host has
+ * answered with work saved for another source, the reader is told, and may
+ * start without it: an answer that comes later is ignored. No timer does.
+ *
+ * An answer with no state and `no_backend` is the coordinator's, on a page
+ * that says it has no server for saved work (`noBackend` in
+ * `packages/standalone/src/coordinator.ts`). The document starts at once, but
+ * is reported only from what the reader does in it, and the request stays
+ * open: should the page be wrong, work that a server answers with is
+ * restored until the reader has acted, and not replaced by a blank document.
  *
  * An error answer leaves it open too, and its message is a notice beside
  * the document (`StateLoadNotice`), as `DocViewer`'s (#1741), with the
@@ -39,13 +51,17 @@ import React from "react";
 import { cidFromText } from "@doenet/utils";
 import { startNewLoad, type DoenetInstance } from "./state/instance";
 import {
+    SAVED_WORK_MESSAGE_MS,
+    type SavedWorkMessage,
+} from "./viewer/waiting-for-saved-work";
+import {
     endAskingHold,
-    GET_STATE_HOLD_MS,
     holdForSavedState,
     holdStateSaves,
-    hostAnswerOverdue,
+    readerActed,
     releaseStateSaveHold,
     replaceSavedState,
+    startWithoutSavedWork,
 } from "./host";
 
 /**
@@ -71,6 +87,14 @@ export type SpliceSavedState = {
     /** The reader's choice to save the document on screen in place of the
      * saved work: ends the hold and the notice, and closes the request. */
     replace: () => void;
+    /** Whether the host may still answer with the saved work, so that
+     * nothing may be changed. */
+    waiting: boolean;
+    /** What the reader is told of the wait, if anything yet. */
+    waitMessage: SavedWorkMessage | null;
+    /** The reader's choice to start without the saved work: closes the
+     * request. */
+    start: () => void;
 };
 
 export type SpliceGetStateRequest = {
@@ -130,6 +154,13 @@ export function useSpliceSavedState(
         message: string;
         held: boolean;
     }>();
+    // The requests (by `key`) the host has answered with nothing to restore,
+    // or the reader has given up on, and the one they are told of.
+    const [settled, setSettled] = React.useState<string>();
+    const [told, setTold] = React.useState<{
+        key: string;
+        message: SavedWorkMessage;
+    }>();
     const close = React.useRef<() => void>(undefined);
     const key = JSON.stringify(request);
     React.useEffect(() => {
@@ -146,9 +177,10 @@ export function useSpliceSavedState(
         if (!enabled) return;
         const messageId = newMessageId();
         let open = true;
-        const holdTimer = setTimeout(
-            () => hostAnswerOverdue(instance),
-            GET_STATE_HOLD_MS,
+        let answeredNothing = false;
+        const messageTimer = setTimeout(
+            () => setTold((now) => now ?? { key, message: "late" }),
+            SAVED_WORK_MESSAGE_MS,
         );
         // Asked once the `cid` is known, so every answer can be checked.
         const cidRef: { current?: string } = {};
@@ -177,6 +209,9 @@ export function useSpliceSavedState(
                 typeof state === "object" &&
                 state.cid === cidRef.current
             ) {
+                // Another answerer said that nothing is saved, and the
+                // reader has worked since: that isn't replaced.
+                if (answeredNothing && readerActed(instance)) return;
                 // One request, one answer: the first usable one. It ends an
                 // earlier answerer's notice. The clean document's load is
                 // over, and nothing is reported until the restored one's is.
@@ -189,7 +224,19 @@ export function useSpliceSavedState(
             }
             if (!e.data.error) {
                 // Nothing is saved, so nothing can be lost.
-                if (isNoSavedState(state)) endAskingHold(instance);
+                if (isNoSavedState(state)) {
+                    answeredNothing = true;
+                    if (e.data.no_backend === true) {
+                        startWithoutSavedWork(instance);
+                    } else {
+                        endAskingHold(instance);
+                    }
+                    setSettled(key);
+                } else if (typeof (state as any).cid === "string") {
+                    // Saved for another source, so it can't be loaded. Another
+                    // answerer may still have work that can.
+                    setTold({ key, message: "otherVersion" });
+                }
                 return;
             }
             const error = e.data.error;
@@ -212,6 +259,7 @@ export function useSpliceSavedState(
                 );
                 if (allowSaveState) holdStateSaves(instance);
                 setNotice({ key, message, held: allowSaveState });
+                setSettled(key);
             } else {
                 console.warn(
                     "Ignoring an unreadable error in a SPLICE.getState response; a reportable failure needs a string `message`:",
@@ -243,13 +291,15 @@ export function useSpliceSavedState(
         });
         return () => {
             stop();
-            clearTimeout(holdTimer);
+            clearTimeout(messageTimer);
             if (close.current === stop) close.current = undefined;
             // The hold stays: a viewer that goes away while it is up ends
             // its worker, whose last report would replace the saved work.
             setNotice(undefined);
             // Asked again for the same document, the host may have newer.
             setRestored(undefined);
+            setSettled(undefined);
+            setTold(undefined);
         };
     }, [enabled, key, instance, allowSaveState]);
     const replace = React.useCallback(() => {
@@ -258,11 +308,23 @@ export function useSpliceSavedState(
         setNotice(undefined);
         replaceSavedState(instance);
     }, [instance]);
+    const start = React.useCallback(() => {
+        close.current?.();
+        close.current = undefined;
+        startWithoutSavedWork(instance);
+        setSettled(key);
+    }, [instance, key]);
+    const waiting = enabled && settled !== key && restored?.key !== key;
+    // Read by the thunks, which refuse the actions sent meanwhile.
+    instance.waitingForSavedWork = waiting;
     const current = enabled && notice?.key === key ? notice : undefined;
     return {
         state: enabled && restored?.key === key ? restored.state : undefined,
         notice: current?.message ?? null,
         held: current?.held ?? false,
         replace,
+        waiting,
+        waitMessage: waiting && told?.key === key ? told.message : null,
+        start,
     };
 }

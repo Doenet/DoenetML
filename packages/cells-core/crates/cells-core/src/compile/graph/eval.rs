@@ -1383,11 +1383,38 @@ fn warn_value_indexes(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledR
             continue;
         }
         warned.push(node);
-        let error = Error::IndexPastEnd(c.dast.macro_written(node));
-        let mut w = Diagnostic::warning(error.code(), Some(node), error.to_string());
-        w.args = crate::compile::diagnostics::texts(error.args());
-        k.warnings.push(w);
+        k.warnings.push(past_end(c, node));
     }
+    // Into the entries a math, or an item of a list, is written with.
+    let reached = match g.written_ends.is_empty() {
+        true => return,
+        false => k.d.reached(g, c),
+    };
+    for (index, n, whole, p) in &g.written_ends {
+        let node = c.plans.refs[p.index()].node;
+        if !k.is_constant(*index)
+            || !c.dast.is_macro(node)
+            || warned.contains(&node)
+            || whole.iter().any(|&math| k.changes_from(math, &reached))
+        {
+            continue;
+        }
+        let Some(at) = k.range(*index).as_point() else {
+            continue;
+        };
+        if at.is_finite() && at.fract() == 0.0 && !(1.0..=*n as f64).contains(&at) {
+            warned.push(node);
+            k.warnings.push(past_end(c, node));
+        }
+    }
+}
+
+/// The warning at reference `node`, whose index is past the end.
+fn past_end(c: CompiledRef<'_>, node: NodeId) -> Diagnostic {
+    let error = Error::IndexPastEnd(c.dast.macro_written(node));
+    let mut w = Diagnostic::warning(error.code(), Some(node), error.to_string());
+    w.args = crate::compile::diagnostics::texts(error.args());
+    w
 }
 
 /// An info at reference `p`, whose index is a value the variant draws,
@@ -2431,6 +2458,14 @@ fn check_sequence(
                 // A range a little wide of whole numbers, as an operator's
                 // round-off makes it, holds the whole numbers in it.
                 Range::Span(lo, hi) if lo > -1e-6 && hi < n as f64 + 1e-6 => (hi + 1e-6).floor(),
+                // With no end, of values that can always be drawn: as many
+                // as one draws, and a change to more is refused.
+                _ if need <= 1.0 && k.count_is_endless(ports[ports.len() - 1]) => {
+                    if usize::from(n) < DRAWS_AT_ONCE && may_grow(c, node, DRAWS_AT_ONCE as f64) {
+                        return Err(Error::MoreItems(vec![(node, DRAWS_AT_ONCE as u32)]));
+                    }
+                    f64::from(n)
+                }
                 // A reference there that names nothing is the mistake: its
                 // error, at it, says so (DIAGNOSTICS-2.7, #5398).
                 _ if let Some(error) = names_nothing_in(c, node, "numToSelect") => {
@@ -3406,6 +3441,38 @@ fn check_select(
     }
     if !def.weights_at.is_empty() {
         k.weights.push((cid, weights.clone()));
+    }
+    // Options that name variants are all picked in the variants they name,
+    // so the count has to be how many name each, whatever it is drawn as
+    // (CHOICES-2.5, #5394). A literal one is checked with the variants.
+    for variant in def.for_variants.iter().flatten() {
+        // One that names it twice is picked twice in it.
+        let options = (def.for_variants.iter().flatten()).filter(|&name| name == variant);
+        let options = options.count();
+        let exact = match r.as_point() {
+            Some(_) => r,
+            None => k.range_over_combinations(port).unwrap_or(r),
+        };
+        match exact.as_point() {
+            Some(v) if v == options as f64 => {}
+            Some(_) => {
+                return Err(Error::SelectVariantOptionCount {
+                    variant: variant.clone(),
+                    options,
+                    num_to_select: num,
+                });
+            }
+            None => {
+                return Err(domain(
+                    format!(
+                        "it has {options} options for the variant `{variant}`, and its numToSelect (\"{}\") is {}",
+                        attr_text(c, node, "numToSelect"),
+                        show(exact)
+                    ),
+                    None,
+                ));
+            }
+        }
     }
     // Whether the select can draw its picks is a fact about the source,
     // checked here and not when drawing, which a select in a repeat does

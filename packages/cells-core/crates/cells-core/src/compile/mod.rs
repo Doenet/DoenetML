@@ -68,7 +68,9 @@ pub(crate) mod api;
 pub(crate) mod compare;
 pub(crate) mod diagnostics;
 pub(crate) mod graph;
+mod inputs_read;
 pub(crate) mod ir;
+mod loops_through_errors;
 mod name_case;
 mod read;
 mod stages;
@@ -108,11 +110,7 @@ fn extend_reference(dast: &crate::dast::Dast, n: NodeId) -> NodeId {
         }
     };
     dast.attrs(n)
-        .find(|&a| {
-            ["extend", "copy"]
-                .iter()
-                .any(|k| dast.attr_name(a).eq_ignore_ascii_case(k))
-        })
+        .find(|&a| crate::dast::is_extend_attr(dast.attr_name(a)))
         .and_then(one)
         .unwrap_or(n)
 }
@@ -303,6 +301,7 @@ fn compile_once(
     if let Some(made) = dast.with_shown_items() {
         dast = made;
     }
+    dast.write_grouped_labels();
     dast.write_choice_repeats();
     dast.write_answer_values();
     dast.write_matrix_input_children();
@@ -376,8 +375,11 @@ fn compile_once(
     missing_without_case(&dast, &plans, &mut list);
     made_from_what_is_typed(&dast, &mut list);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
+    collects_of_themselves(&dast, &mut list);
     tell_at_originals(&dast, &mut list);
+    inputs_read::report(&dast, &mut list);
     cycles_at_references(&dast, &mut list);
+    loops_through_errors::settle(&dast, &mut list);
     misplaced_beside_no_error(&mut list);
     quote_references(&dast, &mut list);
     name_case::suggest_names(&dast, &mut list);
@@ -816,7 +818,67 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
             })
         })
     };
+    // Whether what a reader enters may leave conditional `of` showing no
+    // case.
+    let may_show_none = |of: NodeId| {
+        let conditions: Vec<Option<AttrId>> = std::iter::once(of)
+            .filter(|&n| dast.attr_peek(n, "condition").is_some())
+            .chain(
+                (dast.children(of).iter().copied())
+                    .filter(|&c| dast.kind(c) == NodeKind::Element && dast.str(c) == "case"),
+            )
+            .map(|n| dast.attr_peek(n, "condition"))
+            .collect();
+        !conditions.is_empty()
+            && !conditions.iter().any(|c| c.is_none_or(written_true))
+            && (conditions.iter().flatten())
+                .any(|&a| reads_input(dast, &named, dast.attr_children(a), 0))
+    };
     let mut told: HashSet<NodeId> = list.iter().filter_map(|d| d.node).collect();
+    // A setting one gives is read as not written then (VALUES-1.7): an info
+    // at the attribute, unless the element's planner told of it.
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) != NodeKind::Element {
+            continue;
+        }
+        for a in dast.attrs(n) {
+            let &[m] = dast.attr_children(a) else {
+                continue;
+            };
+            if dast.kind(m) != NodeKind::Macro || dast.macro_has_index(m) {
+                continue;
+            }
+            let (&[of], attr) = (dast.macro_path(m), dast.attr_name(a)) else {
+                continue;
+            };
+            let Some(&[of]) = named.get(dast.strings.get(of)).map(Vec::as_slice) else {
+                continue;
+            };
+            if dast.str(of) != "conditionalContent"
+                || dast.copy_kind(of).is_some()
+                || !crate::components::attr_is_setting(dast.str(n), attr)
+                || !may_show_none(of)
+                || list.iter().any(|d| {
+                    d.node == Some(m)
+                        || d.node == Some(n)
+                            && (d.attribute.as_deref())
+                                .is_some_and(|at| at.eq_ignore_ascii_case(attr))
+                })
+            {
+                continue;
+            }
+            let mut info = Diagnostic::info(
+                "doenet-i0055",
+                Some(n),
+                format!(
+                    "`${}` names a `<conditionalContent>` with no `<else>`: while no case is shown, `{attr}` is read as if it weren't written.",
+                    dast.macro_written(m)
+                ),
+            );
+            info.attribute = Some(attr.to_string());
+            list.push(info);
+        }
+    }
     // The attribute a reference is written in, with its element.
     let attr_of = |m: NodeId| {
         NodeId::below(dast.len())
@@ -856,19 +918,7 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
         if dast.str(of) != "conditionalContent" || dast.copy_kind(of).is_some() || !holds {
             continue;
         }
-        let conditions: Vec<Option<AttrId>> = std::iter::once(of)
-            .filter(|&n| dast.attr_peek(n, "condition").is_some())
-            .chain(
-                (dast.children(of).iter().copied())
-                    .filter(|&c| dast.kind(c) == NodeKind::Element && dast.str(c) == "case"),
-            )
-            .map(|n| dast.attr_peek(n, "condition"))
-            .collect();
-        if conditions.is_empty()
-            || conditions.iter().any(|c| c.is_none_or(written_true))
-            || !(conditions.iter().flatten())
-                .any(|&a| reads_input(dast, &named, dast.attr_children(a), 0))
-        {
+        if !may_show_none(of) {
             continue;
         }
         let written = dast.macro_written(m);
@@ -1063,6 +1113,163 @@ fn cycles_at_references(dast: &Dast, list: &mut Vec<Diagnostic>) {
     list.retain(|d| !is_cycle(d) || d.node.is_none() || seen.insert((d.node, d.message.clone())));
 }
 
+/// A collect that gathers what shows it, read by a reference that has an
+/// error of its own (an index into it the core doesn't take): an error at
+/// each other reference on the way round too (NAMES-1.7, DIAGNOSTICS-2.5,
+/// #5547).
+fn collects_of_themselves(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    let mut told: HashSet<NodeId> = (list.iter())
+        // A type mix is raised to an error later.
+        .filter(|d| d.kind == Kind::Error || d.code == "doenet-w0203")
+        .filter_map(|d| d.node)
+        .collect();
+    if told.is_empty() {
+        return;
+    }
+    let collects: Vec<NodeId> = NodeId::below(dast.len())
+        .filter(|&n| dast.kind(n) == NodeKind::Element && dast.str(n) == "collect")
+        .collect();
+    if collects.is_empty() {
+        return;
+    }
+    // Each name the document writes once, with its element.
+    let mut named: HashMap<&str, Option<NodeId>> = HashMap::default();
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) == NodeKind::Element
+            && let Some(a) = dast.attr_peek(n, "name")
+            && let [t] = dast.attr_children(a)
+            && dast.kind(*t) == NodeKind::Text
+        {
+            (named.entry(dast.str(*t).trim()))
+                .and_modify(|e| *e = None)
+                .or_insert(Some(n));
+        }
+    }
+    let failed = told.clone();
+    for n in collects {
+        let Some(&[from]) = dast.attr_peek(n, "from").map(|a| dast.attr_children(a)) else {
+            continue;
+        };
+        if dast.kind(from) != NodeKind::Macro {
+            continue;
+        }
+        let mut way = GatheredWay {
+            dast,
+            named: &named,
+            failed: &failed,
+            to: from,
+            path: vec![from],
+            seen: HashSet::default(),
+        };
+        if !way.collect_comes_back(n, None) || !way.path.iter().any(|m| told.contains(m)) {
+            continue;
+        }
+        let error = Error::Cycle(format!("<{}>", dast.str(n)));
+        for m in way.path {
+            if told.insert(m) {
+                list.push(Diagnostic::error(Some(m), &error));
+            }
+        }
+    }
+}
+
+/// The way from a collect, through what it gathers, back to its `from`.
+struct GatheredWay<'a> {
+    dast: &'a Dast,
+    named: &'a HashMap<&'a str, Option<NodeId>>,
+    /// What has an error: an element that does shows nothing, so no way
+    /// goes through it (DIAGNOSTICS-2.4).
+    failed: &'a HashSet<NodeId>,
+    /// The reference the way starts from and comes back to.
+    to: NodeId,
+    path: Vec<NodeId>,
+    seen: HashSet<(NodeId, Option<&'a str>)>,
+}
+
+impl<'a> GatheredWay<'a> {
+    /// Whether collect `n` gathers, through the reference it writes, what
+    /// comes back: of type `want` alone, where that is what is gathered from
+    /// it, as deep as [`Self::PAST`] references.
+    fn collect_comes_back(&mut self, n: NodeId, want: Option<&'a str>) -> bool {
+        let d = self.dast;
+        let reference = |name: &str| match d.attr_peek(n, name).map(|a| d.attr_children(a)) {
+            Some(&[m]) if d.kind(m) == NodeKind::Macro => Some(m),
+            _ => None,
+        };
+        let Some(from) = reference("from") else {
+            return reference("extend").is_some_and(|m| self.through(m, want));
+        };
+        let Some(&[ty]) = d.attr_peek(n, "componentType").map(|a| d.attr_children(a)) else {
+            return false;
+        };
+        let ty = d.str(ty).trim();
+        if d.kind(from) != NodeKind::Macro || want.is_some_and(|w| !w.eq_ignore_ascii_case(ty)) {
+            return false;
+        }
+        // The start, whose own reference is where the way ends.
+        if from == self.to && self.path.len() == 1 && self.seen.is_empty() {
+            return self.named_by(from, Some(ty));
+        }
+        self.through(from, Some(ty))
+    }
+
+    /// More references on a way than any document has.
+    const PAST: usize = 64;
+
+    /// Whether the way through reference `m` comes back, what it names
+    /// gathered from for components of type `want`, or shown whole.
+    fn through(&mut self, m: NodeId, want: Option<&'a str>) -> bool {
+        if m == self.to {
+            return true;
+        }
+        if self.path.len() > Self::PAST {
+            return false;
+        }
+        self.path.push(m);
+        if self.named_by(m, want) {
+            return true;
+        }
+        self.path.pop();
+        false
+    }
+
+    fn named_by(&mut self, m: NodeId, want: Option<&'a str>) -> bool {
+        let &[name] = self.dast.macro_path(m) else {
+            return false;
+        };
+        let Some(&Some(x)) = self.named.get(self.dast.strings.get(name).trim()) else {
+            return false;
+        };
+        self.seen.insert((m, want)) && self.within(x, want)
+    }
+
+    fn within(&mut self, n: NodeId, want: Option<&'a str>) -> bool {
+        let d = self.dast;
+        match d.kind(n) {
+            NodeKind::Macro => self.through(n, want),
+            NodeKind::Element if self.failed.contains(&n) => false,
+            NodeKind::Element if d.str(n) == "collect" => self.collect_comes_back(n, want),
+            NodeKind::Element => {
+                // A value takes a value, and holds none of what it names.
+                let of_values = ComponentType::from_tag(d.str(n))
+                    .is_some_and(|ty| crate::components::PropType::Is(ty).value_kind().is_some());
+                if of_values && want.is_some() {
+                    return false;
+                }
+                // One of that type is gathered with all it holds.
+                let want = want.filter(|w| !w.eq_ignore_ascii_case(d.str(n)));
+                let extended = d
+                    .attrs(n)
+                    .filter(|&a| crate::dast::is_extend_attr(d.attr_name(a)))
+                    .flat_map(|a| d.attr_children(a).iter().copied());
+                let held: Vec<NodeId> = extended.chain(d.children(n).iter().copied()).collect();
+                held.into_iter().any(|k| self.within(k, want))
+            }
+            _ => false,
+        }
+    }
+}
+
 /// A misplaced child with an error of its own (a reference that names
 /// nothing, in an `<hr>`) has that alone (DIAGNOSTICS-2.4).
 fn misplaced_beside_no_error(list: &mut Vec<Diagnostic>) {
@@ -1208,9 +1415,11 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     // As a load compiles it.
     let shown = dast.with_shown_items();
     let dast = shown.as_ref().unwrap_or(dast);
-    let made = (dast.has_choice_repeats()
+    let made = (!dast.grouped_labels().is_empty()
+        || dast.has_choice_repeats()
         || dast.has_held_awards()
         || dast.has_copied_awards()
+        || dast.has_indexed_options()
         || dast.has_math_cases()
         || dast.has_no_cases()
         || dast.has_answer_values()
@@ -1223,6 +1432,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || !dast.joined_refs().is_empty())
     .then(|| {
         let mut made = dast.clone();
+        made.write_grouped_labels();
         made.write_choice_repeats();
         made.write_answer_values();
         made.write_matrix_input_children();
@@ -1252,7 +1462,9 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         blanks_written_to_are_infos(dast, &mut list, &written_maths);
     }
     tell_at_originals(dast, &mut list);
+    inputs_read::report(dast, &mut list);
     cycles_at_references(dast, &mut list);
+    loops_through_errors::settle(dast, &mut list);
     misplaced_beside_no_error(&mut list);
     quote_references(dast, &mut list);
     name_case::suggest_names(dast, &mut list);
@@ -1461,11 +1673,8 @@ fn answers_made_of_nothing<'d, I: Iterator<Item = &'d Diagnostic>>(
     out
 }
 
-/// [`plan_and_check_counting`], with what a wrapper holds that isn't counted
-/// told first ([`uncounted`]): what holds nothing, and, once a compile has
-/// found them, what is in error beside another component. Where that finds
-/// more, or less, the document is compiled again with it, and only the last
-/// compile's errors are given.
+/// [`plan_until_checked`], with what `check` found on the plan it returns.
+/// Only this is generic, so the compile's loop is built once.
 fn plan_and_check<T>(
     dast: &Dast,
     errors: &mut Vec<Diagnostic>,
@@ -1473,13 +1682,39 @@ fn plan_and_check<T>(
     host: HostSettings,
     mut check: impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
 ) -> Result<(Plans, T)> {
+    let mut found = None;
+    let plans = plan_until_checked(dast, errors, share, host, &mut |dast, plans| {
+        found = Some(check(dast, plans)?);
+        Ok(())
+    })?;
+    Ok((
+        plans,
+        found.expect("the plans returned are ones that checked"),
+    ))
+}
+
+/// What checks a plan, and fails on the element to box.
+type Check<'a> = &'a mut dyn FnMut(&Dast, &mut Plans) -> std::result::Result<(), Failure>;
+
+/// [`plan_and_check_counting`], with what a wrapper holds that isn't counted
+/// told first ([`uncounted`]): what holds nothing, and, once a compile has
+/// found them, what is in error beside another component. Where that finds
+/// more, or less, the document is compiled again with it, and only the last
+/// compile's errors are given.
+fn plan_until_checked(
+    dast: &Dast,
+    errors: &mut Vec<Diagnostic>,
+    share: bool,
+    host: HostSettings,
+    check: Check<'_>,
+) -> Result<Plans> {
     let given = errors.len();
     let mut found = uncounted::uncounted(dast, &HashSet::default(), &HashSet::default());
     let mut counted: HashSet<NodeId> = HashSet::default();
     // Each time finds what the one before hid, so a few do.
     for _ in 0..6 {
-        let (plans, checked, boxed) =
-            plan_and_check_counting(dast, errors, share, host.clone(), &found, &mut check)?;
+        let (plans, boxed) =
+            plan_and_check_counting(dast, errors, share, host.clone(), &found, check)?;
         let mut in_error = boxed;
         in_error.extend(
             (errors.iter())
@@ -1490,14 +1725,13 @@ fn plan_and_check<T>(
         counted.extend(found.not_in_error(dast, &in_error));
         let now = uncounted::uncounted(dast, &in_error, &counted);
         if now == found {
-            return Ok((plans, checked));
+            return Ok(plans);
         }
         errors.truncate(given);
         found = now;
     }
-    let (plans, checked, _) =
-        plan_and_check_counting(dast, errors, share, host, &found, &mut check)?;
-    Ok((plans, checked))
+    let (plans, _) = plan_and_check_counting(dast, errors, share, host, &found, check)?;
+    Ok(plans)
 }
 
 /// The compile's loop: plan `dast`, boxing every element that fails where
@@ -1510,14 +1744,14 @@ fn plan_and_check<T>(
 /// the author wrote) fails it, after its error joins `errors` too. `share` runs the
 /// sharing stage. Every stage and `check` borrow `dast`; the
 /// loop returns the plans that checked, made from it.
-fn plan_and_check_counting<T>(
+fn plan_and_check_counting(
     dast: &Dast,
     errors: &mut Vec<Diagnostic>,
     share: bool,
     mut host: HostSettings,
     uncounted: &uncounted::Uncounted,
-    check: &mut impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
-) -> Result<(Plans, T, HashSet<NodeId>)> {
+    check: Check<'_>,
+) -> Result<(Plans, HashSet<NodeId>)> {
     let mut boxed: HashSet<NodeId> = HashSet::default();
     // What a cycle boxed: a select there keeps its variants info beside
     // the error, as the current core gives both; any other box reports its
@@ -1788,7 +2022,7 @@ fn plan_and_check_counting<T>(
         });
         plans.unscored.extend(made_of_nothing);
         match check(dast, &mut plans) {
-            Ok(checked) => {
+            Ok(()) => {
                 crate::trace::count("boxed", boxed_here.len());
                 boxed.extend(boxed_here.iter().filter_map(|d| d.node));
                 errors.extend(boxed_here);
@@ -1811,7 +2045,7 @@ fn plan_and_check_counting<T>(
                         d.attribute = None;
                     }
                 }
-                return Ok((plans, checked, boxed));
+                return Ok((plans, boxed));
             }
             Err(f) => {
                 // Collections of more items than is read of them: compiled
@@ -2005,6 +2239,7 @@ impl Compiler {
             style_zero,
             list_entries,
             past_written,
+            written_ends,
             credit_refs,
             called,
             ..
@@ -2068,6 +2303,7 @@ impl Compiler {
             inlined_refs,
             boolean_refs,
             past_written,
+            written_ends,
             credit_refs,
             called,
             choices: (choices.into_iter().zip(choice_seals))
@@ -2156,7 +2392,7 @@ fn drop_unread_derived(dast: &Dast, settled: &Settled, tables: &mut [Tables]) {
     {
         bare_reference_names(dast)
     } else {
-        std::collections::HashSet::new()
+        crate::fx::HashSet::default()
     };
     for (ti, tpl) in settled.templates.iter().enumerate() {
         for (ei, el) in tpl.elems.iter().enumerate() {
@@ -2180,7 +2416,7 @@ fn drop_unread_derived(dast: &Dast, settled: &Settled, tables: &mut [Tables]) {
 
 /// The names a reference to an element alone is written with (`$m`, an
 /// `extend="$m"`): those whose whole path is one name. Not resolved.
-pub(crate) fn bare_reference_names(dast: &Dast) -> std::collections::HashSet<crate::dast::StrId> {
+pub(crate) fn bare_reference_names(dast: &Dast) -> crate::fx::HashSet<crate::dast::StrId> {
     (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .filter(|&n| dast.kind(n) == crate::dast::NodeKind::Macro)
@@ -2397,6 +2633,23 @@ fn read_names(
     }
     if values_read && let Some(&name) = all.iter().find(|&&a| a == "values") {
         read.push(name);
+    }
+    // A curve's controls by a second index that a value gives
+    // (`$c.controlVectors[2][$n]`) are entries of their pairs (#5265).
+    for (group, sides) in [
+        ("controlVectors", "controlVectorSides"),
+        ("controlPoints", "controlPointSides"),
+    ] {
+        let by_value = (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .filter(|&n| dast.kind(n) == crate::dast::NodeKind::Macro)
+            .flat_map(|n| dast.macro_path(n).iter().zip(dast.macro_parts(n)))
+            .filter(|(name, _)| dast.strings.get(**name).trim() == group)
+            .filter_map(|(_, part)| dast.part_indices(part).nth(1))
+            .any(|side| (side.iter()).any(|&k| dast.kind(k) != crate::dast::NodeKind::Text));
+        if by_value && let Some(&name) = all.iter().find(|&&a| a == sides) {
+            read.push(name);
+        }
     }
     // What math reads of a repeat whose iterations each hold several
     // (ADR 0136): read as `values` is, where a collection writes more

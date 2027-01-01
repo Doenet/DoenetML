@@ -2493,14 +2493,25 @@ impl Reader<'_> {
                 _ => false,
             };
         if literal_only && self.attr_text(a).is_none() {
+            // Done to its value after its operator, as the document runs.
+            if ComponentType::from_tag(d.str(node))
+                .is_some_and(|ty| crate::components::operators::over_math::simplifies_after(ty, decl))
+                // A full one assumes as the document loads (ADR 0102).
+                && d.attr_peek(node, "assumptions").is_none()
+                && let Some(m) = self.single_macro(a)
+            {
+                return Ok(AttrValue::Ref(self.plan_ref(ar, t, scope, m)?));
+            }
             let attr = d.attr_name(a).to_string();
             ar.error_at(node, &Error::AttributeWrittenAsReference { attr });
             return Ok(AttrValue::Absent);
         }
         // An expression is the `<boolean>` the load wrote of it
         // (`Dast::write_conditions`, ATTRIBUTES-1.3).
-        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
-            && let &[made] = d.attr_children(a)
+        if matches!(
+            decl.kind,
+            AttrKind::Flag { .. } | AttrKind::FlagOrWords(_) | AttrKind::OnOrRef
+        ) && let &[made] = d.attr_children(a)
             && let Some(x) = self.value_elem(t, made)
         {
             return Ok(AttrValue::Scalar(Source::reference(
@@ -2509,8 +2520,10 @@ impl Reader<'_> {
         }
         // A flag is else a literal or exactly one reference; an expression
         // was read as a bare attribute, so always true.
-        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
-            && self.attr_text(a).is_none()
+        if matches!(
+            decl.kind,
+            AttrKind::Flag { .. } | AttrKind::FlagOrWords(_) | AttrKind::OnOrRef
+        ) && self.attr_text(a).is_none()
             && self.single_macro(a).is_none()
         {
             return Err(Error::Banned(format!(
@@ -2773,7 +2786,17 @@ impl Reader<'_> {
                 AttrValue::Point(PointAttr::Point(GivenPoint::Tuple([blank(), blank()])))
             }
             AttrKind::Point => AttrValue::Point(match self.plan_point_attr(ar, t, scope, a) {
-                Ok(p) => PointAttr::Point(p),
+                Ok(p) => {
+                    // One a reader can change has its own info, whatever it
+                    // is written as (`cells-position-from-input`); a point's
+                    // planner says it of `coords`.
+                    if decl.name != "coords"
+                        && let GivenPoint::Ref(p) = p
+                    {
+                        self.say_array_named(ar, t, node, a, p, false);
+                    }
+                    PointAttr::Point(p)
+                }
                 // Not a point (`center="A"`): the planner's to warn about
                 // or refuse.
                 Err(e @ Error::BadMath { .. }) if self.single_macro(a).is_none() => {
@@ -2800,7 +2823,7 @@ impl Reader<'_> {
                 AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims, live, first)?)
             }
             AttrKind::Scalars => {
-                match self.plan_scalar_list(ar, t, scope, a, decl.name == "xs") {
+                match self.plan_scalar_list(ar, t, scope, node, a, decl.name == "xs") {
                     // An exclude holding what is no number is an error at
                     // it, read as not written (DIAGNOSTICS-2.8); with a
                     // `step` that is none, the error is the step's.
@@ -2824,7 +2847,7 @@ impl Reader<'_> {
                     }
                     // So is any other list written with what is no number
                     // (an isBetween's `limits="-1 y"`, #4841).
-                    Err(error @ Error::BadValue { .. }) if self.attr_text(a).is_some() => {
+                    Err(error @ Error::BadValue { .. }) => {
                         ar.error_at(node, &error);
                         AttrValue::Absent
                     }
@@ -2915,7 +2938,11 @@ impl Reader<'_> {
             },
             AttrKind::Bool { .. } if !self.literal_boolean(ar, node, a) => AttrValue::Absent,
             AttrKind::Bool { .. } => AttrValue::Bool(self.attr_flag(node, decl.name)),
-            AttrKind::On => AttrValue::Bool(self.attr_on(node, decl.name)),
+            AttrKind::OnOrRef if self.single_macro(a).is_some() => {
+                let source = self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))?;
+                AttrValue::Scalar(self.fitted(ar, t, decl, source))
+            }
+            AttrKind::On | AttrKind::OnOrRef => AttrValue::Bool(self.attr_on(node, decl.name)),
             AttrKind::Written => AttrValue::Bool(true),
             AttrKind::Number { default } => {
                 let text = self.attr_text(a).unwrap_or_default();
@@ -3104,6 +3131,12 @@ impl Reader<'_> {
                     if plan.prop.is_some() && !row {
                         if let Some(cycle) = self.cycle_through_holder(t, scope, m) {
                             return Err(cycle);
+                        }
+                        if self.past_the_one_in_a_group(t, scope, m) {
+                            return Err(Error::AtNode {
+                                mark: m,
+                                error: Box::new(Error::IndexPastEnd(d.macro_written(m))),
+                            });
                         }
                         return Err(Error::UnsupportedFor {
                             reason: "property",

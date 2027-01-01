@@ -27,6 +27,7 @@ import {
 import {
     CORE_START_FAILED_DOCUMENT_MESSAGE,
     CORE_START_FAILED_MESSAGE,
+    CORE_START_MISSING_FILE_MESSAGE,
 } from "../state/boot";
 
 /** What the first failure to start says, beside its "Try again", as
@@ -226,7 +227,9 @@ export function PageViewer({
                       )
                     : loadErrorKind === "document"
                       ? documentBuildFailedMessage(t, loadError)
-                      : loadFailedMessage(t, loadError)}
+                      : loadErrorKind === "file"
+                        ? missingFileMessage(t, loadError)
+                        : loadFailedMessage(t, loadError)}
                 {offerRetry ? (
                     <div style={{ marginTop: "0.5em" }}>
                         <button
@@ -278,6 +281,19 @@ export function documentBuildFailedMessage(
         CORE_START_FAILED_DOCUMENT_MESSAGE,
     );
     return cause ? `${message} ${cause}` : message;
+}
+
+/**
+ * A document that lacks a file it needs: `core-start-missing-file`, then
+ * which file, for whoever serves the page.
+ */
+export function missingFileMessage(t: Translator, cause: string): string {
+    const message = t(
+        "core-start-missing-file",
+        undefined,
+        CORE_START_MISSING_FILE_MESSAGE,
+    );
+    return cause ? `${message} (${cause})` : message;
 }
 
 /**

@@ -62,9 +62,10 @@ held back is reported, then `SPLICE.flushState.response` is posted (#3996).
 It answers `SPLICE.submitAllAnswers` as `DoenetViewer` does: every answer
 is submitted, then `SPLICE.submitAllAnswers.response` says whether that
 succeeded. With `allowLoadState`, it asks the host for the saved state
-(`SPLICE.getState`, `src/splice-get-state.ts`), and reports nothing until
-the host answers and the restored document has loaded, or for about 10
-seconds if no answer comes (#5943).
+(`SPLICE.getState`, `src/splice-get-state.ts`). Until the host answers, the
+document can be read but not changed, and nothing is reported; after 5
+seconds the reader may start without the saved work (#5943,
+`src/viewer/waiting-for-saved-work.tsx`).
 
 ## Renderers against DoenetViewer's
 

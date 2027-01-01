@@ -494,7 +494,7 @@ macro_rules! scored_container {
                     weight: Value,
                     aggregateScores: OptFlag,
                     // The digits its credit shows where a reference reads it.
-                    displayDigitsForCreditAchieved: Text,
+                    displayDigitsForCreditAchieved: Written,
                     sectionWideCheckWork: OptFlag,
                     maxNumAttempts: Value,
                     // Read by the answers in it (`nearest_attr`, #3221).

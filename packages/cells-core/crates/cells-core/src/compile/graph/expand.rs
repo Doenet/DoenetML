@@ -1162,25 +1162,22 @@ impl<'c> Stamp<'c> {
         let Some(from) = tpl.plan(e).from else {
             return;
         };
-        let mut found = Vec::new();
-        // The cases what it gathers sits in, by whether each is shown.
-        let mut gates: Vec<GraphNode> = Vec::new();
-        // The counts of what an indexed reference it gathers indexes.
-        let mut counts: Vec<GraphNode> = Vec::new();
+        let mut all = Gathering::default();
         // From more than one, the containers of a name each in a case.
         for from in std::iter::once(from).chain(tpl.plan(e).more_from().iter().copied()) {
-            let first = found.len();
+            let first = all.found.len();
+            // One of several may gather nothing.
+            all.sure = 0;
             let (at, _, _) = self.resolve(from, t);
             match at {
                 At::Comp(root) => {
-                    self.descendants(root, component_type, &mut found, &mut gates, &mut counts);
+                    self.descendants(root, component_type, &mut all);
                     // A container named in a case (`$cc.g`) is gathered from
                     // while the case is shown.
-                    if found.len() > first
+                    if all.found.len() > first
                         && let Some(case) = self.case_naming(from, root)
-                        && !gates.contains(&case)
                     {
-                        gates.push(case);
+                        all.gate(case);
                     }
                 }
                 At::Iter(s) => {
@@ -1188,12 +1185,11 @@ impl<'c> Stamp<'c> {
                         if crate::aggregate::AggregateTree::is_iteration_item(self, root) {
                             continue;
                         }
-                        let (out, gates) = (&mut found, &mut gates);
                         let indexed = matches!(root, Comp::Made(m) if self.is_indexed(m));
                         if indexed || self.collected_as(root).gathered_by(component_type) {
-                            self.descend(root, component_type, out, gates, &mut counts);
+                            self.descend(root, component_type, &mut all);
                         } else {
-                            self.descendants(root, component_type, out, gates, &mut counts);
+                            self.descendants(root, component_type, &mut all);
                         }
                     }
                 }
@@ -1206,10 +1202,17 @@ impl<'c> Stamp<'c> {
                 let error = Error::Unsupported(format!(
                     "a <collect> of <{tag}>s where one of them reads a value that gives its entries or how many it has"
                 ));
-                self.need_live_lists(&found, error);
+                self.need_live_lists(&all.found, error);
                 return;
             }
         }
+        let Gathering {
+            mut found,
+            mut places,
+            gates,
+            mut counts,
+            ..
+        } = all;
         // At most `maxNumber`, where no iteration or case decides which: a
         // stand-in for every iteration keeps all, so every build's are among
         // them.
@@ -1221,6 +1224,7 @@ impl<'c> Stamp<'c> {
         {
             let ty = tpl.row(e).component_type;
             found.truncate(ty.gathered(&tpl.plan(e).props, found.len()));
+            places.truncate(found.len());
         }
         let varies = !gates.is_empty() || !counts.is_empty();
         self.check_gathered_count(t, e, &found, varies);
@@ -1329,7 +1333,12 @@ impl<'c> Stamp<'c> {
         self.g
             .gates
             .extend(gates.into_iter().map(|g| (g, made.clone())));
-        self.collected.insert((t, e), (copies, follows));
+        let gathered = Gathered {
+            copies,
+            places,
+            follows,
+        };
+        self.collected.insert((t, e), gathered);
     }
 
     /// Whether the case reference `from` reads `root` in is shown, when it
@@ -1388,46 +1397,42 @@ impl<'c> Stamp<'c> {
     /// `k` where it is of `component_type`, else its descendants that are
     /// ([`Self::descendants`]). An indexed reference (`$l[$i]`) is placed
     /// first, and gathered while what it names exists (#5039).
-    fn descend(
-        &mut self,
-        k: Comp,
-        component_type: ComponentType,
-        out: &mut Vec<Comp>,
-        gates: &mut Vec<GraphNode>,
-        counts: &mut Vec<GraphNode>,
-    ) {
+    fn descend(&mut self, k: Comp, component_type: ComponentType, all: &mut Gathering) {
         let indexed = match k {
             Comp::Made(m) => self.place_indexed(m),
             Comp::Elem(..) => None,
         };
-        let before = out.len();
+        let (before, sure) = (all.found.len(), all.sure);
         let ty = self.collected_as(k);
         if ty.gathered_by(component_type) {
-            out.push(k);
+            all.take(k);
         } else if ty.collected_through() {
-            self.descendants(k, component_type, out, gates, counts);
-            if out.len() > before
+            self.descendants(k, component_type, all);
+            if all.found.len() > before
                 && let Some(active) = ty.gate_prop()
             {
-                let active = self.slot(k, active);
-                if !gates.contains(&active) {
-                    gates.push(active);
-                }
+                all.gate(self.slot(k, active));
             }
         }
-        if out.len() > before
+        if all.found.len() > before
             && let Some((p, t)) = indexed
         {
             let (present, of) = self.present(p, t);
             match present {
-                Present::Never => out.truncate(before),
+                Present::Never => {
+                    all.found.truncate(before);
+                    all.places.truncate(before);
+                    all.sure = sure;
+                }
                 Present::Always => {}
-                Present::When(node) if gates.contains(&node) => {}
-                Present::When(node) => gates.push(node),
+                Present::When(node) => {
+                    all.gate(node);
+                    all.sure = sure;
+                }
             }
             for count in of {
-                if !counts.contains(&count) {
-                    counts.push(count);
+                if !all.counts.contains(&count) {
+                    all.counts.push(count);
                 }
             }
         }
@@ -1437,16 +1442,15 @@ impl<'c> Stamp<'c> {
     /// entering a match; and the cases one of them sits in, by the port that
     /// says whether each is shown, and the lists whose length a value gives,
     /// by that length.
-    fn descendants(
-        &mut self,
-        c: Comp,
-        component_type: ComponentType,
-        out: &mut Vec<Comp>,
-        gates: &mut Vec<GraphNode>,
-        counts: &mut Vec<GraphNode>,
-    ) {
-        let first = out.len();
+    fn descendants(&mut self, c: Comp, component_type: ComponentType, all: &mut Gathering) {
+        let (first, sure) = (all.found.len(), all.sure);
         let paragraphs = self.writes_paragraphs(c, component_type);
+        // The least a case or an option of `c` holds, one of them shown.
+        let mut least: Option<usize> = None;
+        let held = self.held_as(c);
+        if matches!(held, Held::Iterations(_) | Held::Picks | Held::Unknown) {
+            all.any_order = true;
+        }
         for k in self.children(c) {
             // What `$v` shows of a repeat's item is gathered, not the item,
             // which is never drawn (ADR 0144).
@@ -1454,18 +1458,60 @@ impl<'c> Stamp<'c> {
                 continue;
             }
             if paragraphs {
-                out.push(k);
+                all.take(k);
                 continue;
             }
-            self.descend(k, component_type, out, gates, counts);
+            self.descend(k, component_type, all);
+            if matches!(held, Held::Cases { .. } | Held::Picks) {
+                let holds = all.sure - sure;
+                least = Some(least.map_or(holds, |l| l.min(holds)));
+                all.sure = sure;
+            }
         }
+        all.sure = match held {
+            Held::All => all.sure,
+            Held::Iterations(n) => sure + n * (all.sure - sure),
+            Held::Cases { one_shown: true } => sure + least.unwrap_or(0),
+            Held::Cases { one_shown: false } | Held::Picks | Held::Unknown => sure,
+        };
         // A list whose length a value gives has a row for each entry it
         // might have: a build gathers those it has.
-        if out.len() > first
+        if all.found.len() > first
             && let Some(live) = self.live_length(c)
-            && !gates.contains(&live)
         {
-            gates.push(live);
+            all.gate(live);
+            all.sure = sure;
+        }
+    }
+
+    /// How many of the children the graph has of `c` a build has.
+    fn held_as(&self, c: Comp) -> Held {
+        let Comp::Elem(t, e) = c else {
+            return Held::All;
+        };
+        let row = self.c.plans.templates[t.index()].row(e);
+        match &row.body {
+            Body::Repeat { .. } => {
+                let count = row
+                    .component_type
+                    .count_prop()
+                    .and_then(|pi| crate::aggregate::AggregateTree::const_of(self, c, pi));
+                Held::Iterations(count.map_or(0, |n| n as usize))
+            }
+            Body::Choice(cid) => {
+                let def = &self.c.plans.choices[cid.index()];
+                match def.reactive {
+                    true => Held::Cases {
+                        one_shown: def.conditions.iter().any(Option::is_none),
+                    },
+                    false => Held::Picks,
+                }
+            }
+            Body::Collect { .. } => match self.collected.get(&(t, e)) {
+                Some(c) if c.fixed() => Held::All,
+                _ => Held::Unknown,
+            },
+            _ => Held::All,
         }
     }
 
@@ -1539,7 +1585,7 @@ impl<'c> Stamp<'c> {
                 Comp::Elem(t, e) => self.c.plans.templates[t.index()].row(e).node,
                 Comp::Made(_) => NodeId::NONE,
             };
-            if node == NodeId::NONE || crate::components::values::list::capped_of(ty).is_none() {
+            if node == NodeId::NONE || !crate::components::values::list::can_be_live(ty) {
                 self.fail(otherwise);
                 return;
             }

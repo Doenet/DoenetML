@@ -78,14 +78,17 @@ impl SlotCells {
         }
 
         let cell_of: Vec<SlotId> = SlotId::below(n).map(|s| uf.find(s)).collect();
-        // A cell of aliases with no definer is a loop of aliases: a gap in
-        // the compile's cycle check (ADR 0014), the defensive kind.
+        // A cell of aliases with no definer is a loop of aliases: missing in
+        // a pass that settles nothing yet, else a gap in the compile's cycle
+        // check (ADR 0014).
         for (s, &root) in cell_of.iter().enumerate() {
             if def[root.index()] == SlotId::NONE {
-                return Err(Failure {
-                    error: Error::Cycle(x.slots().slot_label(SlotId::from_index(s))),
-                    node: None,
-                });
+                let slot = SlotId::from_index(s);
+                def[root.index()] = slot;
+                x.sources[s] = BuiltSource::Const(crate::program::MISSING);
+                if x.cycle.is_none() {
+                    x.cycle = Some(x.slots().slot_label(slot));
+                }
             }
         }
         let slot_cells = SlotCells::new(x, cell_of, def);
@@ -108,7 +111,7 @@ impl SlotCells {
                 x.sources[self.def(cell).index()],
                 BuiltSource::Op(..) | BuiltSource::VecOut(..)
             );
-            if computed && !self.counted_cell(x, cell) && !x.copied_seeds.contains(&s) {
+            if computed && !self.counted_cell(x, cell) && !x.copied_seeds.contains_key(&s) {
                 let node = x.components.dast_node[x.slot_comp[s.index()].index()];
                 let label = x.slots().slot_label(from);
                 let message = format!(

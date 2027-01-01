@@ -114,9 +114,10 @@ pub mod document {
     component! {
         /// The root. `creditAchieved` and `percentCreditAchieved` are
         /// aggregates over the scored items. With `sectionWideCheckWork`
-        /// it submits every answer at once (ADR 0097).
+        /// it submits every answer at once (ADR 0097). The sections of one
+        /// in another are numbered among those around it (section.number).
         tags: ["document"],
-        flags: [style_scope],
+        flags: [style_scope, passes_both],
         roles: [Root],
         props {
             creditAchieved: aggregate(Credit, ScoredItems) { score },
@@ -168,7 +169,7 @@ pub mod document {
             // accepts it, with no effect.
             xmlns: Text,
             // The digits its credit shows where a reference reads it.
-            displayDigitsForCreditAchieved: Text,
+            displayDigitsForCreditAchieved: Written,
         }
         actions { submitAllAnswers: submit_all }
         planner: Plan(plan),
@@ -204,13 +205,7 @@ pub mod document {
         );
         // Not read: not made (ADR 0127).
         let locale = if ctx.reads_prop("locale") {
-            let locale = ctx
-                .host_word("locale")
-                .or_else(|| {
-                    let lang = attrs.lang.as_deref().map(str::trim);
-                    lang.filter(|l| !l.is_empty()).map(str::to_string)
-                })
-                .unwrap_or_else(|| "en".to_string());
+            let locale = ctx.language();
             Wire::given_text(GivenId::Attr(attr::lang, 0), ctx.intern(&locale))
         } else {
             Wire::absent()
@@ -381,10 +376,12 @@ fn close_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request
 
 containers! {
     /// `<option>` outside a `<select>`: an unrendered container, what an
-    /// `<option copy>` in a select copies (COPIES-1.1, #3900).
-    loose_option: ["option"] {
+    /// `<option copy>` in a select copies (COPIES-1.1, #3900), by the index
+    /// of one a collect gathers too (#5403), with what it says of its picks.
+    loose_option: ["option"] with [gathered_whole] {
         renders: Never,
         scored: Skip,
+        presentation { selectWeight, selectForVariants }
     };
 
     /// `<setup>`: an unrendered container.

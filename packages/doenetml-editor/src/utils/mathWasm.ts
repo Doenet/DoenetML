@@ -34,10 +34,8 @@
  * `npm install math-expressions`. Their bundler turns the glue's
  * `new URL("math_expressions_wasm_bg.wasm", import.meta.url)` into an emitted
  * asset — Vite and webpack 5 both do — and the fetch below is an ordinary
- * same-origin request for it. Vite's development server needs settings too: it
- * copies the glue into its cache of dependencies without the `.wasm`, which is
- * then a 404, unless `optimizeDeps` leaves `math-expressions` out
- * (`packages/doenetml/README.npm.md` has the lines).
+ * same-origin request for it. Vite's development server is the exception
+ * (`wasmBesideViteCache`).
  */
 /**
  * What the peer turned out to be. Loaded with a dynamic `import()` rather than
@@ -58,6 +56,57 @@ type MathExpressionsModule = {
     /** Upstream's injection point. Not re-exported by `@doenet/math`. */
     setWasmModule?: (mod: unknown) => void;
 };
+
+/**
+ * The `.wasm` in the published package, seen from `chunkUrl`, the address of
+ * the chunk this module is in, when Vite's development server runs that chunk
+ * from its cache of dependencies; else undefined. That server copies the glue
+ * into the cache without the `.wasm`, so the address the glue makes is a 404.
+ *
+ * It relies on two folder layouts, side by side in one `node_modules`:
+ * Vite's cache, `.vite/deps/` (`deps_temp_…` while it is made, and
+ * `deps_ssr`), and `math-expressions`' own, `vendor/wasm-web/`. An app whose
+ * packages are in a folder above it has its cache in another `node_modules`,
+ * and needs the `optimizeDeps` of `packages/doenetml/README.npm.md`.
+ */
+export function wasmBesideViteCache(chunkUrl: string): string | undefined {
+    if (!/\/node_modules\/\.vite\/deps[^/]*\//.test(chunkUrl)) return undefined;
+    // Not `new URL("…", import.meta.url)`, which a bundler would take for an
+    // asset to emit.
+    return chunkUrl.replace(
+        /\/\.vite\/deps[^/]*\/.*$/,
+        "/math-expressions/vendor/wasm-web/math_expressions_wasm_bg.wasm",
+    );
+}
+
+/** An error that says the math engine's `.wasm` could not be loaded, by the
+ * name the viewer knows it by (`isMissingFileError` in `packages/doenetml`). */
+function missingWasmError(cause: unknown): Error {
+    const error = new Error(
+        `math_expressions_wasm_bg.wasm: ${cause instanceof Error ? cause.message : String(cause)}`,
+        { cause },
+    );
+    error.name = "DoenetMissingFileError";
+    return error;
+}
+
+/** Start the glue from the `.wasm` beside it, or, only once that has failed
+ * and in Vite's cache, from the one in the package. */
+async function startGlue(
+    init: (options?: { module_or_path: string }) => Promise<unknown>,
+) {
+    try {
+        await init();
+    } catch (e) {
+        const inPackage = wasmBesideViteCache(import.meta.url);
+        if (inPackage === undefined) throw missingWasmError(e);
+        try {
+            await init({ module_or_path: inPackage });
+        } catch {
+            throw missingWasmError(e);
+        }
+    }
+}
 
 let fallbackReady: Promise<void> | null = null;
 
@@ -99,7 +148,7 @@ function initFromPublishedPackage(
             // browser main thread where a synchronous compile is refused.
             const glue =
                 await import("math-expressions/wasm-web/math_expressions_wasm.js");
-            await glue.default();
+            await startGlue(glue.default);
             setWasmModule(glue);
         })().catch((e) => {
             fallbackReady = null;

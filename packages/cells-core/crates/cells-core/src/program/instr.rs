@@ -843,10 +843,10 @@ pub enum SymKind {
     /// with the spaces around it left out (#3543), and refuses any other.
     /// Reads and makes strings.
     BooleanWord {
-        /// Whether it is the word of the document's language
-        /// ([`Engine::boolean_words`](crate::sym::Engine), #3537): a
-        /// boolean's `text`.
-        local: bool,
+        /// Where it is the word of the document's language
+        /// ([`Engine::boolean_word`](crate::sym::Engine), #3537), a
+        /// boolean's `text`, which document's ([`Words::at`](crate::Words)).
+        local: Option<u16>,
     },
     /// The word of a curve's control direction, input 0 a code
     /// ([`bezier_controls`](crate::program::bezier_controls)): `none`,
@@ -1234,6 +1234,9 @@ pub enum SymKind {
     Chem {
         /// What it computes.
         f: crate::sym::chemistry::Chem,
+        /// Which document's language its names are in
+        /// ([`Words::at`](crate::Words)).
+        words: u16,
     },
     // math-operators group
     /// Inputs (equation, variable, `minVar`, `maxVar`,
@@ -1326,12 +1329,14 @@ pub enum SymKind {
     /// (#2996). One-way.
     MatrixSizeList,
     /// Input 0 a math read as [`SymKind::AsMatrix`] reads it: the list of
-    /// its rows, each a matrix of one row, or with `cols` of its columns,
-    /// each a matrix of one column: a matrix's `rows` and `columns`
-    /// (CORE-REQUESTS row 73). One-way.
+    /// its rows, each a vector, or with `cols` of its columns: a matrix's
+    /// `rows` and `columns` (CORE-REQUESTS row 73, #3495). One-way.
     MatrixLines {
         /// Its columns, not its rows.
         cols: bool,
+        /// Each a matrix of one row or column: a row of the matrix itself
+        /// (`$m.matrix[2]`, #2996).
+        matrices: bool,
     },
     /// The matrix of the rows, or columns, that are there (PLACEMENT-1.1,
     /// #5381), or of one math read as a matrix (#5373), cut or filled out
@@ -1340,8 +1345,10 @@ pub enum SymKind {
     /// then how many entries each has and one more, 0 while it isn't there,
     /// then `width` entries of each, those past its own filled in. Of one
     /// math, then that math, then an entry for each place of the size
-    /// written, where it is filled in. Its inverse writes each entry that
-    /// changes.
+    /// written, where it is filled in. With `sized`, then how many rows and
+    /// columns are asked for, in place of `rows` and `cols`: a whole number
+    /// a matrix may have, anything else as if not written (ATTRIBUTES-1.2,
+    /// #2965). Its inverse writes each entry that changes.
     MatrixFit {
         /// What it is of.
         by: MatrixBy,
@@ -1353,6 +1360,8 @@ pub enum SymKind {
         lines: u32,
         /// How many entries of each it reads.
         width: u32,
+        /// Whether its size is two last inputs.
+        sized: bool,
     },
     /// A style's text prop (ADR 0126, decision 2): of
     /// `Program::style_texts[list]`, the words input 0, a `styleNumber`,
@@ -2283,7 +2292,7 @@ impl SymKind {
                 | SymKind::OdeLatex { .. }
                 | SymKind::StyleText { .. }
                 | SymKind::SheetEvaluated
-        ) || matches!(self, SymKind::Chem { f } if f.makes_text())
+        ) || matches!(self, SymKind::Chem { f, .. } if f.makes_text())
             || matches!(self, SymKind::TableSetting(read) if read.makes_text())
     }
 
@@ -2528,7 +2537,7 @@ impl SymKind {
                 // Its first output, the matches.
                 | SymKind::MatchPattern
                 | SymKind::OdeSolution { .. }
-        ) || matches!(self, SymKind::Chem { f } if f.makes_math())
+        ) || matches!(self, SymKind::Chem { f, .. } if f.makes_math())
     }
 }
 
@@ -2652,6 +2661,18 @@ pub enum ChartDatum {
 }
 
 impl OpSpec {
+    /// This instruction with the words it makes, if any, those at `place`
+    /// of the document's ([`Words::at`](crate::Words)).
+    pub(crate) fn in_language(self, place: u16) -> OpSpec {
+        match self {
+            OpSpec::Sym(SymKind::BooleanWord { local: Some(_) }) => {
+                OpSpec::Sym(SymKind::BooleanWord { local: Some(place) })
+            }
+            OpSpec::Sym(SymKind::Chem { f, .. }) => OpSpec::Sym(SymKind::Chem { f, words: place }),
+            other => other,
+        }
+    }
+
     /// How many inputs the operator reads; `usize::MAX` for one that takes
     /// any number (`accepts`).
     pub const fn arity(&self) -> usize {
@@ -2819,20 +2840,26 @@ impl OpSpec {
                 cols,
                 lines,
                 width,
-            }) => match by {
-                MatrixBy::Whole => {
-                    let (rows, cols) = (*rows as usize, *cols as usize);
-                    2 + (rows + (rows == 0) as usize) * (cols + (cols == 0) as usize)
-                }
-                MatrixBy::Rows | MatrixBy::Columns => 1 + *lines as usize * (1 + *width as usize),
-            },
+                sized,
+            }) => {
+                let held = match by {
+                    MatrixBy::Whole => {
+                        let (rows, cols) = (*rows as usize, *cols as usize);
+                        2 + (rows + (rows == 0) as usize) * (cols + (cols == 0) as usize)
+                    }
+                    MatrixBy::Rows | MatrixBy::Columns => {
+                        1 + *lines as usize * (1 + *width as usize)
+                    }
+                };
+                held + if *sized { 2 } else { 0 }
+            }
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
             OpSpec::Sym(SymKind::FitPoints) => 1,
             OpSpec::Sym(SymKind::SequenceTerm) => 3,
             OpSpec::Sym(SymKind::SequenceTermsLeft { n_exclude, count }) => {
                 3 + *n_exclude as usize + !*count as usize
             }
-            OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
+            OpSpec::Sym(SymKind::Chem { f, .. }) => f.arity(),
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
             OpSpec::Sym(SymKind::Substitute { .. }) => 3,
@@ -3157,6 +3184,7 @@ mod arity {
                 edges: 3,
                 values: 2,
                 right: true,
+                counted: false,
             }),
             OpSpec::Sym(SymKind::Entry),
             OpSpec::Sym(SymKind::EntryInside { coordinate: false }),
@@ -3271,7 +3299,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::TextAsMathIn(TextRead::default())),
-            OpSpec::Sym(SymKind::BooleanWord { local: false }),
+            OpSpec::Sym(SymKind::BooleanWord { local: None }),
             OpSpec::Sym(SymKind::DirectionWord),
             OpSpec::Sym(SymKind::DirectionCode),
             OpSpec::Sym(SymKind::SubstitutePostOf { expand: false }),
@@ -3356,6 +3384,7 @@ mod arity {
             // chemistry group
             OpSpec::Sym(SymKind::Chem {
                 f: crate::sym::chemistry::Chem::Ion(crate::sym::chemistry::IonPart::Text),
+                words: 0,
             }),
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations),
@@ -3370,13 +3399,17 @@ mod arity {
             OpSpec::Sym(SymKind::EntriesVector),
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
-            OpSpec::Sym(SymKind::MatrixLines { cols: false }),
+            OpSpec::Sym(SymKind::MatrixLines {
+                cols: false,
+                matrices: false,
+            }),
             OpSpec::Sym(SymKind::MatrixFit {
                 by: MatrixBy::Rows,
                 rows: 0,
                 cols: 2,
                 lines: 2,
                 width: 2,
+                sized: false,
             }),
             OpSpec::Sym(SymKind::StyleText { list: 0 }),
             OpSpec::Sym(SymKind::Eigen),

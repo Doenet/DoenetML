@@ -278,6 +278,11 @@ fn plan_value(ctx: &mut PlanCtx<'_, '_>) -> Result<(ElemWiring, Wire)> {
         let space = ctx.intern(" ");
         return Ok((wiring, Wire::given_text(GivenId::Children(0), space)));
     }
+    // Nothing but an input, whose error is at it (REFERENCES-1.11).
+    if ctx.input_as_content().is_some() {
+        let empty = ctx.intern("");
+        return Ok((wiring, Source::constant(empty.to_value()).into()));
+    }
     let value = text_of_children(ctx, &mut wiring, &children, Some(GivenId::Children(0)))?;
     Ok((wiring, value))
 }
@@ -564,6 +569,10 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
         && let Ok(q) = ctx.with_prop(p, "text")
     {
         return Some(Source::reference(q));
+    }
+    // What could not be built shows nothing, and has its own error (#5518).
+    if ty == ComponentType::Error {
+        return Some(Source::absent());
     }
     let shown = ctx.ref_shown(p);
     let message = format!(

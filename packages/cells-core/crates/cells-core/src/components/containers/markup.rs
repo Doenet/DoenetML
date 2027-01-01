@@ -8,7 +8,7 @@
 //!
 //! What each shows in text is the current core's `text`: an inline tag
 //! its children's, a `<q>`, `<sq>` or `<tag>` between its delimiters, a
-//! character the character, a break or a rule nothing.
+//! character the character, a break a space, a rule nothing.
 
 /// The inline tags: each a container around its children.
 pub(crate) mod inline {
@@ -141,10 +141,10 @@ pub(crate) mod character {
             "lsq" => .text(shows("‘")),
             /// `<rsq/>`: a right single quotation mark.
             "rsq" => .text(shows("’")),
-            /// `<br/>`: a line break; no text.
-            "br",
+            /// `<br/>`: a line break, a space in text (`p.content`).
+            "br" => .text(shows(" ")),
             /// `<hr/>`: a horizontal rule, a block; no text.
-            "hr",
+            "hr" => .text(shows("")),
         }
         // A bare reference makes another (REFERENCES-1.2, #5759).
         flags: [copyable],
@@ -206,8 +206,10 @@ mod tests {
     }
 
     #[test]
-    fn a_break_or_a_rule_shows_nothing() {
-        assert_eq!(text(r#"<p name="p">a<br/>b</p>"#, "p"), "ab");
+    fn a_break_shows_as_a_space_and_a_rule_as_nothing() {
+        let source = r#"<p name="a">a<br/>b</p><p name="p">$a.text</p>"#;
+        assert_eq!(text(source, "a"), "a b");
+        assert_eq!(text(source, "p"), "a b");
         assert_eq!(text(r#"<div name="d">a<hr/>b</div>"#, "d"), "ab");
     }
 

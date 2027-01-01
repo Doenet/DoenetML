@@ -9,8 +9,8 @@
 
 use crate::compile::api::*;
 use crate::compile::ir::{Arg, Flow, Sel};
-use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::{ComponentType, OrRef};
 use crate::document::{ActionView, CompIdx};
 use crate::error::Result;
 use crate::program::SymKind;
@@ -66,6 +66,7 @@ component! {
         columnHeaders: OptFlag,
         fixedRowsTop: Scalar,
         fixedColumnsLeft: Scalar,
+        height: LengthOrRef,
     }
     actions {
         onChange: on_change [Edit],
@@ -335,15 +336,28 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .unwrap_or_else(|| Wire::constant(1.0))
     };
     // Not read: not made (ADR 0127).
+    let px = Source::Leaf(Leaf::GivenText(Some(ctx.intern("px"))));
     let height = if !ctx.reads_prop("height") {
         Wire::absent()
+    } else if ctx.written_attr_text("height").is_none()
+        && let Some(nodes) = ctx.written_attr_nodes("height")
+    {
+        // What it names, a number in pixels (ATTRIBUTES-1.2).
+        let text = super::media::text_written(ctx, &mut wiring, &nodes)?;
+        match attrs.height {
+            Some(OrRef::Ref(p)) if ctx.ref_kind(p) != Some(ValueKind::Text) => {
+                let parts = vec![wiring.hidden(text), wiring.hidden(px)];
+                Wire::computed(super::section::join_with(2, Sep::Empty), parts)
+            }
+            _ => text.into(),
+        }
     } else if let Some(written) = super::table_layout::written_size(ctx, "height")? {
         written
     } else {
         let rows = wiring.hidden(Source::computed_k(OpSpec::Mul, at.numRows, 23.0));
-        let px = wiring.hidden(Source::computed_k(OpSpec::Add, rows, 40.0));
-        let unit = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("px")))));
-        Wire::computed(super::section::join_with(2, Sep::Empty), vec![px, unit])
+        let sum = wiring.hidden(Source::computed_k(OpSpec::Add, rows, 40.0));
+        let parts = vec![sum, wiring.hidden(px)];
+        Wire::computed(super::section::join_with(2, Sep::Empty), parts)
     };
     // A list written as numbers and references to them, read back as the
     // list of them.

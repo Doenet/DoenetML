@@ -33,9 +33,10 @@ mod maths;
 // structure-pages group
 mod module_attrs;
 mod points;
+pub(crate) use points::repeat_beside_points;
 pub(in crate::compile) use points::{
     CollectPoints, PointDims, collect_as_points, goes_by_index, live_points, not_coordinates_error,
-    points_in_a_math, repeat_beside_points,
+    points_in_a_math,
 };
 mod reader;
 mod rebase;
@@ -47,7 +48,7 @@ pub(in crate::compile) use refs::{
 };
 pub(in crate::compile) mod same_as;
 mod source;
-pub(in crate::compile) use source::{read_as_entries, written_number};
+pub(in crate::compile) use source::{is_drawn_with_a_tail, read_as_entries, written_number};
 mod types;
 mod value_elems;
 pub(in crate::compile) mod values;
@@ -66,7 +67,8 @@ pub(in crate::compile) use maths::{infinite_end_written, no_value_in_math};
 pub(in crate::compile) use reader::{Arenas, Reader, SourceReader, StyleFallback, WrittenAt};
 pub(in crate::compile) use rebase::{Rewriter, enters_template, respelled};
 pub(in crate::compile) use refs::{
-    GridLines, is_index_expr, names_an_entry, names_grid_cells, names_grid_place, record_read,
+    GridLines, is_index_expr, named_entry, names_an_entry, names_grid_cells, names_grid_place,
+    record_read,
 };
 pub(in crate::compile) use source::{Description, description_name};
 pub(in crate::compile) use types::Typed;

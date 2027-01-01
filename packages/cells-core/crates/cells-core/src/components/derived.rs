@@ -241,6 +241,14 @@ pub(crate) const FEEDBACK_GIVERS: &[ComponentType] = &[
 /// PROPERTIES-1.5): no name an author can write.
 pub(crate) const FEEDBACK_ENTRIES: &str = "_feedbacks[]";
 
+/// Whether the prop `name` is a feedback or several, which a reference
+/// shows each in its box: an award's or an answer's `feedback`, the
+/// `feedbacks` of an answer, an award, a choice or a choice input, or one
+/// of those (`$a.feedbacks[1]`). A `feedbackText` is a text.
+pub(crate) fn is_feedback_prop(name: &str) -> bool {
+    ["feedback", "feedbacks", FEEDBACK_ENTRIES].contains(&name)
+}
+
 /// The row of a text's piece prop `name` (#2988): its text, one cell.
 const fn pieces_row(name: &'static str) -> Derived {
     Derived {
@@ -638,6 +646,7 @@ const GRAPHICAL_NUMBER_SHOWN: &[ComponentType] = &[
     ComponentType::Circle,
     ComponentType::CobwebPolyline,
     ComponentType::Curve,
+    ComponentType::CurveThroughLive,
     ComponentType::Endpoint,
     ComponentType::EquilibriumCurve,
     ComponentType::EquilibriumLine,
@@ -662,6 +671,7 @@ const LAYERED_GRAPHICAL: &[ComponentType] = &[
     ComponentType::Circle,
     ComponentType::CobwebPolyline,
     ComponentType::Curve,
+    ComponentType::CurveThroughLive,
     ComponentType::Endpoint,
     ComponentType::EquilibriumCurve,
     ComponentType::EquilibriumLine,
@@ -1187,7 +1197,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: BOOLEAN_VALUED,
         name: "text",
-        spec: OpSpec::Sym(SymKind::BooleanWord { local: true }),
+        spec: OpSpec::Sym(SymKind::BooleanWord { local: Some(0) }),
         args: &["value"],
         echo: None,
         up: None,
@@ -1206,7 +1216,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             ComponentType::When,
         ],
         name: "text",
-        spec: OpSpec::Sym(SymKind::BooleanWord { local: true }),
+        spec: OpSpec::Sym(SymKind::BooleanWord { local: Some(0) }),
         args: &["value"],
         echo: None,
         up: None,
@@ -1223,14 +1233,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo_choice(
         &[ComponentType::Point],
         "addControls",
-        &[
-            "both",
-            "none",
-            "xonly=xOnly",
-            "yonly=yOnly",
-            "true=both",
-            "false=none",
-        ],
+        &["both", "none", "xonly", "yonly", "true=both", "false=none"],
     ),
     echo(&[ComponentType::Point], "controlOrder", "0"),
     echo(&[ComponentType::Number], "renderAsMath", "false"),
@@ -1324,13 +1327,19 @@ pub(crate) const DERIVED: &[Derived] = &[
     shape_row(
         NUMBER_SHAPED,
         "rows",
-        SymKind::MatrixLines { cols: false },
+        SymKind::MatrixLines {
+            cols: false,
+            matrices: false,
+        },
         NUMBER_SHAPE_ARGS,
     ),
     shape_row(
         NUMBER_SHAPED,
         "columns",
-        SymKind::MatrixLines { cols: true },
+        SymKind::MatrixLines {
+            cols: true,
+            matrices: false,
+        },
         NUMBER_SHAPE_ARGS,
     ),
     shape_row(
@@ -1400,13 +1409,19 @@ pub(crate) const DERIVED: &[Derived] = &[
     shape_row(
         MATH_SHAPED,
         "rows",
-        SymKind::MatrixLines { cols: false },
+        SymKind::MatrixLines {
+            cols: false,
+            matrices: false,
+        },
         SHAPE_ARGS,
     ),
     shape_row(
         MATH_SHAPED,
         "columns",
-        SymKind::MatrixLines { cols: true },
+        SymKind::MatrixLines {
+            cols: true,
+            matrices: false,
+        },
         SHAPE_ARGS,
     ),
     shape_row(
@@ -1433,14 +1448,17 @@ pub(crate) const DERIVED: &[Derived] = &[
         },
         &["expr"],
     ),
-    // A matrix's rows and columns (CORE-REQUESTS row 73): `$A.rows[1]`
-    // a matrix of one row, `$A.columns[2][2]` an entry ([`matrix_line`]);
+    // A matrix's rows and columns (CORE-REQUESTS row 73, #3495):
+    // `$A.rows[1]` a vector, `$A.columns[2][2]` an entry ([`matrix_line`]);
     // a matrix input's, of the matrix it holds, as the current core's
     // (#2866).
     Derived {
         of: MATRIX_LINED,
         name: "rows",
-        spec: OpSpec::Sym(SymKind::MatrixLines { cols: false }),
+        spec: OpSpec::Sym(SymKind::MatrixLines {
+            cols: false,
+            matrices: false,
+        }),
         args: &["expr"],
         echo: None,
         up: None,
@@ -1448,7 +1466,10 @@ pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: MATRIX_LINED,
         name: "columns",
-        spec: OpSpec::Sym(SymKind::MatrixLines { cols: true }),
+        spec: OpSpec::Sym(SymKind::MatrixLines {
+            cols: true,
+            matrices: false,
+        }),
         args: &["expr"],
         echo: None,
         up: None,
@@ -1503,29 +1524,10 @@ pub(crate) const DERIVED: &[Derived] = &[
     // the types whose planner does not plan them: each row on every type
     // it lists. A list, a size or a math (`functionSymbols`,
     // `assumptions`, `width`) is no echo.
-    // The function symbols the operators over math and the math, fraction
-    // and matrix inputs read their text with (`over_math::reading`,
-    // `math_input`, `boxes_reading`), as written, else `f, g`.
+    // The function symbols the math, fraction and matrix inputs read their
+    // text with (`math_input`, `boxes_reading`), as written, else `f, g`.
     echo_words(
         &[
-            ComponentType::Abs,
-            ComponentType::Sign,
-            ComponentType::Floor,
-            ComponentType::Ceil,
-            ComponentType::Round,
-            ComponentType::SetSmallToZero,
-            ComponentType::Sum,
-            ComponentType::Product,
-            ComponentType::Mean,
-            ComponentType::Median,
-            ComponentType::Min,
-            ComponentType::Max,
-            ComponentType::Mod,
-            ComponentType::Gcd,
-            ComponentType::Lcm,
-            ComponentType::Count,
-            ComponentType::Variance,
-            ComponentType::StandardDeviation,
             ComponentType::MathInput,
             ComponentType::FractionInput,
             ComponentType::MatrixInput,
@@ -1583,10 +1585,6 @@ pub(crate) const DERIVED: &[Derived] = &[
     // what is written, else `f, g`.
     echo_words(
         &[
-            ComponentType::ClampNumber,
-            ComponentType::WrapNumberPeriodic,
-            ComponentType::ConvertSetToList,
-            ComponentType::ExtractMath,
             ComponentType::ArgMin,
             ComponentType::ArgMax,
             ComponentType::ElectronConfiguration,
@@ -1780,6 +1778,8 @@ pub(crate) const DERIVED: &[Derived] = &[
     )),
     drawn(echo(&[ComponentType::Spreadsheet], "hiddenRows", "")),
     drawn(echo(&[ComponentType::Spreadsheet], "hiddenColumns", "")),
+    // As its renderer takes it; `$s.height` is its own prop, in pixels.
+    drawn(echo(&[ComponentType::Spreadsheet], "height", "")),
     drawn(echo(
         &[ComponentType::PaginatorControls],
         "previousLabel",
@@ -2284,13 +2284,14 @@ pub(crate) fn indexed_in_handle(op: u8) -> bool {
 }
 
 /// The operator derived prop `op` is read through when `entries` indices
-/// follow it: a matrix's (`$mi.matrix[2]`) one index names a row, a 1 by
-/// n matrix, as its `rows` does (#2996); any other prop, its own.
+/// follow it: a matrix's (`$mi.matrix[2]`) one index names a row, a
+/// matrix of it (#2996), where its `rows` are vectors; any other prop, its own.
 pub(crate) fn indexed_spec(op: u8, entries: usize) -> OpSpec {
     match DERIVED[op as usize].spec {
-        OpSpec::Sym(SymKind::AsMatrix) if entries == 1 => {
-            OpSpec::Sym(SymKind::MatrixLines { cols: false })
-        }
+        OpSpec::Sym(SymKind::AsMatrix) if entries == 1 => OpSpec::Sym(SymKind::MatrixLines {
+            cols: false,
+            matrices: true,
+        }),
         spec => spec,
     }
 }
@@ -2316,9 +2317,19 @@ pub(crate) fn pieces_split(op: u8) -> Option<crate::program::text_ops::SplitBy> 
 /// `$A.rows[i][j]` is `$A[i][j]`, `$A.columns[j][i]` is it too.
 pub(crate) fn matrix_line(op: u8) -> Option<bool> {
     match DERIVED[op as usize].spec {
-        OpSpec::Sym(SymKind::MatrixLines { cols }) => Some(cols),
+        OpSpec::Sym(SymKind::MatrixLines { cols, .. }) => Some(cols),
         _ => None,
     }
+}
+
+/// The prop that counts the maths prop `rp` holds as one value, a list of
+/// them: an eigenDecomposition's eigenvectors, a matrix's rows or columns.
+pub(crate) fn maths_count(rp: &crate::compile::api::RefProp) -> Option<&'static str> {
+    if let PropSel::Derived { op, .. } = rp.sel {
+        return matrix_line(op).map(|columns| if columns { "numColumns" } else { "numRows" });
+    }
+    (rp.of == ComponentType::EigenDecomposition && rp.name() == "eigenvectors")
+        .then_some("numEigenvectors")
 }
 
 /// The kind of style description type `ty` has and the noun it names
@@ -2333,7 +2344,7 @@ pub(crate) fn style_kind(ty: ComponentType) -> Option<(StyleKind, &'static str)>
         C::LineSegment => (StyleKind::Stroke, "line segment"),
         C::Ray => (StyleKind::Stroke, "ray"),
         C::Vector | C::VectorList => (StyleKind::Stroke, "vector"),
-        C::Curve | C::EquilibriumCurve => (StyleKind::Stroke, "curve"),
+        C::Curve | C::CurveThroughLive | C::EquilibriumCurve => (StyleKind::Stroke, "curve"),
         C::Function
         | C::Derivative
         | C::PiecewiseFunction

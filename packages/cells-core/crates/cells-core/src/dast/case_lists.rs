@@ -88,6 +88,17 @@ const READS_ITEMS: &[&str] = &[
     "differences",
 ];
 
+/// The tags of a collection that is no list itself.
+const COLLECTIONS: &[&str] = &[
+    "repeat",
+    "repeatForSequence",
+    "select",
+    "collect",
+    "sequence",
+    "sort",
+    "shuffle",
+];
+
 /// The tags of one value.
 const VALUES: &[&str] = &["number", "math", "text", "boolean", "integer"];
 /// The tags of a list of values, by a literal `type` or none for `list`.
@@ -114,7 +125,7 @@ enum Made {
 }
 
 /// The elements of a tree, in order.
-pub(super) struct Elements<'a>(&'a Dast, usize);
+pub(crate) struct Elements<'a>(&'a Dast, usize);
 
 impl Iterator for Elements<'_> {
     type Item = NodeId;
@@ -140,7 +151,7 @@ fn is_of(n: NodeId, l: NodeId) -> bool {
 
 impl Dast {
     /// The elements, in order.
-    pub(super) fn elements(&self) -> Elements<'_> {
+    pub(crate) fn elements(&self) -> Elements<'_> {
         Elements(self, 0)
     }
 
@@ -233,7 +244,7 @@ impl Dast {
 
     /// Attribute `name` of element `n`, where it is text alone.
     #[inline(never)]
-    pub(super) fn word(&self, n: NodeId, name: &str) -> Option<&str> {
+    pub(crate) fn word(&self, n: NodeId, name: &str) -> Option<&str> {
         match self.attr_children(self.attr_peek(n, name)?) {
             &[k] if self.kind(k) == NodeKind::Text => Some(self.str(k).trim()),
             _ => None,
@@ -339,16 +350,7 @@ impl Dast {
         }
         let collections: Vec<&str> = self
             .elements()
-            .filter(|&n| match self.str(n) {
-                "repeat" | "repeatForSequence" | "select" | "collect" => true,
-                // One whose count a value may give.
-                "sequence" => ["length", "from", "to", "step"].iter().any(|name| {
-                    self.attr_peek(n, name).is_some_and(|a| {
-                        (self.attr_children(a).iter()).any(|&k| self.kind(k) != NodeKind::Text)
-                    })
-                }),
-                _ => false,
-            })
+            .filter(|&n| COLLECTIONS.contains(&self.str(n)))
             .filter_map(|n| self.written_name(n))
             .collect();
         let mut paths = self.ordered_paths();
@@ -683,6 +685,7 @@ impl Dast {
                     }
                     _ => continue,
                 };
+                let choice = self.held_by_groups(choice, &named);
                 if self.str(choice) != "conditionalContent" {
                     continue;
                 }
@@ -753,6 +756,28 @@ impl Dast {
         out
     }
 
+    /// What element `n` stands for where it is a group of one component or
+    /// one reference by name, and so on through those it holds (LISTS-2.4).
+    fn held_by_groups(&self, mut n: NodeId, named: &[(&str, NodeId)]) -> NodeId {
+        for _ in 0..64 {
+            if !self.is_in(n, &["group"]) || self.copy_kind(n).is_some() {
+                break;
+            }
+            let mut held = (self.children(n).iter()).filter(|&&k| !self.is_space(k));
+            let (Some(&k), None) = (held.next(), held.next()) else {
+                break;
+            };
+            let at = match self.kind(k) {
+                NodeKind::Element => Some(k),
+                NodeKind::Macro if !self.is_function_macro(k) => self.one_named(k, named),
+                _ => None,
+            };
+            let Some(at) = at else { break };
+            n = at;
+        }
+        n
+    }
+
     /// Whether what a conditional's cases hold, `held`, is read alike only as
     /// lists: a reference, a list made from another, or a value in one case
     /// and a list in another.
@@ -760,9 +785,17 @@ impl Dast {
         let list = |x: NodeId| self.is_in(x, LISTS);
         held.iter().any(|&(_, x)| {
             matches!(self.kind(x), NodeKind::Macro | NodeKind::Text)
+                || self.is_in(x, &["conditionalContent"])
                 || list(x) != list(held[0].1)
                 || self.extend_attr_count(x) > 0
         })
+    }
+
+    /// Whether each case of `<conditionalContent>` `n` holds one value
+    /// written there, or nothing.
+    fn holds_values(&self, n: NodeId) -> bool {
+        self.held_by_cases(n)
+            .is_some_and(|held| (held.iter()).all(|h| matches!(h, Held::Nothing | Held::Value)))
     }
 
     /// The tag of the value `x` is a reference to by its name, that of an
@@ -897,6 +930,11 @@ impl Dast {
                     one = false;
                     each.push((case, k));
                 }
+                // A conditional of values, which may show none of them.
+                [k] if self.is_in(k, &["conditionalContent"]) && self.holds_values(k) => {
+                    one = false;
+                    each.push((case, k));
+                }
                 [k] if self.kind(k) == NodeKind::Text
                     && typed
                     && crate::components::values::list::split_pieces(self.str(k).trim()).len()
@@ -915,10 +953,83 @@ impl Dast {
     /// which its parent joins as one written there, and each of
     /// [`Dast::considered_lists`] in one, which is a response. None where there is none.
     pub(crate) fn with_shown_items(&self) -> Option<Dast> {
+        if self.shown_lists().is_some() {
+            return None;
+        }
+        let extends = self.extends_what_may_be_none();
+        if extends.is_empty() {
+            return self.items_in_lists();
+        }
+        let mut made = self.clone();
+        made.mark_document();
+        for (n, a) in extends {
+            let m = self.attr_children(a)[0];
+            made.move_past(n, a);
+            let kids = [&[m], self.children(n)].concat();
+            made.c_start[n.index()] = made.children.len() as u32;
+            made.c_count[n.index()] = kids.len() as u32;
+            made.children.extend(kids);
+        }
+        Some(made.items_in_lists().unwrap_or(made))
+    }
+
+    /// The lists of values or points made from a conditional that may show
+    /// nothing (`<list extend="$cc"/>`), each with that attribute: read as
+    /// `<list>$cc</list>`, before what is written in it (REFERENCES-2.2,
+    /// REFERENCES-1.9), and empty while nothing is shown (VALUES-1.2).
+    fn extends_what_may_be_none(&self) -> Vec<(NodeId, super::AttrId)> {
+        if !self.has_conditional() {
+            return Vec::new();
+        }
+        let named = self.named_elements();
+        let made_from = |n: NodeId| {
+            let a = self.attr_peek(n, "extend")?;
+            let &[m] = self.attr_children(a) else {
+                return None;
+            };
+            if self.copy_kind(n).is_none_or(|k| k.unlinked())
+                || self.extend_attr_count(n) > 1
+                || self.kind(m) != NodeKind::Macro
+                || self.is_function_macro(m)
+            {
+                return None;
+            }
+            let mut of = self.one_named(m, &named)?;
+            // A group of one stands for it (LISTS-2.4).
+            while self.is_in(of, &["group"]) && self.copy_kind(of).is_none() {
+                let mut held = self.children(of).iter().filter(|&&k| !self.is_space(k));
+                let (Some(&x), None) = (held.next(), held.next()) else {
+                    return None;
+                };
+                of = x;
+            }
+            if !self.is_in(of, &["conditionalContent"]) || self.copy_kind(of).is_some() {
+                return None;
+            }
+            let cases = self.cases_hold(of);
+            let one = |k: NodeId| self.is_in(k, VALUES) || self.is_in(k, &["point"]);
+            let none = !self.always(of) || cases.iter().any(|(_, held)| held.is_empty());
+            (none
+                && cases.iter().any(|(_, held)| !held.is_empty())
+                && (cases.iter()).all(|(_, held)| match held[..] {
+                    [] => true,
+                    [k] => one(k),
+                    _ => false,
+                }))
+            .then_some((n, a))
+        };
+        self.elements()
+            .filter(|&n| self.is_in(n, LISTS))
+            .filter_map(made_from)
+            .collect()
+    }
+
+    /// [`Self::with_shown_items`], of what is written in each list.
+    fn items_in_lists(&self) -> Option<Dast> {
         let (mut items, empty) = (self.shown_items(), self.empty_items());
         let considered = self.considered_lists();
         items.extend((considered.into_iter()).map(|(n, k, ty)| (n, k, k, Made::List(ty))));
-        if items.is_empty() && empty.is_empty() || self.shown_lists().is_some() {
+        if items.is_empty() && empty.is_empty() {
             return None;
         }
         let mut made = self.clone();

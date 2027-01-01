@@ -234,11 +234,8 @@ typed work survives the round trip with no user interaction.
   viewer still counts as visible (the `IntersectionObserver` rootMargin).
 - `parkDelayMs` (default 2000) — how long a viewer must stay off-screen
   before it may be parked (debounce against scroll flicker).
-- `flushTimeoutMs` (default 12000) — how long to wait for the pre-park state
-  flush to be acknowledged before parking anyway. Keep it above 10 seconds
-  if you don't always answer `SPLICE.getState`: until you do, a cells viewer
-  acknowledges only after waiting that long (see
-  [Reports wait for the answer](#reports-wait-for-the-answer)).
+- `flushTimeoutMs` (default 5000) — how long to wait for the pre-park state
+  flush to be acknowledged before parking anyway.
 - `maxConcurrentBoots` (default 2) — page-wide cap on how many windowed
   viewers may be booting their iframe realm at once (each boot parses the
   multi-MB standalone bundle and starts a core worker). Additional viewers
@@ -458,10 +455,7 @@ booted yet) — equally safe to unmount. The one exception is a viewer holding
 its saves after a failed restore (see
 [A failed restore holds saving](#a-failed-restore-holds-saving)): it still
 acknowledges, but sends no report, so what the student did since the failure
-is lost on unmount, as the notice beside the document warns them. And a cells
-viewer still waiting for your answer to `SPLICE.getState` acknowledges only
-once that wait is over (see
-[Reports wait for the answer](#reports-wait-for-the-answer)).
+is lost on unmount, as the notice beside the document warns them.
 
 > **Note:** Wrap the round-trip in a retry/timeout — the viewer's listener
 > registers on mount, so a request posted moments after mounting can land
@@ -479,9 +473,7 @@ phone no longer strands up to a minute of work. The flushed work arrives on
 your window as an ordinary `SPLICE.reportScoreAndState` message, so a host
 that already persists those saves it with no extra code. Nothing is torn
 down on the way, so a page that comes back — a re-foregrounded tab, a
-back/forward-cache restore — carries on with its state already saved. (Not
-while the cells viewer
-[waits for your answer to `SPLICE.getState`](#reports-wait-for-the-answer).)
+back/forward-cache restore — carries on with its state already saved.
 
 > **Important:** for this to survive a real unload, your listener has to
 > persist **synchronously**. The report is handed over by dispatching the
@@ -539,7 +531,8 @@ empty object, `state: {}`, says the same):
 { subject: "SPLICE.getState.response", message_id, state: null }
 ```
 
-Until you do, the cells viewer holds back its reports (see
+Until you do, the student can read the document but not work in it, and the
+cells viewer reports nothing (see
 [Reports wait for the answer](#reports-wait-for-the-answer)).
 
 To surface a load failure to the student instead, respond with
@@ -593,33 +586,44 @@ fresh") skips this request entirely.
 
 #### Reports wait for the answer
 
-The document that boots fresh is blank, and reporting it would store it over
-saved work that you are still fetching. So from the request on, the cells
-viewer sends no `SPLICE.reportScoreAndState` and does not call
-`reportScoreAndStateCallback`, until
+The document that boots is blank until you answer, and your answer replaces
+whatever is on screen with the saved work. So from the request until the
+answer, the cells viewer shows the document but lets the student change
+nothing in it, sends no `SPLICE.reportScoreAndState`, and does not call
+`reportScoreAndStateCallback`. The wait ends when
 
-- you answer with `state: null`: what was held is reported at once;
-- you answer with state: the viewer reports again once the restored document
-  has loaded, and the blank one is never reported;
-- you answer with an error: see
+- you answer with `state: null`: the blank document is freed, and reported;
+- you answer with state: the restored document takes its place, and is
+  reported once it has loaded. The blank one never is;
+- you answer with an error: the blank document is freed; see
   [A failed restore holds saving](#a-failed-restore-holds-saving);
-- about 10 seconds pass with no answer: what the student has done by then is
-  reported. If they have done nothing yet, nothing is reported until they do,
-  so your copy stays as it is. An answer later than that is still restored, in
-  place of what the student has done by then; but once they have done
-  something, it may have been stored over your copy before you read it.
+- the student decides not to wait. After 5 seconds a message in the document
+  says that the saved work hasn't loaded, and offers a **Start without saved
+  work** button. Once they press it, a later answer is ignored. What they do
+  from then on is reported, in place of the work you have stored; until they
+  do something, nothing is.
+
+**No timer ends the wait.** If you never answer, every student has to wait 5
+seconds and press that button, each time the activity loads. So always
+answer, with `state: null` when nothing is saved, and quickly. An error that
+only reaches the console doesn't end the wait either, nor does state for a
+different `cid`: the message then comes at once, and says that the work
+belongs to another version of the activity.
+
+**If your page has no server that keeps students' work**, leave
+`allowLoadState` out: the viewer then asks for nothing and doesn't wait. On a
+page where the coordinator manages the activities, which need the flag to get
+their work back after being parked, set `data-no-backend="true"` on the
+coordinator's script tag (off by default; see
+[COORDINATION.md](https://github.com/Doenet/DoenetML/blob/main/packages/standalone/COORDINATION.md)).
 
 While the viewer waits:
 
-- `SPLICE.flushState` is acknowledged only once the wait is over, after the
-  held report, so allow for up to 10 seconds if you don't answer `getState`.
-- A page that goes away sends nothing, because the viewer can't tell whether
-  that would replace saved work. What a student did in that time is lost. A
-  page that is only hidden and comes back reports it as usual.
-- Unmounting the viewer without a flush loses the same.
-
-Only answering quickly, with `state: null` when nothing is saved, keeps this
-window short.
+- `SPLICE.flushState` is acknowledged at once, with `hadState: false`, as
+  there is nothing to save;
+- `SPLICE.submitAllAnswers` submits nothing, and is answered with
+  `success: false`;
+- a page that goes away sends nothing.
 
 #### A failed restore holds saving
 

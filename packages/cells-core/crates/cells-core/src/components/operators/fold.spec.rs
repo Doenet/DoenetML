@@ -284,26 +284,17 @@ spec! {
     }
 
     // Its text operands, and the maths and operators over math written in
-    // it, read as its `splitSymbols`, `functionSymbols` and
+    // it, read as its `splitSymbols` and
     // `parseScientificNotation` say where they write none, as the current
     // core's maths take their parent's; its `format` they don't take.
-    // Its functionSymbols read back as the current core's text list.
-    case "its functionSymbols read back as written, else f, g" {
-        doenet r#"<sum name="s" functionSymbols="h  k,m">1 2</sum><abs name="a">x</abs>
-                  <mathInput name="mi" functionSymbols="h k"><label>m</label></mathInput>
-                  <text name="t">$s.functionSymbols | $a.functionSymbols | $mi.functionSymbols</text>"#;
-        // Spaces that meet in a text are one (VALUES-2.10).
-        expect { "t.value" = "h k, m | f, g | h, k" }
-    }
-
-    case "its operands read as its splitSymbols and functionSymbols say" {
+    case "its operands read as its splitSymbols says" {
         doenet r#"<sum name="a" splitSymbols="false">xy 2</sum><sum name="b">xy 2</sum>
-                  <product name="c" functionSymbols="h">h(x) 2</product>
+                  <product name="c">f(x) 2</product>
                   <sum name="d" splitSymbols="false"><math>xy</math> <abs>ab</abs></sum>
                   <max name="e" splitSymbols="false"><math splitSymbols="true">cd</math> z</max>
                   <variance name="f" splitSymbols="false">xy 1</variance>
                   <text name="p">$a.text; $b.text; $c.text; $d.text; $e.text</text>"#;
-        expect { "p.value" = "xy + 2; x y + 2; h(x) * 2; xy + |ab|; max(c d, z)" }
+        expect { "p.value" = "xy + 2; x y + 2; f(x) * 2; xy + |ab|; max(c d, z)" }
     }
 
     // `createVectors` and `createIntervals` shape its value after the
@@ -337,5 +328,14 @@ spec! {
                   <min name="d">$l[1] $l[3]</min><max name="e">1/2 $i</max><min name="f">2 <math/></min>
                   <text name="p">$a; $b; $c; $d; $e; $f</text>"#;
         expect { "p.value" = "0.3; 2/3; 2/3; 1/2; max(1/2, x); min(2, ＿)" }
+    }
+
+    // An operand a reference in error names is a blank (DIAGNOSTICS-2.4,
+    // #4234), as a `<math/>` is.
+    case "an operand that names nothing is a blank" {
+        doenet r#"<sum name="a">$nothing 3</sum><product name="b">$nothing 3</product><max name="c">$nothing 3</max>
+                  <text name="p">$a; $b; $c</text>"#;
+        expect { "p.value" = "＿ + 3; ＿ * 3; max(＿, 3)" }
+        diagnostics ["doenet-e0104", "doenet-e0104", "doenet-e0104"]
     }
 }

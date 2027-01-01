@@ -557,6 +557,16 @@ impl SourceReader<'_> {
         scope: ElemId,
         a: crate::dast::AttrId,
     ) -> Option<f64> {
+        self.known_number_at(t, scope, a).map(|(v, _)| v)
+    }
+
+    /// [`Self::known_number`], and the component written with it.
+    pub(in crate::compile) fn known_number_at(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        a: crate::dast::AttrId,
+    ) -> Option<(f64, (TemplateId, ElemId))> {
         let d = self.dast;
         let &[m] = d.attr_children(a) else {
             return None;
@@ -581,7 +591,8 @@ impl SourceReader<'_> {
         let text: String = (d.children(node).iter())
             .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
             .collect::<Option<String>>()?;
-        text.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+        let value = text.trim().parse::<f64>().ok().filter(|v| v.is_finite())?;
+        Some((value, (at, x)))
     }
 
     /// The component the reference `m` names, read from `scope`, and the

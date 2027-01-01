@@ -556,6 +556,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-limit-reached": "cells-limit-reached",
     "cells-line-one-point": "line-through-one-point-twice",
     "cells-function-formula-ignored": "function-formula-ignored",
+    "cells-curve-content-ignored": "curve-content-ignored",
     "cells-list-may-be-one": "list-compared-may-be-one",
     "cells-list-never-equal": "list-compared-never-equal",
     "cells-list-of-lists": "list-of-lists-unsupported",
@@ -633,6 +634,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-no-ionic-compound": "ionic-compound-charges-same-sign",
     "cells-ionic-compound-may-be-none": "ionic-compound-may-be-none",
     "cells-start-open-may-be-ignored": "start-open-may-be-ignored",
+    "cells-not-used": "written-but-not-used",
     "cells-orbital-not-a-box": "orbital-diagram-entry-not-a-box",
     "cells-not-a-list-item": "list-draws-only-items",
 } as const satisfies Record<`cells-${string}`, MessageKey>;

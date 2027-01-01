@@ -106,7 +106,7 @@ component! {
         mode: Choice(MODES),
         weight: Value,
         // The digits its credit shows where a reference reads it.
-        displayDigitsForCreditAchieved: Text,
+        displayDigitsForCreditAchieved: Written,
         maxNumAttempts: Value,
         maxNumColumns: Value,
         handGraded: Flag(false),

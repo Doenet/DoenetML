@@ -14,7 +14,7 @@
 //! NaN. The integrator is math-expressions' `solve_ode_exprs`, the one
 //! the current core calls through wasm.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 
 use math_expressions as me;
 use me::Expr;
@@ -171,7 +171,7 @@ impl System {
         let Some(vars) = self.vars.iter().cloned().collect::<Option<Vec<String>>>() else {
             return false;
         };
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = crate::fx::HashSet::default();
         !vars.contains(ind)
             && vars.iter().all(|v| seen.insert(v.clone()))
             && self.rhs.len() == vars.len()

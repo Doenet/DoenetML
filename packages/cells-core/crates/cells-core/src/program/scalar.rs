@@ -263,8 +263,16 @@ pub(crate) fn modulo(a: f64, b: f64) -> f64 {
 /// (`evaluate_to_constant`): an indeterminate form (`0^0`, `∞^0`, `1^∞`)
 /// is NaN where `f64::powf` gives 1 (ADR 0083), and a negative base to a
 /// power `p/q` with `q` odd and small is the real root (`(-8)^(1/3)` is
-/// -2, `(-27)^(-2/3)` is 1/9), as the sampled tape's power is.
+/// -2, `(-27)^(-2/3)` is 1/9), as the sampled tape's power is. What has no
+/// value has none to any power, and 1 to the power of it has none
+/// (VALUES-2.3, #5840), where `f64::powf` gives 1.
 pub(crate) fn math_pow(a: f64, b: f64) -> f64 {
+    if a.is_nan() {
+        return a;
+    }
+    if b.is_nan() {
+        return b;
+    }
     let indeterminate =
         (b == 0.0 && (a == 0.0 || a.is_infinite())) || (a.abs() == 1.0 && b.is_infinite());
     if indeterminate {

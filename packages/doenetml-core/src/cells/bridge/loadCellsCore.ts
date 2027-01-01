@@ -14,6 +14,7 @@ import type { DastRoot } from "@doenet/parser";
 import { CellsBridge } from "./bridge";
 import { dastNodes } from "./dastNodes";
 import type { StyleDescriber } from "./styleWords";
+import type { NestedWords } from "./words";
 
 export const CELLS_WASM_FILE_NAME = "cells_wasm_bg.wasm";
 
@@ -129,6 +130,9 @@ export type CellsLoadOptions = {
     /** What renders a style's descriptions in the document's language
      * (`CellsWords.describe`); English without it. */
     describe?: StyleDescriber;
+    /** The words of the languages of the documents in the document, where it
+     * has some with a `lang` (#5574). */
+    nestedWords?: NestedWords;
     /** The source the document was parsed from, which a component's
      * `doenetML` is cut from (PROPERTIES-2.3); without it the core writes
      * its tag back from the DAST. */
@@ -217,6 +221,7 @@ export function loadCellsDocumentNow(
         prune,
         words,
         describe,
+        nestedWords,
         source,
         sites,
         showCorrectness,
@@ -255,6 +260,16 @@ export function loadCellsDocumentNow(
         startCounters(initializeCounters),
         describe,
         source === undefined ? undefined : sourceReader(dast, source),
+        nestedWords &&
+            JSON.stringify(
+                Object.fromEntries(
+                    Object.entries(nestedWords).map(([l, w]) => [l, w.core]),
+                ),
+            ),
+        nestedWords && {
+            render: (lang: string, request: string, sides: number) =>
+                nestedWords[lang]?.describe?.render(request, sides),
+        },
     );
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);

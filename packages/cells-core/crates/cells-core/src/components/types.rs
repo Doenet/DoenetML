@@ -593,6 +593,7 @@ impl ComponentType {
             OverValueVectorList => Presents(VectorList),
             PolylineOverIterations => Presents(Polyline),
             PolygonOverIterations => Presents(Polygon),
+            CurveThroughLive => Presents(Curve),
             PointListOverIterations => Presents(PointList),
             BoundMatrixInput => Presents(MatrixInput),
             StructuralSequence | StructuralLetterSequence | StructuralMathSequence => {
@@ -616,8 +617,9 @@ impl ComponentType {
             // A label has its text to show (REFERENCES-2.2), as a short
             // description does (#2866), and a title read as a prop of what it
             // titles (`$h.title`, REFERENCES-1.7), and an axis label read as
-            // its graph's (`$g.xLabel`, #3000).
-            Label | ShortDescription | Title | AxisLabel => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+            // its graph's (`$g.xLabel`, #3000), and a `<displayDoenetML>` the
+            // DoenetML it shows (#5594).
+            Label | ShortDescription | Title | AxisLabel | DisplayDoenetML => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "value",
                 ty: Text,
             })),
@@ -738,8 +740,6 @@ impl ComponentType {
             // Placeholder text, content: its items are `<text>`s, but
             // like a repeat's they are no list's entries (ADR 0119).
             | Lorem => TypeDecl::Named(Typing::of(Content)),
-            // markup-text group: a value of text (ADR 0119).
-            DisplayDoenetML => value(&[Text]),
             ComponentSize => value(&[Number]),
 
             // parsons group

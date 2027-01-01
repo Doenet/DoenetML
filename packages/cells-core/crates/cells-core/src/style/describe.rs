@@ -71,6 +71,8 @@ pub(crate) struct StyleTexts {
     /// What each of `texts` describes, for the host to render in the
     /// document's language ([`request`]); None in English.
     requests: Option<Vec<String>>,
+    /// Which of the host's words they are rendered in.
+    language: u16,
     /// Whether it is one text, no style's ([`StyleTexts::fixed`]).
     fixed: bool,
 }
@@ -78,14 +80,15 @@ pub(crate) struct StyleTexts {
 impl StyleTexts {
     /// The words of `prop` of a component of type `ty` in the scope at
     /// node `at` of `tables`, with the style attributes `over` it writes
-    /// over its style; `localized` when the host renders them.
+    /// over its style; `localized` when the host renders them, in which
+    /// of its languages ([`crate::Words::at`]).
     pub(crate) fn of(
         tables: &super::StyleTables,
         at: crate::dast::NodeId,
         over: Style,
         prop: StyleProp,
         ty: ComponentType,
-        localized: bool,
+        localized: Option<u16>,
     ) -> Self {
         let fallback;
         let scope = match tables.scope(at) {
@@ -99,7 +102,7 @@ impl StyleTexts {
         let (kind, noun) = kind_of(ty).unwrap_or((Kind::Stroke, ""));
         let (filled, _) = reads(ty, prop);
         let mut texts = Vec::new();
-        let mut requests = localized.then(Vec::new);
+        let mut requests = localized.map(|_| Vec::new());
         let numbers = (0..=max).map(f64::from).chain([f64::NAN]);
         for n in numbers {
             let mut style = scope.style(n);
@@ -125,6 +128,7 @@ impl StyleTexts {
             filled,
             texts,
             requests,
+            language: localized.unwrap_or(0),
             fixed: false,
         }
     }
@@ -141,6 +145,7 @@ impl StyleTexts {
             filled: false,
             texts: vec![text],
             requests: None,
+            language: 0,
             fixed: true,
         }
     }
@@ -151,7 +156,7 @@ impl StyleTexts {
         if self.fixed {
             return self.clone();
         }
-        let localized = self.requests.is_some();
+        let localized = self.requests.as_ref().map(|_| self.language);
         StyleTexts::of(
             tables,
             self.scope,
@@ -199,7 +204,7 @@ impl StyleTexts {
         };
         let at = at.min(self.texts.len() - 1);
         if let (Some(requests), Some(words)) = (&self.requests, words)
-            && let Some(text) = words.describe(&requests[at], sides)
+            && let Some(text) = words.at(self.language).describe(&requests[at], sides)
         {
             return text;
         }

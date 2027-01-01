@@ -233,7 +233,7 @@ impl<'a> Planning<'a> {
         &self,
         t: TemplateId,
         e: ElemId,
-        named: &std::collections::HashSet<String>,
+        named: &crate::fx::HashSet<String>,
     ) -> bool {
         let node = self.rd.own_row(t, e).node;
         !named.is_empty()
@@ -1118,8 +1118,8 @@ fn name_of(dast: &Dast, n: NodeId) -> Option<String> {
 /// The names, in lower case, of the components whose `prop`
 /// (`styleNumber`, a flag) a reference may name (`$c.styleNumber`), and of
 /// those they extend, whose own theirs is.
-pub(super) fn named_with(dast: &Dast, prop: &str) -> std::collections::HashSet<String> {
-    let mut named = std::collections::HashSet::new();
+pub(super) fn named_with(dast: &Dast, prop: &str) -> crate::fx::HashSet<String> {
+    let mut named = crate::fx::HashSet::default();
     if !dast.mentions_part(prop) {
         return named;
     }

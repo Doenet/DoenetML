@@ -268,11 +268,6 @@ expectedFailures:
         fails:
             - 'no info at "from=\"$s\""'
             - "after step 3 (typeMath): q[1].mi shows"
-    cells:
-        ref: "#5239"
-        reason: "the value written comes back"
-        fails:
-            - "after step 3 (typeMath): q[1].mi shows"
 ```
 
 ```yaml case

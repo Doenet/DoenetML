@@ -134,7 +134,13 @@ fn own_contracts() -> &'static [(&'static str, Contract)] {
                     let title = children_of_type(r.doc, c, "title")
                         .pop()
                         .and_then(|t| r.id_of(t));
-                    props([("title", title.map_or(Value::Null, Value::from))])
+                    let mut out = vec![("title", title.map_or(Value::Null, Value::from))];
+                    if r.doc.parent(c).is_some() {
+                        out.push(("nested", true.into()));
+                    }
+                    let lang = r.doc.marked_lang(c);
+                    out.push(("renderedLang", lang.map_or(Value::Null, Value::from)));
+                    props_from(&mut out)
                 }),
                 exclude_child: Some(|doc, k| {
                     is_tag(doc, k, "title")

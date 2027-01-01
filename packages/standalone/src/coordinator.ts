@@ -49,7 +49,6 @@ import {
     destroySharedCoresForViewer,
     getSharedCorePoolStats,
 } from "../../doenetml-iframe/src/shared-core-pool";
-import { DEFAULT_FLUSH_TIMEOUT_MS } from "../../doenetml-iframe/src/viewer-lifecycle-manager";
 
 export type DoenetCoordinatorOptions = {
     /**
@@ -66,12 +65,18 @@ export type DoenetCoordinatorOptions = {
     visibleMargin?: string;
     /** Off-screen debounce before an activity may be parked. Default 2000. */
     parkDelayMs?: number;
-    /** How long to await the pre-park flush acknowledgement. Default 12000. */
+    /** How long to await the pre-park flush acknowledgement. Default 5000. */
     flushTimeoutMs?: number;
     /** A boot never reporting complete frees its slot after this long. Default 90000. */
     bootWatchdogMs?: number;
     /** Serve child viewers cores from a coordinator-owned shared worker pool. */
     sharedCoreWorkers?: boolean;
+    /**
+     * The page has no server that keeps saved work, so a request for work the
+     * coordinator doesn't hold is answered at once, with none, and the
+     * activity starts without waiting. Default false.
+     */
+    noBackend?: boolean;
 };
 
 const DEFAULTS = {
@@ -81,9 +86,10 @@ const DEFAULTS = {
     maxConcurrentBoots: 2,
     visibleMargin: "1000px",
     parkDelayMs: 2000,
-    flushTimeoutMs: DEFAULT_FLUSH_TIMEOUT_MS,
+    flushTimeoutMs: 5000,
     bootWatchdogMs: 90_000,
     sharedCoreWorkers: false,
+    noBackend: false,
 };
 
 // "parked" is also the initial state: a discovered iframe is detached to
@@ -502,13 +508,21 @@ export function initializeDoenetCoordinator(
             finishPark(record);
             return;
         }
-        if (data.subject === "SPLICE.getState" && record.lastReport?.state) {
+        if (data.subject === "SPLICE.getState") {
             // A restored activity asking for its parked state back.
+            const state = record.lastReport?.state;
+            if (!state && !opts.noBackend) {
+                // A backend on the page may have work for it.
+                return;
+            }
             record.iframe.contentWindow?.postMessage(
                 {
                     subject: "SPLICE.getState.response",
                     message_id: data.message_id,
-                    state: record.lastReport.state,
+                    // `no_backend` is for the viewer: this is the page's word
+                    // and not a server's, so it reports nothing until the
+                    // reader has done something.
+                    ...(state ? { state } : { state: null, no_backend: true }),
                 },
                 "*",
             );
@@ -638,6 +652,9 @@ if (!scriptElement?.dataset.doenetManualInit) {
     if (dataset.sharedCoreWorkers) {
         datasetOptions.sharedCoreWorkers =
             dataset.sharedCoreWorkers !== "false";
+    }
+    if (dataset.noBackend !== undefined) {
+        datasetOptions.noBackend = dataset.noBackend !== "false";
     }
     const start = () => initializeDoenetCoordinator(datasetOptions);
     if (document.readyState === "loading") {

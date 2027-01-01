@@ -3952,6 +3952,14 @@ circle-through-points-in-a-line =
 function-formula-ignored =
     The formula of this `<function>` is ignored: `through`, `minima`, `maxima` or `extrema` give its values. Remove the formula or those attributes.
 
+# What is written in a `<curve>` and does nothing there. $reason is
+# `controls` for a `<bezierControls>` in a curve with no `through`, and
+# `function` for a function or a formula in one with `through`.
+curve-content-ignored = { $reason ->
+        [controls] `<bezierControls>` is ignored: it shapes a curve that goes through points, and this `<curve>` has no `through`. Remove it, or write `through`.
+       *[function] This function or formula is ignored: `through` gives the points of this `<curve>`. Remove it, or remove `through`.
+    }
+
 line-through-one-point-twice =
     The two points this `<line>` goes through are the same point, so they do not make a line.
 
@@ -4793,6 +4801,17 @@ ionic-compound-charges-same-sign =
 # $componentType is `ionicCompound`.
 ionic-compound-may-be-none =
     The charges of these two are read from what a reader enters. While they aren't one positive and one negative, this `<{ $componentType }>` is shown as invalid.
+
+# What is written on one tag and isn't used. $reason is `angleContent`, an
+# `<angle>`'s content beside $attribute (`radians` or `degrees`), which gives
+# its measure; `licenseVersion`, an `<image>`'s, whose licenses have no
+# versions; or `licenseUrl`, an `<image>`'s with no `licenseName`.
+written-but-not-used =
+    { $reason ->
+        [angleContent] The content of this `<angle>` isn't used, because `{ $attribute }` gives its measure. Remove the content or `{ $attribute }`.
+        [licenseVersion] The `licenseVersion` attribute is ignored, because no license in `licenseCodes` is a Creative Commons one, which has versions.
+       *[licenseUrl] The `licenseUrl` attribute is ignored, because it is the address of a license that isn't named. Write its `licenseName` too.
+    }
 
 start-open-may-be-ignored =
     `collapsible` is read from what a reader enters. While it is false, `startOpen` is ignored and the content is shown.

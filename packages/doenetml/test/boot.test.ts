@@ -20,6 +20,17 @@ import {
     handshakeBudgetMs,
     maxBootAttempts,
 } from "../src/state/boot";
+import { missingFileMessage } from "../src/viewer/page-viewer";
+
+// The math engine as it is, and failing where a test says so.
+const mathEngine = vi.hoisted(() => ({
+    init: undefined as unknown as ReturnType<typeof vi.fn>,
+}));
+vi.mock(import("@doenet/doenetml-editor/viewer-utils.js"), async (original) => {
+    const actual = await original();
+    mathEngine.init = vi.fn(actual.initMathEngine);
+    return { ...actual, initMathEngine: mathEngine.init as any };
+});
 
 const config = (window as any).doenetGlobalConfig;
 
@@ -332,6 +343,48 @@ describe("the worker's handshake", () => {
             expect(core.loadErrorKind).toBe("document");
         });
     }
+
+    it("shows a file that could not be loaded as that, and stops", async () => {
+        const worker = fakeWorker({
+            setSource: vi.fn(async () => {
+                const err = new Error("HTTP 404 fetching /cells_wasm_bg.wasm");
+                err.name = "DoenetMissingFileError";
+                throw err;
+            }),
+        });
+        const { store, failed } = storeWith(worker);
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        await load(store);
+        error.mockRestore();
+
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(worker.returnDast).not.toHaveBeenCalled();
+        const core = coreSelector(store.getState());
+        expect(core.loadErrorKind).toBe("file");
+        expect(
+            missingFileMessage((_k, _a, text) => text!, core.loadError!),
+        ).toBe(
+            "This document could not be started, because a file it needs could not be loaded. Please reload the page. (HTTP 404 fetching /cells_wasm_bg.wasm)",
+        );
+    });
+
+    it("stops a document whose math engine could not be loaded, and says which file", async () => {
+        const err = new Error("math_expressions_wasm_bg.wasm: HTTP 404");
+        err.name = "DoenetMissingFileError";
+        mathEngine.init.mockRejectedValueOnce(err);
+        const worker = fakeWorker();
+        const { store, failed } = storeWith(worker);
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        await load(store);
+        error.mockRestore();
+
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(worker.setSource).not.toHaveBeenCalled();
+        expect(worker.returnDast).not.toHaveBeenCalled();
+        const core = coreSelector(store.getState());
+        expect(core.loadErrorKind).toBe("file");
+        expect(core.loadError).toBe("math_expressions_wasm_bg.wasm: HTTP 404");
+    });
 
     it("shows any other failure of the seam as its message alone", async () => {
         config.__doenetTestCoreInitHook = (at: string) => {

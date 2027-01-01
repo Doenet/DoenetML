@@ -25,7 +25,7 @@ the activity already loads detects that token and cooperates.
   scrolls to never boots at all.
 - **Park / restore.** At most `maxLiveViewers` (default 3) activities stay
   live. When the reader scrolls on, off-screen activities beyond the budget
-  are *parked*: the coordinator flushes their state (`SPLICE.flushState`),
+  are _parked_: the coordinator flushes their state (`SPLICE.flushState`),
   warehouses the final `SPLICE.reportScoreAndState`, and detaches the
   iframe (`about:blank`) — the element, and therefore the page layout,
   stays. Scrolling back restores the activity; the rebooting viewer asks
@@ -51,9 +51,10 @@ Options are read from the script tag's `data-` attributes:
     data-max-concurrent-boots="2"
     data-visible-margin="1000px"
     data-park-delay-ms="2000"
-    data-flush-timeout-ms="12000"
+    data-flush-timeout-ms="5000"
     data-boot-watchdog-ms="90000"
     data-shared-core-workers="true"
+    data-no-backend="true"
     data-iframe-selector="iframe[src$='-if.html']"
 ></script>
 ```
@@ -63,13 +64,29 @@ never reports either outcome of its boot — an ancient bundle, or a realm that
 died outright. Activities running a current bundle report both success and
 failure, so the watchdog rarely fires.
 
-`data-flush-timeout-ms` (default 12000) is how long parking waits for an
-activity to acknowledge the flush. Keep it above 10 seconds unless something
-on the page always answers `SPLICE.getState`: the coordinator answers only
-once it holds an activity's work, because it can't tell whether a backend on
-the page is about to. A cells viewer that gets no answer reports nothing, and
-acknowledges no flush, for its first 10 seconds or so. Parking it earlier
-would lose what the reader did.
+**Something on the page has to answer `SPLICE.getState`, or the page has to
+say that it has no backend.** The coordinator answers only once it holds an
+activity's work, because it can't tell whether a backend on the page is about
+to. Until something answers, the student can read an activity but not work in
+it; after 5 seconds it offers them a **Start without saved work** button (see
+the standalone README's "Reports wait for the answer").
+
+If nothing on the page keeps students' work, add `data-no-backend="true"` (off
+by default):
+
+```html
+<script src="…/coordinator.js" data-no-backend="true"></script>
+```
+
+Each activity then starts at once. Work is still kept while the page is open,
+when an activity is parked and restored.
+
+Don't set it on a page whose backend may answer, however slowly. An activity
+there still restores the saved work if the answer comes before the student does
+something, and reports nothing until then. But once the student has done
+something, a later answer is ignored and their new work is reported in its
+place. On such a page, have the backend answer every request, with
+`state: null` when nothing is saved.
 
 For programmatic control, set `data-doenet-manual-init` on the script tag
 and call `window.initializeDoenetCoordinator({ maxLiveViewers: 3, … })`
@@ -81,7 +98,7 @@ yourself (same option names, camelCase).
 ## Requirements and behavior notes
 
 - Activity iframes must be **same-origin** with the host page (the
-  activity *page*, not the CDN bundle it loads — PreTeXt's layout). The
+  activity _page_, not the CDN bundle it loads — PreTeXt's layout). The
   default selector targets `…-if.html` URLs plus any iframe with a
   `data-doenet-coordinate` attribute.
 - Activities should have an explicit `height` (PreTeXt sets one): the
@@ -115,7 +132,7 @@ yourself (same option names, camelCase).
   state: still counted against `maxLiveViewers` (its document is committed
   and holding memory) and still parkable, but parking skips the state flush,
   since it has no core to answer one (what it last reported, if anything, is
-  already warehoused). A later attempt in the same realm that *does* start a
+  already warehoused). A later attempt in the same realm that _does_ start a
   core clears the mark, so an activity that recovers flushes its state like
   any other. Scrolling away from a failed activity and back reboots it, which
   doubles as a retry.

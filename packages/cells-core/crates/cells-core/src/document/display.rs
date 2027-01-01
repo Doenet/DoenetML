@@ -6,6 +6,7 @@
 //! the core composes (`rendered_text`) rounds by them.
 
 use super::*;
+use crate::compile::ir::{ElemId, TemplateId};
 use crate::components::values::over_value::is_over_value;
 use crate::components::{Machinery, Role};
 use crate::sym::Display;
@@ -52,17 +53,24 @@ impl Settings {
 /// (INHERITANCE-1.5, #3214): the build, the template graph and the view each
 /// read what is around a component here.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct ContainerSettings(pub(crate) HashMap<NodeId, Settings>);
+pub(crate) struct ContainerSettings {
+    /// What each says.
+    pub(crate) said: HashMap<NodeId, Settings>,
+    /// The containers that read one from a number the DoenetML writes
+    /// (`displayDigits="$k"`), by node and attribute, and that number: it
+    /// is refused where something changes the number.
+    pub(crate) read: Vec<(NodeId, String, (TemplateId, ElemId))>,
+}
 
 impl ContainerSettings {
     /// What the containers with nodes `around`, nearest first, say; none
     /// where they write none.
     pub(crate) fn of(&self, around: impl IntoIterator<Item = NodeId>) -> Option<Settings> {
-        if self.0.is_empty() {
+        if self.said.is_empty() {
             return None;
         }
         let said = (around.into_iter())
-            .filter_map(|n| self.0.get(&n))
+            .filter_map(|n| self.said.get(&n))
             .fold(Settings::NONE, |s, outer| s.or(outer));
         (!said.is_none()).then_some(said)
     }

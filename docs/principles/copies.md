@@ -3738,13 +3738,6 @@ steps:
     - { do: click, name: u1, expect: { showsOf: [{ name: q, shows: "x^{2} + 3 x + 1" }] } }
     - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1|full|true" }] } }
     - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1|full|true" }, { name: s, shows: none }] } }
-expectedFailures:
-    cells:
-        ref: "#4554"
-        reason: "a copy of a value, in a case shown after the load, holds the value from the load, not from when the case is shown"
-        fails:
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 3 (click): p shows'
 ```
 
 ```yaml case
@@ -4390,12 +4383,6 @@ expectedFailures:
     js:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<point>(1,2)</point>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
-    cells:
-        ref: "#4967"
-        reason: "a name on bezierControls and a math among the controls are refused"
         fails:
             - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'

@@ -215,3 +215,23 @@ fn a_heading_follows_whether_correctness_is_hidden() {
     assert!(sent(&mut doc, Some(0.0)).contains("mainGray"));
     assert!(sent(&mut doc, Some(1.0)).contains("lightGreen"));
 }
+
+#[test]
+fn a_step_has_the_colors_its_cascade_writes_or_passes_on() {
+    for (source, want) in [
+        (
+            r#"<cascade notStartedColor="orange" completedColor="blue"><section name="S" boxed>§</section></cascade>"#,
+            "blue",
+        ),
+        (
+            r#"<section completedColor="gray" inProgressColor="cyan"><cascade><section name="S" boxed>§</section></cascade></section>"#,
+            "gray",
+        ),
+        (
+            r#"<section completedColor="gray"><cascade completedColor="blue"><section name="S" boxed completedColor="pink">§</section></cascade></section>"#,
+            "pink",
+        ),
+    ] {
+        assert_eq!(color(&source.replace('§', RIGHT)), want, "{source}");
+    }
+}

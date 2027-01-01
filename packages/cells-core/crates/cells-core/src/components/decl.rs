@@ -346,6 +346,10 @@ pub enum AttrKind {
     /// A literal on/off attribute that may also take a value: present and
     /// not `false` or `none` (`simplify`, `simplify="full"`).
     On,
+    /// An [`On`](AttrKind::On) of an element whose value is math (`expand`),
+    /// or a boolean: false to its planner, and then done to what it planned
+    /// while the boolean is true.
+    OnOrRef,
     /// Whether the attribute is written at all, whatever it holds: one a
     /// type refuses.
     Written,
@@ -1696,9 +1700,10 @@ pub struct Flags {
     /// Its planner reads a `prefill` written as a condition (`not $b`),
     /// followed until an entry (INTERACTION-1.2, #3649).
     pub prefill_condition: bool,
-    /// A container that holds one text and nothing else draws its `text`
-    /// where that is state, so a change written to it shows (a `<cell>`,
-    /// PROPERTIES-1.2, #4026).
+    /// A container that holds one text and nothing else draws its `text`,
+    /// or its `value` where that is its text, where that is state, so a
+    /// change written to it shows (a `<cell>`, PROPERTIES-1.2, #4026; a
+    /// `<latex>`, #5506).
     pub text_drawn: bool,
     /// A repeat whose body is written in its DoenetML (`<repeat>`,
     /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,

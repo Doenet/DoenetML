@@ -1951,13 +1951,6 @@ doenetML: |
 expect: { references: [{ ref: $c.slope, value: 2 }, { ref: $c.yIntercept, value: 0 }] }
 steps:
     - { do: drag, name: p1, to: [2, 3], expect: { references: [{ ref: $c.slope, value: 3 }, { ref: $c.yIntercept, value: -3 }] } }
-expectedFailures:
-    cells:
-        ref: "#5795"
-        reason: "a warning that a drag of the line could not be taken"
-        fails:
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<line name=\"c\" variables=\"u v\" equation=\"$l.coeffVar1 u + $l.coeffVar2 v + $l.coeff0 = 0\"/>"'
-            - 'after step 1 (drag): unexpected warning cells-request-reaches-its-source-twice at "<line name=\"c\" variables=\"u v\" equation=\"$l.coeffVar1 u + $l.coeffVar2 v + $l.coeff0 = 0\"/>"'
 ```
 
 ```yaml case

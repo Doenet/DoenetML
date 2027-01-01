@@ -161,7 +161,7 @@ component! {
         showPreview: Bool(false),
         // How narrow its box may be, in pixels (50 when not written); read
         // by the view.
-        minWidth: Text,
+        minWidth: Content,
         // The names the editor shows as functions: they change only how
         // the box draws them, not how an entry is read; one that is no
         // name is a warning at its attribute (doenet-w0082).
@@ -281,10 +281,19 @@ fn collection_items(
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
 pub const EXPR: usize = Props::AT.expr;
 
-/// [`plan_input`], and the `prefill` of one that does not start as it,
+/// The least width of its box where none is written (mathInput.min-width).
+const DEFAULT_WIDTH: &str = "50px";
+
+/// [`plan_input`], the `minWidth` it writes, and the `prefill` of one that does not start as it,
 /// where a document reads it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = plan_input(ctx)?;
+    // One of its own, or one an answer makes, which has no width written.
+    if let Some(written) = Attrs::of(ctx.record()).minWidth {
+        let width =
+            super::least_width(ctx, &mut wiring, "minWidth", Some(&written), DEFAULT_WIDTH)?;
+        wiring.set_prop(Props::PORTS.minWidth, width);
+    }
     // Bound to a `<matrixInput>` that keeps its size: what a reader enters
     // of another size changes nothing, an info at load, there for good
     // (#5179, ACTIONS-1.4).
@@ -360,10 +369,15 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(ChildValue::Reference(p)) = attrs.prefill.as_ref().map(|v| &v.value) {
         ctx.read_as_its_equation(*p);
     }
+    // A `<latex>` takes an entry as a text does (latex.change, #5506).
+    if let Some(p) = &mut attrs.bindValueTo
+        && let Some(q) = crate::components::containers::layout::text_of_latex(ctx, *p)
+    {
+        *p = q;
+    }
     let unbound = unbind(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
-    let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
     // Its prefillLatex, as written or as the element it names writes it,
     // and where that is read from at load.
     let (latex_written, latex_nodes) = match &attrs.prefillLatex {
@@ -378,7 +392,7 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .as_deref()
         .map(|l| PrefillLatex::Written(ctx.intern(l)));
     let mut min_width = Texts {
-        min_width: ctx.intern(&min_width),
+        min_width: ctx.intern(DEFAULT_WIDTH),
         empty: ctx.intern(""),
         prefill_latex,
     };
@@ -1244,14 +1258,16 @@ fn valid_function_name(name: &str) -> bool {
         && parts[0].chars().count() >= 2
 }
 
-/// The names the editor shows as functions by default, as the current
-/// core's `DEFAULT_MATH_INPUT_FUNCTION_NAMES` (`@doenet/utils`) lists them.
+/// The names the editor shows as functions by default: the current core's
+/// `DEFAULT_MATH_INPUT_FUNCTION_NAMES` (`@doenet/utils`) without `Pr`,
+/// `deg`, `dim`, `hom`, `ker`, `lg` and `lim`, which no math reads as a
+/// function (mathInput.function-names, #5945).
 const DEFAULT_FUNCTION_NAMES: &[&str] = &[
-    "arg", "deg", "det", "dim", "exp", "gcd", "hom", "ker", "lg", "lim", "ln", "log", "max", "min",
-    "Pr", "cos", "cosh", "acos", "acosh", "arccos", "arccosh", "cot", "coth", "acot", "acoth",
-    "arccot", "arccoth", "csc", "csch", "acsc", "acsch", "arccsc", "arccsch", "sec", "sech",
-    "asec", "asech", "arcsec", "arcsech", "sin", "sinh", "asin", "asinh", "arcsin", "arcsinh",
-    "tan", "tanh", "atan", "atanh", "arctan", "arctanh", "nPr", "nCr",
+    "arg", "det", "exp", "gcd", "ln", "log", "max", "min", "cos", "cosh", "acos", "acosh",
+    "arccos", "arccosh", "cot", "coth", "acot", "acoth", "arccot", "arccoth", "csc", "csch",
+    "acsc", "acsch", "arccsc", "arccsch", "sec", "sech", "asec", "asech", "arcsec", "arcsech",
+    "sin", "sinh", "asin", "asinh", "arcsin", "arcsinh", "tan", "tanh", "atan", "atanh", "arctan",
+    "arctanh", "nPr", "nCr",
 ];
 
 /// The names the editor shows as functions, from the literal
@@ -1259,16 +1275,12 @@ const DEFAULT_FUNCTION_NAMES: &[&str] = &[
 /// `resetFunctionNames`, as the current core's `effectiveFunctionNames`
 /// (`buildEffectiveMathInputFunctionNames`): `reset`'s valid names when
 /// written, else the defaults without `removed`, then `additional`'s
-/// valid names not removed; none of them written, `None` (the editor's
-/// defaults). CORE-REQUESTS row 38.
+/// valid names not removed. CORE-REQUESTS row 38.
 pub(crate) fn effective_function_names(
     additional: Option<&str>,
     removed: Option<&str>,
     reset: Option<&str>,
-) -> Option<Vec<String>> {
-    if additional.is_none() && removed.is_none() && reset.is_none() {
-        return None;
-    }
+) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let push = |name: &str, out: &mut Vec<String>| {
         if !out.iter().any(|n| n == name) {
@@ -1282,7 +1294,7 @@ pub(crate) fn effective_function_names(
         {
             push(name, &mut out);
         }
-        return Some(out);
+        return out;
     }
     let removed: Vec<&str> = removed.map(names_of).unwrap_or_default();
     let additional = additional.map(|a| names_of(a).into_iter().filter(|n| valid_function_name(n)));
@@ -1295,7 +1307,7 @@ pub(crate) fn effective_function_names(
             push(name, &mut out);
         }
     }
-    Some(out)
+    out
 }
 
 #[cfg(all(test, feature = "testing"))]
@@ -1654,11 +1666,23 @@ fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let Some(&expr) = args.first() else {
         return Vec::new();
     };
+    let over = typed_over(view);
+    let base = view.value(over);
     let mut out = vec![
         view.request(at.immediateEdit, expr),
-        view.request(at.immediateBase, view.value(typed_over(view))),
-        view.request(at.immediateValueChanged, 1.0),
+        view.request(at.immediateBase, base),
     ];
+    // What is typed that reads as the box already does, a space in an empty
+    // one, is no change (mathInput.changed).
+    let editing = view.value(at.immediateBase).to_bits() == base.to_bits();
+    let same = match editing {
+        true => view.same_math(view.value(at.immediateEdit), expr),
+        // A number it is bound to is no expression to compare.
+        false => (over == at.expr || base.is_nan()) && view.same_math(base, expr),
+    };
+    if !same {
+        out.push(view.request(at.immediateValueChanged, 1.0));
+    }
     // Without the LaTeX, what was typed before is no longer the edit's:
     // none is kept (a missing text).
     let latex = args.get(1).copied().unwrap_or(crate::compile::ir::NO_VALUE);
@@ -1715,7 +1739,13 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     // input following its prefill (one whose `prefill` is planned) follows
     // it no more (INTERACTION-1.8), as the write lands in what it holds
     // (`VecOp::Follow`). Any other's edit is done with, and triggers nothing.
-    if edit.to_bits() == expr.to_bits() {
+    let same = edit.to_bits() == expr.to_bits();
+    // A blank over no value is the same too, and the box keeps what was
+    // typed (`a@`, which reads as none, mathInput.box).
+    if !same && view.same_math(edit, expr) {
+        return Vec::new();
+    }
+    if same {
         let mut out = vec![view.request(at.immediateBase, NO_EDIT)];
         if !view.value(at.prefill).is_nan() {
             out.push(view.request(at.expr, edit));

@@ -109,6 +109,8 @@ spec! {
                   <chart type="bar" name="d" decorative><series name="t1">4</series><series name="t2" hide>9</series><series name="t3">2</series></chart>
                   <series name="u">1</series>
                   <text name="t">$s1.styleNumber $s2.styleNumber $s3.styleNumber|$t1.styleNumber $t2.styleNumber $t3.styleNumber|$u.styleNumber</text>"#;
+        // At `u`, in no chart (#5090).
+        diagnostics["doenet-w0107"]
         expect { "t.value" = "2 3 6|1 2 3|1" }
     }
 

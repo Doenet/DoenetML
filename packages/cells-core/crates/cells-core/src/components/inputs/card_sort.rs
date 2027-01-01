@@ -105,7 +105,7 @@ component! {
     presentation { submitLabel }
     attributes {
         // The digits its credit shows where a reference reads it.
-        displayDigitsForCreditAchieved: Text,
+        displayDigitsForCreditAchieved: Written,
         // Random piles of the right sizes would earn half credit or more
         // on average: all or nothing unless told otherwise.
         matchPartial: Bool(false),

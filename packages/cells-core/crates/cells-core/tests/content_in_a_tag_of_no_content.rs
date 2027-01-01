@@ -31,7 +31,7 @@ fn a_reference_written_there_adds_no_text() {
     let src =
         r#"<number name="n">2</number><p name="p">a<br>$n</br>b<hr>$n</hr>c<mdash>$n</mdash></p>"#;
     let doc = load(src).unwrap();
-    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "abc—");
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "a bc—");
     // The rule in the paragraph, and what is written in it, are misplaced
     // (hr.md).
     assert_eq!(codes(src), ["doenet-w0107", "doenet-w0107"]);

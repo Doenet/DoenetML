@@ -59,7 +59,7 @@ component! {
         // that points to it while it is off the graph, as written. A
         // graph's `hideOffGraphIndicators` isn't read yet.
         hideOffGraphIndicator: echo("false"),
-        addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true=centerAndRadius", "false=none"]),
+        addControls: echo_choice(&["centerandradius", "center", "radius", "none", "true=centerandradius", "false=none"]),
         filled: echo("false"),
         controlOrder: echo("0"),
         // A curve's parameter range, which a circle has none of: the
@@ -259,6 +259,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     let through = attrs.through;
     let n = through.len();
+    // Points of a repeat whose count a value gives, each there or not.
+    let live = through
+        .iter()
+        .any(|p| matches!(p, GivenPoint::Iteration(_)));
     let (hc, hr) = (center.is_some(), radius.is_some());
     // The list holds the points given, up to three; more is an error
     // of the author's, warned about below.
@@ -323,7 +327,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (false, true) => (2, RADIUS_AND_THROUGH_POINTS),
         (false, false) => (3, TOO_MANY_THROUGH),
     };
-    if n > usable {
+    if n > usable && !live {
         let _ = ctx.warn_at_attribute("through", over.0, over.1, &[]);
     }
     // Points written that make no circle: a warning at `through`, and the
@@ -364,7 +368,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => {}
     }
+    let mut num_through = Wire::constant(n as f64);
     let [cx, cy, radius] = match (hc, hr, n.min(usable)) {
+        (_, _, used @ 1..) if live => {
+            let (points, count) = points_there(ctx, &mut wiring, &through, &tps)?;
+            num_through = count;
+            let own = radius_wire(&mut wiring);
+            live_circle(&mut wiring, hc, hr, own, &points[..used])
+        }
         (_, _, 0) => {
             let [cx, cy] = if hc {
                 [Wire::own(at.centerX), Wire::own(at.centerY)]
@@ -381,21 +392,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             VecOp::CircleCenterPoint,
             vec![at.centerX, at.centerY, tp(0, 0), tp(0, 1)],
         ),
-        (false, _, 1) => {
-            // The through point sits on top of the circle.
-            let radius = radius_wire(&mut wiring);
-            [
-                Wire::own(tp(0, 0)),
-                Wire::computed(OpSpec::SubCoord, vec![tp(0, 1), at.radius]),
-                radius,
-            ]
-        }
-        (false, true, 2) => {
+        // One through point sits on top of the circle, as two at one place
+        // do: one operator, whose radius may read the point (#5774).
+        (false, _, 1) | (false, true, 2) => {
+            let (p, q) = (tps[0], tps[n.min(usable) - 1]);
             let radius = radius_wire(&mut wiring);
             let [cx, cy] = ElemWiring::vector(
                 [at.cx, at.cy],
                 VecOp::CircleTwoPointsRadius,
-                vec![tp(0, 0), tp(0, 1), tp(1, 0), tp(1, 1), at.radius],
+                vec![p[0], p[1], q[0], q[1], at.radius],
             );
             [cx, cy, radius]
         }
@@ -428,7 +433,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         area,
         centerX: center_x,
         centerY: center_y,
-        numThroughPoints: Wire::constant(n as f64),
+        numThroughPoints: num_through,
         draggable: Wire::scalar(
             ctx.draggable(attrs.draggable)?,
             GivenId::Attr(attr::draggable, 0),
@@ -438,6 +443,84 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     });
     wiring.set_list(through_points);
     Ok(wiring)
+}
+
+/// A through point, and 2 while it is there, else 1.
+type PointThere = ([Port; 2], Port);
+
+/// Each of `through`, at ports `at`, and how many are there.
+fn points_there(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    through: &[GivenPoint],
+    at: &[[Port; 2]],
+) -> Result<(Vec<PointThere>, Wire)> {
+    let mut points = Vec::with_capacity(at.len());
+    for (p, &xy) in through.iter().zip(at) {
+        let pick = match p {
+            GivenPoint::Iteration(r) => super::line::pick_of_iteration(ctx, wiring, *r)?,
+            _ => wiring.hidden(Source::constant(2.0)),
+        };
+        points.push((xy, pick));
+    }
+    let mut count = wiring.hidden(Source::constant(-(points.len() as f64)));
+    for &(_, pick) in &points {
+        count = wiring.hidden(Source::computed(OpSpec::Add, vec![count, pick]));
+    }
+    Ok((points, Wire::own(count)))
+}
+
+/// The center and radius of a circle through those of `points` that are
+/// there, as one through as many written is (LISTS-2.2, #5777): `hc` and `hr`
+/// say whether it has a center and a radius, and `own` is that radius, or
+/// its state.
+fn live_circle(
+    wiring: &mut ElemWiring,
+    hc: bool,
+    hr: bool,
+    own: Wire,
+    points: &[PointThere],
+) -> [Wire; 3] {
+    let or_given = super::line::or_given;
+    let at = Props::PORTS;
+    let own = wiring.hidden_wire(own);
+    let ((p, there), rest) = (points[0], &points[1..]);
+    if hc {
+        let inputs = vec![at.centerX, at.centerY, p[0], p[1]];
+        let made = wiring.hidden_vector(VecOp::CircleCenterPoint, inputs);
+        let alone = [at.centerX, at.centerY, own];
+        return std::array::from_fn(|i| or_given(there, alone[i], made[i]).into());
+    }
+    // With none there, its center is its own, and with one, under the point.
+    let [x, y] =
+        [0, 1].map(|j| wiring.hidden_wire(Wire::given(GivenId::Attr(attr::center, j), 0.0)));
+    let top = wiring.hidden(Source::computed(OpSpec::Add, vec![y, own]));
+    let mut all = vec![
+        wiring.hidden(or_given(there, x, p[0])),
+        wiring.hidden(or_given(there, top, p[1])),
+    ];
+    let first = [all[0], all[1]];
+    // One that isn't there is at the one before.
+    for &(q, there) in rest {
+        for q in q {
+            let before = all[all.len() - 2];
+            all.push(wiring.hidden(or_given(there, before, q)));
+        }
+    }
+    let on_radius = |wiring: &mut ElemWiring, q: [Port; 2]| {
+        let inputs = vec![first[0], first[1], q[0], q[1], own];
+        wiring.hidden_vector(VecOp::CircleTwoPointsRadius, inputs)
+    };
+    let n = points.len();
+    if hr || n == 1 {
+        let c = on_radius(wiring, [all[2 * n - 2], all[2 * n - 1]]);
+        return [c[0], c[1], own].map(Wire::own);
+    }
+    let c = on_radius(wiring, first);
+    let one = [c[0], c[1], own];
+    let more = wiring.hidden_vector(VecOp::CirclePoints { n: byte(n) }, all);
+    let two = rest[0].1;
+    std::array::from_fn(|i| or_given(two, one[i], more[i]).into())
 }
 
 #[cfg(all(test, feature = "testing"))]

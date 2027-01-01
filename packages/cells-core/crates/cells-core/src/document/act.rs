@@ -127,6 +127,16 @@ impl ActionView<'_> {
             .then(|| self.doc.math.engine.expr(crate::sym::Handle::from_value(v)))
     }
 
+    /// Whether `a` and `b`, values of math props or parsed, are the same
+    /// expression as written; no expression is a blank (INTERACTION-1.8).
+    pub(crate) fn same_math(&self, a: f64, b: f64) -> bool {
+        let blank = |v: f64| {
+            v.is_nan()
+                || *self.doc.math.engine.expr(crate::sym::Handle::from_value(v)) == Expr::Blank
+        };
+        a.to_bits() == b.to_bits() || (blank(a) && blank(b))
+    }
+
     /// A request for expression `e` on math prop `prop` of the component,
     /// which must be one an action may write, as [`Self::request`]'s: the
     /// expression is stored when the action is done (ADR 0118).
@@ -521,10 +531,9 @@ impl ActionView<'_> {
             .unwrap_or_default()
     }
 
-    /// The literal text of an attribute of the component's element (an
-    /// `actionName`); none for a copy, or one holding a reference.
-    pub fn attr_text(&self, name: &str) -> Option<String> {
-        self.doc.attr_text(self.comp, name)
+    /// [`Self::attr_through_of`] the component itself.
+    pub fn attr_through(&self, name: &str) -> Option<String> {
+        self.attr_through_of(self.comp, name)
     }
 
     /// Attribute `name` of component `comp` as written, else as the
