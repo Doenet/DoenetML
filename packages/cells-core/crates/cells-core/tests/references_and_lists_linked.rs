@@ -142,3 +142,28 @@ fn a_flag_read_at_the_load_by_a_changing_reference_leaves_the_component() {
         assert!(text(&doc, "p").starts_with('x'), "{source}");
     }
 }
+
+/// A math on a cycle in a sort or a shuffle is a blank in its place, where
+/// the whole list was lost (#5190, DIAGNOSTICS-2.5).
+#[test]
+fn a_sort_holding_a_value_on_a_cycle_keeps_the_others() {
+    for (list, shows) in [
+        (
+            r#"<sort name="s"><math>1</math><math>$s[1]</math></sort>"#,
+            "1, ＿",
+        ),
+        (
+            r#"<sort><math name="m">$m+1</math><math>1</math></sort>"#,
+            "1, ＿",
+        ),
+        (r#"<shuffle name="t"><math>$t[1]</math></shuffle>"#, "＿"),
+        (
+            r#"<sort><text name="m">$m a</text><text>b</text></sort>"#,
+            "b, ＿",
+        ),
+    ] {
+        let doc = load(&format!(r#"<p name="p">{list}</p>"#)).unwrap();
+        assert_eq!(text(&doc, "p"), shows, "{list}");
+        assert_eq!(errors(&doc), ["doenet-e0005"], "{list}");
+    }
+}

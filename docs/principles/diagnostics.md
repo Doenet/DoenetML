@@ -4590,13 +4590,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: r shows'
-    cells:
-        ref: "#5190"
-        reason: "only the error box is shown, no item"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
 ```
 
 ```yaml case

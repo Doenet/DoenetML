@@ -365,8 +365,12 @@ fn component_operands(
             refs.push(*p);
             continue;
         }
-        // What a conditional holds is of the type its cases share.
-        let ty = ctx.reference_type(*p)?.or_else(|| ctx.ref_elem_type(*p));
+        let ty = match ctx.reference_type(*p) {
+            // One in error is of no type: a blank among the values.
+            Err(Error::BoxedReferent(_)) => None,
+            // What a conditional holds is of the type its cases share.
+            found => found?.or_else(|| ctx.ref_elem_type(*p)),
+        };
         // Content is no value though it has one to read (an `<m>`'s math).
         let is_content = ty.is_some_and(is_content);
         if is_content {
@@ -521,7 +525,11 @@ fn objects_of_one_tag(
         if ctx.is_nothing(*p) {
             continue;
         }
-        let found = ctx.reference_type(*p)?;
+        let found = match ctx.reference_type(*p) {
+            // One in error is of no type: a blank among the others.
+            Err(Error::BoxedReferent(_)) => continue,
+            found => found?,
+        };
         match found.and_then(object_tag) {
             Some(t) => {
                 if !tags.contains(&t) {
@@ -568,6 +576,15 @@ fn objects_of_one_tag(
         return Err(needs_a_prop(ty));
     }
     Ok(())
+}
+
+/// The type of operand `p`; none where it names a component in error, which
+/// is a blank among the values, as in a list (DIAGNOSTICS-2.5, #5190).
+fn operand_type(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<ComponentType>> {
+    match ctx.reference_type(p) {
+        Err(Error::BoxedReferent(_)) => Ok(None),
+        found => found,
+    }
 }
 
 /// The error of a `ty` of components without `sortByProp`.
@@ -891,7 +908,7 @@ pub(crate) fn wire_order(
     if out == Out::Indices && by_prop.is_none() {
         for e in &entries {
             if let ListEntry::Ref(p) = e
-                && ctx.reference_type(*p)?.is_some_and(is_content)
+                && operand_type(ctx, *p)?.is_some_and(is_content)
             {
                 return Err(needs_a_prop(ty));
             }
@@ -1431,6 +1448,11 @@ pub(crate) fn mode_of(ty: ComponentType, ops: &[Operand]) -> Result<Mode> {
     let has = |k: ValueKind| ops.iter().any(|o| o.kind == k);
     Ok(if has(ValueKind::Point) {
         if !ops.iter().all(|o| o.kind == ValueKind::Point) {
+            // An item in error has that error alone (DIAGNOSTICS-2.4): it
+            // is no point to put a blank in place of.
+            if ops.iter().any(|o| o.blank) {
+                return Err(Error::BoxedReferent(ty.tag().into()));
+            }
             return Err(Error::Unsupported(format!(
                 "points or vectors among other values in a <{}>: its entries are one kind",
                 ty.tag()
@@ -1547,7 +1569,10 @@ pub(crate) fn operands_of(
             },
             ListEntry::Math(_) => ValueKind::Math,
         };
-        let blank = matches!(&e, ListEntry::Ref(p) if ctx.is_nothing(*p));
+        // One that names a component in error is a blank too (#5190).
+        let boxed = matches!(&e, ListEntry::Ref(p)
+            if matches!(ctx.reference_type(*p), Err(Error::BoxedReferent(_))));
+        let blank = boxed || matches!(&e, ListEntry::Ref(p) if ctx.is_nothing(*p));
         ops.push(Operand {
             entry: e,
             kind,
