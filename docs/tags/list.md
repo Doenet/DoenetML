@@ -1040,11 +1040,4 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "maxNumber=\"$n\""'
-    cells:
-        ref: "#5412"
-        reason: "the tags are all kept whatever n is, and there is no info at load (#5180)"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'no info at "maxNumber=\"$n\""'
 ```

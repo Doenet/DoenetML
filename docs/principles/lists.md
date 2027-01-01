@@ -5818,10 +5818,11 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "$k"'
     cells:
         ref: "#4976"
-        reason: "the label's text is read as the number 3, with no diagnostic"
+        reason: "the error is at the label, not the sum, which shows the label as a blank"
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "<sum>$k 1</sum>"'
+            - 'after the load: unexpected error doenet-w0203 at "$k"'
 ```
 
 ```yaml case
@@ -9366,12 +9367,6 @@ expectedFailures:
         fails:
             - 'no warning at "$$f($l)"'
             - 'unexpected info doenet-w0249 at "$$f($l)"'
-    cells:
-        ref: "#5353"
-        reason: "evaluated at the first two entries, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'no warning at "$$f($l)"'
 ```
 
 ```yaml case
@@ -9388,12 +9383,6 @@ expectedFailures:
         reason: "NaN, not a blank"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#5353"
-        reason: "evaluated at the first two entries, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'no warning at "$$f($l)"'
 ```
 
 ```yaml case
@@ -9404,13 +9393,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "＿" }]
     diagnostics: [{ level: warning, marks: "$$f(x,$l)", code: doenet-w0249 }]
-expectedFailures:
-    cells:
-        ref: "#5353"
-        reason: "the list is added in the formula, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'no warning at "$$f(x,$l)"'
 ```
 
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load

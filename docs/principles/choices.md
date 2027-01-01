@@ -9053,15 +9053,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<boolean>'
-    cells:
-        ref: "#5217"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): p shows'
-            - 'no info at "<boolean>'
-            - 'unexpected error cells-unsupported at "<boolean>'
 ```
 
 ```yaml case

@@ -3222,8 +3222,8 @@ expectedFailures:
         ref: "#5761"
         reason: "no info at a module's attribute that names a math an input is bound to"
         fails:
-            - 'after the load: no info at "xmax='
-            - 'after the load: no info at "xmin='
+            - 'no info at "xmax='
+            - 'no info at "xmin='
 ```
 
 ```yaml case

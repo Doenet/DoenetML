@@ -1165,13 +1165,6 @@ principle: sum.value
 name: a sum over a repeat of conditionals adds only what is shown
 doenetML: <p><sum><repeat for="1 2 3" valueName="v"><conditionalContent><case condition="$v>1"><number>$v</number></case></conditionalContent></repeat></sum></p>
 expect: { shows: "5" }
-expectedFailures:
-    cells:
-        ref: "#5955"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<sum>'
 ```
 
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
@@ -4739,12 +4732,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "$b"'
-    cells:
-        ref: "#2854"
-        reason: "it is true, with no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$b"'
 ```
 
 ```yaml case
@@ -4761,12 +4748,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "$gr"'
             - 'after the load: unexpected warning doenet-w0107 at "<math>$gr</math>"'
-    cells:
-        ref: "#2854"
-        reason: "the boolean is read as 1, with no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$gr"'
 ```
 
 ```yaml case

@@ -7681,12 +7681,6 @@ expectedFailures:
         fails:
             - 'no info at "to=\"$n\""'
             - 'no info at "$r[2].q"'
-    cells:
-        ref: "#3395, #5180"
-        reason: "no info at load at either reference to a paragraph of an iteration"
-        fails:
-            - 'no info at "$r[2].q"'
-            - 'no info at "$r[5].q"'
 ```
 
 ---

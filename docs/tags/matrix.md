@@ -49,10 +49,11 @@ expectedFailures:
             - "after the load: unexpected warning doenet-w0107"
     cells:
         ref: "#4976"
-        reason: "the label's text is read as the number 3, with no diagnostic"
+        reason: "the error is at the label, not the row or the column"
         fails:
             - 'after the load: no error at "<row>$k 1</row>"'
             - 'after the load: no error at "<column>$k 1</column>"'
+            - 'after the load: unexpected error doenet-w0203 at "$k"'
 ```
 
 ```yaml case
