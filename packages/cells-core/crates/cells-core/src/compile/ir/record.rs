@@ -3132,6 +3132,12 @@ impl Reader<'_> {
                         if let Some(cycle) = self.cycle_through_holder(t, scope, m) {
                             return Err(cycle);
                         }
+                        if self.past_the_one_in_a_group(t, scope, m) {
+                            return Err(Error::AtNode {
+                                mark: m,
+                                error: Box::new(Error::IndexPastEnd(d.macro_written(m))),
+                            });
+                        }
                         return Err(Error::UnsupportedFor {
                             reason: "property",
                             message: format!(

@@ -4802,6 +4802,17 @@ ionic-compound-charges-same-sign =
 ionic-compound-may-be-none =
     The charges of these two are read from what a reader enters. While they aren't one positive and one negative, this `<{ $componentType }>` is shown as invalid.
 
+# What is written on one tag and isn't used. $reason is `angleContent`, an
+# `<angle>`'s content beside $attribute (`radians` or `degrees`), which gives
+# its measure; `licenseVersion`, an `<image>`'s, whose licenses have no
+# versions; or `licenseUrl`, an `<image>`'s with no `licenseName`.
+written-but-not-used =
+    { $reason ->
+        [angleContent] The content of this `<angle>` isn't used, because `{ $attribute }` gives its measure. Remove the content or `{ $attribute }`.
+        [licenseVersion] The `licenseVersion` attribute is ignored, because no license in `licenseCodes` is a Creative Commons one, which has versions.
+       *[licenseUrl] The `licenseUrl` attribute is ignored, because it is the address of a license that isn't named. Write its `licenseName` too.
+    }
+
 start-open-may-be-ignored =
     `collapsible` is read from what a reader enters. While it is false, `startOpen` is ignored and the content is shown.
 

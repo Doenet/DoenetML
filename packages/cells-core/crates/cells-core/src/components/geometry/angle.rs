@@ -575,6 +575,23 @@ fn warn_unused(ctx: &mut PlanCtx<'_, '_>, points: usize, lines: usize, content: 
             &ignored("chooseReflexAngle", "measureWritten"),
         );
     }
+    // Its content is the measure an attribute gives (#5483).
+    if let Some(measure) = measure
+        && !ctx.content_nodes_of(None).is_empty()
+    {
+        ctx.warn_listing(
+            None,
+            crate::diagnostics::UNUSED,
+            &format!(
+                "The content of this `<angle>` isn't used, because `{measure}` gives its measure. Remove the content or `{measure}`."
+            ),
+            &[
+                ("reason", "angleContent".to_string()),
+                ("attribute", measure.to_string()),
+            ],
+            Vec::new(),
+        );
+    }
     if has_radians && written(ctx, "degrees") {
         ctx.warn_at_attribute(
             "degrees",

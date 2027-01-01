@@ -3088,6 +3088,102 @@ impl<'a> SourceReader<'a> {
                     .is_some_and(|k| (1..=n).contains(&k)))
     }
 
+    /// Whether reference `m` is the one name of a group and an index past the
+    /// one component it holds, which the DoenetML fixes (`$g[$five]`,
+    /// DIAGNOSTICS-2.7, #5839).
+    pub(in crate::compile) fn past_the_one_in_a_group(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> bool {
+        let d = self.dast;
+        let (&[name], Some(part)) = (d.macro_path(m), d.macro_parts(m).next()) else {
+            return false;
+        };
+        let mut indices = d.part_indices(part);
+        let (Some(index), None) = (indices.next(), indices.next()) else {
+            return false;
+        };
+        let Ok(Some((hops, x))) = self.lookup_in_doc(t, scope, name, 0, m) else {
+            return false;
+        };
+        let group = self.elem(self.template_up(t, hops), x).component_type;
+        group.plays(Role::Group)
+            && (self.fixed_text(t, scope, index))
+                .and_then(|text| text.trim().parse::<usize>().ok())
+                .is_some_and(|k| k > 1)
+    }
+
+    /// How many entries list `x` of template `t` has, where it is written
+    /// as text alone.
+    fn written_length(&self, t: TemplateId, x: ElemId) -> Option<usize> {
+        let (el, d) = (self.elem(t, x), self.dast);
+        let is_written = el.node != NodeId::NONE
+            && d.kind(el.node) == NodeKind::Element
+            && d.str(el.node) == "list"
+            && d.attrs(el.node)
+                .all(|a| matches!(d.attr_name(a), "name" | "type" | "hide" | "fixed"));
+        if !is_written {
+            return None;
+        }
+        let [text] = d.children(el.node) else {
+            return None;
+        };
+        (d.kind(*text) == NodeKind::Text).then(|| {
+            (crate::components::values::list::split_pieces(d.str(*text)).iter())
+                .filter(|p| !p.trim().is_empty())
+                .count()
+        })
+    }
+
+    /// Whether every value slider `x` of template `t` takes is a place
+    /// among `length`: whole numbers from 1 to it, each written.
+    fn slides_within(&self, t: TemplateId, x: ElemId, length: usize) -> bool {
+        let (el, d) = (self.elem(t, x), self.dast);
+        if el.component_type.tag() != "slider"
+            || el.node == NodeId::NONE
+            || d.copy_kind(el.node).is_some()
+            || d.attr_peek(el.node, "bindValueTo").is_some()
+            || d.attr_peek(el.node, "type").is_some()
+        {
+            return false;
+        }
+        let whole = |name: &str| -> Option<usize> {
+            let text = self.attr_text(d.attr_peek(el.node, name)?)?;
+            text.trim().parse().ok()
+        };
+        whole("from").is_some_and(|k| k >= 1)
+            && whole("to").is_some_and(|k| k <= length)
+            && whole("step").is_some_and(|k| k >= 1)
+    }
+
+    /// Whether a button can write a value of number `x` of template `t`, one
+    /// written as a number, that is no place among `length`: one written as
+    /// anything but a place among them (`newValue="$j+3"`).
+    fn button_writes_past(&self, t: TemplateId, x: ElemId, length: usize) -> bool {
+        let (el, d) = (self.elem(t, x), self.dast);
+        if !matches!(el.component_type.tag(), "number" | "integer" | "math")
+            || !self.action_writes(t, x)
+        {
+            return false;
+        }
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && d.str(n) == "updateValue"
+                && d.attr_peek(n, "target").is_some_and(|a| {
+                    matches!(d.attr_children(a), &[k] if d.kind(k) == NodeKind::Macro
+                        && d.macro_path(k) == [el.name])
+                })
+                && d.attr_peek(n, "newValue").is_some_and(|a| {
+                    !self
+                        .attr_text(a)
+                        .and_then(|text| text.trim().parse::<usize>().ok())
+                        .is_some_and(|k| (1..=length).contains(&k))
+                })
+        })
+    }
+
     /// A permanent info at reference `m`, planned as `r` from template
     /// `t`, when an index of it is read from an input: some values the
     /// reader enters name nothing, and the reference is a blank then. It
@@ -3131,6 +3227,34 @@ impl<'a> SourceReader<'a> {
                         Ok((_, Some((rt, x)))) if self.reads_input(rt, x, 0)
                     )
             });
+        // Into a list of a written length, an index every value of which
+        // is a place in it has none; nor has one only buttons write, unless
+        // one can write a place past them (#5181).
+        let whole_index = match (&plan.entries[..], &plan.steps[..]) {
+            ([entry], &[Step::Elem(x)]) => match entry.index.terms[..] {
+                [IndexTerm::Cell(c, _)] => self
+                    .written_length(self.template_up(t, plan.hops), x)
+                    .zip(Some(c)),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some((length, c)) = whole_index
+            && let Ok((_, Some((rt, x)))) = self.ref_target(ar, t, c)
+        {
+            if from_input.is_some() && self.slides_within(rt, x, length) {
+                return;
+            }
+            if from_input.is_none() && self.button_writes_past(rt, x, length) {
+                let message = format!(
+                    "'${}' names nothing for some values of '${}', which a reader changes with a button: it shows a blank then",
+                    self.dast.macro_written(m),
+                    ar.ref_display(self.dast, c)
+                );
+                ar.warn(self.extend_mark(m), "doenet-i0054", &message);
+                return;
+            }
+        }
         // A copy holds the point it was made with: where that is there, no
         // reader makes it missing (COPIES-1.5, #3949).
         if let Some(c) = from_input

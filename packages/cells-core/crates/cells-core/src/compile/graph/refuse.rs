@@ -803,6 +803,14 @@ pub(in crate::compile) fn refuse_warnings(
                 continue;
             }
         }
+        // A line its equation gives is drawn as written, and a drag it
+        // can't take is undone as any a constraint refuses is: nothing the
+        // author wrote is a place the warning could name (#5795).
+        if matches!(finding, Finding::Twice { .. })
+            && node.is_some_and(|n| c.dast.attr_peek(n, "equation").is_some())
+        {
+            continue;
+        }
         // One warning an element: its value and its expression reach the
         // same source the same way (INTERACTION-1.1).
         if matches!(finding, Finding::Twice { .. })

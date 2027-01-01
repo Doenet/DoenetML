@@ -634,6 +634,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-no-ionic-compound": "ionic-compound-charges-same-sign",
     "cells-ionic-compound-may-be-none": "ionic-compound-may-be-none",
     "cells-start-open-may-be-ignored": "start-open-may-be-ignored",
+    "cells-not-used": "written-but-not-used",
     "cells-orbital-not-a-box": "orbital-diagram-entry-not-a-box",
     "cells-not-a-list-item": "list-draws-only-items",
 } as const satisfies Record<`cells-${string}`, MessageKey>;

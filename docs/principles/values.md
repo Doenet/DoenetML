@@ -5035,12 +5035,6 @@ name: an attribute that takes one word from a text ignores the spaces at its end
 doenetML: |
     <text name="t"> upperLeft </text><graph><point name="P" labelPosition="$t">(1,2)<label>a</label></point></graph>
 expect: { renders: { P: { labelPosition: upperleft } } }
-expectedFailures:
-    cells:
-        ref: "#21"
-        reason: "the spaces are part of the word, so the position isn't read"
-        fails:
-            - 'after the load: renders P: labelPosition'
 ```
 
 ## Math operators

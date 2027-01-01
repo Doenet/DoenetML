@@ -1074,8 +1074,10 @@ pub(crate) fn wire_order(
         _ => ElemWiring::with_list(ty, n),
     };
     if let Some(name) = &by_prop {
-        prop_names_nothing(ctx, &ops, name);
-        prop_in_another_case(ctx, &ops, name);
+        // One not used has no advice on its case.
+        if !prop_names_nothing(ctx, &ops, name) {
+            prop_in_another_case(ctx, &ops, name);
+        }
     }
     let mut live_len = Wire::constant(n as f64);
     if n > 0 {
@@ -1820,9 +1822,9 @@ fn case_warning(ctx: &mut PlanCtx<'_, '_>, canon: &str, name: &str) {
 /// `doenet-w0198`, an error at `sortByProp="name"` (DIAGNOSTICS-2.7), when
 /// no operand has a prop so called: they keep the order written. An operand
 /// that is an entry has the props of its kind's component; one whose
-/// component isn't known is taken to have it.
-fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
-    let mut first = None;
+/// component isn't known is taken to have it. Whether it said anything.
+fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) -> bool {
+    let (mut first, mut some) = (None, false);
     for o in ops {
         let elem = match o.entry {
             ListEntry::Ref(p) => ctx.ref_of_elem(p),
@@ -1840,14 +1842,21 @@ fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
                 .iter()
                 .any(|d| d.name.eq_ignore_ascii_case(name)),
         };
-        if has {
-            return;
+        some |= has;
+        if !has {
+            first = first.or(ty);
         }
-        first = first.or(ty);
     }
-    if let Some(item) = first {
+    let Some(item) = first else { return false };
+    if !some {
         names_no_prop(ctx, item, name);
+        return true;
     }
+    // One that only some of the items have orders none of them, which the
+    // others still make sense of: a warning (sort.objects, #5855).
+    let (message, args) = no_prop_of(ctx, item, name);
+    ctx.warn_at_attribute("sortByProp", "doenet-w0198", &message, &args);
+    true
 }
 
 /// Whether a component of type `ty` has a prop `name`, in any letter case.
@@ -1861,20 +1870,28 @@ fn has_prop(ty: ComponentType, name: &str) -> bool {
 
 /// The error at `sortByProp="name"` that a `<item>` has no such property.
 fn names_no_prop(ctx: &mut PlanCtx<'_, '_>, item: ComponentType, name: &str) {
+    let (message, args) = no_prop_of(ctx, item, name);
+    ctx.unusable_parameters("doenet-w0198", Some("sortByProp"), &message, &args);
+}
+
+/// The message and values of `doenet-w0198`, for a `<item>`.
+fn no_prop_of(
+    ctx: &PlanCtx<'_, '_>,
+    item: ComponentType,
+    name: &str,
+) -> (String, [(&'static str, String); 4]) {
     let (component, item) = (ctx.component_type().tag(), item.tag());
-    ctx.unusable_parameters(
-        "doenet-w0198",
-        Some("sortByProp"),
-        &format!(
+    (
+        format!(
             "`sortByProp=\"{name}\"` names no property of a `<{item}>`, so the `<{component}>` can't compare its items by it."
         ),
-        &[
+        [
             ("component", component.to_string()),
             ("property", name.to_string()),
             ("item", item.to_string()),
             ("hasSuggestion", "false".to_string()),
         ],
-    );
+    )
 }
 
 /// A port per operand, holding the kind `mode` reads: a piece of text a

@@ -1033,6 +1033,7 @@ export type MessageKey =
     | "ion-atom-passed-over"
     | "ionic-compound-charges-same-sign"
     | "ionic-compound-may-be-none"
+    | "written-but-not-used"
     | "start-open-may-be-ignored"
     | "orbital-diagram-entry-not-a-box"
     | "list-draws-only-items"
@@ -2151,6 +2152,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "ion-atom-passed-over",
     "ionic-compound-charges-same-sign",
     "ionic-compound-may-be-none",
+    "written-but-not-used",
     "start-open-may-be-ignored",
     "orbital-diagram-entry-not-a-box",
     "list-draws-only-items",

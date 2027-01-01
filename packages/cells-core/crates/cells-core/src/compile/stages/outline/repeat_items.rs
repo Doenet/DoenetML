@@ -201,14 +201,13 @@ impl Outlining<'_> {
                         self.ar.forget_walks();
                     }
                     _ if distinct.len() > 1 && !self.tables[t.index()].is_box(e) => {
+                        let at = self.outlined(t).elems[e.index()].node;
                         self.boxes.box_in_place(
                             &self.settled.templates,
                             &mut self.tables,
                             t,
                             e,
-                            Error::RepeatForTypes {
-                                kinds: distinct.join(", "),
-                            },
+                            types_mixed(self.dast, at, distinct.join(", ")),
                         );
                     }
                     // Options that each hold several components: each
@@ -1581,14 +1580,13 @@ impl Outlining<'_> {
                     .collect();
                 kinds.order();
                 kinds.dedup();
+                let at = self.outlined(t).elems[e.index()].node;
                 self.boxes.box_in_place(
                     &self.settled.templates,
                     &mut self.tables,
                     t,
                     e,
-                    Error::RepeatForTypes {
-                        kinds: kinds.join(", "),
-                    },
+                    types_mixed(self.dast, at, kinds.join(", ")),
                 );
             }
             return None;
@@ -1625,14 +1623,13 @@ impl Outlining<'_> {
         // Values of one kind returned above (integer, number and math are
         // one type); anything else of more than one type is an error.
         if distinct.len() > 1 && !self.tables[t.index()].is_box(e) {
+            let at = self.outlined(t).elems[e.index()].node;
             self.boxes.box_in_place(
                 &self.settled.templates,
                 &mut self.tables,
                 t,
                 e,
-                Error::RepeatForTypes {
-                    kinds: distinct.join(", "),
-                },
+                types_mixed(self.dast, at, distinct.join(", ")),
             );
         }
         None
@@ -1845,5 +1842,20 @@ impl Outlining<'_> {
             }
         }
         true
+    }
+}
+
+/// The error of a repeat at `node` whose items are of types `kinds`: none
+/// of its own where it writes neither a `for` nor a `type`, made from
+/// another repeat that has it (DIAGNOSTICS-2.5, #5158).
+fn types_mixed(d: &Dast, node: NodeId, kinds: String) -> Error {
+    let own = node != NodeId::NONE
+        && d.kind(node) == NodeKind::Element
+        && ["for", "type"]
+            .iter()
+            .any(|a| d.attr_peek(node, a).is_some());
+    match own {
+        true => Error::RepeatForTypes { kinds },
+        false => Error::BoxedReferent("repeat".into()),
     }
 }

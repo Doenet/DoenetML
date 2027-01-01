@@ -703,11 +703,11 @@ impl Outlining<'_> {
         if crate::components::values::list::brackets_balance(text) {
             return;
         }
+        let tag = crate::compile::stages::lint::tag_written(d, node);
         let message = format!(
-            "The brackets in the list of `<{}>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.",
-            d.str(node)
+            "The brackets in the list of `<{tag}>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children."
         );
-        let args = Vec::from([("componentType", d.str(node).to_string())]);
+        let args = Vec::from([("componentType", tag)]);
         if ty.list_entry() == Some(crate::components::EntryKind::Text) {
             self.ar.warn_with(node, "doenet-i0058", &message, args);
         } else {

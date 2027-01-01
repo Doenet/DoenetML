@@ -5166,11 +5166,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "renderer=\"doenet\""'
-    cells:
-        ref: "#5651"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "renderer=\"doenet\""'
 ```
 
 ```yaml case

@@ -10,7 +10,7 @@
 use crate::components::{ComponentType, Needs};
 use crate::dast::{Dast, NodeId, NodeKind};
 use crate::diagnostics::Diagnostic;
-use crate::diagnostics::{IGNORED, ignored_beside, texts};
+use crate::diagnostics::{IGNORED, UNUSED, ignored_beside, texts};
 use crate::order::InOrder as _;
 
 /// The lint's diagnostics for `dast`, in node order.
@@ -795,16 +795,6 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             })
         })
     }
-    /// The tag list `n` was written with, where the host has its source: the
-    /// parser makes a retired `<textList>` a `<list>`.
-    fn tag_written(d: &Dast, n: NodeId) -> String {
-        (d.written(n).as_deref())
-            .and_then(|source| source.strip_prefix('<'))
-            .and_then(|rest| rest.split(|c: char| !c.is_alphanumeric()).next())
-            .filter(|tag| crate::components::values::list::retired(tag).is_some())
-            .unwrap_or_else(|| d.str(n))
-            .to_string()
-    }
     /// An info at `at` for each of `found`, once: `tag` the list's, as it
     /// was written, or none.
     fn tell(at: NodeId, tag: Option<&str>, found: Vec<String>, out: &mut Vec<Diagnostic>) {
@@ -1557,6 +1547,17 @@ fn positions_from_anchor(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Di
     out
 }
 
+/// The tag list `n` was written with, where the host has its source: the
+/// parser makes a retired `<textList>` a `<list>`.
+pub(in crate::compile) fn tag_written(d: &Dast, n: NodeId) -> String {
+    (d.written(n).as_deref())
+        .and_then(|source| source.strip_prefix('<'))
+        .and_then(|rest| rest.split(|c: char| !c.is_alphanumeric()).next())
+        .filter(|tag| crate::components::values::list::retired(tag).is_some())
+        .unwrap_or_else(|| d.str(n))
+        .to_string()
+}
+
 /// Whether attribute `name` of `n` is written as one text, and is `text`,
 /// in any case.
 fn is_written(d: &Dast, n: NodeId, name: &str, text: &str) -> bool {
@@ -1597,6 +1598,66 @@ fn postponed_rendering(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diag
     found
 }
 
+/// The warnings at an `<image>`'s `licenseVersion`, `licenseName` and
+/// `licenseUrl` that do nothing beside what else is written (image.license,
+/// #5875): in `beside` a name or an address a code comes before, in `found`
+/// a version no license has and an address with no name.
+fn unused_license(
+    d: &Dast,
+    n: NodeId,
+    beside: &mut impl FnMut(NodeId, &str, String, Vec<(&'static str, String)>),
+    found: &mut Vec<Diagnostic>,
+) {
+    use crate::components::containers::image::{license_codes, license_has_versions};
+    let literal = |name: &str| {
+        let a = d.attr_peek(n, name)?;
+        (d.attr_children(a).iter())
+            .all(|&c| d.kind(c) == NodeKind::Text)
+            .then(|| attr_text(d, a))
+    };
+    let mut unused = |name: &str, reason: &str, message: &str| {
+        found.push(Diagnostic {
+            attribute: Some(name.to_string()),
+            args: texts(vec![("reason", reason.to_string())]),
+            ..Diagnostic::warning(UNUSED, Some(n), message.to_string())
+        });
+    };
+    if d.attr_peek(n, "licenseCodes").is_some() {
+        let Some(codes) = literal("licenseCodes") else {
+            return;
+        };
+        let codes = license_codes(&codes);
+        if codes.is_empty() {
+            return;
+        }
+        if d.attr_peek(n, "licenseVersion").is_some()
+            && !codes.iter().any(|l| license_has_versions(l))
+        {
+            unused(
+                "licenseVersion",
+                "licenseVersion",
+                "The `licenseVersion` attribute is ignored, because no license in `licenseCodes` is a Creative Commons one, which has versions.",
+            );
+        }
+        for name in ["licenseName", "licenseUrl"] {
+            beside(
+                n,
+                name,
+                format!(
+                    "The `{name}` attribute is ignored, because `licenseCodes` takes its place."
+                ),
+                ignored_beside(name, "licenseCodes"),
+            );
+        }
+    } else if d.attr_peek(n, "licenseUrl").is_some() && d.attr_peek(n, "licenseName").is_none() {
+        unused(
+            "licenseUrl",
+            "licenseUrl",
+            "The `licenseUrl` attribute is ignored, because it is the address of a license that isn't named. Write its `licenseName` too.",
+        );
+    }
+}
+
 /// An attribute that does nothing as written, by the DoenetML alone, a
 /// warning at it (DIAGNOSTICS-2.8): the triggers a `triggerWhen` beside them
 /// overrides (#4114); the bounds of a graph in a graph, drawn on the outer
@@ -1616,6 +1677,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                 });
             }
         };
+    let on = |n: NodeId, name: &str| is_written(d, n, name, "") || is_written(d, n, name, "true");
     let mut in_mode = Vec::new();
     let mut graphs: Vec<NodeId> = Vec::new();
     for n in NodeId::below(d.len()) {
@@ -1643,6 +1705,26 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                 }
             }
             "graph" => graphs.push(n),
+            // A rigid shape keeps its size and its angles whatever is
+            // written of those (polygon.rigid, #5843).
+            "polygon" | "triangle" | "rectangle" | "polyline" if on(n, "rigid") => {
+                let name = match is_written(d, n, "preserveSimilarity", "false") {
+                    true => Some("preserveSimilarity"),
+                    false => None,
+                };
+                let dilates = on(n, "allowDilation").then_some("allowDilation");
+                for name in name.into_iter().chain(dilates) {
+                    ignored(
+                        n,
+                        name,
+                        format!("The `{name}` attribute is ignored, because `rigid` takes its place."),
+                        ignored_beside(name, "rigid"),
+                    );
+                }
+            }
+            "image" if d.copy_kind(n).is_none() => {
+                unused_license(d, n, &mut ignored, &mut in_mode);
+            }
             "round" if d.attr_peek(n, "numDigits").is_some() => ignored(
                 n,
                 "numDecimals",
@@ -1729,7 +1811,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             if at == NodeId::NONE || d.kind(at) != NodeKind::Element || d.str(at) != "graph" {
                 continue;
             }
-            for name in ["xMin", "xMax", "yMin", "yMax"] {
+            for name in ["xMin", "xMax", "yMin", "yMax", "renderer"] {
                 ignored(
                     n,
                     name,

@@ -1065,12 +1065,6 @@ expectedFailures:
         fails:
             - 'no warning at "preserveSimilarity=\"false\""'
             - 'no warning at "allowDilation"'
-    cells:
-        ref: "#5843"
-        reason: "no warning"
-        fails:
-            - 'no warning at "preserveSimilarity=\"false\""'
-            - 'no warning at "allowDilation"'
 ```
 
 ```yaml case

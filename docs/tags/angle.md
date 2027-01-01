@@ -1332,12 +1332,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "<angle name=\"a\" radians=\"2\">1</angle>"'
             - 'after the load: no warning at "<angle name=\"b\" degrees=\"90\">1</angle>"'
-    cells:
-        ref: "#5483"
-        reason: "no warning at the content that is ignored"
-        fails:
-            - 'after the load: no warning at "<angle name=\"a\" radians=\"2\">1</angle>"'
-            - 'after the load: no warning at "<angle name=\"b\" degrees=\"90\">1</angle>"'
 ```
 
 ```yaml case

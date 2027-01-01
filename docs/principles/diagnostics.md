@@ -3389,12 +3389,6 @@ doenetML: |
 expect:
     diagnostics:
         - { level: error, marks: 'for="$k $tl"', code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#5158"
-        reason: "a second error, at the paragraph that reads the repeat"
-        fails:
-            - 'after the load: unexpected error doenet-e0081 at "<p name=\"p\">$cc.x</p>"'
 ```
 
 ```yaml case
@@ -7520,11 +7514,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$l[$j]"'
-    cells:
-        ref: "#5181"
-        reason: "an info at an index from a slider that takes only the places of the entries"
-        fails:
-            - 'unexpected info doenet-i0054 at "$l[$i]"'
 ```
 
 ```yaml case
@@ -7544,11 +7533,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$l[$j]"'
-    cells:
-        ref: "#5181"
-        reason: "no info at an index a button can write past the entries"
         fails:
             - 'no info at "$l[$j]"'
 ```
