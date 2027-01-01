@@ -234,7 +234,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
    (TYPES-1.1) A boolean is never read as a number, nor a number or a text as a boolean:
    written where the other is wanted, it is an error, and a blank is in its place, or, in an
-   attribute (`hide="1"`), the attribute is read as not written. (VALUES-1.4)
+   attribute (`hide="1"`), the attribute is read as not written. (VALUES-1.4) Every number is a
+   math, and a math whose value is a number is a number, whatever tag it came from. (VALUES-1.8)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
    - exactly one reference *is* that reference, in both directions. An attribute of `true` or

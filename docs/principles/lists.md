@@ -990,26 +990,36 @@ doenetML: |
     <p>$cm[2]|$cn[2]|$ct[1]|$cm</p>
     <math>$cm[1]^2</math>
 expect:
-    shows: "[x] x + 1 3 apple 3.1416 true 4.5 fig false x + 1, 3.1416 3, 4.5 apple, fig true, false (x + 1, 3.14) ＿ + 1 ⟦⟧ 7.5|2|apple, fig 3, 4.5, 7|x + 1, 3.1416, z|apple, fig, kiwi|true, false, true 3.1416|4.5|apple|x + 1, 3.1416 (x + 1)^{2}"
+    shows: "[x] x + 1 3 apple 3.1416 true 4.5 fig false x + 1, 3, 3.1416, 4.5 3, 3.1416, 4.5 apple, fig true, false (x + 1, 3, 3.14, 4.5) ＿ + 1 ⟦⟧ 10.64|2|apple, fig 3, 3.1416, 4.5, 7|x + 1, 3, 3.1416, 4.5, z|apple, fig, kiwi|true, false, true 3|3.1416|apple|x + 1, 3, 3.1416, 4.5 (x + 1)^{2}"
     diagnostics:
         - { level: error, marks: $cm }
+        - { level: info, marks: 'componentType="number"' }
 steps:
     - do: typeMath
       name: mi
       value: y
       expect:
-          shows: "[y] y + 1 3 apple 3.1416 true 4.5 fig false y + 1, 3.1416 3, 4.5 apple, fig true, false (y + 1, 3.14) ＿ + 1 ⟦⟧ 7.5|2|apple, fig 3, 4.5, 7|y + 1, 3.1416, z|apple, fig, kiwi|true, false, true 3.1416|4.5|apple|y + 1, 3.1416 (y + 1)^{2}"
+          shows: "[y] y + 1 3 apple 3.1416 true 4.5 fig false y + 1, 3, 3.1416, 4.5 3, 3.1416, 4.5 apple, fig true, false (y + 1, 3, 3.14, 4.5) ＿ + 1 ⟦⟧ 10.64|2|apple, fig 3, 3.1416, 4.5, 7|y + 1, 3, 3.1416, 4.5, z|apple, fig, kiwi|true, false, true 3|3.1416|apple|y + 1, 3, 3.1416, 4.5 (y + 1)^{2}"
           diagnostics:
               - { level: error, marks: $cm }
+              - { level: info, marks: 'componentType="number"' }
 expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number, and has no info"
+        fails:
+            - 'after the load: shows'
+            - 'no info at "componentType=\"number\""'
+            - 'after step 1 (typeMath): shows'
     js:
-        ref: "#3311"
-        reason: "a warning, with no error box"
+        ref: "#3311, #5975"
+        reason: "a warning, with no error box; a collect goes by the tag, a math or a number, and has no info"
         fails:
             - 'after the load: shows'
             - 'no error at "$cm"'
             - 'unexpected warning doenet-w0203 at "$cm"'
             - 'after step 1 (typeMath): shows'
+            - 'no info at "componentType=\"number\""'
 ```
 
 ```yaml case
@@ -1028,50 +1038,69 @@ doenetML: |
     <collect componentType="text" from="$s" name="ct" hide />
     <collect componentType="boolean" from="$s" name="cb" hide />
     <mathInput name="mi" bindValueTo="$cm[1]" />
-    <mathInput name="miFixed" bindValueTo="$cm[2]" />
+    <mathInput name="miFixed" bindValueTo="$cm[3]" />
     <mathInput name="ni" bindValueTo="$cn[1]" />
     <textInput name="ti" bindValueTo="$ct[1]" />
     <booleanInput name="bi" bindValueTo="$cb[1]" />
 expect:
-    diagnostics: &d [{ level: warning, marks: '<mathInput name="miFixed" bindValueTo="$cm[2]" />' }]
-    shows: "x 3 apple true z x, z [x] [z] [3] [apple] [true]"
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="miFixed" bindValueTo="$cm[3]" />' }, { level: info, marks: 'componentType="number"' }]
+    shows: "x 3 apple true z x, 3, z [x] [z] [3] [apple] [true]"
 steps:
     - do: typeMath
       name: mi
       value: y
       expect:
           diagnostics: *d
-          shows: "y 3 apple true z y, z [y] [z] [3] [apple] [true]"
+          shows: "y 3 apple true z y, 3, z [y] [z] [3] [apple] [true]"
     - do: typeMath
       name: miFixed
       value: w
       expect:
           diagnostics: *d
-          shows: "y 3 apple true z y, z [y] [z] [3] [apple] [true]"
+          shows: "y 3 apple true z y, 3, z [y] [z] [3] [apple] [true]"
     - do: typeMath
       name: ni
       value: "5"
       expect:
           diagnostics: *d
-          shows: "y 5 apple true z y, z [y] [z] [5] [apple] [true]"
+          shows: "y 5 apple true z y, 5, z [y] [z] [5] [apple] [true]"
     - do: typeText
       name: ti
       value: kiwi
       expect:
           diagnostics: *d
-          shows: "y 5 kiwi true z y, z [y] [z] [5] [kiwi] [true]"
+          shows: "y 5 kiwi true z y, 5, z [y] [z] [5] [kiwi] [true]"
     - do: setBoolean
       name: bi
       value: false
       expect:
           diagnostics: *d
-          shows: "y 5 kiwi false z y, z [y] [z] [5] [kiwi] [false]"
+          shows: "y 5 kiwi false z y, 5, z [y] [z] [5] [kiwi] [false]"
 expectedFailures:
-    js:
-        ref: "#3178"
-        reason: "no warning at the input bound to the fixed entry"
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number, and has no info"
         fails:
-            - 'no warning at "<mathInput name=\"miFixed\" bindValueTo=\"$cm[2]\" />"'
+            - 'no warning at "<mathInput name=\"miFixed\" bindValueTo=\"$cm[3]\" />"'
+            - 'after the load: shows'
+            - 'no info at "componentType=\"number\""'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 4 (typeText): shows'
+            - 'after step 5 (setBoolean): shows'
+    js:
+        ref: "#3178, #5975"
+        reason: "no warning at the input bound to the fixed entry; a collect goes by the tag, a math or a number, and has no info"
+        fails:
+            - 'no warning at "<mathInput name=\"miFixed\" bindValueTo=\"$cm[3]\" />"'
+            - 'after the load: shows'
+            - 'no info at "componentType=\"number\""'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 4 (typeText): shows'
+            - 'after step 5 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -15550,7 +15579,18 @@ doenetML: |
     <p><collect componentType="number" from="$s" /></p>
     <p><collect componentType="math" from="$s" displayDigits="5" /></p>
 expect:
-    shows: "3.1 2.72 1.2 3.1, 2.72 1.2 3.1416, 2.7183"
+    shows: "3.1 2.72 1.2 3.1, 2.72, 1.2 3.1, 2.72, 1.2 3.1416, 2.7183, 1.2345"
+expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: shows'
+    js:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -16144,30 +16184,34 @@ doenetML: |
     <section name="s"><number styleNumber="3">4</number> <number>1</number> <math styleNumber="3" renderMode="display">x</math></section>
     <p name="a" styleNumber="2"><collect componentType="number" from="$s" name="c"/></p><p name="b"><collect componentType="number" from="$s" styleNumber="2"/></p><p name="d"><collect componentType="math" from="$s" name="m"/></p>
     <p name="e" styleNumber="2"><sort name="o"><number styleNumber="3">2</number><number>1</number></sort></p><p name="f" styleNumber="2"><shuffle><number styleNumber="3">2</number></shuffle></p>
-    <p name="g">$c[1] $c[2] $o[1] $o[2] $m[1]</p><p name="h"><number extend="$c[1]"/> <number extend="$c[2]"/> <math extend="$m[1]"/></p>
+    <p name="g">$c[1] $c[2] $o[1] $o[2] $m[3]</p><p name="h"><number extend="$c[1]"/> <number extend="$c[2]"/> <math extend="$m[3]"/></p>
 expect:
     renders:
         a: { values: [{ textColor: green }, { textColor: red }] }
         b: { values: [{ textColor: green }, { textColor: red }] }
-        d: { values: [{ as: display, textColor: green }] }
+        d: { values: [{ textColor: green }, { textColor: black }, { as: display, textColor: green }] }
         e: { values: [{ textColor: red }, { textColor: green }] }
         f: { values: [{ textColor: green }] }
         g: { values: [{ textColor: green }, { textColor: black }, { textColor: black }, { textColor: green }, { as: display, textColor: green }] }
         h: { values: [{ textColor: green }, { textColor: black }, { as: display, textColor: green }] }
 expectedFailures:
     js:
-        ref: "#5783, #5813"
-        reason: "a reference to an entry takes the color of the paragraph its list is in, and one to a displayed entry is in the line"
+        ref: "#5783, #5813, #5975"
+        reason: "a reference to an entry takes the color of the paragraph its list is in, and one to a displayed entry is in the line; a collect goes by the tag, a math or a number"
         fails:
             - 'after the load: renders g: values'
             - 'after the load: renders h: values'
+            - 'after the load: renders d: values'
+            - 'unexpected info doenet-i0054'
     cells:
-        ref: "#5811"
-        reason: "a sort's or a shuffle's entries aren't in their own colors, and a collect's don't take its"
+        ref: "#5811, #5975"
+        reason: "a sort's or a shuffle's entries aren't in their own colors, and a collect's don't take its; a collect goes by the tag, a math or a number"
         fails:
             - 'after the load: renders e: values'
             - 'after the load: renders f: values'
             - 'after the load: renders g: values'
+            - 'after the load: renders d: values'
+            - 'after the load: renders h: values'
 ```
 
 ```yaml case
@@ -16256,23 +16300,31 @@ doenetML: |
     <p name="b"><collect copy="$c"/> <collect copy="$m"/></p><p name="d"><sort copy="$o"/></p><p name="q" extend="$p"/><p name="e" copy="$q"/>
 expect:
     renders:
-        b: { values: [{ textColor: black }, { textColor: green }, { as: display, textColor: black }] }
+        b: { values: [{ textColor: black }, { textColor: green }, { textColor: black }, { textColor: green }, { as: display, textColor: black }] }
         d: { values: [{ textColor: green }, { textColor: black }] }
         e: { values: [{ textColor: green }, { textColor: black }] }
 steps:
     - do: setBoolean
       name: h
       value: true
-      expect: { renders: { b: { values: [{ textColor: green }, { as: display, textColor: black }] }, d: { values: [{ textColor: green }] }, e: { values: [{ textColor: green }] } } }
+      expect: { renders: { b: { values: [{ textColor: green }, { textColor: green }, { as: display, textColor: black }] }, d: { values: [{ textColor: green }] }, e: { values: [{ textColor: green }] } } }
 expectedFailures:
+    js:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: renders b: values'
+            - 'after step 1 (setBoolean): renders b: values'
     cells:
-        ref: "#5811"
-        reason: "a copy of a sort has no colors"
+        ref: "#5811, #5975"
+        reason: "a copy of a sort has no colors; a collect goes by the tag, a math or a number"
         fails:
             - 'after the load: renders d: values'
             - 'after the load: renders e: values'
             - 'after step 1 (setBoolean): renders d: values'
             - 'after step 1 (setBoolean): renders e: values'
+            - 'after the load: renders b: values'
+            - 'after step 1 (setBoolean): renders b: values'
 ```
 
 ```yaml case
