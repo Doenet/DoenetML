@@ -1151,6 +1151,84 @@ both hold, as `100.995 = 100` does, while `98.99 = 100` and `101.02 = 100` don't
 with `0.01`. In an expression each number is compared with its counterpart in the same way, so
 `1.005x = x` holds, and `1.0101x = x` and `x = 1.0101x` agree: both hold. The numbers in an exponent
 don't match this way unless `includeErrorInNumberExponents`: `x^2.01 = x^2` holds only with it.
+An expression with no variable is one number, whatever it is made of: with `0.01`, `e^3 = 20.2`
+holds and `e^3 = 20.5` doesn't, being 2% off.
+
+Its default is 1e-12, a part in a million million, which covers the roundoff of a decimal written to
+all the digits a computer keeps, and of a value the document computes: `1/3 = 0.3333333333333333`,
+`x/3 = 0.3333333333333333x` and `0.1+0.2 = 0.3` hold, and `1/3 = 0.3333333333` doesn't. It is for
+roundoff only. Two whole numbers have none, so by default they are compared exactly, and a term one
+side doesn't have is never roundoff, however small a part of the whole: `10^20+1 = 10^20+2` and
+`e^(10x) = e^(10x)+5` don't hold. What is written is the whole of the error allowed, with no other
+tolerance beside it, so `1e-14` is stricter than the default, and `0` compares exactly: with it
+`1/3`, `x/3`, `sqrt(2)` and `pi` equal no decimal, and what is equal by algebra still is
+(`sin(2x) = 2sin(x)cos(x)`). With `0`, a value the document computed in decimals is compared with
+the roundoff it has.
+
+```yaml case
+name: by default roundoff is allowed, in a number or an expression, and no more than it, nor a different whole number or term
+doenetML: |
+    <p name="p"><boolean>1/3 = 0.3333333333333333</boolean> <boolean>1/3 = 0.3333333333</boolean> <boolean>x/3 = 0.3333333333333333x</boolean> <boolean>x/3 = 0.3333333333x</boolean> <boolean>0.1+0.2 = 0.3</boolean> <boolean>sqrt(2) = 1.4142135623730951</boolean> <boolean>sqrt(2) = 1.4142135623</boolean></p>
+    <p name="q"><boolean>10^20+1 = 10^20+2</boolean> <boolean>1000000000000001 = 1000000000000002</boolean> <boolean>e^(10x) = e^(10x)+5</boolean></p>
+expect:
+    showsOf:
+        - { name: p, shows: "true false true false true true false" }
+        - { name: q, shows: "false false false" }
+expectedFailures:
+    cells:
+        ref: "#5963"
+        reason: "whole numbers are compared within 1e-12"
+        fails:
+            - "after the load: q shows"
+```
+
+```yaml case
+name: an allowed error smaller than the default is stricter than it, and a written one that is the default allows the same
+doenetML: |
+    <p name="p"><boolean allowedErrorInNumbers="0.00000000000001">1/3 = 0.333333333333</boolean> <boolean allowedErrorInNumbers="0.00000000000001">x/3 = 0.333333333333x</boolean> <boolean allowedErrorInNumbers="0.00000000000001">sqrt(2) = 1.414213562373</boolean> <boolean allowedErrorInNumbers="0.00000000000001">1/3 = 0.3333333333333333</boolean></p>
+    <p name="q"><boolean allowedErrorInNumbers="0.000000000001">1/3 = 0.3333333333333333</boolean> <boolean allowedErrorInNumbers="0.000000000001">x/3 = 0.3333333333333333x</boolean> <boolean allowedErrorInNumbers="0.000000000001">sqrt(2) = 1.4142135623730951</boolean></p>
+expect:
+    showsOf:
+        - { name: p, shows: "false false false true" }
+        - { name: q, shows: "true true true" }
+expectedFailures:
+    js:
+        ref: "#5963"
+        reason: "the error allowed is never less than 1e-12"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5963"
+        reason: "a root is compared within 1e-12 at least"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: an allowed error of 0 compares exactly, and what is equal by algebra is still equal
+doenetML: |
+    <p name="p"><boolean allowedErrorInNumbers="0">1/3 = 0.3333333333333333</boolean> <boolean allowedErrorInNumbers="0">0.3 = 0.30000000000000004</boolean></p>
+    <p name="q"><boolean allowedErrorInNumbers="0">x/3 = 0.3333333333333333x</boolean> <boolean allowedErrorInNumbers="0">sqrt(2) = 1.4142135623730951</boolean> <boolean allowedErrorInNumbers="0">pi = 3.141592653589793</boolean></p>
+    <p name="r"><boolean allowedErrorInNumbers="0">1/2 = 0.5</boolean> <boolean allowedErrorInNumbers="0">x/3+x/6 = x/2</boolean> <boolean allowedErrorInNumbers="0">(x+1)^2 = x^2+2x+1</boolean> <boolean allowedErrorInNumbers="0">sin(2x) = 2sin(x)cos(x)</boolean> <boolean allowedErrorInNumbers="0">sqrt(2)+sqrt(3) = sqrt(5+2sqrt(6))</boolean></p>
+expect:
+    showsOf:
+        - { name: p, shows: "false false" }
+        - { name: q, shows: "false false false" }
+        - { name: r, shows: "true true true true true" }
+expectedFailures:
+    js:
+        ref: "#5963"
+        reason: "the error allowed is never less than 1e-12"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+    cells:
+        ref: "#5963"
+        reason: "0 allows 1e-12"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+```
 
 ```yaml case
 name: allowedErrorInNumbers, relative or absolute, and in exponents
@@ -1390,8 +1468,8 @@ a text (boolean.text). Each comparison setting is a property with its value (PRO
 default where it isn't written: `symbolicEquality`, `expandOnCompare`, `unorderedCompare`,
 `matchByExactPositions`, `allowedErrorIsAbsolute`, `includeErrorInNumberExponents`,
 `caseInsensitiveMatch` and `matchBlanks` are booleans, `false` by default; `simplifyOnCompare` is
-its level, a text, `none` by default and `full` when written alone; `allowedErrorInNumbers` and
-`numSignErrorsMatched` are numbers, `0` by default.
+its level, a text, `none` by default and `full` when written alone; `allowedErrorInNumbers` is a
+number, 1e-12 by default (boolean.allowed-error), and `numSignErrorsMatched` one, `0` by default.
 
 ```yaml case
 name: the value is the boolean
@@ -1429,7 +1507,7 @@ expect:
         - { ref: $f.simplifyOnCompare, value: none }
         - { ref: $f.expandOnCompare, value: false }
         - { ref: $c.allowedErrorInNumbers, value: 0.1 }
-        - { ref: $f.allowedErrorInNumbers, value: 0 }
+        - { ref: $f.allowedErrorInNumbers, value: 1.0e-12 }
         - { ref: $c.allowedErrorIsAbsolute, value: true }
         - { ref: $c.caseInsensitiveMatch, value: true }
         - { ref: $c.matchBlanks, value: true }
