@@ -15322,7 +15322,28 @@ impl<'a> SourceReader<'a> {
             (false, false) => ("option", "option picked"),
         };
         let named = name_put_in(d, m, i, index, "P");
-        let mut args = self.branch_args(def, &self.elem_label(def.at.0, def.at.1), &several);
+        let label = self.elem_label(def.at.0, def.at.1);
+        // No choice the author wrote: an item a repeat goes over, which
+        // holds them all.
+        if self.outlined(def.at.0).elems[def.at.1.index()].node == NodeId::NONE
+            && def.branches.len() == 1
+        {
+            return Some(Error::IndexIntoBranches {
+                code: "doenet-w0191",
+                written: format!("${}", d.macro_written(m)),
+                reason: format!(
+                    "`{label}` is an item that holds several components, and {} is read of one alone. Give the component meant a name that no other in the item has, such as `P`, and write `${named}`.",
+                    if index.is_some() {
+                        "an index"
+                    } else {
+                        "a property"
+                    },
+                ),
+                mark: m,
+                args: Box::default(),
+            });
+        }
+        let mut args = self.branch_args(def, &label, &several);
         args.extend([
             ("reference", format!("${}", d.macro_written(m))),
             (
