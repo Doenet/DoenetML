@@ -678,6 +678,20 @@ impl<'a> Planning<'a> {
                 self.warn_for_answer_content_of(el, true, true, added);
             }
         }
+        // What is typed in an input its cases hold must be a response of it
+        // (ANSWERS-1.2): of one nothing here reads, `held_inputs` made one
+        // where the cases hold one input alike.
+        if awards.is_empty()
+            && !boxed_awards
+            && self.rd.dast.holds_input(el)
+            && self.rd.responses_in_order(&self.ar, t, e).is_empty()
+            && self.rd.iteration_responses_of(t, e).next().is_none()
+            && (self.rd.answer_content(t, e, el).iter()).all(|&n| self.rd.is_blank(n))
+        {
+            return Err(Error::Unsupported(
+                "an <answer> whose cases hold an input that nothing in it reads".into(),
+            ));
+        }
         if text_answer && !several {
             let forms: Vec<_> = awards
                 .iter()

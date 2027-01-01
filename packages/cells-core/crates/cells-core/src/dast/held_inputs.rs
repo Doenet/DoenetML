@@ -15,15 +15,17 @@ pub(crate) struct HeldInput {
     without: Vec<NodeId>,
     /// Its name; None where it has none.
     name: Option<String>,
-    /// The type of value the content is, by its tag.
+    /// The type of value the content is, by its tag; empty for an input
+    /// that content isn't compared with so.
     of: &'static str,
-    /// The awards with content to compare with it, with that content.
+    /// The awards with content to compare with it, with that content; none
+    /// where nothing in the answer reads it.
     awards: Vec<(NodeId, Vec<NodeId>)>,
 }
 
 impl Dast {
     /// The answers whose awards' content is compared with an input a case
-    /// or an option holds.
+    /// or an option holds, and those of which nothing reads it.
     pub(crate) fn held_inputs(&self) -> Vec<HeldInput> {
         let mut answers = NodeId::below(self.len())
             .filter(|&n| self.kind(n) == NodeKind::Element && self.str(n) == "answer")
@@ -55,13 +57,30 @@ impl Dast {
                 continue;
             }
             if self.attr_peek(a, "referencesAreResponses").is_some()
+                || held.of.is_empty()
                 || !self.is_one_value(&content, held.of)
             {
                 return None;
             }
             held.awards.push((a, content));
         }
-        (!held.awards.is_empty()).then_some(held)
+        // One nothing reads is its response all the same (ANSWERS-1.2). Only
+        // a math's or a text's twin is a blank where a case holds none.
+        let read = (held.name.as_deref()).is_some_and(|name| self.reads_by_name(answer, name));
+        let records = !read && (!held.of.is_empty() || held.without.is_empty());
+        (!held.awards.is_empty() || records).then_some(held)
+    }
+
+    /// Whether a reference in element `n` names `name`.
+    fn reads_by_name(&self, n: NodeId, name: &str) -> bool {
+        (self.children(n).iter())
+            .chain(self.attrs(n).flat_map(|a| self.attr_children(a)))
+            .any(|&k| match self.kind(k) {
+                NodeKind::Macro => (self.macro_path(k).iter())
+                    .any(|&part| self.strings.get(part).trim().eq_ignore_ascii_case(name)),
+                NodeKind::Element => self.reads_by_name(k, name),
+                _ => false,
+            })
     }
 
     /// Whether content `nodes` is one value of type `of`: text with no comma
@@ -153,6 +172,7 @@ impl Dast {
         let of = match self.str(one) {
             "mathInput" => "math",
             "textInput" => "text",
+            "booleanInput" | "choiceInput" => "",
             _ => return None,
         };
         // Named apart in names nothing reads, they have none.
@@ -214,7 +234,8 @@ impl Dast {
 
 impl Copier<'_> {
     /// Writes the content of each award as a `<when>` comparing the input
-    /// with it, and names the `k`-th such input where it has no name.
+    /// with it, and names the `k`-th such input where it has no name. With no
+    /// such award, names the input in a `<considerAsResponses>`.
     pub(super) fn compare_with_held(&mut self, held: &HeldInput, k: usize) {
         let d = self.d;
         let name = (held.name.clone()).unwrap_or_else(|| format!("_heldInput{}", k + 1));
@@ -232,6 +253,16 @@ impl Copier<'_> {
         }
         for &case in &held.without {
             self.add_twin(case, held.inputs[0].1, name);
+        }
+        if held.awards.is_empty() {
+            let response = self.b.macro_(vec![(name, Vec::new())]);
+            let response = self.wrote(response, held.answer);
+            let tag = self.b.intern("considerAsResponses");
+            let recorded = self.b.element(tag, Vec::new(), &[response]);
+            let recorded = self.wrote(recorded, held.answer);
+            let mut kids = self.b.dast.children(held.answer).to_vec();
+            kids.push(recorded);
+            self.b.set_children(held.answer, &kids);
         }
         for &(award, ref content) in &held.awards {
             let blank = |k: NodeId| d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty();

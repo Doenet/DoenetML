@@ -419,20 +419,41 @@ fn an_answer_grades_the_input_of_the_case_shown() {
             assert_eq!(common::text(&doc, "p"), "1 4 4", "{held}{rest}");
         }
     }
-    // With nothing to compare with it, or a value of another type, it is
-    // refused, not given an input the answer adds.
-    for rest in ["<award><text>4</text></award>", ""] {
+    // With nothing that reads it, it is a response that earns nothing
+    // (ANSWERS-1.2), and its award's credit is its own.
+    for (rest, credit) in [("", 0), ("<award><when>true</when></award>", 1)] {
         for held in [shown.clone(), format!("<p>{shown}</p>")] {
-            let doc = load(&format!(
-                r#"<booleanInput name="b"/><answer name="a">{held}{rest}</answer>"#
+            let mut doc = load(&format!(
+                r#"<booleanInput name="b"/><answer name="a">{held}{rest}</answer><p name="p">$a.creditAchieved $a.submittedResponses $a.numResponses</p>"#
             ))
             .unwrap();
-            assert!(
-                (doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"),
-                "{held}{rest}: {:?}",
-                doc.diagnostics()
-            );
+            let a = doc.resolve_path("a").unwrap();
+            for (case, entered) in [(0.0, "4"), (1.0, "5")] {
+                common::set(&mut doc, "b", "value", case);
+                common::type_into(&mut doc, "cc.i", entered);
+                doc.act(a, "submitAnswer", &[]);
+                let is = format!("{credit} {entered} 1");
+                assert_eq!(common::text(&doc, "p"), is, "{held}{rest}");
+            }
         }
+    }
+    // Compared with a value of another type it is refused, not given an
+    // input the answer adds; so is one of two in a case that nothing reads.
+    let two = shown.replacen("</case>", "<textInput/></case>", 1);
+    for (held, rest) in [
+        (shown.clone(), "<award><text>4</text></award>"),
+        (format!("<p>{shown}</p>"), "<award><text>4</text></award>"),
+        (two, ""),
+    ] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><answer name="a">{held}{rest}</answer>"#
+        ))
+        .unwrap();
+        assert!(
+            (doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"),
+            "{held}{rest}: {:?}",
+            doc.diagnostics()
+        );
     }
 }
 

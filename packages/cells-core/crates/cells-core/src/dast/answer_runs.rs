@@ -275,7 +275,7 @@ impl Dast {
     }
 
     /// Whether an input is written somewhere in `n`, not in an answer there.
-    pub(super) fn holds_input(&self, n: NodeId) -> bool {
+    pub(crate) fn holds_input(&self, n: NodeId) -> bool {
         self.children(n).iter().any(|&k| {
             self.kind(k) == NodeKind::Element
                 && self.str(k) != "answer"

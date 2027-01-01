@@ -767,14 +767,23 @@ fn what_reads_a_cases_choices_holds_those_shown() {
 }
 
 /// What a case's choices can't do yet is refused, never read as another.
+///
+/// A name nothing reads is no reason to.
 #[test]
 fn a_cases_choices_the_core_cannot_place_are_refused() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><choiceInput name="c"><choice>one</choice><conditionalContent condition="$b"><choice name="k">two</choice></conditionalContent></choiceInput><p name="p">$c.choiceTexts</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "one");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "one, two");
     let case = r#"<conditionalContent condition="$b"><choice>two</choice></conditionalContent>"#;
     for source in [
         format!("<choiceInput><choice preSelect>one</choice>{case}</choiceInput>"),
         format!(r#"<choiceInput name="c"><choice>one</choice>{case}</choiceInput><choiceInput copy="$c"/>"#),
         format!(r#"<answer><choice credit="1">one</choice>{case}</answer>"#),
-        r#"<choiceInput><conditionalContent condition="$b"><choice name="k">two</choice></conditionalContent></choiceInput>"#.into(),
+        r#"<choiceInput><conditionalContent condition="$b"><choice name="k">two</choice></conditionalContent></choiceInput><p>$k</p>"#.into(),
         r#"<choiceInput><conditionalContent name="cc" condition="$b"><choice>two</choice></conditionalContent></choiceInput>"#.into(),
         r#"<choiceInput><conditionalContent condition="$b">two</conditionalContent></choiceInput>"#.into(),
     ] {
