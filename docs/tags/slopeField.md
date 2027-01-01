@@ -100,14 +100,6 @@ expect:
     renders:
         a: { marks: [[-1, 3, 1], [0, 3, 2], [4, 3, 2]] }
         b: { marks: [[-1, 3, null], [4, 3, null]] }
-expectedFailures:
-    cells:
-        ref: "#5467"
-        reason: "a piecewise function's field draws nothing"
-        fails:
-            - "after the load: renders a: marks: at (-1, 3) it draws none, expected 1"
-            - "after the load: renders a: marks: at (0, 3) it draws none, expected 2"
-            - "after the load: renders a: marks: at (4, 3) it draws none, expected 2"
 ```
 
 ### slopeField.variables: `variables` names the variables of an expression

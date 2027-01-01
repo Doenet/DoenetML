@@ -766,9 +766,4 @@ expectedFailures:
         reason: "there is one, a blank"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5569"
-        reason: "there is one, 0"
-        fails:
-            - "after the load: p shows"
 ```

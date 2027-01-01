@@ -270,13 +270,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             ty.tag()
         )));
     }
-    info_what_a_reader_leaves(
+    let may_be_none = info_what_a_reader_leaves(
         ctx,
         ty.tag(),
         &written,
         find == Find::Place && !unsorted,
         as_text,
     );
+    if !may_be_none && matches!(find, Find::Least | Find::Greatest) {
+        info_if_all_may_be_blank(ctx, ty.tag(), &written);
+    }
     if find == Find::Place && !unsorted {
         warn_unless_sorted(ctx, ty.tag(), &pieces, as_text, as_math);
     }
@@ -371,6 +374,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
                 if matches!(op, Reduction::SearchSorted { .. }) {
                     let some = wiring.hidden(Source::computed(OpSpec::Truthy, vec![live]));
                     found = wiring.hidden(Source::computed(OpSpec::Mul, vec![found, some]));
+                }
+                // As for an argMin's, which is the blank where there are
+                // some and each is one (argMin.nothing-to-search).
+                if matches!(op, Reduction::ArgMin | Reduction::ArgMax) {
+                    let none = wiring.hidden(Source::computed(OpSpec::Not, vec![live]));
+                    let none = wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, none, 1.0));
+                    let none = wiring.hidden(Source::computed_k(OpSpec::BlankWith, none, 0.0));
+                    found = wiring.hidden(Source::computed(OpSpec::BlankTo, vec![found, none]));
                 }
                 Source::computed(OpSpec::Add, vec![found, known]).into()
             }
@@ -506,7 +517,7 @@ fn info_what_a_reader_leaves(
     items: &[ListEntry],
     ordered: bool,
     as_text: bool,
-) {
+) -> bool {
     let none = super::info_if_items_may_be_none_then(
         ctx,
         items,
@@ -518,7 +529,7 @@ fn info_what_a_reader_leaves(
         || !super::reader_decides_items(ctx, items)
         || stay_in_order(ctx, items, as_text)
     {
-        return;
+        return none;
     }
     ctx.info_at_attribute(
         None,
@@ -528,6 +539,35 @@ fn info_what_a_reader_leaves(
         ),
         &[("component", tag.to_string())],
     );
+    none
+}
+
+/// An info at load at an `<argMin>` or an `<argMax>` each of whose `items` a
+/// reader could leave blank, which gives no position then
+/// (argMin.blank-items, DIAGNOSTICS-2.9, #2768).
+fn info_if_all_may_be_blank(ctx: &mut PlanCtx<'_, '_>, tag: &str, items: &[ListEntry]) {
+    let may = !items.is_empty()
+        && items.iter().all(|item| {
+            matches!(*item, ListEntry::Ref(p)
+                // A slider, or a choice input always chosen in, is never blank.
+                if ctx.texts_a_reader_gives(p).is_none()
+                    && ctx
+                        .input_may_leave_invalid(&Source::reference(p), |v| !v.is_nan())
+                        .is_some())
+        });
+    if may {
+        ctx.info_at_attribute(
+            None,
+            "cells-items-may-be-none",
+            &format!(
+                "what `<{tag}>` looks through is read from what a reader enters: while each item is blank, `<{tag}>` is a blank"
+            ),
+            &[
+                ("component", tag.to_string()),
+                ("gives", "blankItems".to_string()),
+            ],
+        );
+    }
 }
 
 /// Whether no reader can put `items` out of order: there is one, or each

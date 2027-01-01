@@ -1,18 +1,9 @@
 {
-    "reference/line.mdx#2f7f23ae5f": {
-        "first": "<p>"
-    },
     "reference/line.mdx#4e41500c92": {
         "first": "<image>",
         "cause": "PreFigure converter (oracle reference/line.mdx:322): xml: text or order"
     },
     "reference/line.mdx#7b474498e0": {
-        "first": "<p>"
-    },
-    "reference/line.mdx#bb1752b06f": {
-        "first": "<p>"
-    },
-    "reference/line.mdx#dafb9ea610": {
         "first": "<p>"
     }
 }

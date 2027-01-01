@@ -3229,23 +3229,23 @@ impl Engine {
             Some(e) => self.push(e),
             None => h,
         };
+        // Arithmetic on tuples is the tuple it gives (#5834).
+        let h = self.as_tuple(h);
         let at = |e: &Expr| {
             if has_blank(e) {
-                f64::NAN
+                // Computed from a blank, a blank (VALUES-2.3).
+                Expr::Blank
             } else {
-                real(me::evaluate_fast_f64(
+                number(real(me::evaluate_fast_f64(
                     snapped(e, &b).as_ref().unwrap_or(e),
                     &b,
-                ))
+                )))
             }
         };
         let flat = me::subscripts_to_strings(&self.exprs[h.index()]);
         let e = match Self::entries_of(&flat) {
-            Some(xs) => Expr::Seq(
-                me::expr::SeqKind::Vector,
-                xs.iter().map(|x| number(at(x))).collect(),
-            ),
-            None => number(at(&flat)),
+            Some(xs) => Expr::Seq(me::expr::SeqKind::Vector, xs.iter().map(at).collect()),
+            None => at(&flat),
         };
         self.push(e)
     }
@@ -3953,6 +3953,15 @@ impl Engine {
         super::extrema::real_at(&e, &mut HashMap::new(), var, x)
     }
 
+    /// The value `v` of a function as math: the blank where it has none
+    /// ([`crate::program::MISSING`]), else the number.
+    pub(crate) fn value(&mut self, v: f64) -> Handle {
+        match crate::program::is_missing(v) {
+            true => self.blank(),
+            false => self.num(v),
+        }
+    }
+
     /// Evaluate to a real number with `var` bound; any other free symbol
     /// gives NaN. An ODE system's solution (ADR 0118) is its value at
     /// `var`'s.
@@ -3982,7 +3991,7 @@ impl Engine {
             return crate::program::MISSING;
         }
         // A piecewise function's cases (ADR 0104): the formula of the row
-        // whose condition holds at `var`, NaN where none does, as a
+        // whose condition holds at `var`, a blank where none does, as a
         // function outside its domain is.
         if let Ok(row) = super::piecewise::chosen(&self.exprs[h.index()], var) {
             return match row {
@@ -3990,6 +3999,8 @@ impl Engine {
                     let formula = self.push(formula.clone());
                     self.evaluate(formula, var)
                 }
+                // No row holds at a number: the blank (#5268).
+                None if var.is_some_and(|(_, x)| !x.is_nan()) => crate::program::MISSING,
                 None => f64::NAN,
             };
         }

@@ -219,8 +219,8 @@ pub enum SymKind {
     // interval's lower and upper endpoints and whether each is closed
     // (1) or open (0); a piece is six, its expression, the variable it is
     // in (a math cell holding a symbol) and its own domain. Its value at
-    // `x` is NaN outside `D`, else the first piece whose domain holds `x`,
-    // evaluated there, else NaN ([`in_domain`]). An endpoint of `D` that
+    // `x` is the first piece whose domain holds `x`, evaluated there, and
+    // a blank outside `D` or where no piece does ([`in_domain`]). An endpoint of `D` that
     // is no number is no bound; a piece with one is left out, as the
     // current core's `<function>` and `<piecewiseFunction>` read them. A
     // `<function>` is one piece on the whole line, its domain `D`.
@@ -276,6 +276,15 @@ pub enum SymKind {
     /// (`sym::applied`). Input 0, its expression, where it is symbolic
     /// (input 1 is 1) and has one, unless a domain has an end. A math cell.
     Applied,
+    /// An evaluation of a function of several variables as a function's
+    /// formula reads it: input 0, its expression at the `k` math cells
+    /// from input 2 on, the blank where one that is a number is outside
+    /// its domain, and a marker of each that is none yet (`sym::applied`);
+    /// input 1 holds the domains ([`Self::Domains`]). A math cell.
+    Within {
+        /// How many inputs the function takes.
+        k: u8,
+    },
     /// Input 0, a formula that applies functions (`sym::applied`), as it
     /// shows: the blank where one has no formula. A math cell.
     Unapplied,
@@ -2438,6 +2447,7 @@ impl SymKind {
                 | SymKind::WrapFunctionPeriodic
                 | SymKind::DerivativeBy
                 | SymKind::Applied
+                | SymKind::Within { .. }
                 | SymKind::Unapplied
                 | SymKind::Subset { .. }
                 | SymKind::Entry
@@ -2780,6 +2790,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::PiecesIn) => 4,
             OpSpec::Sym(SymKind::SubstituteFunction { k, .. }) => 10 + *k as usize,
+            OpSpec::Sym(SymKind::Within { k }) => 2 + *k as usize,
             OpSpec::Sym(SymKind::IterateFunction { .. }) => 11,
             OpSpec::Sym(SymKind::Pack { n } | SymKind::IntervalEnds { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
@@ -3313,6 +3324,7 @@ mod arity {
             OpSpec::Sym(SymKind::PiecewisePieces),
             OpSpec::Sym(SymKind::PiecesIn),
             OpSpec::Sym(SymKind::Applied),
+            OpSpec::Sym(SymKind::Within { k: 2 }),
             OpSpec::Sym(SymKind::Unapplied),
             OpSpec::Sym(SymKind::ExtractMath {
                 what: crate::sym::Extract::Operand,
@@ -3621,6 +3633,7 @@ mod arity {
                     SymKind::PiecewisePieces => 133,
                     SymKind::PiecesIn => 175,
                     SymKind::Applied => 152,
+                    SymKind::Within { .. } => 185,
                     SymKind::Unapplied => 154,
                     SymKind::OnFunction { .. } => 156,
                     SymKind::IntervalEnds { .. } => 157,
@@ -3654,7 +3667,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 213;
+    const N_TAGS: usize = 214;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

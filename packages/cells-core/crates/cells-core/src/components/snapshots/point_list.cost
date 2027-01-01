@@ -16,6 +16,6 @@ pieces that are no pairs, with a reference, a symbol and sums: cells 140 · esse
 a point and a vector of a list of several dimensions keep their symbols: cells 122 · essential 8 · constant 40 · instrs 68 · components 8
 a list made from a shape's points holds them wherever it is read, and adds to them: cells 220 · essential 22 · constant 119 · instrs 77 · components 32
 an extend of a list of points that adds one makes a point of each: cells 49 · essential 12 · constant 37 · instrs 0 · components 13
-entries added to points whose count a value gives are refused: cells 53 · essential 9 · constant 32 · instrs 5 · components 12
+entries added to points whose count a value gives are refused: cells 55 · essential 9 · constant 34 · instrs 5 · components 12
 a point a reference puts in a list of points is dragged and fixed as that point: cells 20 · essential 2 · constant 18 · instrs 0 · components 5
 a point a reference puts in a list is drawn in its style, and so is an extend's: cells 39 · essential 12 · constant 27 · instrs 0 · components 10

@@ -162,8 +162,12 @@ export function cellsGraphToPrefigureInput(
             });
             // A wrapper with no props of its own (the JS core's `asList`
             // around a reference to several points): its children are the
-            // graph's, in its place.
-            if (child.name === "graph" || child.data.props === undefined) {
+            // graph's, in its place. So are a `<lorem>`'s words.
+            if (
+                child.name === "graph" ||
+                child.name === "lorem" ||
+                child.data.props === undefined
+            ) {
                 walk(child);
                 continue;
             }

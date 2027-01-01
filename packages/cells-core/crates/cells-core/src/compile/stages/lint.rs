@@ -71,6 +71,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(collects_of_nothing(dast, &shown, &names));
     list.extend(types_in_another_case(dast, &shown));
     list.extend(passed_on_in_another_case(dast, &shown));
+    list.extend(unlisted_in_another_case(dast, &shown));
     list.extend(quotes_compared(dast, &shown, &names));
     list.extend(comma_text_entries(dast, &shown));
     list.extend(graph_settings(dast, &shown));
@@ -2263,6 +2264,66 @@ fn on_no_component(d: &Dast, e: &crate::dast::ParseError) -> bool {
             })
 }
 
+/// An attribute the schema doesn't list, which the parser says nothing of
+/// (a `<subsetOfRealsInput>`'s `xMin`), written in another case: applied
+/// for now, with a warning at it (`doenet-w0197`, NAMES-2.2, #5344).
+fn unlisted_in_another_case(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) || d.attrs(n).next().is_none() {
+            continue;
+        }
+        let tag = d.str(n);
+        // What one passes on is told by `passed_on_in_another_case`.
+        if tag == "collect" {
+            continue;
+        }
+        let (Some(listed), Some(ty)) = (
+            super::link::unread::language_attributes(tag),
+            ComponentType::from_tag(tag),
+        ) else {
+            continue;
+        };
+        for a in d.attrs(n) {
+            let attr = d.attr_name(a);
+            // One beside itself in its own case isn't the one applied.
+            if listed.iter().any(|k| k.eq_ignore_ascii_case(attr))
+                || d.attr_peek(n, attr) != Some(a)
+            {
+                continue;
+            }
+            let Some(name) = (crate::components::accepted_attributes(ty).into_iter())
+                .map(|(name, _)| name)
+                .find(|k| *k != attr && k.eq_ignore_ascii_case(attr))
+            else {
+                continue;
+            };
+            found.push(in_another_case(n, attr, name, tag));
+        }
+    }
+    found
+}
+
+/// The warning at attribute `attr` of `n`, a `<tag>`, which is `name` in
+/// another case.
+fn in_another_case(n: NodeId, attr: &str, name: &str, tag: &str) -> Diagnostic {
+    Diagnostic {
+        attribute: Some(attr.to_string()),
+        args: texts(vec![
+            ("attribute", attr.to_string()),
+            ("suggestion", name.to_string()),
+            ("componentType", tag.to_string()),
+        ]),
+        ..Diagnostic::warning(
+            "doenet-w0197",
+            Some(n),
+            format!(
+                "Attribute names are case-sensitive: write `{name}`, not `{attr}`, on a `<{tag}>`. It is applied for now, but will be an error in a later release."
+            ),
+        )
+    }
+}
+
 /// An attribute a `<collect>` passes on to what it gathers, written in
 /// another case than the type it names has it: applied for now, with a
 /// warning at it (`doenet-w0197`, NAMES-1.1, #5344). The parser tells of a
@@ -2298,21 +2359,7 @@ fn passed_on_in_another_case(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Ve
             let Some(name) = known.iter().find(|k| k.eq_ignore_ascii_case(attr)) else {
                 continue;
             };
-            found.push(Diagnostic {
-                attribute: Some(attr.to_string()),
-                args: texts(vec![
-                    ("attribute", attr.to_string()),
-                    ("suggestion", name.clone()),
-                    ("componentType", "collect".to_string()),
-                ]),
-                ..Diagnostic::warning(
-                    "doenet-w0197",
-                    Some(n),
-                    format!(
-                        "Attribute names are case-sensitive: write `{name}`, not `{attr}`, on a `<collect>`. It is applied for now, but will be an error in a later release."
-                    ),
-                )
-            });
+            found.push(in_another_case(n, attr, name, "collect"));
         }
     }
     found

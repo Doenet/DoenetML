@@ -89,6 +89,10 @@ const ANSWER_ONLY = new Set([
 const ANSWER_VALUES = new Set(["math", "text", "number", "boolean"]);
 
 const FIRST_MARKER = 71930001;
+/** How far apart markers are: a sequence from one picked (choices.md, "a math
+ * or letters sequence is checked over every value its parameters can take")
+ * counts on by 1, which must not reach another's. */
+const MARKER_STEP = 7;
 
 /** The name given to a copy written with none, before its number. */
 const COPY_NAME = "visibilityCopy";
@@ -136,7 +140,8 @@ export function mark(root: DastRoot): Marks {
         if (node.type === "text") {
             node.value = node.value.replace(/[A-Za-z0-9_]+/g, (word) => {
                 if (/^(true|false)$/i.test(word)) return word;
-                const m = String(next++);
+                const m = String(next);
+                next += MARKER_STEP;
                 into.push(m);
                 return m;
             });

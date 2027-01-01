@@ -1111,7 +1111,7 @@ impl Core {
     /// vector's head; ADR 0120, #3369).
     pub fn is_drag_part(&self, comp: u32, prop: &str, item: bool) -> bool {
         (comp as usize) < self.doc.n_components()
-            && self.doc.drag_part(CompIdx::new(comp), prop, item).is_some()
+            && self.doc.is_drag_part(CompIdx::new(comp), prop, item)
     }
 
     /// Whether a core API request on prop `prop` of component `comp` (one

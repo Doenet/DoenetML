@@ -1,7 +1,7 @@
 //! The name an unknown tag or property differs from only in case, for its
 //! error to suggest (NAMES-1.1, #5343): names are matched as written.
 
-use crate::components::ComponentType;
+use crate::components::{ComponentType, PropType};
 use crate::dast::{CopyKind, Dast, NodeId, NodeKind};
 use crate::diagnostics::{Arg, Diagnostic};
 
@@ -60,14 +60,19 @@ fn tag(written: &str, extends: bool) -> Option<String> {
 /// one it is in another case, or by an index the entry it names
 /// (`X1`, `xs[1]`; `VertexX2_1`, `vertices[2][1]`).
 fn property(ty: ComponentType, written: &str) -> Option<String> {
-    let props = (ty.prop_defs().iter())
-        .filter(|p| !p.private && !p.unnamed)
-        .map(|p| p.name)
-        .chain(ty.alternate_names().map(|(from, _)| from))
+    let unnamed = |name: &str| {
+        (ty.prop_defs().iter()).any(|p| p.name == name && (p.private || p.unnamed))
+            || (ty.alternate_names())
+                .any(|(from, to)| to == name && from != to && from.eq_ignore_ascii_case(to))
+    };
+    let props: Vec<&'static str> = crate::components::prop_names(ty)
+        .into_iter()
+        .filter(|name| !unnamed(name))
         .chain(ty.list().into_iter().flat_map(|l| l.names.iter().copied()))
         .chain((ty.structure_kind().is_some() || ty.list().is_some()).then_some("numItems"))
-        .filter(|name| !ty.is_entry_name(name));
-    if let Some(name) = differing_in_case(written, props) {
+        .collect();
+    let whole = (props.iter().copied()).filter(|name| !ty.is_entry_name(name));
+    if let Some(name) = differing_in_case(written, whole) {
         return Some(name.to_string());
     }
     let (entry, coordinate) = match written.rsplit_once('_') {
@@ -78,6 +83,14 @@ fn property(ty: ComponentType, written: &str) -> Option<String> {
     let k = number(&entry[word.len()..])?;
     if coordinate.is_none() && word.eq_ignore_ascii_case("x") && ty.named_prop("xs").is_some() {
         return Some(format!("xs[{k}]"));
+    }
+    // An entry of a list named by its one (`valign2`, `vAligns[2]`).
+    let lists = (props.iter().copied())
+        .filter(|name| matches!(ty.prop_type(name), Some(PropType::ListOf(_))));
+    if coordinate.is_none()
+        && let Some(name) = differing_in_case(&format!("{word}s"), lists)
+    {
+        return Some(format!("{name}[{k}]"));
     }
     let list = ty.list()?;
     let name = list.names.first()?;

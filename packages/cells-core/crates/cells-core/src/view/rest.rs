@@ -664,11 +664,14 @@ fn field_definitions(r: &mut Reader<'_>, c: CompIdx) -> Value {
     if !r.bool(c, "haveFunction") {
         return json!([]);
     }
-    // A function a field doesn't evaluate: its kind alone, as the current
-    // core's `definitionType`, which the renderer draws no mark for.
     let Some(kind) = function_type(r.num(c, "functionKind")) else {
         return formula_definitions(r, c, None);
     };
+    if let Some(definition) = super::graph::evaluated_definition(r, c) {
+        return json!([definition]);
+    }
+    // One whose pieces or points can't be told: its kind alone, as the
+    // current core's `definitionType`, which the renderer draws no mark for.
     let outputs = r.num(c, "numOutputs");
     let outputs = if outputs.is_finite() && outputs >= 1.0 {
         outputs

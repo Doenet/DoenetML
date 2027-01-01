@@ -27,7 +27,7 @@ spec! {
         expect {
             "f.domainMin" = -4, "f.domainMax" = 7,
             "f.domainMinClosed" = 1, "f.domainMaxClosed" = 1,
-            "a.value" = 16, "b.value" = 49, "c.value" = f64::NAN, "d.value" = 4,
+            "a.value" = 16, "b.value" = 49, "c.value" = crate::program::MISSING, "d.value" = 4,
         }
     }
 
@@ -35,21 +35,21 @@ spec! {
         doenet r#"<function name="f" domain="(-4, 7)">x^2</function>
                   <evaluate forceNumeric name="a" function="$f" input="-4"/>
                   <evaluate forceNumeric name="b" function="$f" input="6.5"/>"#;
-        expect { "f.domainMinClosed" = 0, "a.value" = f64::NAN, "b.value" = 42.25 }
+        expect { "f.domainMinClosed" = 0, "a.value" = crate::program::MISSING, "b.value" = 42.25 }
     }
 
     case "an infinite end, written as a word" {
         doenet r#"<function name="f" domain="(-Infinity, 0]">x+1</function>
                   <evaluate forceNumeric name="a" function="$f" input="-1000"/>
                   <evaluate forceNumeric name="b" function="$f" input="0.5"/>"#;
-        expect { "f.domainMin" = f64::NEG_INFINITY, "a.value" = -999, "b.value" = f64::NAN }
+        expect { "f.domainMin" = f64::NEG_INFINITY, "a.value" = -999, "b.value" = crate::program::MISSING }
     }
 
     case "an endpoint that is no number is no bound" {
         doenet r#"<function name="f" domain="[a, 3]">x</function>
                   <evaluate forceNumeric name="a" function="$f" input="-100"/>
                   <evaluate forceNumeric name="b" function="$f" input="4"/>"#;
-        expect { "a.value" = -100, "b.value" = f64::NAN }
+        expect { "a.value" = -100, "b.value" = crate::program::MISSING }
     }
 
     case "an endpoint written as constant math is its value" {
@@ -58,7 +58,7 @@ spec! {
                   <evaluate forceNumeric name="b" function="$f" input="3.2"/>"#;
         expect {
             "f.domainMin" = -std::f64::consts::SQRT_2, "f.domainMax" = 10f64.sqrt(),
-            "a.value" = 3, "b.value" = f64::NAN,
+            "a.value" = 3, "b.value" = crate::program::MISSING,
         }
     }
 
@@ -68,7 +68,7 @@ spec! {
                   <evaluate forceNumeric name="a" function="$f" input="2"/>"#;
         // A domain a reader changes is an info at load (DIAGNOSTICS-2.9).
         diagnostics ["cells-setting-default"]
-        expect { "f.domainMax" = 1, "a.value" = f64::NAN }
+        expect { "f.domainMax" = 1, "a.value" = crate::program::MISSING }
         request { "n.value" = 3 }
         expect { "f.domainMax" = 3, "a.value" = 2 }
     }
@@ -102,7 +102,7 @@ spec! {
                   <derivative name="df">$f</derivative>
                   <evaluate forceNumeric name="a" function="$df" input="1"/>
                   <evaluate forceNumeric name="b" function="$df" input="3"/>"#;
-        expect { "df.domainMax" = 2, "a.value" = 3, "b.value" = f64::NAN }
+        expect { "df.domainMax" = 2, "a.value" = 3, "b.value" = crate::program::MISSING }
     }
 
     case "the curve is cut to the domain" {
@@ -110,7 +110,7 @@ spec! {
                     <function name="f" domain="[-4, 7)">x</function>
                     <function name="g" domain="(20, 30)">x</function>
                   </graph>"#;
-        expect { "f.xmin" = -4, "f.xmax" = 7, "f.samples" = -4, "g.samples" = f64::NAN }
+        expect { "f.xmin" = -4, "f.xmax" = 7, "f.samples" = -4, "g.samples" = crate::program::MISSING }
     }
 
     case "a point constrained to it is held in a closed domain" {
@@ -274,7 +274,7 @@ spec! {
                   <evaluate name="b" function="$f" input="-4 1"/>
                   <evaluate name="c" function="$f" input="0 z"/>
                   <evaluate name="d" function="$f" input="0 3" forceNumeric/>"#;
-        expect { "a.expr" = "3", "b.expr" = "＿", "c.expr" = "z", "d.expr" = "NaN" }
+        expect { "a.expr" = "3", "b.expr" = "＿", "c.expr" = "z", "d.expr" = "＿" }
     }
 
     // The current core's `variables` and `domain` (docs/tags/function.md).

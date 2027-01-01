@@ -78,6 +78,7 @@ pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub(crate) use read::names_responses;
 pub(crate) use read::written_doenetml;
+pub(crate) use stages::link::unread::language_attributes;
 pub use stages::lint;
 pub(crate) use stages::lint::Names;
 pub(crate) use stages::plan::{constant_condition, constant_math};

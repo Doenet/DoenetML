@@ -767,13 +767,6 @@ steps:
       name: A
       to: [2, 2]
       expect: { renders: { r: { endpoint: [0, 0], through: [2, 2] } } }
-expectedFailures:
-    cells:
-        ref: "#5438"
-        reason: "the other point moves"
-        fails:
-            - "after step 1 (drag): renders r: through"
-            - "after step 1 (drag): renders A: coords"
 ```
 
 ```yaml case

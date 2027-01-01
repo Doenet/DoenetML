@@ -181,13 +181,6 @@ expectedFailures:
             - 'after the load: no info at "<argMin>$a</argMin>"'
             - 'after step 1 (typeMath): p shows'
             - 'after step 1 (typeMath): no info at "<argMin>$a</argMin>"'
-    cells:
-        ref: "#2768"
-        reason: "0, with no info"
-        fails:
-            - 'after the load: no info at "<argMin>$a</argMin>"'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): no info at "<argMin>$a</argMin>"'
 ```
 
 ```yaml case

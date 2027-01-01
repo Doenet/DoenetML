@@ -2095,8 +2095,8 @@ pub(crate) mod evaluate {
             }
             None => numeric,
         };
-        // Of one input: a function of several with no formula is its
-        // expression, the blank.
+        // Of one input; of several, its expression within its domains, and
+        // one with no formula its expression, the blank.
         let applied = if k == 1 {
             let symbolic = f.symbolic.unwrap_or_else(|| constant(&mut wiring, 1.0));
             let domain = f.domain.unwrap_or_else(|| whole(&mut wiring));
@@ -2108,6 +2108,10 @@ pub(crate) mod evaluate {
                 domain,
             ));
             Wire::computed(OpSpec::Sym(SymKind::Applied), inputs)
+        } else if let Some(domains) = f.domains.filter(|_| rest.len() == k) {
+            let mut inputs = vec![at.expr, domains];
+            inputs.extend(&rest);
+            Wire::computed(OpSpec::Sym(SymKind::Within { k: k as u8 }), inputs)
         } else {
             Wire::own(at.expr)
         };

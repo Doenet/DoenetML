@@ -9335,7 +9335,9 @@ impl<'a> SourceReader<'a> {
                                 // An input that repeats its cells is one
                                 // component, not a collection of them.
                                 let collection = older
-                                    || component_type.lists_items() && !component_type.is_input();
+                                    || component_type.lists_items()
+                                        && !component_type.is_input()
+                                        && item_spelling(component_type, &prop).is_none();
                                 // A prop of its items, in their spelling,
                                 // after a list of values or of objects too
                                 // (`$l.x` → `$l[1].x`, LISTS-2.3, #5139).
@@ -11480,6 +11482,11 @@ impl<'a> SourceReader<'a> {
             if let Some(name) = held {
                 return Some(name.to_string());
             }
+        }
+        // A property of its own in another case is that one misspelled
+        // (NAMES-1.1, #5344).
+        if item_spelling(ty, written).is_some() {
+            return None;
         }
         let item = self.collection_item_type(ar, t, e, ty)?;
         item_spelling(item, written).map(str::to_string)

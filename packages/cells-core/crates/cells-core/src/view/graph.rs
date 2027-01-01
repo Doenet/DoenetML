@@ -815,17 +815,8 @@ fn interpolated_definition(knots: &Value, coefficients: &Value, domain: Value) -
 /// domain.
 fn function_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     out.insert("componentType".into(), r.doc.component_type(c).tag().into());
-    let spline = ["splineKnots", "splineCoefficients"].map(|name| {
-        let cell = prop_cell(r.doc, c, name)?;
-        r.kept(cell).filter(|v| !v.is_nan())?;
-        serde_json::from_str(&r.doc.math_ast(cell)).ok()
-    });
-    if let [Some(knots), Some(coefficients)] = spline {
-        let domain = interval_domain(r, c, "");
-        out.insert(
-            "fDefinitions".into(),
-            json!([interpolated_definition(&knots, &coefficients, domain)]),
-        );
+    if let Some(definition) = spline_definition(r, c) {
+        out.insert("fDefinitions".into(), json!([definition]));
     } else if r.doc.component_type(c).def().flags.evaluated_numerically
         && let Some(definition) = piecewise_function_definition(r, c)
     {
@@ -836,6 +827,56 @@ fn function_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             super::rest::formula_definitions(r, c, Some((1.0, 1.0))),
         );
     }
+}
+
+/// The function of a field that is no formula, by what evaluates it: its
+/// spline, or its pieces. None where it has neither.
+///
+/// Its renderer compares a number with the ends of a piece as they are, where
+/// JSON has no infinity: an infinite end is sent as the largest number, which
+/// no point of a lattice is past.
+pub(super) fn evaluated_definition(r: &mut Reader<'_>, c: CompIdx) -> Option<Value> {
+    fn finite_ends(definition: &mut Value) {
+        if let Some(domains) =
+            (definition.get_mut("numericalDomainsOfChildren")).and_then(Value::as_array_mut)
+        {
+            for end in domains
+                .iter_mut()
+                .filter_map(|domain| domain[0].as_array_mut())
+                .flatten()
+            {
+                match end.get("$").and_then(Value::as_str) {
+                    Some("Inf") => *end = f64::MAX.into(),
+                    Some("-Inf") => *end = f64::MIN.into(),
+                    _ => {}
+                }
+            }
+        }
+        if let Some(children) =
+            (definition.get_mut("fDefinitionsOfChildren")).and_then(Value::as_array_mut)
+        {
+            children.iter_mut().for_each(finite_ends);
+        }
+    }
+    spline_definition(r, c).or_else(|| {
+        let mut definition = piecewise_function_definition(r, c)?;
+        finite_ends(&mut definition);
+        Some(definition)
+    })
+}
+
+/// An interpolated function by its spline; None for one that has none.
+fn spline_definition(r: &mut Reader<'_>, c: CompIdx) -> Option<Value> {
+    let spline = ["splineKnots", "splineCoefficients"].map(|name| {
+        let cell = prop_cell(r.doc, c, name)?;
+        r.kept(cell).filter(|v| !v.is_nan())?;
+        serde_json::from_str(&r.doc.math_ast(cell)).ok()
+    });
+    let [Some(knots), Some(coefficients)] = spline else {
+        return None;
+    };
+    let domain = interval_domain(r, c, "");
+    Some(interpolated_definition(&knots, &coefficients, domain))
 }
 
 /// A `<piecewiseFunction>` as the current core's `fDefinition` of one: its

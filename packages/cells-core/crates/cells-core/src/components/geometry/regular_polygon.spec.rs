@@ -103,7 +103,7 @@ spec! {
 
     case "the circumradius, bound to an input, scales it" {
         doenet r#"<graph><regularPolygon name="p"/></graph>
-                  <mathInput name="r" bindValueTo="$p.circumradius"/>"#;
+                  <mathInput name="r" bindValueTo="$p.circumRadius"/>"#;
         request { "r.value" = 2 }
         expect { "p[1].coords" = (2, 0), "p.center" = (0, 0) }
     }

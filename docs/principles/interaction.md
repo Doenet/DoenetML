@@ -7937,12 +7937,6 @@ expect: { references: [{ ref: $r.through, value: "(1,2)" }] }
 steps:
     - { do: drag, name: r, to: [[1, 1], [2, 4]], expect: { references: [{ ref: $r.through, value: "(1,2)" }, { ref: $r.endpoint, value: "(x,0)" }] } }
     - { do: drag, name: c, to: [3, 3], expect: { references: [{ ref: "$c.throughPoints[1]", value: "(1,2)" }, { ref: $c.center, value: "(x,0)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5438"
-        reason: "the ray's other point moves"
-        fails:
-            - "after step 1 (drag): $r.through"
 ```
 
 ```yaml case
@@ -11118,12 +11112,6 @@ expectedFailures:
             - "after step 1 (drag): q shows"
             - "after step 2 (drag): q shows"
             - "after step 3 (drag): r shows"
-    cells:
-        ref: "#5697"
-        reason: "an empty threshold of an attractToAngles attracts nothing, with no warning"
-        fails:
-            - "after the load: p shows"
-            - 'no warning at "threshold=\"\""'
 ```
 
 ```yaml case

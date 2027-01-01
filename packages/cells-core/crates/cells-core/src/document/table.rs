@@ -689,6 +689,16 @@ impl Built {
         }
     }
 
+    /// Whether a consumer's request on prop `prop` of `comp` moves one part
+    /// of it, one with a flag of its own ([`drag_part`](Self::drag_part)) or
+    /// one that holds others where they are when it moves alone (a ray's
+    /// endpoint): a drag of several is of the whole, which one that can't
+    /// move keeps where it was (INTERACTION-1.4, #5438).
+    pub fn is_drag_part(&self, comp: CompIdx, prop: &str, item: bool) -> bool {
+        self.drag_part(comp, prop, item).is_some()
+            || (self.component_type(comp).def().drag.anchors.iter()).any(|&(part, _)| part == prop)
+    }
+
     /// The 0/1 flag of `comp` that says whether a consumer's request on its
     /// prop `prop` may move it (ADR 0070, ADR 0120), as the current core's
     /// move actions read them: a part moved alone (`alone`, the only part of
