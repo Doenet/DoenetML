@@ -239,6 +239,7 @@ impl Outlining<'_> {
             let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
                 continue;
             };
+            let p = rd.sequence_of_an_iteration(&mut self.ar, t, p);
             // A list of points by an index (`$r[$i]`), or a shape's so
             // (`$r[$i].P.vertices`): a point each.
             if rd.names_points_by_index(&self.ar, t, p) {
@@ -311,7 +312,15 @@ impl Outlining<'_> {
                 self.index_beside_item(sub);
                 continue;
             }
-            let Some((rt, re)) = rd.static_target(&self.ar, t, p) else {
+            // A sequence in an iteration is read as one named alone.
+            let found = rd.static_target(&self.ar, t, p).or_else(|| {
+                (rd.target_in_iteration(&self.ar, t, p)).filter(|&(rt, re)| {
+                    self.outlined(rt).elems[re.index()]
+                        .component_type
+                        .is_sequence()
+                })
+            });
+            let Some((rt, re)) = found else {
                 let list = (rd.target_in_iteration(&self.ar, t, p))
                     .is_some_and(|(rt, re)| rd.input_holds_a_list(&self.ar, rt, re) == Some(true));
                 // One value an iteration holds (`$r[1].m`): one item.

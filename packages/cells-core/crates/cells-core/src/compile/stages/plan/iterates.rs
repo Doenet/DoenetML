@@ -1217,6 +1217,7 @@ impl<'a> Planning<'a> {
             return self.plan_repeat_of_picks(t, e, p, cid);
         }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let fp = self.rd.sequence_of_an_iteration(&mut self.ar, t, fp);
         // A reference that names nothing, or a component in error: no
         // iterations, and no error but the reference's own or its cause's
         // (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5); the item, which nothing
@@ -1605,8 +1606,10 @@ impl<'a> Planning<'a> {
             .or_else(|| self.points_by_index(t, fp))
             .or_else(|| self.lists_declared(fp)?.first().copied())
             .or_else(|| {
-                (self.rd.target_in_iteration(&self.ar, t, fp))
-                    .filter(|&(rt, re)| self.rd.input_holds_a_list(&self.ar, rt, re) == Some(true))
+                (self.rd.target_in_iteration(&self.ar, t, fp)).filter(|&(rt, re)| {
+                    self.rd.input_holds_a_list(&self.ar, rt, re) == Some(true)
+                        || self.rd.referent_row(rt, re).component_type.is_sequence()
+                })
             })?;
         let ty = self.rd.referent_row(rt, re).component_type;
         let base = self.ar.refs[fp.index()].clone();
@@ -1966,8 +1969,16 @@ impl<'a> Planning<'a> {
             }
             let mut counted = base.clone();
             counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(count))));
-            let count = Source::reference(self.ar.push_ref(counted));
-            let mut steps = base.steps.clone();
+            let counted = self.ar.push_ref(counted);
+            let count = match by_index {
+                // One blank item while the index names no sequence.
+                true => Source::op(
+                    OpSpec::BlankTo,
+                    vec![Arg::Ref(counted, Sel::Whole), Arg::Const(1.0)],
+                ),
+                false => Source::reference(counted),
+            };
+            let mut steps = self.ar.one_down(&base).steps;
             steps.push(Step::Iter(IndexPlan {
                 terms: vec![IndexTerm::Iter(0)],
             }));

@@ -108,7 +108,13 @@ impl Outlining<'_> {
             let (rt, re) = if has_index {
                 self.rd()
                     .one_option_target(&self.ar, p)
-                    .or_else(|| self.in_made_iteration(t, p))?
+                    .or_else(|| self.in_made_iteration(t, p))
+                    // A sequence's items are as many as there are now,
+                    // whichever iteration the index names.
+                    .or_else(|| {
+                        self.repeat_in_iteration(t, p)
+                            .filter(|&(rt, re)| self.derived(rt, re))
+                    })?
             } else {
                 self.rd().static_target(&self.ar, t, p)?
             };

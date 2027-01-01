@@ -65,3 +65,34 @@ fn a_list_input_in_an_iteration_takes_a_list_of_another_count() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "4, 5|2");
 }
+
+/// What `p`, holding `body`, shows at `n` of 2, of 1 and of 5.
+#[track_caller]
+fn reads(body: &str, two: &str, one: &str, five: &str) {
+    let mut doc = load(&format!(r#"{SOURCES}<p name="p">{body}</p>"#)).unwrap();
+    let p = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(p(&doc), two, "{body}");
+    common::type_into(&mut doc, "n", "1");
+    assert_eq!(p(&doc), one, "{body} at 1");
+    common::type_into(&mut doc, "n", "5");
+    assert_eq!(p(&doc), five, "{body} at 5");
+}
+
+#[test]
+fn a_repeat_over_one_has_an_item_for_each_entry() {
+    for of in ["$r[$n]", "$r[$n].q"] {
+        reads(
+            &format!(
+                r#"<repeat name="w" for="{of}" valueName="v" indexName="i">$i:<number>$v</number></repeat>|$w.numItems"#
+            ),
+            "1:2, 2:3|2",
+            "1:1, 2:2, 3:3|3",
+            "1:＿|1",
+        );
+    }
+}
+
+#[test]
+fn one_named_by_a_changing_index_shows_its_entries() {
+    reads("$r[$n].q", "2, 3", "1, 2, 3", "＿");
+}
