@@ -177,6 +177,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         &mut wiring,
         &mut wires.controls,
         [at.controlVectors, at.controlPoints],
+        None,
     );
     let ends = wires.ends.take();
     plain::plan_spline_extras(

@@ -33,7 +33,8 @@ fn a_shape_takes_points_before_and_after_a_repeat_a_value_counts() {
 
 #[test]
 fn elsewhere_a_repeat_a_value_counts_beside_points_is_refused_naming_why() {
-    let errors = errors(r#"<curve name="c" through="(2,5) $r"/>"#);
+    // A curve takes one after its other points (#5262), not before them.
+    let errors = errors(r#"<curve name="c" through="$r (2,5)"/>"#);
     assert!(
         matches!(&errors[..], [("cells-unsupported", m)] if m.contains("a repeat whose count a value gives")),
         "{errors:?}"

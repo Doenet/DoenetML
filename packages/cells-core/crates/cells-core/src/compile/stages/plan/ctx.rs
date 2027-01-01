@@ -3620,8 +3620,8 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// [`with_prop`](Self::with_prop) for a prop of the element `p` names,
     /// of type `ty`, that may be private, which no reference names: read
-    /// by its position. None where `p` names a prop, or `ty` has no
-    /// `prop`.
+    /// by its position. None where `p` names a prop, but for its whole list
+    /// of points (`$c.throughPoints`), or `ty` has no `prop`.
     pub(crate) fn with_private_prop(
         &mut self,
         p: RefId,
@@ -3629,7 +3629,8 @@ impl<'a> PlanCtx<'_, 'a> {
         prop: &'static str,
     ) -> Option<RefId> {
         let mut plan = self.p.ar.refs[p.index()].clone();
-        if plan.prop.is_some() || !plan.entries.is_empty() {
+        let list = PropSel::At(PropAt::List);
+        if plan.prop.is_some_and(|rp| rp.of != ty || rp.sel != list) || !plan.entries.is_empty() {
             return None;
         }
         let at = ty.prop_index(prop)?;
@@ -8326,6 +8327,17 @@ impl<'a> PlanCtx<'_, 'a> {
         p: RefId,
         cap: usize,
     ) -> Result<Option<(Option<LiveCount>, Vec<GivenPoint>)>> {
+        // A shape's over a repeat's points, that shape's iterations.
+        let p = if self.p.rd.names_a_shapes_vertices(&self.p.ar, self.t, p)
+            && (self.p.rd.static_target(&self.p.ar, self.t, p))
+                .is_some_and(|(t, e)| matches!(self.p.rd.own_row(t, e).body, Body::Repeat { .. }))
+        {
+            let mut shape = self.p.ar.refs[p.index()].clone();
+            shape.prop = None;
+            self.p.ar.push_ref(shape)
+        } else {
+            p
+        };
         let live = if let Some(repeated) = self.repeated_points(p, cap) {
             Some(repeated)
         } else if self.names_live_points(p) {

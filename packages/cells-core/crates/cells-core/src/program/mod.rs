@@ -3951,6 +3951,9 @@ pub fn eval_function_at(
 /// current core's `controlVectors` directions `none`, `symmetric` or
 /// `both`, `previous` and `next`.
 pub mod bezier_controls {
+    /// No point of the spline, nor is any after it: one past the count of a
+    /// curve whose points a value counts (#5262).
+    pub const NO_POINT: f64 = -1.0;
     /// Both found from the spline, toward its neighbors.
     pub const NONE: f64 = 0.0;
     /// Both given.
@@ -4023,6 +4026,16 @@ fn spline_vector(
     })
 }
 
+/// The points of a Bézier spline ([`SymKind::SampleBezier`]'s inputs after
+/// the tension), to the first that is none ([`bezier_controls::NO_POINT`]).
+fn bezier_points_given(pts: &[f64]) -> &[f64] {
+    let n = pts
+        .chunks_exact(BEZIER_POINT_CELLS)
+        .take_while(|p| p[BEZIER_POINT_CELLS - 1] != bezier_controls::NO_POINT)
+        .count();
+    &pts[..n * BEZIER_POINT_CELLS]
+}
+
 /// The control vectors of each point of a Bézier spline
 /// ([`SymKind::SampleBezier`]'s inputs after the tension), toward the
 /// previous point and toward the next, as the current core's `<curve>`
@@ -4061,7 +4074,7 @@ pub fn bezier_control_vectors(tension: f64, uniform: bool, pts: &[f64]) -> Vec<[
 /// `i + 1`, leaving along point `i`'s control vector toward the next and
 /// arriving along point `i + 1`'s toward the previous.
 fn bezier_coeffs(f: &[f64], uniform: bool) -> Vec<[[f64; 4]; 2]> {
-    let pts = &f[1..];
+    let pts = bezier_points_given(&f[1..]);
     let n = pts.len() / BEZIER_POINT_CELLS;
     if n < 2 {
         return Vec::new();
@@ -4265,7 +4278,8 @@ fn extrapolates(flag: f64) -> bool {
 /// control vector toward the other; past an end, its quadratic
 /// ([`bezier_extrapolation`]).
 fn sample_bezier(f: &[f64], coord: usize, uniform: bool, ends: bool, out: &mut [f64]) {
-    let pts = (f.len() - 1 - if ends { 6 } else { 0 }) / BEZIER_POINT_CELLS;
+    let given = &f[1..f.len() - if ends { 6 } else { 0 }];
+    let pts = bezier_points_given(given).len() / BEZIER_POINT_CELLS;
     let len = pts.saturating_sub(1) as f64;
     let flag = |k: usize| ends && extrapolates(f[f.len() - 6 + k]);
     let (lo, hi) = (
@@ -4296,7 +4310,7 @@ fn bezier_at(f: &[f64], coord: usize, uniform: bool, ends: bool, ts: &[f64], out
             (f, &tail[2..], bits)
         }
     };
-    let pts = &f[1..];
+    let pts = bezier_points_given(&f[1..]);
     let n = pts.len() / BEZIER_POINT_CELLS;
     if n == 0 {
         out.fill(f64::NAN);

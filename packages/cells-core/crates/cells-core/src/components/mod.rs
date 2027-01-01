@@ -561,6 +561,8 @@ component_types! {
     PolylineOverIterations => geometry::over_iterations::polyline::DEFINITION,
     /// A `<polygon>` whose vertices are a repeat's points (ADR 0075).
     PolygonOverIterations => geometry::over_iterations::polygon::DEFINITION,
+    /// A `<curve>` through points whose count a value gives (#5262).
+    CurveThroughLive => geometry::curve::THROUGH_LIVE,
     /// `<sortIndices>`: the positions of its operands in sorted order.
     SortIndices => operators::sort_indices::DEFINITION,
     /// `<binCounts>`: how many operands fall in each bin (ADR 0078).
@@ -2992,7 +2994,12 @@ impl ComponentType {
     /// Whether a `<function>` written in an element of the type is its
     /// graph's, or one of its coordinates.
     pub fn draws_functions_written_in_it(self) -> bool {
-        matches!(self, ComponentType::Curve | ComponentType::EquilibriumCurve)
+        matches!(
+            self,
+            ComponentType::Curve
+                | ComponentType::CurveThroughLive
+                | ComponentType::EquilibriumCurve
+        )
     }
 
     /// Whether an element of the type is `holder`'s to read: `holder` owns
