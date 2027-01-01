@@ -785,9 +785,17 @@ impl Dast {
         let list = |x: NodeId| self.is_in(x, LISTS);
         held.iter().any(|&(_, x)| {
             matches!(self.kind(x), NodeKind::Macro | NodeKind::Text)
+                || self.is_in(x, &["conditionalContent"])
                 || list(x) != list(held[0].1)
                 || self.extend_attr_count(x) > 0
         })
+    }
+
+    /// Whether each case of `<conditionalContent>` `n` holds one value
+    /// written there, or nothing.
+    fn holds_values(&self, n: NodeId) -> bool {
+        self.held_by_cases(n)
+            .is_some_and(|held| (held.iter()).all(|h| matches!(h, Held::Nothing | Held::Value)))
     }
 
     /// The tag of the value `x` is a reference to by its name, that of an
@@ -919,6 +927,11 @@ impl Dast {
                     each.push((case, k));
                 }
                 [k] if self.kind(k) == NodeKind::Macro && self.may_be_values(k, named) => {
+                    one = false;
+                    each.push((case, k));
+                }
+                // A conditional of values, which may show none of them.
+                [k] if self.is_in(k, &["conditionalContent"]) && self.holds_values(k) => {
                     one = false;
                     each.push((case, k));
                 }

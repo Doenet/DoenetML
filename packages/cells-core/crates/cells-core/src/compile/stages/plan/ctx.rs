@@ -5865,7 +5865,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let n = self.p.rd.grid_point_list(self.t, self.e)?.len();
         let count = LiveCount {
             of,
-            by_index: true,
+            of_nothing: Some(1.0),
             shown: false,
             each: 1,
         };
@@ -8351,6 +8351,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // the name (ADR 0143).
         // So is one list by an index into a repeat or a collect (`$r[$i]`).
         if self.names_in_cases(p) || by_index {
+            let whole = self.p.rd.whole_cases_list(r).is_some();
             let ty = self.named_type(p)?;
             let mut count = r.clone();
             count.prop = Some(RefProp::of(
@@ -8362,7 +8363,10 @@ impl<'a> PlanCtx<'_, 'a> {
             return Some((
                 LiveCount {
                     of: count,
-                    by_index,
+                    of_nothing: match whole {
+                        true => Some(0.0),
+                        false => by_index.then_some(1.0),
+                    },
                     shown: false,
                     each: 1,
                 },

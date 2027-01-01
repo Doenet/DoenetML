@@ -25,3 +25,35 @@ fn it_is_no_item_while_it_shows_nothing() {
         assert_eq!(text(&doc, "p"), "8|5, 3|2|5|5|5|1", "{item}");
     }
 }
+
+/// Nor is a conditional in a case of another, while either shows nothing, and
+/// what a conditional shows is none of a list's items where it has several
+/// cases and shows none.
+#[test]
+fn a_conditional_in_a_case_is_no_item_while_either_shows_nothing() {
+    let nested = |name: &str| {
+        format!(
+            r#"<conditionalContent{name} condition="$d"><conditionalContent condition="$b"><math>5</math></conditionalContent></conditionalContent>"#
+        )
+    };
+    for (setup, item) in [
+        (nested(r#" name="c""#), "$c".to_string()),
+        (String::new(), nested("")),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><booleanInput name="d"/><setup>{setup}</setup>
+            <p name="p"><sum>{item} 3</sum>|<list name="l">{item} 3</list>|$l.numItems|<list name="k">{item}</list>|$k.numItems</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "3|3|1||0", "{item}");
+        set(&mut doc, "d", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "3|3|1||0", "{item}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "8|5, 3|2|5|1", "{item}");
+    }
+    let doc = load(
+        r#"<booleanInput name="d"/><conditionalContent name="c"><case condition="$d"><list>1 2</list></case><case condition="$d"><math>5</math></case></conditionalContent><p name="p"><list name="l">$c 3</list>|$l.numItems</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "3|1");
+}

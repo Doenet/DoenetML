@@ -401,7 +401,7 @@ impl Planning<'_> {
             }
             return Some(LiveCount {
                 of: self.ar.push_ref(counted),
-                by_index: false,
+                of_nothing: None,
                 shown: false,
                 each: 1,
             });
@@ -424,7 +424,7 @@ impl Planning<'_> {
         counted.prop = Some(RefProp::of(ty, count));
         Some(LiveCount {
             of: self.ar.push_ref(counted),
-            by_index,
+            of_nothing: by_index.then_some(1.0),
             shown: false,
             each: 1,
         })
@@ -613,9 +613,9 @@ impl Planning<'_> {
                     let value = self.live_item(span, IndexPlan { terms }, kind)?;
                     values.push(push(&mut hidden, value));
                     let mut at = push(&mut hidden, Source::reference(len.of));
-                    if len.by_index {
+                    if let Some(k) = len.of_nothing {
                         // One blank item while the index names no list.
-                        let one = Source::op(OpSpec::BlankTo, vec![at, Arg::Const(1.0)]);
+                        let one = Source::op(OpSpec::BlankTo, vec![at, Arg::Const(k)]);
                         at = push(&mut hidden, one);
                     }
                     end = push(&mut hidden, Source::op(OpSpec::Add, vec![end, at]));

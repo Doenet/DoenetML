@@ -78,9 +78,10 @@ pub(crate) struct WrittenText {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct LiveCount {
     pub of: RefId,
-    /// Whether it is the count of the one list an index names (`$c[$i]`):
-    /// one, a blank item, while the index names none (LISTS-2.5).
-    pub by_index: bool,
+    /// How many there are while `of` names nothing: of the one list an
+    /// index names (`$c[$i]`), one, a blank item (LISTS-2.5); of what a
+    /// conditional named whole shows, none (CHOICES-1.8).
+    pub of_nothing: Option<f64>,
     /// Whether it is the case a conditional shows, 0 for none: one item, or
     /// none (CHOICES-1.8).
     pub shown: bool,
@@ -93,7 +94,7 @@ impl LiveCount {
     pub(crate) fn of(of: RefId) -> Self {
         LiveCount {
             of,
-            by_index: false,
+            of_nothing: None,
             shown: false,
             each: 1,
         }
@@ -108,10 +109,10 @@ impl LiveCount {
         if self.each > 1 {
             return wiring.hidden(Source::computed_k(OpSpec::Mul, n, self.each as f64));
         }
-        if !self.by_index {
-            return n;
+        match self.of_nothing {
+            Some(k) => wiring.hidden(Source::computed_k(OpSpec::BlankTo, n, k)),
+            None => n,
         }
-        wiring.hidden(Source::computed_k(OpSpec::BlankTo, n, 1.0))
     }
 }
 
