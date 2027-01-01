@@ -10,7 +10,12 @@
 //! `<text>` of its own. What a `<boolean>` holds beside a conditional
 //! (`<boolean><conditionalContent>…</conditionalContent> = 1</boolean>`) is
 //! written so too, each case a `<boolean>` of the whole; where no case is
-//! shown, a blank math is in its place, so a comparison is false. The
+//! shown, a blank math is in its place, so a comparison is false. So is what
+//! a `<when>` holds, whose conditional may be all of it
+//! (`<when><conditionalContent condition="$b">$x = 1</conditionalContent></when>`),
+//! and a `<group>` in either is what it holds (LISTS-2.4). The text of a
+//! `<select>`'s options there is a condition where the select is all of it,
+//! else a value of the type of what is beside it. The
 //! formula of a `<function>` is math text too (`<function><conditionalContent
 //! condition="$b">2x</conditionalContent>+3</function>`, #5205).
 
@@ -56,6 +61,9 @@ pub(super) enum MathCases {
     Wrapped(Vec<NodeId>),
     /// A `<text>`: what each of these holds is a `<text>` of its own.
     Texts(Vec<NodeId>),
+    /// A `<when>`: what each of these, an option of its select, holds is a
+    /// component of this tag.
+    Options(Vec<NodeId>, &'static str),
 }
 
 /// The attributes that say how a math's text is read.
@@ -80,11 +88,19 @@ impl Dast {
         NodeId::below(self.len())
             .filter(|&n| {
                 self.kind(n) == NodeKind::Element
-                    && self.children(n).iter().any(|&k| self.is_conditional(k))
+                    && self.children(n).iter().any(|&k| {
+                        self.is_conditional(k)
+                            || self.holds_a_condition(n)
+                                && self.kind(k) == NodeKind::Element
+                                && matches!(
+                                    self.str(k),
+                                    "group" | "select" | "repeat" | "repeatForSequence"
+                                )
+                    })
                     && ComponentType::from_tag(self.str(n)).is_some_and(|ty| {
                         matches!(ty.def().settle, Some(Settle::FromMathText(_)))
                             || PropType::Is(ty).is_number()
-                            || matches!(self.str(n), "boolean" | "function")
+                            || matches!(self.str(n), "boolean" | "function" | "when")
                     })
             })
             .filter_map(|n| Some((n, self.cases_of_math(n)?)))
@@ -151,10 +167,26 @@ impl Dast {
     /// read here, or there is but one, nothing else, and each of its cases
     /// is one math.
     fn cases_of_math(&self, n: NodeId) -> Option<MathCases> {
-        if self.str(n) == "boolean" {
-            // A conditional alone gives its value as it is.
-            let beside = (self.children(n).iter())
-                .any(|&k| !self.shows_nothing(k) && !self.is_conditional(k));
+        if self.holds_a_condition(n) {
+            if let Some(options) = self.options_of_condition(n) {
+                return Some(options);
+            }
+            // A `<boolean>`'s conditional alone gives its value as it is, and
+            // a `<when>`'s does where no case holds text.
+            let holds_text = |k: NodeId| {
+                (self.case_bodies(k).iter().flat_map(|&b| self.children(b))).any(|&c| {
+                    self.kind(c) == NodeKind::Text && !self.shows_nothing(c)
+                        || self.is_conditional(c)
+                })
+            };
+            let beside = (self.children(n).iter()).any(|&k| {
+                !self.shows_nothing(k)
+                    && (!self.is_conditional(k) || self.str(n) == "when" && holds_text(k))
+            });
+            // What is marked a response is one, in one place.
+            if self.str(n) == "when" && self.holds_a_marked_response(n) {
+                return None;
+            }
             return (beside.then(|| self.cases_among(self.children(n), Of::Boolean))?)
                 .map(MathCases::Written);
         }
@@ -176,6 +208,124 @@ impl Dast {
             }
         }
         self.cases_among(kids, Of::Math).map(MathCases::Written)
+    }
+
+    /// Whether element `n` holds a condition.
+    fn holds_a_condition(&self, n: NodeId) -> bool {
+        matches!(self.str(n), "boolean" | "when")
+    }
+
+    /// Whether node `k` is what the parser writes of a repeat's settings.
+    fn is_repeat_setup(&self, k: NodeId) -> bool {
+        self.kind(k) == NodeKind::Element && self.str(k) == "_repeatSetup"
+    }
+
+    fn holds_a_marked_response(&self, n: NodeId) -> bool {
+        (self.children(n).iter()).any(|&k| {
+            self.kind(k) == NodeKind::Element
+                && (self.attr_peek(k, "isResponse").is_some() || self.holds_a_marked_response(k))
+        })
+    }
+
+    /// What holds the text of each option of the one select in `<when>` `n`,
+    /// and what each is written in; None where there is none, or the type
+    /// of value it is isn't said by what is beside it.
+    fn options_of_condition(&self, n: NodeId) -> Option<MathCases> {
+        let kids = self.children(n).iter().copied();
+        let held: Vec<NodeId> = kids.filter(|&k| !self.shows_nothing(k)).collect();
+        // A repeat alone, each iteration a condition.
+        if let [repeat] = held[..]
+            && self.str(n) == "when"
+            && matches!(self.str(repeat), "repeat" | "repeatForSequence")
+        {
+            let of = self.children(repeat).iter().copied();
+            let of: Vec<NodeId> = of.filter(|&k| !self.is_repeat_setup(k)).collect();
+            return ((of.iter())
+                .any(|&k| self.kind(k) == NodeKind::Text && !self.shows_nothing(k))
+                && of.iter().all(|&k| {
+                    self.kind(k) != NodeKind::Element
+                        || matches!(
+                            self.str(k),
+                            "math" | "number" | "integer" | "text" | "boolean"
+                        )
+                })
+                && !self.holds_a_marked_response(n))
+            .then(|| MathCases::Options(vec![repeat], "boolean"));
+        }
+        let is_select = |k: NodeId| self.kind(k) == NodeKind::Element && self.str(k) == "select";
+        let mut selects = held.iter().copied().filter(|&k| is_select(k));
+        let (Some(select), None) = (selects.next(), selects.next()) else {
+            return None;
+        };
+        if self.str(n) != "when"
+            || self.holds_a_marked_response(n)
+            || self
+                .attrs(select)
+                .any(|a| !self.attr_name(a).eq_ignore_ascii_case("name"))
+        {
+            return None;
+        }
+        let tag = match held.len() {
+            1 => "boolean",
+            _ => {
+                let mut texts = None;
+                for &k in &held {
+                    let text = match self.kind(k) {
+                        NodeKind::Macro => {
+                            let &[name] = self.macro_path(k) else {
+                                return None;
+                            };
+                            let name = self.strings.get(name).trim();
+                            let named = NodeId::below(self.len()).find(|&x| {
+                                self.kind(x) == NodeKind::Element
+                                    && self.written_name(x) == Some(name)
+                            })?;
+                            match self.str(named) {
+                                "math" | "number" | "integer" | "mathInput" => false,
+                                "text" | "textInput" => true,
+                                _ => return None,
+                            }
+                        }
+                        NodeKind::Element if k != select => match self.str(k) {
+                            "math" | "number" | "integer" => false,
+                            "text" => true,
+                            _ => return None,
+                        },
+                        _ => continue,
+                    };
+                    if texts.is_some_and(|t| t != text) {
+                        return None;
+                    }
+                    texts = Some(text);
+                }
+                match texts? {
+                    true => "text",
+                    false => "math",
+                }
+            }
+        };
+        let options: Vec<NodeId> = (self.children(select).iter().copied())
+            .filter(|&k| !self.shows_nothing(k))
+            .collect();
+        if !(options.iter()).all(|&o| self.kind(o) == NodeKind::Element && self.str(o) == "option")
+        {
+            return None;
+        }
+        let bodies: Vec<NodeId> = (options.iter())
+            .map(|&o| self.case_body(o))
+            .filter(|&b| {
+                (self.children(b).iter())
+                    .any(|&k| self.kind(k) == NodeKind::Text && !self.shows_nothing(k))
+            })
+            .collect();
+        let written = (bodies.iter().flat_map(|&b| self.children(b))).all(|&k| {
+            self.kind(k) != NodeKind::Element
+                || matches!(
+                    self.str(k),
+                    "math" | "number" | "integer" | "text" | "boolean"
+                )
+        });
+        (!bodies.is_empty() && written).then_some(MathCases::Options(bodies, tag))
     }
 
     /// What holds the content of each case of conditional `n`: the case, or
@@ -272,7 +422,11 @@ impl Dast {
     /// The cases `kids`, a math's content, are written as.
     fn cases_among(&self, kids: &[NodeId], of: Of) -> Option<Vec<MathCase>> {
         let mut cases = vec![MathCase::default()];
+        // Whether the last piece is a conditional's.
+        let mut after_one = false;
         for &k in kids {
+            let beside_one = after_one;
+            after_one = self.is_conditional(k) || after_one && self.shows_nothing(k);
             match self.kind(k) {
                 NodeKind::Text | NodeKind::Macro => {
                     cases
@@ -284,18 +438,25 @@ impl Dast {
                     if cases.len() * shown.len() > MAX_WRITTEN {
                         return None;
                     }
-                    // In order: the first whose conditions all hold has the
-                    // first case that holds of each conditional.
-                    cases = (cases.iter())
-                        .flat_map(|c| {
-                            shown.iter().map(|s| {
-                                let mut c = c.clone();
-                                c.conditions.extend(s.conditions.iter().cloned());
-                                c.content.extend(&s.content);
-                                c
-                            })
-                        })
-                        .collect();
+                    cases = match beside_one {
+                        true => self.with_each_beside(&cases, &shown),
+                        false => with_each(&cases, &shown),
+                    };
+                }
+                NodeKind::Element
+                    if of == Of::Boolean
+                        && self.str(k) == "group"
+                        && self.attrs(k).all(|a| {
+                            let name = self.attr_name(a);
+                            name.eq_ignore_ascii_case("hide")
+                                || name.eq_ignore_ascii_case("name") && !self.is_named_somewhere(k)
+                        }) =>
+                {
+                    let held = self.cases_among(self.children(k), of)?;
+                    if cases.len() * held.len() > MAX_WRITTEN {
+                        return None;
+                    }
+                    cases = with_each(&cases, &held);
                 }
                 NodeKind::Element if self.can_be_copied(k, of) => {
                     cases
@@ -306,6 +467,28 @@ impl Dast {
             }
         }
         Some(cases)
+    }
+
+    /// Each of `cases`, which end in what a conditional shows, with each of
+    /// `then`, what one beside it does: a blank, which one that shows nothing
+    /// is, only where neither shows more.
+    fn with_each_beside(&self, cases: &[MathCase], then: &[MathCase]) -> Vec<MathCase> {
+        let mut out = Vec::new();
+        for c in cases {
+            let last = (c.content.iter())
+                .rposition(|p| !matches!(*p, Piece::Written(k) if self.shows_nothing(k)));
+            let blank = last.filter(|&i| matches!(c.content[i], Piece::Empty(_)));
+            for t in then {
+                let (mut c, mut t) = (c.clone(), t.clone());
+                if matches!(t.content[..], [Piece::Empty(_)]) {
+                    t.content.clear();
+                } else if let Some(blank) = blank {
+                    c.content.remove(blank);
+                }
+                out.extend(with_each(&[c], &[t]));
+            }
+        }
+        out
     }
 
     /// What conditional `n` shows, case by case and the last with no
@@ -351,7 +534,10 @@ impl Dast {
             cases.iter().flat_map(|c| &c.content).any(|p| match *p {
                 Piece::Written(k) if self.kind(k) == NodeKind::Element => self.str(k) == tag,
                 Piece::Written(k) if self.kind(k) == NodeKind::Text && tag == "boolean" => {
-                    matches!(self.str(k).trim(), "true" | "false")
+                    let text = self.str(k).trim();
+                    matches!(text, "true" | "false")
+                        || text.contains(['=', '<', '>'])
+                        || (text.split_whitespace()).any(|w| matches!(w, "and" | "or" | "not"))
                 }
                 _ => false,
             })
@@ -403,6 +589,21 @@ impl Dast {
     }
 }
 
+/// Each of `cases` with each of `then` after it, in order: the first whose
+/// conditions all hold has the first case that holds of each conditional.
+fn with_each(cases: &[MathCase], then: &[MathCase]) -> Vec<MathCase> {
+    (cases.iter())
+        .flat_map(|c| {
+            then.iter().map(|s| {
+                let mut c = c.clone();
+                c.conditions.extend(s.conditions.iter().cloned());
+                c.content.extend(&s.content);
+                c
+            })
+        })
+        .collect()
+}
+
 impl Copier<'_> {
     /// Writes math `n` as `cases` say.
     pub(super) fn math_with_cases(&mut self, n: NodeId, cases: &MathCases) {
@@ -415,15 +616,20 @@ impl Copier<'_> {
                     self.b.set_children(body, &[math]);
                 }
             }
-            MathCases::Texts(bodies) => {
-                let tag = self.b.intern("text");
-                for &body in bodies {
-                    let kids = self.d.children(body).to_vec();
-                    let text = self.b.element(tag, Vec::new(), &kids);
-                    let text = self.wrote(text, body);
-                    self.b.set_children(body, &[text]);
-                }
-            }
+            MathCases::Texts(bodies) => self.each_in(bodies, "text"),
+            MathCases::Options(bodies, tag) => self.each_in(bodies, tag),
+        }
+    }
+
+    /// Writes what each of `bodies` holds in a component of tag `tag`.
+    fn each_in(&mut self, bodies: &[NodeId], tag: &str) {
+        let tag = self.b.intern(tag);
+        for &body in bodies {
+            let (mut kept, held): (Vec<NodeId>, Vec<NodeId>) =
+                (self.d.children(body).iter()).partition(|&&k| self.d.is_repeat_setup(k));
+            let made = self.b.element(tag, Vec::new(), &held);
+            kept.push(self.wrote(made, body));
+            self.b.set_children(body, &kept);
         }
     }
 
@@ -432,7 +638,7 @@ impl Copier<'_> {
     fn math_reading_as(&mut self, n: NodeId, kids: &[NodeId], of: NodeId) -> NodeId {
         let d = self.d;
         let (tag, read) = match d.str(n) {
-            "boolean" => ("boolean", COMPARE_ATTRS),
+            "boolean" | "when" => ("boolean", COMPARE_ATTRS),
             _ => ("math", &READS[..]),
         };
         let attrs = (d.attrs(n))
@@ -452,6 +658,19 @@ impl Copier<'_> {
     /// Writes math `n` as one conditional of `cases`.
     fn math_of_cases(&mut self, n: NodeId, cases: &[MathCase]) {
         let again = Iteration::NONE;
+        // Groups alone, each what it holds.
+        if let [only] = cases
+            && only.conditions.is_empty()
+        {
+            let kids: Vec<NodeId> = (only.content.iter())
+                .filter_map(|p| match *p {
+                    Piece::Written(k) => Some(k),
+                    Piece::Empty(_) => None,
+                })
+                .collect();
+            self.b.set_children(n, &kids);
+            return;
+        }
         let of = (self.d.children(n).iter().copied())
             .find(|&k| self.d.is_conditional(k))
             .unwrap_or(n);
@@ -475,7 +694,7 @@ impl Copier<'_> {
                         Piece::Empty(_) => None,
                     })
                     .collect();
-                let whole = self.d.str(n) == "boolean" || self.d.several_with_an_element(&written);
+                let whole = self.d.holds_a_condition(n) || self.d.several_with_an_element(&written);
                 let mut content: Vec<NodeId> = (c.content.iter())
                     .map(|p| match *p {
                         Piece::Written(k) => self.node(k, &again, false),
