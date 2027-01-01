@@ -656,6 +656,12 @@ impl Outlining<'_> {
                 if text.contains(['[', ']', '{', '}', '⟨', '⟩']) {
                     continue;
                 }
+                // Brackets that don't match are ignored, with a warning: each
+                // piece is a math, as in a list of maths (LISTS-1.6, #4389).
+                if !crate::components::values::list::brackets_balance(text.chars()) {
+                    lists.push((t, x, over, scope, Vec::new(), true));
+                    continue;
+                }
                 let pieces = crate::components::values::list::split_pieces(&text);
                 let mut macros = kids
                     .iter()

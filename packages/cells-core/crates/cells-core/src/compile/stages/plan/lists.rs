@@ -2632,6 +2632,11 @@ impl<'a> Planning<'a> {
             };
             match piece {
                 ListPiece::Text(text) => entries.push(ListEntry::Text(k as u32, text)),
+                // One cut out of brackets that don't match is a blank, as
+                // one of text alone is (LISTS-1.6, #4389).
+                piece @ ListPiece::Math(_) if piece.cut_out_of_brackets() => {
+                    entries.push(ListEntry::Text(k as u32, "\u{ff3f}".into()));
+                }
                 ListPiece::Math(frags) => {
                     entries.push(ListEntry::Math(self.piece_math(t, e, &frags)?))
                 }

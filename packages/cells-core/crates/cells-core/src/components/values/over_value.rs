@@ -197,6 +197,12 @@ fn plan_over(
                 spliced = true;
                 pieces.extend(refs.into_iter().map(ListPiece::Reference));
             }
+            // One cut out of brackets that don't match is a blank
+            // (LISTS-1.6, #4389).
+            piece if piece.cut_out_of_brackets() => {
+                spliced = true;
+                pieces.push(ListPiece::Text("\u{ff3f}".into()));
+            }
             piece => pieces.push(piece.clone()),
         }
     }

@@ -145,6 +145,23 @@ pub(crate) enum ListPiece {
     Element(RefId),
 }
 
+impl ListPiece {
+    /// Whether it is math cut out of brackets that don't match, its own text
+    /// with one of them alone: a blank (LISTS-1.6).
+    pub(crate) fn cut_out_of_brackets(&self) -> bool {
+        let text = |f: &PieceFrag| match f {
+            PieceFrag::Text(text) => text.clone(),
+            PieceFrag::Ref(_) => String::new(),
+        };
+        let text = match self {
+            ListPiece::Text(text) => text.clone(),
+            ListPiece::Math(frags) => frags.iter().map(text).collect(),
+            ListPiece::Reference(_) | ListPiece::Element(_) => return false,
+        };
+        !crate::components::values::list::brackets_balance(text.chars())
+    }
+}
+
 /// A `Link` attribute as parsed: literal text, or one reference to a
 /// component.
 #[derive(Debug, Clone)]

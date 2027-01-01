@@ -7049,14 +7049,6 @@ expect:
     shows: "1 (1, 2), (3, 1) ＿, 1, 2 2 3"
     diagnostics:
         - { level: warning, marks: '<list type="point" name="pl">( $x 2</list>', code: doenet-i0058 }
-expectedFailures:
-    cells:
-        ref: "#4389"
-        reason: 'a list of points with a piece that is not a pair is refused (cells-bad-math), with no warning'
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
-            - 'after the load: unexpected error cells-bad-math at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
 ```
 
 ```yaml case
