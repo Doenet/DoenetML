@@ -1,14 +1,16 @@
 //! The labels a `<group>` holds are its parent's (PLACEMENT-1.2, #5853): a
 //! group is its children, in its place. One with no attributes, which
 //! nothing names, that holds labels and nothing else is written as them in
-//! what takes a label, before anything is planned.
+//! what takes a label, before anything is planned. So is a plain group in
+//! an `<award>`, whatever it holds but an input: what it holds is the
+//! award's content.
 
 use super::{Dast, NodeId, NodeKind};
 use crate::components::ComponentType;
 
 impl Dast {
-    /// Each element that takes a label and holds such a group, with the
-    /// children it then has.
+    /// Each element that takes a label and holds such a group, and each
+    /// award holding a plain one, with the children it then has.
     pub(crate) fn grouped_labels(&self) -> Vec<(NodeId, Vec<NodeId>)> {
         let mut out = Vec::new();
         for n in NodeId::below(self.len()) {
@@ -19,6 +21,13 @@ impl Dast {
                 && let Some(kids) = self.unwrapped_field(n)
             {
                 out.push((n, kids));
+                continue;
+            }
+            if self.is_tag(n, "award") {
+                let mut kids = Vec::new();
+                if self.ungrouped(n, &mut kids) {
+                    out.push((n, kids));
+                }
                 continue;
             }
             if !self.children(n).iter().any(|&k| self.is_tag(k, "group"))
@@ -32,6 +41,30 @@ impl Dast {
             }
         }
         out
+    }
+
+    /// Adds the children of `n` to `out`, with those of each group among
+    /// them in its place: one with no attribute but a name nothing reads,
+    /// that holds no input. Whether there is one.
+    fn ungrouped(&self, n: NodeId, out: &mut Vec<NodeId>) -> bool {
+        let mut found = false;
+        for &k in self.children(n) {
+            let plain = self.is_tag(k, "group")
+                && self.attrs(k).all(|a| {
+                    self.attr_name(a).eq_ignore_ascii_case("name")
+                        && self
+                            .literal(self.attr_children(a))
+                            .is_some_and(|name| !self.mentions_part(name.trim()))
+                })
+                && !self.holds_input(k);
+            if plain {
+                found = true;
+                self.ungrouped(k, out);
+            } else {
+                out.push(k);
+            }
+        }
+        found
     }
 
     /// The children of `n` with those of each such group in its place, when
