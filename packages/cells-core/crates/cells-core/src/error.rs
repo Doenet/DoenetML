@@ -114,14 +114,18 @@ pub enum Error {
     /// An `extend` of a value writes children: the value is made from its
     /// content, so new content would make a different value, which an
     /// extend, the same thing again, can't be (REFERENCES-1.9).
-    #[error(
-        "this extend of '{referent}' has content of its own, but an extend is the same <{tag}> again, and one made with other content would be another; remove the content, or use copy to make a new <{tag}> from '{referent}'"
-    )]
+    #[error("{}", match written {
+        Some(written) => format!("Children written inside an `extend` of a `<{tag}>` would change what it holds, but an extend is the same `<{tag}>` as `{referent}`. To make a new `<{tag}>` from `{referent}` and more, write `<{tag}>{referent}{written}</{tag}>`."),
+        None => format!("this extend of '{referent}' has content of its own, but an extend is the same <{tag}> again, and one made with other content would be another; remove the content, or use copy to make a new <{tag}> from '{referent}'"),
+    })]
     ExtendChildrenChangeContent {
         /// The referent, as written.
         referent: String,
         /// The extend's tag.
         tag: String,
+        /// What is written in it, where it is text and references, which
+        /// a new value may hold beside the referent.
+        written: Option<String>,
     },
     /// An `extend` writes only a `<label>`, a `<shortDescription>` or a
     /// `<description>` that its tag takes no such child for: it can't be

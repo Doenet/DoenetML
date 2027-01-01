@@ -1736,6 +1736,18 @@ impl Outlining<'_> {
             }
             let referent = &self.outlined(rt).elems[re.index()];
             let Body::Choice(cid) = referent.body else {
+                // One in error is reported where it is written: a copy of
+                // it is a box too, and says nothing more (DIAGNOSTICS-2.4,
+                // #5079). A copy that writes another count could be made.
+                let own = self.outlined(t).elems[e.index()].node;
+                let d = self.dast;
+                if self.tables[rt.index()].is_box(re)
+                    && own != NodeId::NONE
+                    && (d.attrs(own).map(|a| d.attr_name(a)))
+                        .all(|a| a.eq_ignore_ascii_case("name") || crate::dast::is_extend_attr(a))
+                {
+                    return Err(Error::BoxedReferent(self.ar.ref_display(d, p).to_string()));
+                }
                 return Err(refused());
             };
             // One made again inside what it names holds itself (NAMES-1.7).
@@ -2534,7 +2546,7 @@ fn dynamic_path(p: &RefPlan) -> bool {
 }
 
 /// Whether node `n` is inside element `o`.
-fn within(d: &crate::dast::Dast, o: NodeId, n: NodeId) -> bool {
+pub(super) fn within(d: &crate::dast::Dast, o: NodeId, n: NodeId) -> bool {
     let mut stack: Vec<NodeId> = d.children(o).to_vec();
     while let Some(m) = stack.pop() {
         if m == n {

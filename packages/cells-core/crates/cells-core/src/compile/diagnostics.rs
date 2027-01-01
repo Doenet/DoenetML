@@ -1118,6 +1118,16 @@ impl Error {
                 ("source", shown_label(referent)),
                 ("attribute", attr.clone()),
             ]),
+            Error::ExtendChildrenChangeContent {
+                referent,
+                tag,
+                written: Some(written),
+            } => Vec::from([
+                ("componentType", tag.clone()),
+                ("kind", "value".to_string()),
+                ("source", referent.clone()),
+                ("written", written.clone()),
+            ]),
             Error::ExtendPresentationNotTaken {
                 referent,
                 tag,

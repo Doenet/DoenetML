@@ -394,13 +394,6 @@ doenetML: <p name="p">[<math><subsetOfRealsInput/></math>]</p>
 expect:
     showsOf: [{ name: p, shows: "[⟦⟧]" }]
     diagnostics: [{ level: error, marks: <subsetOfRealsInput/> }]
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<subsetOfRealsInput/>"'
 ```
 
 ## Open items

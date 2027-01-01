@@ -1756,7 +1756,7 @@ pub(crate) mod evaluate {
         let attrs = Attrs::of(ctx.record());
         let at = Props::PORTS;
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let (mut given, count) = inputs(ctx, attrs.input)?;
+        let (mut given, mut count) = inputs(ctx, attrs.input)?;
         let k = given.len();
         let input = if k == 1 {
             given.remove(0)
@@ -1785,7 +1785,7 @@ pub(crate) mod evaluate {
         if count.fixed
             && !count.blank
             && k > 0
-            && let Some(takes) = ctx.referent_num_inputs(p)
+            && let Some((takes, by_reader)) = ctx.referent_num_inputs(p)
             && takes != k
         {
             // One input too many only while a conditional shows one.
@@ -1798,6 +1798,8 @@ pub(crate) mod evaluate {
                     "a function given a conditional that shows nothing in place of an input".into(),
                 ));
             }
+            // A reader gives its variable: an info (DIAGNOSTICS-2.2, #5354).
+            count.by_value |= by_reader;
             argument_count(ctx, k, takes, &count);
             // One math is one input even where its value is a list, which
             // the evaluation would take apart (LISTS-1.7).
@@ -1810,7 +1812,7 @@ pub(crate) mod evaluate {
             // then (DIAGNOSTICS-2.9, #5180).
             let takes = ctx
                 .referent_num_inputs(p)
-                .map_or("as many as it takes".to_string(), |n| n.to_string());
+                .map_or("as many as it takes".to_string(), |(n, _)| n.to_string());
             let message = format!(
                 "This `<evaluate>` gives the function a number of inputs that depends on what `{shown}` shows, which the document's values decide: while that is not {takes}, it is a blank."
             );

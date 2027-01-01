@@ -314,12 +314,6 @@ expectedFailures:
         reason: "the function's variable is the text"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5354"
-        reason: "no diagnostic, and a blank"
-        fails:
-            - "after the load: p shows"
-            - 'no warning at "variables=\"$v\""'
 ```
 
 ### function.from-function: a function made from another is that function, in its variable unless one is written

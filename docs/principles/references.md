@@ -1707,21 +1707,6 @@ expect:
         - { level: error, marks: '<mathInput/>', quotes: ["`<tally>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<math>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<math>`"] }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "another error, or a warning, at the wrapper or at the whole tag, or none for an option in a math"
-        fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: no error at "<textInput/>"'
-            - 'after the load: no error at "<slider/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tally><group><mathInput/></group></tally>"'
-            - 'after the load: unexpected error cells-unsupported at "<text><conditionalContent><case condition=\"true\"><slider/></case></conditionalContent></text>"'
-            - 'after the load: unexpected error cells-list-of-lists at "<group><mathInput/> 4</group>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"1 2\" valueName=\"v\"><mathInput/> $v</repeat></sum>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tally><p><mathInput/></p></tally>"'
-            - 'after the load: unexpected error doenet-w0203 at "<list><group><mathInput/> 4</group></list>"'
-            - 'after the load: unexpected error doenet-w0203 at "<p><mathInput/></p>"'
 ```
 
 ```yaml case
@@ -1741,20 +1726,6 @@ expect:
         - { level: error, marks: '<mathInput prefill="2"/>', quotes: ["`<mathInput>`"] }
 steps:
     - { do: typeText, name: t1, value: "5", expect: { showsOf: [{ name: p, shows: "5 a x" }] } }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "one in a matrix input, a group or a paragraph is another error at the outer input, or a warning"
-        fails:
-            - 'no error at "<mathInput/>"'
-            - 'no error at "<slider/>"'
-            - 'no error at "<textInput/>"'
-            - 'unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
-            - 'unexpected error cells-unsupported at "<textInput><label>x</label><group><slider/></group></textInput>"'
-            - 'after the load: unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
-            - 'after step 1 (typeText): unexpected error cells-unsupported at "<matrixInput><mathInput/></matrixInput>"'
-            - 'after the load: unexpected error doenet-w0203 at "<p><textInput/></p>"'
-            - 'after step 1 (typeText): unexpected error doenet-w0203 at "<p><textInput/></p>"'
 ```
 
 ```yaml case
@@ -1841,17 +1812,6 @@ expect:
         - { level: error, marks: '<textInput/>' }
         - { level: error, marks: '<slider/>' }
         - { level: error, marks: '<math extend="$m0"><slider/> + 1</math>', quotes: ["$m0 + 1"] }
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "the error is that an extend has content, at the whole tag, with none at an input alone, and suggests no form without the input"
-        fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: no error at "<textInput/>"'
-            - 'after the load: no error at "<math extend=\"$m0\"><slider/> + 1</math>"'
-            - 'after the load: unexpected error doenet-e0057 at "<math extend=\"$m0\"><mathInput/></math>"'
-            - 'after the load: unexpected error doenet-e0057 at "<mathInput extend=\"$mi0\"><textInput/></mathInput>"'
-            - 'after the load: unexpected error doenet-e0057 at "<math extend=\"$m0\"><slider/> + 1</math>"'
 ```
 
 ```yaml case

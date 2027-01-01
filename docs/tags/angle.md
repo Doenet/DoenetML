@@ -1849,12 +1849,6 @@ expectedFailures:
         fails:
             - 'no warning at "<mathInput name=\"td\">$t.degrees</mathInput>"'
             - 'no warning at "<mathInput name=\"ur\">$u.radians</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at an input that can never write"
-        fails:
-            - 'no warning at "<mathInput name=\"td\">$t.degrees</mathInput>"'
-            - 'no warning at "<mathInput name=\"ur\">$u.radians</mathInput>"'
 ```
 
 ```yaml case

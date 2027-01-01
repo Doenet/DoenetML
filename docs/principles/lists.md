@@ -9104,12 +9104,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "variables=\"$vi\""'
-    cells:
-        ref: "#5354"
-        reason: "no diagnostic for the count"
-        fails:
-            - 'no warning at "$$f(2, 3)"'
-            - 'no info at "$$g(2, 3)"'
 ```
 
 ```yaml case

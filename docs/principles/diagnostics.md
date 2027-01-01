@@ -276,12 +276,6 @@ expectedFailures:
         fails:
             - 'no error at "$cc"'
             - 'unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-    cells:
-        ref: "#5233"
-        reason: "an error of another kind, at the tag, not at the reference"
-        fails:
-            - 'no error at "$cc"'
-            - 'unexpected error doenet-e0063 at "<math extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -3777,12 +3771,6 @@ principle: function.variables
 doenetML: |
     <setup><text name="v">x y</text><function name="f" variables="$v">x+y</function></setup><p name="p">$$f(1, 2)</p>
 expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: [{ level: warning, marks: 'variables="$v"' }] }
-expectedFailures:
-    cells:
-        ref: "#5354"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "variables=\"$v\""'
 ```
 
 ```yaml case
@@ -3827,11 +3815,6 @@ expectedFailures:
             - 'after the load: r shows'
             - 'after the load: unexpected error doenet-e0035 at "<select copy=\"$w\"/>"'
             - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence copy=\"$x\"/>"'
-    cells:
-        ref: "#5079"
-        reason: "the copy of the select is refused"
-        fails:
-            - 'after the load: unexpected error cells-banned at "<select copy=\"$w\"/>"'
 ```
 
 ```yaml case

@@ -3458,17 +3458,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "<math copy=\"$g\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<math copyWithState=\"$h\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
-    cells:
-        ref: "#5233"
-        reason: "each error is at the tag, not at the reference, and the math that reads the copy is a blank with none"
-        fails:
-            - 'after the load: no error at "$z"'
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$a"'
-            - 'after the load: no error at "$h"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" copyWithState=\"$z\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"a\" copyWithState=\"$b\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math copyWithState=\"$h\"/>"'
 ```
 
 ```yaml case

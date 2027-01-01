@@ -2188,9 +2188,28 @@ impl<'a> Planning<'a> {
             true => d.macro_written(node),
             false => self.ar.ref_display(d, p).to_string(),
         };
+        // The value a math or a text with it beside its referent is: an
+        // input there is its own error (REFERENCES-1.11, #5340).
+        let mut beside = Some(String::new());
+        for &k in d.children(row.node) {
+            match d.kind(k) {
+                crate::dast::NodeKind::Text => beside = beside.map(|s| s + d.str(k)),
+                crate::dast::NodeKind::Macro => {
+                    beside = beside.map(|s| s + "$" + &d.macro_written(k))
+                }
+                crate::dast::NodeKind::Other => {}
+                _ if crate::components::ComponentType::from_tag(d.str(k))
+                    .is_some_and(|ty| ty.is_input()) => {}
+                _ => beside = None,
+            }
+        }
+        let held = matches!(kind, ChildrenKind::Math | ChildrenKind::Value) && !written_list;
         Err(Error::ExtendChildrenChangeContent {
             referent: format!("${referent}"),
             tag: d.str(row.node).to_string(),
+            written: beside
+                .filter(|s| held && is_value(ty) && !s.trim().is_empty())
+                .map(|s| format!(" {}", s.trim())),
         })
     }
 
@@ -2813,6 +2832,7 @@ impl<'a> Planning<'a> {
             return Err(Error::ExtendChildrenChangeContent {
                 referent: format!("${written_as}"),
                 tag: d.str(node).to_string(),
+                written: None,
             });
         }
         Ok(())

@@ -1197,7 +1197,11 @@ pub(super) fn extend_changes_content(
             mark: m,
             error: Box::new(Error::UnknownName(d.macro_display(m))),
         }));
-        errors.push(Error::ExtendChildrenChangeContent { referent, tag });
+        errors.push(Error::ExtendChildrenChangeContent {
+            referent,
+            tag,
+            written: None,
+        });
     }
     match errors.len() {
         0 => Ok(()),

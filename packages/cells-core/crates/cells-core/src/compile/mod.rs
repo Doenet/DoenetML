@@ -68,6 +68,7 @@ pub(crate) mod api;
 pub(crate) mod compare;
 pub(crate) mod diagnostics;
 pub(crate) mod graph;
+mod inputs_read;
 pub(crate) mod ir;
 mod name_case;
 mod read;
@@ -108,11 +109,7 @@ fn extend_reference(dast: &crate::dast::Dast, n: NodeId) -> NodeId {
         }
     };
     dast.attrs(n)
-        .find(|&a| {
-            ["extend", "copy"]
-                .iter()
-                .any(|k| dast.attr_name(a).eq_ignore_ascii_case(k))
-        })
+        .find(|&a| crate::dast::is_extend_attr(dast.attr_name(a)))
         .and_then(one)
         .unwrap_or(n)
 }
@@ -379,6 +376,7 @@ fn compile_once(
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
     collects_of_themselves(&dast, &mut list);
     tell_at_originals(&dast, &mut list);
+    inputs_read::report(&dast, &mut list);
     cycles_at_references(&dast, &mut list);
     misplaced_beside_no_error(&mut list);
     quote_references(&dast, &mut list);
@@ -1461,6 +1459,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         blanks_written_to_are_infos(dast, &mut list, &written_maths);
     }
     tell_at_originals(dast, &mut list);
+    inputs_read::report(dast, &mut list);
     cycles_at_references(dast, &mut list);
     misplaced_beside_no_error(&mut list);
     quote_references(dast, &mut list);

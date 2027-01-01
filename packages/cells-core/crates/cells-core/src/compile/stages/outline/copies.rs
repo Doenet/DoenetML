@@ -4765,6 +4765,24 @@ impl Outlining<'_> {
                     let base = std::mem::replace(&mut r.display, RefDisplay::Written);
                     r.display = RefDisplay::Prop(Box::new(base), dp);
                 }
+                // One made from what it is written in is a cycle, whatever
+                // that is (`<math extend="$cc"/>` in a case of `cc`,
+                // NAMES-1.7, #5233).
+                ExtendAs::NotBuilt | ExtendAs::NotA(_)
+                    if at.is_some_and(|(rt, re)| {
+                        let node = self.outlined(t).elems[e.index()].node;
+                        let of = self.outlined(rt).elems[re.index()].node;
+                        node != NodeId::NONE
+                            && of != NodeId::NONE
+                            && super::choice::within(self.dast, of, node)
+                    }) =>
+                {
+                    return Err(Error::CycleAt {
+                        label: self.rd().elem_label(t, e),
+                        marks: vec![m],
+                        boxes: Vec::new(),
+                    });
+                }
                 ExtendAs::NotBuilt => {
                     return Err(Error::ExtendTypeMismatch {
                         referent,

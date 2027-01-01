@@ -2849,6 +2849,16 @@ impl ComponentType {
             )
     }
 
+    /// [`Self::is_input`], or an input whose value is a set or a diagram:
+    /// what a tag that reads its children can't read (REFERENCES-1.11).
+    pub fn is_shown_input(self) -> bool {
+        self.is_input()
+            || matches!(
+                self,
+                ComponentType::SubsetOfRealsInput | ComponentType::OrbitalDiagramInput
+            )
+    }
+
     /// Whether a bare reference to a component of the type is its value,
     /// not the component again (REFERENCES-1.3): an input, an
     /// `<answer>`, an `<award>` or a `<choice>`. Such a reference takes

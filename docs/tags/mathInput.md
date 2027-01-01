@@ -2064,11 +2064,6 @@ expectedFailures:
             - 'after the load: no error at "removedFunctionNames=\"$t\""'
             - 'after the load: no error at "resetFunctionNames=\"$t\""'
             - 'after the load: no error at "additionalFunctionNames=\"abc $t\""'
-    cells:
-        ref: "#5408"
-        reason: "the errors are there, but the input isn't made"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

@@ -236,13 +236,6 @@ doenetML: <p name="p">[<math><orbitalDiagramInput/></math>]</p>
 expect:
     showsOf: [{ name: p, shows: "[⟦⟧]" }]
     diagnostics: [{ level: error, marks: <orbitalDiagramInput/> }]
-expectedFailures:
-    cells:
-        ref: "#5340"
-        reason: "no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<orbitalDiagramInput/>"'
 ```
 
 ## Open items

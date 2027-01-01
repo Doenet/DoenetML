@@ -4789,8 +4789,11 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `<derivative>` written with no extend, copy or `derivVariables` and
     /// its content as text, its literal `numInputs`,
     /// else its `variables` (or `variable`) written as literal names, else
-    /// one. None where a reference or a value may decide it.
-    pub(crate) fn referent_num_inputs(&self, p: RefId) -> Option<usize> {
+    /// one. None where a reference or a value may decide it, but for
+    /// `variables` that are one reference (`variables="$v"`, #5354), to a
+    /// text or a math written as one symbol or to an input of one value:
+    /// one. And whether a reader gives it.
+    pub(crate) fn referent_num_inputs(&self, p: RefId) -> Option<(usize, bool)> {
         let plan = &self.p.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
@@ -4835,9 +4838,31 @@ impl<'a> PlanCtx<'_, 'a> {
             .and_then(|a| rd.attr_text(a))
             .and_then(|t| crate::components::values::curve::whole_inputs(&t));
         match (count, written("variables").or(written("variable"))) {
-            (Some(n), _) => Some(n),
-            (None, Some(a)) => names(a).filter(|&n| n > 0),
-            (None, None) => Some(1),
+            (Some(n), _) => Some((n, false)),
+            (None, Some(a)) if rd.attr_text(a).is_some() => {
+                names(a).filter(|&n| n > 0).map(|n| (n, false))
+            }
+            (None, Some(a)) => {
+                let m = rd.single_macro(a)?;
+                let &[name] = d.macro_path(m) else {
+                    return None;
+                };
+                let (hops, x) = rd.lookup(rt, row.name_scope, name).ok()??;
+                let given = rd.referent_row(rd.template_up(rt, hops), x);
+                if d.macro_has_index(m) || given.node == NodeId::NONE {
+                    return None;
+                }
+                if given.component_type.response().is_some() {
+                    return d
+                        .attr_peek(given.node, "list")
+                        .is_none()
+                        .then_some((1, true));
+                }
+                let (text, _) = self.written_content_of(given)?;
+                crate::components::values::curve::is_variable_name(text.trim())
+                    .then_some((1, false))
+            }
+            (None, None) => Some((1, false)),
         }
     }
 

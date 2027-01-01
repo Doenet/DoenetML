@@ -15,6 +15,6 @@ fn the_error_quotes_the_reference_with_its_index() {
         .map(|d| d.message.to_string())
         .collect();
     assert_eq!(messages.len(), 2, "{messages:?}");
-    assert!(messages[0].contains("'$ml[1]'"), "{messages:?}");
+    assert!(messages[0].contains("`$ml[1]`"), "{messages:?}");
     assert!(messages[1].contains("'$g.vertices[1]'"), "{messages:?}");
 }

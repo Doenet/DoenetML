@@ -563,7 +563,8 @@ impl SourceReader<'_> {
     }
 
     /// The element outlining built for node `n`, an element in a value
-    /// position in template `t`; none when it built none.
+    /// position in template `t`; none when it built none, or for an input,
+    /// which stands for no value there (REFERENCES-1.11).
     pub(in crate::compile) fn value_elem(&self, t: TemplateId, n: NodeId) -> Option<ElemId> {
         if self.dast.kind(n) != NodeKind::Element {
             return None;
@@ -571,7 +572,9 @@ impl SourceReader<'_> {
         self.outlined(t)
             .elems
             .iter()
-            .position(|el| el.node == n && !el.cloned && el.is_value())
+            .position(|el| {
+                el.node == n && !el.cloned && el.is_value() && !el.component_type.is_shown_input()
+            })
             .map(ElemId::from_index)
     }
 
@@ -702,7 +705,7 @@ impl SourceReader<'_> {
     /// an input.
     pub(in crate::compile) fn input_in_value(&self, n: NodeId) -> Option<Error> {
         let d = self.dast;
-        let input = ComponentType::from_tag(d.str(n)).filter(|c| c.is_input())?;
+        let input = ComponentType::from_tag(d.str(n)).filter(|c| c.is_shown_input())?;
         let parent = self.read_in(n).map_or("", |p| d.str(p));
         Some(Error::InputNotShown {
             input: input.tag().into(),
