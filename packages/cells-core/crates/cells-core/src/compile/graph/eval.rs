@@ -3411,7 +3411,8 @@ fn check_select(
     // so the count has to be how many name each, whatever it is drawn as
     // (CHOICES-2.5, #5394). A literal one is checked with the variants.
     for variant in def.for_variants.iter().flatten() {
-        let options = (def.for_variants.iter()).filter(|names| names.contains(variant));
+        // One that names it twice is picked twice in it.
+        let options = (def.for_variants.iter().flatten()).filter(|&name| name == variant);
         let options = options.count();
         let exact = match r.as_point() {
             Some(_) => r,

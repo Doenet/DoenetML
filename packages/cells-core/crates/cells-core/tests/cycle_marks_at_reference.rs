@@ -141,4 +141,9 @@ fn a_collect_read_by_a_refused_reference_is_an_error_at_each_on_the_loop() {
         r#"<section name="w"><div>x</div><p><text>$c</text></p></section><collect name="c" from="$w" componentType="div"/>"#,
         &["$c"],
     );
+    // Nor is what goes through a tag with an error of its own.
+    all(
+        r#"<div name="u">U<point>(1,2)<label>$c</label></point></div><sort name="w"><div>$u</div><div>b</div></sort><collect name="c" from="$w" componentType="div"/>"#,
+        &["$c", "sort"],
+    );
 }

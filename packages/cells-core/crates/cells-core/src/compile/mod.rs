@@ -1144,6 +1144,7 @@ fn collects_of_themselves(dast: &Dast, list: &mut Vec<Diagnostic>) {
                 .or_insert(Some(n));
         }
     }
+    let failed = told.clone();
     for n in collects {
         let Some(&[from]) = dast.attr_peek(n, "from").map(|a| dast.attr_children(a)) else {
             continue;
@@ -1154,6 +1155,7 @@ fn collects_of_themselves(dast: &Dast, list: &mut Vec<Diagnostic>) {
         let mut way = GatheredWay {
             dast,
             named: &named,
+            failed: &failed,
             to: from,
             path: vec![from],
             seen: HashSet::default(),
@@ -1174,6 +1176,9 @@ fn collects_of_themselves(dast: &Dast, list: &mut Vec<Diagnostic>) {
 struct GatheredWay<'a> {
     dast: &'a Dast,
     named: &'a HashMap<&'a str, Option<NodeId>>,
+    /// What has an error: an element that does shows nothing, so no way
+    /// goes through it (DIAGNOSTICS-2.4).
+    failed: &'a HashSet<NodeId>,
     /// The reference the way starts from and comes back to.
     to: NodeId,
     path: Vec<NodeId>,
@@ -1241,6 +1246,7 @@ impl<'a> GatheredWay<'a> {
         let d = self.dast;
         match d.kind(n) {
             NodeKind::Macro => self.through(n, want),
+            NodeKind::Element if self.failed.contains(&n) => false,
             NodeKind::Element if d.str(n) == "collect" => self.collect_comes_back(n, want),
             NodeKind::Element => {
                 // A value takes a value, and holds none of what it names.
