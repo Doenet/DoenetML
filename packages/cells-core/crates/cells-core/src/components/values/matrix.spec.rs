@@ -81,7 +81,7 @@ spec! {
     }
 
     case "a size that follows a value is refused" {
-        doenet r#"<number name="n">2</number><matrix name="A" numRows="$n"/>"#;
+        doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput><matrix name="A" numRows="$n"/>"#;
         diagnostics["cells-unsupported"]
     }
 

@@ -1235,8 +1235,8 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: handGraded given by a reference" {
-        doenet r#"<boolean name="b"/><answer name="a" handGraded="$b"/>"#;
+    case "refused: handGraded given by a reference to what can change" {
+        doenet r#"<booleanInput name="b"><label>b</label></booleanInput><answer name="a" handGraded="$b"/>"#;
         diagnostics["doenet-e0090"]
     }
 
