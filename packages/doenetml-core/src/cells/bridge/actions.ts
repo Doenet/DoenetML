@@ -229,8 +229,9 @@ const moveLine: Resolver = draggable((t, c, { point1coords, point2coords }) => {
     );
 });
 
-/** A click that flips the 0/1 prop `prop` when the element's literal
- * `switchable` holds, as the current core's switchPoint and switchLine. */
+/** A click that flips the 0/1 prop `prop` while the element is `switchable`,
+ * written or by a reference (ATTRIBUTES-1.2), as the current core's
+ * switchPoint and switchLine. */
 function switchFlag(prop: string): Resolver {
     return (t, c) => {
         const switchable = t.attrThrough(c, "switchable");

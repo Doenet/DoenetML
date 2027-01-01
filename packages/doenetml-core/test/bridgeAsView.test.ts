@@ -2986,6 +2986,35 @@ describe("derived geometry", () => {
         });
     });
 
+    it("switches one whose switchable is a reference only while what it names is true (#5536)", async () => {
+        const { all, send } = await open(`<booleanInput name="b"/><graph>
+<equilibriumPoint name="A" switchable="$b">(4,0)</equilibriumPoint>
+<equilibriumCurve switchable="$b" through="(0,0) (1,1)"/>
+</graph><graph>$A</graph>`);
+        const [input] = all("booleanInput");
+        const [point, copy] = all("point");
+        const [curve] = all("equilibriumCurve");
+        const click = () => [
+            send(point.data.id, "point", "switchPoint", {})[point.data.id]
+                ?.changedState,
+            send(copy.data.id, "point", "switchPoint", {})[point.data.id]
+                ?.changedState,
+            send(curve.data.id, "polyline", "switchCurve", {})[curve.data.id]
+                ?.changedState,
+        ];
+        expect(click()).toEqual([undefined, undefined, undefined]);
+        send(input.data.id, "booleanInput", "updateBoolean", { boolean: true });
+        expect(click()).toMatchObject([
+            { open: true },
+            { open: false },
+            { dashed: true },
+        ]);
+        send(input.data.id, "booleanInput", "updateBoolean", {
+            boolean: false,
+        });
+        expect(click()).toEqual([undefined, undefined, undefined]);
+    });
+
     it("draws equilibrium points and lines and endpoints with their flags, and switches them", async () => {
         const { all, send } = await open(`<graph>
 <equilibriumPoint switchable>(4,0)</equilibriumPoint>

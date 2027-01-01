@@ -54,8 +54,6 @@ export class CellsTable {
     /** Per component type, how many props its table has, echoes included:
      * where its list cells start. */
     _propCount: number[];
-    /** Literal attributes per DAST node (attribute names as written). */
-    nodeAttrs: Record<string, Record<string, string>>;
     _cols: Columns;
     _decoder = new TextDecoder();
     /** Per math input, the LaTeX a student is typing (MathQuill's, as
@@ -98,7 +96,6 @@ export class CellsTable {
                     .filter(([n]) => !echoes.has(n)),
             );
         });
-        this.nodeAttrs = JSON.parse(core.node_attrs_json());
         this._cols = this._view();
     }
 
@@ -316,45 +313,11 @@ export class CellsTable {
         return out;
     }
 
-    /** A presentational attribute of `c`: its own literal attribute, else
-     * its referent's, through any chain of references (ADR 0024). A
-     * reference is shown as its referent is, unless it says otherwise. */
+    /** A presentational attribute of `c`: its own, else its referent's,
+     * through any chain of references (ADR 0024). A reference is shown as
+     * its referent is, unless it says otherwise. One given by a reference
+     * (`switchable="$b"`) is what it now holds, so the core answers. */
     attrThrough(c: number, name: string): string | null {
-        for (let k: number | null = c; k !== null; k = this.referent(k)) {
-            const own = this.attr(k, name);
-            if (own !== null) return own;
-        }
-        return null;
-    }
-
-    /** A literal attribute of the element `c` was made from (names ignore
-     * case), or null. A copy and a component the compile made have none.
-     * A renamed attribute is read by its new name, else its old one, as
-     * the core reads it (`RENAMED_ATTRS`, LISTS-1.1). */
-    attr(c: number, name: string): string | null {
-        const n = this.cols.node[c];
-        if (n === NONE) return null;
-        const attrs = this.nodeAttrs[n];
-        if (!attrs) return null;
-        const renamed = RENAMED_ATTRS.find(
-            ([to, from]) =>
-                to.toLowerCase() === name.toLowerCase() ||
-                from.toLowerCase() === name.toLowerCase(),
-        );
-        for (const spelling of renamed ?? [name]) {
-            if (spelling in attrs) return attrs[spelling];
-            const lower = spelling.toLowerCase();
-            for (const k in attrs)
-                if (k.toLowerCase() === lower) return attrs[k];
-        }
-        return null;
+        return this.core.attr_through(c, name) ?? null;
     }
 }
-
-/** Attributes the current core renamed, as [new name, old name], as the
- * core's `RENAMED_ATTRS`: `displayWithCommas` was `asList` (LISTS-1.1).
- * The `<asList>` tag is retired (#2957); the `asList` prop changes with
- * #2845. */
-const RENAMED_ATTRS: ReadonlyArray<readonly [string, string]> = [
-    ["displayWithCommas", "asList"],
-];

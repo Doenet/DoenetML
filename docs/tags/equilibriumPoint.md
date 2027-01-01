@@ -189,12 +189,6 @@ steps:
     - { do: click, name: A, expect: { showsOf: [{ name: p, shows: false true }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: true true }] } }
     - { do: click, name: A, expect: { showsOf: [{ name: p, shows: true false }] } }
-expectedFailures:
-    cells:
-        ref: "#5536"
-        reason: "a switchable from a value is not followed"
-        fails:
-            - "after step 3 (click): p shows"
 ```
 
 ```yaml case
