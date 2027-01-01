@@ -1848,13 +1848,6 @@ expectedFailures:
             - "after step 3 (typeMath): b shows"
             - "after step 3 (typeMath): q shows"
             - "after step 3 (typeMath): mi shows"
-    cells:
-        ref: "#3202"
-        reason: "clearing the input makes the property a blank"
-        fails:
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): b shows"
-            - "after step 3 (typeMath): mi shows"
 ```
 
 ```yaml case
@@ -1986,11 +1979,6 @@ steps:
     - { do: typeMath, name: mi, value: "3", expect: { shows: "[graph: image] [3] 3|3|3|4 3|3 2" } }
 expectedFailures:
     js:
-        ref: "#3202"
-        reason: "a cleared input makes the aspectRatio blank"
-        fails:
-            - "after step 1 (typeMath): shows"
-    cells:
         ref: "#3202"
         reason: "a cleared input makes the aspectRatio blank"
         fails:
