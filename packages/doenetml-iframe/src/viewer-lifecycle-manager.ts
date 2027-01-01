@@ -46,9 +46,7 @@ export type MountPolicy = {
     visibleMargin?: string;
     /**
      * How long to wait for the viewer to acknowledge the pre-park state
-     * flush before parking anyway. Default 12000: a cells viewer acknowledges
-     * only once the host has answered its `SPLICE.getState`, which it waits
-     * 10 seconds for.
+     * flush before parking anyway. Default 5000.
      */
     flushTimeoutMs?: number;
     /**
@@ -68,13 +66,7 @@ export type MountPolicy = {
 
 export const DEFAULT_MAX_LIVE_VIEWERS = 3;
 export const DEFAULT_VISIBLE_MARGIN = "1000px";
-/**
- * How long a flush before parking is waited for, here and in the standalone
- * coordinator. Longer than a cells viewer waits for the host to answer its
- * `SPLICE.getState` (`GET_STATE_HOLD_MS` in the viewer's `host.ts`): it
- * acknowledges only then, and parking it earlier loses what was done.
- */
-export const DEFAULT_FLUSH_TIMEOUT_MS = 12_000;
+export const DEFAULT_FLUSH_TIMEOUT_MS = 5000;
 export const DEFAULT_PARK_DELAY_MS = 2000;
 export const DEFAULT_MAX_CONCURRENT_BOOTS = 2;
 /**

@@ -14,6 +14,10 @@ import { ComponentConstraint, getComponent } from "./get-component";
 import { RECORDS_VISIBILITY, VisibilitySensor } from "./visibility-sensor";
 import { RendererErrorBoundary } from "./renderer-error-boundary";
 import { RefusalNote } from "./refusal-note";
+import {
+    DrawnDisabledContext,
+    drawnDisabled,
+} from "../viewer/waiting-for-saved-work";
 import type {
     ElementRefAnnotation,
     FlatDastElementContent,
@@ -72,8 +76,17 @@ export const Element = React.memo(
         React.useSyncExternalStore(subscribe, version, version);
         const state = store.getState();
         const elementsArray = elementsArraySelector(state);
-        const value =
+        const stored =
             elementsArray.length === 0 ? NO_ELEMENTS : elementsArray[id];
+        // Until the saved work is in, drawn as what can't be worked.
+        const disabled = React.useContext(DrawnDisabledContext);
+        const value = React.useMemo(
+            () =>
+                disabled && typeof stored === "object"
+                    ? drawnDisabled(stored)
+                    : stored,
+            [disabled, stored],
+        );
         // Where an error box's error was found, for its "Found on line N."
         // line: the view sends the box its message only, and the
         // document's diagnostics, which carry positions, name no element.

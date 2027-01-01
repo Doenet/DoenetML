@@ -141,6 +141,11 @@ export type MessageKey =
     | "saved-state-started-fresh"
     | "saved-state-held"
     | "saved-state-replace"
+    | "saved-work-waiting"
+    | "saved-work-wait-or-start"
+    | "saved-work-other-version"
+    | "saved-work-may-be-replaced"
+    | "saved-work-start-without"
     | "parsons-source-heading"
     | "parsons-solution-heading"
     | "parsons-reset"
@@ -1254,6 +1259,11 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "saved-state-started-fresh",
     "saved-state-held",
     "saved-state-replace",
+    "saved-work-waiting",
+    "saved-work-wait-or-start",
+    "saved-work-other-version",
+    "saved-work-may-be-replaced",
+    "saved-work-start-without",
     "parsons-source-heading",
     "parsons-solution-heading",
     "parsons-reset",

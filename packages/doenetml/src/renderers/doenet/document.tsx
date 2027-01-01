@@ -7,6 +7,11 @@ import { darkModeSelector } from "../../state/redux-slices/global";
 import { flatDastSelector } from "../../state/redux-slices/dast";
 import { useContentLocale, useT, useUiLocale } from "../../i18n";
 import { StateLoadNotice } from "../../viewer/state-load-notice";
+import {
+    DrawnDisabledContext,
+    useHeldForSavedWork,
+    WaitingForSavedWorkContext,
+} from "../../viewer/waiting-for-saved-work";
 
 type DocumentData = {
     props: {
@@ -34,8 +39,10 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
     // The host's `onInit`, as `DoenetViewer` calls it: with the root
     // element, here the document, once it is mounted.
     const store = useAppStore();
+    const ref = React.useRef<HTMLElement>(null);
     const onMount = React.useCallback(
         (element: HTMLElement | null) => {
+            ref.current = element;
             if (element) store.instance?.host.onInit?.(element);
         },
         [store],
@@ -64,8 +71,17 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
     // `DoenetViewer`'s outer wrapper.
     const chrome = useUiLocale();
     const embedded = React.useContext(EmbeddedDocumentContext);
+    const disabled = useHeldForSavedWork(ref);
+    const told = React.useContext(WaitingForSavedWorkContext).message !== null;
     const viewer = (
-        <div className="doenet-viewer" lang={content.locale} dir={content.dir}>
+        <div
+            className="doenet-viewer"
+            lang={content.locale}
+            dir={content.dir}
+            // Its own `auto` would keep the message from staying in view as
+            // the page is scrolled (`StateLoadNotice`).
+            style={told ? { overflow: "visible" } : undefined}
+        >
             <StateLoadNotice />
             {hasError ? (
                 <div
@@ -93,8 +109,10 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
                         <Element id={titleId} ancestors={ancestors} />
                     </h1>
                 ) : null}
-                {children}
-                <SubmitAllButton node={node as any} htmlId={htmlId} />
+                <DrawnDisabledContext.Provider value={disabled}>
+                    {children}
+                    <SubmitAllButton node={node as any} htmlId={htmlId} />
+                </DrawnDisabledContext.Provider>
             </div>
         </div>
     );
