@@ -86,6 +86,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(lines_that_never_meet(dast, &shown, &names));
     list.extend(unpaired_legend_labels(dast, &shown, &names));
     list.extend(ignored_attributes(dast, &shown));
+    list.extend(postponed_rendering(dast, &shown));
     list.extend(stray_children(dast, &shown));
     list.extend(content_after_a_run(dast, &shown));
     crate::diagnostics::sort(&mut list);
@@ -1426,6 +1427,37 @@ fn is_written(d: &Dast, n: NodeId, name: &str, text: &str) -> bool {
         (d.attr_children(a).iter()).all(|&c| d.kind(c) == NodeKind::Text)
             && attr_text(d, a).trim().eq_ignore_ascii_case(text)
     })
+}
+
+/// `postponeRendering` on an `<aside>` or a `<proof>`, deprecated, a warning
+/// at it (aside.postpone, #5191): it changes nothing a reader can tell.
+fn postponed_rendering(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        let tag = d.str(n);
+        if matches!(tag, "aside" | "proof")
+            && let Some(a) = d.attr_peek(n, "postponeRendering")
+        {
+            found.push(Diagnostic {
+                attribute: Some(d.attr_name(a).to_string()),
+                args: crate::diagnostics::texts(vec![
+                    ("attribute", "postponeRendering".to_string()),
+                    ("component", tag.to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0110",
+                    Some(n),
+                    format!(
+                        "Attribute `postponeRendering` on `<{tag}>` is deprecated and ignored."
+                    ),
+                )
+            });
+        }
+    }
+    found
 }
 
 /// An attribute that does nothing as written, by the DoenetML alone, a
