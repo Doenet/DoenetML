@@ -2271,13 +2271,6 @@ expect:
         - { level: error, marks: '<select numToSelect="$n"><option selectForVariants="a b">u</option><option selectForVariants="a b">v</option></select>' }
         - { level: error, marks: '<select numToSelect="$n"><option selectForVariants="a">w</option></select>' }
         - { level: error, marks: '<select numToSelect="$z"><option selectForVariants="a">x</option><option selectForVariants="b">y</option></select>' }
-expectedFailures:
-    cells:
-        ref: "#5394"
-        reason: "no error for the two whose count doesn't match the options"
-        fails:
-            - 'no error at "<select numToSelect=\"$n\"><option selectForVariants=\"a b\">u</option><option selectForVariants=\"a b\">v</option></select>"'
-            - 'no error at "<select numToSelect=\"$z\"><option selectForVariants=\"a\">x</option><option selectForVariants=\"b\">y</option></select>"'
 ```
 
 ```yaml case
