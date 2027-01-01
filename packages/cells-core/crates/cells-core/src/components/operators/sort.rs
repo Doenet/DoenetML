@@ -1278,6 +1278,10 @@ fn dims_of(ctx: &mut PlanCtx<'_, '_>, o: &Operand) -> Option<usize> {
     let ListEntry::Ref(p) = o.entry else {
         return None;
     };
+    // An entry of a list of points too, which names no element.
+    if ctx.names_three(p) {
+        return Some(3);
+    }
     let ty = ctx.reference_type(p).ok().flatten()?;
     ctx.referent_dims(p, ty)
 }

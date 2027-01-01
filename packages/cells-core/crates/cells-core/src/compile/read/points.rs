@@ -858,7 +858,11 @@ impl<'a> SourceReader<'a> {
         known.insert((t, list), false);
         let pieces = self.pieces_of_three(ar, t, el, depth, known);
         known.remove(&(t, list));
-        let pieces = pieces?;
+        // One with components written in it: what is written there.
+        let Some(pieces) = pieces else {
+            let k = usize::try_from(k?).ok().filter(|&k| k > 0)?;
+            return Some(self.dims_written_at(ar, t, list, k)? == 3);
+        };
         Some(match k {
             Some(k) => usize::try_from(k - 1).is_ok_and(|k| pieces.get(k) == Some(&true)),
             None => !pieces.is_empty() && pieces.iter().all(|&three| three),

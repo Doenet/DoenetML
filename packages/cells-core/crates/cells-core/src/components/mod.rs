@@ -1525,6 +1525,14 @@ impl ComponentType {
         self.list_width() == 2
     }
 
+    /// [`Self::lists_points`], of a type an author writes it as too: a list
+    /// of points over a repeat's, whose points are its iterations'.
+    pub(crate) fn is_a_list_of_points(self) -> bool {
+        self.lists_points()
+            || matches!(self.type_decl(), TypeDecl::Presents(x)
+                if x.lists_points() && !self.is_over_value())
+    }
+
     /// The attribute that gives the type's list its points, and the most
     /// the list keeps, when they are as many as an element was given
     /// ([`ListPoints::Given`]): a circle's `through`, at most three.

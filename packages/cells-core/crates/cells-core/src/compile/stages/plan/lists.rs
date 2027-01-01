@@ -1773,7 +1773,9 @@ impl<'a> Planning<'a> {
                 _ => Splice::Value,
             };
         }
-        // A sort of points gives points.
+        // A sort of points gives points, those of a list among its operands
+        // each one of them (#4717).
+        let points = points || self.rd.orders_only_points(rt, x);
         let points_in_order = points && self.rd.orders_only_points(rt, x);
         // A list of maths among points (`<list>(1,2) (3,4)</list>`): a point
         // from each (#2989).
