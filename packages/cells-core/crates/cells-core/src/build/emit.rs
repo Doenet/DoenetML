@@ -1189,6 +1189,18 @@ impl Emit<'_> {
                         BuiltSource::Op(op, ..)
                             if matches!(**op, PlannedOp::Spec(OpSpec::Sym(SymKind::StyleText { .. })))
                     )
+                    // A curve is drawn with more points than its samples
+                    // where it bends, by what computes them (`view::refine`).
+                    && !matches!(
+                        &self.x.sources[s.index()],
+                        BuiltSource::Op(op, ..)
+                            if matches!(
+                                **op,
+                                PlannedOp::Spec(OpSpec::Sym(
+                                    SymKind::Sample | SymKind::SampleFunction
+                                ))
+                            )
+                    )
                     && !pruned(s.index())
                     && !counted(s)
             })

@@ -5095,16 +5095,19 @@ fn a_function_curve_is_broken_at_a_pole() {
     )
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let gaps = |name: &str| -> Vec<usize> {
+    // The x before each gap and the one after it: how many points a branch
+    // has is the curve's own matter.
+    let gaps = |name: &str| -> Vec<[f64; 2]> {
         let p = props(element(&root, &v, &doc, name));
         let vs = p["numericalVertices"].as_array().unwrap().clone();
-        vs.iter()
-            .enumerate()
-            .filter(|(_, v)| v[0].is_null())
-            .map(|(i, _)| i)
+        let x = |i: usize| vs[i][0].as_f64().unwrap();
+        (0..vs.len())
+            .filter(|&i| vs[i][0].is_null())
+            .map(|i| [x(i - 1), x(i + 1)])
             .collect()
     };
-    assert_eq!(gaps("f"), vec![100]);
+    let f = gaps("f");
+    assert!(matches!(f[..], [[a, b]] if a < 0.0 && b > 0.0), "{f:?}");
     assert!(gaps("g").is_empty());
 }
 

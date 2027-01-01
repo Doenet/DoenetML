@@ -1,5 +1,5 @@
-its interval and functions: cells 1257 · essential 4 · constant 849 · instrs 6 · components 6
+its interval and functions: cells 1257 · essential 4 · constant 49 · instrs 10 · components 6
 a point constrained to it: cells 880 · essential 20 · constant 38 · instrs 25 · components 8
-functions as elements, or references written together: cells 1277 · essential 8 · constant 849 · instrs 20 · components 10
-flipped, the functions of y: cells 856 · essential 6 · constant 438 · instrs 13 · components 6
-a point held in its interior: cells 856 · essential 6 · constant 438 · instrs 13 · components 6
+functions as elements, or references written together: cells 1277 · essential 8 · constant 49 · instrs 24 · components 10
+flipped, the functions of y: cells 856 · essential 6 · constant 38 · instrs 15 · components 6
+a point held in its interior: cells 856 · essential 6 · constant 38 · instrs 15 · components 6

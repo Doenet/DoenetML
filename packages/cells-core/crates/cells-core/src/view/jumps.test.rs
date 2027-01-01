@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::fmath;
+use crate::program::{SAMPLES, sample_at};
 
 /// The breaks of `f` over `[lo, hi]` in a graph `height` tall, with how
 /// often it was evaluated past its samples.
