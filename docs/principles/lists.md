@@ -5844,12 +5844,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#5594"
-        reason: "an error of several types at each"
+        reason: "an error of several types at the sort"
         fails:
-            - 'after the load: l shows'
-            - 'after the load: p shows'
             - 'after the load: q shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"><text>a</text> <latex>'
             - 'after the load: unexpected error doenet-e0076 at "<sort><latex>'
 ```
 
