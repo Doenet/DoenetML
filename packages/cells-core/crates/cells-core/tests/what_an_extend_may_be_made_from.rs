@@ -224,3 +224,20 @@ fn a_label_or_a_text_is_made_from_the_name_any_object_shows() {
         assert_eq!(text(&load(&src).unwrap(), "p"), "A|A", "{tag}");
     }
 }
+
+/// A label a component has of its own, from `labelIsName`, is a label as one
+/// written is: only a text is made from it (REFERENCES-2.2). A `<math>` of it
+/// showed its text, with no error.
+#[test]
+fn a_label_from_a_name_is_made_only_into_a_text() {
+    for label in ["labelIsName/>", "><label>A</label>(1,2)</point>"] {
+        for tag in ["math", "number", "boolean"] {
+            let src = format!(
+                r#"<graph><point name="A" {label}</graph><p name="p"><{tag} extend="$A.label"/></p>
+                <p name="q"><text extend="$A.label"/></p>"#
+            );
+            assert_eq!(codes(&src), ["doenet-e0063"], "{tag} {label}");
+            assert_eq!(text(&load(&src).unwrap(), "q"), "A");
+        }
+    }
+}

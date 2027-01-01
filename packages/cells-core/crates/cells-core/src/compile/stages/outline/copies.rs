@@ -4392,6 +4392,24 @@ impl Outlining<'_> {
                 });
             }
         }
+        // That label of a component's own is a label to any other tag too,
+        // which only a text is made from (REFERENCES-2.2).
+        if !component_type.container()
+            && self.ar.refs[p.index()].prop.is_some()
+            && self.ar.refs[p.index()].entries.is_empty()
+            && let referent = self.dast.macro_written(self.ar.refs[p.index()].node)
+            && referent.ends_with(".label")
+            && let Some(label) = ComponentType::from_tag("label")
+            && let ExtendAs::NotA(hint) =
+                crate::components::types::extend_as(label, component_type, &referent)
+        {
+            return Err(Error::ExtendNotA {
+                referent,
+                referent_type: label.tag().into(),
+                component_type: component_type.tag().into(),
+                hint: hint.map(|h| format!(". {h}")).unwrap_or_default(),
+            });
+        }
         if component_type.container()
             && self.ar.refs[p.index()].prop.is_none()
             && let Some(kind) = self.several_of(t, p, component_type)
