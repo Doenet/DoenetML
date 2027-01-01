@@ -368,7 +368,7 @@ mod col {
         // A width that can't be read is an error at it (#5092).
         if let Some(text) = ctx.written_attr_text("width")
             && !text.trim().is_empty()
-            && !table_layout::takes("width", &text)
+            && table_layout::parse_size(&text).is_none()
         {
             ctx.error_not_boxing(&crate::error::Error::BadSize {
                 attr: "width".into(),
