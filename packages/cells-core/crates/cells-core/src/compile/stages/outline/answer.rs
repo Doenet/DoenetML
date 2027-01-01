@@ -1677,11 +1677,8 @@ impl Outlining<'_> {
         }
         let content = self.rd().answer_content(t, e, el);
         let no_more = |&n: &NodeId| self.rd().is_blank(n) || whens.contains(&n);
-        let checks = awards + whens.len();
-        Ok(content.iter().all(no_more)
-            && (awards == 0 || whens.is_empty())
-            && whens.len() <= 1
-            && (checks > 0 || recorded || !self.rd().for_answer(t, e).is_empty()))
+        // One holding nothing has no input either: it earns nothing.
+        Ok(content.iter().all(no_more) && (awards == 0 || whens.is_empty()) && whens.len() <= 1)
     }
 
     /// Whether award `a` is a condition: a `<when>`, its own or a group's

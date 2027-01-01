@@ -684,12 +684,10 @@ impl<'a> Planning<'a> {
                 .filter_map(|&a| self.rd.award_form(&self.ar, t, a).ok())
                 .collect();
             self.warn_award_type_mix(t, e, el, scope, &inputs, &forms);
-            let awards = (&awards[..], boxed_awards);
-            return self.plan_text_answer(t, e, el, text_child, &inputs, awards);
+            return self.plan_text_answer(t, e, el, text_child, &inputs, &awards);
         }
         if boolean_answer && !several {
-            let awards = (&awards[..], boxed_awards);
-            return self.plan_boolean_answer(t, e, el, &inputs, awards, credited);
+            return self.plan_boolean_answer(t, e, el, &inputs, &awards, credited);
         }
         // How its math is read (ADR 0098), refused here when not a literal.
         self.rd.answer_math_read(el)?;
@@ -740,31 +738,10 @@ impl<'a> Planning<'a> {
                 "an <answer> with both content and <award> children".into(),
             ));
         }
-        // A hand-graded answer may have nothing to check: its response is
-        // recorded, never credited (ADR 0098).
-        // One whose awards are boxed is the same: the error is at them. So
-        // is one holding an input and nothing to check, which records what
-        // is typed and earns nothing, as the current core draws it (#2928).
+        // One with nothing to check records what is typed in its input, if it
+        // has one, and earns nothing, as the current core draws it (#2928),
+        // graded by hand (ADR 0098) or not.
         let nothing = text_nodes.is_empty() && awards.is_empty() && lone_when.is_none();
-        // An input elsewhere naming it with `forAnswer` is its input
-        // (ANSWERS-1.2). So is a `<parsons>`, there or in it, though of no
-        // response kind: it records the order it is left in (#5244).
-        let other_input = !self.rd.for_answer(t, e).is_empty()
-            || self.rd.has_for_answer_recorder(t, e)
-            || self
-                .rd
-                .elem_children(t, e)
-                .into_iter()
-                .any(|k| self.rd.own_row(t, k).component_type.records_on_submit());
-        if nothing
-            && inputs.is_empty()
-            && !boxed_awards
-            && !own_ignored
-            && !self.rd.hand_graded(el)?
-            && !other_input
-        {
-            return Err(self.nothing_to_check(el, "an <answer> with nothing to check"));
-        }
         let mut forms = Vec::with_capacity(awards.len());
         for &a in &awards {
             forms.push(self.rd.award_form(&self.ar, t, a)?);
@@ -848,10 +825,9 @@ impl<'a> Planning<'a> {
         }
         // One whose every condition is boxed for reading the answer has no
         // input either: outlining makes it none (`conditions_alone`).
-        // Nor has one whose input is another.
+        // Nor has one whose input is another, or that holds nothing.
         let nothing_beside_input = nothing
-            && (!(boxed_awards || other_input)
-                || !inputs.is_empty()
+            && (!inputs.is_empty()
                 || (self.rd.elem_children(t, e).into_iter()).any(|k| {
                     let row = self.rd.owned_row(t, e, k);
                     row.written() == NodeId::NONE && row.component_type.plays(Role::ImplicitInput)
@@ -3491,7 +3467,7 @@ impl<'a> Planning<'a> {
         el: NodeId,
         text_child: Option<NodeId>,
         inputs: &[ElemId],
-        (awards, boxed): (&[ElemId], bool),
+        awards: &[ElemId],
     ) -> Result<()> {
         let credited = self.rd.num_awards_credited(el)?;
         let ti = match inputs {
@@ -3523,11 +3499,6 @@ impl<'a> Planning<'a> {
             // one whose awards are `boxed`, the error at them.
             let lone_when = self.rd.lone_when(t, e, &content);
             let nothing = content.is_empty() && text_child.is_none() && lone_when.is_none();
-            if nothing && inputs.is_empty() && !boxed && !self.rd.hand_graded(el)? {
-                return Err(
-                    self.nothing_to_check(el, "an <answer type=\"text\"> with nothing to check")
-                );
-            }
             let ports = answer::Props::PORTS;
             let credit = if let Some((w, w_el)) = lone_when {
                 // Its condition, as a boolean answer's.
@@ -3832,7 +3803,7 @@ impl<'a> Planning<'a> {
         e: ElemId,
         el: NodeId,
         inputs: &[ElemId],
-        (awards, boxed): (&[ElemId], bool),
+        awards: &[ElemId],
         credited: u8,
     ) -> Result<()> {
         let value = boolean_input::Props::PORTS.value;
@@ -3914,11 +3885,7 @@ impl<'a> Planning<'a> {
             let compare = self.compare_attrs(t, w, &[w_el, el])?;
             self.plan_when(t, w, w_el, compare)?;
             Source::alias(Arg::Elem(w, when::Props::PORTS.met))
-        } else if awards.is_empty()
-            && boolean_child.is_none()
-            && content.is_empty()
-            && (!inputs.is_empty() || boxed || self.rd.hand_graded(el)?)
-        {
+        } else if awards.is_empty() && boolean_child.is_none() && content.is_empty() {
             Source::constant(0.0)
         } else if awards.is_empty() {
             let correct = match boolean_child {
@@ -3928,12 +3895,6 @@ impl<'a> Planning<'a> {
                 Some(_) => {
                     return Err(Error::Unsupported(
                         "a boolean <answer> with both a <boolean> and other content".into(),
-                    ));
-                }
-                None if content.is_empty() => {
-                    return Err(self.nothing_to_check(
-                        el,
-                        "an <answer type=\"boolean\"> with nothing to check",
                     ));
                 }
                 None => self.correct_boolean(t, scope, &content, compare, &mut wiring)?,
@@ -6211,16 +6172,6 @@ impl<'a> Planning<'a> {
         let attr = "handGraded".into();
         (self.rd.attr_text(written).is_none())
             .then_some(Error::AttributeWrittenAsReference { attr })
-    }
-
-    /// What answer `el`, with nothing to check, is refused for: `message`,
-    /// or the reference that would say whether it is graded by hand.
-    fn nothing_to_check(&self, el: NodeId, message: &str) -> Error {
-        self.hand_graded_by_reference(el)
-            .unwrap_or_else(|| Error::UnsupportedFor {
-                reason: "nothingToCheck",
-                message: message.into(),
-            })
     }
 
     /// The text the content of `el` (a text answer or one of its awards)

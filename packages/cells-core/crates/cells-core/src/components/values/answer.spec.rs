@@ -1030,9 +1030,10 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: nothing to check" {
+    case "one holding nothing has no input, and earns nothing" {
         doenet r#"<answer name="a"/>"#;
-        diagnostics["cells-unsupported"]
+        act("a", "submitAnswer")
+        expect { "a.creditAchieved" = 0, "a.numResponses" = 0 }
     }
 
     case "an award outside an answer does nothing, and gets no warning" {
@@ -1230,9 +1231,10 @@ spec! {
         expect { "m.responded" = 1, "s.responded" = 1, "c.responded" = 1, "r.responded" = 1 }
     }
 
-    case "refused: a text answer with nothing to check" {
+    case "a text answer holding nothing has no input, and earns nothing" {
         doenet r#"<answer name="a" type="text"/>"#;
-        diagnostics["cells-unsupported"]
+        act("a", "submitAnswer")
+        expect { "a.creditAchieved" = 0, "a.numResponses" = 0 }
     }
 
     case "refused: handGraded given by a reference to what can change" {
