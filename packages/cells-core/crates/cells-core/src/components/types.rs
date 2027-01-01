@@ -868,12 +868,19 @@ mod tests;
 /// The type of a composite whose branches may be any of `types` (ADR 0076
 /// §5): the one type every branch *is a*, if there is one. A number beside
 /// a math is a math; a point beside a vector is no type, though each
-/// converts to the other.
+/// converts to the other. A latex beside texts is a text, its LaTeX
+/// (CHOICES-1.5, #5615).
 pub fn join(types: &[ComponentType]) -> Option<ComponentType> {
+    use ComponentType as C;
     let (&first, rest) = types.split_first()?;
     supertypes(first)
         .into_iter()
         .find(|&s| rest.iter().all(|&t| is_a(t, s)))
+        .or_else(|| {
+            let text = |&t: &C| is_a(t, C::Text);
+            (types.iter().all(|t| *t == C::Latex || text(t)) && types.iter().any(text))
+                .then_some(C::Text)
+        })
 }
 
 /// The type lists of these types join at by their items, where it is no
