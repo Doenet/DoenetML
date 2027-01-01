@@ -26,3 +26,22 @@ fn a_starting_value_on_an_extend_of_an_input_warns() {
         [Some("initialValue"), Some("prefill"), Some("bindValueTo")]
     );
 }
+
+/// So are an orbital diagram's and a subset of the reals', whose inputs
+/// hold no value of a plain type.
+#[test]
+fn so_does_one_on_an_extend_of_a_diagram_or_a_subset_input() {
+    let doc = load(
+        r#"<subsetOfRealsInput name="s" prefill="(0,1)"/><subsetOfRealsInput name="e" extend="$s" prefill="(2,3)"/><subsetOfRealsInput name="c" copy="$s" prefill="(4,5)"/><orbitalDiagramInput name="o" prefill="(ud)" prefillLabel="1s"/><orbitalDiagramInput name="f" extend="$o" prefillLabel="a"/><p name="p">$s $e $c <boolean>$f = $o</boolean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(0, 1) (0, 1) (4, 5) true"
+    );
+    let attrs: Vec<Option<&str>> = (doc.diagnostics().iter())
+        .filter(|d| d.code == "doenet-w0168")
+        .map(|d| d.attribute.as_deref())
+        .collect();
+    assert_eq!(attrs, [Some("prefill"), Some("prefillLabel")]);
+}

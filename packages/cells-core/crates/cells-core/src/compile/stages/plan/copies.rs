@@ -2891,7 +2891,7 @@ impl<'a> Planning<'a> {
         // holds: what would start it from another value does nothing, as
         // in the current core (REFERENCES-1.9).
         let starts = if self.rd.own_row(t, e).copy == CopyKind::Extend
-            && self.rd.own_row(t, e).component_type.is_input()
+            && (self.rd.own_row(t, e).component_type).reader_works()
             && extend.is_some_and(|p| self.extend_referent(t, p).is_some())
         {
             INPUT_STARTS
@@ -4579,6 +4579,7 @@ const INPUT_STARTS: &[&str] = &[
     "bindValueTo",
     "initialValue",
     "prefill",
+    "prefillLabel",
     "prefillLatex",
     "preselectChoice",
 ];

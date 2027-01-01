@@ -879,6 +879,14 @@ pub(in crate::compile) fn rejected_value(
     let text = attr_text(d, a).trim().to_string();
     let error = match why {
         Rejected::Blank => return empty_value(d, n, a),
+        // The error is the reference's.
+        Rejected::NoInputs => {
+            let call = d.attr_children(a)[0];
+            return Diagnostic::error(
+                Some(call),
+                &Error::EvaluatesNothing(d.bare_call_written(call)),
+            );
+        }
         Rejected::TypeMix => unreachable!("told by its own errors (`Dast::mixed`)"),
         Rejected::Number => Error::BadNumber { attr, text },
         Rejected::Negative => Error::BadParameter {

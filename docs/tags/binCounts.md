@@ -177,13 +177,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "<binCounts>1 2</binCounts>"'
             - 'after the load: unexpected warning doenet-w0138 at "<binCounts>1 2</binCounts>"'
-    cells:
-        ref: "#5235"
-        reason: "no counts, with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<binCounts>1 2</binCounts>"'
-            - 'after the load: unexpected warning doenet-w0138 at "<binCounts>1 2</binCounts>"'
 ```
 
 ```yaml case

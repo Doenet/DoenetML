@@ -2644,13 +2644,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn bare_call_written(&self) -> Option<String> {
         let d = self.p.rd.dast;
         let n = self.node();
-        if !d.is_bare_call(n) {
-            return None;
-        }
-        let m = d
-            .attr_peek(n, "function")
-            .and_then(|a| d.attr_children(a).first().copied())?;
-        Some(format!("$${}", d.macro_written(m)))
+        d.is_bare_call(n).then(|| d.bare_call_written(n))
     }
 
     /// Whether the element is the `<evaluate>` a function macro (`$$f(2)`)

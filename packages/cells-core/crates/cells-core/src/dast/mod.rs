@@ -101,6 +101,9 @@ pub(crate) enum Rejected {
     /// (`hide="$n"`), or a list where it takes one value, told by the error
     /// it made ([`Dast::mixed`], #3311).
     TypeMix,
+    /// An `extend` or a `copy` that evaluates a function at nothing
+    /// (`copy="$$s"`, #5118).
+    NoInputs,
 }
 
 /// What an element is made from its referent as (ADR 0056).
@@ -1078,6 +1081,14 @@ impl Dast {
             .is_some_and(|r| r.bare_calls.binary_search(&n).is_ok())
     }
 
+    /// The function macro element `n` stands for as written (`$$s`), one
+    /// [`Dast::is_bare_call`].
+    pub(crate) fn bare_call_written(&self, n: NodeId) -> String {
+        let function = self.attr_peek(n, "function");
+        let m = function.and_then(|a| self.attr_children(a).first());
+        format!("$${}", m.map_or(String::new(), |&m| self.macro_written(m)))
+    }
+
     /// Whether macro `m` is the function of a function macro written with
     /// no parentheses (`$$s`, [`Dast::is_bare_call`]): it names nothing,
     /// as its `<evaluate>` is the error.
@@ -1303,6 +1314,7 @@ impl Dast {
     /// attributes the core reads as not written.
     pub(crate) fn settle_attributes(&mut self) {
         self.write_bare_true();
+        self.take_out_bare_calls();
         self.hide_empty_values(crate::components::attr_takes_one_value);
         self.take_out_references_to_nothing(crate::components::attr_takes_one_of_any);
         crate::components::values::sequence_parameters::take_out_invalid(self);
@@ -1641,6 +1653,27 @@ impl Dast {
                 } else {
                     rare.emptied.push(at);
                 }
+            }
+        }
+    }
+
+    /// Takes out each `extend` or `copy` that is a function evaluated at
+    /// nothing (`copy="$$s"`): the error is the reference's, and the element
+    /// is as if it were not written (NAMES-1.3, #5118).
+    fn take_out_bare_calls(&mut self) {
+        if self.rare.as_ref().is_none_or(|r| r.bare_calls.is_empty()) {
+            return;
+        }
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element {
+                continue;
+            }
+            let found = self.attrs(n).find(|&a| {
+                CopyKind::of_attr(self.attr_name(a)).is_some()
+                    && matches!(self.attr_children(a), &[e] if self.is_bare_call(e))
+            });
+            if let Some(a) = found {
+                self.take_out(n, a, Rejected::NoInputs);
             }
         }
     }
