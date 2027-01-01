@@ -723,6 +723,18 @@ impl Record {
         self
     }
 
+    /// Whether it is a list's that writes an entry as text, no component
+    /// of its own, or that writes none, its source's being its entries.
+    pub(crate) fn writes_entries_as_text(&self) -> bool {
+        match &self.children.content {
+            Content::Absent => true,
+            Content::List(pieces) => {
+                (pieces.iter()).any(|p| matches!(p, ListPiece::Text(_) | ListPiece::Math(_)))
+            }
+            _ => false,
+        }
+    }
+
     /// Every reference and math text the record holds rewritten, for a
     /// record read from another template. Whether it lost content the path
     /// can't rewrite: elements among math or text, and members.
@@ -2788,6 +2800,12 @@ impl Reader<'_> {
                         self.invalid_value(ar, node, a, InvalidKind::Number);
                         AttrValue::Absent
                     }
+                    // So is any other list written with what is no number
+                    // (an isBetween's `limits="-1 y"`, #4841).
+                    Err(error @ Error::BadValue { .. }) if self.attr_text(a).is_some() => {
+                        ar.error_at(node, &error);
+                        AttrValue::Absent
+                    }
                     list => {
                         let list = list?;
                         // A slope written that is no number is as if it
@@ -2879,10 +2897,12 @@ impl Reader<'_> {
             AttrKind::Written => AttrValue::Bool(true),
             AttrKind::Number { default } => {
                 let text = self.attr_text(a).unwrap_or_default();
-                AttrValue::Number(text.trim().parse::<f64>().unwrap_or_else(|_| {
-                    self.invalid_value(ar, node, a, InvalidKind::Number);
-                    default
-                }))
+                AttrValue::Number(crate::compile::read::written_number(&text).unwrap_or_else(
+                    || {
+                        self.invalid_value(ar, node, a, InvalidKind::Number);
+                        default
+                    },
+                ))
             }
             // A width with text beside its reference (`width="$w%"`): the
             // planner reads what is written (`media::layout_following`).

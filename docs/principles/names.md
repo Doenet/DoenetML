@@ -5168,54 +5168,6 @@ expect: { showsOf: [{ name: p, shows: "2, 2" }, { name: q, shows: "7, 7" }, { na
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1, 1" }, { name: r, shows: "3, 3" }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "2, 2" }, { name: r, shows: "4, 4" }] } }
-expectedFailures:
-    cells:
-        ref: "#5131"
-        reason: "a name read through the conditional or the select reads the other branch's too, a false cycle"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.y"'
-            - 'after the load: unexpected error doenet-e0094 at "$s.z"'
-            - 'after the load: unexpected error doenet-e0094 at "$s.w"'
-            - 'after the load: unexpected error doenet-e0094 at "$dd.u"'
-            - 'after the load: unexpected error doenet-e0094 at "$dd.v"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): r shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.y"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$s.z"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$s.w"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$dd.u"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$dd.v"'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): r shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.y"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$s.z"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$s.w"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$dd.u"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$dd.v"'
-            - 'after the load: unexpected error doenet-e0005 at "$cc.y"'
-            - 'after the load: unexpected error doenet-e0005 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0005 at "$s.w"'
-            - 'after the load: unexpected error doenet-e0005 at "$s.z"'
-            - 'after the load: unexpected error doenet-e0005 at "$dd.v"'
-            - 'after the load: unexpected error doenet-e0005 at "$dd.u"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$cc.y"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$s.w"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$s.z"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$dd.v"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "$dd.u"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$cc.y"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$s.w"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$s.z"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$dd.v"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "$dd.u"'
 ```
 
 ```yaml case
@@ -5571,19 +5523,6 @@ doenetML: |
     <p name="r"><list name="s" type="text">a <text>$s[$k]</text></list></p>
     <p name="u"><list name="c" type="number">$d[$k] 2</list> <list name="d" type="number"><number>$c[2]</number></list></p>
 expect: { showsOf: [{ name: p, shows: "b, b b" }, { name: q, shows: "true, true true" }, { name: r, shows: "a, a" }, { name: u, shows: "2, 2 2" }] }
-expectedFailures:
-    cells:
-        ref: "#5136"
-        reason: "in all but the last, a false cycle: an error at each reference on it"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'after the load: unexpected error doenet-e0005 at "$x"'
-            - 'after the load: unexpected error doenet-e0005 at "$t[$n]"'
-            - 'after the load: unexpected error doenet-e0005 at "$y"'
-            - 'after the load: unexpected error doenet-e0005 at "$b[$n]"'
-            - 'after the load: unexpected error doenet-e0005 at "$s[$k]"'
 ```
 
 ```yaml case
@@ -6113,14 +6052,6 @@ doenetML: <graph><group name="g"><point name="a">(1,2)<label>$g</label></point><
 expect: { renders: { a: { label: "\\(\\left( 1, 2 \\right)\\)" } } }
 steps:
     - { do: drag, name: a, to: [3, 4], expect: { renders: { a: { label: "\\(\\left( 3, 4 \\right)\\)" } } } }
-expectedFailures:
-    cells:
-        ref: "#5517"
-        reason: "a cycle"
-        fails:
-            - 'after the load: renders a: label'
-            - 'unexpected error doenet-e0005 at "$g"'
-            - 'after step 1 (drag): renders a: label'
 ```
 
 ```yaml case

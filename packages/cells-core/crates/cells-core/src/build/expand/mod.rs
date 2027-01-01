@@ -2850,7 +2850,14 @@ impl<'c> Builder<'c> {
                     }
                     _ => None,
                 };
-                let referent = self.single_component(target, plan)?;
+                let mut referent = self.single_component(target, plan)?;
+                // A group of one left uncopied is the one it holds
+                // (NAMES-1.3, #5517), as the template graph has it.
+                while self.components.component_type[referent.index()].plays(Role::Group)
+                    && let [one] = self.shown_child_comps(referent)[..]
+                {
+                    referent = one;
+                }
                 let component_type = self.components.component_type[referent.index()];
                 // What a bare reference to it reads as: its type's, else
                 // what planning decided of it (an answer's submitted

@@ -27,6 +27,7 @@ mod joined_refs;
 mod json;
 mod math_cases;
 mod no_case;
+mod own_branch;
 mod parse_errors;
 
 pub use crate::limits::MAX_DAST_DEPTH;
@@ -934,7 +935,7 @@ impl Dast {
                             out.push('$');
                             out.push_str(&self.macro_written(c));
                         }
-                        _ => out.push_str(self.str(c)),
+                        _ => out.push_str(self.written_text(c)),
                     }
                 }
                 out.push(']');
@@ -1317,6 +1318,7 @@ impl Dast {
         self.write_bare_true();
         self.take_out_bare_calls();
         self.settle_fixed_settings();
+        self.read_own_branch();
         self.hide_empty_values(crate::components::attr_takes_one_value);
         self.take_out_references_to_nothing(crate::components::attr_takes_one_of_any);
         crate::components::values::sequence_parameters::take_out_invalid(self);
@@ -1413,7 +1415,8 @@ impl Dast {
     /// Writes a count of a selection or a sampler that is a number and not
     /// a whole one as the nearest whole number, a half up, and one below 0
     /// as 0 (CHOICES-2.5, sampleRandomNumbers.num-samples), so every stage
-    /// reads the count it draws.
+    /// reads the count it draws. So is one written as math, `1+2`
+    /// (ATTRIBUTES-1.1).
     fn round_counts(&mut self) {
         for n in NodeId::below(self.len()) {
             if self.kind(n) != NodeKind::Element {
@@ -1429,9 +1432,13 @@ impl Dast {
             };
             if let &[text] = self.attr_children(a)
                 && self.kind(text) == NodeKind::Text
-                && let Ok(v) = self.str(text).trim().parse::<f64>()
+                && let said = self.str(text).trim()
+                && let Some((v, number)) = match said.parse::<f64>() {
+                    Ok(v) => Some((v, true)),
+                    Err(_) => crate::compile::constant_math(said).map(|v| (v, false)),
+                }
                 && v.is_finite()
-                && (v < 0.0 || v.fract() != 0.0)
+                && (!number || v < 0.0 || v.fract() != 0.0)
             {
                 let whole = crate::program::js_round(v).max(0.0) + 0.0;
                 let was = self.str_id(text);

@@ -702,9 +702,16 @@ impl<'c> Stamp<'c> {
                 }
             }
             (at, None) => {
-                let Some(referent) = self.single_component(at) else {
+                let Some(mut referent) = self.single_component(at) else {
                     return;
                 };
+                // A group of one left uncopied (the one a point is in, in the
+                // point's label) is the one it holds (NAMES-1.3, #5517).
+                while self.component_type(referent).plays(Role::Group)
+                    && let [one] = self.shown_children(referent)[..]
+                {
+                    referent = one;
+                }
                 let rt = self.component_type(referent);
                 // What a bare reference to it reads as: its type's, else
                 // what planning decided of it (an answer's submitted

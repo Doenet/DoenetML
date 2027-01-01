@@ -3,7 +3,8 @@
 //! (`createVectors`, `height`), so that a reference in one is refused. One
 //! whole reference to a `<boolean>`, a `<number>` or a `<text>` that holds a
 //! constant, which no reader and no action can change, is written as what it
-//! holds, and every reader has it (ATTRIBUTES-1.2). Any other reference
+//! holds, and every reader has it (ATTRIBUTES-1.2). So is an index that is
+//! one into a list that reads other values (NAMES-1.7). Any other reference
 //! stays as it is written.
 
 use std::collections::HashSet;
@@ -126,7 +127,8 @@ fn is_read_as_text(tag: &str, attr: &str) -> bool {
             }))
 }
 
-/// Whether an attribute of kind `kind` is read as its text alone.
+/// Whether an attribute of kind `kind` is read as its text alone. A count
+/// ([`AttrKind::Literal`]) reads a reference to a fixed number itself.
 fn of_text(kind: AttrKind) -> bool {
     matches!(
         kind,
@@ -134,7 +136,6 @@ fn of_text(kind: AttrKind) -> bool {
             | AttrKind::On
             | AttrKind::LiteralFlag
             | AttrKind::Number { .. }
-            | AttrKind::Literal { .. }
             | AttrKind::Text
             | AttrKind::Choice(_)
     )
@@ -142,58 +143,146 @@ fn of_text(kind: AttrKind) -> bool {
 
 impl Dast {
     /// Writes each setting read as written that is one reference to what
-    /// never changes as what that holds. Run once, at load.
+    /// never changes as what that holds, and each index that is one, into
+    /// what reads other values ([`Self::indices_among_reads`]). Run once, at
+    /// load.
     pub(super) fn settle_fixed_settings(&mut self) {
         let mut found = Vec::new();
         for n in NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element) {
             for a in self.attrs(n) {
                 if let &[m] = self.attr_children(a)
-                    && self.kind(m) == NodeKind::Macro
-                    && self.macro_path(m).len() == 1
-                    && !self.macro_has_index(m)
+                    && self.names_one_element(m)
                     && is_read_as_text(self.str(n), self.attr_name(a))
                 {
                     found.push((n, a, m));
                 }
             }
         }
-        if found.is_empty() {
+        let names = crate::compile::Names::default();
+        let indices = self.indices_among_reads(&names);
+        if found.is_empty() && indices.is_empty() {
             return;
         }
-        let names = crate::compile::Names::default();
         let parents = self.parents();
         let changed = self.elements_changed();
-        let settled: Vec<(AttrId, NodeId, String)> = (found.into_iter())
+        let says = |m: NodeId, from: NodeId| {
+            let to = names.only(self, self.strings.get(self.macro_path(m)[0]))?;
+            (!changed.contains(&to) && self.seen_from(&parents, to, from))
+                .then(|| self.fixed_value(to))?
+        };
+        let settings: Vec<(AttrId, NodeId, String)> = (found.into_iter())
             .filter_map(|(n, a, m)| {
-                let to = names.only(self, self.strings.get(self.macro_path(m)[0]))?;
-                if changed.contains(&to) || !self.seen_from(&parents, to, n) {
-                    return None;
-                }
-                let says = self.fixed_value(to)?;
-                let written = written_for(self.str(n), self.attr_name(a), says)?;
+                let written = written_for(self.str(n), self.attr_name(a), says(m, n)?)?;
                 Some((a, m, written))
             })
             .collect();
-        if settled.is_empty() {
+        let indices: Vec<(usize, NodeId, String)> = (indices.into_iter())
+            .filter_map(|(from, i, m)| match says(m, from)? {
+                Fixed::Number(k) => Some((i, m, k)),
+                _ => None,
+            })
+            .collect();
+        if settings.is_empty() && indices.is_empty() {
             return;
         }
         let mut w = super::DastWriter::resume(std::mem::take(self));
-        let mut made = Vec::with_capacity(settled.len());
-        for (a, m, value) in settled {
-            let was = w.intern(&format!(
-                "${}",
-                w.dast.macro_written(m).trim_start_matches('$')
-            ));
-            let value = w.intern(&value);
+        let mut made = Vec::with_capacity(settings.len() + indices.len());
+        let mut write = |w: &mut super::DastWriter, m: NodeId, value: &str| {
+            let was = w.intern(&format!("${}", w.dast.macro_written(m)));
+            let value = w.intern(value);
             let text = w.leaf(NodeKind::Text, value);
-            let d = &mut w.dast;
-            d.attr_c_start[a.index()] = d.children.len() as u32;
-            d.attr_c_count[a.index()] = 1;
-            d.children.push(text);
             made.push((text, was));
+            w.dast.children.push(text);
+            w.dast.children.len() as u32 - 1
+        };
+        for (a, m, value) in settings {
+            let at = write(&mut w, m, &value);
+            w.dast.attr_c_start[a.index()] = at;
+            w.dast.attr_c_count[a.index()] = 1;
+        }
+        for (i, m, value) in indices {
+            let at = write(&mut w, m, &value);
+            w.dast.idx_c_start[i] = at;
+            w.dast.idx_c_count[i] = 1;
         }
         *self = w.dast;
         self.rare_mut().settled.extend(made);
+    }
+
+    /// Whether `m` is a reference to an element by its name alone.
+    fn names_one_element(&self, m: NodeId) -> bool {
+        self.kind(m) == NodeKind::Macro && self.macro_path(m).len() == 1 && !self.macro_has_index(m)
+    }
+
+    /// Each index that is one reference (`$t[$n]`), into a list whose
+    /// content holds a reference: one entry of it may be read through
+    /// another, and which reads which is told by the index (NAMES-1.7,
+    /// #5136). With it, the element the reference is written in, where the
+    /// names are read from, and the index's place in `idx_c_start`.
+    fn indices_among_reads(&self, names: &crate::compile::Names) -> Vec<(NodeId, usize, NodeId)> {
+        let mut found = Vec::new();
+        for m in NodeId::below(self.len()).filter(|&m| self.kind(m) == NodeKind::Macro) {
+            if !self.macro_has_index(m) {
+                continue;
+            }
+            for part in self.macro_parts(m) {
+                let (s, c) = (
+                    self.path_i_start[part.index()] as usize,
+                    self.path_i_count[part.index()] as usize,
+                );
+                for (i, index) in (s..s + c).zip(self.part_indices(part)) {
+                    if let &[k] = index
+                        && self.names_one_element(k)
+                    {
+                        found.push((m, i, k));
+                    }
+                }
+            }
+        }
+        found.retain(|&(m, ..)| {
+            names
+                .only(self, self.strings.get(self.macro_path(m)[0]))
+                .is_some_and(|of| {
+                    (self.str(of) == "list" || self.str(of).ends_with("List"))
+                        && self.holds_a_reference(of)
+                })
+        });
+        if found.is_empty() {
+            return found;
+        }
+        let holders = self.holders();
+        found.retain_mut(|(m, ..)| match holders.get(m) {
+            Some(&holder) => {
+                *m = holder;
+                true
+            }
+            None => false,
+        });
+        found
+    }
+
+    /// The element each reference is written in, its content or an
+    /// attribute.
+    fn holders(&self) -> std::collections::HashMap<NodeId, NodeId> {
+        let mut holders = std::collections::HashMap::new();
+        for n in NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element) {
+            let written = (self.attrs(n)).flat_map(|a| self.attr_children(a));
+            for &k in self.children(n).iter().chain(written) {
+                if self.kind(k) == NodeKind::Macro {
+                    holders.insert(k, n);
+                }
+            }
+        }
+        holders
+    }
+
+    /// Whether the content of `n` holds a reference, however deep.
+    fn holds_a_reference(&self, n: NodeId) -> bool {
+        self.children(n).iter().any(|&k| match self.kind(k) {
+            NodeKind::Macro => true,
+            NodeKind::Element => self.holds_a_reference(k),
+            _ => false,
+        })
     }
 
     /// Each element's parent.

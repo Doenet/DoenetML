@@ -5,7 +5,7 @@
 use super::{PieceKind, condition_piece, conditions, operands};
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::{OpSpec, Reduction, VecOp};
 
@@ -77,6 +77,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
             value: Wire::constant(op.eval(&[])),
         });
         return Ok(wiring);
+    }
+    // There is no one reading of `a ⇒ b ⇒ c` (implies.operands).
+    if op == Reduction::Implies && counts.is_empty() && args.len() > 2 {
+        return Err(Error::Banned(format!(
+            "an <implies> of {} operands: it takes two, as in <implies>$a $b</implies>",
+            args.len()
+        )));
     }
     if counts.is_empty() {
         wiring.set_planned(Planned {

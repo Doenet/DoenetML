@@ -5845,6 +5845,22 @@ impl Outlining<'_> {
                     // several whole, a copy of it (LISTS-2.5, #3163).
                     self.orders_groups_copied(t, o) && self.rd().kept_whole(rt, r)
                 });
+            // One that holds the owner's own component alone, as a point's
+            // label naming the group the point is in, stands for that
+            // component here too: a copy would hold itself (NAMES-1.3,
+            // #5517).
+            let group_shown = group_shown
+                && !(rt == t
+                    && owner.is_some_and(|o| {
+                        self.rd().one_held(rt, r).is_some_and(|k| {
+                            std::iter::successors(Some(o), |x| {
+                                let up = self.outlined(t).elems[x.index()].name_scope;
+                                (up != ROOT_SCOPE).then_some(up)
+                            })
+                            .any(|x| x == k)
+                                && !self.outlined(t).elems[k.index()].component_type.container()
+                        })
+                    }));
             // So is a `<sort>` or `<shuffle>` of components (LISTS-2.5),
             // whose children are those it shows.
             let ordered = group_shown && self.shows_components_in_order(rt, r);
