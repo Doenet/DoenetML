@@ -3760,8 +3760,10 @@ wrapper of what it holds.
   `<math>$g</math>`). Where content is shown (`<p>$g</p>`), a bare reference shows the wrapper's
   content again. "One component" ignores blank text, comments, a `<setup>`, what holds nothing
   (VALUES-1.7), and, beside another component, one in error, whose error is the only one reported
-  (DIAGNOSTICS-2.4). It is decided at load, so a `<conditionalContent>` that could show something is
-  a component also while it shows nothing.
+  (DIAGNOSTICS-2.4). It is decided at load, whatever the
+  conditions are: a `<conditionalContent>` with something to show is a component also while it shows
+  nothing, or never will (`condition="false"`), so that no variant or setting decides whether a tag
+  can be made from the wrapper.
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
   nothing: an error, which says to name the component. What a bare reference gives where a value is
   read: REFERENCES-1.3. Among the items of a list, or of a tag that computes over

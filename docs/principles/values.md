@@ -1172,9 +1172,9 @@ expect:
 ```yaml case
 name: what holds nothing isn't counted among what a group holds, so a tag is made from the one component beside it, and is a blank with an info when there is none
 doenetML: |
-    <setup><group name="g"><group/><math>7</math></group><group name="h"><group/><group/></group><group name="k"><list/><math>8</math></group><list name="l0" type="math"/><group name="r"><repeat for="$l0" valueName="v"><math>$v</math></repeat><math>9</math></group><group name="c"><conditionalContent><case condition="false"><text>a</text></case></conditionalContent><math>6</math></group></setup>
-    <p name="p"><math extend="$g"/>|<math extend="$h"/>|<math extend="$k"/>|<math extend="$r"/>|<math extend="$c"/></p>
-expect: { showsOf: [{ name: p, shows: "7|＿|8|9|6" }], diagnostics: [{ level: info, marks: '<math extend="$h"/>' }] }
+    <setup><group name="g"><group/><math>7</math></group><group name="h"><group/><group/></group><group name="k"><list/><math>8</math></group><list name="l0" type="math"/><group name="r"><repeat for="$l0" valueName="v"><math>$v</math></repeat><math>9</math></group></setup>
+    <p name="p"><math extend="$g"/>|<math extend="$h"/>|<math extend="$k"/>|<math extend="$r"/></p>
+expect: { showsOf: [{ name: p, shows: "7|＿|8|9" }], diagnostics: [{ level: info, marks: '<math extend="$h"/>' }] }
 expectedFailures:
     js:
         ref: "#5009"
@@ -1182,7 +1182,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$r\"/>"'
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$c\"/>"'
     cells:
         ref: "#5009"
         reason: "what holds nothing is counted: a math from such a group is a blank or an error"
@@ -1193,7 +1192,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$h\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$k\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$c\"/>"'
 ```
 
 ```yaml case

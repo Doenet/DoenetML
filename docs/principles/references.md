@@ -3751,7 +3751,7 @@ expectedFailures:
 **Rule.** An `extend` shares its source's content and state, but for being open (a container's
 bullet below). It can have its own name and look
 different, but it can't change what the component makes or what its state can hold. Trying to is an
-error at load at the extend, which shows the error box in place of its content; the rest renders, and a
+error at load at the extend, which shows an error box for each in place of its content; the rest renders, and a
 reference to the extend in error is a blank (DIAGNOSTICS-2.5). The message names the tag, what it
 makes, why an extend can't change it, and what to write instead.
 - **Allowed on any extend:** a name, the attributes that change only how it looks (`hide`,
@@ -4669,32 +4669,54 @@ expect:
 ```
 
 ```yaml case
-name: each attribute and the children written in one extend of a repeat or a sampler are an error of their own, with one error box
+name: each attribute and the children written in one extend of a repeat or a sampler are an error of their own, each with its error box
 doenetML: |
     <setup><sampleRandomNumbers name="s" type="gaussian" numSamples="2" mean="0"/></setup>
     <p name="p"><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat>|<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>|<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>|after</p>
 expect:
-    showsOf: [{ name: p, shows: "a1, a2|⟦⟧|⟦⟧|after" }]
+    showsOf: [{ name: p, shows: "a1, a2|⟦⟧⟦⟧⟦⟧|⟦⟧⟦⟧|after" }]
     diagnostics:
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>', quotes: [for, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>', quotes: [valueName, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>', quotes: ["$r"], code: doenet-e0057 }
         - { level: error, marks: '<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>', quotes: [numSamples, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>', quotes: [mean, "$s"], code: doenet-e0056 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5968"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
-name: a name an extend of a repeat tries to give its value names nothing in what is written there, one more error, with one error box
+name: a name an extend of a repeat tries to give its value names nothing in what is written there, one more error, each with its error box
 principle: DIAGNOSTICS-2.7
 doenetML: |
     <p name="p"><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat>|<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat></p>
 expect:
-    showsOf: [{ name: p, shows: "a1, a2|⟦⟧" }]
+    showsOf: [{ name: p, shows: "a1, a2|⟦⟧⟦⟧⟦⟧⟦⟧" }]
     diagnostics:
         - { level: error, marks: $w, code: doenet-e0104 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: [for, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: [valueName, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: ["$r"], code: doenet-e0057 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5968"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -4753,17 +4775,28 @@ steps:
 ```
 
 ```yaml case
-name: an attribute written as a reference on an extend of a select or a conditional is one error, and nothing is said of its value
+name: an attribute written as a reference on an extend of a select or a conditional is one error, with its error box, and nothing is said of its value
 doenetML: |
     <booleanInput name="b"/><mathInput name="n" prefill="2"/>
     <p name="p"><select name="s"><option><text>a</text></option></select>|<select extend="$s" withReplacement="$b" numToSelect="$n"/></p>
     <p name="q"><conditionalContent name="c"><case condition="false"><text>b</text></case><else><text>a</text></else></conditionalContent>|<conditionalContent extend="$c" condition="$b"/></p>
 expect:
-    showsOf: [{ name: p, shows: "a|⟦⟧" }, { name: q, shows: "a|⟦⟧" }]
+    showsOf: [{ name: p, shows: "a|⟦⟧⟦⟧" }, { name: q, shows: "a|⟦⟧" }]
     diagnostics:
         - { level: error, marks: '<select extend="$s" withReplacement="$b" numToSelect="$n"/>', quotes: [withReplacement, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<select extend="$s" withReplacement="$b" numToSelect="$n"/>', quotes: [numToSelect, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<conditionalContent extend="$c" condition="$b"/>', quotes: [condition, "$c"], code: doenet-e0056 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5968"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
