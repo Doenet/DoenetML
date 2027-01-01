@@ -1,6 +1,23 @@
 # What the streams cost, and what would lower it
 
-First report, 2026-12-31. Measured: the orchestrator and five streams (T, Y1, P1, I and one fix stream, C9), 15:00Z to about 21:20Z, with `orchestration/token-usage.py`. Three more fix streams are still to come, so figures for fix work rest on C9 alone.
+First report, 2026-12-31. Measured: the orchestrator and five streams (T, Y1, P1, I and one fix stream, C9), 15:00Z to about 21:20Z, with `orchestration/token-usage.py`. The table and the savings below are from that day. **The update that follows corrects them** where later figures differ.
+
+## Update, 2027-01-01
+
+- **Two more fix streams, C14 and C1, look like C9.** They cost 11,339 and 12,804 units, and 42% to 44% of it is re-reading context. Reading and searching files is a third of the cost in all three (33% to 36%). Test, lint and build commands reached about 30% in C14, which ran `cargo test` 161 times.
+- **Smaller start (change 2): works, and better than estimated.** The first session in the new environment started at 39k tokens, against about 80k. That is 2 units a call, or 7% to 10% of a stream's cost, for new sessions only.
+- **Restarting pays sooner.** With the smaller start, a restart instead of a compaction earns itself back after about 85 calls, and at any other time after about 145. These are estimates; set-up alone was measured at about 190 units.
+- **Waiting once (change 4): less polling, but no clear saving yet.** See the table. Streams now end their turn and are woken instead, which also costs calls. Better wording: wait for a job of up to ten minutes in one foreground command, and end the turn only for a longer one.
+- **Pauses can be expensive.** Both trial sessions waited over an hour for a review, lost their cache and wrote their whole context again: about 700 and 415 units of their own model. After a long pause, a fresh session with a short note is cheaper.
+- **Cheaper model (change 1): see `trial.md`.** The saving looks nearer 4% to 5% of the total than 9%, if a quarter of the work moves.
+
+| Share of cost, before and after 21:45Z | T | Y1 | P1 | I | C14 | C1 |
+|---|---|---|---|---|---|---|
+| Waiting and polling | 5%, 1% | 7%, 3% | 16%, 6% | 12%, 0% | 1%, 1% | 4%, 2% |
+| Ending turns and fetching notifications | 15%, 20% | 12%, 28% | 5%, 6% | 6%, 22% | 0%, 8% | 2%, 2% |
+| Both | 20%, 21% | 19%, 31% | 21%, 12% | 18%, 22% | 1%, 9% | 6%, 4% |
+
+The work differed between the two periods, and some wakes are messages and not finished jobs, so this shows a direction and not an effect. The script also counts builds in the background as idle time.
 
 **In short:** about half the cost is sessions re-reading their own context, a little at every tool call. So cost follows the number of calls, not build or test time. The best levers are a cheaper model for well-defined tasks (untested), fewer calls for waiting and reading, and a smaller starting context. Restarting sessions, compacting much earlier and a build cache would save few tokens.
 
@@ -41,7 +58,7 @@ Changes 1 to 5 all touch how the streams work, so they are the maintainer's choi
 
 ## What would not save much
 
-- **Avoiding pauses.** I expected long pauses to be costly, because the cache expires after an hour. In these six sessions it never did. Results from the stream blocked on a prompt are still to come.
+- **Avoiding pauses.** I expected long pauses to be costly, because the cache expires after an hour. In these six sessions it never did. The trial sessions later did lose it: see the update.
 - **Fresh sessions in place of long ones.** Replacing a 300k session pays only after some 30 to 50 calls, and it loses what the session has learned. It makes sense at a change of topic, not on a schedule.
 - **Compacting earlier.** Sessions compact near 366k. A limit around 230k to 250k might save the orchestrator 5% to 10%. For streams that read a lot it saves about nothing, and a 200k limit would cost C9 more.
 - **Faster builds, or a build cache.** These save time, not many tokens. Test, lint and build commands are 11% to 20% of a stream's cost, but most of that is the call itself (re-reading and output), which a faster command doesn't change. Running fewer of them would save some. The time is real, though: C9 spent 146 minutes in `cargo test`.
