@@ -6,6 +6,7 @@
 use super::choice_repeats::Copier;
 use super::{Dast, NodeId, NodeKind};
 use crate::components::ComponentType;
+use crate::components::types::TypeKind;
 use crate::fx::HashMap;
 
 /// An answer whose content isn't one run with no award beside it.
@@ -174,9 +175,13 @@ impl Dast {
                     let ty = ComponentType::from_tag(tag)?;
                     if crate::components::PropType::Is(ty).value_kind().is_some() {
                         Part::Content
-                    } else if ty.is_input()
+                    } else if !ty.is_block()
+                        && ty.typing().map(|t| t.kind) != Some(TypeKind::Object)
+                        || ty.is_input()
+                        || ty.is_function()
+                        || ty.default_prop().is_some()
                         || ty.shows_equation()
-                        || tag == "answer"
+                        || matches!(tag, "answer" | "choice" | "men")
                         || ty.records_on_submit()
                     {
                         return None;
