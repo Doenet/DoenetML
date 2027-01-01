@@ -1583,12 +1583,6 @@ expect:
         - { level: error, marks: '<mathInput prefill="2"/>', quotes: ["`<choice>`"] }
         - { level: error, marks: '<mathInput prefill="3"/>', quotes: ["`<choice>`"] }
         - { level: error, marks: '<mathInput prefill="4"/>', quotes: ["`<choice>`"] }
-expectedFailures:
-    cells:
-        ref: "#5386"
-        reason: "a copy of an answer that writes choices of its own is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer copy=\"$a0\"><choice><mathInput prefill=\"4\"/></choice></answer>"'
 ```
 
 ```yaml case

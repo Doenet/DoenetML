@@ -1,8 +1,9 @@
 //! `<answer copy="$a" symbolicEquality/>`: a `copy` is its source's DoenetML
 //! written again where it is, with what the copy writes over it (COPIES-1.1,
 //! COPIES-1.9). One that writes an attribute deciding how it grades is written
-//! so, before anything is planned. One that writes content of its own stays a
-//! copy, which planning makes of its source's children and its own
+//! so, before anything is planned; so is one that writes `<choice>`s of its
+//! own, which come after its source's (COPIES-1.10, #5386). One that writes
+//! other content stays a copy, which planning makes of its source's children and its own
 //! (ADR 0056), and takes the attributes of its source it doesn't write.
 
 use super::choice_repeats::{Copier, Iteration};
@@ -24,7 +25,8 @@ pub(super) struct CopiedAnswer {
     /// The attributes it takes from its source, and those it writes but the
     /// one that names the source, where it is written again.
     attrs: Vec<AttrId>,
-    /// The source's children, where it is written again.
+    /// The source's children, where it is written again: those the copy
+    /// writes come after them.
     children: Option<Vec<NodeId>>,
 }
 
@@ -99,6 +101,20 @@ impl Dast {
         })
     }
 
+    /// Whether what answer `n` holds, but a label or a description, is
+    /// `<choice>`s, one or more.
+    fn holds_choices_alone(&self, n: NodeId) -> bool {
+        let mut held = (self.children(n).iter().copied()).filter(|&k| !self.is_space(k));
+        self.has_content(n)
+            && held.all(|k| {
+                self.kind(k) == NodeKind::Element
+                    && matches!(
+                        self.str(k),
+                        "choice" | "label" | "shortDescription" | "description"
+                    )
+            })
+    }
+
     fn copied_answer(&self, copy: NodeId, named: &[(&str, NodeId)]) -> Option<CopiedAnswer> {
         // Its source, and what that is made from in turn, to the one that
         // writes the content.
@@ -141,7 +157,8 @@ impl Dast {
         }
         let again = alone
             && self.copy_kind(copy) == Some(CopyKind::Copy)
-            && (self.children(copy).iter()).all(|&k| self.is_space(k))
+            && ((self.children(copy).iter()).all(|&k| self.is_space(k))
+                || self.holds_choices_alone(copy) && self.holds_choices_alone(source))
             && !sources[1..sources.len() - 1]
                 .iter()
                 .any(|&n| self.has_content(n))
@@ -156,7 +173,19 @@ impl Dast {
                     .filter(|&a| !super::is_extend_attr(self.attr_name(a)))
                     .chain(attrs)
                     .collect(),
-                children: Some(self.children(source).to_vec()),
+                // A label the copy writes is in place of its source's.
+                children: Some(
+                    (self.children(source).iter().copied())
+                        .filter(|&k| {
+                            self.kind(k) != NodeKind::Element
+                                || self.str(k) == "choice"
+                                || !(self.children(copy).iter()).any(|&own| {
+                                    self.kind(own) == NodeKind::Element
+                                        && self.str(own) == self.str(k)
+                                })
+                        })
+                        .collect(),
+                ),
             });
         }
         (!attrs.is_empty()).then_some(CopiedAnswer {
@@ -271,6 +300,7 @@ impl Copier<'_> {
             if let Some(children) = &c.children {
                 let kids: Vec<NodeId> = (children.iter())
                     .map(|&k| self.node(k, &Iteration::NONE, false))
+                    .chain(d.children(c.copy).iter().copied())
                     .collect();
                 self.b.set_children(c.copy, &kids);
             }

@@ -83,9 +83,10 @@ fn an_inline_copy_of_a_source_with_an_input_in_a_choice_is_an_error_at_it() {
 }
 
 #[test]
-fn a_copy_of_an_answer_of_choices_that_writes_choices_is_refused() {
-    // Once a core bug; refused loudly at the copy (#5386).
-    let src = r#"<answer name="a0" inline><choice credit="1">a</choice></answer><answer copy="$a0"><choice>b</choice></answer>"#;
+fn a_copy_of_an_answer_with_a_choice_input_that_writes_choices_is_refused() {
+    // Once a core bug; refused loudly at the copy (#5386). One of an answer
+    // of `<choice>`s has them: `a_copy_of_an_answer_that_adds_choices`.
+    let src = r#"<answer name="a0" inline><choiceInput><choice credit="1">a</choice></choiceInput></answer><answer copy="$a0"><choice>b</choice></answer>"#;
     let codes: Vec<_> = errors(src).iter().map(|d| d.code).collect();
     assert_eq!(codes, ["cells-unsupported"]);
 }

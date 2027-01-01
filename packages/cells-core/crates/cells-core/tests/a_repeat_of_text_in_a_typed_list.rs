@@ -32,8 +32,5 @@ fn one_in_a_tag_is_an_item() {
     )
     .unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
-    assert_eq!(
-        doc.rendered_text(doc.resolve_path("p").unwrap()),
-        "1², 2²"
-    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1², 2²");
 }
