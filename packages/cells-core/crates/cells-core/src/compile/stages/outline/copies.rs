@@ -6564,6 +6564,14 @@ fn same_points(a: ComponentType, b: ComponentType) -> bool {
     }
 }
 
+/// Whether a component of type `ty` is one number, math, text or boolean.
+fn is_one_value(ty: ComponentType) -> bool {
+    matches!(
+        crate::components::PropType::Is(ty).value_kind(),
+        Some(ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Boolean)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use crate::compile::*;
@@ -6599,12 +6607,4 @@ mod tests {
             assert_eq!(tpl.plan(e).extend.is_some(), copy, "{name}");
         }
     }
-}
-
-/// Whether a component of type `ty` is one number, math, text or boolean.
-fn is_one_value(ty: ComponentType) -> bool {
-    matches!(
-        crate::components::PropType::Is(ty).value_kind(),
-        Some(ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Boolean)
-    )
 }
