@@ -54,7 +54,7 @@ Spec cases and spec prose (`docs/principles/*.md` Status text included); math pa
 - **Disk:** run cargo tests with `CARGO_PROFILE_DEV_DEBUG=0`. A full test build otherwise takes about 50 GB. A full disk silently voids test runs, so check `df` if results look odd. `cargo clean` is blocked by a hook; deleting files in your own checkout's `packages/cells-core/target/debug/deps` or `incremental` is fine.
 - **Setup:** the container starts with no `node_modules`, no wasm target and no `wasm-pack`. AGENTS.md and `packages/cells-core/README.md` say what to build. The wasm build's download of binaryen from GitHub releases is blocked here: install the npm package `binaryen` outside the repo and put its `wasm-opt` on the PATH.
 
-A red that isn't yours is reported only after a fresh build: pull, rebuild what the test reads (`npm run build:rust:test -w @doenet/cells-core` for the test wasm, the `dist` of the `@doenet/*` packages it imports, `@doenet/i18n` among them), and run that one test again. Two false alarms on 2026-12-31 were stale builds.
+A red that isn't yours is reported only after a fresh build: pull, rebuild what the test reads (`npm run build:rust -w @doenet/cells-core` for `pkg/`, which the spec cases load, `npm run build:rust:test -w @doenet/cells-core` for the test wasm, the `dist` of the `@doenet/*` packages it imports, `@doenet/i18n` among them), and run that one test again. Two false alarms on 2026-12-31 were stale builds.
 
 ## Waiting and calls
 
