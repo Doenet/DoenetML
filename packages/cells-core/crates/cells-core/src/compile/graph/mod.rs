@@ -2345,6 +2345,9 @@ impl<'c> Stamp<'c> {
                         }
                         inputs.push(input);
                     }
+                    if spec.joins_truths() {
+                        self.g.author_ops.push(from);
+                    }
                     Def::op(GraphOp::Spec(**spec), inputs)
                 }
                 Flow::VecOut(head, k) => Def::VecOut(self.g.port(t, e, head.index()), *k),

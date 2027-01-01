@@ -4402,6 +4402,10 @@ impl<'c> Builder<'c> {
                         }
                         inputs.push(slot);
                     }
+                    if spec.joins_truths() {
+                        let slot = self.slot(comp, pi);
+                        self.author_ops.push(slot);
+                    }
                     let source = self.op_source(**spec, &inputs);
                     self.op_scratch = inputs;
                     source

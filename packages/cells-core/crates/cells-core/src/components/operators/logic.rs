@@ -35,6 +35,44 @@ component! {
     planner: Plan(plan),
 }
 
+/// Connective `op` of operands `args` joined two by two, so that it runs
+/// backward to the one that changes where the others, fixed, leave it or
+/// its `not` (INTERACTION-2.2, #3208). None for one that joins more than two
+/// another way, or too many to be worth a cell each.
+fn of_two(wiring: &mut ElemWiring, op: Reduction, args: &[Port]) -> Option<Source> {
+    let (&last, rest) = args.split_last()?;
+    let (&first, between) = rest.split_first()?;
+    let spec = match op {
+        Reduction::All => OpSpec::And,
+        Reduction::Any => OpSpec::Or,
+        _ if !between.is_empty() => return None,
+        Reduction::Iff | Reduction::Xor => OpSpec::SameTruth,
+        Reduction::Implies => OpSpec::Or,
+        _ => return None,
+    };
+    if args.len() > 8 {
+        return None;
+    }
+    // A blank is as false (VALUES-1.3): `not` of each is what compares.
+    let mut not = |p| wiring.hidden(Source::computed(OpSpec::Not, vec![p]));
+    let (first, last) = match op {
+        Reduction::Implies => (not(first), last),
+        Reduction::Iff | Reduction::Xor => (not(first), not(last)),
+        _ => (first, last),
+    };
+    let joined = (between.iter()).fold(first, |a, &b| {
+        wiring.hidden(Source::computed(spec, vec![a, b]))
+    });
+    let value = Source::computed(spec, vec![joined, last]);
+    Some(match op {
+        Reduction::Xor => {
+            let same = wiring.hidden(value);
+            Source::computed(OpSpec::Not, vec![same])
+        }
+        _ => value,
+    })
+}
+
 /// Its `value`: its connective, its tag's, over a hidden port per
 /// operand ([`operands`]), each read two-valued, a blank as false, so the
 /// boolean is never blank (VALUES-1.3); with none, what the connective
@@ -66,6 +104,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
     let mut read = operands(ctx, &mut wiring, entries, PieceKind::Boolean, false)?.into_iter();
     let args: Vec<Port> = (is_condition.into_iter())
         .filter_map(|c| if c { compared.next() } else { read.next() })
+        .collect();
+    if counts.is_empty()
+        && let Some(value) = of_two(&mut wiring, op, &args)
+    {
+        wiring.set_planned(Planned {
+            value: value.into(),
+        });
+        return Ok(wiring);
+    }
+    let args: Vec<Port> = (args.into_iter())
         .map(|p| wiring.hidden(Source::computed(OpSpec::Truthy, vec![p])))
         .collect();
     let reduce = |op: Reduction, args: Vec<Port>| {

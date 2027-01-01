@@ -141,6 +141,9 @@ impl SlotCells {
         {
             let both = match spec {
                 OpSpec::Add => Some((OpSpec::AddBoth, false)),
+                OpSpec::SameTruth => Some((OpSpec::Eq, false)),
+                OpSpec::And => Some((OpSpec::AndBoth, false)),
+                OpSpec::Or => Some((OpSpec::OrBoth, false)),
                 OpSpec::Sub => Some((OpSpec::SubBoth, false)),
                 OpSpec::RSub => Some((OpSpec::SubBoth, true)),
                 OpSpec::Mul => Some((OpSpec::MulBoth, false)),
