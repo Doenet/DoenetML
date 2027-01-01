@@ -153,6 +153,10 @@ describe("a cells diagnostic's args", () => {
             ["/", { line: 2, column: 3, offset: 18 }],
             ["1/", { line: 2, column: 5, offset: 20 }],
         ]);
+        // One that is all there is marks its tag, as a math's does.
+        expect(marked("<list>8/</list>", ["8/"])).toEqual([
+            ["<list>8/</list>", { line: 1, column: 1, offset: 0 }],
+        ]);
         // One that isn't written as it is read marks the list.
         const coded = "<list>3 &#47; 4</list>";
         expect(marked(coded, ["/"])).toEqual([

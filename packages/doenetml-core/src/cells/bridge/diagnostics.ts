@@ -109,8 +109,8 @@ const HALF_EXPRESSION = "cells-missing-operand";
 /**
  * Where entry `text` stands in the text written in `element`, the `nth`
  * from 0 of those alike: among spaces and commas, as a list splits its text
- * (LISTS-1.6). None where the text is not in the source as it is read (a
- * character reference in it).
+ * (LISTS-1.6). None where the text is all there is, or is not in the source as
+ * it is read (a character reference in it).
  */
 function entryPosition(
     element: any,
@@ -119,7 +119,12 @@ function entryPosition(
     source: string | undefined,
 ): Position | undefined {
     if (source === undefined || element?.type !== "element") return undefined;
-    for (const child of element.children ?? []) {
+    const children: any[] = element.children ?? [];
+    // What is all that is written in the tag is the tag's own (`<math>8/</math>`).
+    if (children.length === 1 && children[0].value?.trim() === text) {
+        return undefined;
+    }
+    for (const child of children) {
         const start = child?.position?.start;
         if (child?.type !== "text" || typeof start?.offset !== "number") {
             continue;
