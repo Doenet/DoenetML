@@ -472,7 +472,8 @@ functions in a math: `sum`, `prod`, `mean`, `median`, `variance`, `std`, `count`
 `sec`, `csc` and `cot` and their inverses, each with two names (`arcsin` or `asin`, `arccos` or
 `acos`, and so on to `arccot` or `acot`), the hyperbolic ones and their inverses (`sinh`, and `arcsinh` or `asinh`, and so on), `atan2`,
 `erf`, `re`, `im`, `arg`, and `det` and `trace`, of a matrix, or of a number, which is its own. `n!` is the factorial, `|x|` is `abs(x)`, and in LaTeX
-(math.format) `\lfloor x \rfloor` and `\lceil x \rceil` are `floor(x)` and `ceil(x)`. A word that
+(math.format) `\lfloor x \rfloor` and `\lceil x \rceil` are `floor(x)` and `ceil(x)`, `\max` and `\min` are
+`max` and `min`, and a function with no LaTeX command of its own is `\operatorname{…}` of its name. A word that
 isn't a function is the product of its letters (math.split-symbols): `product`, `var`, `stdev` and
 `factorial` aren't functions.
 
@@ -531,6 +532,31 @@ expect:
         - { ref: $m1.isNumber, value: false }
         - { ref: $m2.isNumber, value: true }
         - { ref: $m3.isNumber, value: false }
+```
+
+```yaml case
+principle: math.format
+name: max, min, mod and the statistics are functions in LaTeX too, kept as written until a full simplify computes them
+doenetML: |
+    <p name="k"><math format="latex">\operatorname{max}(3,17,1)</math>|<math format="latex">\operatorname{min}(3,17,1)</math>|<math format="latex">\operatorname{mean}(3,17,1)</math>|<math format="latex">\operatorname{median}(3,17,1)</math>|<math format="latex">\operatorname{sum}(3,17,1)</math>|<math format="latex">\operatorname{prod}(3,17,1)</math>|<math format="latex">\operatorname{variance}(3,17,1)</math>|<math format="latex">\operatorname{std}(13,25,1)</math>|<math format="latex">\operatorname{count}(3,17,1)</math>|<math format="latex">\operatorname{mod}(17,3)</math></p>
+    <p name="s"><math format="latex" simplify>\operatorname{max}(3,17,1)</math>|<math format="latex" simplify>\operatorname{min}(3,17,1)</math>|<math format="latex" simplify>\operatorname{mean}(3,17,1)</math>|<math format="latex" simplify>\operatorname{median}(3,17,1)</math>|<math format="latex" simplify>\operatorname{sum}(3,17,1)</math>|<math format="latex" simplify>\operatorname{prod}(3,17,1)</math>|<math format="latex" simplify>\operatorname{variance}(3,17,1)</math>|<math format="latex" simplify>\operatorname{std}(13,25,1)</math>|<math format="latex" simplify>\operatorname{count}(3,17,1)</math>|<math format="latex" simplify>\operatorname{mod}(17,3)</math></p>
+    <p name="c"><math format="latex">\max(x,3)</math>|<math format="latex">\min(x,3)</math>|<math format="latex" simplify>\max(7,3)</math>|<math format="latex" simplify>\min(7,3)</math></p>
+expect:
+    showsOf:
+        - { name: k, shows: '\operatorname{max}(3, 17, 1)|\operatorname{min}(3, 17, 1)|\operatorname{mean}(3, 17, 1)|\operatorname{median}(3, 17, 1)|\operatorname{sum}(3, 17, 1)|\operatorname{prod}(3, 17, 1)|\operatorname{variance}(3, 17, 1)|\operatorname{std}(13, 25, 1)|\operatorname{count}(3, 17, 1)|\operatorname{mod}(17, 3)' }
+        - { name: s, shows: "17|1|7|3|21|51|76|12|3|2" }
+        - { name: c, shows: '\operatorname{max}(x, 3)|\operatorname{min}(x, 3)|7|3' }
+expectedFailures:
+    cells:
+        ref: "#5950"
+        reason: "each name is a symbol times what is in the parentheses, and `\\max` and `\\min` are blanks with a warning"
+        fails:
+            - 'after the load: s shows'
+            - 'after the load: c shows'
+            - 'after the load: unexpected warning cells-bad-math at "<math format=\"latex\">\\max(x,3)</math>"'
+            - 'after the load: unexpected warning cells-bad-math at "<math format=\"latex\">\\min(x,3)</math>"'
+            - 'after the load: unexpected warning cells-bad-math at "<math format=\"latex\" simplify>\\max(7,3)</math>"'
+            - 'after the load: unexpected warning cells-bad-math at "<math format=\"latex\" simplify>\\min(7,3)</math>"'
 ```
 
 ```yaml case

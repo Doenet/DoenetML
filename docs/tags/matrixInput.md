@@ -779,17 +779,31 @@ steps:
 
 ```yaml case
 name: a reference to a matrix written in the input binds it too
-principle: INTERACTION-1.1
-doenetML: <matrix name="M"><row>a b</row></matrix><matrixInput name="mi" showSizeControls="false">$M</matrixInput><matrixInput name="mj" showSizeControls="false">$M.matrix</matrixInput><p name="p">$mi.text $mj.text</p>
-expect: { showsOf: [{ name: p, shows: "[[a, b]] [[a, b]]" }] }
+principle: [INTERACTION-1.1, matrixInput.bound-fixed-size]
+doenetML: <matrix name="M"><row>a b</row></matrix><matrixInput name="mi">$M</matrixInput><matrixInput name="mj" showSizeControls="false">$M.matrix</matrixInput><p name="p">$mi.text $mj.text</p>
+expect:
+    showsOf: [{ name: p, shows: "[[a, b]] [[a, b]]" }]
+    diagnostics: [{ level: info, marks: '<matrixInput name="mi">$M</matrixInput>' }]
 steps:
     - { do: typeMath, name: mj, box: [1, 1], value: "1", expect: { showsOf: [{ name: p, shows: "[[1, b]] [[1, b]]" }] } }
+expectedFailures:
+    js:
+        ref: "#5249"
+        reason: "no info at load"
+        fails:
+            - 'no info at "<matrixInput name=\"mi\">$M</matrixInput>"'
+    cells:
+        ref: "#5249"
+        reason: "no info at load"
+        fails:
+            - 'no info at "<matrixInput name=\"mi\">$M</matrixInput>"'
 ```
 
 ### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
 
 **Statement.** A `<vector>` keeps its dimension (INTERACTION-1.6) and a `<matrix>` its size, and
-nothing bound to one can change it, so a matrix input bound to one shows its entries and doesn't
+nothing bound to one can change it, so a matrix input bound to one, by `bindValueTo` or by a
+reference written in it, shows its entries and doesn't
 draw its size controls. Unless `showSizeControls="false"` is written, an info at the input, at load,
 says why. An action that sets its size can never work: an error at load, at the action
 (ACTIONS-1.4).
