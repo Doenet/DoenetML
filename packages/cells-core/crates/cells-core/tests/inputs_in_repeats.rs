@@ -83,11 +83,14 @@ fn a_reference_to_a_repeat_of_inputs_is_their_values() {
 fn items_of_several_components_are_refused() {
     let several = r#"<repeat for="1 2"><group><number>4</number> t</group></repeat>"#;
     check(&format!("<sort>{several}</sort>"), "", &["doenet-e0077"]);
-    check(
-        &format!("<shuffle>{several}</shuffle>"),
-        "",
-        &["cells-unsupported"],
+    // A group of one beside text is an item whole, as one written in the
+    // shuffle is (#3163).
+    check(&format!("<shuffle>{several}</shuffle>"), "4 t, 4 t", &[]);
+    let (text, codes) = shown(
+        r#"<shuffle><repeat for="1 2" valueName="v"><group><number>$v</number> t</group></repeat></shuffle>"#,
     );
+    assert!(text == "1 t, 2 t" || text == "2 t, 1 t", "{text}");
+    assert!(codes.is_empty(), "{codes:?}");
     check(
         "<shuffle><group>a <number>1</number></group><number>1</number></shuffle>",
         "",
