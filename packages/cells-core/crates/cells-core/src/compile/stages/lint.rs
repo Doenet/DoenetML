@@ -606,14 +606,21 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         };
         text.contains(',').then_some(text)
     }
+    /// Whether `n` joins another list's entries: made as a `copy`, or with
+    /// a reference among its items. In a list with neither, the spec has no
+    /// info at a point written there ("a point written in a list of texts
+    /// is its coordinates", lists.md).
+    fn joins_others(d: &Dast, n: NodeId) -> bool {
+        d.attr_peek(n, "copy").is_some()
+            || (d.children(n).iter()).any(|&c| d.kind(c) == NodeKind::Macro)
+    }
     fn entries(d: &Dast, n: NodeId, texts: Texts, deep: u8, out: &mut Vec<String>) {
+        let coordinates = texts == Texts::Pieces && joins_others(d, n);
         for &c in d.children(n) {
             match d.kind(c) {
                 // A reference to one alone (`$P`).
                 NodeKind::Macro
-                    if texts == Texts::Pieces
-                        && d.macro_path(c).len() == 1
-                        && !d.macro_has_index(c) =>
+                    if coordinates && d.macro_path(c).len() == 1 && !d.macro_has_index(c) =>
                 {
                     let name = d.strings.get(d.macro_path(c)[0]).trim();
                     let mut named = NodeId::below(d.len()).filter(|&x| {
@@ -623,7 +630,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                         out.extend(coordinates_text(d, x));
                     }
                 }
-                NodeKind::Element if texts == Texts::Pieces && coordinates_text(d, c).is_some() => {
+                NodeKind::Element if coordinates && coordinates_text(d, c).is_some() => {
                     out.extend(coordinates_text(d, c));
                 }
                 NodeKind::Text if texts == Texts::Pieces => {

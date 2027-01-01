@@ -3110,7 +3110,10 @@ pub(crate) fn attr_is_read(tag: &str, attr: &str) -> bool {
         .iter()
         .any(|a| attr.eq_ignore_ascii_case(a))
         || ComponentType::from_tag(tag).is_some_and(|ty| {
-            (ty.def().attributes.iter()).any(|a| crate::dast::same_attr(attr, a.name))
+            // `switchable`: a click is decided by it as written (the
+            // bridge's `switchFlag`), so one that is neither is taken out.
+            (ty.def().attributes.iter())
+                .any(|a| a.name != "switchable" && crate::dast::same_attr(attr, a.name))
         })
 }
 

@@ -28,6 +28,12 @@ fn it_is_an_error_read_as_not_written() {
         "30, 60|50, 50",
         2,
     );
+    // Sizes are separated by spaces or by commas.
+    check(
+        r#"<sideBySide name="a" widths="30%, 70%"><p>a</p><p>b</p></sideBySide><p name="p">$a.widths</p>"#,
+        "30, 70",
+        0,
+    );
     check(
         r#"<spreadsheet><column width="-10%"/><column width="0"/><column width="20%"/></spreadsheet><p name="p">a</p>"#,
         "a",
