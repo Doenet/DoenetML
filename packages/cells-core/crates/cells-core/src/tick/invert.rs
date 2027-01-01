@@ -761,7 +761,9 @@ impl RequestEngine<'_> {
             return;
         }
         if first_wins {
-            coords.sort_by_key(|&(cell, value)| self.cells.get(cell.index()) == Some(&value));
+            crate::order::InOrder::order_by_key(coords.as_mut_slice(), |&(cell, value)| {
+                self.cells.get(cell.index()) == Some(&value)
+            });
             self.make_ranks(coords.len() as u32);
         }
         for (cell, value) in coords {
