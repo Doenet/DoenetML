@@ -6182,14 +6182,50 @@ impl<'a> PlanCtx<'_, 'a> {
                 let id = self.p.ar.arena.push(Expr::Cell(*p));
                 // An iteration's value (`$v`) is written through: a number
                 // has no expression of its own to write (INTERACTION-1.7).
+                // So is a math of one.
                 let text = match self.ref_elem_type(*p) {
                     Some(ty) if ty == crate::components::Role::MathValue.ty() => SymText::Piece(*p),
+                    Some(_) if self.holds_an_iterations_value(*p) => SymText::Piece(*p),
                     _ => SymText::Leaf(*p),
                 };
                 self.p.ar.sym_text.insert(id, text);
                 Some(id)
             }
         }
+    }
+
+    /// Whether `p` names an element that holds one reference alone, the
+    /// `valueName` of a repeat it is in (`<math>$v</math>`).
+    fn holds_an_iterations_value(&self, p: RefId) -> bool {
+        let (rd, d) = (&self.p.rd, self.p.rd.dast);
+        let Some((mut t, e)) = rd.static_target(&self.p.ar, self.t, p) else {
+            return false;
+        };
+        let node = rd.own_row(t, e).node;
+        if node == NodeId::NONE {
+            return false;
+        }
+        let mut held = (d.children(node).iter()).filter(|&&k| {
+            !(d.kind(k) == crate::dast::NodeKind::Text && d.str(k).trim().is_empty())
+        });
+        let (Some(&m), None) = (held.next(), held.next()) else {
+            return false;
+        };
+        if d.kind(m) != crate::dast::NodeKind::Macro || d.macro_has_index(m) {
+            return false;
+        }
+        let &[name] = d.macro_path(m) else {
+            return false;
+        };
+        let name = d.strings.get(name).trim();
+        while let Some((pt, pe)) = rd.outlined_parent(t) {
+            let repeat = rd.own_row(pt, pe).node;
+            if repeat != NodeId::NONE && d.word(repeat, "valueName") == Some(name) {
+                return true;
+            }
+            t = pt;
+        }
+        false
     }
 
     /// Reads text `p`, an entry of this list or an operand, by the
