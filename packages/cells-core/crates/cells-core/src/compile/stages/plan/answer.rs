@@ -376,6 +376,21 @@ impl<'a> Planning<'a> {
                     .into(),
             ));
         }
+        // A copy that writes no content, yet an attribute that decides how it
+        // grades, has none of its referent's children: refused, not an answer
+        // with nothing to check.
+        let content = (d.children(el).iter()).any(|&n| match d.kind(n) {
+            NodeKind::Element => !self.rd.is_presentation_child(n),
+            NodeKind::Macro => true,
+            NodeKind::Text => !d.str(n).trim().is_empty(),
+            NodeKind::Other => false,
+        });
+        if d.copy_kind(el).is_some() && !content {
+            return Err(Error::Unsupported(
+                "a copy of an <answer> that writes an attribute deciding how it grades: write the answer out"
+                    .into(),
+            ));
+        }
         // A copy of an answer of `<choice>`s that writes choices of its
         // own would add them to the choice input it makes, which this core
         // doesn't do yet (#5386): refused. An input in one of its choices,
