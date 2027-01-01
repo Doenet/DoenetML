@@ -7713,6 +7713,19 @@ impl<'a> SourceReader<'a> {
                         if !self.settled.answers_outlined {
                             return Err(Error::NoResponse(display.to_string()));
                         }
+                        // One the answer reads from outside it, by its path
+                        // (`$r[1].mi`, ANSWERS-2.1).
+                        if let Some(x) = self.response_by_path(ar, (cur_t, e), m, i + 1) {
+                            let ty = self.outlined(cur_t).elems[x.index()].component_type;
+                            let name = if record.1 { "submitted" } else { "response" };
+                            let sel = ty
+                                .resolve_prop(name)
+                                .ok_or_else(|| Error::NoResponse(display.to_string()))?;
+                            steps.push(Step::Elem(x));
+                            at = At::Elem(x);
+                            prop = Some(RefProp::of(ty, sel));
+                            break;
+                        }
                         responses_from = Some((cur_t, e, record.1, steps.len()));
                         continue;
                     }
@@ -16946,6 +16959,49 @@ impl SourceReader<'_> {
             .then_some(())?;
         let vsel = row.component_type.resolve_prop("selectedValues")?;
         Some((row.component_type, plan.steps.clone(), vsel))
+    }
+
+    /// The response of `answer` that records what the names of reference `m`
+    /// from place `i` on, with an index among them, are the path to from the
+    /// answer (`$a.submittedResponses.r[1].mi`, ANSWERS-1.2); None where it
+    /// records no such.
+    fn response_by_path(
+        &self,
+        ar: &mut Arenas,
+        answer: (TemplateId, ElemId),
+        m: NodeId,
+        i: usize,
+    ) -> Option<ElemId> {
+        let (t, e) = answer;
+        let made = self.settled.value_responses.get(&answer)?;
+        let scope = self.outlined(t).elems[e.index()].name_scope;
+        let head = self.dast.macro_path(m)[i];
+        let (hops, x) = self.lookup_in_doc(t, scope, head, 0, m).ok()??;
+        if hops != 0 {
+            return None;
+        }
+        let planned = ar.refs.len();
+        let (said, unnamed) = (ar.warnings.len(), ar.naming_nothing.clone());
+        // An index on its first name is read too.
+        let d = self.dast;
+        let part = d.macro_parts(m).nth(i)?;
+        if let Some(expr) = d.part_indices(part).next() {
+            let index = self.plan_index(ar, t, scope, expr, Written(d, m)).ok()?;
+            ar.index_given = Some((*expr.first()?, index));
+        }
+        let p = self.plan_from(ar, t, x, m, i).ok();
+        ar.index_given = None;
+        let key = p.and_then(|p| self.value_key(ar, t, p));
+        let found = key.and_then(|key| {
+            (made
+                .iter()
+                .find(|&&(p, _)| self.value_key(ar, t, p).as_ref() == Some(&key)))
+            .map(|&(_, x)| x)
+        });
+        ar.truncate_refs(planned);
+        ar.warnings.truncate(said);
+        ar.naming_nothing = unnamed;
+        found
     }
 
     /// Whether response `x` of answer `e` of template `t` records a value

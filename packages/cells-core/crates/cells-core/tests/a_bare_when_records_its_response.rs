@@ -48,3 +48,19 @@ fn so_is_one_in_each_case_of_a_conditional() {
         r#"{input}<answer name="a"><award>{cases}</award></answer>"#
     ));
 }
+
+/// An input in a repeat outside the answer is read by its path
+/// (`$a.submittedResponses.r[1].mi`, ANSWERS-1.2, ANSWERS-2.1).
+#[test]
+fn a_response_in_a_repeat_outside_the_answer_is_read_by_its_path() {
+    let mut doc = load(
+        r#"<repeat name="r" for="1 2"><mathInput name="mi"/></repeat><answer name="a"><award><when>$r[1].mi = x and $r[2].mi = y</when></award></answer>
+        <p name="p">$a.submittedResponses.r[1].mi|$a.currentResponses.r[2].mi|$a.submittedResponses.r[2].mi</p>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "r[1].mi", "x");
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    type_into(&mut doc, "r[2].mi", "y");
+    assert_eq!(text(&doc, "p"), "x|y|＿");
+}
