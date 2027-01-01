@@ -80,7 +80,8 @@ impl View {
             let found = self
                 .diagnostics
                 .iter()
-                .position(|d| d.kind == DiagnosticKind::Error && d.node == Some(node));
+                .position(|d| d.kind == DiagnosticKind::Error && d.node == Some(node))
+                .or_else(|| doc.error_inside(node));
             let message = found.map(|i| self.diagnostics[i].message.clone());
             // A box made for a parser error keeps its children and shows
             // them (ADR 0096). One with no error of its own shows no

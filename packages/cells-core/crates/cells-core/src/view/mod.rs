@@ -459,7 +459,9 @@ impl View {
             if b.diagnostic >= self.diagnostics.len() {
                 continue;
             }
-            if let Some(node) = self.diagnostics[b.diagnostic].node {
+            if let Some(node) = self.diagnostics[b.diagnostic].node
+                && !b.beside
+            {
                 self.boxed_elsewhere.insert(node);
             }
             // Inside a tag the view draws with no children (an operator

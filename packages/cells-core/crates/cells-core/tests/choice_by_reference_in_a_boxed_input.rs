@@ -46,10 +46,10 @@ fn a_choice_copy_there_is_no_error_of_its_own() {
     );
 }
 
-/// The input's box shows both errors: the choice draws no box of its own
-/// before it, as it does in an input that isn't refused.
+/// The input's box shows its own error, and the choice's has a box after
+/// it: two errors are two boxes (DIAGNOSTICS-1.2, #3075).
 #[test]
-fn one_box_where_the_input_is_refused() {
+fn a_box_each_where_the_input_is_refused() {
     let boxes = |s: String| load(&s).unwrap().error_boxes().len();
     assert_eq!(
         boxes(format!(
@@ -61,6 +61,6 @@ fn one_box_where_the_input_is_refused() {
         boxes(format!(
             r#"{X}<choiceInput copyWithState="$x"><label>P</label><choice extend="$c"/></choiceInput>"#
         )),
-        0
+        1
     );
 }

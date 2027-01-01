@@ -580,11 +580,6 @@ expectedFailures:
             - 'after the load: no error at "standardDeviations=\"0 $m\""'
             - 'after the load: no error at "weights=\"1 $m\""'
             - 'after the load: no error at "logStandardDeviation=\"$sd\""'
-    cells:
-        ref: "#3075"
-        reason: "one error box for the errors of a selection that isn't made, however many they are"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -637,11 +632,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "numToSelect=\"$n\""'
-    cells:
-        ref: "#3075"
-        reason: "one error box for the two errors of a selection that isn't made"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
