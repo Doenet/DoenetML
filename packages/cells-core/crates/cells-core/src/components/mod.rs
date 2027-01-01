@@ -4435,14 +4435,24 @@ mod tests {
         // helper of one tag that needs nothing private of `PlanCtx` is a
         // function in that tag's file instead. Don't raise the limit: raising
         // it is the maintainer's decision, which the tip-health stream asks
-        // for.
-        const PLAN_CTX_METHODS: usize = 448;
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
-        let text = std::fs::read_to_string(path).unwrap();
-        let n = text
-            .lines()
-            .filter(|l| l.starts_with(concat!("    pub(crate) ", "fn ")))
-            .count();
+        // for. On 2027-01-01 the maintainer set it to 500, counting `ctx.rs`
+        // and the files of `ctx/` together: a method moved there counts too.
+        const PLAN_CTX_METHODS: usize = 500;
+        let plan = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan");
+        let mut paths = vec![plan.join("ctx.rs"), plan.join("ctx")];
+        let mut n = 0;
+        while let Some(path) = paths.pop() {
+            if path.is_dir() {
+                let entries = std::fs::read_dir(path).unwrap();
+                paths.extend(entries.map(|e| e.unwrap().path()));
+                continue;
+            }
+            n += std::fs::read_to_string(path)
+                .unwrap()
+                .lines()
+                .filter(|l| l.starts_with(concat!("    pub(crate) ", "fn ")))
+                .count();
+        }
         assert!(
             n <= PLAN_CTX_METHODS,
             "`PlanCtx` has {n} methods for planners, over the limit of {PLAN_CTX_METHODS}. \
