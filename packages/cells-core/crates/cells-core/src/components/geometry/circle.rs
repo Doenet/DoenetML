@@ -381,21 +381,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             VecOp::CircleCenterPoint,
             vec![at.centerX, at.centerY, tp(0, 0), tp(0, 1)],
         ),
-        (false, _, 1) => {
-            // The through point sits on top of the circle.
-            let radius = radius_wire(&mut wiring);
-            [
-                Wire::own(tp(0, 0)),
-                Wire::computed(OpSpec::SubCoord, vec![tp(0, 1), at.radius]),
-                radius,
-            ]
-        }
-        (false, true, 2) => {
+        // One through point sits on top of the circle, as two at one place
+        // do: one operator, whose radius may read the point (#5774).
+        (false, _, 1) | (false, true, 2) => {
+            let (p, q) = (tps[0], tps[n.min(usable) - 1]);
             let radius = radius_wire(&mut wiring);
             let [cx, cy] = ElemWiring::vector(
                 [at.cx, at.cy],
                 VecOp::CircleTwoPointsRadius,
-                vec![tp(0, 0), tp(0, 1), tp(1, 0), tp(1, 1), at.radius],
+                vec![p[0], p[1], q[0], q[1], at.radius],
             );
             [cx, cy, radius]
         }
