@@ -64,7 +64,7 @@ component! {
         r#type: Text,
         // How an `<argMin>`'s or an `<argMax>`'s value is typeset, as a
         // `<math>`'s (the renderer reads it): only theirs.
-        renderMode: Choice(&["inline", "display"]),
+        renderMode: ChoiceOrRef(&["inline", "display"]),
         // A `<math>`'s, which change no position: an `<argMin>`'s or an
         // `<argMax>`'s, accepted and read back, as the current core's
         // (#2866).

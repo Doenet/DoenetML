@@ -62,7 +62,7 @@ component! {
     }
     attributes {
         // How its value is typeset, as a `<math>`'s.
-        renderMode: Choice(&["inline", "display"]),
+        renderMode: ChoiceOrRef(&["inline", "display"]),
         unordered: Flag(false),
         forceSymbolic: On,
         forceNumeric: On,

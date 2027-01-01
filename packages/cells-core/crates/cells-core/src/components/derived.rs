@@ -1760,6 +1760,8 @@ pub(crate) const DERIVED: &[Derived] = &[
     )),
     drawn(echo(&[ComponentType::Spreadsheet], "hiddenRows", "")),
     drawn(echo(&[ComponentType::Spreadsheet], "hiddenColumns", "")),
+    // As its renderer takes it; `$s.height` is its own prop, in pixels.
+    drawn(echo(&[ComponentType::Spreadsheet], "height", "")),
     drawn(echo(
         &[ComponentType::PaginatorControls],
         "previousLabel",

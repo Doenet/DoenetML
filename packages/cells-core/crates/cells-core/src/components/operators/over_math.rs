@@ -15,6 +15,7 @@ use crate::compile::api::{
     ChildValue, ElemWiring, ExprId, Flow, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren,
     ValueKind, Wire,
 };
+use crate::components::{AttrDecl, AttrKind, ComponentType};
 use crate::error::{Error, Result};
 use crate::program::Post;
 
@@ -52,6 +53,13 @@ impl Kind {
             (Kind::Symbolic, Some(id)) => Source::sym_expr(id, post).into(),
         }
     }
+}
+
+/// Whether setting `decl` of a `ty` is a `simplify` its planner reads as
+/// written, which a reference gives all the same: what it says is done to
+/// the expression planned without it (`PlanCtx::done_while`).
+pub(crate) fn simplifies_after(ty: ComponentType, decl: &AttrDecl) -> bool {
+    decl.name == "simplify" && matches!(decl.kind, AttrKind::Text) && ty.expression_prop().is_some()
 }
 
 /// How an operator over math simplifies its expression, from its

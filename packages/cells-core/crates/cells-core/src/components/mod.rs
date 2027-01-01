@@ -2811,6 +2811,12 @@ impl ComponentType {
         self.prop_defs().get(pi)?.expr
     }
 
+    /// The prop of the expression its value stands for, if it has one.
+    pub(crate) fn expression_prop(self) -> Option<usize> {
+        let value = self.expr_of(self.prop_index(self.default_prop()?)?)?;
+        Some(usize::from(value.at))
+    }
+
     /// The expression a box of a grid stands for (ADR 0045): the prop its
     /// default prop stands for, or the default prop itself.
     /// With `immediate`, what is being typed in it (#5820).

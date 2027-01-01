@@ -88,7 +88,7 @@ component! {
     }
     attributes {
         // The digits its credit shows where a reference reads it.
-        displayDigitsForCreditAchieved: Text,
+        displayDigitsForCreditAchieved: Written,
         includeParentNumber: OptFlag,
         // Which words its untitled heading shows (ADR 0058), as a
         // section's: the view composes the heading from them too.

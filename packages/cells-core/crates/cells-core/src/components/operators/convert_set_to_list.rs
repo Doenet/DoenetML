@@ -40,7 +40,7 @@ component! {
     }
     attributes {
         // How its value is typeset, as a `<math>`'s.
-        renderMode: Choice(&["inline", "display"]),
+        renderMode: ChoiceOrRef(&["inline", "display"]),
         // How its text is read, as a `<math>`'s (ADR 0083, 0104), as the current
         // core's.
         format: Text,

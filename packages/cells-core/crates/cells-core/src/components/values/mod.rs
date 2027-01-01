@@ -1387,7 +1387,7 @@ pub(crate) mod evaluate {
             simplify: Text,
             expand: OnOrRef,
             // How its value is typeset, as a `<math>`'s.
-            renderMode: Choice(&["inline", "display"]),
+            renderMode: ChoiceOrRef(&["inline", "display"]),
             // A math's, which the current core's `<evaluate>` does not
             // apply (its value is the function's, a vector or not as it
             // is): accepted and read back (#2866).
@@ -2277,7 +2277,7 @@ pub(crate) mod clamp_number {
         }
         attributes {
             // How its value is typeset, as a `<math>`'s.
-            renderMode: Choice(&["inline", "display"]),
+            renderMode: ChoiceOrRef(&["inline", "display"]),
             unordered: Flag(false),
             // How its text is read, as a `<math>`'s (ADR 0104):
             // `parseScientificNotation` reads `1E3` as one number. The

@@ -168,7 +168,7 @@ pub mod document {
             // accepts it, with no effect.
             xmlns: Text,
             // The digits its credit shows where a reference reads it.
-            displayDigitsForCreditAchieved: Text,
+            displayDigitsForCreditAchieved: Written,
         }
         actions { submitAllAnswers: submit_all }
         planner: Plan(plan),

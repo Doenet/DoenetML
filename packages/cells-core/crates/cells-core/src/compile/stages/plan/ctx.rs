@@ -137,29 +137,38 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
     /// `wiring` with the port [`Self::check_count`] asked for.
     pub(super) fn with_count_read(&mut self, mut wiring: ElemWiring) -> ElemWiring {
         wiring.count_read = self.count_read.take().map(|read| wiring.hidden(read));
-        self.expanded_while(&mut wiring);
+        self.done_while(&mut wiring);
         wiring
     }
 
     /// Where a reference gives the element's `expand`
-    /// ([`AttrKind::OnOrRef`]): the expression planned in `wiring` without
-    /// it, expanded while the value named is true (ATTRIBUTES-1.2, #3010).
-    fn expanded_while(&mut self, wiring: &mut ElemWiring) {
+    /// ([`AttrKind::OnOrRef`]) or its `simplify`
+    /// ([`simplifies_after`](crate::components::operators::over_math::simplifies_after)):
+    /// the expression planned in `wiring` without them, simplified as the
+    /// word named says and expanded while the boolean named is true
+    /// (ATTRIBUTES-1.2, #3010).
+    fn done_while(&mut self, wiring: &mut ElemWiring) {
         use crate::components::AttrKind;
+        use crate::components::operators::over_math::simplifies_after;
+        use crate::components::values::math::simplified_by;
         use crate::program::{OpSpec, Simplify, SymKind, VecOp, simplify_level};
         let ty = self.component_type();
         let attributes = ty.def().attributes;
         let declared = |i: usize| Attr::declared(attributes[i].name, i as u8);
-        let Some(i) = (attributes.iter()).position(|a| matches!(a.kind, AttrKind::OnOrRef)) else {
+        let expand = (attributes.iter())
+            .position(|a| matches!(a.kind, AttrKind::OnOrRef))
+            .map(declared);
+        let on = expand.and_then(|a| self.record.scalar(a));
+        let after = (attributes.iter().position(|a| simplifies_after(ty, a))).and_then(|i| {
+            match self.record.text_or_ref(declared(i)) {
+                Some(crate::components::OrRef::Ref(p)) => Some(p),
+                _ => None,
+            }
+        });
+        if on.is_none() && after.is_none() {
             return;
-        };
-        let Some(on) = self.record.scalar(declared(i)) else {
-            return;
-        };
-        let Some(expr) = (ty.default_prop())
-            .and_then(|value| ty.expr_of(ty.prop_index(value)?))
-            .map(|x| Port::table(usize::from(x.at)))
-        else {
+        }
+        let Some(expr) = ty.expression_prop().map(Port::table) else {
             return;
         };
         let simplify = (attributes.iter().position(|a| a.name == "simplify"))
@@ -170,37 +179,54 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
             wiring.replace(expr, planned);
             return;
         }
-        // An expression even where it computes a number, as what it is
-        // expanded to is one.
-        let plain = wiring.hidden(match planned {
-            Source::Flow(Flow::MathHandle(id, post)) => Source::sym_expr(id, post),
-            other => other,
-        });
-        let expanded = match simplify {
-            Some(crate::components::OrRef::Ref(p)) => {
-                crate::components::values::math::simplified_by(
-                    self,
-                    wiring,
-                    Wire::own(plain),
-                    p,
-                    true,
-                )
-                .source
+        // A number where what it is over is all numbers, as with the word
+        // written, which none of them change.
+        let (held, planned) = match planned {
+            Source::Flow(Flow::MathHandle(id, post)) => {
+                let held = wiring.hidden(Source::math_handle(id, post));
+                (Some(held), Source::sym_expr(id, post))
             }
-            written => {
-                let level = match written {
-                    Some(crate::components::OrRef::Literal(text)) => simplify_level(&text),
-                    _ => None,
+            other => (None, other),
+        };
+        let plain = wiring.hidden(planned);
+        let simplified = |ctx: &mut Self, wiring: &mut ElemWiring, p: RefId, expand: bool| {
+            let simplified = simplified_by(ctx, wiring, Wire::own(plain), p, expand);
+            wiring.hidden(simplified.source)
+        };
+        let off = match after {
+            Some(p) => {
+                let expand = on.is_none() && expand.is_some_and(|a| self.record.bool(a, false));
+                simplified(self, wiring, p, expand)
+            }
+            None => plain,
+        };
+        let done = match on {
+            None => off,
+            Some(on) => {
+                let expanded = match simplify {
+                    Some(crate::components::OrRef::Ref(p)) => simplified(self, wiring, p, true),
+                    written => {
+                        let level = match written {
+                            Some(crate::components::OrRef::Literal(text)) => simplify_level(&text),
+                            _ => None,
+                        };
+                        let level = level.unwrap_or(Simplify::None);
+                        let post = crate::program::Post::normalized(level, true);
+                        let op = OpSpec::Sym(SymKind::Normalize { post });
+                        wiring.hidden(Source::computed(op, vec![plain]))
+                    }
                 };
-                let post = crate::program::Post::normalized(level.unwrap_or(Simplify::None), true);
-                Source::computed(OpSpec::Sym(SymKind::Normalize { post }), vec![plain])
+                let on = wiring.hidden(on);
+                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
+                let choose = OpSpec::Vec(VecOp::Choose { n: 2 });
+                wiring.hidden(Source::computed(choose, vec![pick, off, expanded]))
             }
         };
-        let expanded = wiring.hidden(expanded);
-        let on = wiring.hidden(on);
-        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
-        let choose = OpSpec::Vec(VecOp::Choose { n: 2 });
-        wiring.replace(expr, Source::computed(choose, vec![pick, plain, expanded]));
+        let source = match held {
+            Some(held) => Source::held_by(held, done, held),
+            None => Source::own(done),
+        };
+        wiring.replace(expr, source);
     }
 }
 

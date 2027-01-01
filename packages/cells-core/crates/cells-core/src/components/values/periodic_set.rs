@@ -60,7 +60,7 @@ component! {
         functionSymbols: Text,
         parseScientificNotation: Bool(false),
         // How it is typeset, as a `<math>`'s; it renders nothing.
-        renderMode: Choice(&["inline", "display"]),
+        renderMode: ChoiceOrRef(&["inline", "display"]),
     }
     children: None,
     planner: Plan(plan),
