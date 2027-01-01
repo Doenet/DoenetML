@@ -729,6 +729,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
+    // A number, a math or a point is one value: a newValue written with a
+    // comma outside brackets is an error at it, as a math attribute's is,
+    // and a click then changes nothing (#5831, LISTS-1.7, DIAGNOSTICS-2.8).
+    // The coordinates as a list (`$P.xs`) take a list.
+    let several = match (&attrs.target, attrs.newValue.as_ref()) {
+        (Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))), Some(v))
+            if matches!(
+                kind,
+                Some(ValueKind::Number | ValueKind::Math | ValueKind::Point)
+            ) && !ctx.ref_list_parts(*p)
+                && !ctx.may_take_a_list(*p) =>
+        {
+            ctx.several_written(&v.nodes)
+        }
+        _ => None,
+    };
+    let several_values = several.is_some();
+    if let Some(items) = several {
+        let message = crate::components::one_value::comma_message(
+            ComponentType::UpdateValue.tag(),
+            Some("newValue"),
+            crate::components::one_value::CommaFix::Brackets,
+            &items,
+        );
+        ctx.error_not_boxing(&crate::error::Error::MathCommas(message).at_attr("newValue"));
+        // Read as not written, for the checks below too.
+        attrs.newValue = None;
+    }
     // A type that is none is an error at it, and the action is made as if it
     // were not written (DIAGNOSTICS-2.8, #4099).
     if let Some(ty) = attrs.r#type.as_deref()
@@ -1074,7 +1102,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
     }
-    let target = match attrs.target {
+    let mut target = match attrs.target {
         // A point's coordinates are its expression's, `targetExpr`, which
         // a tuple writes; one of one coordinate (`$Q.xs`, #2989) holds no
         // math, and its value is its first coordinate.
@@ -1134,7 +1162,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         None => xs_list.unwrap_or(new_value),
     };
-    let target_expr = target_expr.unwrap_or_else(Wire::absent);
+    let mut target_expr = target_expr.unwrap_or_else(Wire::absent);
+    // With a newValue in error there is nothing to write, not even the
+    // blank a math takes.
+    if several_values {
+        target = Wire::absent();
+        target_expr = Wire::absent();
+    }
     wiring.set_planned(Planned {
         target,
         newValue: new_value,

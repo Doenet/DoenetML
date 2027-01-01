@@ -2951,6 +2951,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.only_an_input(&content)
     }
 
+    /// Content or attribute `nodes` as written, when a comma in their text
+    /// is outside brackets: several values where one is read (LISTS-1.7).
+    pub(crate) fn several_written(&self, nodes: &[NodeId]) -> Option<String> {
+        self.p.rd.several_written(nodes)
+    }
+
     /// An error about the element that boxes nothing: it is made all the
     /// same (DIAGNOSTICS-2.5, DIAGNOSTICS-2.8).
     pub(crate) fn error_not_boxing(&mut self, error: &Error) {
@@ -8364,6 +8370,45 @@ impl<'a> PlanCtx<'_, 'a> {
     /// [`Self::names_by_index`] finds `p` names.
     fn named_type(&self, p: RefId) -> Option<ComponentType> {
         (self.p.rd.ref_target_type(&self.p.ar, self.t, p).ok()).flatten()
+    }
+
+    /// Whether what `p` names may take a list where one value is read: a
+    /// `<mathInput list>`, named whole or by a property of it, or one a
+    /// case or an option may hold.
+    pub(crate) fn may_take_a_list(&mut self, p: RefId) -> bool {
+        if self.reads_as_list(p)
+            || self
+                .ref_of_elem(p)
+                .is_some_and(|e| self.names_list_input(e))
+        {
+            return true;
+        }
+        // A wrapper named whole, or what a case or a pick of it holds: any
+        // list input written in it.
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let plan = &self.p.ar.refs[p.index()];
+        let node = match plan.steps.as_slice() {
+            [Step::Iface(cid, _), ..] => {
+                let at = rd.choice(*cid).at;
+                rd.referent_row(at.0, at.1).node
+            }
+            [Step::Elem(e), rest @ ..] if !rest.iter().any(|s| matches!(s, Step::Elem(_))) => {
+                rd.referent_row(rd.template_up(self.t, plan.hops), *e).node
+            }
+            _ => return false,
+        };
+        let mut inside = vec![node];
+        while let Some(n) = inside.pop() {
+            if n == NodeId::NONE || d.kind(n) != NodeKind::Element {
+                continue;
+            }
+            if d.str(n) == "mathInput" && d.attr_peek(n, "list").is_some() {
+                return true;
+            }
+            inside.extend_from_slice(d.children(n));
+        }
+        false
     }
 
     /// Whether `p` names whole a math input holding a list.

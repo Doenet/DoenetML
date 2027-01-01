@@ -2198,15 +2198,6 @@ expectedFailures:
             - "after step 1 (click): p shows"
             - "after step 2 (click): p shows"
             - "after step 3 (click): p shows"
-    cells:
-        ref: "#5831"
-        reason: "no error, and a click writes both values"
-        fails:
-            - 'no error at "newValue=\"1, 2\""'
-            - 'no error at "newValue=\"4, 5\""'
-            - "after step 1 (click): p shows"
-            - "after step 2 (click): p shows"
-            - "after step 3 (click): p shows"
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole
