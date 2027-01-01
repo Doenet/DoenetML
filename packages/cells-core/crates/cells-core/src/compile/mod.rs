@@ -2159,7 +2159,7 @@ fn drop_unread_derived(dast: &Dast, settled: &Settled, tables: &mut [Tables]) {
     {
         bare_reference_names(dast)
     } else {
-        std::collections::HashSet::new()
+        crate::fx::HashSet::default()
     };
     for (ti, tpl) in settled.templates.iter().enumerate() {
         for (ei, el) in tpl.elems.iter().enumerate() {
@@ -2183,7 +2183,7 @@ fn drop_unread_derived(dast: &Dast, settled: &Settled, tables: &mut [Tables]) {
 
 /// The names a reference to an element alone is written with (`$m`, an
 /// `extend="$m"`): those whose whole path is one name. Not resolved.
-pub(crate) fn bare_reference_names(dast: &Dast) -> std::collections::HashSet<crate::dast::StrId> {
+pub(crate) fn bare_reference_names(dast: &Dast) -> crate::fx::HashSet<crate::dast::StrId> {
     (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .filter(|&n| dast.kind(n) == crate::dast::NodeKind::Macro)

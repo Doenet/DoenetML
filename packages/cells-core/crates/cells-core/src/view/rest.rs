@@ -300,7 +300,7 @@ pub(crate) fn described_text(r: &mut Reader<'_>, k: CompIdx) -> String {
 pub(crate) fn shown_text(r: &mut Reader<'_>, k: CompIdx) -> String {
     let doc = r.doc;
     let mut stack = vec![k];
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = crate::fx::HashSet::default();
     while let Some(c) = stack.pop() {
         if !seen.insert(c) {
             continue;

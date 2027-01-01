@@ -22,10 +22,10 @@ pub struct Engine {
     exprs: Vec<Expr>,
     /// Cell leaves of each expression used as a template, (cell, is math),
     /// found on first use.
-    leaves: HashMap<Handle, Vec<(u32, bool)>>,
+    leaves: crate::fx::HashMap<Handle, Vec<(u32, bool)>>,
     /// The handle of each stored expression by its hash, the first stored
     /// when two collide.
-    index: HashMap<u64, Handle>,
+    index: crate::fx::HashMap<u64, Handle>,
     hasher: RandomState,
     parser: TextToAst,
     eq: EqOptions,
@@ -742,8 +742,8 @@ impl Engine {
         Engine {
             // [`too_long`], in no index: `push` never finds it.
             exprs: vec![Expr::Blank],
-            leaves: HashMap::new(),
-            index: HashMap::new(),
+            leaves: Default::default(),
+            index: Default::default(),
             hasher: RandomState::new(),
             parser: parser(),
             eq: EqOptions::default(),

@@ -173,7 +173,7 @@ struct Outlining<'a> {
     /// The conditionals written directly in a `<boolean>` or a
     /// `<booleanInput>`: a case of text and references there is a boolean
     /// of its own, which a condition reads as the case shown (#5217).
-    boolean_choices: std::collections::HashSet<NodeId>,
+    boolean_choices: crate::fx::HashSet<NodeId>,
     /// Whether the element whose children are being outlined, or the
     /// nearest one that does not stand as its children, keeps blank text
     /// (ADR 0096).

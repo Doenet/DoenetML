@@ -127,7 +127,7 @@ struct Planning<'a> {
     /// reference must not scan the document again.
     flags_written: [bool; 3],
     /// The components whose flag of [`HOLD_PROPS`] a reference may name.
-    flag_holders: [std::collections::HashSet<String>; 3],
+    flag_holders: [crate::fx::HashSet<String>; 3],
     /// Whether the source names `hide` in a reference anywhere (`$p.hide`):
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
@@ -172,7 +172,7 @@ struct Planning<'a> {
     style_written: bool,
     /// The components whose `styleNumber` a reference may name
     /// (`style::named_with`).
-    style_named: std::collections::HashSet<String>,
+    style_named: crate::fx::HashSet<String>,
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
     /// What each answer response planned reads of its input, by template
@@ -181,7 +181,7 @@ struct Planning<'a> {
     response_kinds: Vec<(TemplateId, ElemId, ResponseKind)>,
     /// The responses of a `<mathInput list>`, whose list of none is
     /// nothing entered (ANSWERS-1.9).
-    list_responses: std::collections::HashSet<(TemplateId, ElemId)>,
+    list_responses: crate::fx::HashSet<(TemplateId, ElemId)>,
     /// The clone being planned from its original, when one is.
     placing: Option<Placing>,
     /// What a module's attribute gives of what that original names.
