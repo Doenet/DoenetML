@@ -582,6 +582,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-position-from-input": "position-from-input",
     "cells-coords-overridden-now": "coords-overridden-now",
     "cells-constraint-center-from-input": "constraint-center-from-input",
+    "cells-constraint-angle-from-input": "constraint-angle-from-input",
     "cells-chart-value-from-input": "chart-value-from-input",
     "cells-chart-value-past-bound": "chart-value-past-bound",
     "cells-chart-bound-may-hide": "chart-bound-may-hide",

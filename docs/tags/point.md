@@ -1959,12 +1959,6 @@ expectedFailures:
             - 'no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'no info at "center=\"($a,0)\""'
             - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
-    cells:
-        ref: "#2962, #4612, #4240"
-        reason: "no info where an input gives the only angle, and no warning for an angle written as a symbol"
-        fails:
-            - 'no info at "<constrainToAngles>$a</constrainToAngles>"'
-            - 'no warning at "<constrainToAngles>t</constrainToAngles>"'
 ```
 
 ```yaml case

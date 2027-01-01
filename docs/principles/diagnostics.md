@@ -3831,12 +3831,6 @@ name: a piece of an angle that is dropped is reported once, not again by an exte
 doenetML: |
     <graph><point name="P" x="1" y="3"><constrainToAngles>45 deg</constrainToAngles></point><point extend="$P" name="Q"/><point copy="$P" name="R"/></graph>
 expect: { diagnostics: [{ level: warning, marks: <constrainToAngles>45 deg</constrainToAngles> }] }
-expectedFailures:
-    cells:
-        ref: "#4612"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<constrainToAngles>45 deg</constrainToAngles>"'
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document

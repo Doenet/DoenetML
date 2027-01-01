@@ -2031,7 +2031,9 @@ fn graph_props<const N: usize>(ctx: &mut PlanCtx<'_, '_>, names: [&str; N]) -> O
 /// text evaluated, or a reference read as a number (a list's, one per
 /// entry). A piece of text that is no math (the `/` of `3 pi / 4`, which
 /// is 3, π and 4) is dropped, with `doenet-w0222`; one with no numerical
-/// value is NaN, which the constraint skips.
+/// value is NaN, which the constraint skips, with that warning where it is
+/// written so (`t`, #4612), and an info where a reader can enter it
+/// (#2962).
 fn angles(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -2041,7 +2043,16 @@ fn angles(
     let tag = member.component_type.tag();
     let mut out = Vec::new();
     let mut dropped = Vec::new();
+    let mut entered = false;
     for entry in ctx.list_entries(children, f64::INFINITY)? {
+        if let ListEntry::Text(_, text) = &entry
+            && !text.trim().is_empty()
+            && ctx.entry_math(&entry).is_some()
+            && !crate::compile::constant_math(text).is_some_and(f64::is_finite)
+            && crate::sym::Engine::new().number_of_text(text).is_nan()
+        {
+            dropped.push(format!("`{}`", text.trim()));
+        }
         let source = match &entry {
             ListEntry::Ref(p) => ctx.entry_number(wiring, *p),
             _ => match ctx.entry_math(&entry) {
@@ -2056,7 +2067,21 @@ fn angles(
                 }
             },
         };
+        entered |= match &entry {
+            ListEntry::Ref(p) => ctx.input_read_by(&Source::reference(*p)).is_some(),
+            _ => ctx.input_read_by(&source).is_some(),
+        };
         out.push(Arg::Own(wiring.hidden(source)));
+    }
+    // One an extend shares is its source's to tell.
+    if entered && ctx.content_nodes_of(None).contains(&member.node) {
+        ctx.info_at_attribute_of(
+            member.node,
+            None,
+            "cells-constraint-angle-from-input",
+            &format!("An angle of this `<{tag}>` is read from what a reader enters: while that isn't a number, it is ignored."),
+            &[("componentType", tag.to_string())],
+        );
     }
     if !dropped.is_empty() {
         let (one, verb) = if dropped.len() == 1 {

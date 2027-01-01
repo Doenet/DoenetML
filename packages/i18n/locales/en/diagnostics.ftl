@@ -4317,6 +4317,10 @@ position-from-input =
 constraint-center-from-input =
     `center` is read from what a reader enters: while that isn't coordinates, this `<{ $componentType }>` does nothing.
 
+# $componentType is `constrainToAngles` or `attractToAngles`.
+constraint-angle-from-input =
+    An angle of this `<{ $componentType }>` is read from what a reader enters: while that isn't a number, it is ignored.
+
 # $componentType is `line` or `circle`: a reader can drag the points it
 # goes through to where they make none (two at one place, three in a line).
 # $why is `apart` for a circle's two points beside a radius it writes,

@@ -966,6 +966,7 @@ export type MessageKey =
     | "graph-bounds-cross"
     | "position-from-input"
     | "constraint-center-from-input"
+    | "constraint-angle-from-input"
     | "shape-reader-can-unmake"
     | "shape-points-coincide"
     | "input-may-be-held"
@@ -2086,6 +2087,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "graph-bounds-cross",
     "position-from-input",
     "constraint-center-from-input",
+    "constraint-angle-from-input",
     "shape-reader-can-unmake",
     "shape-points-coincide",
     "input-may-be-held",
