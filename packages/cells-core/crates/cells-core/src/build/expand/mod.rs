@@ -3047,9 +3047,8 @@ impl<'c> Builder<'c> {
 
     /// Copy `idx` that a bare reference makes, fixed where its source is
     /// and also where it sits is: held where its nearest container that has
-    /// `fixed` or `fixLocation` holds it by a constant (INHERITANCE-1.6,
-    /// #5802). One that a value sets as the document runs is not followed:
-    /// the copy is its source's then.
+    /// `fixed` or `fixLocation` holds it, always or while a value it is
+    /// read from does (INHERITANCE-1.5, INHERITANCE-1.6, #5802).
     pub(super) fn held_where_placed(&mut self, idx: CompIdx) {
         let ty = self.components.component_type[idx.index()];
         for k in 0..crate::components::DISABLED {
@@ -3061,7 +3060,7 @@ impl<'c> Builder<'c> {
             };
             // The nearest container that has the flag, as planned.
             let mut at = self.components.parent[idx.index()];
-            let mut set = false;
+            let mut source = None;
             while at != CompIdx::NONE {
                 let up = self.components.component_type[at.index()];
                 // One a reference made has no plan: it is held where it sits
@@ -3069,16 +3068,29 @@ impl<'c> Builder<'c> {
                 let planned = up
                     .hold_prop(k)
                     .and_then(|ci| self.plan_of(at)?.props.get(ci));
-                if let Some(source) = planned {
-                    set =
-                        matches!(source, Source::Leaf(Leaf::Const(v)) if *v != 0.0 && !v.is_nan());
+                if let Some(planned) = planned {
+                    source = match planned {
+                        Source::Leaf(Leaf::Const(v)) => {
+                            (*v != 0.0 && !v.is_nan()).then_some(BuiltSource::Const(1.0))
+                        }
+                        _ => {
+                            let ci = up.hold_prop(k).expect("the flag planned");
+                            let (own, around) =
+                                (self.components.referent[idx.index()], self.slot(at, ci));
+                            let scope = self.components.scope[idx.index()];
+                            let own = self.slot(own, pi);
+                            let own = self.op_slot(OpSpec::Truthy, &[own], scope);
+                            let around = self.op_slot(OpSpec::Truthy, &[around], scope);
+                            Some(self.op_source(OpSpec::Max, &[own, around]))
+                        }
+                    };
                     break;
                 }
                 at = self.components.parent[at.index()];
             }
-            if set {
+            if let Some(source) = source {
                 let s = self.slot(idx, pi);
-                self.set_source(s, BuiltSource::Const(1.0));
+                self.set_source(s, source);
             }
         }
     }

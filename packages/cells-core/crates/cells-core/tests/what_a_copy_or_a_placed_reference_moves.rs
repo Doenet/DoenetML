@@ -19,9 +19,13 @@ fn points_in(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
 
 /// Whether each point in graph `h` is held, and its drag refused.
 fn held_in_h(src: &str) -> Vec<bool> {
-    let doc = load(src).unwrap();
+    held_in(&load(src).unwrap(), src)
+}
+
+/// [`held_in_h`] of `doc`, loaded from `src`.
+fn held_in(doc: &Document, src: &str) -> Vec<bool> {
     let h = doc.resolve_path("h").unwrap();
-    (points_in(&doc, h).into_iter())
+    (points_in(doc, h).into_iter())
         .map(|p| {
             let refused = doc.is_drag_refused(p, "coords", false, true)
                 || doc
@@ -51,6 +55,26 @@ fn a_whole_collection_a_fixed_graph_draws_is_held() {
         [true, true]
     );
     assert_eq!(held(r#"<graph name="h">$c</graph>"#), [false, false]);
+}
+
+/// What a graph or a group draws by reference is held while the value its
+/// `fixed` or `fixLocation` is read from holds it (INHERITANCE-1.5, #5802).
+#[test]
+fn a_reference_is_held_while_a_value_holds_its_graph() {
+    for graph in [
+        r#"<graph name="h" fixed="$b">$A $c[2]</graph>"#,
+        r#"<graph name="h" fixLocation="$b">$A $c[2]</graph>"#,
+        r#"<graph name="h" fixed="$b">$c</graph>"#,
+        r#"<graph name="h"><group fixed="$b">$A $l[1]</group></graph>"#,
+    ] {
+        let src = format!(
+            r#"{GATHERED}<setup><list name="l" type="point">$A</list></setup><booleanInput name="b" prefill="true"/>{graph}"#
+        );
+        let mut doc = load(&src).unwrap();
+        assert_eq!(held_in(&doc, &src), [true, true], "{src}");
+        request_prop(&mut doc, "b.value", 0.0);
+        assert_eq!(held_in(&doc, &src), [false, false], "{src}");
+    }
 }
 
 /// A copy takes what its source writes, not what holds the source, through

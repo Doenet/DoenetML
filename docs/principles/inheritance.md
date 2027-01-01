@@ -5999,15 +5999,6 @@ steps:
     - { do: drag, name: "f/point[2]", to: [6, 6], expect: { renders: { B: { coords: [1, 2] } } } }
     - { do: setBoolean, name: b, value: false, expect: { renders: { "f/point[1]": { movable: true }, "f/point[2]": { movable: true } } } }
     - { do: drag, name: "f/point[1]", to: [7, 7], expect: { renders: { A: { coords: [7, 7] } } } }
-expectedFailures:
-    cells:
-        ref: "#5802"
-        reason: "the references can be dragged, and move their sources"
-        fails:
-            - 'after the load: renders f/point[1]: movable'
-            - 'after the load: renders f/point[2]: movable'
-            - 'after step 1 (drag): renders A: coords'
-            - 'after step 2 (drag): renders B: coords'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
