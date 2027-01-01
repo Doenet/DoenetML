@@ -1442,26 +1442,29 @@ fn a_copy_of_a_maths_value_is_kept_through_a_reload() {
     assert_eq!(text(&again, "t"), "z|2 x|w + 1|full");
 }
 
-/// A copy that can't be made (of a `<functionIterates>` whose count an
-/// input gives) is an error at it, and what it is of shows whole: the clones of a bare `$h` in that, made first, died with
-/// the copy, and the load panicked.
+/// A copy that can't be made (by an index that changes, of what holds a
+/// `<select>`) is an error at it, and what it is of shows whole: the clones
+/// of a bare `$h` in that, made first, died with the copy, and the load
+/// panicked.
 #[test]
 fn a_copy_that_fails_leaves_what_it_copies_whole() {
     for how in ["extend", "copy", "copyWithState"] {
         for tag in ["group", "module"] {
             let doc = cells_core::testing::test_utils::load(&format!(
-                r#"<function name="f">x+1</function><mathInput name="n" prefill="2"><label>n</label></mathInput>
-                   <{tag} name="g"><group name="h"><p name="x">x</p></group>$h<functionIterates function="$f" initialValue="1" numIterates="$n"/></{tag}>
-                   <{tag} {how}="$g"/>"#
+                r#"<mathInput name="n" prefill="1"><label>n</label></mathInput>
+                   <repeat name="r" for="1 2"><{tag} name="g"><group name="h"><p name="x">x</p></group>$h<select numToSelect="2">a b c</select></{tag}></repeat>
+                   <{tag} {how}="$r[$n].g"/>"#
             ))
             .unwrap();
             let codes: Vec<&str> = (doc.diagnostics().iter())
                 .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
                 .map(|d| d.code)
                 .collect();
-            assert_eq!(codes, ["cells-uncopyable-type"], "{tag} {how}");
-            let shown = doc.rendered_text(doc.resolve_path("g").unwrap());
-            assert!(shown.starts_with("xx"), "{tag} {how}: {shown}");
+            assert_eq!(codes, ["cells-unsupported"], "{tag} {how}");
+            for g in ["r[1].g", "r[2].g"] {
+                let shown = doc.rendered_text(doc.resolve_path(g).unwrap());
+                assert!(shown.starts_with("xx"), "{tag} {how}: {shown}");
+            }
         }
     }
 }
