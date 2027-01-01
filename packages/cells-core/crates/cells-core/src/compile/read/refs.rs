@@ -16955,9 +16955,8 @@ impl SourceReader<'_> {
         t: TemplateId,
         e: ElemId,
     ) -> Vec<ElemId> {
-        let mut made: Vec<ElemId> = self
-            .elem_children(t, e)
-            .into_iter()
+        let children = self.elem_children(t, e);
+        let mut made: Vec<ElemId> = (children.iter().copied())
             .filter(|&k| {
                 let row = &self.outlined(t).elems[k.index()];
                 row.written() == NodeId::NONE && row.component_type.plays(Role::Response)
@@ -16979,7 +16978,30 @@ impl SourceReader<'_> {
         let named = self.for_answer(t, e);
         made.order_by_key(|&r| {
             let Some(&((hops, x), _)) = inputs.iter().find(|&&(_, x)| x == r) else {
-                return (3, NodeId::NONE);
+                // What a `<parsons>` records is at the `<parsons>`.
+                let recorder = (self.value_responses_of(t, e).iter())
+                    .find(|v| v.1 == r)
+                    .and_then(|&(p, _)| match ar.refs[p.index()] {
+                        RefPlan {
+                            hops: 0, ref steps, ..
+                        } => match steps[..] {
+                            [Step::Elem(x)] => Some(x),
+                            _ => None,
+                        },
+                        _ => None,
+                    })
+                    .filter(|&x| {
+                        (self.outlined(t).elems[x.index()].component_type).records_on_submit()
+                    });
+                let Some(x) = recorder else {
+                    return (3, NodeId::NONE);
+                };
+                let recorder = &self.outlined(t).elems[x.index()];
+                return match (children.contains(&x), recorder.cloned) {
+                    (true, true) => (1, recorder.source()),
+                    (true, false) => (2, recorder.node),
+                    (false, _) => (0, NodeId::NONE),
+                };
             };
             let input = &self.outlined(t).elems[x.index()];
             if named.iter().any(|&(k, _)| k == (hops, x)) {

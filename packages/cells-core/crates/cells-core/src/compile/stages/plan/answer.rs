@@ -582,6 +582,8 @@ impl<'a> Planning<'a> {
         }) {
             refuse_considered(&considered)?;
             self.plan_implicit_choice_input(t, ci)?;
+            self.plan_written_responses(t, e, &mut Vec::new());
+            self.plan_considered(t, e, &[], &[])?;
             return self.plan_choice_answer(t, e, el, ci);
         }
         // A choice input: the submitted index earns its choice's credit.
@@ -607,6 +609,9 @@ impl<'a> Planning<'a> {
                 ));
             }
             if !all_whens {
+                // What a `<parsons>` in it records, beside its choice.
+                self.plan_written_responses(t, e, &mut Vec::new());
+                self.plan_considered(t, e, &[], &[])?;
                 return self.plan_choice_answer(t, e, el, *ci);
             }
             whens_read_choice = true;
@@ -3487,6 +3492,9 @@ impl<'a> Planning<'a> {
                 };
                 Source::own(correct)
             };
+            // What a `<parsons>` in it records, beside its input.
+            self.plan_written_responses(t, e, &mut Vec::new());
+            self.plan_considered(t, e, &[], &[])?;
             let props = self.answer_props(
                 t,
                 e,
@@ -3956,6 +3964,11 @@ impl<'a> Planning<'a> {
             self.plan_written_responses(t, e, &mut responses);
             Source::own(credited_awards(&mut wiring, &planned, credited))
         };
+        // What a `<parsons>` in it records, beside its input.
+        if awards.is_empty() {
+            self.plan_written_responses(t, e, &mut Vec::new());
+        }
+        self.plan_considered(t, e, &[], &[])?;
         let props = self.answer_props(
             t,
             e,
