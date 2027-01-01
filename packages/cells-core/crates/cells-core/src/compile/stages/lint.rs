@@ -91,6 +91,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(postponed_rendering(dast, &shown));
     list.extend(stray_children(dast, &shown));
     list.extend(content_after_a_run(dast, &shown));
+    list.extend(strays_in_awards(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -2922,6 +2923,31 @@ fn points_in_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagno
                     "doenet-w0107",
                     Some(c),
                     format!("Invalid children for `<{tag}>`: Found invalid children: {child}"),
+                )
+            }
+        })
+        .collect()
+}
+
+/// What an award holds beside its content that is no part of it, left out
+/// (`doenet-w0107`), at each; a `<p>` there is told of by
+/// [`misplaced_award_content`].
+fn strays_in_awards(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    (d.award_strays().iter())
+        .flat_map(|a| a.strays.iter().copied())
+        .filter(|&k| !shown.contains(&k) && d.str(k) != "p")
+        .map(|k| {
+            let children = format!("`<{}>`", d.str(k));
+            Diagnostic {
+                args: crate::diagnostics::texts(vec![
+                    ("componentType", "award".to_string()),
+                    ("children", children.clone()),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0107",
+                    Some(k),
+                    format!("Invalid children for `<award>`: Found invalid children: {children}"),
                 )
             }
         })

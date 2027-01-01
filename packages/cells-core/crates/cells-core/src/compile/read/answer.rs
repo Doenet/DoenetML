@@ -828,6 +828,8 @@ impl SourceReader<'_> {
                 {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // No part of it, as in an answer.
+                _ if ty.tag() == "setup" => {}
                 // One boxed as an error: the error is at it.
                 _ if ty.plays(Role::Refused) => {
                     let of = self.outlined(t).elems[k.index()].written();

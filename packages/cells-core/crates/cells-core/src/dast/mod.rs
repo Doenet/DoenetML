@@ -14,6 +14,7 @@ mod answer_lists;
 mod answer_runs;
 mod answer_values;
 mod attrs;
+mod award_strays;
 mod binary;
 mod case_lists;
 pub(crate) use case_lists::WholeCases;

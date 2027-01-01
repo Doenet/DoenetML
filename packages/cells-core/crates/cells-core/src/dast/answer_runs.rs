@@ -217,6 +217,11 @@ impl Dast {
         })
     }
 
+    /// Whether child `k` of an answer is no part of one.
+    pub(super) fn is_stray_in_answer(&self, k: NodeId) -> bool {
+        self.part_of_answer(k) == Some(Part::Stray)
+    }
+
     /// Whether something written in answer `n` is left out of it.
     pub(crate) fn leaves_out_of(&self, n: NodeId) -> bool {
         self.children(n).iter().any(|&k| {

@@ -564,6 +564,11 @@ impl Dast {
         if !copies.is_empty() {
             self.write_again(&mut |w| w.copied_awards(&copies));
         }
+        // Then, so that an award's content is told from the rest.
+        let strays = self.award_strays();
+        if !strays.is_empty() {
+            self.write_again(&mut |w| w.award_strays(&strays));
+        }
         let options = self.indexed_options();
         if !options.is_empty() {
             self.write_again(&mut |w| w.indexed_options(&options));
