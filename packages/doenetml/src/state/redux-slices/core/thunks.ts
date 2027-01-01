@@ -104,7 +104,7 @@ export function failLoad(
                 : _coreReducerActions._setLoadError(loadErrorMessage(error)),
         );
     }
-    if (instance.startFailureReportedFor === instance.loadGeneration) return;
+    if (loadFailed(instance)) return;
     instance.startFailureReportedFor = instance.loadGeneration;
     if (instance.loadSource !== undefined) {
         try {
@@ -115,6 +115,11 @@ export function failLoad(
     }
     const { activityId, docId } = instance.host;
     instance.host.coreStartFailedCallback?.({ activityId, docId });
+}
+
+/** Whether the document last asked for could not be loaded. */
+function loadFailed(instance: DoenetInstance): boolean {
+    return instance.startFailureReportedFor === instance.loadGeneration;
 }
 
 /** Clear a failure as a reload starts, and tell the host, as `DoenetViewer`
@@ -460,6 +465,10 @@ export const coreThunks = {
                 console.warn(new Error("No worker loaded"));
                 return;
             }
+            // The worker may still hold the document before the one that
+            // failed to load, whose elements say they are out of view as
+            // they go.
+            if (loadFailed(instance)) return;
 
             const generation = instance.loadGeneration;
             try {
@@ -654,7 +663,8 @@ async function refreshDiagnostics(
         !instance.host.setDiagnosticsCallback ||
         !instance.diagnosticsSent ||
         // The worker has been ended (`terminateWorker`) since the action.
-        instance.worker !== worker
+        instance.worker !== worker ||
+        loadFailed(instance)
     ) {
         return;
     }
@@ -669,7 +679,9 @@ async function refreshDiagnostics(
     // The worker answers in order, so these are at least as new as any
     // sent since they were asked for.
     const sent = instance.diagnosticsSent;
-    if (isStaleLoad(instance, generation) || !sent) return;
+    if (isStaleLoad(instance, generation) || loadFailed(instance) || !sent) {
+        return;
+    }
     const json = JSON.stringify(diagnostics);
     if (json === sent.json) return;
     sendDiagnostics(instance, diagnostics, sent.source);
