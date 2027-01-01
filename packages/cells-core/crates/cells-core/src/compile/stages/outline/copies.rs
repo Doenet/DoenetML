@@ -4206,6 +4206,10 @@ impl Outlining<'_> {
                 p = self.ar.push_ref(q);
             }
         }
+        // A sequence takes its parameters from the one a group holds.
+        if own.is_sequence() {
+            p = Reader::new(self.dast, &self.settled).through_groups_of_one(&mut self.ar, t, p)?;
+        }
         // A `<collect>` of no `componentType` of its own, made from
         // another: it collects as that one does (#4755).
         if own.def().machinery == Some(Machinery::Collect)
@@ -6480,7 +6484,7 @@ impl Outlining<'_> {
         }
         let mut pairs = Vec::new();
         for (copy, scope, m) in copies {
-            if let Some(of) = self.whole_target(copy.0, scope, m)
+            if let Some(of) = self.sequence_held(copy.0, scope, m)
                 && self.elem_type(of).is_sequence()
             {
                 pairs.push([copy, of]);
@@ -6573,6 +6577,41 @@ impl Outlining<'_> {
         it.component_type = item;
         it.planned_as = item;
         true
+    }
+
+    /// The element reference `m`, read from `scope` of template `t`, stands
+    /// for whole, in an iteration too: what a wrapper or an iteration of one
+    /// holds (LISTS-2.4, REPEATS-1.2).
+    fn sequence_held(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let n = self.ar.refs.len();
+        let p = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok();
+        let of = p.and_then(|p| {
+            let (rd, plan) = (self.rd(), &self.ar.refs[p.index()]);
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return None;
+            }
+            let (_, at) = rd.ref_target(&self.ar, t, p).ok()?;
+            let (mut rt, mut x) = at?;
+            if let Some(Step::Iter(_)) = plan.steps.last() {
+                let Body::Repeat { template } = self.outlined(rt).elems[x.index()].body else {
+                    return None;
+                };
+                (rt, x) = (template, rd.one_elem(template)?);
+            }
+            while let Some(k) = rd.one_held(rt, x) {
+                x = k;
+            }
+            Some((rt, x))
+        });
+        self.ar.truncate_refs(n);
+        of
     }
 
     /// The element reference `m`, read from `scope` of template `t`, names

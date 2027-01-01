@@ -5440,14 +5440,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "＿|after" }]
     diagnostics: [{ level: info, marks: '<sequence extend="$rs[$n]"/>' }]
-expectedFailures:
-    cells:
-        ref: "#3811, #3794"
-        reason: "an iteration picked by a value is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<sequence extend=\"$rs[$n]\"/>"'
-            - "after the load: unexpected error doenet-e0065 at \"<sequence extend=\\\"$rs[$n]\\\"/>\""
 ```
 
 ```yaml case
