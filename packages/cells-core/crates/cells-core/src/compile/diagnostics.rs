@@ -1046,13 +1046,12 @@ impl Error {
                 ("itemCount", count.to_string()),
                 ("firstType", first.clone()),
             ]),
-            // The cells core's message is the entry's plain one: an input
-            // written, not copied, in a tag that doesn't show its children.
+            // An input written, not copied.
             Error::InputNotShown { input, tag } => Vec::from([
                 ("input", input.clone()),
                 ("tag", tag.clone()),
                 ("copied", "no".to_string()),
-                ("reason", "other".to_string()),
+                ("reason", crate::error::input_unusable(tag).0.to_string()),
             ]),
             Error::PastedInputNotShown {
                 input,
@@ -1065,7 +1064,7 @@ impl Error {
                 ("copied", "yes".to_string()),
                 ("copyTag", copy_tag.clone()),
                 ("copyAttribute", (*attribute).to_string()),
-                ("reason", pasted_reason(tag).to_string()),
+                ("reason", crate::error::input_unusable(tag).0.to_string()),
             ]),
             Error::UnsupportedTag(tag) => Vec::from([
                 ("componentType", tag.clone()),
@@ -1573,15 +1572,6 @@ pub(crate) fn list_mix_args(
         ("suggestType", "other".to_string()),
         ("wrap", "other".to_string()),
     ]
-}
-
-/// Why a tag shows no input (`$reason` of `input-written-where-not-shown`).
-fn pasted_reason(tag: &str) -> &'static str {
-    match tag {
-        "label" | "title" | "shortDescription" => "names",
-        "ref" => "link",
-        _ => "notShown",
-    }
 }
 
 #[cfg(test)]

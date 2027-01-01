@@ -872,7 +872,8 @@ pub enum Error {
     /// reads its children as values (`doenet-e0100`, REFERENCES-1.11): an
     /// input is shown where it is written. The item shows the blank.
     #[error(
-        "This `<{input}>` is an input, which is shown where it is written, but the `<{tag}>` it is written in doesn't show its children. Write the `<{input}>` outside the `<{tag}>` with a name, such as `<{input} name=\"x\"/>`, and put `$x`, its value, in the `<{tag}>`."
+        "This `<{input}>` is an input, which is shown where it is written, but the `<{tag}>` it is written in {}. Write the `<{input}>` outside the `<{tag}>` with a name, such as `<{input} name=\"x\"/>`, and put `$x`, its value, in the `<{tag}>`.",
+        input_unusable(tag).1
     )]
     InputNotShown {
         /// The input's tag.
@@ -883,7 +884,8 @@ pub enum Error {
     /// A `copy` read as a value whose source holds an input (`doenet-e0100`,
     /// REFERENCES-1.11, COPIES-1.1): the input is a new one written there.
     #[error(
-        "This `<{copy_tag} {attribute}>` pastes its source's `<{input}>` here as a new input, which is shown where it is written, but the `<{tag}>` it is in doesn't show its children. To use the input's value there, put a reference to the input, such as `$x` for a `<{input} name=\"x\"/>`, in place of the copy."
+        "This `<{copy_tag} {attribute}>` pastes its source's `<{input}>` here as a new input, which is shown where it is written, but the `<{tag}>` it is in {}. To use the input's value there, put a reference to the input, such as `$x` for a `<{input} name=\"x\"/>`, in place of the copy.",
+        input_unusable(tag).1
     )]
     PastedInputNotShown {
         /// The input's tag.
@@ -1390,6 +1392,27 @@ impl std::fmt::Display for Wanted {
             Wanted::LetterStep => "a whole number other than 0, once rounded",
             Wanted::LetterLength => "a length that a whole step makes from `from` to `to`",
         })
+    }
+}
+
+/// Why an input in `<tag>` can't be used (`doenet-e0100`,
+/// REFERENCES-1.11): the branch of the catalog entry's `reason`, and its
+/// words. Only an inline choice input's `<choice>` shows none.
+pub(crate) fn input_unusable(tag: &str) -> (&'static str, &'static str) {
+    match tag {
+        "label" | "title" | "shortDescription" => (
+            "names",
+            "names something in a few words, so an input in it has no meaning",
+        ),
+        "ref" => (
+            "link",
+            "is the text of a link, clicked as a whole, so an input in it can't be used",
+        ),
+        "choice" => (
+            "choice",
+            "is a choice of an inline `<choiceInput>`, shown as text in its menu, so it can't show an input",
+        ),
+        _ => ("notShown", "doesn't show its children"),
     }
 }
 
