@@ -161,7 +161,7 @@ component! {
         showPreview: Bool(false),
         // How narrow its box may be, in pixels (50 when not written); read
         // by the view.
-        minWidth: Text,
+        minWidth: Content,
         // The names the editor shows as functions: they change only how
         // the box draws them, not how an entry is read; one that is no
         // name is a warning at its attribute (doenet-w0082).
@@ -281,10 +281,19 @@ fn collection_items(
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
 pub const EXPR: usize = Props::AT.expr;
 
-/// [`plan_input`], and the `prefill` of one that does not start as it,
+/// The least width of its box where none is written (mathInput.min-width).
+const DEFAULT_WIDTH: &str = "50px";
+
+/// [`plan_input`], the `minWidth` it writes, and the `prefill` of one that does not start as it,
 /// where a document reads it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = plan_input(ctx)?;
+    // One of its own, or one an answer makes, which has no width written.
+    if let Some(written) = Attrs::of(ctx.record()).minWidth {
+        let width =
+            super::least_width(ctx, &mut wiring, "minWidth", Some(&written), DEFAULT_WIDTH)?;
+        wiring.set_prop(Props::PORTS.minWidth, width);
+    }
     // Bound to a `<matrixInput>` that keeps its size: what a reader enters
     // of another size changes nothing, an info at load, there for good
     // (#5179, ACTIONS-1.4).
@@ -363,7 +372,6 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let unbound = unbind(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
-    let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
     // Its prefillLatex, as written or as the element it names writes it,
     // and where that is read from at load.
     let (latex_written, latex_nodes) = match &attrs.prefillLatex {
@@ -378,7 +386,7 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .as_deref()
         .map(|l| PrefillLatex::Written(ctx.intern(l)));
     let mut min_width = Texts {
-        min_width: ctx.intern(&min_width),
+        min_width: ctx.intern(DEFAULT_WIDTH),
         empty: ctx.intern(""),
         prefill_latex,
     };
