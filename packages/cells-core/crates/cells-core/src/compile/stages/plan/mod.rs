@@ -1907,25 +1907,6 @@ impl<'a> Planning<'a> {
         )))
     }
 
-    /// Whether reference `p` of template `t` names a list read whole, by
-    /// names alone: not a property (`$pg.vertices`), nor a repeat.
-    fn extends_a_list(&self, t: TemplateId, p: RefId) -> bool {
-        use crate::components::ChildrenKind;
-        let plan = &self.ar.refs[p.index()];
-        if plan.prop.is_some()
-            || !plan.entries.is_empty()
-            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-        {
-            return false;
-        }
-        let Some(&Step::Elem(x)) = plan.steps.last() else {
-            return false;
-        };
-        let rt = self.rd.template_up(t, plan.hops);
-        let ty = self.rd.referent_row(rt, x).component_type;
-        ty.def().children.kind == ChildrenKind::List && ty.list().is_some()
-    }
-
     /// Whether reference `p` of template `t` names a `<list>` written as
     /// one, no extend itself: one whose `type` could be written there
     /// (`sourceIsList` of `doenet-e0056`).
@@ -2033,6 +2014,51 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// A list's `type` (a chart's too) decides how its entries are read,
+    /// which an extend, the same list again, can't change: an error at it,
+    /// even naming the
+    /// source's type (LISTS-2.8, #3075), and at an extend of what is no
+    /// list written (a text's `words`, a `<sequence>`, a `<math>`), which
+    /// outlining may have made a list of it.
+    fn refuse_list_type(&self, t: TemplateId, e: ElemId) -> Result<()> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        if row.cloned
+            || row.node.is_none()
+            || d.kind(row.node) != crate::dast::NodeKind::Element
+            || d.copy_kind(row.node) != Some(CopyKind::Extend)
+            || !(d.str(row.node) == "list"
+                || crate::components::ComponentType::from_tag(d.str(row.node)).is_some_and(|w| {
+                    w.def().children.kind == crate::components::ChildrenKind::List
+                        && w.typing()
+                            .is_none_or(|t| t.kind != crate::components::types::TypeKind::Value)
+                }))
+        {
+            return Ok(());
+        }
+        let Some(a) = d.attr_peek(row.node, "type") else {
+            return Ok(());
+        };
+        let extend = row.extend;
+        if extend.is_some_and(|p| self.ar.refs[p.index()].names_nothing()) {
+            return Ok(());
+        }
+        let Some(m) = (d.attr_peek(row.node, "extend")).and_then(|x| self.rd.single_macro(x))
+        else {
+            return Ok(());
+        };
+        let attribute = d.attr_name(a).to_string();
+        Err(Error::AtAttr {
+            attr: attribute.clone(),
+            error: Box::new(Error::ExtendAttributeChangesContent {
+                attribute,
+                referent: format!("${}", d.macro_written(m)),
+                tag: d.str(row.node).to_string(),
+                source_is_list: Some(extend.is_some_and(|p| self.names_a_written_list(t, p))),
+            }),
+        })
+    }
+
     /// An `extend` written in the source, of a type whose value is made
     /// from its content (math text, a value, a list's entries, notation),
     /// with text or references of its own: `doenet-e0057` (REFERENCES-1.9).
@@ -2114,24 +2140,6 @@ impl<'a> Planning<'a> {
                 d.str(row.node),
                 "sortIndices" | "intersection" | "pretzel" | "matrixInput"
             );
-        // A list's `type` decides how its entries are read, which an extend,
-        // the same list again, can't change: an error at it, even naming
-        // the source's type (LISTS-2.8, #3075).
-        if written_list
-            && let Some(a) = d.attr_peek(row.node, "type")
-            && self.extends_a_list(t, p)
-        {
-            let attribute = d.attr_name(a).to_string();
-            return Err(Error::AtAttr {
-                attr: attribute.clone(),
-                error: Box::new(Error::ExtendAttributeChangesContent {
-                    attribute,
-                    referent: format!("${}", self.ar.ref_display(d, p)),
-                    tag: d.str(row.node).to_string(),
-                    source_is_list: Some(self.names_a_written_list(t, p)),
-                }),
-            });
-        }
         let makes_value = orders
             || value_of_list
             || !written_list
@@ -2310,6 +2318,7 @@ impl<'a> Planning<'a> {
         // value: an error, and the element boxed (REFERENCES-1.9).
         self.refuse_maker_of_a_choice(t, e)?;
         self.refuse_extend_attributes(t, e)?;
+        self.refuse_list_type(t, e)?;
         self.refuse_extend_children(t, e)?;
         // A list made from the list it is an item of would hold itself.
         let row = self.rd.own_row(t, e);

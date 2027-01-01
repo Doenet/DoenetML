@@ -25,4 +25,4 @@ an extend with a size of its own is refused: cells 38 · essential 13 · constan
 a copyWithState starts as its source is: cells 81 · essential 29 · constant 17 · instrs 35 · components 11
 a copyWithState may write a size and a default entry: cells 74 · essential 25 · constant 18 · instrs 31 · components 9
 a copyWithState with a prefill, or of one that follows its prefill, is refused: cells 79 · essential 26 · constant 27 · instrs 26 · components 12
-a copyWithState of a container holding one is refused: cells 30 · essential 9 · constant 12 · instrs 9 · components 6
+a copyWithState of a container holding one has its entries: cells 86 · essential 33 · constant 17 · instrs 36 · components 14

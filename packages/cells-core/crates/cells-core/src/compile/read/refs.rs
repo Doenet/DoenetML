@@ -12252,6 +12252,12 @@ impl<'a> SourceReader<'a> {
         (kinds.len() > 1).then(|| kinds.join(", "))
     }
 
+    /// The copy, in list `e` of template `t`, of the repeat or of the list
+    /// of another type its `copy` names; None for any other.
+    pub(in crate::compile) fn pasted_list(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        self.settled.pasted_lists.get(&(t, e)).copied()
+    }
+
     /// The node of the list whose pieces element `e` of template `t`
     /// copies, when outlining settled it as a list of its own of them
     /// (#4106).

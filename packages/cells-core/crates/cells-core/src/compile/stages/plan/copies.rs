@@ -469,7 +469,7 @@ impl<'a> Planning<'a> {
                 && self.ar.refs[p.index()].entries.is_empty()
             {
                 self.plan_prop_as_children(t, e, p)?;
-                self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node]);
+                self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node], &[]);
                 return Ok(());
             }
             // A list of points copied from a property that is a list of
@@ -484,7 +484,7 @@ impl<'a> Planning<'a> {
                 && !self.adds_or_cuts_entries(t, e)
             {
                 self.plan_extend_prop_as_children(t, e, p)?;
-                self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node]);
+                self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node], &[]);
                 return Ok(());
             }
             // A math of a math (`<math copy="$m.value"/>`, `$l[2]` of a list
@@ -1504,7 +1504,7 @@ impl<'a> Planning<'a> {
     /// later isn't there, so it starts as the default entry. Its size is
     /// seeded as a given value is. One bound to a value reads that value,
     /// and has no boxes of its own to start.
-    fn seed_matrix(&mut self, t: TemplateId, e: ElemId, referent: Referent) {
+    pub(super) fn seed_matrix(&mut self, t: TemplateId, e: ElemId, referent: Referent) {
         let (rt, re) = match referent {
             Referent::Here(r) => (t, r),
             Referent::Path(_, rt, re) => (rt, re),
@@ -1708,9 +1708,9 @@ impl<'a> Planning<'a> {
     }
 
     /// Each entry of planned list `e` that reads a reference one of `nodes`
-    /// writes, a seed of its value: a copy holds what it is made with
-    /// (COPIES-1.5).
-    fn hold_what_reads(&mut self, t: TemplateId, e: ElemId, nodes: &[NodeId]) {
+    /// writes, or an entry of a list among `lists`, a seed of its value: a
+    /// copy holds what it is made with (COPIES-1.5).
+    fn hold_what_reads(&mut self, t: TemplateId, e: ElemId, nodes: &[NodeId], lists: &[ElemId]) {
         // An entry reads its coordinate as it is (a number's) or
         // as a math of it (a math list's).
         let (arena, refs) = (&self.ar.arena, &self.ar.refs);
@@ -1737,7 +1737,13 @@ impl<'a> Planning<'a> {
                 }
                 _ => (None, Sel::Whole),
             };
-            if let Some(q) = q.filter(|q| nodes.contains(&refs[q.index()].node)) {
+            let held = |q: &RefId| {
+                let r = &refs[q.index()];
+                nodes.contains(&r.node)
+                    || r.hops == 0
+                        && matches!(r.steps.first(), Some(Step::Elem(x)) if lists.contains(x))
+            };
+            if let Some(q) = q.filter(held) {
                 *s = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, sel))));
             }
         }
@@ -3611,7 +3617,7 @@ impl<'a> Planning<'a> {
             }
         }
         self.store_wiring(t, e, wiring);
-        self.hold_what_reads(t, e, &inherited.held);
+        self.hold_what_reads(t, e, &inherited.held, &inherited.pasted);
         if seed && let Some(r) = referent.filter(|_| !has_children) {
             self.seed_boxes(t, e, r, &own_attrs);
             self.seed_matrix(t, e, r);
@@ -4088,6 +4094,12 @@ impl<'a> Planning<'a> {
             // A list made from a property holds its entries, then its own.
             let row = self.rd.own_row(rt, re);
             copied |= row.copy.unlinked();
+            if copy.unlinked()
+                && rt == t
+                && let Some(x) = self.rd.pasted_list(rt, re)
+            {
+                out.pasted.push(x);
+            }
             if out.content_given {
             } else if row.component_type.lists_entries()
                 && row.component_type.def().children.kind == ChildrenKind::List
@@ -4734,6 +4746,9 @@ pub(super) struct Inherited {
     /// The references whose values a copy holds, of properties the lists it
     /// copies extend.
     held: Vec<NodeId>,
+    /// The copies, in the lists it copies, of a list of another type
+    /// (`pasted_lists`): a copy of such a list holds their entries' values.
+    pasted: Vec<ElemId>,
     /// Whether a link so far has the content a module's attribute gives:
     /// what the links after it write as content is not taken.
     content_given: bool,

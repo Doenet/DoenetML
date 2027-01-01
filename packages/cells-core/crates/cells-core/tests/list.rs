@@ -206,7 +206,7 @@ fn a_shuffle_of_components_shows_each_once() {
 #[test]
 fn a_point_list_over_a_lines_points_defines_every_prop_of_its_points() {
     load(
-        r#"<graph><line name="l" through="(1,2) (4,7)"/><list type="point" extend="$l.points" name="Ps"/></graph>"#,
+        r#"<graph><line name="l" through="(1,2) (4,7)"/><list extend="$l.points" name="Ps"/></graph>"#,
     )
     .unwrap();
 }
@@ -778,7 +778,7 @@ fn a_regular_polygons_vertices_are_points_of_a_list() {
     let polygon = r#"<graph decorative><regularPolygon name="s" numSides="4" vertices="(0,0) (3,1)"/></graph>"#;
     for list in [
         r#"<list name="l" type="point">$s.vertices</list>"#,
-        r#"<list name="l" type="point" extend="$s.vertices"/>"#,
+        r#"<list name="l" extend="$s.vertices"/>"#,
         r#"<list name="l" extend="$s.vertices"/>"#,
         r#"<list name="l">$s.vertices</list>"#,
     ] {

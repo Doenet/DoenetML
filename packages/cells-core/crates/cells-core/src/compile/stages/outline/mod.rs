@@ -1361,8 +1361,10 @@ impl<'a> Outlining<'a> {
         } else {
             component_type
         };
-        // `<matrixInput bindValueTo>` is a bound one.
-        let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
+        // `<matrixInput bindValueTo>` is a bound one, and so is one made of
+        // it (`extend`, REFERENCES-1.3; `copy`, COPIES-1.1).
+        let component_type = component_type
+            .rewritten(|attr| d.attr(el, attr).is_some() || d.made_of_one_writing(el, attr));
         // A sequence whose count follows a value is a structural one (ADR
         // 0041, decision 2), told from what its attributes hold: literal
         // numbers or constant math, or, for a sequence of letters or math,
