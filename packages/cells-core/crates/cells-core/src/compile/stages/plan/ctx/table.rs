@@ -88,6 +88,15 @@ impl PlanCtx<'_, '_> {
         let Some(nodes) = self.written_attr_nodes(name) else {
             return Ok(None);
         };
+        // A text that can't change and is none of the setting's words: a
+        // warning, as at any setting of words (ATTRIBUTES-1.4).
+        if let Some(words) = crate::components::containers::table_layout::setting_words(name)
+            && let Some(fixed) = self.attr_fixed_text(name)
+            && !crate::components::containers::table_layout::takes(name, &fixed)
+        {
+            let (message, args) = super::super::display::text_not_a_word(name, &fixed, words);
+            self.warn_at_attribute(name, "doenet-w0279", &message, &args);
+        }
         self.info_if_reader_can_unset(name);
         let children = ValueChildren {
             nodes: nodes.into(),
