@@ -864,12 +864,6 @@ expect:
         - { level: warning, marks: 'mean="$ml[1].anchor"' }
         - { level: warning, marks: 'mean="$n3.anchor"' }
         - { level: warning, marks: 'mean="$inner.anchor"' }
-expectedFailures:
-    cells:
-        ref: "#4378"
-        reason: "an error at a property of a list's entry"
-        fails:
-            - 'after the load: unexpected error cells-path-too-deep at "$ml[1].anchor"'
 ```
 
 ```yaml case

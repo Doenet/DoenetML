@@ -14,7 +14,7 @@ fn an_extend_with_its_own_domain_has_the_pieces_cut_there() {
     .unwrap();
     assert_eq!(
         doc.rendered_text(doc.resolve_path("p").unwrap()),
-        "-3 5|-3 2 NaN NaN"
+        "-3 5|-3 2 ＿ ＿"
     );
     let g = doc.resolve_path("g").unwrap();
     let cell = |prop: &str| doc.cells[doc.prop_cells(g, prop).unwrap()[0].index()];

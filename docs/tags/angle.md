@@ -1775,13 +1775,6 @@ expect:
     diagnostics:
         - { level: error, marks: $a.vertex }
         - { level: error, marks: $a.points }
-expectedFailures:
-    cells:
-        ref: "#5471"
-        reason: "its points are numbers, not an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$a.points"'
 ```
 
 ### angle.change: a change to its measure goes to what the measure is written in

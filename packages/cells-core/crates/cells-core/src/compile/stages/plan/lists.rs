@@ -4199,13 +4199,37 @@ impl<'a> Planning<'a> {
         {
             return None;
         }
+        let items = self.rd.list_items(rt, x);
+        self.child_refs(&plan, (rt, x), &items)
+    }
+
+    /// A reference to each of `items`, children of the element `x` of
+    /// template `rt` that `plan` names, as `plan` is written: a `$ref` among
+    /// them is one to what it names. None where one is text.
+    pub(super) fn child_refs(
+        &mut self,
+        plan: &RefPlan,
+        (rt, x): (TemplateId, ElemId),
+        items: &[Child],
+    ) -> Option<Vec<RefId>> {
         let mut out = Vec::new();
-        for item in self.rd.list_items(rt, x) {
-            let Child::Elem(i) = item else {
-                return None;
+        for item in items {
+            let q = match *item {
+                Child::Elem(i) => {
+                    let mut q = plan.clone();
+                    q.steps.push(Step::Elem(i));
+                    q
+                }
+                Child::Macro(id) => {
+                    let node = self.rd.ref_children(rt)[id.index()].node;
+                    let named = self.rd.plan_ref_naming(&mut self.ar, rt, x, node).ok()?;
+                    let mut q = self.ar.refs[named.index()].clone();
+                    q.hops += plan.hops;
+                    q
+                }
+                Child::Text(s) if self.rd.dast.strings.get(s).trim().is_empty() => continue,
+                Child::Text(_) => return None,
             };
-            let mut q = plan.clone();
-            q.steps.push(Step::Elem(i));
             out.push(self.ar.push_ref(q));
         }
         Some(out)

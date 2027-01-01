@@ -919,19 +919,23 @@ impl<'a> Planning<'a> {
 
     /// Whether expression `id`, of math text read from template `t`, reads
     /// a list in brackets, where it is its items (LISTS-2.9).
-    fn reads_list_in_brackets(&self, t: TemplateId, id: ExprId) -> bool {
+    pub(super) fn reads_list_in_brackets(&self, t: TemplateId, id: ExprId) -> bool {
         // Most documents have none: no list of leaves is made for them.
         if self.ar.list_brackets.is_empty() {
             return false;
         }
         let mut leaves = Vec::new();
         self.ar.arena.cell_leaves(id, &mut leaves);
-        leaves.into_iter().any(|p| {
-            self.ar.list_brackets.contains_key(&p)
-                && (self.rd.names_a_list_value(&self.ar, t, p)
-                    || self.rd.names_iterations(&self.ar, t, p, false)
-                    || self.rd.names_a_collect(&self.ar, t, p))
-        })
+        (leaves.into_iter()).any(|p| self.is_list_in_brackets(t, p))
+    }
+
+    /// Whether reference `p` is a list, a repeat or a collect in brackets
+    /// or a function's parentheses.
+    pub(super) fn is_list_in_brackets(&self, t: TemplateId, p: RefId) -> bool {
+        self.ar.list_brackets.contains_key(&p)
+            && (self.rd.names_a_list_value(&self.ar, t, p)
+                || self.rd.names_iterations(&self.ar, t, p, false)
+                || self.rd.names_a_collect(&self.ar, t, p))
     }
 
     /// A value whose children are one reactive choice and nothing else,

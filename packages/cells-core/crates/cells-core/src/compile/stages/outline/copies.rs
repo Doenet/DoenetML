@@ -1321,6 +1321,7 @@ impl Outlining<'_> {
             follow_pick: None,
             follow_held: false,
             by_iteration: false,
+            in_order: None,
             by_index: Some(by),
         });
         self.set_choice(t, ne, ChoiceId::from_index(id));
@@ -2248,6 +2249,7 @@ impl Outlining<'_> {
             follow_pick: Some(k),
             follow_held: false,
             by_iteration: false,
+            in_order: None,
             by_index: None,
         });
         self.set_choice(t, ne, ChoiceId::from_index(id));
@@ -2484,6 +2486,7 @@ impl Outlining<'_> {
             follow_pick: None,
             follow_held: held,
             by_iteration: false,
+            in_order: None,
             by_index: None,
         });
         self.set_choice(t, ne, ChoiceId::from_index(id));
@@ -4841,6 +4844,11 @@ impl Outlining<'_> {
                     .into(),
             )
         })?;
+        // The component made in each case for what is made from it: made
+        // again in those written again.
+        if (self.settled.case_ones.get(&cid)).is_some_and(|one| *path == [*one]) {
+            self.make_case_one(held, m, true);
+        }
         self.hold_inner_cases(held, of, cid, &path, 0);
         let q = self.ar.push_ref(RefPlan::made(
             0,

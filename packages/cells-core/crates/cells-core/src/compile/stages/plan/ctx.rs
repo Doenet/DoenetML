@@ -2644,13 +2644,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn bare_call_written(&self) -> Option<String> {
         let d = self.p.rd.dast;
         let n = self.node();
-        if !d.is_bare_call(n) {
-            return None;
-        }
-        let m = d
-            .attr_peek(n, "function")
-            .and_then(|a| d.attr_children(a).first().copied())?;
-        Some(format!("$${}", d.macro_written(m)))
+        d.is_bare_call(n).then(|| d.bare_call_written(n))
     }
 
     /// Whether the element is the `<evaluate>` a function macro (`$$f(2)`)
@@ -3656,6 +3650,16 @@ impl<'a> PlanCtx<'_, 'a> {
     /// None for any other.
     pub(crate) fn entry_component_type(&self, p: RefId) -> Option<(ComponentType, ComponentType)> {
         let plan = &self.p.ar.refs[p.index()];
+        // A point of a list of points (`$pl[2]`, #3934).
+        if let [before @ .., Step::Item(Collection::ListPoints, _)] = &plan.steps[..]
+            && plan.prop.is_none()
+            && let [.., Step::Elem(list)] = before
+            && before.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            let at = self.p.rd.template_up(self.t, plan.hops);
+            let list = self.p.rd.own_row(at, *list).component_type;
+            return Some((list.entry_row()?, list));
+        }
         let [entry] = &plan.entries[..] else {
             return None;
         };
@@ -4322,12 +4326,9 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether a reference to a property or an entry (`$m.value`, `$l[2]`)
-    /// is a child of the element's own: what makes a value there.
-    pub(crate) fn shows_a_property_directly(&self) -> bool {
-        let d = self.p.rd.dast;
-        (self.p.rd.ref_children(self.t).iter())
-            .filter(|child| child.owner == Some(self.e))
-            .any(|child| d.macro_path(child.node).len() > 1 || d.macro_has_index(child.node))
+    /// makes a value whose place the element, a graph, keeps.
+    pub(crate) fn keeps_a_value_s_place(&self) -> bool {
+        self.p.rd.keeps_a_value_s_place(self.t, self.e)
     }
 
     /// Whether the element's children as written are spaces or line

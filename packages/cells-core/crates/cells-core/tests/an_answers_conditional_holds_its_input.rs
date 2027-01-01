@@ -82,3 +82,72 @@ fn a_boolean_compares_a_text_a_case_holds() {
     assert_eq!(text(&doc, "p"), "true true false");
     assert!(doc.diagnostics().is_empty());
 }
+
+/// What the document says, but for labels its inputs lack.
+fn codes(doc: &Document) -> Vec<&str> {
+    (doc.diagnostics().iter())
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect()
+}
+
+/// The content of an award is compared with the one input the answer has,
+/// wherever it is shown (ANSWERS-1.3).
+#[test]
+fn an_awards_content_is_compared_with_the_input_a_case_holds() {
+    let cases = |mi: &str| {
+        format!(
+            r#"<conditionalContent><case condition="$b"><p>One <mathInput{mi}/></p></case><else>Two <mathInput{mi}/></else></conditionalContent>"#
+        )
+    };
+    for (mi, awards) in [
+        (r#" name="mi""#, "<award>x+1</award>"),
+        (r#" name="mi""#, "<award><math>x+1</math></award>"),
+        (r#" name="mi""#, "x+1"),
+        (
+            r#" name="mi""#,
+            r#"<award credit="0.5">x</award><award>$m</award>"#,
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<math name="m">x+1</math><booleanInput name="b" prefill="true"/><answer name="a">{}{awards}</answer>
+            <p name="p">$a.creditAchieved $a.submittedResponses $a.numResponses</p>"#,
+            cases(mi)
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "0 ＿ 1", "{awards}");
+        type_into(&mut doc, "mi", "1+x");
+        assert_eq!(submit(&mut doc), "1 1 + x 1", "{awards}");
+        type_into(&mut doc, "mi", "y");
+        assert_eq!(submit(&mut doc), "0 y 1", "{awards}");
+        assert!(codes(&doc).is_empty(), "{:?}", codes(&doc));
+    }
+    // One with no name, which a case may not show.
+    let mut doc = answer(
+        r#"<conditionalContent><case condition="$b"><mathInput/></case></conditionalContent><award>x</award>"#,
+    );
+    assert_eq!(submit(&mut doc), "0 ＿");
+    assert!(codes(&doc).is_empty(), "{:?}", codes(&doc));
+}
+
+#[test]
+fn a_texts_award_is_compared_with_the_text_input_an_option_holds() {
+    let mut doc = answer(
+        r#"<select><option><textInput name="ti"/></option></select><award>hello there</award>"#,
+    );
+    enter(&mut doc, "ti", "hello there");
+    assert_eq!(submit(&mut doc), "1 hello there");
+}
+
+/// With several inputs, or a value of another type, it is refused, as with
+/// inputs written in the answer.
+#[test]
+fn content_beside_two_inputs_in_cases_is_refused() {
+    for inside in [
+        r#"<conditionalContent><case condition="$b"><mathInput name="mi"/></case><else><mathInput name="mj"/></else></conditionalContent><award>x</award>"#,
+        r#"<conditionalContent><case condition="$b"><mathInput name="mi"/></case></conditionalContent><award><text>x</text></award>"#,
+    ] {
+        let doc = answer(inside);
+        assert_eq!(codes(&doc), ["cells-unsupported"], "{inside}");
+    }
+}

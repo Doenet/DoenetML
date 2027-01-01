@@ -355,13 +355,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no warning at "prefill=\"(2,3)\""'
             - 'after the load: no warning at "bindValueTo=\"$r\""'
-    cells:
-        ref: "#4827"
-        reason: "a starting value on an extend is taken, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "prefill=\"(2,3)\""'
-            - 'after the load: no warning at "bindValueTo=\"$r\""'
 ```
 
 ```yaml case

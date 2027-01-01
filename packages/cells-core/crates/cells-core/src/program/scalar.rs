@@ -446,6 +446,13 @@ scalar_ops! {
             .then_some((A, b / d)),
         range: b.over(a),
     }
+    /// What is left of `a` after `b`: `a - b`, no less than 0, as a count
+    /// of attempts left. Nothing writes to it.
+    Left(a, b) {
+        eval: nan_max(a - b, 0.0),
+        drops,
+        range: a.corners(b, |x, y| nan_max(x - y, 0.0)),
+    }
     /// NaN if either argument is NaN (unlike `f64::min`).
     Min(a, b) {
         eval: nan_min(a, b),

@@ -98,8 +98,6 @@ fn written_ascend(pieces: &[ListPiece]) -> Option<bool> {
     Some(written.iter().all(Option::is_some) && written.windows(2).all(|w| w[1] >= w[0]))
 }
 
-/// `bins` is not given (`doenet-w0138`).
-const MISSING_BINS: &str = "doenet-w0138";
 /// `bins` has fewer than two cut points (`doenet-w0139`).
 const TOO_FEW: &str = "doenet-w0139";
 /// An operand is no number (`doenet-w0140`).
@@ -146,12 +144,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         Ok(wiring)
     };
-    if attrs.bins.is_empty() {
-        return none(
-            ctx,
-            MISSING_BINS,
-            "`binCounts` has no `bins` cut points, so there are no intervals to count into and it gives no counts.",
-        );
+    // None written: an attribute it can't work without, an error at the
+    // tag, boxing it (DIAGNOSTICS-2.1, #5235).
+    if attrs.bins.is_empty()
+        && ctx.written_attr_nodes("bins").is_none()
+        && !ctx.attr_emptied("bins")
+    {
+        return Err(Error::MissingAttribute {
+            tag: ty.tag().into(),
+            attr: "bins".into(),
+            why: "there are no intervals to count its items into".into(),
+        });
     }
     // Cut points written as literals are known now: ones that do not
     // ascend, or are no number, describe no bins.

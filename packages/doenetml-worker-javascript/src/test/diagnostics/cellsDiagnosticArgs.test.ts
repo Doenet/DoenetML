@@ -145,7 +145,6 @@ const KNOWN_GAPS: Record<string, string> = {
         "sends no hasReference where an empty list is an interval's endpoint, as in `($l, 7)`: the entry says the brackets hold nothing, which is not so there; in brackets alone it sends them (principles/lists.md)",
     "doenet-w0008":
         "sends no first, firstCount, firstNames, remove, second, secondCount (tags/vector.md)",
-    "doenet-w0138": "sends no component (tags/binCounts.md)",
     "doenet-w0139": "sends no count (tags/binCounts.md)",
     "doenet-w0140": "sends no component (tags/binCounts.md)",
     "doenet-w0182":

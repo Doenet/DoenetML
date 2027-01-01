@@ -561,6 +561,19 @@ impl<'a> Planning<'a> {
             }
             return Ok(own);
         }
+        // An input in an answer that stops at a limit of its own is not
+        // disabled as its source, in the answer's, is: only while that
+        // answer is (`disabled_closed`, #3221).
+        if k == DISABLED
+            && cloned
+            && let Some(p) = extend
+            && let Some((at, ae)) = self.answer_around(t, e)
+            && self.attempts_elsewhere(at, ae).is_some()
+            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && self.setting_node(rt, re, name).is_none()
+        {
+            return Ok(Source::constant(0.0));
+        }
         let copied = self
             .copy_giving_flag(t, e, name)
             .and_then(|(at, ae, hops)| self.container_flag(at, ae, hops, name))
@@ -2054,6 +2067,18 @@ impl Planning<'_> {
         let port = wiring.hidden(source);
         self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
         Arg::Own(port)
+    }
+
+    /// The nearest answer around element `e` of template `t`.
+    fn answer_around(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
+        let (mut at, mut ae) = (t, e);
+        loop {
+            let (nt, ne, row) = self.rd.enclosing_row(at, ae)?;
+            (at, ae) = (nt, ne);
+            if row.component_type.takes_submissions() {
+                return Some((at, ae));
+            }
+        }
     }
 
     /// The `disabled` of the nearest answer around element `e`, as a

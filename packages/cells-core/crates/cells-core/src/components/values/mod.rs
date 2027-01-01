@@ -127,6 +127,9 @@ macro_rules! value_list {
                     // How its entries are shown (ADR 0071); no reference
                     // names one of them.
                     $($($setting: display { unnamed },)*)?
+                    // Where each entry made from text was dragged to, as a
+                    // sort keeps it (#4378); no prop an author names.
+                    rowAnchors: by_planner { private, written_by_action, expr_of: rowAnchors },
                 }
                 list {
                     names: [$names, values],
@@ -145,6 +148,7 @@ macro_rules! value_list {
                     maxNumber: $max $(($unlimited))?,
                     $($($attrs)*)?
                 }
+                params { ROW_ANCHORS }
                 children: List,
                 planner: Plan(plan),
             }
@@ -154,6 +158,13 @@ macro_rules! value_list {
             fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
                 let attrs = Attrs::of(ctx.record());
                 let max: Limit = attrs.maxNumber.map(Into::into)?;
+                // Saved where a graph draws one, as a sort's is. One made
+                // from a reference is drawn where what it names is; a boolean
+                // at no anchor.
+                let drawn = ctx.draws_in_graph()
+                    && EntryKind::$kind != EntryKind::Boolean
+                    && attrs.children.iter().any(|p| matches!(p, ListPiece::Text(_)))
+                    && !attrs.children.iter().any(|p| matches!(p, ListPiece::Reference(_)));
                 let (mut wiring, n, max_number) =
                     plan_limited(ctx, attrs.children, max, false)?;
                 let booleans = EntryKind::$kind == EntryKind::Boolean;
@@ -165,6 +176,11 @@ macro_rules! value_list {
                 wiring.set_planned(Planned {
                     text: text.into(),
                     maxNumber: max_number,
+                    rowAnchors: if drawn {
+                        Wire::given_math(GivenId::Param(param::ROW_ANCHORS), None)
+                    } else {
+                        Wire::absent()
+                    },
                 });
                 Ok(wiring)
             }

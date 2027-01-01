@@ -39,7 +39,7 @@ fn a_piece_of_a_case_is_there_while_the_case_is_shown() {
     );
     assert_eq!(common::text(&doc, "q"), "5.5");
     common::type_into(&mut doc, "n", "0");
-    assert_eq!(common::text(&doc, "q"), "NaN");
+    assert_eq!(common::text(&doc, "q"), "＿");
 }
 
 /// Each iteration's rows, several of them, are a matrix's too.

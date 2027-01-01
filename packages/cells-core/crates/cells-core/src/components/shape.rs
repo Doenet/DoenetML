@@ -373,7 +373,8 @@ impl ListShape {
     /// with its count of them, has: as many as the most any has; for
     /// members of other types, read by prop name, its type's props, and
     /// where it is as long as a value says and each of them is a list of
-    /// what it lists, the entries of the longest too.
+    /// what it lists, or each has points as it does, the entries of the
+    /// longest too.
     pub(crate) fn stand_in_props(self, members: &[(ListShape, usize)]) -> usize {
         let table = self.ty.prop_defs().len();
         if members.iter().all(|(of, _)| of.ty == self.ty) {
@@ -383,6 +384,12 @@ impl ListShape {
             && members
                 .iter()
                 .all(|(of, _)| of.any_length() == Some(self.ty));
+        // Or each is one of this type by its tag, with its points (a
+        // rectangle and a triangle, polygons: REPEATS-2.1).
+        let lists = lists
+            || self.lists_points()
+                && (members.iter())
+                    .all(|(of, _)| of.lists_points() && super::types::is_a(of.ty, self.ty));
         if !lists {
             return table;
         }

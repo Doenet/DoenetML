@@ -172,3 +172,22 @@ fn an_index_into_one_function_in_a_call_is_an_error() {
     assert_eq!(text(&doc, "d"), "9");
     assert_eq!(text(&doc, "e"), "9");
 }
+
+/// In a `copy` or an `extend`, `$$s` is the one error too, at the
+/// reference, the tag as if it wrote no `copy` (NAMES-1.3, #5118).
+#[test]
+fn a_bare_call_in_a_copy_is_one_error_at_the_reference() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<math name="s">x+1</math><p name="p">[<math copy="$$s"/>][<math extend="$$s"/>]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "[＿][＿]"
+    );
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(
+        codes,
+        ["cells-evaluates-nothing", "cells-evaluates-nothing"]
+    );
+}

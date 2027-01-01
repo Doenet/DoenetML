@@ -613,6 +613,14 @@ fn node_parents(dast: &Dast) -> Vec<NodeId> {
         for &(k, _) in dast.mixed_in().iter().filter(|&&(_, of)| of == n) {
             add(k, &mut stack);
         }
+        // And of an `extend` or `copy` that calls a function at nothing.
+        for &(_, a, _) in (dast.rejected().iter())
+            .filter(|&&(of, _, why)| of == n && why == crate::dast::Rejected::NoInputs)
+        {
+            for &k in dast.attr_children(a) {
+                add(k, &mut stack);
+            }
+        }
         if dast.kind(n) == NodeKind::Macro {
             for part in dast.macro_parts(n) {
                 for index in dast.part_indices(part) {

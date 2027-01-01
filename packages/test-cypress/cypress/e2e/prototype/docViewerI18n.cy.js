@@ -295,67 +295,52 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             cy.get("#point").should("have.text", "green square");
         });
 
-        knownFailure(
-            "#2983",
-            "the cells core has no prop styleDescriptionWithNoun (CORE-REQUESTS row 10)",
-            "describes graphics in the content's language",
-            () => {
-                render({ doenetML: styled, documentLocale: "es" });
+        it("describes graphics in the content's language", () => {
+            render({ doenetML: styled, documentLocale: "es" });
 
-                // Spanish orders the words its own way and agrees the adjectives
-                // with the noun's gender — feminine for "línea", masculine for
-                // "cuadrado".
-                cy.get("#line").should(
-                    "have.text",
-                    "línea discontinua gruesa roja",
-                );
-                cy.get("#point").should("have.text", "cuadrado verde");
-            },
-        );
+            // Spanish orders the words its own way and agrees the adjectives
+            // with the noun's gender — feminine for "línea", masculine for
+            // "cuadrado".
+            cy.get("#line").should(
+                "have.text",
+                "línea discontinua gruesa roja",
+            );
+            cy.get("#point").should("have.text", "cuadrado verde");
+        });
 
-        knownFailure(
-            "#2983",
-            "the cells core has no prop styleDescriptionWithNoun (CORE-REQUESTS row 10)",
-            "follows the content's language, not the reader's",
-            () => {
-                // A Spanish-speaking student working a French activity reads the
-                // chrome in Spanish and the activity's own prose in French. The
-                // description is content, so it answers to the document.
-                //
-                // This asserted English until French became a real catalog, when
-                // "not the reader's" was all it could show. It now pins the whole
-                // rule: French because the document is French, and *not* Spanish
-                // even though the reader is. It also covers the catalog reaching
-                // the worker for a language only an authored `<document lang>`
-                // named — the one path where nothing knows the locale until the
-                // source has been parsed.
-                render({
-                    doenetML: `<document lang="fr">${styled}</document>`,
-                    uiLocale: "es",
-                });
+        it("follows the content's language, not the reader's", () => {
+            // A Spanish-speaking student working a French activity reads the
+            // chrome in Spanish and the activity's own prose in French. The
+            // description is content, so it answers to the document.
+            //
+            // This asserted English until French became a real catalog, when
+            // "not the reader's" was all it could show. It now pins the whole
+            // rule: French because the document is French, and *not* Spanish
+            // even though the reader is. It also covers the catalog reaching
+            // the worker for a language only an authored `<document lang>`
+            // named — the one path where nothing knows the locale until the
+            // source has been parsed.
+            render({
+                doenetML: `<document lang="fr">${styled}</document>`,
+                uiLocale: "es",
+            });
 
-                cy.get("#line").should(
-                    "have.text",
-                    "ligne épaisse discontinue rouge",
-                );
-            },
-        );
+            cy.get("#line").should(
+                "have.text",
+                "ligne épaisse discontinue rouge",
+            );
+        });
 
-        knownFailure(
-            "#2983",
-            "the cells core has no prop styleDescriptionWithNoun (CORE-REQUESTS row 10)",
-            "puts the noun first where the language does",
-            () => {
-                // Arabic's adjectives follow their noun instead of preceding it,
-                // and agree with it in gender. Both halves are visible here:
-                // «خط» leads its three adjectives, and each of them is the
-                // masculine form the noun governs.
-                render({ doenetML: styled, documentLocale: "ar" });
+        it("puts the noun first where the language does", () => {
+            // Arabic's adjectives follow their noun instead of preceding it,
+            // and agree with it in gender. Both halves are visible here:
+            // «خط» leads its three adjectives, and each of them is the
+            // masculine form the noun governs.
+            render({ doenetML: styled, documentLocale: "ar" });
 
-                cy.get("#line").should("have.text", "خط أحمر متقطع سميك");
-                cy.get("#point").should("have.text", "مربع أخضر");
-            },
-        );
+            cy.get("#line").should("have.text", "خط أحمر متقطع سميك");
+            cy.get("#point").should("have.text", "مربع أخضر");
+        });
     });
 
     describe("nested documents", () => {

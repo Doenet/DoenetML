@@ -2011,6 +2011,12 @@ impl ComponentType {
             || self.sheet_hold(pi)
     }
 
+    /// Whether what it holds is drawn in what holds it, and once: a group,
+    /// a conditional and a case of one, not a repeat.
+    pub(crate) fn holds_values_once(self) -> bool {
+        self.plays(Role::Group) || self.plays(Role::Conditional) || self.plays(Role::Case)
+    }
+
     /// Whether a point its props give is a part of its shape (a circle's
     /// center), whose blank coordinates show, and not an entry or a value
     /// that may be no point, which is the blank then (VALUES-1.3, #4592).
@@ -2421,10 +2427,10 @@ impl ComponentType {
     /// name, fixed, else the type's default, never the missing value
     /// (#4176). None for another list, or a prop no default stands for.
     pub(crate) fn made_row_prop(self, list: ComponentType, pi: usize) -> Option<MadeRowProp> {
+        let def = &self.prop_defs()[pi];
         if !list.computes_entries() {
             return None;
         }
-        let def = &self.prop_defs()[pi];
         let name = def.name;
         if crate::components::values::DISPLAY_SETTINGS.contains(&name) {
             return Some(match list.prop_index(name) {
@@ -4306,7 +4312,7 @@ mod tests {
         // `child_subject` and `warn_at_child_about`: a curve's label that
         // PreFigure leaves out is a warning at the `<label>`, named by the
         // curve (#5666).
-        // `shows_a_property_directly`: a graph keeps where its values are
+        // `keeps_a_value_s_place`: a graph keeps where its values are
         // drawn only when a reference makes one in it (#2934).
         // `warn_content_needed`: a tag given less than it needs (#5461).
         // `ref_plain_math`: a `<math>` in a function's formula (#4843).

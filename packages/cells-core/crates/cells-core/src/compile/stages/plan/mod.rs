@@ -319,7 +319,8 @@ impl<'a> Planning<'a> {
             });
         // A site reading an anchor reads it too (`$n.anchor`, ADR 0120): an
         // anchor planned outside a graph is shown nowhere.
-        let anchor_named = rd.dast.mentions_part_or_site("anchor");
+        let anchor_named = (["anchor", "anchorX", "anchorY"].into_iter())
+            .any(|name| rd.dast.mentions_part_or_site(name));
         let style_written = rd.dast.writes_attr("styleNumber");
         use crate::components::containers::spreadsheet::placement;
         let input_written = rd
@@ -364,6 +365,36 @@ impl<'a> Planning<'a> {
             holding_of: None,
             follow_dims: Vec::new(),
             held_dims: Vec::new(),
+        }
+    }
+
+    /// A number an attribute writes of a list in a function's parentheses or
+    /// in brackets (`to="max($l)"`, `xMax="sum($l)+1"`): what the engine
+    /// evaluates, as a number's content of one is (LISTS-2.9).
+    fn evaluate_lists(&mut self, planned: &[(TemplateId, ElemId)]) {
+        if self.ar.list_brackets.is_empty() {
+            return;
+        }
+        for &(t, e) in planned {
+            let props = &self.tables[t.index()].plans[e.index()].props;
+            let lists: Vec<(usize, ExprId)> = (props.iter().enumerate())
+                .filter_map(|(pi, source)| match source {
+                    Source::Flow(Flow::Math(id)) => Some((pi, *id)),
+                    _ => None,
+                })
+                .filter(|&(_, id)| {
+                    // Math made from what is written (a line's slope, of its
+                    // equation) has no text for the engine.
+                    self.ar.sym_text.contains_key(&id) && self.reads_list_in_brackets(t, id)
+                })
+                .collect();
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            for (pi, id) in lists {
+                let held = Port::table(props.len());
+                props.push(Source::sym_expr(id, crate::program::Post::None));
+                props[pi] =
+                    Source::computed(OpSpec::Sym(crate::program::SymKind::Evaluate), vec![held]);
+            }
         }
     }
 
@@ -414,6 +445,7 @@ impl<'a> Planning<'a> {
             for (t, e) in last {
                 self.plan_elem(t, e);
             }
+            self.evaluate_lists(&to_plan);
             self.seed_rebuilt_iterations();
             self.refuse_stateful_extends(&to_plan);
             self.warn_style_zero();
@@ -1269,30 +1301,8 @@ impl<'a> Planning<'a> {
             self.plan_bare_copy(t, e);
             r = self.check_ports(t, e);
         }
-        // An extend of an answer whose own section sets another
-        // `maxNumAttempts` would stop at its source's: refused, not a count
-        // that silently isn't its own (INHERITANCE-1.5, #3221).
-        if r.is_ok()
-            && let Some(p) = self.rd.own_row(t, e).extend
-            && self.ar.refs[p.index()].prop.is_none()
-            && planned_as.prop_index("numAttemptsLeft").is_some()
-            && planned_as.prop_index("maxNumAttempts").is_some()
-            && let node = self.rd.own_row(t, e).node
-            && node != NodeId::NONE
-            && self.rd.dast.str(node) == "answer"
-            && ["extend", "copy", "copyWithState"]
-                .iter()
-                .any(|a| self.rd.dast.attr_peek(node, a).is_some())
-            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
-            && (rt, re) != (t, e)
-            && self.nearest_setting(t, e, "maxNumAttempts")
-                != self.nearest_setting(rt, re, "maxNumAttempts")
-        {
-            r = Err(Error::Unsupported(
-                "an extend of an answer where another maxNumAttempts applies than at its source: \
-                 its attempts would stop at its source's"
-                    .into(),
-            ));
+        if r.is_ok() {
+            r = self.attempts_where_shown(t, e, planned_as);
         }
         // Boxed where it fails; what reads it reads the box.
         if let Err(error) = r {

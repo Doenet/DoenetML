@@ -167,6 +167,22 @@ impl Planning<'_> {
         // type's (ADR 0127): what the element writes, in a hidden port, in
         // a document that reads a prop of its name; what it does not
         // write is its referent's or the default, read by the reference.
+        // The defaults of the rows a list makes, which no element plans
+        // (`$l[2].draggable`, #4378).
+        if let Some(made) = component_type.entry_row() {
+            let made = if component_type.row_as_math(made) {
+                Role::MathValue.ty()
+            } else {
+                made
+            };
+            for (op, row) in crate::components::derived::echoes_of(made) {
+                if let Some(echo) = row.echo
+                    && crate::compile::name_read(row.name)
+                {
+                    self.plan_echo_default(op, echo);
+                }
+            }
+        }
         for (op, row) in crate::components::derived::echoes_of(component_type) {
             let Some(echo) = row.echo else {
                 continue;
@@ -196,16 +212,7 @@ impl Planning<'_> {
             if !shown_by && !shows_text && !crate::compile::name_read(row.name) {
                 continue;
             }
-            if !self.planned.echo_defaults.contains_key(&op) {
-                let default = match echo.choices {
-                    Some(_) => self.echo_text_value(echo.default),
-                    None => match echo_value(echo_kind(echo), echo.default) {
-                        Some(v) => v,
-                        None => self.echo_text_value(echo.default),
-                    },
-                };
-                self.planned.echo_defaults.insert(op, default);
-            }
+            self.plan_echo_default(op, echo);
             if node == NodeId::NONE {
                 continue;
             }
@@ -2352,6 +2359,22 @@ impl Planning<'_> {
             }
         }
         source
+    }
+
+    /// Keep the default of echo row `op`, which a reference reads where
+    /// nothing writes it.
+    fn plan_echo_default(&mut self, op: u8, echo: crate::components::derived::Echo) {
+        if self.planned.echo_defaults.contains_key(&op) {
+            return;
+        }
+        let default = match echo.choices {
+            Some(_) => self.echo_text_value(echo.default),
+            None => match echo_value(echo_kind(echo), echo.default) {
+                Some(v) => v,
+                None => self.echo_text_value(echo.default),
+            },
+        };
+        self.planned.echo_defaults.insert(op, default);
     }
 
     /// A given text cell holding `text`.

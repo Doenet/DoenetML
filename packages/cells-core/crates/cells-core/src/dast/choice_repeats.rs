@@ -546,6 +546,11 @@ impl Dast {
         if !copies.is_empty() {
             self.write_again(&mut |w| w.copied_awards(&copies));
         }
+        // Then, as the awards it writes are in cases.
+        let conditions = self.cases_of_conditions();
+        if !conditions.is_empty() {
+            self.write_again(&mut |w| conditions.iter().for_each(|c| w.conditions_in_cases(c)));
+        }
         // Then, so that an answer's content is told from its awards.
         let held = self.held_awards();
         if !held.is_empty() {
@@ -561,6 +566,15 @@ impl Dast {
         let runs = self.answer_runs();
         if !(found.is_empty() && maths.is_empty() && runs.is_empty()) {
             self.write_repeats_and_cases(&found, &maths, &runs);
+        }
+        // Then, as the awards an answer's content is written as are there.
+        let held = self.held_inputs();
+        if !held.is_empty() {
+            self.write_again(&mut |w| {
+                for (k, held) in held.iter().enumerate() {
+                    w.compare_with_held(held, k);
+                }
+            });
         }
         // Last, so that a math's cases are as they are written again.
         let kept = self.no_cases();

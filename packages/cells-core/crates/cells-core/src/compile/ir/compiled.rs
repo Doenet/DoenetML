@@ -79,6 +79,9 @@ pub(crate) struct Plans {
     /// The nodes that aren't counted among a wrapper's components
     /// (LISTS-2.4, `Settled::uncounted`).
     pub(crate) uncounted: HashSet<crate::dast::NodeId>,
+    /// The place of each value a reference makes in a graph in the list
+    /// the graph keeps of where they are drawn (graph.anchor).
+    pub(crate) value_places: HashMap<RefId, u32>,
     /// How many items elements were compiled to read of a collection.
     pub(crate) live_needs: crate::compile::LiveNeeds,
     /// The style table of each scope (ADR 0084), which a style's text

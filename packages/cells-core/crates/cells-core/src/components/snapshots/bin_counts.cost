@@ -6,9 +6,9 @@ zero-width bins: cells 24 · essential 0 · constant 24 · instrs 0 · component
 a value that is no number lands in no bin: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
 recounts when a value changes: cells 15 · essential 1 · constant 12 · instrs 1 · components 6
 cut points that come not to ascend make every count missing: cells 16 · essential 1 · constant 12 · instrs 2 · components 7
-omitting bins gives no counts: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+omitting bins is an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 fewer than two cut points gives no counts: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
 written cut points that decrease, or are no number, give no counts: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 texts that are no numbers are in no bin: cells 26 · essential 0 · constant 26 · instrs 0 · components 8
-its cut points: cells 43 · essential 0 · constant 43 · instrs 0 · components 13
-bins that aren't cut points are an error at them: cells 9 · essential 0 · constant 9 · instrs 0 · components 6
+its cut points: cells 39 · essential 0 · constant 39 · instrs 0 · components 12
+bins that aren't cut points are an error at them: cells 9 · essential 0 · constant 9 · instrs 0 · components 5

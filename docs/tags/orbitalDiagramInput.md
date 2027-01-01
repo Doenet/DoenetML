@@ -205,12 +205,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no warning at "prefill=\"(u) (d)\""'
             - 'after the load: no warning at "prefillLabel=\"a\""'
-    cells:
-        ref: "#4827"
-        reason: "ignored, but with no warning"
-        fails:
-            - 'after the load: no warning at "prefill=\"(u) (d)\""'
-            - 'after the load: no warning at "prefillLabel=\"a\""'
 ```
 
 ### orbitalDiagramInput.placement: one in a `<p>` is drawn, with a warning, and one where a value is read is an error

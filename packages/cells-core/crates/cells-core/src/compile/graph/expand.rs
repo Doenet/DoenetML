@@ -678,18 +678,22 @@ impl<'c> Stamp<'c> {
                     // through it, so a copy of it holds them (#4418).
                     self.owner_settings(Comp::Made(m), component_type, owner);
                 }
-                // Where it is drawn, a value written directly in a graph:
-                // the graph keeps it (graph.anchor, #2934).
-                let node = self.c.plans.refs[p.index()].node;
+                // Where it is drawn, a value in a graph: the graph keeps
+                // it (graph.anchor).
                 if let (Some(x), Some(y)) = (
                     component_type.prop_index("anchorX"),
                     component_type.prop_index("anchorY"),
-                ) && let Some(Comp::Elem(gt, ge)) = self.g.made[m as usize].owner
-                    && let Some((list, k)) =
-                        self.c.plans.templates[gt.index()].value_anchor(ge, node)
+                ) && let Some(&k) = self.c.plans.value_places.get(&p)
+                    && let Some((t, e)) = match self.g.made[m as usize].owner {
+                        Some(Comp::Elem(t, e)) => Some((t, e)),
+                        Some(Comp::Made(_)) => None,
+                        // A case's own child, whose conditional holds it.
+                        None => self.c.plans.templates[t.index()].parent,
+                    }
+                    && let Some((gt, ge, list)) = self.value_anchors_over(t, e)
                 {
                     let list = self.slot(Comp::Elem(gt, ge), list);
-                    let k = self.constant(k as f64);
+                    let k = self.constant(f64::from(k));
                     let sx = self.slot(Comp::Made(m), x);
                     let op = GraphOp::Spec(OpSpec::Sym(SymKind::RowAnchor));
                     self.set(sx, Def::op(op, vec![list, k]));
@@ -1168,6 +1172,9 @@ impl<'c> Stamp<'c> {
                 }
                 At::Iter(s) => {
                     for root in self.root_children(s) {
+                        if crate::aggregate::AggregateTree::is_iteration_item(self, root) {
+                            continue;
+                        }
                         let (out, gates) = (&mut found, &mut gates);
                         let indexed = matches!(root, Comp::Made(m) if self.is_indexed(m));
                         if indexed || self.collected_as(root).gathered_by(component_type) {
@@ -1428,6 +1435,11 @@ impl<'c> Stamp<'c> {
         let first = out.len();
         let paragraphs = self.writes_paragraphs(c, component_type);
         for k in self.children(c) {
+            // What `$v` shows of a repeat's item is gathered, not the item,
+            // which is never drawn (ADR 0144).
+            if crate::aggregate::AggregateTree::is_iteration_item(self, k) {
+                continue;
+            }
             if paragraphs {
                 out.push(k);
                 continue;
@@ -1797,6 +1809,29 @@ impl<'c> Stamp<'c> {
 }
 
 impl Stamp<'_> {
+    /// The graph that keeps where a value in element `e` of template `t` is
+    /// drawn, and the port it keeps it in, as the build's.
+    fn value_anchors_over(
+        &self,
+        mut t: TemplateId,
+        mut e: ElemId,
+    ) -> Option<(TemplateId, ElemId, usize)> {
+        loop {
+            let tpl = &self.c.plans.templates[t.index()];
+            if let Some(list) = tpl.value_anchors(e) {
+                return Some((t, e, list));
+            }
+            let row = tpl.row(e);
+            if !row.component_type.holds_values_once() {
+                return None;
+            }
+            (t, e) = match row.name_scope {
+                up if up != ROOT_SCOPE && up != e => (t, up),
+                _ => tpl.parent?,
+            };
+        }
+    }
+
     /// Make `m`, a `$ref` child naming a list of points whole, a
     /// `<pointList>` of them, each entry's two cells aliasing two of
     /// `targets`, with rows of its own, as the build makes it.

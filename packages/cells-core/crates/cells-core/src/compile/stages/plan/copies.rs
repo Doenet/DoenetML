@@ -2233,6 +2233,95 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The source of `e`, an answer made from a reference, where another
+    /// `maxNumAttempts` applies than at that source (INHERITANCE-1.5,
+    /// #3221).
+    pub(super) fn attempts_elsewhere(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(TemplateId, ElemId)> {
+        const MAX: &str = "maxNumAttempts";
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (p, node) = (row.extend?, row.node);
+        if self.ar.refs[p.index()].prop.is_some()
+            || node == NodeId::NONE
+            || d.str(node) != "answer"
+            || d.copy_kind(node).is_none()
+        {
+            return None;
+        }
+        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        ((rt, re) != (t, e) && self.nearest_setting(t, e, MAX) != self.nearest_setting(rt, re, MAX))
+            .then_some((rt, re))
+    }
+
+    /// An answer made from a reference, where another `maxNumAttempts`
+    /// applies than at its source, stops at that one, and the two share
+    /// one count ([`Self::attempts_elsewhere`]). Refused where more than
+    /// the limit decides when it stops, or an action may write it: not a
+    /// count that silently isn't its own.
+    pub(super) fn attempts_where_shown(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+    ) -> Result<()> {
+        let (Some(left), Some(max), Some(count), Some(closed), Some(disabled)) = (
+            ty.prop_index("numAttemptsLeft"),
+            ty.prop_index("maxNumAttempts"),
+            ty.prop_index("numSubmissions"),
+            ty.prop_index("closed"),
+            ty.hold_prop(crate::components::DISABLED),
+        ) else {
+            return Ok(());
+        };
+        let Some((rt, re)) = self.attempts_elsewhere(t, e) else {
+            return Ok(());
+        };
+        let d = self.rd.dast;
+        let bare = self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent;
+        let written = NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && (d.attr_peek(n, "target").into_iter())
+                    .flat_map(|a| d.attr_children(a))
+                    .any(|&m| {
+                        d.kind(m) == NodeKind::Macro
+                            && (d.macro_path(m).last())
+                                .is_some_and(|&l| d.is_named(l, "maxNumAttempts"))
+                    })
+        });
+        let other = ["sectionWideCheckWork", "disableAfterCorrect", "disabled"]
+            .iter()
+            .any(|a| {
+                self.nearest_setting(t, e, a).is_some() || self.nearest_setting(rt, re, a).is_some()
+            });
+        if !bare || written || other {
+            return Err(Error::Unsupported(
+                "an extend of an answer where another maxNumAttempts applies than at its source: \
+                 its attempts would stop at its source's"
+                    .into(),
+            ));
+        }
+        let limit = match (self.passed_max_attempts(t, e), self.host.max_num_attempts) {
+            (None, cap) => Source::constant(cap.unwrap_or(f64::INFINITY)),
+            (Some(Source::Flow(Flow::Alias(passed))), Some(cap)) => {
+                Source::op(OpSpec::Min, vec![passed, Arg::Const(cap)])
+            }
+            (Some(passed), _) => passed,
+        };
+        let own = |pi: usize| Arg::Elem(e, Port::table(pi));
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        props[max] = limit;
+        props[left] = Source::op(OpSpec::Left, vec![own(max), own(count)]);
+        props[closed] = Source::op(OpSpec::Lt, vec![own(left), Arg::Const(1.0)]);
+        props[disabled] = Source::alias(own(closed));
+        let hold = self.plan_holds(t, e, true)?;
+        self.tables[t.index()].plans[e.index()].hold = hold;
+        Ok(())
+    }
+
     /// A bare copy of an equation is numbered where it is shown, as a
     /// section is (PROPERTIES-2.2, #4811): it has its own place among the
     /// document's equations, so its `equationTag` says that number, not its
@@ -2891,7 +2980,7 @@ impl<'a> Planning<'a> {
         // holds: what would start it from another value does nothing, as
         // in the current core (REFERENCES-1.9).
         let starts = if self.rd.own_row(t, e).copy == CopyKind::Extend
-            && self.rd.own_row(t, e).component_type.is_input()
+            && (self.rd.own_row(t, e).component_type).reader_works()
             && extend.is_some_and(|p| self.extend_referent(t, p).is_some())
         {
             INPUT_STARTS
@@ -4579,6 +4668,7 @@ const INPUT_STARTS: &[&str] = &[
     "bindValueTo",
     "initialValue",
     "prefill",
+    "prefillLabel",
     "prefillLatex",
     "preselectChoice",
 ];

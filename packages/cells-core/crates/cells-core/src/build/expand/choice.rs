@@ -403,7 +403,15 @@ impl<'c> Builder<'c> {
         let shape = self.components.shape(w);
         let length = component_type.entry_count_prop();
         let hides: Vec<usize> = shape.hide_slots(n_public).skip(1).collect();
+        // Where its rows were dragged, kept by none of them.
+        let no_anchors = (component_type.prop_index("rowAnchors"))
+            .filter(|_| members.iter().all(|&m| self.keeps_no_anchors(m)));
         for pi in 0..n_public {
+            if Some(pi) == no_anchors {
+                let (s, missing) = (self.slot(w, pi), self.missing_slot());
+                self.set_source(s, BuiltSource::Alias(missing));
+                continue;
+            }
             let branch_slots: Vec<SlotId> = members
                 .iter()
                 .map(|&m| {

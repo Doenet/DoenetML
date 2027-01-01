@@ -141,7 +141,7 @@ fn a_polygons_sides_and_radii_read_back() {
     let doc = load(
         r#"<graph><shortDescription>G</shortDescription><polygon name="q" vertices="(0,0) (1,0) (1,1) (0,1)"/><triangle name="t"/><rectangle name="r"/>
         <regularPolygon name="g" numVertices="4" circumradius="2"/></graph>
-        <p name="p">$q.numSides $t.numSides $r.numSides $g.circumRadius $g.inRadius $g.inradius</p>"#,
+        <p name="p">$q.numSides $t.numSides $r.numSides $g.circumRadius $g.inRadius $g.apothem</p>"#,
     )
     .unwrap();
     assert!(
@@ -261,7 +261,7 @@ fn a_lines_text_and_latex_are_its_equation_rounded() {
         <mathInput name="mi" prefill="y=3x"/><line name="k" equation="$mi" />
         <p name="tl">$l.text</p><p name="te">$e.text</p><p name="dg4">$ldg4.text</p>
         <p name="dc3">$ldc3.text</p><p name="both">$ldc3dg4.latex</p><p name="tm">$m.latex</p>
-        <p name="tk">$k.text</p><p name="coeffs">$e.coeff0 $e.coeffvar2</p>"#,
+        <p name="tk">$k.text</p><p name="coeffs">$e.coeff0 $e.coeffVar2</p>"#,
     )
     .unwrap();
     let expect = [
