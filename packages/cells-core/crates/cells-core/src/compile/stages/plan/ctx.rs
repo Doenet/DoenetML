@@ -6165,7 +6165,13 @@ impl<'a> PlanCtx<'_, 'a> {
                 // How a text there is read; a value of another type has none.
                 self.read_text_as_written(*p);
                 let id = self.p.ar.arena.push(Expr::Cell(*p));
-                self.p.ar.sym_text.insert(id, SymText::Leaf(*p));
+                // An iteration's value (`$v`) is written through: a number
+                // has no expression of its own to write (INTERACTION-1.7).
+                let text = match self.ref_elem_type(*p) {
+                    Some(ty) if ty == crate::components::Role::MathValue.ty() => SymText::Piece(*p),
+                    _ => SymText::Leaf(*p),
+                };
+                self.p.ar.sym_text.insert(id, text);
                 Some(id)
             }
         }

@@ -1243,13 +1243,24 @@ impl<'a> Planning<'a> {
     }
 
     /// Reference `p` of template `t`, naming whole a select of one, or a
-    /// conditional with an else, each of whose options holds one list over a value, as the list it shows: one
-    /// value a write reaches whole, of any count (ACTIONS-1.4, #4531). None
-    /// for any other.
+    /// conditional with an else, each of whose options holds one list over a
+    /// value, as the list it shows: one value a write reaches whole, of any
+    /// count (ACTIONS-1.4, #4531). So is a list over a value in an
+    /// iteration. None for any other.
     pub(super) fn one_pick_whole(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
+        }
+        // A list over a value in an iteration (`$r[1].l`) is read by its
+        // reference.
+        if (plan.steps.iter()).any(|s| matches!(s, Step::Iter(_)))
+            && let Some((rt, x)) = self.rd.target_in_iterations(&self.ar, t, p)
+            && crate::components::values::over_value::is_over_value(
+                self.rd.referent_row(rt, x).component_type,
+            )
+        {
+            return Some(p);
         }
         // A conditional is read through its interface already.
         let cid = match plan.steps.last() {

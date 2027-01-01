@@ -1022,7 +1022,15 @@ impl Outlining<'_> {
                 continue;
             };
             let plan = &self.ar.refs[p.index()];
-            if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                continue;
+            }
+            // From an iteration, or in one (`$r[1].l`).
+            if let Some(at) = self.rd().target_in_iterations(&self.ar, t, p) {
+                found.push(at);
+                continue;
+            }
+            if plan.hops != 0 {
                 continue;
             }
             // By a name each case declares: that list of each (CHOICES-1.8,
@@ -1217,17 +1225,16 @@ impl Outlining<'_> {
     }
 
     /// The list element `x` of template `t` passes a write to, through
-    /// bare extends (an `extend` in this template, no children, and no
-    /// attribute but `name` and `type`) and lists that are one list again
+    /// bare extends (an `extend` in this template or one around it, no
+    /// children, and no attribute but `name` and `type`) and lists that are one list again
     /// (`<list name="l3">$l</list>`: its content one reference to a list,
-    /// and no attribute but `name` and `type`), when `x` is one; None
-    /// otherwise.
-    fn bare_list_extend_source(&mut self, t: TemplateId, x: ElemId) -> Option<ElemId> {
+    /// and no attribute but `name` and `type`), when `x` is one; else `x`.
+    fn bare_list_extend_source(&mut self, t: TemplateId, x: ElemId) -> (TemplateId, ElemId) {
         let d = self.dast;
-        let mut at = x;
-        let mut found = None;
+        let mut at = (t, x);
         for _ in 0..16 {
-            let el = &self.outlined(t).elems[at.index()];
+            let (t, x) = at;
+            let el = &self.outlined(t).elems[x.index()];
             if el.node == NodeId::NONE
                 || whole_type(el.component_type).is_none()
                 || !d.attrs(el.node).all(|a| {
@@ -1265,16 +1272,16 @@ impl Outlining<'_> {
             let [Step::Elem(src)] = plan.steps[..] else {
                 break;
             };
-            if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+            if plan.prop.is_some() || !plan.entries.is_empty() {
                 break;
             }
+            let t = self.rd().template_up(t, plan.hops);
             if whole_type(self.outlined(t).elems[src.index()].component_type).is_none() {
                 break;
             }
-            at = src;
-            found = Some(src);
+            at = (t, src);
         }
-        found
+        at
     }
 
     /// The one reference that is all of `node`'s content, with nothing but
@@ -1785,6 +1792,13 @@ impl Outlining<'_> {
             let first = tys.next()??;
             return tys.all(|ty| ty == Some(first)).then_some(first);
         }
+        if self.names_whole(p).is_none()
+            && plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Some((rt, x)) = self.rd().target_in_iterations(&self.ar, t, p)
+        {
+            return self.whole_named(rt, x);
+        }
         let x = self.names_whole(p)?;
         let rt = self.rd().template_up(t, self.ar.refs[p.index()].hops);
         self.whole_named(rt, x)
@@ -2053,7 +2067,7 @@ impl Outlining<'_> {
         {
             x = k;
         }
-        x = self.bare_list_extend_source(t, x).unwrap_or(x);
+        let (t, x) = self.bare_list_extend_source(t, x);
         let (list, was) = ((t, x), self.uncap(t, x));
         let before = out.len();
         self.list_written(t, x, depth, out);
