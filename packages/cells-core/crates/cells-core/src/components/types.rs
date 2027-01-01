@@ -816,6 +816,16 @@ impl ComponentType {
         }
     }
 
+    /// Whether an input of this type is a response of a value it records at
+    /// a submission, not of a response kind (a `<parsons>`'s solution order,
+    /// `valueToRecordOnSubmit`, #5244).
+    pub(crate) fn records_on_submit(self) -> bool {
+        self.response().is_none()
+            && self
+                .resolve_prop(self.canonical_prop("valueToRecordOnSubmit"))
+                .is_some()
+    }
+
     /// Whether the type has no value of its own and shows its equation (a
     /// `<line>`): a math read of a bare reference to one is that equation
     /// (REFERENCES-2.2).

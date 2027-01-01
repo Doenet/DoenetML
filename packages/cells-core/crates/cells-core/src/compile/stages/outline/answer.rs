@@ -284,7 +284,7 @@ impl Outlining<'_> {
             // A choice input's `forAnswer` makes it an input of the answer
             // as any other's does, so the award reading it colors it (#2995,
             // #3879); its response is the text of the choice chosen (#4604).
-            let recorder = crate::compile::read::records_on_submit(el.component_type);
+            let recorder = el.component_type.records_on_submit();
             if node == NodeId::NONE
                 || el.cloned
                 || !recorder
@@ -757,7 +757,7 @@ impl Outlining<'_> {
                 // An input whose response is a value it records at a
                 // submission (a `<parsons>`'s `valueToRecordOnSubmit`, its
                 // solution order, #5244): a response of that value.
-                ty if crate::compile::read::records_on_submit(ty) => recorders.push(k),
+                ty if ty.records_on_submit() => recorders.push(k),
                 // A child boxed as an error (an unknown tag, NAMES-1.1): the
                 // error is at it, as at an award boxed for how it is made.
                 ty if ty.plays(Role::Refused) => boxed_awards = true,
@@ -1594,9 +1594,9 @@ impl Outlining<'_> {
         // A `<parsons>`, in it or naming it, is its input (#5244).
         let recorded = self.rd().has_for_answer_recorder(t, e)
             || self.rd().elem_children(t, e).into_iter().any(|k| {
-                crate::compile::read::records_on_submit(
-                    self.outlined(t).elems[k.index()].component_type,
-                )
+                self.outlined(t).elems[k.index()]
+                    .component_type
+                    .records_on_submit()
             });
         if !recorded && self.rd().hand_graded(el)? {
             return Ok(false);
@@ -1610,7 +1610,7 @@ impl Outlining<'_> {
             }
             if ty.plays(Role::When) {
                 whens.push(node);
-            } else if crate::compile::read::records_on_submit(ty) {
+            } else if ty.records_on_submit() {
                 // Read by no content, only a `<when>`.
             } else if node != NodeId::NONE
                 && ty.plays(Role::Award)

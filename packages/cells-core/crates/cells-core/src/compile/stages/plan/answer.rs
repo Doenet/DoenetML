@@ -455,7 +455,8 @@ impl<'a> Planning<'a> {
         let boolean_answer = !text_answer && self.rd.answer_is_boolean(t, e, el);
         let mut inputs = Vec::new();
         let mut awards = Vec::new();
-        let mut boxed_awards = false;
+        // One left with nothing has its warning, at what was left out.
+        let mut boxed_awards = self.rd.dast.leaves_out_of(el);
         // Whether a child is boxed for a tag inside it that is no component.
         let mut lost_tag = false;
         let mut considered = Vec::new();
@@ -500,7 +501,7 @@ impl<'a> Planning<'a> {
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
                 // An input recording a value at a submission: its response
                 // a value response, planned with the others (#5244).
-                ty if crate::compile::read::records_on_submit(ty) => {}
+                ty if ty.records_on_submit() => {}
                 // A child boxed as an error (an unknown tag, NAMES-1.1): the
                 // error is at it, as at an award boxed for how it is made.
                 ty if ty.plays(Role::Refused) => {
@@ -738,9 +739,11 @@ impl<'a> Planning<'a> {
         // response kind: it records the order it is left in (#5244).
         let other_input = !self.rd.for_answer(t, e).is_empty()
             || self.rd.has_for_answer_recorder(t, e)
-            || self.rd.elem_children(t, e).into_iter().any(|k| {
-                crate::compile::read::records_on_submit(self.rd.own_row(t, k).component_type)
-            });
+            || self
+                .rd
+                .elem_children(t, e)
+                .into_iter()
+                .any(|k| self.rd.own_row(t, k).component_type.records_on_submit());
         if nothing
             && inputs.is_empty()
             && !boxed_awards

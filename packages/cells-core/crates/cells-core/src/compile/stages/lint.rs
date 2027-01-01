@@ -1663,18 +1663,18 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
 }
 
 /// A warning (`doenet-w0107`) at each tag or reference after an answer's
-/// run, which is compared with nothing, and at the answer for its loose
-/// text (ANSWERS-1.3, #5232).
+/// run, which is compared with nothing, at each that is no part of an
+/// answer, and at the answer for its loose text (ANSWERS-1.3, #5232).
 fn content_after_a_run(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     for r in d.answer_runs() {
-        if r.after.is_empty() || shown.contains(&r.answer) {
+        if r.after.is_empty() && r.stray.is_empty() || shown.contains(&r.answer) {
             continue;
         }
         // Each tag or reference marked itself, loose text at the answer
         // (#5232).
         let mut places: Vec<(NodeId, Vec<String>)> = Vec::new();
-        for &k in &r.after {
+        for &k in r.after.iter().chain(&r.stray) {
             let (name, at) = match d.kind(k) {
                 NodeKind::Element => (format!("`<{}>`", d.str(k)), k),
                 NodeKind::Macro => (format!("`${}`", d.macro_written(k)), k),

@@ -6,6 +6,7 @@
 use super::choice_repeats::Copier;
 use super::{Dast, NodeId, NodeKind};
 use crate::components::ComponentType;
+use crate::fx::HashMap;
 
 /// An answer whose content isn't one run with no award beside it.
 pub(crate) struct AnswerRuns {
@@ -17,6 +18,8 @@ pub(crate) struct AnswerRuns {
     as_award: bool,
     /// The content after that run.
     pub(crate) after: Vec<NodeId>,
+    /// What is no part of an answer, and is left out of it.
+    pub(crate) stray: Vec<NodeId>,
 }
 
 /// What a child of an answer is to its content.
@@ -30,6 +33,8 @@ enum Part {
     Award,
     /// An input, or a `<considerAsResponses>`.
     Input,
+    /// What is no part of an answer: a figure, a paragraph with no input.
+    Stray,
 }
 
 impl Dast {
@@ -86,7 +91,7 @@ impl Dast {
                 _ => None,
             })
             .is_some_and(|ty| ty.trim().eq_ignore_ascii_case("videoWatched"));
-        let (mut run, mut after) = (Vec::new(), Vec::new());
+        let (mut run, mut after, mut stray) = (Vec::new(), Vec::new(), Vec::new());
         // Spaces since the run's last piece, which end it or are in it.
         let mut spaces = Vec::new();
         // Spaces after an award or an input begin the run, as the current
@@ -98,6 +103,7 @@ impl Dast {
         for &k in self.children(n) {
             match self.part_of_answer(k)? {
                 Part::Aside => {}
+                Part::Stray => stray.push(k),
                 Part::Space => {
                     begun |= held;
                     spaces.push(k);
@@ -125,12 +131,15 @@ impl Dast {
         let as_award = beside_awards
             || matches!(run[..], [k] if self.shows_condition(k))
             || !run.is_empty() && self.input_in_cases(n).is_some();
-        (!after.is_empty() || as_award && !run.is_empty()).then_some(AnswerRuns {
-            answer: n,
-            run,
-            as_award,
-            after,
-        })
+        (!(after.is_empty() && stray.is_empty()) || as_award && !run.is_empty()).then_some(
+            AnswerRuns {
+                answer: n,
+                run,
+                as_award,
+                after,
+                stray,
+            },
+        )
     }
 
     /// What child `k` of an answer is; None for one that is not told here,
@@ -160,12 +169,33 @@ impl Dast {
                     }
                 }
                 tag if tag.ends_with("Input") => Part::Input,
+                "feedback" | "solution" | "hint" => Part::Stray,
                 tag => {
                     let ty = ComponentType::from_tag(tag)?;
-                    crate::components::PropType::Is(ty).value_kind()?;
-                    Part::Content
+                    if crate::components::PropType::Is(ty).value_kind().is_some() {
+                        Part::Content
+                    } else if ty.is_input()
+                        || ty.shows_equation()
+                        || tag == "answer"
+                        || ty.records_on_submit()
+                        || self.holds_input(k)
+                    {
+                        return None;
+                    } else {
+                        Part::Stray
+                    }
                 }
             },
+        })
+    }
+
+    /// Whether something written in answer `n` is left out of it.
+    pub(crate) fn leaves_out_of(&self, n: NodeId) -> bool {
+        self.children(n).iter().any(|&k| {
+            let of = self.original(k);
+            self.kind(k) == NodeKind::Element
+                && self.str(k) == "setup"
+                && (self.kind(of) != NodeKind::Element || self.str(of) != "setup")
         })
     }
 
@@ -250,8 +280,17 @@ impl Copier<'_> {
             let written = self.b.element(tag, Vec::new(), &runs.run);
             (of, self.wrote(written, of))
         });
+        // What is left out is named from elsewhere all the same, as what a
+        // `<setup>` holds is.
+        let mut stray = HashMap::default();
+        for &k in &runs.stray {
+            let tag = self.b.intern("setup");
+            let written = self.b.element(tag, Vec::new(), &[k]);
+            stray.insert(k, self.wrote(written, k));
+        }
         let kids: Vec<NodeId> = (d.children(runs.answer).iter())
             .filter(|k| !runs.after.contains(k))
+            .map(|k| stray.get(k).unwrap_or(k))
             .filter_map(|&k| match award {
                 Some((of, award)) if k == of => Some(award),
                 Some(_) if runs.run.contains(&k) => None,
