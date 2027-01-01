@@ -3,6 +3,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::OrRef;
+use crate::components::Role;
 use crate::components::define::*;
 use crate::components::values::list::Joined;
 use crate::components::values::math::SIMPLIFY;
@@ -1101,6 +1102,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
     }
+    // A list of texts or booleans of its own takes its new value as its
+    // content is read (ACTIONS-1.4).
+    let list_text = match (&attrs.target, attrs.newValue.as_ref()) {
+        (Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))), Some(v))
+            if ctx.ref_prop_is_none(*p)
+                && ctx.reference_type(*p)?.is_some_and(|ty| {
+                    ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+                }) =>
+        {
+            let given = GivenId::Attr(attr::newValue, 0);
+            Some(crate::components::values::over_text::new_text(
+                ctx,
+                &mut wiring,
+                v,
+                given,
+            )?)
+        }
+        _ => None,
+    };
     let mut target = match attrs.target {
         // A point's coordinates are its expression's, `targetExpr`, which
         // a tuple writes; one of one coordinate (`$Q.xs`, #2989) holds no
@@ -1139,7 +1159,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     let new_value = new_value(
         ctx,
-        attrs.newValue,
+        attrs.newValue.filter(|_| list_text.is_none()),
         attrs
             .r#type
             .as_deref()
@@ -1159,7 +1179,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let text = wiring.hidden(Source::reference(p));
             Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text])
         }
-        None => xs_list.unwrap_or(new_value),
+        None => list_text.or(xs_list).unwrap_or(new_value),
     };
     let mut target_expr = target_expr.unwrap_or_else(Wire::absent);
     // With a newValue in error there is nothing to write, not even the

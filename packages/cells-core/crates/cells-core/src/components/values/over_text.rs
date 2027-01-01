@@ -17,10 +17,13 @@ use crate::program::text_ops::SplitBy;
 /// The text of a list whose items are among them a list written whole (`$l
 /// d`): the list they join to, that list its items (LISTS-2.4), a write of
 /// as many as it holds written to each (ACTIONS-1.4).
+/// `read`, where it is a new value, only read: any list among them is its
+/// text.
 fn joined(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     pieces: &[ListPiece],
+    read: bool,
 ) -> Result<Wire> {
     let (mut inputs, mut lists) = (Vec::with_capacity(pieces.len()), 0u64);
     for (k, piece) in pieces.iter().enumerate() {
@@ -53,6 +56,9 @@ fn joined(
                     })
                 {
                     text.into()
+                } else if read && k < 64 {
+                    lists |= 1 << k;
+                    super::text::text_of(ctx, wiring, *p).into()
                 } else {
                     return Err(Error::Unsupported(
                         "a list of texts or booleans joining a list an input writes and what is no one text".into(),
@@ -68,13 +74,36 @@ fn joined(
         };
         inputs.push(wiring.hidden_wire(wire));
     }
-    ctx.piece_rows(pieces);
+    if !read {
+        ctx.piece_rows(pieces);
+    }
     let n = u8::try_from(inputs.len())
         .map_err(|_| Error::Unsupported("a list of more than 255 entries set as a whole".into()))?;
     Ok(Wire::computed(
         OpSpec::Sym(SymKind::TextListJoin { n, lists }),
         inputs,
     ))
+}
+
+/// What a write gives a list written whole: `v`, read as the list's own
+/// content is (ACTIONS-1.4), the text of its items.
+pub(crate) fn new_text(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    v: &ValueChildren,
+    given: GivenId,
+) -> Result<Wire> {
+    match &v.value {
+        ChildValue::Blank => Ok(Wire::given_text(given, ctx.intern(""))),
+        ChildValue::Text { text, .. } => {
+            let text = super::list::split_entries(text).join(", ");
+            Ok(Wire::given_text(given, ctx.intern(&text)))
+        }
+        _ => {
+            let pieces = ctx.list_pieces(&v.nodes)?;
+            joined(ctx, wiring, &pieces, true)
+        }
+    }
 }
 
 /// How the written text breaks into items.
@@ -129,7 +158,7 @@ fn written(
             }
             (None, pieces) if !pieces.iter().all(|p| matches!(p, ListPiece::Text(_))) => {
                 let pieces = pieces.to_vec();
-                return joined(ctx, wiring, &pieces);
+                return joined(ctx, wiring, &pieces, false);
             }
             (None, pieces) => pieces.to_vec(),
         },
