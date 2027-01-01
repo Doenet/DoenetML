@@ -784,19 +784,27 @@ pub(super) fn end_or_default(
     let Some(GivenPoint::Iteration(r)) = p else {
         return Ok(Wire::point_or_default(p, attr, k, default));
     };
+    let pick = pick_of_iteration(ctx, wiring, *r)?;
+    let own = Wire::point_or_default(None, attr, k, default).map(|w| wiring.hidden_wire(w));
+    let given = [0, 1].map(|j| wiring.hidden(Source::coord(*r, j)));
+    Ok([0, 1].map(|j| or_given(pick, own[j], given[j]).into()))
+}
+
+/// 2 while the iteration whose point `r` names is there, else 1.
+pub(super) fn pick_of_iteration(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    r: RefId,
+) -> Result<Port> {
     // A point there has a number of coordinates, and nothing has none.
-    let dims = wiring.hidden(Source::reference(ctx.with_prop(*r, "numDimensions")?));
+    let dims = wiring.hidden(Source::reference(ctx.with_prop(r, "numDimensions")?));
     let there = wiring.hidden(Source::computed(OpSpec::Truthy, vec![dims]));
-    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, there, 1.0));
-    let own = Wire::point_or_default(None, attr, k, default);
-    let mut j = 0;
-    Ok(own.map(|own| {
-        let own = wiring.hidden_wire(own);
-        let given = wiring.hidden(Source::coord(*r, j));
-        j += 1;
-        let choose = OpSpec::Vec(VecOp::Choose { n: 2 });
-        Wire::computed(choose, vec![pick, own, given])
-    }))
+    Ok(wiring.hidden(Source::computed_k(OpSpec::Add, there, 1.0)))
+}
+
+/// `given` where `pick` ([`pick_of_iteration`]) is 2, else `own`.
+pub(super) fn or_given(pick: Port, own: Port, given: Port) -> Source {
+    Source::vector(VecOp::Choose { n: 2 }, vec![pick, own, given])
 }
 
 /// The third coordinate of the direction `p` gives a line, and, where a
