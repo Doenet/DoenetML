@@ -48,11 +48,4 @@ expect:
 name: a line break in a paragraph is a space in its text
 doenetML: <p name="a">Hello<br/>there</p><p name="p">$a.text</p>
 expect: { showsOf: [{ name: p, shows: Hello there }] }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "the text isn't known, with a warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"a\">Hello<br/>there</p>"'
 ```
