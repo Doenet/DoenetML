@@ -41,6 +41,7 @@ import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import { useDescription } from "./_description";
 import { useContentT, useT } from "../../i18n";
+import { ErrorsWithin } from "../element";
 import { type Size, sizeToCss } from "./_size";
 import { type PrefigureXml, prefigureXmlOf } from "./_prefigure-xml";
 
@@ -502,26 +503,30 @@ export const PrefigureGraph: BasicComponent<PrefigureData> = ({
     const availableWidth = useAvailableWidth(containerRef);
     const controlsId = useElementId(htmlId);
     return (
-        <PrefigureFrame
-            htmlId={htmlId}
-            props={props}
-            withDescription={true}
-            containerRef={containerRef}
-        >
-            <GraphWithControls
-                htmlId={controlsId}
-                props={props as GraphControlsProps}
-                availableWidth={availableWidth}
+        <>
+            <PrefigureFrame
+                htmlId={htmlId}
+                props={props}
+                withDescription={true}
+                containerRef={containerRef}
             >
-                <PrefigureDiagram
-                    htmlId={htmlId}
-                    xml={xml}
-                    hasAuthorAnnotations={hasAuthorAnnotations}
-                    props={props}
-                    surfaceStyle={surfaceStyleOf(props)}
-                />
-            </GraphWithControls>
-        </PrefigureFrame>
+                <GraphWithControls
+                    htmlId={controlsId}
+                    props={props as GraphControlsProps}
+                    availableWidth={availableWidth}
+                >
+                    <PrefigureDiagram
+                        htmlId={htmlId}
+                        xml={xml}
+                        hasAuthorAnnotations={hasAuthorAnnotations}
+                        props={props}
+                        surfaceStyle={surfaceStyleOf(props)}
+                    />
+                </GraphWithControls>
+            </PrefigureFrame>
+            {/* The errors written in it, after it, as a graph on a board has. */}
+            <ErrorsWithin content={node.children} />
+        </>
     );
 };
 
