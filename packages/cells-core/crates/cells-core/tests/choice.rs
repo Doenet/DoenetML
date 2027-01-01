@@ -4167,3 +4167,45 @@ fn a_sequence_or_a_sort_named_in_cases_has_the_shown_ones_items() {
         assert_eq!(text(&doc, "q"), some(then), "{one}");
     }
 }
+
+/// A list made from one named in cases, with items or a `maxNumber` of its
+/// own, adds to the shown one's entries or cuts them (LISTS-1.8). One with
+/// both, of a `<list>` in each case, never finished compiling.
+#[test]
+fn a_list_of_one_named_in_cases_adds_to_it_and_cuts_it() {
+    for (one, other) in [
+        (
+            r#"<list name="z">1 2 3</list>"#,
+            r#"<list name="z">4 5 6 7</list>"#,
+        ),
+        (
+            r#"<sequence name="z" to="3"/>"#,
+            r#"<sequence name="z" from="4" to="7"/>"#,
+        ),
+        (
+            r#"<sequence name="z" to="$k"/>"#,
+            r#"<sequence name="z" from="4" to="7"/>"#,
+        ),
+        (
+            r#"<sort name="z">3 1 2</sort>"#,
+            r#"<sort name="z">6 5 7 4</sort>"#,
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><number name="k">3</number><conditionalContent name="cc"><case condition="$b">{one}</case><else>{other}</else></conditionalContent><select name="s"><option>{one}</option></select><p name="p"><list name="l" extend="$cc.z" maxNumber="2"/>|<list extend="$cc.z">9</list>|<list extend="$cc.z" maxNumber="$k+1">8 9</list>|$l[2]|$l.numItems|<list extend="$s.z" maxNumber="2"/></p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            text(&doc, "p"),
+            "4, 5|4, 5, 6, 7, 9|4, 5, 6, 7|5|2|1, 2",
+            "{one}: {:?}",
+            doc.diagnostics()
+        );
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(
+            text(&doc, "p"),
+            "1, 2|1, 2, 3, 9|1, 2, 3, 8|2|2|1, 2",
+            "{one}"
+        );
+    }
+}

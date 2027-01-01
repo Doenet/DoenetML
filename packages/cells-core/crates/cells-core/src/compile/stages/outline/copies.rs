@@ -6442,8 +6442,11 @@ impl Outlining<'_> {
         for (ti, tpl) in self.settled.templates.iter().enumerate() {
             for (ei, el) in tpl.elems.iter().enumerate() {
                 let ty = el.component_type;
+                let at = (TemplateId::from_index(ti), ElemId::from_index(ei));
                 if el.node == NodeId::NONE
                     || el.cloned
+                    // Found before, whatever came of it.
+                    || self.settled.case_extends.contains(&at)
                     || el.extend.is_some()
                     || el.copy.unlinked()
                     || el.clones_pending
@@ -6477,8 +6480,7 @@ impl Outlining<'_> {
                 if let Some(a) = d.attr_peek(el.node, "extend")
                     && let Some(m) = self.rd().single_macro(a)
                 {
-                    let (t, e) = (TemplateId::from_index(ti), ElemId::from_index(ei));
-                    found.push((t, e, el.name_scope, m));
+                    found.push((at.0, at.1, el.name_scope, m));
                 }
             }
         }
@@ -6507,6 +6509,10 @@ impl Outlining<'_> {
     /// ([`Self::find_extends_in_cases`]).
     fn names_each_case(&mut self, t: TemplateId, e: ElemId, scope: ElemId, m: NodeId) -> bool {
         let ty = self.outlined(t).elems[e.index()].component_type;
+        // A list of a live length reads the entries of the one shown.
+        if ty.live_len().is_some() {
+            return false;
+        }
         if let Some(at) = self.whole_target(t, scope, m)
             && self.settled.case_extends.contains(&at)
         {

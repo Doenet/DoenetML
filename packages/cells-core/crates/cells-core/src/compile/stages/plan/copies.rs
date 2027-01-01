@@ -3357,6 +3357,16 @@ impl<'a> Planning<'a> {
         {
             return Ok(());
         }
+        // One that cuts a list named in a choice's cases or options: the
+        // entries of the one shown are its items.
+        if let Some(p) = extend
+            && copy == CopyKind::Extend
+            && crate::components::values::list::holds_sources(ty)
+            && self.copied_referent(t, copy, p).is_none()
+            && self.clone_referent(t, p).is_none()
+        {
+            return self.plan_extend_prop_as_children(t, e, p);
+        }
         let mut record = self.parsed.record(t, e)?;
         if !starts.is_empty() {
             record = record.without(ty, starts);

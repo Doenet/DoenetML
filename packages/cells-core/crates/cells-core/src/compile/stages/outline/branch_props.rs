@@ -1027,16 +1027,11 @@ impl Outlining<'_> {
         let branches = self.settled.choices[cid.index()].branches.clone();
         // A `<list>` is of a type only once the lists settle.
         let ty = |b: TemplateId, x: ElemId| self.outlined(b).elems[x.index()].component_type;
-        // A list only as one is made from it.
-        let listed = |ty: ComponentType| {
-            crate::components::values::sequence::is_static_sequence(ty)
-                || ty.reads_literals_as_math()
-        };
         let all = branches.iter().all(|&b| {
             matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
                 if self.rd().collection_item(b, x).is_some()
                     || crate::components::values::list::is_list(ty(b, x))
-                    || listed(ty(b, x)))
+                    || ty(b, x).is_listed())
         });
         // Points a repeat makes beside a list of points: lists of two types.
         let of = |b: TemplateId| match self.rd().iface_hit(b, &path) {
@@ -1053,7 +1048,7 @@ impl Outlining<'_> {
         let structural = copied
             || branches.iter().any(|&b| {
                 matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
-                if listed(ty(b, x))
+                if ty(b, x).is_listed()
                     || !matches!(self.outlined(b).elems[x.index()].body, Body::Plain))
             });
         let list = d.case_lists().and_then(|made| {
