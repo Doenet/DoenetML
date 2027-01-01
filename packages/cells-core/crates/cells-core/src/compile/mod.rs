@@ -1763,6 +1763,65 @@ fn answers_made_of_nothing<'d, I: Iterator<Item = &'d Diagnostic>>(
     out
 }
 
+/// Drops the error at a reference whose name is written only in choices in
+/// error, which make nothing they hold: it reads a box, and says nothing
+/// more (DIAGNOSTICS-2.4, #3894).
+fn drop_names_in_boxes(dast: &Dast, boxed: &HashSet<NodeId>, errors: &mut Vec<Diagnostic>) {
+    let unknown = |d: &Diagnostic| {
+        (d.node).filter(|&n| {
+            matches!(d.code, "doenet-e0104" | "doenet-w0104" | "doenet-w0191")
+                && dast.kind(n) == NodeKind::Macro
+        })
+    };
+    if !errors.iter().any(|d| unknown(d).is_some()) {
+        return;
+    }
+    // A cycle through a branch's `copy` is marked at the reference there.
+    let cycles: Vec<NodeId> = (errors.iter())
+        .filter(|d| d.code == "doenet-e0005")
+        .filter_map(|d| d.node)
+        .collect();
+    let copies_itself = |n: NodeId| {
+        dast.children(n).iter().any(|&b| {
+            (dast.attr_peek(b, "copy"))
+                .is_some_and(|a| dast.attr_children(a).iter().any(|m| cycles.contains(m)))
+        })
+    };
+    let choices: Vec<NodeId> = dast
+        .elements()
+        .filter(|&n| {
+            matches!(dast.str(n), "select" | "conditionalContent")
+                && (boxed.contains(&n) || copies_itself(n))
+        })
+        .collect();
+    if choices.is_empty() {
+        return;
+    }
+    let mut held: HashSet<NodeId> = HashSet::default();
+    let mut stack: Vec<NodeId> = (choices.iter())
+        .flat_map(|&n| dast.children(n).iter().copied())
+        .collect();
+    while let Some(n) = stack.pop() {
+        if held.insert(n) {
+            stack.extend(dast.children(n).iter().copied());
+        }
+    }
+    // Every name of the path is written, the last in a box alone.
+    let in_a_box = |m: NodeId| {
+        let path = dast.macro_path(m);
+        path.iter().enumerate().all(|(i, &name)| {
+            let name = dast.strings.get(name).trim();
+            let mut of = dast
+                .elements()
+                .filter(|&n| dast.written_name(n) == Some(name));
+            let found = of.next();
+            found.is_some()
+                && (i + 1 < path.len() || found.into_iter().chain(of).all(|n| held.contains(&n)))
+        })
+    };
+    errors.retain(|d| !unknown(d).is_some_and(in_a_box));
+}
+
 /// [`plan_until_checked`], with what `check` found on the plan it returns.
 /// Only this is generic, so the compile's loop is built once.
 fn plan_and_check<T>(
@@ -2121,6 +2180,7 @@ fn plan_and_check_counting(
                 // one error (DIAGNOSTICS-1.2).
                 warnings.retain(|d| d.kind != Kind::Error || !errors.contains(d));
                 errors.extend(warnings);
+                drop_names_in_boxes(dast, &boxed, errors);
                 name_what_copies_are_of(dast, errors);
                 // What is wrong with a list made in a case is told at the
                 // reference that reads it.

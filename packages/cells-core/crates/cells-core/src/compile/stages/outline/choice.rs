@@ -1053,7 +1053,7 @@ impl Outlining<'_> {
             o if o != n && d.str(o) == tag && within(d, o, n) => Err(Error::CycleAt {
                 label: d.strings.get(path[0]).to_string(),
                 marks: d.attr_children(a).to_vec(),
-                boxes: vec![o],
+                boxes: Vec::new(),
             }),
             o if o != n && d.str(o) == tag => Ok(Some(o)),
             _ => Err(refused()),
@@ -1695,6 +1695,12 @@ impl Outlining<'_> {
                 Some(p) => p,
                 None => self.plan_extend(t, e)?.ok_or_else(refused)?,
             };
+            // What names nothing is an error at the reference, and that
+            // alone (DIAGNOSTICS-2.7, #5060).
+            if self.ar.refs[p.index()].names_nothing() {
+                let shown = self.ar.ref_display(self.dast, p).to_string();
+                return Err(Error::BoxedReferent(shown));
+            }
             // An extend of a prop (`$aw.feedback`, an award's feedback
             // text): one case, always, showing that text.
             // Only an award's one `feedback`: what may be several (an
