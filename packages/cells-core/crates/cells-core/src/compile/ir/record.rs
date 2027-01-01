@@ -2356,6 +2356,13 @@ impl Reader<'_> {
             // content) is no text of its own.
             (1, _) if texts.iter().all(|&n| d.str(n).trim().is_empty()) => {
                 let p = self.plan_value_ref(ar, t, scope, macro_node, "a value")?;
+                // A module of one component is it, as a group is (#5318).
+                let p = match self.ref_target(ar, t, p) {
+                    Ok((Some(ty), _)) if ty.plays(Role::Module) => {
+                        self.stand_in_plan(ar, t, p).unwrap_or(p)
+                    }
+                    _ => p,
+                };
                 match self.shown_by_choice(ar, t, p) {
                     // Of words alone with no else: those, the empty text
                     // while no case is shown (CHOICES-1.3).

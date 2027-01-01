@@ -1069,6 +1069,10 @@ pub enum SymKind {
     /// ([`AggOp::Values`](crate::components::AggOp::Values)), which may
     /// hold more than [`SymKind::ListOf`] reads. One-way.
     ListOfMath,
+    /// [`SymKind::ListOfMath`]'s entries, each after whether it is there: a
+    /// number over 0, or it is no entry. The values of a repeat whose
+    /// iterations may show nothing (VALUES-1.7, #5955). One-way.
+    ListOfShown,
     /// [`SymKind::ListOfMath`]'s pairs, each `per` of them one entry,
     /// their product: a repeat's iterations of several read in math
     /// ([`AggOp::Products`](crate::components::AggOp::Products), ADR
@@ -2505,6 +2509,7 @@ impl SymKind {
                 | SymKind::MergeExtrema
                 | SymKind::Grid
                 | SymKind::ListOfMath
+                | SymKind::ListOfShown
                 | SymKind::ChartData { .. }
                 | SymKind::ListOfProducts { .. }
                 | SymKind::ListAmong { .. }
@@ -2786,7 +2791,9 @@ impl OpSpec {
                 3 + INTERPOLATE_POINT_CELLS * *n as usize
             }
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
-            OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => usize::MAX,
+            OpSpec::Sym(
+                SymKind::ListOfMath | SymKind::ListOfShown | SymKind::ListOfProducts { .. },
+            ) => usize::MAX,
             OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + 2 * *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::FractionOf) => 2,
@@ -2979,7 +2986,9 @@ impl OpSpec {
                 n >= 5 && (n - 5).is_multiple_of(2)
             }
             // Any number of entries, none included.
-            OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => true,
+            OpSpec::Sym(
+                SymKind::ListOfMath | SymKind::ListOfShown | SymKind::ListOfProducts { .. },
+            ) => true,
             // The variable and any number of pieces.
             OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewiseDrawn) => {
                 n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS)
@@ -3238,6 +3247,7 @@ mod arity {
             OpSpec::Sym(SymKind::Interpolate { n: 2, pieces: 7 }),
             OpSpec::Sym(SymKind::Grid),
             OpSpec::Sym(SymKind::ListOfMath),
+            OpSpec::Sym(SymKind::ListOfShown),
             OpSpec::Sym(SymKind::ListOfProducts { per: 2 }),
             OpSpec::Sym(SymKind::ListJoin {
                 n: 2,
@@ -3650,6 +3660,7 @@ mod arity {
                     SymKind::OdeLatex { .. } => 87,
                     SymKind::PeriodicSet { .. } => 88,
                     SymKind::ListOfMath => 89,
+                    SymKind::ListOfShown => 187,
                     SymKind::ListJoin { .. } => 90,
                     SymKind::MaskList => 91,
                     SymKind::LatexAsMath => 92,
@@ -3737,7 +3748,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 215;
+    const N_TAGS: usize = 216;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

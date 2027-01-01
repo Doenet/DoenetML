@@ -207,7 +207,7 @@ impl<'c> Builder<'c> {
         let def = &c.choices[inst.cid.index()];
         // One with no else shows nothing at times, which no value stands
         // for.
-        if !def.reactive || !def.conditions.contains(&None) {
+        if !def.reactive {
             return None;
         }
         if let Some(&w) = self.shown_stand_ins.get(&m) {
@@ -237,6 +237,18 @@ impl<'c> Builder<'c> {
             self.stand_in_sources(w, &members, ChosenBy::Case(choice, None));
         }
         Some(w)
+    }
+
+    /// The choice of conditional content `m` with no else, 0 while it shows
+    /// nothing; None for anything else.
+    pub(in crate::build) fn shown_gate(&mut self, m: CompIdx) -> Option<SlotId> {
+        let &i = self.comp_choice.get(&m)?;
+        let def = &self.compiled.plans.choices[self.choice_insts[i].cid.index()];
+        if !def.may_show_none() {
+            return None;
+        }
+        let choice = self.components.component_type[m.index()].choice_prop()?;
+        Some(self.slot(m, choice))
     }
 
     /// What member `m` of a branch interface stands for, as [`Self::picked`]

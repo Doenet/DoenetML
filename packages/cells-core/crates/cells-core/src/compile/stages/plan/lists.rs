@@ -1210,15 +1210,23 @@ impl<'a> Planning<'a> {
     /// elements alone, itself or its pick.
     fn choice_named(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
         let plan = &self.ar.refs[p.index()];
-        let mut last = None;
+        let (mut rt, mut last) = (self.rd.template_up(t, plan.hops), None);
         for s in &plan.steps {
             match s {
                 Step::Elem(x) => last = Some(*x),
                 Step::Item(Collection::Picks, _) => {}
+                // Of an iteration (`$r[1].cc`): in the repeat's body.
+                Step::Iter(_) => {
+                    let Body::Repeat { template } = self.rd.referent_row(rt, last.take()?).body
+                    else {
+                        return None;
+                    };
+                    rt = template;
+                }
                 _ => return None,
             }
         }
-        let (rt, x) = (self.rd.template_up(t, plan.hops), last?);
+        let x = last?;
         // A list made from a choice (`<list extend="$s"/>`) is a list, not
         // the choice its referent is.
         let ty = self.rd.own_row(rt, x).component_type;
@@ -2561,6 +2569,23 @@ impl<'a> Planning<'a> {
                     "an item that is a <select> of an <option> holding a <conditionalContent> that may show nothing: give that an <else>"
                         .into(),
                 ));
+            }
+        }
+        // The texts or booleans a repeat shows are read one an iteration,
+        // where one that shows nothing would be a blank item (#5955).
+        use crate::components::EntryKind;
+        if converts && matches!(own.list_entry(), Some(EntryKind::Text | EntryKind::Boolean)) {
+            for piece in pieces.iter() {
+                if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
+                    && self.ar.refs[p.index()].prop.is_none()
+                    && let Some((rt, x)) = self.rd.static_target(&self.ar, t, p)
+                    && self.rd.iterations_may_show_none(rt, x)
+                {
+                    return Err(Error::Unsupported(
+                        "a list of the texts or booleans of a repeat whose iterations hold a <conditionalContent> that may show nothing: give that an <else>"
+                            .into(),
+                    ));
+                }
             }
         }
         for piece in pieces.iter_mut() {

@@ -2484,10 +2484,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 }
             };
         }
-        SymKind::ListOfMath | SymKind::ListOfProducts { .. } => {
+        SymKind::ListOfMath | SymKind::ListOfShown | SymKind::ListOfProducts { .. } => {
+            let gated = usize::from(kind == SymKind::ListOfShown);
             let hs: Vec<Handle> = inputs
-                .chunks(2)
-                .map(|pair| {
+                .chunks(2 + gated)
+                .filter(|entry| gated == 0 || cells[entry[0].index()] > 0.0)
+                .map(|entry| {
+                    let pair = &entry[gated..];
                     let expr = cells[pair[0].index()];
                     let value = pair.get(1).map_or(f64::NAN, |c| cells[c.index()]);
                     match handle(expr) {

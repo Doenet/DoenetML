@@ -326,6 +326,24 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether element `x` of template `t` is a conditional with no else.
+    fn shows_none_at_times(&self, t: TemplateId, x: ElemId) -> bool {
+        matches!(self.outlined(t).elems[x.index()].body,
+            Body::Choice(cid) if self.choice(cid).may_show_none())
+    }
+
+    /// Whether element `x` of template `t` is a repeat whose iterations
+    /// hold a conditional with no else: as many items as show one
+    /// (VALUES-1.7).
+    pub(in crate::compile) fn iterations_may_show_none(&self, t: TemplateId, x: ElemId) -> bool {
+        let Body::Repeat { template } = self.outlined(t).elems[x.index()].body else {
+            return false;
+        };
+        let kids = &self.outlined(template).children;
+        kids.iter()
+            .any(|c| matches!(c, Child::Elem(k) if self.shows_none_at_times(template, *k)))
+    }
+
     /// Whether reference `p`, planned from `t`, names whole what
     /// [`holds_several`](Self::holds_several), by its own name or a path of
     /// names (`$s.i` of a section's `<mathInput list>`).
@@ -584,7 +602,8 @@ impl<'a> SourceReader<'a> {
 
     /// Reference `p` of template `t`, an item of a list: where it names an
     /// iteration that holds one `<sequence>` alone (`$r[1]`), that sequence,
-    /// whose entries the list has (REPEATS-1.2, LISTS-2.5).
+    /// whose entries the list has (REPEATS-1.2, LISTS-2.5); or a conditional
+    /// with no else, which may be no item (CHOICES-1.8).
     pub(in crate::compile) fn sequence_of_an_iteration(
         &self,
         ar: &mut Arenas,
@@ -595,10 +614,10 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_none()
             && plan.entries.is_empty()
             && let Some(Step::Iter(_)) = plan.steps.last()
-            && let Ok((Some(ty), Some((rt, r)))) = self.ref_target(ar, t, p)
-            && ty.is_sequence()
+            && let Ok((ty, Some((rt, r)))) = self.ref_target(ar, t, p)
             && let Body::Repeat { template } = self.outlined(rt).elems[r.index()].body
             && let Some(x) = self.one_elem(template)
+            && (ty.is_some_and(|ty| ty.is_sequence()) || self.shows_none_at_times(template, x))
         {
             let mut plan = plan.clone();
             plan.steps.push(Step::Elem(x));
@@ -3182,7 +3201,7 @@ impl<'a> SourceReader<'a> {
 
     /// How many entries list `x` of template `t` has, where it is written
     /// as text alone.
-    fn written_length(&self, t: TemplateId, x: ElemId) -> Option<usize> {
+    pub(super) fn written_length(&self, t: TemplateId, x: ElemId) -> Option<usize> {
         let (el, d) = (self.elem(t, x), self.dast);
         let is_written = el.node != NodeId::NONE
             && d.kind(el.node) == NodeKind::Element

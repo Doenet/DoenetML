@@ -381,6 +381,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                     ctx.type_mix(Some(*p), &message);
                 }
                 match piece {
+                    // Those its iterations show (#5955).
+                    ListEntry::Ref(p) if let Some(n) = ctx.items_shown(*p, &mut wiring) => {
+                        counts.push(n);
+                    }
                     ListEntry::Ref(p) => match ctx
                         .items_count(*p)
                         .or_else(|| {

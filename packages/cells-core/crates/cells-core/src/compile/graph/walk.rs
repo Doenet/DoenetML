@@ -2044,7 +2044,7 @@ impl<'c> Stamp<'c> {
                             }))
                         .then(|| {
                             Error::Unsupported(
-                                "a repeat whose iterations hold a <conditionalContent>, read as a list of values, that may show no case or whose cases are not each one value of one type: give it an <else>, and write each case's value in a <number>, or each in a <math>".into(),
+                                "a repeat whose iterations hold a <conditionalContent>, read as a list of values, whose cases are not each one value of one type: write each case's value in a <number>, or each in a <math>".into(),
                             )
                         })
                     });

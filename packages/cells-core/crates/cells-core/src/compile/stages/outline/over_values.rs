@@ -22,6 +22,11 @@ fn whole_type(ty: ComponentType) -> Option<ComponentType> {
     }
 }
 
+/// The typed list that capped list `ty` is the capped one of, or `ty`.
+fn uncapped_or(ty: ComponentType) -> ComponentType {
+    crate::components::values::list::uncapped_of(ty).unwrap_or(ty)
+}
+
 /// A piece of a list of points that is one point or vector: a reference
 /// to it, or the element written in the list.
 #[derive(Clone, Copy)]
@@ -69,7 +74,7 @@ impl Outlining<'_> {
     /// a list over a value does not read.
     /// Such an element is settled once names resolve.
     pub(super) fn may_be_over_value(&self, el: NodeId, component_type: ComponentType) -> bool {
-        if whole_type(component_type).is_none() {
+        if whole_type(uncapped_or(component_type)).is_none() {
             return false;
         }
         let d = self.dast;
@@ -1539,7 +1544,7 @@ impl Outlining<'_> {
         };
         // One of texts or booleans is over the text another holds, not over
         // a math.
-        let of_text = ty.over_value().is_none();
+        let of_text = uncapped.unwrap_or(ty).over_value().is_none();
         // Its one reference: its `extend`, else its child.
         let d = self.dast;
         let m = match d.attr_peek(node, "extend") {
@@ -1580,7 +1585,10 @@ impl Outlining<'_> {
             && self
                 .whole_type_of(t, p)
                 .is_some_and(|source| same_whole(source, over));
-        if uncapped.is_some() && !extends_over_value {
+        // A repeat whose iterations may show nothing: its items are the
+        // values shown, which that repeat's own value holds (#5955).
+        let at_times = !of_text && one_list && self.names_shown_at_times(t, p);
+        if uncapped.is_some() && !extends_over_value && !at_times {
             return false;
         }
         let of_shape = !of_text
@@ -1592,7 +1600,7 @@ impl Outlining<'_> {
         let of_items = !of_text
             && one_list
             && !ty.lists_points()
-            && self.rd().static_target(&self.ar, t, p).is_none()
+            && (at_times || self.rd().static_target(&self.ar, t, p).is_none())
             && self.rd().names_what_holds_several(&self.ar, t, p);
         if !extends_over_value
             && !of_shape
@@ -1613,6 +1621,16 @@ impl Outlining<'_> {
         true
     }
 
+    /// Whether reference `p` names whole a repeat whose iterations may show
+    /// nothing.
+    fn names_shown_at_times(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && (self.rd().static_target(&self.ar, t, p))
+                .is_some_and(|(rt, x)| self.rd().iterations_may_show_none(rt, x))
+    }
+
     /// The lists of maths or numbers that hold references or elements among
     /// other items, with no attribute a list over a value does not read:
     /// what [`settle_joined`](Self::settle_joined) may settle.
@@ -1622,7 +1640,7 @@ impl Outlining<'_> {
         for (ti, tpl) in self.settled.templates.iter().enumerate() {
             for (ei, el) in tpl.elems.iter().enumerate() {
                 let ty = el.component_type;
-                if whole_type(ty).is_none()
+                if whole_type(uncapped_or(ty)).is_none()
                     || ty.lists_points()
                     || el.extend.is_some()
                     || el.node == NodeId::NONE
@@ -1650,11 +1668,15 @@ impl Outlining<'_> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         let (node, scope) = (el.node, el.name_scope);
-        let Some(over) = whole_type(el.component_type) else {
+        let ty = uncapped_or(el.component_type);
+        // One of a live length, only where it joins what its entries can't
+        // tell apart.
+        let (capped, mut at_times) = (ty != el.component_type, false);
+        let Some(over) = whole_type(ty) else {
             return false;
         };
         // A list of maths alone joins a list input's or a repeat's.
-        let of_maths = el.component_type.over_value().is_some();
+        let of_maths = ty.over_value().is_some();
         let held: Vec<ElemId> = el
             .children
             .iter()
@@ -1715,6 +1737,7 @@ impl Outlining<'_> {
                     let rd = Reader::new(self.dast, &self.settled);
                     let p = rd.sequence_of_an_iteration(&mut self.ar, t, p);
                     let several = of_maths && self.rd().names_what_holds_several(&self.ar, t, p);
+                    at_times |= several && self.names_shown_at_times(t, p);
                     if several
                         || self
                             .whole_type_of(t, p)
@@ -1726,7 +1749,7 @@ impl Outlining<'_> {
                 _ => {}
             }
         }
-        if whole.is_empty() {
+        if whole.is_empty() || capped && !at_times {
             return false;
         }
         for p in whole {

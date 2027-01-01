@@ -533,7 +533,10 @@ impl Outlining<'_> {
                 )
             }) {
                 capped |= matches!(self.rd().ref_target_type(&self.ar, t, p),
-                    Ok(Some(ty)) if ty.live_len().is_some());
+                    Ok(Some(ty)) if ty.live_len().is_some())
+                    || alone
+                        && (self.rd().target_in_iterations(&self.ar, t, p))
+                            .is_some_and(|(rt, x)| self.shows_none_at_times(rt, x));
                 continue;
             }
             if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {

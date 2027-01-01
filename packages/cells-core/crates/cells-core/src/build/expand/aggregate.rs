@@ -305,7 +305,22 @@ impl<'c> Builder<'c> {
                     .into_iter()
                     .flat_map(|s| [s, s])
                     .collect();
-                for item in self.shown_child_comps(c) {
+                let items = self.shown_child_comps(c);
+                // Where a conditional among them may show nothing, each
+                // after whether it is there (#5955).
+                let gated = !products && items.iter().any(|&k| self.shown_gate(k).is_some());
+                if gated {
+                    let first: Vec<SlotId> = std::mem::take(&mut inputs);
+                    if let [s, ..] = first[..] {
+                        inputs = vec![self.const_slot(1.0), s, s];
+                    }
+                }
+                for item in items {
+                    if gated {
+                        let shown = self.shown_gate(item);
+                        let shown = shown.unwrap_or_else(|| self.const_slot(1.0));
+                        inputs.push(shown);
+                    }
                     // A conditional, as the case it shows (#3822).
                     let item = self.case_stand_in(item).unwrap_or(item);
                     // A collect's copy reads its original's slots; an
@@ -393,6 +408,8 @@ impl<'c> Builder<'c> {
                 let (kind, unit) = if products {
                     let per = crate::limits::byte(per);
                     (SymKind::ListOfProducts { per }, 2 * usize::from(per).max(1))
+                } else if gated {
+                    (SymKind::ListOfShown, 3)
                 } else {
                     (SymKind::ListOfMath, 2)
                 };

@@ -879,6 +879,31 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
             list.push(info);
         }
     }
+    // A condition beside one in it, written again with a false `<boolean>`
+    // where no case is shown (VALUES-1.7, #5217).
+    for n in NodeId::below(dast.len()) {
+        let &[cases] = dast.children(n) else { continue };
+        if dast.kind(n) != NodeKind::Element
+            || dast.str(n) != "boolean"
+            || dast.original(cases) == cases
+            || told.contains(&n)
+        {
+            continue;
+        }
+        let of = (dast.children(cases).iter())
+            .flat_map(|&case| dast.children(case))
+            .flat_map(|&whole| dast.children(whole))
+            .filter(|&&k| dast.str(k) == "boolean" && dast.children(k).is_empty())
+            .map(|&k| dast.original(k))
+            .find(|&k| dast.str(k) == "conditionalContent" && may_show_none(k));
+        if of.is_some() {
+            list.push(Diagnostic::info(
+                "doenet-i0055",
+                Some(n),
+                "A `<conditionalContent>` in this `<boolean>` has no `<else>`: while no case is shown, it is read as if nothing were written there.".into(),
+            ));
+        }
+    }
     // The attribute a reference is written in, with its element.
     let attr_of = |m: NodeId| {
         NodeId::below(dast.len())

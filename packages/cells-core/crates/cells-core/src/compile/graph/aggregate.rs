@@ -238,7 +238,16 @@ impl<'c> Stamp<'c> {
                 };
                 // The one stamped iteration's components: an entry's worth.
                 let per = crate::limits::byte(items.len());
+                let gated = !products && items.iter().any(|&k| self.shown_gate(k).is_some());
+                if gated && let [s, ..] = inputs[..] {
+                    inputs = vec![self.constant(1.0), s, s];
+                }
                 for item in items {
+                    if gated {
+                        let shown = self.shown_gate(item);
+                        let shown = shown.unwrap_or_else(|| self.constant(1.0));
+                        inputs.push(shown);
+                    }
                     // A conditional, as the case it shows (#3822).
                     let item = self.case_stand_in(item).unwrap_or(item);
                     let ty = self.component_type(item);
@@ -296,6 +305,8 @@ impl<'c> Stamp<'c> {
                 self.g.counted.push(s);
                 let kind = if products {
                     SymKind::ListOfProducts { per }
+                } else if gated {
+                    SymKind::ListOfShown
                 } else {
                     SymKind::ListOfMath
                 };

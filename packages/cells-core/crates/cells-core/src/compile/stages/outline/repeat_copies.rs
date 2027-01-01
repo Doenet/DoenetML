@@ -92,6 +92,14 @@ impl Outlining<'_> {
         let p = Reader::new(self.dast, &self.settled)
             .plan_ref_naming(&mut self.ar, t, scope, m)
             .ok();
+        // A sequence that is all an iteration holds (`$r[$n]`) is that one,
+        // as by its name (#3794).
+        let p = p.map(|p| match self.ar.refs[p.index()].steps.last() {
+            Some(Step::Iter(ip)) if ip.is_dynamic() => {
+                Reader::new(self.dast, &self.settled).sequence_of_an_iteration(&mut self.ar, t, p)
+            }
+            _ => p,
+        });
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
@@ -152,6 +160,10 @@ impl Outlining<'_> {
                 self.ar.truncate_refs(n);
                 return None;
             }
+        }
+        if has_index {
+            let rd = Reader::new(self.dast, &self.settled);
+            rd.info_index_from_input(&mut self.ar, t, scope, p, m);
         }
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
         self.work.to_plan.push((t, e));

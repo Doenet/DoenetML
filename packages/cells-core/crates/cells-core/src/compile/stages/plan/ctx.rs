@@ -11990,6 +11990,27 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
+    /// How many items repeat `p`, whose iterations hold a conditional with
+    /// no else, shows (VALUES-1.7): those of its list of values, which has
+    /// none for what is not shown. None for anything else.
+    pub(crate) fn items_shown(&mut self, p: RefId, wiring: &mut ElemWiring) -> Option<Port> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() {
+            return None;
+        }
+        let (rt, x) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        if !self.p.rd.iterations_may_show_none(rt, x) {
+            return None;
+        }
+        let ty = self.p.rd.own_row(rt, x).component_type;
+        let mut plan = plan.clone();
+        plan.prop = Some(RefProp::of(ty, ty.value_sel()?));
+        let values = Source::reference(self.p.ar.push_ref(plan));
+        let values = wiring.hidden(values);
+        let count = OpSpec::Sym(SymKind::ListCount);
+        Some(wiring.hidden(Source::computed(count, vec![values])))
+    }
+
     /// The count of the items of a list of components (LISTS-2.5): what
     /// is written in it, one each, and as many as each repeat, collect or
     /// select there makes.
@@ -11998,7 +12019,12 @@ impl<'a> PlanCtx<'_, 'a> {
         let mut made = None;
         for item in self.p.rd.list_items(self.t, self.e) {
             let cases = match &item {
-                Child::Elem(k) => self.case_items_counted(*k, wiring),
+                &Child::Elem(k) => self.case_items_counted(k, wiring).or_else(|| {
+                    let named = RefDisplay::Spelled("(a child)".into());
+                    let repeat = RefPlan::made(0, vec![Step::Elem(k)], None, named);
+                    let repeat = self.p.ar.push_ref(repeat);
+                    self.items_shown(repeat, wiring)
+                }),
                 _ => None,
             };
             if let Some(count) = cases {

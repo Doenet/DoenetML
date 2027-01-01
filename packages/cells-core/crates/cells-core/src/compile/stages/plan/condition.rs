@@ -2619,6 +2619,26 @@ impl<'t> CondParser<'t> {
         mix
     }
 
+    /// The type mix of a boolean that `a` reads where `b`, which it is asked
+    /// to be in or to hold, has none.
+    fn boolean_beside(&self, cp: &mut Planning, a: &Operand, b: &Operand) -> Option<Source> {
+        let boolean = |tok: &Token| match tok {
+            Token::Cell(p) => (self.kind_of(*p)).filter(|k| k.kind == ValueKind::Boolean),
+            _ => None,
+        };
+        let other = &self.toks[b.span.clone()];
+        if other.iter().any(|tok| {
+            boolean(tok).is_some()
+                || matches!(tok, Token::Ident(w)
+                    if w.eq_ignore_ascii_case("true") || w.eq_ignore_ascii_case("false"))
+        }) {
+            return None;
+        }
+        let k = self.toks[a.span.clone()].iter().find_map(boolean)?;
+        let message = boolean_as_number(&self.dast.macro_display(k.node));
+        Some(cp.ar.type_mix(k.node, &message))
+    }
+
     fn err(&self, reason: String) -> Error {
         Error::BadMath {
             text: self.src.text(self.dast),
@@ -2837,6 +2857,14 @@ impl<'t> CondParser<'t> {
                 if let Some((m, _)) = self.text_in(o) {
                     return Err(self.text_refused(m));
                 }
+            }
+            // A boolean is no number or math: a type mix, in no set of them
+            // (VALUES-1.4, #2854).
+            if !self.counting
+                && let Some(mix) =
+                    (self.boolean_beside(cp, &a, &b)).or_else(|| self.boolean_beside(cp, &b, &a))
+            {
+                return Ok(mix_compared(wiring, mix, if negated { "!=" } else { "=" }));
             }
             // A side naming a list is the set of its entries
             // (boolean.lists, #3536).

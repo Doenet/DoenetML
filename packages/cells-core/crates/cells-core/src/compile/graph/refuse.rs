@@ -1266,7 +1266,7 @@ fn from_several(cells: &Cells<'_>, def: &Def) -> bool {
         }
         // A list of the maths a `<collect>` gathers, which no write
         // reaches as a whole (#3178).
-        GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)) => true,
+        GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfShown)) => true,
         _ => false,
     }
 }

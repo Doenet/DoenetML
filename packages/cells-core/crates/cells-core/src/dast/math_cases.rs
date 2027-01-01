@@ -424,7 +424,7 @@ impl Dast {
         let mut cases = vec![MathCase::default()];
         // Whether the last piece is a conditional's.
         let mut after_one = false;
-        for &k in kids {
+        for (i, &k) in kids.iter().enumerate() {
             let beside_one = after_one;
             after_one = self.is_conditional(k) || after_one && self.shows_nothing(k);
             match self.kind(k) {
@@ -434,7 +434,14 @@ impl Dast {
                         .for_each(|c| c.content.push(Piece::Written(k)));
                 }
                 NodeKind::Element if self.is_conditional(k) => {
-                    let shown = self.shown_cases(k, of)?;
+                    let mut shown = self.shown_cases(k, of)?;
+                    if of == Of::Boolean
+                        && self.is_an_operand_of_logic(kids, i)
+                        && let Some([Piece::Empty(tag)]) =
+                            shown.last_mut().map(|c| &mut c.content[..])
+                    {
+                        *tag = "boolean";
+                    }
                     if cases.len() * shown.len() > MAX_WRITTEN {
                         return None;
                     }
@@ -467,6 +474,43 @@ impl Dast {
             }
         }
         Some(cases)
+    }
+
+    /// Whether `kids[i]` is a whole operand of `and`, `or`, `xor` or `not`:
+    /// a condition itself, whatever a reference in it names.
+    fn is_an_operand_of_logic(&self, kids: &[NodeId], i: usize) -> bool {
+        let word = |k: Option<&NodeId>, last: bool| {
+            let Some(&k) = k else { return Some("") };
+            let mut words = (self.kind(k) == NodeKind::Text)
+                .then(|| self.str(k))?
+                .split_whitespace();
+            Some(
+                (if last {
+                    words.next_back()
+                } else {
+                    words.next()
+                })
+                .unwrap_or(""),
+            )
+        };
+        let joins = |w: &str| {
+            ["and", "or", "xor", "&", "|", "&&", "||"]
+                .iter()
+                .any(|j| w.eq_ignore_ascii_case(j))
+        };
+        let (Some(before), Some(after)) = (
+            word(i.checked_sub(1).map(|i| &kids[i]), true),
+            word(kids.get(i + 1), false),
+        ) else {
+            return false;
+        };
+        let (left, right) = (
+            joins(before) || before.eq_ignore_ascii_case("not"),
+            joins(after),
+        );
+        (left || right)
+            && (left || before.is_empty() || before.ends_with('('))
+            && (right || after.is_empty() || after.starts_with(')'))
     }
 
     /// Each of `cases`, which end in what a conditional shows, with each of

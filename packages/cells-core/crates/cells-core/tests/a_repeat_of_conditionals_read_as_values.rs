@@ -1,9 +1,9 @@
 //! A repeat whose iterations each show a conditional, read as a list of
 //! values by an operator (`<sum>`, `<max>`), as written inside it or by
 //! reference (#3822): each iteration's value is the case it shows, and
-//! follows it. One that is not one value whichever case it shows (no
-//! else, cases of different types, or text read by a reference) is
-//! refused with what to write.
+//! follows it. One whose cases are not each one value (cases of different
+//! types, or text with no else or read by a reference) is refused with what
+//! to write.
 
 use cells_core::testing::request_prop;
 use cells_core::testing::test_utils::load;
@@ -71,7 +71,7 @@ fn a_repeat_of_conditionals_named_is_read_as_its_cases_show() {
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-unsupported" && d.message.contains("give it an <else>")),
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("write each case's value")),
         "{:?}",
         doc.diagnostics()
     );
@@ -110,7 +110,8 @@ fn a_repeat_of_conditionals_that_may_show_none_is_refused_with_what_to_write() {
         assert!(
             doc.diagnostics()
                 .iter()
-                .any(|d| d.code == "cells-unsupported" && d.message.contains("give it an <else>")),
+                .any(|d| d.code == "cells-unsupported"
+                    && d.message.contains("write each case's value")),
             "{:?}",
             doc.diagnostics()
         );

@@ -1829,9 +1829,7 @@ impl<'c> Stamp<'c> {
             return None;
         };
         let def = &self.c.plans.choices[cid.index()];
-        // One with no else shows nothing at times, which no value stands
-        // for.
-        if !def.reactive || !def.conditions.contains(&None) {
+        if !def.reactive {
             return None;
         }
         if let Some(&w) = self.case_stand_ins.get(&cid) {
@@ -1861,6 +1859,19 @@ impl<'c> Stamp<'c> {
         });
         self.case_stand_ins.insert(cid, w);
         w.map(Comp::Made)
+    }
+
+    /// The choice of conditional content `c` with no else, as a build's.
+    pub(super) fn shown_gate(&mut self, c: Comp) -> Option<GraphNode> {
+        let Comp::Elem(t, e) = c else { return None };
+        let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body else {
+            return None;
+        };
+        if !self.c.plans.choices[cid.index()].may_show_none() {
+            return None;
+        }
+        let choice = self.component_type(c).choice_prop()?;
+        Some(self.g.port(t, e, choice))
     }
 
     /// The sources of stand-in `w`: each port chooses among its members'

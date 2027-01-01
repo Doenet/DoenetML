@@ -88,6 +88,24 @@ const READS_ITEMS: &[&str] = &[
     "differences",
 ];
 
+/// Those that make one value of them, whatever their order.
+const REDUCES: &[&str] = &[
+    "sum",
+    "product",
+    "mean",
+    "median",
+    "min",
+    "max",
+    "gcd",
+    "lcm",
+    "count",
+    "variance",
+    "standardDeviation",
+];
+
+/// The tags of a repeat.
+const REPEATS: &[&str] = &["repeat", "repeatForSequence"];
+
 /// The tags of a collection that is no list itself.
 const COLLECTIONS: &[&str] = &[
     "repeat",
@@ -292,6 +310,33 @@ impl Dast {
             [x] if !self.macro_has_index(m) => Some(x),
             _ => None,
         }
+    }
+
+    /// The one element macro `m`, an item, names: of a name alone, or a
+    /// conditional by a longer path (`$r[1].c`), or the one that is all an
+    /// iteration holds (`$r[1]`).
+    fn item_named(&self, m: NodeId, named: &[(&str, NodeId)]) -> Option<NodeId> {
+        if let Some(x) = self.one_named(m, named) {
+            return Some(x);
+        }
+        let last = self.strings.get(*self.macro_path(m).last()?).trim();
+        let mut of_it = named.iter().filter(|(x, _)| *x == last);
+        let (Some(&(_, x)), None) = (of_it.next(), of_it.next()) else {
+            return None;
+        };
+        let x = match self.macro_ends_in_index(m) {
+            false => x,
+            true if !self.is_in(x, REPEATS) => return None,
+            true => {
+                let mut held = (self.children(x).iter())
+                    .filter(|&&k| !self.is_space(k) && !self.is_in(k, &["setup", "_repeatSetup"]));
+                match (held.next(), held.next()) {
+                    (Some(&k), None) => k,
+                    _ => return None,
+                }
+            }
+        };
+        self.is_in(x, &["conditionalContent"]).then_some(x)
     }
 
     /// Each `<slider>` bound to what one element is named, by the last name
@@ -723,11 +768,29 @@ impl Dast {
             // A list of it alone is read as what it shows.
             let written = self.children(n).iter().filter(|&&k| !self.is_space(k));
             let alone = self.is_in(n, LISTS) && written.count() == 1;
+            // What orders or pairs its items has those a repeat shows, a
+            // list of them (#5955).
+            let pairs = !self.is_in(n, LISTS) && !self.is_in(n, REDUCES);
             for &k in self.children(n) {
+                let repeat = match self.kind(k) {
+                    _ if !pairs => None,
+                    NodeKind::Macro => self.one_named(k, &named),
+                    _ => Some(k),
+                };
+                if repeat.is_some_and(|r| {
+                    self.is_in(r, REPEATS)
+                        && self
+                            .children(r)
+                            .iter()
+                            .any(|&c| self.is_in(c, &["conditionalContent"]) && !self.always(c))
+                }) {
+                    out.push((n, k, k, Made::List(None)));
+                    continue;
+                }
                 let choice = match self.kind(k) {
                     NodeKind::Element => k,
                     NodeKind::Macro => {
-                        let Some(x) = self.one_named(k, &named) else {
+                        let Some(x) = self.item_named(k, &named) else {
                             continue;
                         };
                         if self.is_function_macro(k) {

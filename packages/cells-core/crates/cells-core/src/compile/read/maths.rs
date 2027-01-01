@@ -1066,7 +1066,17 @@ impl SourceReader<'_> {
                     }
                     let mut through = plan.clone();
                     through.steps.push(Step::Elem(x));
-                    let q = ar.push_ref(through);
+                    let mut q = ar.push_ref(through);
+                    // A boolean in it is no number (VALUES-1.4, #2854).
+                    if !ar.booleans_in_math
+                        && self.ref_value_kind(ar, t, q) == Some(ValueKind::Boolean)
+                    {
+                        let shown = written(&ar.ref_display(self.dast, q));
+                        q = ar.mix_ref(
+                            q,
+                            &format!("`{shown}` holds a `<boolean>`, which is true or false, not a number. To count it as 1 or 0, write it there inside `<number convertBoolean>`"),
+                        );
+                    }
                     read.push(q);
                     toks.push(Token::Cell(q));
                 }
@@ -1464,16 +1474,23 @@ impl SourceReader<'_> {
             };
             out.push(toks);
         }
-        // One list (`$$f($l)`) is spread over several variables: its entries, the first `n_vars`
-        // of them, one an argument (LISTS-1.7).
-        if let [one] = &out[..]
-            && n_vars > 1
-            && let [Token::Cell(p)] = one[..]
-            && let Some(entries) = self.list_entry_refs(ar, t, p, n_vars)
-        {
-            return Ok(entries.into_iter().map(|q| vec![Token::Cell(q)]).collect());
+        // A list (`$$f($l)`, `$$f(x, $l)`) is spread over several variables:
+        // its entries, one an argument (LISTS-1.7), as many as the DoenetML
+        // fixes (#5353), else, for one given alone, as many as are taken.
+        if n_vars < 2 {
+            return Ok(out);
         }
-        Ok(out)
+        let alone = (out.len() == 1).then_some(n_vars);
+        let mut spread = Vec::with_capacity(out.len());
+        for one in out {
+            match one[..] {
+                [Token::Cell(p)] if let Some(entries) = self.list_entry_refs(ar, t, p, alone) => {
+                    spread.extend(entries.into_iter().map(|q| vec![Token::Cell(q)]));
+                }
+                _ => spread.push(one),
+            }
+        }
+        Ok(spread)
     }
 
     /// `mt` parsed as one expression, its `$ref`s planned from `scope`,
@@ -2857,14 +2874,44 @@ impl SourceReader<'_> {
         false
     }
 
-    /// References to entries 1 to `n` of the value list reference `p`,
-    /// planned from `t`, names whole: none where it names no such list.
+    /// How many entries list `x` of template `t` has, where it is written as
+    /// text or as tags of one value each, or is a literal sequence.
+    fn fixed_length(&self, t: TemplateId, x: ElemId) -> Option<usize> {
+        if let Some(n) = self.written_length(t, x) {
+            return Some(n);
+        }
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE || el.extend.is_some() {
+            return None;
+        }
+        if self.dast.str(el.node) == "sequence" {
+            return self.literal_sequence_count(el).map(|n| n as usize);
+        }
+        if self.dast.str(el.node) != "list" || self.dast.attr_peek(el.node, "maxNumber").is_some() {
+            return None;
+        }
+        (self.list_items(t, x).iter())
+            .map(|c| {
+                let Child::Elem(y) = *c else { return None };
+                let node = self.elem(t, y).node;
+                match (node != NodeId::NONE).then(|| self.dast.str(node))? {
+                    "number" | "integer" | "math" => Some(1),
+                    _ => self.fixed_length(t, y),
+                }
+            })
+            .sum::<Option<usize>>()
+            .filter(|&n| n > 0)
+    }
+
+    /// References to each entry of the value list reference `p`, planned
+    /// from `t`, names whole, or to the first `n` where the DoenetML fixes
+    /// no count: none where it names no such list.
     fn list_entry_refs(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         p: RefId,
-        n: usize,
+        n: Option<usize>,
     ) -> Option<Vec<RefId>> {
         let plan = ar.refs[p.index()].clone();
         if plan.prop.is_some() || !plan.entries.is_empty() {
@@ -2878,6 +2925,7 @@ impl SourceReader<'_> {
         if ty.list_width() != 1 {
             return None;
         }
+        let n = self.fixed_length(rt, x).or(n)?;
         Some(
             (1..=n)
                 .map(|k| {

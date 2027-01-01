@@ -6027,6 +6027,9 @@ impl Outlining<'_> {
                 && let Some((st, x)) = self.repeat_iterated(t, p)
                 && let Body::Repeat { template: it } = self.outlined(st).elems[x.index()].body
                 && !self.holds_one_value(it)
+                // A sequence is read as by its name (`$r[$n].s`).
+                && !(self.rd().one_elem(it))
+                    .is_some_and(|y| self.outlined(it).elems[y.index()].component_type.is_sequence())
                 && self.rd().iterations_at_load(st, x).is_some()
             {
                 return Some((p, Role::Group.ty()));
