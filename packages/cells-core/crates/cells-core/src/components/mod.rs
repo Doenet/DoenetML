@@ -3144,6 +3144,17 @@ pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
     read.iter().any(|name| attr.eq_ignore_ascii_case(name))
 }
 
+/// Whether attribute `attr` of `<tag>` is one that is true or false, or one
+/// of words.
+pub(crate) fn attr_is_setting(tag: &str, attr: &str) -> bool {
+    attr_is_boolean(tag, attr)
+        || attr.eq_ignore_ascii_case("addControls")
+        || ComponentType::from_tag(tag).is_some_and(|ty| {
+            (ty.prop_defs().iter())
+                .any(|d| d.choices.is_some() && d.attr_name().eq_ignore_ascii_case(attr))
+        })
+}
+
 /// Whether attribute `attr` of a `<tag>` takes true or false.
 pub(crate) fn attr_is_boolean(tag: &str, attr: &str) -> bool {
     use crate::compile::api::ValueKind as K;

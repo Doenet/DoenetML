@@ -376,6 +376,7 @@ fn compile_once(
     missing_without_case(&dast, &plans, &mut list);
     made_from_what_is_typed(&dast, &mut list);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
+    collects_of_themselves(&dast, &mut list);
     tell_at_originals(&dast, &mut list);
     cycles_at_references(&dast, &mut list);
     misplaced_beside_no_error(&mut list);
@@ -816,7 +817,67 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
             })
         })
     };
+    // Whether what a reader enters may leave conditional `of` showing no
+    // case.
+    let may_show_none = |of: NodeId| {
+        let conditions: Vec<Option<AttrId>> = std::iter::once(of)
+            .filter(|&n| dast.attr_peek(n, "condition").is_some())
+            .chain(
+                (dast.children(of).iter().copied())
+                    .filter(|&c| dast.kind(c) == NodeKind::Element && dast.str(c) == "case"),
+            )
+            .map(|n| dast.attr_peek(n, "condition"))
+            .collect();
+        !conditions.is_empty()
+            && !conditions.iter().any(|c| c.is_none_or(written_true))
+            && (conditions.iter().flatten())
+                .any(|&a| reads_input(dast, &named, dast.attr_children(a), 0))
+    };
     let mut told: HashSet<NodeId> = list.iter().filter_map(|d| d.node).collect();
+    // A setting one gives is read as not written then (VALUES-1.7): an info
+    // at the attribute, unless the element's planner told of it.
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) != NodeKind::Element {
+            continue;
+        }
+        for a in dast.attrs(n) {
+            let &[m] = dast.attr_children(a) else {
+                continue;
+            };
+            if dast.kind(m) != NodeKind::Macro || dast.macro_has_index(m) {
+                continue;
+            }
+            let (&[of], attr) = (dast.macro_path(m), dast.attr_name(a)) else {
+                continue;
+            };
+            let Some(&[of]) = named.get(dast.strings.get(of)).map(Vec::as_slice) else {
+                continue;
+            };
+            if dast.str(of) != "conditionalContent"
+                || dast.copy_kind(of).is_some()
+                || !crate::components::attr_is_setting(dast.str(n), attr)
+                || !may_show_none(of)
+                || list.iter().any(|d| {
+                    d.node == Some(m)
+                        || d.node == Some(n)
+                            && (d.attribute.as_deref())
+                                .is_some_and(|at| at.eq_ignore_ascii_case(attr))
+                })
+            {
+                continue;
+            }
+            let mut info = Diagnostic::info(
+                "doenet-i0055",
+                Some(n),
+                format!(
+                    "`${}` names a `<conditionalContent>` with no `<else>`: while no case is shown, `{attr}` is read as if it weren't written.",
+                    dast.macro_written(m)
+                ),
+            );
+            info.attribute = Some(attr.to_string());
+            list.push(info);
+        }
+    }
     // The attribute a reference is written in, with its element.
     let attr_of = |m: NodeId| {
         NodeId::below(dast.len())
@@ -856,19 +917,7 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
         if dast.str(of) != "conditionalContent" || dast.copy_kind(of).is_some() || !holds {
             continue;
         }
-        let conditions: Vec<Option<AttrId>> = std::iter::once(of)
-            .filter(|&n| dast.attr_peek(n, "condition").is_some())
-            .chain(
-                (dast.children(of).iter().copied())
-                    .filter(|&c| dast.kind(c) == NodeKind::Element && dast.str(c) == "case"),
-            )
-            .map(|n| dast.attr_peek(n, "condition"))
-            .collect();
-        if conditions.is_empty()
-            || conditions.iter().any(|c| c.is_none_or(written_true))
-            || !(conditions.iter().flatten())
-                .any(|&a| reads_input(dast, &named, dast.attr_children(a), 0))
-        {
+        if !may_show_none(of) {
             continue;
         }
         let written = dast.macro_written(m);
@@ -1061,6 +1110,157 @@ fn cycles_at_references(dast: &Dast, list: &mut Vec<Diagnostic>) {
     }
     let mut seen = HashSet::default();
     list.retain(|d| !is_cycle(d) || d.node.is_none() || seen.insert((d.node, d.message.clone())));
+}
+
+/// A collect that gathers what shows it, read by a reference that has an
+/// error of its own (an index into it the core doesn't take): an error at
+/// each other reference on the way round too (NAMES-1.7, DIAGNOSTICS-2.5,
+/// #5547).
+fn collects_of_themselves(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    let mut told: HashSet<NodeId> = (list.iter())
+        // A type mix is raised to an error later.
+        .filter(|d| d.kind == Kind::Error || d.code == "doenet-w0203")
+        .filter_map(|d| d.node)
+        .collect();
+    if told.is_empty() {
+        return;
+    }
+    let collects: Vec<NodeId> = NodeId::below(dast.len())
+        .filter(|&n| dast.kind(n) == NodeKind::Element && dast.str(n) == "collect")
+        .collect();
+    if collects.is_empty() {
+        return;
+    }
+    // Each name the document writes once, with its element.
+    let mut named: HashMap<&str, Option<NodeId>> = HashMap::default();
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) == NodeKind::Element
+            && let Some(a) = dast.attr_peek(n, "name")
+            && let [t] = dast.attr_children(a)
+            && dast.kind(*t) == NodeKind::Text
+        {
+            (named.entry(dast.str(*t).trim()))
+                .and_modify(|e| *e = None)
+                .or_insert(Some(n));
+        }
+    }
+    for n in collects {
+        let Some(&[from]) = dast.attr_peek(n, "from").map(|a| dast.attr_children(a)) else {
+            continue;
+        };
+        if dast.kind(from) != NodeKind::Macro {
+            continue;
+        }
+        let mut way = GatheredWay {
+            dast,
+            named: &named,
+            to: from,
+            path: vec![from],
+            seen: HashSet::default(),
+        };
+        if !way.from_collect(n, None) || !way.path.iter().any(|m| told.contains(m)) {
+            continue;
+        }
+        let error = Error::Cycle(format!("<{}>", dast.str(n)));
+        for m in way.path {
+            if told.insert(m) {
+                list.push(Diagnostic::error(Some(m), &error));
+            }
+        }
+    }
+}
+
+/// The way from a collect, through what it gathers, back to its `from`.
+struct GatheredWay<'a> {
+    dast: &'a Dast,
+    named: &'a HashMap<&'a str, Option<NodeId>>,
+    /// The reference the way starts from and comes back to.
+    to: NodeId,
+    path: Vec<NodeId>,
+    seen: HashSet<(NodeId, Option<&'a str>)>,
+}
+
+impl<'a> GatheredWay<'a> {
+    /// Whether collect `n` gathers, through the reference it writes, what
+    /// comes back: of type `want` alone, where that is what is gathered from
+    /// it, as deep as [`Self::PAST`] references.
+    fn from_collect(&mut self, n: NodeId, want: Option<&'a str>) -> bool {
+        let d = self.dast;
+        let reference = |name: &str| match d.attr_peek(n, name).map(|a| d.attr_children(a)) {
+            Some(&[m]) if d.kind(m) == NodeKind::Macro => Some(m),
+            _ => None,
+        };
+        let Some(from) = reference("from") else {
+            return reference("extend").is_some_and(|m| self.through(m, want));
+        };
+        let Some(&[ty]) = d.attr_peek(n, "componentType").map(|a| d.attr_children(a)) else {
+            return false;
+        };
+        let ty = d.str(ty).trim();
+        if d.kind(from) != NodeKind::Macro || want.is_some_and(|w| !w.eq_ignore_ascii_case(ty)) {
+            return false;
+        }
+        // The start, whose own reference is where the way ends.
+        if from == self.to && self.path.len() == 1 && self.seen.is_empty() {
+            return self.named_by(from, Some(ty));
+        }
+        self.through(from, Some(ty))
+    }
+
+    /// More references on a way than any document has.
+    const PAST: usize = 64;
+
+    /// Whether the way through reference `m` comes back, what it names
+    /// gathered from for components of type `want`, or shown whole.
+    fn through(&mut self, m: NodeId, want: Option<&'a str>) -> bool {
+        if m == self.to {
+            return true;
+        }
+        if self.path.len() > Self::PAST {
+            return false;
+        }
+        self.path.push(m);
+        if self.named_by(m, want) {
+            return true;
+        }
+        self.path.pop();
+        false
+    }
+
+    fn named_by(&mut self, m: NodeId, want: Option<&'a str>) -> bool {
+        let &[name] = self.dast.macro_path(m) else {
+            return false;
+        };
+        let Some(&Some(x)) = self.named.get(self.dast.strings.get(name).trim()) else {
+            return false;
+        };
+        self.seen.insert((m, want)) && self.within(x, want)
+    }
+
+    fn within(&mut self, n: NodeId, want: Option<&'a str>) -> bool {
+        let d = self.dast;
+        match d.kind(n) {
+            NodeKind::Macro => self.through(n, want),
+            NodeKind::Element if d.str(n) == "collect" => self.from_collect(n, want),
+            NodeKind::Element => {
+                // A value takes a value, and holds none of what it names.
+                let of_values = ComponentType::from_tag(d.str(n))
+                    .is_some_and(|ty| crate::components::PropType::Is(ty).value_kind().is_some());
+                if of_values && want.is_some() {
+                    return false;
+                }
+                // One of that type is gathered with all it holds.
+                let want = want.filter(|w| !w.eq_ignore_ascii_case(d.str(n)));
+                let extended = d
+                    .attrs(n)
+                    .filter(|&a| crate::dast::is_extend_attr(d.attr_name(a)))
+                    .flat_map(|a| d.attr_children(a).iter().copied());
+                let held: Vec<NodeId> = extended.chain(d.children(n).iter().copied()).collect();
+                held.into_iter().any(|k| self.within(k, want))
+            }
+            _ => false,
+        }
+    }
 }
 
 /// A misplaced child with an error of its own (a reference that names
