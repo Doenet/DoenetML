@@ -1366,7 +1366,12 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                             .unwrap_or_else(|| "400px".into())
                             .into(),
                     ),
-                    ("readOnly", flag(doc, c, "readOnly").into()),
+                    // One that takes nothing can't be typed in
+                    // (INHERITANCE-1.4).
+                    (
+                        "readOnly",
+                        (flag(doc, c, "readOnly") || takes_nothing(r, c)).into(),
+                    ),
                     ("showResults", flag(doc, c, "showResults").into()),
                     ("showFormatter", flag(doc, c, "showFormatter").into()),
                     ("resultsLocation", r.text(c, "resultsLocation").into()),

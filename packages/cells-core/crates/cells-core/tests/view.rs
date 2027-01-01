@@ -715,6 +715,42 @@ fn a_fixed_input_is_drawn_as_disabled() {
     }
 }
 
+/// An input with no response of its own (a subset of the reals input, an
+/// orbital diagram input, a code editor) is told of a plain `fixed` too,
+/// its own or that of what holds it, where nothing reads the prop
+/// (INHERITANCE-1.4): the first two show no controls, and the last can't be
+/// typed in.
+#[test]
+fn a_plain_fixed_is_told_of_an_input_with_no_response() {
+    for load in [load, load_unpruned] {
+        for (tag, prop) in [
+            ("subsetOfRealsInput", "fixed"),
+            ("orbitalDiagramInput", "fixed"),
+            ("codeEditor", "readOnly"),
+        ] {
+            for (content, held) in [
+                (format!(r#"<{tag} name="x"/>"#), false),
+                (format!(r#"<{tag} name="x" fixed="false"/>"#), false),
+                (format!(r#"<{tag} name="x" fixed/>"#), true),
+                (format!(r#"<{tag} name="x" disabled/>"#), true),
+                (
+                    format!(r#"<section fixed><{tag} name="x"/></section>"#),
+                    true,
+                ),
+                (
+                    format!(r#"<{tag} name="y" fixed/><{tag} name="x" extend="$y"/>"#),
+                    true,
+                ),
+            ] {
+                let doc = load(&content).unwrap();
+                let (v, root) = view(&doc, DisplayFlags::default());
+                let sent = props(element(&root, &v, &doc, "x"))[prop].as_bool();
+                assert_eq!(sent, Some(held), "{content}");
+            }
+        }
+    }
+}
+
 #[test]
 fn an_inline_answer_says_it_is_inline() {
     let doc = load(
