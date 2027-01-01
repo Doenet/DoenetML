@@ -4,6 +4,7 @@
 
 use cells_core::testing::test_utils::load;
 mod common;
+use common::text;
 
 #[test]
 fn an_index_names_the_entry_of_a_reference_to_an_input() {
@@ -23,4 +24,20 @@ fn an_index_names_the_entry_of_a_reference_to_an_input() {
     assert_eq!(common::text(&doc, "s"), "y");
     common::type_into(&mut doc, "mi", "z");
     assert_eq!(common::text(&doc, "q"), "x + 1, z|2|z");
+}
+
+/// Its settings are a math's defaults, and it is shown whatever the input's
+/// `hide` is (INHERITANCE-1.5, #5038).
+#[test]
+fn the_entry_has_a_maths_default_settings() {
+    let doc = load(
+        r#"<mathInput name="mi" prefill="y" hide/><p name="p"><math renderMode="display" hide>x</math> $mi</p><collect name="c" componentType="math" from="$p"/>
+<textInput name="ti" prefill="a"/><p name="o">$ti</p><collect name="d" componentType="text" from="$o"/>
+<p name="q">$c[2].renderMode $c[2].hide $c[2].simplify $c[2].expand|$c[1].renderMode $c[1].hide|$d[1].hide</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "q"),
+        "inline false none false|display true|false"
+    );
 }

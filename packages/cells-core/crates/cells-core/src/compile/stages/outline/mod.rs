@@ -537,11 +537,8 @@ impl<'a> Outlining<'a> {
         // A property after an entry of a list, before what names nothing is
         // reported; and of the lists settled after.
         crate::trace::span("entry rows").run(|| self.add_entry_rows());
-        for (t, scope, m) in std::mem::take(&mut self.unnamed_refs) {
-            let n = self.ar.refs.len();
-            let _ = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m);
-            self.ar.truncate_refs(n);
-        }
+        let unnamed = self.unnamed_outside_orders();
+        self.report_unnamed(unnamed);
         crate::trace::span("sheet grids").run(|| self.add_sheet_grids());
         self.grids_made = true;
         for (t, e) in std::mem::take(&mut self.grid_copies) {
@@ -605,6 +602,41 @@ impl<'a> Outlining<'a> {
         self.report_superseded();
         self.count_gathered();
         self.settle_order_kinds();
+        let named_in_orders = std::mem::take(&mut self.unnamed_refs);
+        self.report_unnamed(named_in_orders);
+    }
+
+    /// Reports each of `refs` that still names nothing.
+    fn report_unnamed(&mut self, refs: Vec<(TemplateId, ElemId, NodeId)>) {
+        for (t, scope, m) in refs {
+            let n = self.ar.refs.len();
+            let _ = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m);
+            self.ar.truncate_refs(n);
+        }
+    }
+
+    /// Takes the references that name nothing yet, but those through the
+    /// name of a sort or a shuffle, which wait until what it holds is known:
+    /// a name after an index into it reads by that (`$s[2].x`, #4717).
+    fn unnamed_outside_orders(&mut self) -> Vec<(TemplateId, ElemId, NodeId)> {
+        let refs = std::mem::take(&mut self.unnamed_refs);
+        if refs.is_empty() {
+            return refs;
+        }
+        let d = self.dast;
+        let orders: Vec<&str> = (self.settled.templates.iter())
+            .flat_map(|t| &t.elems)
+            .filter(|el| el.component_type.lists_its_operands() && el.name != StrId::NONE)
+            .map(|el| d.strings.get(el.name))
+            .collect();
+        let (wait, now) = refs.into_iter().partition(|&(_, _, m)| {
+            (d.macro_path(m).iter()).any(|&s| {
+                let name = d.strings.get(s).trim();
+                orders.iter().any(|o| o.eq_ignore_ascii_case(name))
+            })
+        });
+        self.unnamed_refs = wait;
+        now
     }
 
     /// How many each collect of points gathers, where its source says

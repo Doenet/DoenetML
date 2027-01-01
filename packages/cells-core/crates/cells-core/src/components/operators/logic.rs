@@ -2,7 +2,7 @@
 //! table: a boolean over their children read as a list (ADR 0041), one
 //! operand per text piece (`true`, `false`) and per reference.
 
-use super::{PieceKind, operands};
+use super::{PieceKind, condition_piece, conditions, operands};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
@@ -43,8 +43,11 @@ component! {
 /// its first [`PlanCtx::live_cap`], each past its length no operand.
 fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
     let ty = ctx.component_type();
-    let pieces = ctx.list_entries(Attrs::of(ctx.record()).children, f64::INFINITY)?;
+    let children = Attrs::of(ctx.record()).children;
+    let children: Vec<ListPiece> = children.into_iter().map(condition_piece).collect();
     let mut wiring = ElemWiring::of(ty);
+    let mut compared = conditions(ctx, &mut wiring, &children)?.into_iter();
+    let pieces = ctx.list_entries(children, f64::INFINITY)?;
     let mut entries = Vec::with_capacity(pieces.len());
     // Per operand, the count of the list it is one of and its place there.
     let mut places: Vec<Option<(usize, usize)>> = Vec::with_capacity(pieces.len());
@@ -55,8 +58,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
         entries.extend(items);
         counts.extend(count);
     }
-    let args: Vec<Port> = operands(ctx, &mut wiring, entries, PieceKind::Boolean, false)?
-        .into_iter()
+    // Those written as conditions are planned as such, the others read.
+    let is_condition: Vec<bool> = (entries.iter())
+        .map(|e| matches!(e, ListEntry::Math(_)))
+        .collect();
+    entries.retain(|e| !matches!(e, ListEntry::Math(_)));
+    let mut read = operands(ctx, &mut wiring, entries, PieceKind::Boolean, false)?.into_iter();
+    let args: Vec<Port> = (is_condition.into_iter())
+        .filter_map(|c| if c { compared.next() } else { read.next() })
         .map(|p| wiring.hidden(Source::computed(OpSpec::Truthy, vec![p])))
         .collect();
     let reduce = |op: Reduction, args: Vec<Port>| {

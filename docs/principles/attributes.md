@@ -2016,15 +2016,6 @@ steps:
     - { do: setBoolean, name: i, value: true, expect: { showsOf: [{ name: p, shows: "false false" }, { name: i, shows: "[false]" }] } }
     - { do: setBoolean, name: j, value: true, expect: { showsOf: [{ name: p, shows: "false false" }, { name: j, shows: "[false]" }] } }
     - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4998"
-        reason: "the change is taken, at the entry too"
-        fails:
-            - "after step 1 (setBoolean): p shows"
-            - "after step 1 (setBoolean): i shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 2 (setBoolean): j shows"
 ```
 
 ```yaml case

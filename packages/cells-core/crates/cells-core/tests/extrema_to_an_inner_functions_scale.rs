@@ -34,3 +34,24 @@ fn a_piece_is_sought_to_its_own_scale() {
     );
     assert_eq!(shown(&f, "$f.minima|$n.minima"), "(500, 0)|(500, 0)");
 }
+
+/// Pieces within pieces: each leaf to its own, a written one of a function
+/// over it first.
+#[test]
+fn a_piece_of_a_piece_is_sought_to_its_own_scale() {
+    let piece = r#"<function domain="[0,infinity)" xScale="10">(x-500)^2</function>"#;
+    let near = r#"<function domain="(-infinity,0)">(x+5)^2-1</function>"#;
+    let f = format!(
+        r#"<piecewiseFunction name="f"><piecewiseFunction>{near}{piece}</piecewiseFunction></piecewiseFunction>
+        <piecewiseFunction name="g"><piecewiseFunction><piecewiseFunction>{near}{piece}</piecewiseFunction></piecewiseFunction></piecewiseFunction>
+        <piecewiseFunction name="of">$f</piecewiseFunction>
+        <piecewiseFunction name="mid"><piecewiseFunction xScale="1">{near}<piecewiseFunction>{piece}</piecewiseFunction></piecewiseFunction></piecewiseFunction>
+        <piecewiseFunction name="top" xScale="1"><piecewiseFunction>{near}{piece}</piecewiseFunction></piecewiseFunction>"#
+    );
+    let both = "(-5, -1), (500, 0)";
+    assert_eq!(
+        shown(&f, "$f.minima|$g.minima|$of.minima|$mid.minima|$top.minima"),
+        format!("{both}|{both}|{both}|(-5, -1)|(-5, -1)")
+    );
+    assert_eq!(shown(&f, "$$f(501) $$g(-5) $$mid(502)"), "1 -1 4");
+}

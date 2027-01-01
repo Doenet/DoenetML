@@ -89,6 +89,9 @@ impl Planning<'_> {
             };
             self.tables[t.index()].plans[e.index()].props[pi] = source;
         }
+        if component_type.is_input() {
+            self.plan_value_defaults(component_type);
+        }
         // An attribute echoed as a prop (ADR 0124): what the element
         // writes, else what its extend's referent gave, else the default.
         // Peeked, not read: an echo is no reading of the attribute, so one
@@ -2381,6 +2384,34 @@ impl Planning<'_> {
     /// Text `text` as a string id's value, for an echo's default.
     fn echo_text_value(&mut self, text: &str) -> f64 {
         self.ar.intern_literal(self.rd.dast, text).to_value()
+    }
+
+    /// The defaults a reference to an input of type `input` has as its value
+    /// ([`Planned::value_defaults`](crate::compile::ir::planned::Planned)).
+    fn plan_value_defaults(&mut self, input: ComponentType) {
+        use crate::components::types::StandsIn;
+        let Some(StandsIn::IsItsValue { ty, .. }) = input.typing().and_then(|t| t.stands_in) else {
+            return;
+        };
+        for def in ty.prop_defs() {
+            // Shown wherever it is (INHERITANCE-1.5).
+            let value = if def.name == "hide" {
+                Some(0.0)
+            } else if let Some(default) = def.echo
+                && !crate::compile::unread_derived(def)
+            {
+                let kind = ty.prop_type(def.name).and_then(|p| p.value_kind());
+                Some(match echo_value(kind, default) {
+                    Some(v) => v,
+                    None => self.echo_text_value(default),
+                })
+            } else {
+                None
+            };
+            if let Some(value) = value {
+                self.planned.value_defaults.insert((ty, def.name), value);
+            }
+        }
     }
 
     /// Setting `error` at `node`, a tag of `ty`, its message naming the

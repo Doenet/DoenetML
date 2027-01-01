@@ -51,6 +51,8 @@ impl SourceReader<'_> {
         path: &[usize],
         depth: usize,
     ) -> Option<usize> {
+        // What is made from another may be simplified, where that isn't.
+        let as_written = depth == 0 && (self.elem(t, e).cloned || self.elem(t, e).extend.is_none());
         let (t, e) = self.written_as(ar, t, e);
         let el = self.elem(t, e);
         if el.node != NodeId::NONE && el.component_type.tag() == "matrix" {
@@ -71,10 +73,64 @@ impl SourceReader<'_> {
         {
             return self.entries_of_named(ar, t, e, m, path, depth);
         }
-        if path.is_empty() && self.computes_one_value(ar, (t, e), children, depth) {
+        if path.is_empty()
+            && (self.computes_one_value(ar, (t, e), children, depth)
+                || as_written && self.is_an_operation(el.node))
+        {
             return Some(0);
         }
         self.entries_in_text(children, path)
+    }
+
+    /// Whether the `<math>` at `node` writes an operation outside brackets
+    /// (`2$t`, `$t+(1,1)`, `sin($n)`), which has no entries whatever its
+    /// operands are (#5378): terms, calls and factors joined by `+`, `-`,
+    /// `*` or `/`. Not one simplified or expanded, which may come to a
+    /// tuple, nor one holding any other notation (a power, a transpose, a
+    /// relation), nor a list's.
+    fn is_an_operation(&self, node: NodeId) -> bool {
+        let d = self.dast;
+        if [
+            "simplify",
+            "expand",
+            "format",
+            "createVectors",
+            "createIntervals",
+        ]
+        .iter()
+        .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return false;
+        }
+        // Each bracketed group, reference, word and number is a part.
+        let (mut depth, mut parts, mut named, mut in_word) = (0usize, 0, false, false);
+        for &n in d.children(node) {
+            if d.is_macro(n) {
+                named = true;
+                in_word = false;
+                parts += usize::from(depth == 0);
+                continue;
+            }
+            if d.kind(n) != NodeKind::Text {
+                return false;
+            }
+            for c in d.str(n).chars() {
+                let word = c.is_ascii_alphanumeric() || c == '.';
+                match c {
+                    '(' => {
+                        parts += usize::from(depth == 0);
+                        depth += 1;
+                    }
+                    ')' if depth > 0 => depth -= 1,
+                    _ if depth > 0 => {}
+                    _ if word => parts += usize::from(!in_word),
+                    '+' | '-' | '*' | '/' | ' ' | '\n' | '\t' => {}
+                    _ => return false,
+                }
+                in_word = word && depth == 0;
+            }
+        }
+        named && depth == 0 && parts > 1
     }
 
     /// Whether `nodes`, the content of math `at`, compute one value from

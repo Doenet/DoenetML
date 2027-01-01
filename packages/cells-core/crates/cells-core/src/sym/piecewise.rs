@@ -203,9 +203,24 @@ pub(crate) fn rows_of_pieces(e: &Expr) -> Option<Vec<Vec<Expr>>> {
     pieces
         .iter()
         .map(|piece| match piece {
-            Expr::Seq(SeqKind::Tuple, parts) if parts.len() == PIECE_CELLS - 1 => {
+            Expr::Seq(SeqKind::Tuple, parts)
+                if parts.len() == PIECE_CELLS - 1 || parts.len() == PIECE_CELLS =>
+            {
                 Some(parts.clone())
             }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The `xScale` of each piece `e` lists ([`pieces`]), which the search for
+/// its extrema goes by in a piecewise function it is a piece of: none for a
+/// piece that gives none.
+pub(crate) fn scales_of_pieces(e: &Expr) -> Vec<Option<f64>> {
+    let rows = rows_of_pieces(e).unwrap_or_default();
+    rows.iter()
+        .map(|parts| match parts.get(PIECE_CELLS - 1) {
+            Some(Expr::Num(n)) => Some(n.to_f64()),
             _ => None,
         })
         .collect()
@@ -215,14 +230,14 @@ pub(crate) fn rows_of_pieces(e: &Expr) -> Option<Vec<Vec<Expr>>> {
 /// reads an interpolated function's as one piece (`spline_pieces`): a
 /// list of a tuple per piece, its expression in the variable the math
 /// cell `var` holds (its pieces, when it is an interpolated function's)
-/// and its domain's endpoints and closedness. The blank without a
-/// variable.
+/// and its domain's endpoints and closedness, then the `xScale` it is
+/// sought to, where that is a finite number. The blank without a variable.
 pub(crate) fn pieces(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
     let Some(var) = handle(var) else {
         return engine.blank();
     };
     let mut list = Vec::new();
-    for piece in pieces.as_chunks::<PIECE_CELLS>().0 {
+    for piece in pieces.as_chunks::<{ PIECE_CELLS + 1 }>().0 {
         let Some(h) = handle(piece[0]) else {
             continue;
         };
@@ -232,7 +247,12 @@ pub(crate) fn pieces(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
             None => h,
         };
         let mut tuple = vec![engine.expr(h).clone()];
-        tuple.extend(piece[2..].iter().map(|&v| super::engine::number(v)));
+        let n = if piece[PIECE_CELLS].is_finite() { 1 } else { 0 };
+        tuple.extend(
+            piece[2..PIECE_CELLS + n]
+                .iter()
+                .map(|&v| super::engine::number(v)),
+        );
         list.push(Expr::Seq(SeqKind::Tuple, tuple));
     }
     engine.store(Expr::Seq(SeqKind::List, list))

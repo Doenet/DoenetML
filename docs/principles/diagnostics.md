@@ -4107,11 +4107,6 @@ expectedFailures:
             - "after the load: r5 shows"
             - "after the load: r6 shows"
             - "after the load: r8 shows"
-    cells:
-        ref: "#5255"
-        reason: "the error box of l6's unknown tag stands among the items"
-        fails:
-            - "after the load: l6p shows"
 ```
 
 ```yaml case

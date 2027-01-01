@@ -287,7 +287,8 @@ fn component_operands(
                 written.extend(its);
             }
             // A collect written in it: the components it gathers, each an
-            // operand (LISTS-2.5, #5528).
+            // operand (LISTS-2.5, #5528). So is the one a group or a
+            // conditional holds, which a shuffle draws whole (#5316).
             ListPiece::Element(p) if let Some(items) = ctx.gathered_item_refs(*p) => {
                 written.extend(items)
             }
@@ -319,7 +320,7 @@ fn component_operands(
         .then(|| {
             let mut types: Vec<ComponentType> = written
                 .iter()
-                .map(|&p| ctx.reference_type(p).ok().flatten())
+                .map(|&p| (ctx.reference_type(p).ok().flatten()).or_else(|| ctx.ref_elem_type(p)))
                 .collect::<Option<_>>()?;
             for ty in said.iter().flatten() {
                 types.push(ComponentType::from_tag(ty)?);
@@ -364,7 +365,8 @@ fn component_operands(
             refs.push(*p);
             continue;
         }
-        let ty = ctx.reference_type(*p)?;
+        // What a conditional holds is of the type its cases share.
+        let ty = ctx.reference_type(*p)?.or_else(|| ctx.ref_elem_type(*p));
         // Content is no value though it has one to read (an `<m>`'s math).
         let is_content = ty.is_some_and(is_content);
         if is_content {
@@ -1278,6 +1280,10 @@ fn dims_of(ctx: &mut PlanCtx<'_, '_>, o: &Operand) -> Option<usize> {
     let ListEntry::Ref(p) = o.entry else {
         return None;
     };
+    // An entry of a list of points too, which names no element.
+    if ctx.names_three(p) {
+        return Some(3);
+    }
     let ty = ctx.reference_type(p).ok().flatten()?;
     ctx.referent_dims(p, ty)
 }
@@ -1613,7 +1619,9 @@ fn prop_key(
     let ListEntry::Ref(p) = *e else {
         return missing(wiring);
     };
-    if let Some(v) = ctx.ref_of_elem(p) {
+    // What a conditional holds, kept whole, has its cases' props.
+    let held = || kind.is_none().then_some(p);
+    if let Some(v) = ctx.ref_of_elem(p).or_else(held) {
         return match ctx.ref_prop(v, name) {
             // A point that is a blank, of an empty input, is one coordinate
             // (#3444).

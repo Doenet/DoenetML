@@ -199,6 +199,9 @@ impl<'a> PlanCtx<'_, 'a> {
         let d = self.p.rd.dast;
         match self.elem().children[..] {
             [Child::Text(s)] => Some(self.p.ar.intern_literal(d, d.strings.get(s).trim())),
+            // Nothing in it: what a change writes is its own too, and a
+            // reload restores it (#5859).
+            [] if self.elem().extend.is_none() => Some(self.p.ar.intern_literal(d, "")),
             _ => None,
         }
     }
@@ -5883,9 +5886,11 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// A reference to each component the collect `p` names whole gathers,
     /// where its source alone says how many: a sort's operands
-    /// (LISTS-2.5, #5528). None for any other reference.
+    /// (LISTS-2.5, #5528). So is the one component a group or a conditional
+    /// always holds, in a sort (#5316). None for any other reference.
     pub(crate) fn gathered_item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
-        self.p.gathered_item_refs(self.t, p)
+        let drawn = self.component_type().orders_by_draw();
+        self.p.gathered_item_refs(self.t, p, drawn)
     }
 
     /// A reference to each iteration of the repeat reference `p` names,
@@ -6057,6 +6062,10 @@ impl<'a> PlanCtx<'_, 'a> {
                         .ref_target_type(&self.p.ar, self.t, p)
                         .ok()
                         .flatten();
+                }
+                // What each case of a conditional holds.
+                Step::Iface(cid, path) if path.is_empty() => {
+                    return self.p.rd.iface_join(*cid, path);
                 }
                 _ => return None,
             }
@@ -9717,8 +9726,11 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.node();
         let d = self.p.rd.dast;
         node != NodeId::NONE
-            && (d.emptied().iter())
-                .any(|&(n, a)| n == node && d.attr_name(a).eq_ignore_ascii_case(name))
+            && (d.emptied().iter().copied())
+                .chain((d.rejected().iter()).filter_map(|&(n, a, why)| {
+                    matches!(why, crate::dast::Rejected::NoValue).then_some((n, a))
+                }))
+                .any(|(n, a)| n == node && d.attr_name(a).eq_ignore_ascii_case(name))
     }
 
     /// The node the element's `extend` names, as written.

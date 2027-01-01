@@ -26,6 +26,10 @@ pub(in crate::compile) struct Planned {
     /// Each echo row's default, as a value (a text's string id), for the
     /// rows the document reads.
     pub(in crate::compile) echo_defaults: HashMap<u8, f64>,
+    /// The settings a bare reference to an input, which is its value, has as
+    /// a component of the value's type (`$c[1].renderMode` of a collected
+    /// `$mi`, #5038): each prop's default, for those the document reads.
+    pub(in crate::compile) value_defaults: HashMap<(ComponentType, &'static str), f64>,
     /// The display settings containers write (INHERITANCE-1.5, #3214).
     pub(in crate::compile) container_settings: crate::document::ContainerSettings,
     /// The style values an element writes as a reference, by its DAST

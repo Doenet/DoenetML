@@ -129,6 +129,13 @@ fn of_a_point_in_a_list() {
         of("$pl[1].y $pl[1].z $pl[2].z $pl[3].z $pl[4].z"),
         ["$pl[1].z", "$pl[4].z"]
     );
+    // Beside references to points and tuples, which are entries too.
+    assert_eq!(
+        errors(
+            r#"<point name="A">(1,2)</point><list type="point" name="l">$A (3,4) <point>(5,6,7)</point></list><p>$l[1].z $l[2].z $l[3].z</p>"#
+        ),
+        ["$l[1].z", "$l[2].z"]
+    );
 }
 
 /// A tally of what is always empty finds no category; one of what a button

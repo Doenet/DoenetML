@@ -7910,8 +7910,8 @@ impl<'a> SourceReader<'a> {
                     }
                     continue;
                 }
-                // `$g.x` of a group holding one conditional, select or group
-                // alone, or a reference to one: the group stands for it
+                // `$g.x` of a group holding one conditional, select, group or
+                // extend alone, or a reference to one: the group stands for it
                 // (LISTS-2.4), and the name is read after it.
                 while let At::Elem(e) = at
                     && !after_iface
@@ -7919,7 +7919,10 @@ impl<'a> SourceReader<'a> {
                     && self.child_named(cur_t, e, names[i])?.is_none()
                     && let Some(x) = self.one_stood_for(ar, cur_t, e, names[i])
                     && let el = &self.outlined(cur_t).elems[x.index()]
-                    && (matches!(el.body, Body::Choice(_)) || el.component_type.plays(Role::Group))
+                    && (matches!(el.body, Body::Choice(_))
+                        || el.component_type.plays(Role::Group)
+                        // Or an extend of a list that holds the name (#3853).
+                        || self.extended_child_named(ar, cur_t, x, names[i])?.is_some())
                 {
                     steps.push(Step::Elem(x));
                     at = At::Elem(x);
@@ -10251,7 +10254,7 @@ impl<'a> SourceReader<'a> {
                     // cells an entry: `$s[k]` is the `k`-th point, and
                     // `$s[k].x` its coordinate (LISTS-2.3, #4313).
                     let points =
-                        prop.is_none() && (live_points || self.orders_points(ar, cur_t, e));
+                        prop.is_none() && (live_points || self.orders_points(ar, cur_t, e, 0));
                     // `$s[k].x`: its coordinate, read by the name after it.
                     let coord_next = points
                         && i + 2 == parts.len()
@@ -12743,9 +12746,15 @@ impl<'a> SourceReader<'a> {
         false
     }
 
-    fn orders_points(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
+    /// Whether sort or shuffle `e` of template `t` orders points alone, of
+    /// two coordinates, `depth` orders in, each of the one before.
+    fn orders_points(&self, ar: &mut Arenas, t: TemplateId, e: ElemId, depth: u8) -> bool {
+        const DEEPEST: u8 = 32;
         let el = &self.outlined(t).elems[e.index()];
-        if el.node == NodeId::NONE || el.component_type.resolve_prop("componentOrder").is_none() {
+        if el.node == NodeId::NONE
+            || el.component_type.resolve_prop("componentOrder").is_none()
+            || depth > DEEPEST
+        {
             return false;
         }
         // As outlining settled it, once it has: a sort of a sort of points
@@ -12764,6 +12773,21 @@ impl<'a> SourceReader<'a> {
                     let Ok(p) = self.plan_ref(ar, t, e, n) else {
                         return false;
                     };
+                    // A list of them named whole, or a sort of one, is its
+                    // points (#4717).
+                    let plan = &ar.refs[p.index()];
+                    let whole = (plan.prop.is_none() && plan.entries.is_empty())
+                        .then(|| self.static_target(ar, t, p))
+                        .flatten();
+                    if let Some((rt, x)) = whole
+                        && (rt, x) != (t, e)
+                        && self.orders_points(ar, rt, x, depth + 1)
+                    {
+                        any = true;
+                        continue;
+                    }
+                    let listed =
+                        || whole.is_some_and(|(rt, x)| self.lists_plane_points(ar, rt, x, 0));
                     // A vector is ordered as its displacement, a point.
                     let vector = || {
                         self.ref_target_type(ar, t, p)
@@ -12772,13 +12796,19 @@ impl<'a> SourceReader<'a> {
                             .is_some_and(|ty| ty.resolve_prop("displacement").is_some())
                             && ar.refs[p.index()].prop.is_none()
                     };
-                    if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point) && !vector() {
+                    if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point)
+                        && !vector()
+                        && !listed()
+                    {
                         return false;
                     }
                     if ar.refs[p.index()].entries.is_empty()
                         && let Some((rt, x)) = self.static_target(ar, t, p)
                         && self.written_dims(rt, x).is_some_and(|d| d != 2)
                     {
+                        return false;
+                    }
+                    if self.names_three(ar, t, p, 0) {
                         return false;
                     }
                     any = true;
@@ -12805,6 +12835,18 @@ impl<'a> SourceReader<'a> {
                 // A repeat of one point an iteration, which outlining has
                 // yet to settle (#5140).
                 NodeKind::Element => {
+                    let mut listed = false;
+                    for c in &self.outlined(t).elems[e.index()].children {
+                        if let Child::Elem(k) = *c
+                            && self.elem(t, k).node == n
+                        {
+                            listed = self.lists_plane_points(ar, t, k, 0);
+                        }
+                    }
+                    if listed {
+                        any = true;
+                        continue;
+                    }
                     let point = |x: &Child| {
                         let Child::Elem(k) = *x else { return false };
                         self.elem(t, k).node == n
@@ -12824,6 +12866,57 @@ impl<'a> SourceReader<'a> {
             }
         }
         any
+    }
+
+    /// Whether `x` of template `t` is a list of points, none of which its
+    /// source writes with other than two coordinates: one that does is
+    /// sorted as the maths its points are (#2989).
+    pub(in crate::compile) fn lists_plane_points(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        x: ElemId,
+        depth: u8,
+    ) -> bool {
+        self.elem(t, x).component_type.is_a_list_of_points()
+            && !self.lists_in_space(ar, t, x, depth)
+    }
+
+    /// Whether list `x` of template `t`, or the one list it names or
+    /// extends, is written with a point of other than two coordinates.
+    fn lists_in_space(&self, ar: &Arenas, t: TemplateId, x: ElemId, depth: u8) -> bool {
+        const DEEPEST: u8 = 32;
+        let (el, d) = (self.elem(t, x), self.dast);
+        if el.node == NodeId::NONE || depth > DEEPEST {
+            return false;
+        }
+        let named = |p| {
+            self.static_target(ar, t, p)
+                .filter(|&at| at != (t, x))
+                .is_some_and(|(rt, rx)| self.lists_in_space(ar, rt, rx, depth + 1))
+        };
+        if let Some(p) = el.extend
+            && !el.cloned
+        {
+            return named(p);
+        }
+        let mut k = 0;
+        while let Some(dims) = self.dims_written_at(ar, t, x, k + 1) {
+            if dims != 2 {
+                return true;
+            }
+            k += 1;
+        }
+        d.children(el.node).iter().any(|&m| {
+            d.kind(m) == NodeKind::Macro
+                && self
+                    .source_named(t, el.name_scope, m)
+                    .filter(|at| at.1 != (t, x))
+                    .is_some_and(|(_, (rt, rx))| {
+                        self.elem(rt, rx).component_type.lists_points()
+                            && self.lists_in_space(ar, rt, rx, depth + 1)
+                    })
+        })
     }
 
     /// Whether, after the interface step `steps` ends with, some branch's
@@ -17577,8 +17670,7 @@ impl SourceReader<'_> {
                 return true;
             }
             // One written in it as a component (`$pl[1].z`).
-            if let Some(x) = self.point_written_at(rt, x, k)
-                && let Some(n) = self.fixed_coordinates(ar, rt, x)
+            if let Some(n) = self.dims_written_at(ar, rt, x, k)
                 && j >= n
             {
                 self.error_no_coordinate(ar, m, n, 1);
@@ -17605,27 +17697,70 @@ impl SourceReader<'_> {
         false
     }
 
-    /// The point or vector written as element child `k`, 1 the first, of
-    /// list `x` of template `t`, where as many are written before it and
-    /// nothing else. By what is written: a list of points of different
-    /// sizes holds references to them, no longer the points.
-    fn point_written_at(&self, t: TemplateId, x: ElemId, k: usize) -> Option<ElemId> {
+    /// The count of coordinates of entry `k`, 1 the first, of list `x` of
+    /// template `t`, where the DoenetML fixes it and as many points and
+    /// vectors are written before it and nothing else: as components,
+    /// references to one (`$A`) and tuples. By what is written: a list of
+    /// points of different sizes holds references to them, no longer the
+    /// points.
+    pub(super) fn dims_written_at(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        x: ElemId,
+        k: usize,
+    ) -> Option<usize> {
         let (row, d) = (self.elem(t, x), self.dast);
         if row.node == NodeId::NONE || (row.extend.is_some() && !row.cloned) {
             return None;
         }
         let elems = &self.outlined(t).elems;
-        let mut points = (d.children(row.node).iter())
-            .filter(|&&c| d.kind(c) != NodeKind::Text || !d.str(c).trim().is_empty())
-            .map(|&c| {
-                let i = elems.iter().position(|el| el.node == c)?;
-                RefProp::named(elems[i].component_type, "xs")
-                    .is_some_and(|xs| xs.sel.is_list_parts())
-                    .then(|| ElemId::from_index(i))
-            });
-        (points.by_ref().take(k - 1))
-            .all(|x| x.is_some())
-            .then(|| points.next()?)?
+        let is_point = |t: TemplateId, e: ElemId| {
+            RefProp::named(self.elem(t, e).component_type, "xs")
+                .is_some_and(|xs| xs.sel.is_list_parts())
+        };
+        let mut before = k - 1;
+        for &c in d.children(row.node) {
+            let (pt, e) = match d.kind(c) {
+                NodeKind::Text => {
+                    let text = d.str(c);
+                    if text.trim().is_empty() {
+                        continue;
+                    }
+                    // Apart from the tags and references beside it.
+                    if !text.starts_with(char::is_whitespace) && c != d.children(row.node)[0] {
+                        return None;
+                    }
+                    for piece in crate::components::values::list::split_pieces(text) {
+                        let piece = piece.trim();
+                        if piece.is_empty() {
+                            continue;
+                        }
+                        let n = tuple_dims(piece)?;
+                        if before == 0 {
+                            return Some(n);
+                        }
+                        before -= 1;
+                    }
+                    continue;
+                }
+                NodeKind::Macro if d.macro_path(c).len() == 1 && !d.macro_has_index(c) => {
+                    self.source_named(t, row.name_scope, c)?.1
+                }
+                _ => (
+                    t,
+                    ElemId::from_index(elems.iter().position(|el| el.node == c)?),
+                ),
+            };
+            if !is_point(pt, e) {
+                return None;
+            }
+            if before == 0 {
+                return self.fixed_coordinates(ar, pt, e);
+            }
+            before -= 1;
+        }
+        None
     }
 
     /// The error at reference `m`, to a coordinate past the `dims` there

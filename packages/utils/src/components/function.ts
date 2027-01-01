@@ -1274,7 +1274,11 @@ export function returnInterpolatedFunction({
             } else if (xHere > x) {
                 high = mid - 1;
             } else {
-                return interpolationPointYs[mid];
+                // Without the points (the cells core sends none): where the
+                // piece that starts here does.
+                return interpolationPoints
+                    ? interpolationPointYs[mid]
+                    : coeffs[mid][0];
             }
         }
         let i = Math.max(0, high);

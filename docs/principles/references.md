@@ -7223,14 +7223,6 @@ doenetML: |
     <setup><select name="s"><option><group name="go"><text>a</text><text>b</text></group></option></select><group name="k">$s.go</group></setup>
     <p name="p"><text extend="$s.go"/>|<point extend="$k"/></p>
 expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: '<text extend="$s.go"/>' }, { level: error, marks: '<point extend="$k"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "a reference to a group in a pick is refused, and a point from the group holding it is a blank with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<point extend=\"$k\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$s.go"'
 ```
 
 ```yaml case

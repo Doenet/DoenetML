@@ -25,21 +25,30 @@ fn a_math_with_a_comma_in_a_list_is_an_error_at_it() {
 }
 
 /// The view draws the blank in the entry's place, and the math's error box
-/// after the list (DIAGNOSTICS-2.5, #4280).
+/// after the list (DIAGNOSTICS-2.5, #4280); and so the box of an unknown tag
+/// inside the math (#5255).
 #[test]
 fn its_box_follows_the_list() {
-    let doc = load(r#"<p name="p"><list><math>1,2</math><math>3</math></list></p>"#).unwrap();
-    let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let tree = serde_json::to_value(view.tree(&doc)).unwrap();
-    let elements = &tree["elements"];
-    let p = elements
-        .as_object()
-        .unwrap()
-        .values()
-        .find(|e| e["htmlId"] == "p")
+    for (item, refused) in [("1,2", true), ("<bogus/>", true), ("x", false)] {
+        let doc = load(&format!(
+            r#"<p name="p"><list><math>{item}</math><math>3</math></list></p>"#
+        ))
         .unwrap();
-    let children = p["children"].as_array().unwrap();
-    assert_eq!(children[0], "＿", "{children:?}");
-    let last = &elements[children.last().unwrap().to_string()];
-    assert_eq!(last["kind"], "error", "{children:?}");
+        let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+        let tree = serde_json::to_value(view.tree(&doc)).unwrap();
+        let elements = &tree["elements"];
+        let p = elements
+            .as_object()
+            .unwrap()
+            .values()
+            .find(|e| e["htmlId"] == "p")
+            .unwrap();
+        let children = p["children"].as_array().unwrap();
+        let boxes: Vec<usize> = (children.iter().enumerate())
+            .filter(|(_, c)| elements[c.to_string()]["kind"] == "error")
+            .map(|(i, _)| i)
+            .collect();
+        let expected: &[usize] = if refused { &[children.len() - 1] } else { &[] };
+        assert_eq!(boxes, expected, "{item}: {elements}");
+    }
 }

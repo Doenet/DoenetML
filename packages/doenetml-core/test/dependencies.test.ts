@@ -13,9 +13,10 @@
  * #2876); once it does, the table comes from the cells core's build, and
  * this goes.
  *
- * And `@doenet/utils`'s `style`, which renders a style's descriptions in the
- * document's language for both cores (INHERITANCE-1.14, #2983): a second copy
- * of its grammar here would drift from it.
+ * And `@doenet/utils`'s `style/descriptions`, which renders a style's
+ * descriptions in the document's language for both cores (INHERITANCE-1.14,
+ * #2983): a second copy of its grammar here would drift from it. Not the whole
+ * of `style`, whose palettes would be a quarter of the worker.
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -30,7 +31,7 @@ const ALLOWED = ["@doenet/cells-core", "@doenet/parser", "@doenet/i18n"];
 /** Imports allowed by their whole specifier alone, as said above. */
 const ALLOWED_SUBPATHS = [
     "@doenet/static-assets/component-properties",
-    "@doenet/utils/style",
+    "@doenet/utils/style/descriptions",
 ];
 
 /** Every source file of the package, tests left out. */

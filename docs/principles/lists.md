@@ -3496,15 +3496,6 @@ doenetML: |
     <repeat name="r" for="1 2" valueName="v"><list name="rl" type="point"><point name="A">($v,2)</point></list><group name="g">$rl</group><point name="q" extend="$g.A"/><math name="w">$g.A.x</math></repeat><repeat name="r2" extend="$r"/><repeat name="r3" copy="$r"/></setup>
     <p name="p">$l2.P.x $so.n $e.h $e.j $g2.P $g3.P $g3.P.x</p><p name="q">$r[1].q $r[2].w $r2[2].q $r3[2].q</p>
 expect: { showsOf: [{ name: p, shows: "1 3 x x (1,2) (1,2) 1" }, { name: q, shows: "(1,2) 2 (2,2) (2,2)" }] }
-expectedFailures:
-    cells:
-        ref: "#3853"
-        reason: "a name after a group holding an extend of a list names nothing"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$g3.P.x"'
-            - 'after the load: unexpected error doenet-e0106 at "$g2.P"'
-            - 'after the load: unexpected error doenet-e0106 at "$g3.P"'
 ```
 
 ```yaml case
@@ -7290,13 +7281,6 @@ doenetML: |
     <setup><number name="a">3</number><number name="b">4</number></setup>
     <p><sum simplify>1 + 1, 3</sum>|<sum>1 2 3</sum>|<sum>$a $b</sum>|<sum>$a, $b, 1</sum>|<max simplify>1 + 5, 3</max>|<and>1 < 2, 3 > 2</and></p>
 expect: { shows: "5|6|7|8|6|true" }
-expectedFailures:
-    cells:
-        ref: "#4726"
-        reason: "comparisons in an <and>'s text are refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<and>1 < 2, 3 > 2</and>"'
 ```
 
 ```yaml case
@@ -7375,14 +7359,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: unexpected warning doenet-w0203 at "$x"'
             - 'after the load: unexpected warning doenet-w0203 at "$y"'
-    cells:
-        ref: "#4726"
-        reason: "a comparison is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<or>false, $x = 3</or>"'
-            - 'after the load: unexpected error cells-unsupported at "<and>$x$y = 15, $t</and>"'
-            - 'after the load: unexpected error cells-unsupported at "<xor>$x = 3, $y = 5</xor>"'
 ```
 
 ```yaml case
@@ -14064,15 +14040,6 @@ doenetML: |
     <p><point name="e1" extend="$l2[1]"/> <point name="e2" extend="$l2[2]"/> <point name="e3" extend="$s[1]"/> <point name="e4" extend="$s[2]"/> <point name="e5" extend="$l3[1]"/> <point name="e6" extend="$l3[2]"/> <point name="e7" extend="$l4[1]"/> <point name="e8" extend="$l4[2]"/> <point name="e9" extend="$s2[1]"/> <point name="e10" extend="$s2[2]"/> <point name="e11" extend="$l5[1]"/> <point name="e12" extend="$l5[2]"/> <point name="e13" extend="$l6[1]"/> <point name="e14" extend="$l6[2]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844, #4717"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is, and a sort of a list of points is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"e9\\\" extend=\\\"$s2[1]\\\"/>\""
-            - "after the load: unexpected error cells-no-entry at \"$s2[2]\""
 ```
 
 ```yaml case
@@ -14090,14 +14057,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: *a }
     - { do: click, name: two, expect: { showsOf: [{ name: p, shows: "true false|true false|2: false" }] } }
     - { do: click, name: one, expect: *a }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 4 (click): p shows'
 ```
 
 ```yaml case
@@ -14134,13 +14093,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "x + 1, y|2" }, { name: r, shows: "y|0 inline false" }, { name: s, shows: "y" }] }
 steps:
     - { do: typeMath, name: mi, value: "z", expect: { showsOf: [{ name: q, shows: "x + 1, z|2" }, { name: r, shows: "z|0 inline false" }, { name: s, shows: "y" }] } }
-expectedFailures:
-    cells:
-        ref: "#5038"
-        reason: "the renderMode and hide of the entry of a reference to an input are blanks, not a math's defaults"
-        fails:
-            - 'after the load: r shows'
-            - 'after step 1 (typeMath): r shows'
 ```
 
 ```yaml case
@@ -15377,8 +15329,8 @@ expect:
         - { ref: $ch12.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#4178, #4502"
-        reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
+        ref: "ADR 0037, ADR 0085"
+        reason: "the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
 ```
