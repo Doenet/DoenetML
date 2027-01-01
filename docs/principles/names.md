@@ -745,8 +745,8 @@ the parentheses.
 `$$` is only for evaluating a function: `$$f(2)` (function.evaluate). `$$s` that isn't a function
 being evaluated, with no arguments in parentheses after it (`$$s`, `$$s[1]`), is an error at the
 reference, shown as an error box; it is never read as `$s`. So are `$$n(2)`, where `n` is a number or
-anything else that isn't a function, and `$$$t`. `$$5`, and a `$` alone, are text: no name starts
-with a digit. In `copy="$$s"` and `extend="$$s"` it
+anything else that isn't a function. `$$$t` is a `$` and then `$$t`, so the error is at `$$t`. `$$5`, and
+a `$` alone, are text: no name starts with a digit. In `copy="$$s"` and `extend="$$s"` it
 is an error at the reference too (DIAGNOSTICS-2.4).
 
 A scalar has no entries. An index is read as the document runs and rounded to an integer, so
@@ -796,8 +796,7 @@ action's target with an index after a property, an index then a property, a vect
 matrix, not a vector), #4895 (a child whose name is also a property's isn't found by a bare
 reference through an extend or a copy), #5117 (the JavaScript core reads `$$s` that evaluates
 nothing as `$s`), #5118 (the cells core makes it a blank with no diagnostic, or an error that
-doesn't quote it), #5252 and #5253 (`$$n(2)` of a number in the JavaScript core, and `$$$t` in both,
-are read as something else, not an error).
+doesn't quote it), #5252 (the JavaScript core reads `$$n(2)` of a number as the number).
 
 **Cases.**
 
@@ -2227,10 +2226,10 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a function reference to a number, and three dollar signs, are errors at the reference, and before a digit or alone a dollar sign is text
+name: a function reference to a number, and to a text after a dollar sign, are errors at the reference, and before a digit or alone a dollar sign is text
 doenetML: |
     <setup><number name="n">3</number><text name="t">a</text></setup><p name="p">[$$n(2)] [$$$t] [$$5] [$] [$5]</p>
-expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [$$5] [$] [$5]" }], diagnostics: [{ level: error, marks: "$$n(2)" }, { level: error, marks: "$$$t" }] }
+expect: { showsOf: [{ name: p, shows: "[⟦⟧] [$⟦⟧] [$$5] [$] [$5]" }], diagnostics: [{ level: error, marks: "$$n(2)" }, { level: error, marks: "$$t" }] }
 expectedFailures:
     js:
         ref: "#5252"
@@ -2238,14 +2237,7 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "$$n(2)"'
-            - 'after the load: no error at "$$$t"'
-    cells:
-        ref: "#5253"
-        reason: "$$$t is read as $ and $$t"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$$$t"'
-            - 'after the load: unexpected error cells-evaluates-nothing at "$$t"'
+            - 'after the load: no error at "$$t"'
 ```
 
 ```yaml case

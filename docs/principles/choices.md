@@ -723,6 +723,7 @@ expect:
     showsOf: [{ name: p, shows: "⟦⟧⟦⟧⟦⟧⟦⟧⟦⟧" }]
     diagnostics:
         - { level: info, marks: 'xMax="$mi"' }
+        - { level: info, marks: '<graph name="f" fixAxes xMax="$mi"/>' }
         - { level: error, marks: 'to="$g.xMax"', quotes: ["$g.xMax", "`<graph>`"] }
         - { level: error, marks: 'to="$f.xMax"', quotes: ["$f.xMax"] }
         - { level: error, marks: 'mean="$h.xMax"', quotes: ["$h.xMax"] }
@@ -734,13 +735,13 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "xMax=\"$mi\""'
+            - 'after the load: no info at "<graph name=\"f\" fixAxes xMax=\"$mi\"/>"'
     cells:
         ref: "#5345"
         reason: "the axis an extend pans is no error"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "mean=\"$h.xMax\""'
-            - 'after the load: unexpected info cells-graph-bounds-may-cross at "<graph name=\"f\" fixAxes xMax=\"$mi\"/>"'
 ```
 
 ```yaml case
