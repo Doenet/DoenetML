@@ -7109,7 +7109,8 @@ several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`,
   split one expression and suggests writing it without spaces (`3/4`), with commas, or as a
   `<math>` child. The entry stays as it is. In an attribute, which takes no child, the warning is at
   the attribute: `xs="$a - $b"` is three coordinates with a warning at `xs="$a - $b"`, since a
-  subtraction was probably meant. A list of texts is exempt, as a lone `+` is valid text.
+  subtraction was probably meant (in one that takes only numbers, an entry that is no number is an
+  error, DIAGNOSTICS-2.8). A list of texts is exempt, as a lone `+` is valid text.
 
 Several angles in `<constrainToAngles>` or `<attractToAngles>` are such a list: `$a $b` is two
 angles, not their product. An entry that is no angle is dropped, with a warning (an info when the

@@ -1990,8 +1990,8 @@ gives none. The three are written literally (TYPES-2.5): a reference in one, alo
 names, is an error at the attribute, which is read as not written. They change how the editor formats what is typed, not how an entry is read: `erf(x)`
 is read the same with or without `erf` as a name.
 
-`Pr` isn't a built-in name, as it couldn't be read: `Prt` typed is the letters, so the product
-`P r t`, and `Pr(A)` is `P r A`. `nPr` and `nCr` are names, read as functions, and
+`Pr` isn't a built-in name, since letters typed in that order most often are a product: `Prt` is
+the letters, so the product `P r t`, and `Pr(A)` is `P r A`. `nPr` and `nCr` are names, read as functions, and
 `additionalFunctionNames="Pr"` makes `Pr` one the editor formats. A case checks the names an input
 gives its editor (`functionNames`), not how the editor draws them.
 
