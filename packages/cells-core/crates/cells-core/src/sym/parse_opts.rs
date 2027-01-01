@@ -103,8 +103,7 @@ impl ParseOpts {
                 None => text.as_ref(),
             };
             let wrapped = super::latex_input::wrap_words(text, !self.no_split, self.scientific);
-            return me::LatexToAst::new(opts)
-                .convert(&wrapped)
+            return super::engine::convert_latex(opts, &wrapped)
                 .map(|e| super::workarounds::signs_apart(e, text))
                 .map(|e| with_empty_sets_written(e, text))
                 .map_err(|e| e.to_string());

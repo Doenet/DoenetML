@@ -3665,8 +3665,9 @@ fn a_math_inputs_show_preview_is_its_own_else_its_answers() {
 
 /// The names a math input's editor shows as functions: the defaults with
 /// `removedFunctionNames` taken out and `additionalFunctionNames` added,
-/// `resetFunctionNames` alone when written, and not sent where none is
-/// written (CORE-REQUESTS row 38).
+/// `resetFunctionNames` alone when written, and the defaults where none is
+/// written, without `lim` and the others no math reads as a function
+/// (CORE-REQUESTS row 38, #5945).
 #[test]
 fn a_math_inputs_function_names_are_sent() {
     let doc = load(
@@ -3689,7 +3690,9 @@ fn a_math_inputs_function_names_are_sent() {
         .collect();
     assert!(a.contains(&"erf") && a.contains(&"cos") && !a.contains(&"sin") && !a.contains(&"g"));
     assert_eq!(names("b"), Some(serde_json::json!(["erf", "sin"])));
-    assert_eq!(names("c"), None);
+    let c = names("c").unwrap();
+    let has = |n: &str| c.as_array().unwrap().iter().any(|v| v == n);
+    assert!(has("sin") && has("max") && has("nPr") && !has("lim") && !has("Pr"));
 }
 
 /// A choice its `hide` hides is sent hidden among its input's choices, in
