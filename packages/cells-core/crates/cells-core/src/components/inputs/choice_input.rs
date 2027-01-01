@@ -1659,31 +1659,38 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // submitted one's (#2993). A copy whose choices are its referent's
     // has none to read; past what a join reads, none either.
     let (feedbacks, feedback_entries, num_feedbacks) = if own_choices && n <= 64 {
-        let each: Vec<Port> = choices
-            .iter()
-            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.feedbacks)))
-            .collect();
         let counts: Vec<Port> = choices
             .iter()
             .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.numFeedbacks)))
             .collect();
-        let entries = if crate::compile::reads_name("feedbacks") {
+        // Told apart where the document reads them, and joined from those.
+        let (all, entries) = if crate::compile::reads_name("feedbacks") {
             let each: Vec<Port> = choices
                 .iter()
                 .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.feedbackEntries)))
                 .collect();
-            Wire::from(Source::computed(
-                crate::program::texts::entries_joined(n),
-                each,
-            ))
+            (
+                Source::computed(
+                    crate::program::texts::words_joined(1),
+                    vec![Props::PORTS.feedbackEntries],
+                ),
+                Wire::from(Source::computed(
+                    crate::program::texts::entries_joined(n),
+                    each,
+                )),
+            )
         } else {
-            Wire::absent()
+            let each: Vec<Port> = choices
+                .iter()
+                .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.feedbacks)))
+                .collect();
+            (
+                Source::computed(crate::program::texts::words_joined(n), each),
+                Wire::absent(),
+            )
         };
         (
-            Wire::from(Source::computed(
-                crate::program::texts::words_joined(n),
-                each,
-            )),
+            Wire::from(all),
             entries,
             Wire::from(Source::vector(
                 VecOp::Reduce {

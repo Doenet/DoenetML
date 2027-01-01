@@ -510,7 +510,8 @@ pub(crate) fn join_listed<T: AsRef<str>>(parts: &[T], out: &mut String) {
 
 /// The texts of `n` inputs (at most 64) joined by spaces, those that are
 /// empty left out ([`Sep::Words`]): an answer's or a choice input's
-/// feedbacks (#2993).
+/// feedbacks (#2993). One that is itself a text of entries
+/// ([`entries_joined`]) gives each of them.
 pub(crate) fn words_joined(n: usize) -> super::OpSpec {
     super::OpSpec::Sym(super::SymKind::JoinWith {
         n: u8::try_from(n).expect("a join reads at most 64 inputs"),

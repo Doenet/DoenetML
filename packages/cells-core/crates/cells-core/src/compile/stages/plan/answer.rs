@@ -2130,19 +2130,29 @@ impl<'a> Planning<'a> {
                 .iter()
                 .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.feedback)))),
         );
-        // Each award's feedbacks, empty while it shows none.
-        let each: Vec<Port> = awards
-            .iter()
-            .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.feedbacks))))
-            .collect();
-        let entries = if crate::compile::reads_name("feedbacks") {
+        // Each award's feedbacks, empty while it shows none; told apart
+        // where the document reads them, and joined from those.
+        let (all, entries) = if crate::compile::reads_name("feedbacks") {
             let each: Vec<Port> = awards
                 .iter()
                 .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.feedbackEntries))))
                 .collect();
-            Source::computed(crate::program::texts::entries_joined(each.len()), each)
+            (
+                Source::computed(
+                    crate::program::texts::words_joined(1),
+                    vec![crate::components::values::answer::Props::PORTS.feedbackEntries],
+                ),
+                Source::computed(crate::program::texts::entries_joined(each.len()), each),
+            )
         } else {
-            Source::absent()
+            let each: Vec<Port> = awards
+                .iter()
+                .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.feedbacks))))
+                .collect();
+            (
+                Source::computed(crate::program::texts::words_joined(each.len()), each),
+                Source::absent(),
+            )
         };
         AnswerFeedback {
             count: Source::own(total),
@@ -2152,7 +2162,7 @@ impl<'a> Planning<'a> {
                 }),
                 branches,
             ),
-            all: Source::computed(crate::program::texts::words_joined(each.len()), each),
+            all,
             entries,
         }
     }
@@ -2254,15 +2264,24 @@ impl<'a> Planning<'a> {
         let missing = wiring.hidden(Source::constant(crate::program::MISSING));
         let first = self.ar.intern_literal(d, first);
         let first = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(first))));
-        let all = self.ar.intern_literal(d, &texts.join(" "));
-        let all = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(all))));
-        let entries = if crate::compile::reads_name("feedbacks") {
-            let each = texts.join(crate::program::texts::Sep::Entries.as_str());
-            let each = self.ar.intern_literal(d, &each);
-            let each = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(each))));
-            Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, each])
-        } else {
-            Source::absent()
+        let reads = crate::compile::reads_name("feedbacks");
+        let sep = match reads {
+            true => crate::program::texts::Sep::Entries,
+            false => crate::program::texts::Sep::Words,
+        };
+        let given = self.ar.intern_literal(d, &texts.join(sep.as_str()));
+        let given = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(given))));
+        let given = Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, given]);
+        // Told apart where the document reads them, and joined from those.
+        let (all, entries) = match reads {
+            true => (
+                Source::computed(
+                    crate::program::texts::words_joined(1),
+                    vec![at.feedbackEntries],
+                ),
+                given,
+            ),
+            false => (given, Source::absent()),
         };
         AwardFeedback {
             text: text_source,
@@ -2271,7 +2290,7 @@ impl<'a> Planning<'a> {
                 OpSpec::Vec(VecOp::Choose { n: 2 }),
                 vec![pick, missing, first],
             ),
-            all: Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, all]),
+            all,
             entries,
         }
     }

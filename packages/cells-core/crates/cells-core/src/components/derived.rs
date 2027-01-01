@@ -241,6 +241,14 @@ pub(crate) const FEEDBACK_GIVERS: &[ComponentType] = &[
 /// PROPERTIES-1.5): no name an author can write.
 pub(crate) const FEEDBACK_ENTRIES: &str = "_feedbacks[]";
 
+/// Whether the prop `name` is a feedback or several, which a reference
+/// shows each in its box: an award's or an answer's `feedback`, the
+/// `feedbacks` of an answer, an award, a choice or a choice input, or one
+/// of those (`$a.feedbacks[1]`). A `feedbackText` is a text.
+pub(crate) fn is_feedback_prop(name: &str) -> bool {
+    ["feedback", "feedbacks", FEEDBACK_ENTRIES].contains(&name)
+}
+
 /// The row of a text's piece prop `name` (#2988): its text, one cell.
 const fn pieces_row(name: &'static str) -> Derived {
     Derived {

@@ -2539,6 +2539,12 @@ impl<'c> Builder<'c> {
             if entries {
                 self.note_shown_entry(idx, plan, scope);
             }
+        } else if let Some(rp) = &prop
+            && crate::components::derived::is_feedback_prop(&rp.name())
+        {
+            // A feedback of whichever one an index picks (`$aws[$i].feedback`)
+            // is drawn as a feedback too.
+            self.components.prop_of.insert(idx, rp.name());
         }
         match (target, prop) {
             // A missing point isn't drawn, nor a number in its place: a

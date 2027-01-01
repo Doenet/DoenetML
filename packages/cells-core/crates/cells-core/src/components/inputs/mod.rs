@@ -879,23 +879,30 @@ pub mod choice {
             let at = Props::PORTS;
             let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at.submitted, 1.0));
             let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
-            let all = ctx.intern(&texts.join(" "));
-            let all = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(all))));
-            let entries = if reads_entries {
-                let each = ctx.intern(&texts.join(crate::program::texts::Sep::Entries.as_str()));
-                let each = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(each))));
-                Wire::from(Source::computed(
-                    OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
-                    vec![pick, none, each],
-                ))
-            } else {
-                Wire::absent()
+            let sep = match reads_entries {
+                true => crate::program::texts::Sep::Entries,
+                false => crate::program::texts::Sep::Words,
+            };
+            let given = ctx.intern(&texts.join(sep.as_str()));
+            let given = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(given))));
+            let given = Wire::from(Source::computed(
+                OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                vec![pick, none, given],
+            ));
+            // Told apart where the document reads them, and joined from
+            // those.
+            let (all, entries) = match reads_entries {
+                true => (
+                    Wire::from(Source::computed(
+                        crate::program::texts::words_joined(1),
+                        vec![at.feedbackEntries],
+                    )),
+                    given,
+                ),
+                false => (given, Wire::absent()),
             };
             (
-                Wire::from(Source::computed(
-                    OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
-                    vec![pick, none, all],
-                )),
+                all,
                 entries,
                 Wire::from(Source::computed_k(
                     OpSpec::Mul,

@@ -4,6 +4,8 @@
 //! principle cases (`doenetml-worker-javascript/src/test/principles/
 //! viewParity.test.ts`).
 
+mod common;
+
 use std::collections::HashMap;
 
 use cells_core::api::{Child, Element, SolutionDisplayMode, Tree};
@@ -119,6 +121,66 @@ fn a_feedback_is_a_box_with_a_heading_while_its_condition_holds() {
     assert_eq!(shown(&root), ["document", "feedback", "p", "p"]);
     let yes = element(&root, &v, &doc, "yes");
     assert_eq!(props(yes)["heading"], Value::from("Feedback"));
+}
+
+/// A reference to feedbacks is a box for each one given, as a `<feedback>`
+/// is, and none while none is (`docs/tags/feedback.md`,
+/// feedback.answer-feedbacks, #5936). Read as a text it is their text.
+#[test]
+fn a_reference_to_feedbacks_is_a_box_for_each_given() {
+    let mut doc = load(
+        r#"<numberInput name="n"/>
+           <answer name="a" numAwardsCredited="2">
+             <award credit="0.4" feedbackText="A" name="w"><when>$n > 1</when></award>
+             <award credit="0.6" feedbackText="B"><when>$n > 2</when></award>
+           </answer>
+           <p name="all">$a.feedbacks</p><p name="one">$w.feedback</p>
+           <p name="first">$a.feedbacks[1]</p><p name="text"><text>$a.feedbacks</text></p>"#,
+    )
+    .unwrap();
+    let boxes = |root: &Tree, v: &View, doc: &Document, name: &str| -> Vec<String> {
+        let Element::Component { children, .. } = element(root, v, doc, name) else {
+            panic!("a paragraph");
+        };
+        let mut out = Vec::new();
+        for c in children {
+            if let Child::Element(id) = c
+                && let e @ Element::Component {
+                    component_type,
+                    children,
+                    ..
+                } = &root.elements[id]
+                && component_type == "feedback"
+            {
+                assert_eq!(props(e)["heading"], Value::from("Feedback"));
+                let [Child::Text(text)] = &children[..] else {
+                    panic!("a feedback's text");
+                };
+                out.push(text.clone());
+            }
+        }
+        out
+    };
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    for p in ["all", "one", "first", "text"] {
+        assert!(boxes(&root, &v, &doc, p).is_empty(), "{p} at load");
+    }
+    for (value, all, one) in [
+        (3.0, &["A", "B"][..], &["A"][..]),
+        (2.0, &["A"], &["A"]),
+        (0.0, &[], &[]),
+    ] {
+        let tick = common::set(&mut doc, "n", "value", value);
+        v.after_tick(&doc, &tick);
+        let tick = doc.submit(doc.resolve_path("a").unwrap());
+        // What the tick tells the viewer is what a fresh look shows.
+        v.after_tick(&doc, &tick);
+        let root = v.tree(&doc);
+        assert_eq!(boxes(&root, &v, &doc, "all"), all, "{value}");
+        assert_eq!(boxes(&root, &v, &doc, "one"), one, "{value}");
+        assert_eq!(boxes(&root, &v, &doc, "first"), one, "{value}");
+        assert!(boxes(&root, &v, &doc, "text").is_empty());
+    }
 }
 
 #[test]

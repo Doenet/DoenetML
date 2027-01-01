@@ -2647,6 +2647,15 @@ fn run_text(
             {
                 joined = spaced;
             }
+            // A text of entries joined as words: a space between each two.
+            if let SymKind::JoinWith {
+                sep: texts::Sep::Words,
+                ..
+            } = kind
+                && joined.contains(texts::Sep::Entries.as_str())
+            {
+                joined = joined.replace(texts::Sep::Entries.as_str(), sep);
+            }
             out[0] = match texts.as_deref_mut() {
                 Some(t) => t.intern(&joined),
                 None => f64::NAN,
