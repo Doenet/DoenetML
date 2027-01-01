@@ -11269,15 +11269,6 @@ expect:
         - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
         - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
         - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-expectedFailures:
-    cells:
-        ref: "#4653"
-        reason: "an info at the list for an entry holding a comma is missing"
-        fails:
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: no info at "<list type=\"text\">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
 ```
 
 ```yaml case
@@ -11346,14 +11337,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<vector>(5,6)</vector>"'
             - 'after the load: unexpected warning doenet-w0107 at "$rVector"'
-    cells:
-        ref: "#4653"
-        reason: "an info at the list for an entry holding a comma is missing"
-        fails:
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
-            - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
 ```
 
 ```yaml case

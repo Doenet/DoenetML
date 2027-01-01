@@ -320,13 +320,6 @@ expectedFailures:
             - 'after the load: renders s: widths is [30,70], expected [50,50]'
             - 'after the load: no error at "widths=\"30% abc\""'
             - 'after the load: no error at "vAlign=\"up\""'
-    cells:
-        ref: "#3072"
-        reason: "no error at either"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "widths=\"30% abc\""'
-            - 'after the load: no error at "vAlign=\"up\""'
 ```
 
 ```yaml case

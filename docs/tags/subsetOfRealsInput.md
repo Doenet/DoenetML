@@ -34,12 +34,6 @@ expect: { showsOf: [{ name: p, shows: "\\varnothing \\varnothing|(-1,3] (-1,3]|\
 name: a prefill read as LaTeX
 doenetML: <subsetOfRealsInput name="S" format="latex" prefill="x \ge 1"/><p name="p">$S</p>
 expect: { showsOf: [{ name: p, shows: "[1,\\infty)" }] }
-expectedFailures:
-    cells:
-        ref: "#5742"
-        reason: "an inequality in LaTeX is read as the empty set"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -181,13 +175,6 @@ doenetML: |
     <subsetOfRealsInput name="S"/><subsetOfRealsInput name="T" xMin="0" xMax="4" xLabel="t"/>
     <p name="p">$S.xMin $S.xMax|$T.xMin $T.xMax $T.xLabel</p>
 expect: { showsOf: [{ name: p, shows: "-10 10|0 4 t" }] }
-expectedFailures:
-    cells:
-        ref: "#5742"
-        reason: "no property xLabel"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0106 at "$T.xLabel"'
 ```
 
 ```yaml case
@@ -200,15 +187,6 @@ expectedFailures:
         reason: "a size property shows nothing"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#5742"
-        reason: "no properties width and height"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0106 at "$S.width"'
-            - 'after the load: unexpected error doenet-e0106 at "$S.height"'
-            - 'after the load: unexpected error doenet-e0106 at "$T.width"'
-            - 'after the load: unexpected error doenet-e0106 at "$T.height"'
 ```
 
 ```yaml case

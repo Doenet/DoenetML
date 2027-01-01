@@ -351,13 +351,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#5344"
-        reason: "the bounds are applied with no warning, and the label isn't read"
+        reason: "the bounds and the label are applied with no warning"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no warning at "xmin=\"-3\""'
             - 'after the load: no warning at "XMAX=\"7\""'
             - 'after the load: no warning at "xlabel=\"t\""'
-            - 'after the load: unexpected error doenet-e0106 at "$s.xLabel"'
 ```
 
 ### NAMES-2.2: a name made of several words is camelCase
