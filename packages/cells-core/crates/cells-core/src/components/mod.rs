@@ -3119,8 +3119,13 @@ pub(crate) fn attr_is_read(tag: &str, attr: &str) -> bool {
         || ComponentType::from_tag(tag).is_some_and(|ty| {
             // `switchable`: a click is decided by it as written (the
             // bridge's `switchFlag`), so one that is neither is taken out.
-            (ty.def().attributes.iter())
-                .any(|a| a.name != "switchable" && crate::dast::same_attr(attr, a.name))
+            // So is a literal flag (`includeAutoName`), which no planner
+            // checks (#5536).
+            (ty.def().attributes.iter()).any(|a| {
+                a.name != "switchable"
+                    && !matches!(a.kind, AttrKind::LiteralFlag)
+                    && crate::dast::same_attr(attr, a.name)
+            })
         })
 }
 
