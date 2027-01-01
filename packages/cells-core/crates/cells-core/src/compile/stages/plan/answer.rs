@@ -1581,7 +1581,7 @@ impl<'a> Planning<'a> {
         // live ones, and the submitted ones once it was submitted, else the
         // empty text, as the current core's empty list shows.
         let listed = {
-            let made = self.rd.responses_in_order(t, e);
+            let made = self.rd.responses_in_order(&self.ar, t, e);
             if let Some(record) = self.rd.iteration_record(t, e) {
                 self.iteration_listed(d, wiring, &record, (t, e), ever)
             } else if made.len() > 1 && made.len() < crate::limits::MAX_VEC_IN {

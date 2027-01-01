@@ -558,13 +558,22 @@ impl<'a> Outlining<'a> {
         crate::trace::span("answer children").run(|| self.add_answer_children());
         self.settled.answers_outlined = true;
         self.make_branch_responses();
+        // One of a copy's own responses waits for the copy's.
+        let mut waiting = Vec::new();
         for (t, e) in std::mem::take(&mut self.response_extends) {
-            if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
-                self.boxes
-                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+            match self.with_clones(|cp| cp.plan_extend(t, e)) {
+                Ok(_) => {}
+                Err(crate::error::Error::NoResponse(_)) => waiting.push((t, e)),
+                Err(error) => {
+                    self.boxes
+                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error)
+                }
             }
         }
-        crate::trace::span("answer clones").run(|| self.clone_answer_children());
+        crate::trace::span("answer clones").run(|| {
+            let clones = self.answer_clones();
+            self.clone_answer_children(clones);
+        });
         // An extend of an answer: its clones, of the answer's children and
         // of those outlining made for it, and the clone it then is; or the
         // error at what it writes that it can't.
@@ -576,6 +585,9 @@ impl<'a> Outlining<'a> {
         }
         for (t, e) in std::mem::take(&mut self.answer_extends) {
             self.settle_answer_extend_clone(t, e);
+            // Made already, for what reads inside it: before its referent
+            // had its responses, which it then has none of.
+            let early = self.expanded.contains(&(t, e));
             // A failure boxes the extend itself.
             let _ = self.expand_container_copy(t, e);
             if self.outlined(t).elems[e.index()].extend.is_some()
@@ -591,7 +603,16 @@ impl<'a> Outlining<'a> {
                 {
                     let from = map.from;
                     self.work.clones.of.insert((t, e), ((from, r), e));
+                    if early {
+                        self.clone_answer_children(vec![(t, e)]);
+                    }
                 }
+            }
+        }
+        for (t, e) in waiting {
+            if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
+                self.boxes
+                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
             }
         }
         self.settle_clones_outlined();

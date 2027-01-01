@@ -16720,15 +16720,22 @@ impl SourceReader<'_> {
         if !plural || self.iteration_responses_of(rt, e).next().is_some() {
             return None;
         }
-        let made = self.responses_in_order(rt, e);
+        let made = self.responses_in_order(ar, rt, e);
         (made.len() > 1).then_some((made, submitted))
     }
 
     /// The responses answer `e` of template `t` makes, in the order its
-    /// record holds them (ANSWERS-1.2): those of its `forAnswer` inputs,
-    /// of the inputs written in it as written, then of what it records
-    /// from outside it.
-    pub(in crate::compile) fn responses_in_order(&self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
+    /// record holds them (ANSWERS-1.2): those of its `forAnswer` inputs, of
+    /// the inputs a copy has from its source, then of the inputs written in
+    /// it as written (COPIES-1.10, #5857), then of what it records from
+    /// outside it.
+    /// A copy's clones of them are in its source's order.
+    pub(in crate::compile) fn responses_in_order(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Vec<ElemId> {
         let mut made: Vec<ElemId> = self
             .elem_children(t, e)
             .into_iter()
@@ -16738,17 +16745,32 @@ impl SourceReader<'_> {
             })
             .collect();
         let inputs = self.answer_responses_of(t, e);
+        if inputs.is_empty()
+            && let Some(p) = self.outlined(t).elems[e.index()].extend
+            && let Some(source) = self.plan_elem_target(ar, t, p).filter(|&s| s != e)
+        {
+            let order = self.responses_in_order(ar, t, source);
+            made.order_by_key(|&r| {
+                let of = (self.outlined(t).elems[r.index()].extend)
+                    .and_then(|p| self.plan_elem_target(ar, t, p));
+                order.iter().position(|&o| Some(o) == of)
+            });
+            return made;
+        }
         let named = self.for_answer(t, e);
         made.order_by_key(|&r| {
             let Some(&((hops, x), _)) = inputs.iter().find(|&&(_, x)| x == r) else {
-                return (2, NodeId::NONE);
+                return (3, NodeId::NONE);
             };
+            let input = &self.outlined(t).elems[x.index()];
             if named.iter().any(|&(k, _)| k == (hops, x)) {
                 (0, NodeId::NONE)
             } else if self.records_outside(t, e, r) {
-                (2, NodeId::NONE)
+                (3, NodeId::NONE)
+            } else if input.cloned {
+                (1, input.source())
             } else {
-                (1, self.outlined(t).elems[x.index()].node)
+                (2, input.node)
             }
         });
         made
@@ -16806,13 +16828,33 @@ impl SourceReader<'_> {
             && let Some(r) = row.extend.and_then(|p| self.plan_elem_target(ar, t, p))
             && r != e
             && let Ok((x, sel)) = self.response_at(ar, t, r, (plural, submitted), field, display)
-            && x != r
-            && let Some(k) = self.elem_children(t, e).into_iter().find(|&k| {
-                let kid = &self.outlined(t).elems[k.index()];
-                kid.cloned
-                    && kid.node == NodeId::NONE
-                    && kid.extend.and_then(|p| self.plan_elem_target(ar, t, p)) == Some(x)
-            })
+            && let Some(k) = if x == r {
+                // All of several, bare: the copy's own record of them, once
+                // it has them.
+                let several = |e| self.responses_in_order(ar, t, e).len() > 1;
+                let all = plural && field.is_empty() && several(r);
+                // Planned again once it has (`Outlining::response_extends`).
+                if all && !several(e) {
+                    return Err(Error::NoResponse(display.to_string()));
+                }
+                all.then_some(e)
+            } else {
+                let own = self.elem_children(t, e).into_iter().find(|&k| {
+                    let kid = &self.outlined(t).elems[k.index()];
+                    kid.cloned
+                        && kid.node == NodeId::NONE
+                        && kid.extend.and_then(|p| self.plan_elem_target(ar, t, p)) == Some(x)
+                });
+                if own.is_none()
+                    && row.copy.unlinked()
+                    && self.outlined(t).elems[x.index()]
+                        .component_type
+                        .plays(Role::Response)
+                {
+                    return Err(Error::NoResponse(display.to_string()));
+                }
+                own
+            }
         {
             return Ok((k, sel));
         }

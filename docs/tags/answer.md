@@ -6655,11 +6655,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0104 at "$b.submittedResponses.ti"'
             - 'unexpected warning doenet-w0104 at "<point extend=\"$b.currentResponses.ti\"/>"'
             - "after step 3 (submit): p shows"
-    cells:
-        ref: "#5857"
-        reason: "the added input's response is first"
-        fails:
-            - "after step 3 (submit): q shows"
 ```
 
 ## D. Credit and choices
