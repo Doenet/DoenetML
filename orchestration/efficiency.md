@@ -5,17 +5,17 @@ First report, 2026-12-31. Measured: the orchestrator and five streams (T, Y1, P1
 ## Update, 2027-01-01
 
 - **Two more fix streams, C14 and C1, look like C9.** They cost 11,339 and 12,804 units, and 42% to 44% of it is re-reading context. Reading and searching files is a third of the cost in all three (33% to 36%). Test, lint and build commands reached about 30% in C14, which ran `cargo test` 161 times.
-- **Smaller start (change 2): works, and better than estimated.** The first session in the new environment started at 39k tokens, against about 80k. That is 2 units a call, or 7% to 10% of a stream's cost, for new sessions only.
-- **Restarting pays sooner.** With the smaller start, a restart instead of a compaction earns itself back after about 85 calls, and at any other time after about 145. These are estimates; set-up alone was measured at about 190 units.
+- **Smaller start (change 2): works, and better than estimated.** The first session in the new environment started at 39k tokens, against about 80k. The saving is about 1.4 units a call, or 5% to 7% of a stream's cost, for new sessions only. (An earlier version said 2 units. But a session still grows to the same limit before it compacts, so its average context falls by only half of the difference.) C11, which ran in the new environment, cost 26 units a call, no less than C9, C14 and C1 at 24 to 30: the saving is too small to see beside the differences in work.
+- **Restarting pays sooner.** With the smaller start, a restart instead of a compaction earns itself back after about 120 calls, and at any other time after about 200. These are estimates; set-up alone was measured at about 190 units.
 - **Waiting once (change 4): less polling, but no clear saving yet.** See the table. Streams now end their turn and are woken instead, which also costs calls. Better wording: wait for a job of up to ten minutes in one foreground command, and end the turn only for a longer one.
 - **Pauses can be expensive.** Both trial sessions waited over an hour for a review, lost their cache and wrote their whole context again: about 700 and 415 units of their own model. After a long pause, a fresh session with a short note is cheaper.
 - **Cheaper model (change 1): see `trial.md`.** The saving looks nearer 4% to 5% of the total than 9%, if a quarter of the work moves.
 
-| Share of cost, before and after 21:45Z | T | Y1 | P1 | I | C14 | C1 |
-|---|---|---|---|---|---|---|
-| Waiting and polling | 5%, 1% | 7%, 3% | 16%, 6% | 12%, 0% | 1%, 1% | 4%, 2% |
-| Ending turns and fetching notifications | 15%, 20% | 12%, 28% | 5%, 6% | 6%, 22% | 0%, 8% | 2%, 2% |
-| Both | 20%, 21% | 19%, 31% | 21%, 12% | 18%, 22% | 1%, 9% | 6%, 4% |
+| Share of cost, before and after 21:45Z | T | Y1 | P1 | I | C14 | C1 | C9 |
+|---|---|---|---|---|---|---| --- |
+| Waiting and polling | 5%, 1% | 7%, 3% | 16%, 6% | 12%, 0% | 1%, 1% | 4%, 2% | 3%, 0% |
+| Ending turns and fetching notifications | 15%, 20% | 12%, 28% | 5%, 6% | 6%, 22% | 0%, 8% | 2%, 2% | 1%, 8% |
+| Both | 20%, 21% | 19%, 31% | 21%, 12% | 18%, 22% | 1%, 9% | 6%, 4% | 4%, 8% |
 
 The work differed between the two periods, and some wakes are messages and not finished jobs, so this shows a direction and not an effect. The script also counts builds in the background as idle time.
 
