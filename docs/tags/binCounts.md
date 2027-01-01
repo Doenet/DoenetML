@@ -310,19 +310,6 @@ expectedFailures:
             - 'after the load: no info at "length=\"$n\""'
             - 'after step 1 (typeMath): no info at "length=\"$n\""'
             - 'after step 2 (typeMath): no info at "length=\"$n\""'
-    cells:
-        ref: "#5705"
-        reason: "items whose number a value gives are an error, and there is no info"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no info at "length=\"$n\""'
-            - 'after the load: unexpected error cells-unsupported at "<binCounts bins=\"0 2 4\"><sequence length=\"$n\"/></binCounts>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): no info at "length=\"$n\""'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<binCounts bins=\"0 2 4\"><sequence length=\"$n\"/></binCounts>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): no info at "length=\"$n\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<binCounts bins=\"0 2 4\"><sequence length=\"$n\"/></binCounts>"'
 ```
 
 ```yaml case

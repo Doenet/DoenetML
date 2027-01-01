@@ -358,6 +358,13 @@ impl<'a> Planning<'a> {
             name_scope: scope,
             ..
         } = *self.rd.own_row(t, e);
+        // The answer a case holding none gives an extend or a copy of its
+        // conditional is written nowhere, so nothing says what it checks.
+        if el == NodeId::NONE {
+            return Err(Error::Unsupported(
+                "an <answer> made from a conditional, one of whose cases holds no answer".into(),
+            ));
+        }
         // An extend of an answer would be the same answer again (REFERENCES-1.9);
         // planned from its own children it was a second answer graded on
         // its own, with no diagnostic. Refused until it is the same one.

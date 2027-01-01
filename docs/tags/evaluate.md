@@ -354,15 +354,6 @@ expect: { showsOf: [{ name: p, shows: "y^{2} y^{2} NaN" }] }
 steps:
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "NaN y^{2} NaN" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "y^{2} y^{2} NaN" }] } }
-expectedFailures:
-    cells:
-        ref: "#5836"
-        reason: "a reference there is an error"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0090 at "symbolic=\"$b\""'
-            - "after step 1 (setBoolean): p shows"
-            - "after step 2 (setBoolean): p shows"
 ```
 
 ## Display

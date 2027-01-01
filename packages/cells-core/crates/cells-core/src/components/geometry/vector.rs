@@ -346,7 +346,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Named::Content,
         )
     } else if let Some(nodes) = &attrs.children {
-        content = lone_cell(ctx, nodes);
+        content = lone_cell(ctx, nodes).map(|p| super::case_shown(ctx, p));
         if let Some(p) = content {
             super::point::referent_not_coordinates(ctx, ComponentType::Vector, None, p)?;
         }

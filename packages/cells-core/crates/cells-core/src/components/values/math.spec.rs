@@ -404,10 +404,12 @@ spec! {
                   <math name="m3">sqrt(32 x^2 y^5)</math>
                   <math name="m3b" simplify extend="$m3" assumptions="x > 0 and y > 0" />
                   <math name="m3c" simplify extend="$m3" assumptions="x > 0, y > 0" />"#;
+        diagnostics["doenet-e0098"]
         expect {
             "m1a.expr" = "sqrt(x^2)", "m1b.expr" = "x", "m1c.expr" = "|x|", "m1d.expr" = "|x|",
             "m3.expr" = "sqrt(32 x^2 y^5)", "m3b.expr" = "4 x y^2 sqrt(2 y)",
-            "m3c.expr" = "4 x y^2 sqrt(2 y)",
+            // Two written with a comma are an error, and not assumed (#5832).
+            "m3c.expr" = "4 sqrt(2 x^2 y^5)",
         }
     }
 

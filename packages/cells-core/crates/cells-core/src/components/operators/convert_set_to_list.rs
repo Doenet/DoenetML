@@ -53,7 +53,7 @@ component! {
         // Done to its value after the operator, as the current core's
         // (#2866).
         simplify: Text,
-        expand: On,
+        expand: OnOrRef,
         createVectors: On,
         createIntervals: On,
         // What a full simplify of its value assumes (ADR 0102).

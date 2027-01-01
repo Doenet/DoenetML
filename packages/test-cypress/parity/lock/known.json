@@ -31,7 +31,13 @@
         },
         "lock-0edc1aab2b": {
             "origin": "cypress/accessibility/darkModeRendererAccessibility.cy.js:109",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:slider",
+                    "issue": 2995,
+                    "note": "accepted: the new viewer's slider says its value as shown (aria-valuetext) and isn't called invalid where the browser rounds its first value below `from` (aria-invalid=false)"
+                }
+            ]
         },
         "lock-10a1145285": {
             "origin": "cypress/accessibility/darkModeVisibilityRegressions.cy.js:38",
@@ -180,7 +186,13 @@
         },
         "lock-587ada930e": {
             "origin": "docs/reference/callAction.mdx:492",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:slider",
+                    "issue": 2995,
+                    "note": "accepted: the new viewer's slider says its value as shown (aria-valuetext) and isn't called invalid where the browser rounds its first value below `from` (aria-invalid=false)"
+                }
+            ]
         },
         "lock-5a4e2fa472": {
             "origin": "cypress/tagSpecific/legend.cy.js:1036",

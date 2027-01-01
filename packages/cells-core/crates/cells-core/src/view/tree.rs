@@ -322,7 +322,13 @@ impl View {
             {
                 continue;
             }
-            if as_list && !matches!(child, Child::Component(k) if is_list_item(doc, k)) {
+            // A group, a repeat, a selection or a conditional is looked
+            // through: what it puts in the list is filtered the same way
+            // (#5633).
+            if as_list
+                && !matches!(child, Child::Component(k) if is_list_item(doc, k)
+                    || doc.component_type(k).structure_kind().is_some())
+            {
                 continue;
             }
             // A graph draws no slider, which keeps its value, nor text, a

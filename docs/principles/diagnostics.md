@@ -4649,11 +4649,6 @@ expectedFailures:
         reason: "no error box for the math in the setup"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5833"
-        reason: "the point and the vector are drawn as numbers"
-        fails:
-            - "after the load: shows"
 ```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload

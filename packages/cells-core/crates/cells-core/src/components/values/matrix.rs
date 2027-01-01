@@ -77,7 +77,7 @@ component! {
         // it (#5362).
         defaultEntry: Math,
         simplify: Text,
-        expand: On,
+        expand: OnOrRef,
         createVectors: On,
         createIntervals: On,
         // What a full simplify assumes (ADR 0102).

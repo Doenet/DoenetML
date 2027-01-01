@@ -405,6 +405,7 @@ impl Outlining<'_> {
                                 | AttrKind::Value
                                 | AttrKind::Flag { .. }
                                 | AttrKind::FlagOrWords(_)
+                                | AttrKind::OnOrRef
                         )
                 });
                 let name = decl.map(|a| a.name);

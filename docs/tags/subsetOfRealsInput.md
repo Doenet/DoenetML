@@ -153,12 +153,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'unexpected warning doenet-w0107 at "<subsetOfRealsInput name=\"S\">$r</subsetOfRealsInput>"'
             - 'after step 1 (typeMath): p shows'
-    cells:
-        ref: "#5756"
-        reason: "the child is ignored"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ### subsetOfRealsInput.properties: its attributes, and the points and intervals of its set, are properties
@@ -365,11 +359,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(1,\\infty)|(1,\\infty)|t" }] }
 expectedFailures:
     js:
-        ref: "#5760"
-        reason: "the source's prefill is read again in the extend's variable, a blank"
-        fails:
-            - 'after the load: p shows'
-    cells:
         ref: "#5760"
         reason: "the source's prefill is read again in the extend's variable, a blank"
         fails:

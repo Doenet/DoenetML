@@ -121,6 +121,15 @@ impl ChoiceDef {
     pub(crate) fn may_show_none(&self) -> bool {
         self.reactive && self.conditions.iter().all(Option::is_some)
     }
+
+    /// The variant the options' `selectForVariants` name the most times, and
+    /// how many; none where none names any.
+    pub(crate) fn most_named_variant(&self) -> Option<(&str, usize)> {
+        let names = || self.for_variants.iter().flatten();
+        names()
+            .map(|name| (name.as_str(), names().filter(|n| *n == name).count()))
+            .max_by_key(|&(_, n)| n)
+    }
 }
 
 /// What sealing finds of a choice: its branch interface and the interface

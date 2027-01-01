@@ -530,7 +530,7 @@ pub(crate) mod abs {
             // Done to its value after the operator, as a `<math>`'s: a
             // simplify one of its levels (ADR 0095).
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
             // What a full simplify of its value assumes (ADR 0102).
             assumptions: Math,
             // Its value's tuples made vectors, its pairs intervals, after
@@ -634,7 +634,7 @@ pub(crate) mod set_small_to_zero {
             // Done to its value after the operator, as a `<math>`'s: a
             // simplify one of its levels (ADR 0095).
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
             threshold: Scalar,
             // What a full simplify of its value assumes (ADR 0102).
             assumptions: Math,
@@ -741,7 +741,7 @@ pub(crate) mod wrap_number_periodic {
             splitSymbols: Bool(true),
             functionSymbols: Text,
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
             createVectors: On,
             createIntervals: On,
         }

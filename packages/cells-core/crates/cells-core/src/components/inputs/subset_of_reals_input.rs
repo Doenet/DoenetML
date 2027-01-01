@@ -43,6 +43,9 @@ component! {
         // The subset as entered (or as bound), which the actions write.
         subsetEntered: by_planner { interactive },
         variable: by_planner { read_by_action },
+        // The variable `subsetEntered` is written in: an extend with a
+        // `variable` of its own holds its source's set (#5760).
+        enteredVariable: by_planner { private },
         points: by_planner { rendered },
         pointsClosed: by_planner { rendered },
         intervals: by_planner { rendered },
@@ -197,13 +200,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Source::Leaf(Leaf::given_math(Some(tree))).into()
         }
     };
+    // One with no prefill of its own starts at its source's, written in the
+    // source's variable.
+    let source = (ctx.written_attr_nodes("prefill").is_none())
+        .then(|| ctx.extended_value())
+        .flatten()
+        .filter(|(.., ty)| *ty == ComponentType::SubsetOfRealsInput)
+        .and_then(|(p, _, ty)| ctx.with_private_prop(p, ty, "enteredVariable"));
+    let entered_variable = match source {
+        Some(p) => Wire::from(Source::reference(p)),
+        None => Wire::own(at.variable),
+    };
     let part = |part: SubsetPart| -> Wire {
         Source::computed(
             OpSpec::Sym(SymKind::Subset {
                 part,
                 inequalities: false,
             }),
-            vec![at.subsetEntered, at.variable],
+            vec![at.subsetEntered, at.enteredVariable],
         )
         .into()
     };
@@ -211,6 +225,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         subsetValue: part(SubsetPart::Value),
         subsetEntered: entered,
         variable: variable.into(),
+        enteredVariable: entered_variable,
         points: part(SubsetPart::Points),
         pointsClosed: part(SubsetPart::PointsClosed),
         intervals: part(SubsetPart::Intervals),

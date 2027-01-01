@@ -6,8 +6,13 @@ import { InParagraphContext } from "./paragraph-context";
 
 type ChoiceInputData = {
     props: {
-        choicesHidden: number[];
-        choicesOrder: number[];
+        /** Whether the choice at each display position is hidden. A hidden
+         * choice isn't among the children. */
+        choicesHidden: boolean[];
+        /** For each display position, the place (from 1) of its choice, hidden
+         * ones counted. */
+        choiceOrder: number[];
+        /** The display positions, from 1, of the choices selected. */
         selectedIndices: number[];
         selectMultiple: boolean;
         label: string;
@@ -22,7 +27,7 @@ export const ChoiceInput: BasicComponentWithPassthroughChildren<
     // The children are the <choice> elements. We render using checkboxes if selectMultiple is true, otherwise radios.
     const {
         selectMultiple,
-        choicesOrder,
+        choiceOrder,
         choicesHidden,
         selectedIndices,
         label,
@@ -34,13 +39,19 @@ export const ChoiceInput: BasicComponentWithPassthroughChildren<
     const childrenArray: React.ReactNode[] = Array.isArray(children)
         ? children
         : [children];
+    const choices = shownChoices(
+        childrenArray,
+        choiceOrder,
+        choicesHidden,
+        selectedIndices,
+    );
 
     // If the choiceInput is inline, then the selected choice is shown without any icon.
     // If there is no selected choice, a fillin is shown instead.
     if (inline) {
-        const selectedChoices = selectedIndices
-            .map((index) => childrenArray[index - 1])
-            .filter((child) => child != null);
+        const selectedChoices = choices
+            .filter(({ isSelected }) => isSelected)
+            .map(({ child }) => child);
         return (
             <React.Fragment>
                 {displayLabel}
@@ -64,32 +75,13 @@ export const ChoiceInput: BasicComponentWithPassthroughChildren<
 
     const selectedIcon = selectMultiple ? "☑" : "⦿";
     const unselectedIcon = selectMultiple ? "☐" : "◯";
-    const sortedChoices = ensureOneIndexedArrayOfLen(
-        childrenArray.length,
-        choicesOrder,
-    )
-        .map((index) => {
-            if (choicesHidden.includes(index)) {
-                return null; // Skip hidden choices
-            }
-            const isSelected = selectedIndices.includes(index);
-            // choicesOrder is 1-indexed.
-            return (
-                <React.Fragment>
-                    {!inline &&
-                        (isSelected
-                            ? selectedIcon + " "
-                            : unselectedIcon + " ")}
-                    {childrenArray[index - 1]}
-                </React.Fragment>
-            );
-        })
-        .filter((child) => child != null);
-
     const list = (
         <ol>
-            {sortedChoices.map((child, i) => (
-                <li key={i}>{child}</li>
+            {choices.map(({ child, isSelected }, i) => (
+                <li key={i}>
+                    {(isSelected ? selectedIcon : unselectedIcon) + " "}
+                    {child}
+                </li>
             ))}
         </ol>
     );
@@ -106,12 +98,34 @@ export const ChoiceInput: BasicComponentWithPassthroughChildren<
     );
 };
 
-function ensureOneIndexedArrayOfLen(
-    len: number,
-    baseArray: number[] | undefined,
-): number[] {
-    if (!Array.isArray(baseArray) || baseArray.length !== len) {
-        return Array.from({ length: len }, (_, i) => i + 1);
-    }
-    return baseArray;
+/**
+ * The choices that are shown, in the order they are displayed. `children` holds
+ * only the choices that aren't hidden, while the other three count the hidden
+ * ones too, so a child is found by its place less the hidden ones before it.
+ */
+function shownChoices(
+    children: React.ReactNode[],
+    choiceOrder: number[] | undefined,
+    choicesHidden: boolean[] | undefined,
+    selectedIndices: number[] | undefined,
+): { child: React.ReactNode; isSelected: boolean }[] {
+    const hidden = choicesHidden ?? [];
+    const order = choiceOrder ?? children.map((_, i) => i + 1);
+    return order.flatMap((place, i) => {
+        if (hidden[i]) {
+            return [];
+        }
+        const hiddenBefore = order.filter(
+            (other, j) => other < place && hidden[j],
+        ).length;
+        const child = children[place - 1 - hiddenBefore];
+        return child == null
+            ? []
+            : [
+                  {
+                      child,
+                      isSelected: selectedIndices?.includes(i + 1) ?? false,
+                  },
+              ];
+    });
 }

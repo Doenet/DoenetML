@@ -672,8 +672,9 @@ pub(super) fn plan_as(
     } else {
         // The line's points are the through points (or essential
         // defaults) themselves; a whole-line drag is a point group.
-        let [x1, y1] = Wire::point_or_default(through.first(), attr::through, 0, first_default);
-        let [x2, y2] = Wire::point_or_default(through.get(1), attr::through, 1, second_default);
+        let (p, q) = (through.first(), through.get(1));
+        let [x1, y1] = end_or_default(ctx, &mut wiring, p, attr::through, 0, first_default)?;
+        let [x2, y2] = end_or_default(ctx, &mut wiring, q, attr::through, 1, second_default)?;
         [x1, y1, x2, y2, Wire::constant(0.0)]
     };
     // slope, intercepts and coefficients from the two points, as the
@@ -767,6 +768,35 @@ pub(super) fn plan_as(
         .chain(extra),
     );
     Ok((wiring, rise))
+}
+
+/// The coordinates of end `k` of a line or a segment: of the point `p` that
+/// `attr` gives, else `default`'s, state. One an iteration of a repeat gives is
+/// the default's while there is no such iteration (LISTS-2.2, #5777).
+pub(super) fn end_or_default(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: Option<&GivenPoint>,
+    attr: Attr,
+    k: usize,
+    default: DefaultPoint,
+) -> Result<[Wire; 2]> {
+    let Some(GivenPoint::Iteration(r)) = p else {
+        return Ok(Wire::point_or_default(p, attr, k, default));
+    };
+    // A point there has a number of coordinates, and nothing has none.
+    let dims = wiring.hidden(Source::reference(ctx.with_prop(*r, "numDimensions")?));
+    let there = wiring.hidden(Source::computed(OpSpec::Truthy, vec![dims]));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, there, 1.0));
+    let own = Wire::point_or_default(None, attr, k, default);
+    let mut j = 0;
+    Ok(own.map(|own| {
+        let own = wiring.hidden_wire(own);
+        let given = wiring.hidden(Source::coord(*r, j));
+        j += 1;
+        let choose = OpSpec::Vec(VecOp::Choose { n: 2 });
+        Wire::computed(choose, vec![pick, own, given])
+    }))
 }
 
 /// The third coordinate of the direction `p` gives a line, and, where a

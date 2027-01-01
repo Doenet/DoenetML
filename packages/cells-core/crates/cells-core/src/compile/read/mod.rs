@@ -33,9 +33,10 @@ mod maths;
 // structure-pages group
 mod module_attrs;
 mod points;
+pub(crate) use points::repeat_beside_points;
 pub(in crate::compile) use points::{
     CollectPoints, PointDims, collect_as_points, goes_by_index, live_points, not_coordinates_error,
-    points_in_a_math, repeat_beside_points,
+    points_in_a_math,
 };
 mod reader;
 mod rebase;

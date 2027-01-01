@@ -171,7 +171,7 @@ component! {
     attributes {
         variables: Entries,
         variable: Entries,
-        symbolic: Bool(true),
+        symbolic: OptFlag,
         simplify: TextOrRef,
         expand: Flag(false),
         numInputs: Literal(NO_VALUE),
@@ -1397,11 +1397,33 @@ struct Evaluates {
     num_outputs: Wire,
 }
 
+impl Attrs {
+    /// Whether it may be evaluated symbolically: always but where
+    /// `symbolic` is written false. One a value gives decides as the
+    /// document runs ([`Self::symbolic_wire`], #5836).
+    fn may_be_symbolic(&self) -> bool {
+        !matches!(self.symbolic, Some(Source::Leaf(Leaf::Given(v, _))) if v == 0.0)
+    }
+
+    /// Its `symbolic`: as written, or the value that gives it.
+    fn symbolic_wire(&self) -> Wire {
+        match &self.symbolic {
+            Some(source) if !matches!(source, Source::Leaf(Leaf::Given(..))) => {
+                source.clone().into()
+            }
+            _ => Wire::constant(if self.may_be_symbolic() { 1.0 } else { 0.0 }),
+        }
+    }
+}
+
 impl Evaluates {
     fn of(attrs: &Attrs, symbolic: bool, eval: Port, n: usize, m: usize) -> Self {
         let at = Props::PORTS;
         Evaluates {
-            symbolic: Wire::constant(if symbolic { 1.0 } else { 0.0 }),
+            symbolic: match symbolic {
+                true => attrs.symbolic_wire(),
+                false => Wire::constant(0.0),
+            },
             symbolic_expr: if symbolic {
                 Wire::own(at.expr)
             } else {
@@ -2054,7 +2076,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             at.domainMaxClosed,
         ];
         all.extend(ports);
-        let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, n, m);
+        let mut ev = Evaluates::of(&attrs, attrs.may_be_symbolic(), at.expr, n, m);
         if let Some(post) = live_substitute_post(ctx, &mut wiring, &attrs) {
             ev.substitute_post = post;
         }
@@ -2298,7 +2320,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         [at.xmin, at.xmax],
     );
     let [d0, d1, d2, d3] = parts.domain;
-    let symbolic = attrs.symbolic
+    let symbolic = attrs.may_be_symbolic()
         && !(applying.is_some() && {
             let (toks, _) = ctx.math_tokens(&nodes)?;
             is_ode_solution(ctx, &toks)
@@ -2314,7 +2336,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         ev.eval_expr = applying.into();
         // One evaluated numerically may be a tuple, as what it applies may
         // give one: its value is math, a number or not (#5834).
-        if !attrs.symbolic {
+        if !attrs.may_be_symbolic() {
             ev.symbolic_expr = Wire::own(at.expr);
         }
     }
@@ -2333,9 +2355,9 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     if let Some(of) = of_evaluated {
         // Its `symbolic` is that function's unless it writes its own, as
         // the current core's.
-        if attrs.symbolic {
+        if attrs.may_be_symbolic() {
             ev.symbolic_expr = of.symbolic_expr;
-            if ctx.record().written_bool(attr::symbolic).is_none()
+            if attrs.symbolic.is_none()
                 && let Some(symbolic) = of.symbolic
             {
                 ev.symbolic = symbolic.into();
@@ -3080,7 +3102,7 @@ fn plan_interpolated(
     if let Some(post) = live_substitute_post(ctx, &mut wiring, &attrs) {
         ev.substitute_post = post;
     }
-    ev.symbolic = Wire::constant(if attrs.symbolic { 1.0 } else { 0.0 });
+    ev.symbolic = attrs.symbolic_wire();
     wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
     wiring.set_planned(Planned {
         expr: Source::constant(crate::program::MISSING).into(),

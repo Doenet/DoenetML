@@ -309,14 +309,6 @@ impl Record {
         }
     }
 
-    /// A `Bool` as written, none when absent.
-    pub(crate) fn written_bool(&self, attr: Attr) -> Option<bool> {
-        match self.get(attr) {
-            AttrValue::Bool(b) => Some(*b),
-            _ => None,
-        }
-    }
-
     pub(crate) fn number(&self, attr: Attr, default: f64) -> f64 {
         match self.get(attr) {
             AttrValue::Number(v) => *v,
@@ -880,7 +872,7 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut dyn Rewriter) {
 
 fn rebase_point(p: &mut GivenPoint, rw: &mut dyn Rewriter) {
     match p {
-        GivenPoint::Ref(p) | GivenPoint::Item(p, _) => rw.reference(p),
+        GivenPoint::Ref(p) | GivenPoint::Iteration(p) | GivenPoint::Item(p, _) => rw.reference(p),
         GivenPoint::Tuple(xy) => {
             for s in xy {
                 rebase_source(s, rw);
@@ -2507,8 +2499,10 @@ impl Reader<'_> {
         }
         // An expression is the `<boolean>` the load wrote of it
         // (`Dast::write_conditions`, ATTRIBUTES-1.3).
-        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
-            && let &[made] = d.attr_children(a)
+        if matches!(
+            decl.kind,
+            AttrKind::Flag { .. } | AttrKind::FlagOrWords(_) | AttrKind::OnOrRef
+        ) && let &[made] = d.attr_children(a)
             && let Some(x) = self.value_elem(t, made)
         {
             return Ok(AttrValue::Scalar(Source::reference(
@@ -2517,8 +2511,10 @@ impl Reader<'_> {
         }
         // A flag is else a literal or exactly one reference; an expression
         // was read as a bare attribute, so always true.
-        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
-            && self.attr_text(a).is_none()
+        if matches!(
+            decl.kind,
+            AttrKind::Flag { .. } | AttrKind::FlagOrWords(_) | AttrKind::OnOrRef
+        ) && self.attr_text(a).is_none()
             && self.single_macro(a).is_none()
         {
             return Err(Error::Banned(format!(
@@ -2923,7 +2919,11 @@ impl Reader<'_> {
             },
             AttrKind::Bool { .. } if !self.literal_boolean(ar, node, a) => AttrValue::Absent,
             AttrKind::Bool { .. } => AttrValue::Bool(self.attr_flag(node, decl.name)),
-            AttrKind::On => AttrValue::Bool(self.attr_on(node, decl.name)),
+            AttrKind::OnOrRef if self.single_macro(a).is_some() => {
+                let source = self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))?;
+                AttrValue::Scalar(self.fitted(ar, t, decl, source))
+            }
+            AttrKind::On | AttrKind::OnOrRef => AttrValue::Bool(self.attr_on(node, decl.name)),
             AttrKind::Written => AttrValue::Bool(true),
             AttrKind::Number { default } => {
                 let text = self.attr_text(a).unwrap_or_default();
@@ -3327,9 +3327,15 @@ impl SourceReader<'_> {
                     }
                     filled = true;
                 }
-                // A function's value (`$$f(1)`) in brackets is a coordinate,
-                // read as math as a reference there is (#5225).
-                NodeKind::Element if d.str(n) == "evaluate" => {
+                // A function's value (`$$f(1)`), or a value written, in
+                // brackets is a coordinate, or a part of a text, read as a
+                // reference there is (#5225, #5723).
+                NodeKind::Element
+                    if matches!(
+                        d.str(n),
+                        "evaluate" | "math" | "number" | "integer" | "text"
+                    ) =>
+                {
                     frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
                     match element(ar, n)? {
                         ListPiece::Element(p) | ListPiece::Reference(p) => {
@@ -3337,7 +3343,8 @@ impl SourceReader<'_> {
                         }
                         _ => {
                             return Err(Error::Unsupported(format!(
-                                "<evaluate> inside brackets among the children of <{owner}>"
+                                "<{}> inside brackets among the children of <{owner}>",
+                                d.str(n)
                             )));
                         }
                     }

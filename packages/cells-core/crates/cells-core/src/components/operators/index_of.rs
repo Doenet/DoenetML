@@ -69,7 +69,7 @@ component! {
         // `<argMax>`'s, accepted and read back, as the current core's
         // (#2866).
         simplify: Text,
-        expand: On,
+        expand: OnOrRef,
         createVectors: On,
         createIntervals: On,
         // Of one number, nothing: taken, as the current core's.

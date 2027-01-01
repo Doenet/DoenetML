@@ -101,6 +101,8 @@ struct Planning<'a> {
     tables: Vec<Tables>,
     /// What planning appends to.
     ar: Arenas,
+    /// The lists whose items are being counted (`written_count`).
+    lists_counted: Vec<NodeId>,
     /// What boxing records, planning's while it runs.
     boxes: Boxes<'a>,
     /// What planning makes for linking and sealing.
@@ -344,6 +346,7 @@ impl<'a> Planning<'a> {
             collected_for_graphs: Vec::new(),
             listed_in_graphs: HashSet::default(),
             entry_flag_depth: 0,
+            lists_counted: Vec::new(),
             rd: Rows::new(rd),
             parsed,
             tables,
@@ -2707,7 +2710,11 @@ impl<'a> Planning<'a> {
                         .and_then(|a| self.rd.single_macro(a))
                         .ok_or_else(|| match written {
                             Some(a) => Error::BadCollect.at_attr(self.rd.dast.attr_name(a)),
-                            None => Error::BadCollect,
+                            // Something to gather written in it: an input's
+                            // error is at the input (REFERENCES-1.11).
+                            None => (self.rd)
+                                .only_an_input(self.rd.dast.children(node))
+                                .unwrap_or(Error::BadCollect),
                         })?;
                 let from = match self.gathered_in_branches(t, scope, m) {
                     Some((from, in_every)) => {

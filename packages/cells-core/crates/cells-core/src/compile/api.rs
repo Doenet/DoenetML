@@ -11,7 +11,7 @@ pub(crate) use super::ir::{
     Leaf, MathText, NO_VALUE, Param, ParsedMath, Port, ScopeConst, Source, Wire,
 };
 pub(crate) use super::ir::{RefId, RefProp};
-pub(crate) use super::read::ValueKind;
+pub(crate) use super::read::{ValueKind, repeat_beside_points};
 pub(crate) use super::stages::plan::math_latex;
 pub(crate) use super::stages::plan::{
     ColumnSetting, Follow, HeldFunction, Inner, ItemCtx, LayoutGiven, LayoutSetting, LineEquation,

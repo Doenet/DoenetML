@@ -73,7 +73,7 @@ component! {
         // the offsets and period in it (`simplify` makes `pi/4 + pi`
         // `5pi/4`); its `offsets`, `period` and `asList` are as written.
         simplify: Text,
-        expand: On,
+        expand: OnOrRef,
         createVectors: On,
         createIntervals: On,
         // What a full simplify of its value assumes (ADR 0102).

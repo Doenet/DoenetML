@@ -754,7 +754,10 @@ impl SourceReader<'_> {
             .copied()
             .filter(|&n| match d.kind(n) {
                 NodeKind::Element => {
-                    self.value_elem(t, n).is_some() || self.is_inlined_evaluation(n)
+                    self.value_elem(t, n).is_some()
+                        || self.is_inlined_evaluation(n)
+                        // An input, whose error is made where it is read.
+                        || ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
                 }
                 _ => !self.is_blank(n),
             })
@@ -821,6 +824,11 @@ impl SourceReader<'_> {
             }
             // An evaluation of a plain function is inlined (ADR 0088).
             if self.value_elem(t, n).is_none() && !self.is_inlined_evaluation(n) {
+                // An input is an error at it where the condition is read,
+                // and the answer stands, a question lost (#4818).
+                if self.input_in_value(n).is_some() {
+                    continue;
+                }
                 return Err(Error::Unsupported(format!(
                     "a <{}> inside a <when>",
                     d.str(n)

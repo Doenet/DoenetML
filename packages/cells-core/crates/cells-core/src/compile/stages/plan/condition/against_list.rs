@@ -418,9 +418,21 @@ impl Planning<'_> {
             })
     }
 
+    /// [`Self::count_written`] of `n`; one that is being counted already
+    /// (what it holds names it, a cycle that is told elsewhere) may be one.
+    fn written_count(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> Count {
+        if self.lists_counted.contains(&n) {
+            return Count::MayBeOne;
+        }
+        self.lists_counted.push(n);
+        let count = self.count_written(t, scope, n);
+        self.lists_counted.pop();
+        count
+    }
+
     /// How many items `<list>` `n`, written in a condition, holds: its
     /// words, and each list or sequence in it, by what is written.
-    fn written_count(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> Count {
+    fn count_written(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> Count {
         let d = self.rd.dast;
         let mut least = 0usize;
         let mut changes = false;

@@ -4513,6 +4513,8 @@ answer-inside-math =
 # new value's entry $entry has $found; `noSuchChoice`, $value
 # is the text of no choice; `refused`, the target has `$attribute="false"`;
 # `newValueBlank`, the newValue is a blank and the target a number;
+# `entryNumber`, entry $entry of the newValue is a blank or is no number and
+# the target $target a list of numbers;
 # `styleNumberZero`, the newValue is 0 and the target a style number that
 # can't be 0; `newValueTuple`, the newValue $value is one tuple and the
 # target $target a list of coordinates; `newValueOneCoordinate`, the newValue
@@ -4532,6 +4534,7 @@ action-can-never-act =
         [targetBoolean] This `<{ $componentType }>` can never act: its target holds true or false, and its `newValue` is a number, math or text. Write a `newValue` of the target's type.
         [newValuePoint] This `<{ $componentType }>` can never act: its `newValue` is a point, and its target holds a number. Write a `newValue` of the target's type.
         [newValueBlank] This `<{ $componentType }>` can never act: its `newValue` is a blank, and its target holds a number. Write a number as its `newValue`.
+        [entryNumber] This `<{ $componentType }>` can never act: entry { $entry } of its `newValue` is not a number, and its target, `{ $target }`, is a list of numbers. Write a number as each entry.
         [newValueList] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is a list, and its target, `{ $target }`, is one point. Write one of them, as in `{ $value }[1]`.
         [dimension] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
             [one] { $found } coordinate

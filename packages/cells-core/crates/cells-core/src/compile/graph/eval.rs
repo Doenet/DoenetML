@@ -3472,6 +3472,17 @@ fn check_select(
         Range::Span(lo, _) if varies => lo.max(0.0).ceil().min(f64::from(num)) as u32,
         _ => num,
     };
+    // A variant that more options name than it may pick: one written as a
+    // number is checked with the variants' names (#5394).
+    if let Some((variant, options)) = def.most_named_variant()
+        && options > least as usize
+    {
+        return Err(Error::SelectVariantOptionCount {
+            variant: variant.to_string(),
+            options,
+            num_to_select: least,
+        });
+    }
     Ok(PickCount {
         most: num,
         least,

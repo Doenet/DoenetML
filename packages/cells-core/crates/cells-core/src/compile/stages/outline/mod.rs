@@ -2449,10 +2449,12 @@ impl<'a> Outlining<'a> {
                     }
                     // An input stands for no value: in a `<group>` a tag
                     // reads the values of, an error at it, and the group
-                    // is what else it holds (REFERENCES-1.11).
+                    // is what else it holds (REFERENCES-1.11). So it is in a
+                    // `<text>` (#5340).
                     if let Some(o) = owner
                         && ComponentType::from_tag(tag).is_some_and(ComponentType::is_input)
-                        && self.in_group_read_as_values(t, o)
+                        && (self.in_group_read_as_values(t, o)
+                            || self.outlined(t).elems[o.index()].component_type.tag() == "text")
                     {
                         if let Some(error) = self.rd().input_in_value(n) {
                             self.ar.error_at(n, &error);

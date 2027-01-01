@@ -60,7 +60,7 @@ component! {
             // Done to its value after the operator, as a `<math>`'s: a
             // simplify one of its levels (ADR 0095).
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
         numDecimals: Scalar,
         numDigits: Scalar,
         // What a full simplify of its value assumes (ADR 0102).

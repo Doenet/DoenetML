@@ -69,7 +69,8 @@ impl Dast {
         let kids = self.children(list);
         // A reference with something written against it, a cheap test.
         let refs = |&k: &NodeId| self.kind(k) == NodeKind::Macro || self.is_from_function_macro(k);
-        if kids.len() < 2 || !kids.iter().any(refs) {
+        let values = |&k: &NodeId| self.is_value_tag(k);
+        if kids.len() < 2 || !kids.iter().any(|k| refs(k) || values(k)) {
             return None;
         }
         let written = (self.attr_peek(list, "type")).and_then(|a| match self.attr_children(a) {
@@ -81,7 +82,7 @@ impl Dast {
         let untyped = tag == "math" && written.is_none() && self.str(list) != "mathList";
         if untyped {
             let texts = texts.get_or_insert_with(|| self.names_of_texts());
-            let mut named = kids.iter().filter(|k| refs(k));
+            let mut named = kids.iter().filter(|k| refs(k) || values(k));
             if named.all(|&k| {
                 self.kind(k) == NodeKind::Macro
                     && !self.macro_has_index(k)
@@ -98,6 +99,64 @@ impl Dast {
                 && !ComponentType::from_tag(self.str(list)).is_some_and(is_list),
             kids: made,
         })
+    }
+
+    /// Whether a graph draws the items of sort or shuffle `node` and the
+    /// document only shows them:
+    /// it, and each reference by its name to it or an item of it, is written
+    /// in what lays out its content or draws it, where a vector is drawn as
+    /// it is (#5818). Read as a value anywhere, one of vectors is of their
+    /// displacements.
+    pub(crate) fn shows_its_items(&self, node: NodeId) -> bool {
+        let source = ["extend", "copy"];
+        if node.is_none() || source.iter().any(|a| self.attr_peek(node, a).is_some()) {
+            return false;
+        }
+        let name = (self.attr_peek(node, "name"))
+            .and_then(|a| match self.attr_children(a) {
+                &[t] if self.kind(t) == NodeKind::Text => Some(self.str(t).trim()),
+                _ => None,
+            })
+            .filter(|n| !n.is_empty());
+        // A reference to a property of an item (`$s[1].tail`) reads that.
+        let names = |k: NodeId| {
+            self.kind(k) == NodeKind::Macro
+                && self.macro_path(k).last().is_some_and(|&part| {
+                    name.is_some_and(|n| self.strings.get(part).trim().eq_ignore_ascii_case(n))
+                })
+        };
+        let mut drawn = false;
+        let shown = self.elements().all(|n| {
+            let shows = matches!(
+                self.str(n),
+                "document"
+                    | "graph"
+                    | "group"
+                    | "setup"
+                    | "p"
+                    | "div"
+                    | "span"
+                    | "section"
+                    | "problem"
+                    | "example"
+                    | "exercise"
+                    | "question"
+                    | "part"
+                    | "li"
+            );
+            let held = self.children(n).iter().any(|&k| k == node || names(k));
+            drawn |= held && self.str(n) == "graph";
+            (shows || !held)
+                && !(self.attrs(n)).any(|a| self.attr_children(a).iter().any(|&k| names(k)))
+        });
+        shown && drawn
+    }
+
+    /// Whether `k` is a value written as a tag, which inside brackets in a
+    /// list of texts is a part of its entry, as a reference is (#5723).
+    fn is_value_tag(&self, k: NodeId) -> bool {
+        self.kind(k) == NodeKind::Element
+            && matches!(self.str(k), "math" | "number" | "integer" | "text")
     }
 
     /// `kids` split as a list's are (LISTS-1.6), each entry of a reference
@@ -172,6 +231,9 @@ impl Dast {
                     }
                 }
                 _ if refs(&k) => entry.push(Kid::Kept(k)),
+                _ if depth > 0 && tag == "text" && self.is_value_tag(k) => {
+                    entry.push(Kid::Kept(k));
+                }
                 _ if depth > 0 => return None,
                 _ => {
                     end(&mut entry, &mut out);

@@ -1463,13 +1463,6 @@ doenetML: |
     <graph><shuffle name="s">$f</shuffle></graph>
 expect:
     renders: { "l[1]": { kind: curve, extent: [0, 2] }, "s[1]": { kind: curve, extent: [0, 2] } }
-expectedFailures:
-    cells:
-        ref: "#5639"
-        reason: "it is drawn as its formula"
-        fails:
-            - "after the load: renders l[1]: it is drawn as a math"
-            - "after the load: renders s[1]: it is drawn as a math"
 ```
 
 ```yaml case

@@ -75,7 +75,7 @@ component! {
         // A `<math>`'s, read back: a subset is written merged into
         // intervals and points whatever they say.
         simplify: TextOrRef,
-        expand: On,
+        expand: OnOrRef,
         createVectors: On,
         createIntervals: On,
         assumptions: Math,

@@ -3455,14 +3455,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"u\" target=\"$l\" newValue=\"1 () 3\"/>"'
             - 'after the load: no error at "<updateValue name=\"v\" target=\"$l\" newValue=\"1,,3\"/>"'
             - 'after the load: no error at "<updateValue name=\"w\" target=\"$l\" newValue=\"1 x 3\"/>"'
-    cells:
-        ref: "#5688"
-        reason: "each is a button, whose click changes nothing, or drops the empty entry"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<updateValue name=\"u\" target=\"$l\" newValue=\"1 () 3\"/>"'
-            - 'after the load: no error at "<updateValue name=\"v\" target=\"$l\" newValue=\"1,,3\"/>"'
-            - 'after the load: no error at "<updateValue name=\"w\" target=\"$l\" newValue=\"1 x 3\"/>"'
 ```
 
 ```yaml case
@@ -3489,11 +3481,6 @@ expectedFailures:
             - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
             - "after step 1 (click): p shows"
             - "after step 3 (click): p shows"
-    cells:
-        ref: "#5179"
-        reason: "the info comes with a click that is refused, not at load"
-        fails:
-            - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
 ```
 
 ```yaml case
@@ -3506,12 +3493,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1, 2, 3; 3" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1, ＿, 3; 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#5689"
-        reason: "the empty entry is dropped"
-        fails:
-            - "after step 1 (click): p shows"
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares

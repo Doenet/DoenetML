@@ -15,7 +15,7 @@
 //! number it writes; an operand that is no number is in no bin, with a
 //! warning at it (#5704).
 
-use super::sort::real_number;
+use super::sort::{live_count, live_operands, none_past_cap, real_number};
 use super::tally::counted_in_parts;
 use super::{MAX_REDUCED, PieceKind, operands, operands_up_to};
 use crate::compile::api::*;
@@ -182,6 +182,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // the tag for plain text; a text is the number it writes (#5704).
     warn_not_numbers(ctx, &attrs.children);
     let values = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    // Of a collection whose count a value gives, as many items as the load
+    // finds, each past its count missing and so in no bin; past what is
+    // read of it, no counts (#5705).
+    let (values, live, _) = live_operands(ctx, values);
     let mut wiring = ElemWiring::with_list(ty, n);
     if edges.len() >= crate::limits::MAX_VEC_IN {
         return Err(Error::Unsupported(format!(
@@ -218,7 +222,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let args = edges.iter().chain(part).copied().collect();
         wiring.hidden_vector(op, args)
     });
-    wiring.set_entries(counts.into_iter().map(Wire::own).collect());
+    let mut counts: Vec<Wire> = counts.into_iter().map(Wire::own).collect();
+    if !live.is_empty() {
+        let cap = ctx.live_cap();
+        let live = live_count(&mut wiring, cap, 0, &live);
+        counts = none_past_cap(&mut wiring, live, counts);
+    }
+    wiring.set_entries(counts);
     let bin_edges = edges_listed(ctx, &mut wiring, written_bins)?;
     wiring.set_planned(Planned {
         binEdges: bin_edges,

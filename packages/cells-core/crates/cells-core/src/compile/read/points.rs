@@ -41,9 +41,9 @@ pub(in crate::compile) fn collect_as_points() -> Error {
 /// `through="(1,2) $r"`) where a value gives its count: not read as one
 /// point (#4852). A polygon's or a polyline's vertices take one, alone or
 /// beside other points: the shape is over its points (ADR 0075).
-pub(in crate::compile) fn repeat_beside_points(attr: &str) -> Error {
+pub(crate) fn repeat_beside_points(attr: &str) -> Error {
     Error::Unsupported(format!(
-        "a repeat whose count a value gives, read as points beside other points in `{attr}`: only a polygon's or a polyline's vertices take one there; write it alone in `{attr}`, or give the repeat a count the DoenetML fixes"
+        "a repeat whose count a value gives, read as points beside other points in `{attr}`: only a polygon's or a polyline's vertices take one there, and a curve's `through` as its last; write it alone in `{attr}`, or give the repeat a count the DoenetML fixes"
     ))
 }
 
@@ -138,6 +138,7 @@ impl<'a> SourceReader<'a> {
                         && let Some((cur_t, e)) = self.static_target(ar, t, p)
                         && let ty = self.outlined(cur_t).elems[e.index()].component_type
                         && ty.plays(Role::PointValues)
+                        && !(live && counted.is_none() && self.names_live_points(ar, t, p))
                     {
                         let n = counted.ok_or_else(live_points)?;
                         for k in 1..=n {
@@ -186,6 +187,9 @@ impl<'a> SourceReader<'a> {
                     let items = self.array_items_of_plan(ar, t, p)?;
                     match items {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
+                        None if live && self.names_live_points(ar, t, p) => {
+                            out.push(GivenPoint::Ref(p));
+                        }
                         None if self.names_live_points(ar, t, p)
                             || self.names_points_by_index(ar, t, p) =>
                         {
@@ -379,7 +383,7 @@ impl<'a> SourceReader<'a> {
             let mut padded = false;
             for p in &mut out {
                 let two = match p {
-                    GivenPoint::Tuple(_) | GivenPoint::Item(..) => true,
+                    GivenPoint::Tuple(_) | GivenPoint::Item(..) | GivenPoint::Iteration(_) => true,
                     GivenPoint::Ref(q) => self.names_two(ar, t, *q),
                     GivenPoint::Tuple3(_) => false,
                 };
@@ -1310,7 +1314,7 @@ impl<'a> SourceReader<'a> {
     /// whatever its count; each iteration's when they hold points alone
     /// and a `<repeatForSequence>`'s literal parameters count them. None
     /// for any other reference.
-    fn repeat_iteration_points(
+    pub(in crate::compile) fn repeat_iteration_points(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
@@ -1581,7 +1585,10 @@ impl<'a> SourceReader<'a> {
         // A shape holds the points its attribute gives, one by one or by a
         // list of them, up to its type's most: a circle's `through`, up to
         // three; its own number of them, a triangle's three.
-        if sel == Some(PropSel::At(PropAt::List)) && el.component_type.given_from().is_some() {
+        if sel == Some(PropSel::At(PropAt::List))
+            && el.component_type.given_from().is_some()
+            && el.component_type.live_len().is_none()
+        {
             return match self.points_held(ar, cur_t, e, 0) {
                 Ok(Some(n)) => Ok(Some(n)),
                 Ok(None) | Err(_) => Err(live_points()),
@@ -1944,7 +1951,8 @@ impl<'a> SourceReader<'a> {
 
     /// The first `n` points of the list reference `p` names whole, where a
     /// value gives how many there are (an `<intersection>`, a function's
-    /// `maxima`): past its end each a blank. None for anything else.
+    /// `maxima`): past its end each a blank. A repeat of points so too. None
+    /// for anything else.
     fn first_live_points(
         &self,
         ar: &mut Arenas,
@@ -1952,6 +1960,25 @@ impl<'a> SourceReader<'a> {
         p: RefId,
         n: usize,
     ) -> Option<Vec<GivenPoint>> {
+        // A repeat of a point each time, its count a value's: each
+        // iteration's point, a shape's own while there are fewer
+        // (LISTS-2.2, #5777), in the plane.
+        if self.names_repeat_of_points(ar, t, p) {
+            let (rt, re) = self.static_target(ar, t, p)?;
+            let x = self.point_per_iteration(rt, re, Role::ListPoint.ty())?;
+            let mut points = Vec::with_capacity(n);
+            for k in 1..=n as i64 {
+                let mut plan = ar.refs[p.index()].clone();
+                plan.steps.push(Step::Iter(IndexPlan::constant(k)));
+                plan.steps.push(Step::Elem(x));
+                let q = ar.push_ref(plan);
+                if self.names_three(ar, t, q, 0) {
+                    return None;
+                }
+                points.push(GivenPoint::Iteration(q));
+            }
+            return Some(points);
+        }
         let (prop, width) = if self.names_live_points(ar, t, p) {
             let ty = self.ref_target_type(ar, t, p).ok()??;
             (RefProp::of(ty, PropSel::At(PropAt::List)), 2)
@@ -2137,7 +2164,8 @@ impl<'a> SourceReader<'a> {
         };
         let ty = self.outlined(rt).elems[x.index()].component_type;
         let whole = match plan.prop {
-            None => true,
+            // A curve named whole is not the points it goes through.
+            None => ty.given_from().is_none(),
             Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
         };
         if self.settled.point_orders.contains(&(rt, x)) {

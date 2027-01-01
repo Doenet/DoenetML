@@ -137,7 +137,7 @@ a value in a text answer's <text> is the text it shows: cells 86 · essential 23
 an evaluation of a function is an answer's or an award's content: cells 82 · essential 27 · constant 25 · instrs 28 · components 9
 a when evaluates a function: cells 105 · essential 31 · constant 30 · instrs 42 · components 19
 a text never equals a math: cells 48 · essential 15 · constant 20 · instrs 12 · components 7
-an answer that can't be built earns nothing, so its document has not full credit: cells 63 · essential 13 · constant 34 · instrs 14 · components 5
+an answer that can't be built earns nothing, so its document has not full credit: cells 84 · essential 21 · constant 26 · instrs 32 · components 7
 an award a repeat holds is the answer's, with its value in it: cells 149 · essential 46 · constant 38 · instrs 63 · components 24
 an award a case holds is the answer's while the case is shown, as of a submission: cells 109 · essential 27 · constant 25 · instrs 56 · components 8
 an award in the option picked is the answer's, and an extend's: cells 81 · essential 21 · constant 24 · instrs 34 · components 19

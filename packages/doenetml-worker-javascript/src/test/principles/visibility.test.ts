@@ -93,6 +93,8 @@ const FIRST_MARKER = 71930001;
  * or letters sequence is checked over every value its parameters can take")
  * counts on by 1, which must not reach another's. */
 const MARKER_STEP = 7;
+/** The last number `MARKER` finds: a marker past it would go unchecked. */
+const LAST_MARKER = 71939999;
 
 /** The name given to a copy written with none, before its number. */
 const COPY_NAME = "visibilityCopy";
@@ -140,6 +142,11 @@ export function mark(root: DastRoot): Marks {
         if (node.type === "text") {
             node.value = node.value.replace(/[A-Za-z0-9_]+/g, (word) => {
                 if (/^(true|false)$/i.test(word)) return word;
+                if (next > LAST_MARKER) {
+                    throw new Error(
+                        "more words to mark than there are markers",
+                    );
+                }
                 const m = String(next);
                 next += MARKER_STEP;
                 into.push(m);

@@ -1385,7 +1385,7 @@ pub(crate) mod evaluate {
             // Done to its value after the function's own, as a math's
             // (the current core's `<evaluate>` is a math).
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
             // A math's, which the current core's `<evaluate>` does not
@@ -2287,7 +2287,7 @@ pub(crate) mod clamp_number {
             splitSymbols: Bool(true),
             functionSymbols: Text,
             simplify: Text,
-            expand: On,
+            expand: OnOrRef,
             createVectors: On,
             createIntervals: On,
         }

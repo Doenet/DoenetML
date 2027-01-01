@@ -638,6 +638,7 @@ const GRAPHICAL_NUMBER_SHOWN: &[ComponentType] = &[
     ComponentType::Circle,
     ComponentType::CobwebPolyline,
     ComponentType::Curve,
+    ComponentType::CurveThroughLive,
     ComponentType::Endpoint,
     ComponentType::EquilibriumCurve,
     ComponentType::EquilibriumLine,
@@ -662,6 +663,7 @@ const LAYERED_GRAPHICAL: &[ComponentType] = &[
     ComponentType::Circle,
     ComponentType::CobwebPolyline,
     ComponentType::Curve,
+    ComponentType::CurveThroughLive,
     ComponentType::Endpoint,
     ComponentType::EquilibriumCurve,
     ComponentType::EquilibriumLine,
@@ -2326,7 +2328,7 @@ pub(crate) fn style_kind(ty: ComponentType) -> Option<(StyleKind, &'static str)>
         C::LineSegment => (StyleKind::Stroke, "line segment"),
         C::Ray => (StyleKind::Stroke, "ray"),
         C::Vector | C::VectorList => (StyleKind::Stroke, "vector"),
-        C::Curve | C::EquilibriumCurve => (StyleKind::Stroke, "curve"),
+        C::Curve | C::CurveThroughLive | C::EquilibriumCurve => (StyleKind::Stroke, "curve"),
         C::Function
         | C::Derivative
         | C::PiecewiseFunction

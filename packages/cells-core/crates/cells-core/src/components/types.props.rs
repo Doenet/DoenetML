@@ -233,6 +233,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numComponents", Is(C::Integer)),
     ("numVertices", Is(C::Integer)),
     ("numPoints", Is(C::Integer)),
+    ("numThroughPoints", Is(C::Integer)),
     ("numVectors", Is(C::Integer)),
     ("numDimensions", Is(C::Integer)),
     ("numRows", Is(C::Integer)),
@@ -1259,7 +1260,6 @@ impl ComponentType {
                 ("circumference", Is(Math)),
                 ("centerX", Is(Number)),
                 ("centerY", Is(Number)),
-                ("numThroughPoints", Is(Integer)),
                 ("numericalCenter", Is(Point)),
                 ("throughPoints", ListOf(Point)),
                 // A curve's parameter range, none of a circle's.
@@ -1365,7 +1365,7 @@ impl ComponentType {
                 ("parMin", Is(Number)),
                 ("parMax", Is(Number)),
             ],
-            Curve | EquilibriumCurve => &[
+            Curve | CurveThroughLive | EquilibriumCurve => &[
                 // `function`, `parameterization` or `bezier`, as the
                 // current core names a curve's kind.
                 ("curveType", Is(Text)),
