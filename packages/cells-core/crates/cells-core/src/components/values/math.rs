@@ -857,11 +857,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     // DIAGNOSTICS-2.8).
     let attrs = Attrs::of(ctx.record());
     let expand = written_flag(&attrs.expand);
-    // Read as the document runs where a name reads `expand`, which a write
-    // may then change (`target="$m.expand"`, #4554): what it holds, as
-    // written to start.
+    // Read as the document runs where a write may change it
+    // (`target="$m.expand"`, #4554): what it holds, as written to start.
     let live_expand = live_flag(ctx, &attrs.expand).or_else(|| {
-        (!coords && ctx.reads_prop("expand")).then(|| Source::own(Props::PORTS.expand))
+        (!coords && ctx.writes_prop("expand")).then(|| Source::own(Props::PORTS.expand))
     });
     if let Some(OrRef::Ref(p)) = attrs.renderMode {
         told_word(ctx, "renderMode", p, &["inline", "display"]);
@@ -893,6 +892,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
         None => level_post(simplify, expand)?,
     };
     let mut wiring = planned_math(ctx, ty, coords, &attrs, post)?;
+    // Held as state, which a write may set, as `simplify`'s text is. One
+    // made from another with none written has what that one says.
+    if matches!(&live_expand, Some(Source::Flow(Flow::Alias(Arg::Own(_)))))
+        && (ctx.written_attr_source("expand").is_some() || ctx.extended_value().is_none())
+    {
+        let held = Source::given(f64::from(u8::from(expand)));
+        wiring.replace(Props::PORTS.expand, held);
+    }
     // A `simplify` that is a reference: the expression as written,
     // simplified as the text it names says as the document runs.
     // A copy of a math's value with content of its own and no simplify
@@ -915,7 +922,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
         (Some(OrRef::Ref(p)), _) => Some(Err(*p)),
         (_, Some(level)) => Some(Ok(level)),
         // A write may change it too, as `expand`.
-        _ if !coords && ctx.reads_prop("simplify") => Some(Ok(Source::own(Props::PORTS.simplify))),
+        _ if !coords && ctx.writes_prop("simplify") => Some(Ok(Source::own(Props::PORTS.simplify))),
         _ if live_expand.is_some() => {
             let level = ctx.intern(simplify.unwrap_or("none"));
             Some(Ok(Source::Leaf(Leaf::GivenText(Some(level)))))

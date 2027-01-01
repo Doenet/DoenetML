@@ -197,14 +197,29 @@ impl Reader<'_> {
             return None;
         }
         let row = ListShape::new(rp.of, None).entry_row()?;
+        // A coordinate of what a sort or a shuffle orders, whose kind isn't
+        // settled yet: of points that each keep their own dimension, maths
+        // (#2989, #3444). Those of two have a width of two.
+        let named = |name: &StrId| {
+            ["x", "y", "z", "x1", "x2", "x3"]
+                .iter()
+                .any(|c| c.eq_ignore_ascii_case(self.dast.strings.get(*name).trim()))
+        };
+        let coordinate = rp.of.resolve_prop("componentOrder").is_some()
+            && self.dast.macro_path(m).get(upto).is_some_and(named);
         // What the entry holds, which a sequence's `type` says, not its tag.
         let entry = match self
             .literal_entry_kind(ar, t, p)
-            .or_else(|| self.ref_value_kind(ar, t, p))?
+            .or_else(|| self.ref_value_kind(ar, t, p))
+            .or_else(|| coordinate.then_some(ValueKind::Point))?
         {
             ValueKind::Number if rp.of.row_as_math(row) => EntryKind::Math,
             ValueKind::Number => EntryKind::Number,
             ValueKind::Math => EntryKind::Math,
+            // A point of a sort or a shuffle that keeps each one's own
+            // dimension, a math (#2989): one read as two cells has a width
+            // of two.
+            ValueKind::Point => EntryKind::Math,
             ValueKind::Text => EntryKind::Text,
             ValueKind::Boolean => EntryKind::Boolean,
             _ => return None,

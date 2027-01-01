@@ -382,6 +382,30 @@ impl PlanCtx<'_, '_> {
             .is_some_and(|i| !crate::compile::unread_derived(ty.prop_defs()[i]))
     }
 
+    /// Whether the document reads the element's prop `name` and may write
+    /// it too: an `<updateValue>` names one of it as its target, or an
+    /// input is bound to one.
+    pub(crate) fn writes_prop(&self, name: &str) -> bool {
+        use crate::dast::{NodeId, NodeKind, same_attr};
+        let d = self.p.rd.dast;
+        let names = |m: NodeId| {
+            d.kind(m) == NodeKind::Macro
+                && (d.macro_path(m).last())
+                    .is_some_and(|&part| same_attr(d.strings.get(part).trim(), name))
+        };
+        self.reads_prop(name)
+            && (NodeId::below(d.len()))
+                .filter(|&n| d.kind(n) == NodeKind::Element)
+                .any(|n| {
+                    d.attrs(n).any(|a| {
+                        ["target", "bindValueTo"]
+                            .iter()
+                            .any(|w| same_attr(w, d.attr_name(a)))
+                            && d.attr_children(a).iter().any(|&m| names(m))
+                    })
+                })
+    }
+
     /// The furthest column a `<column>` of the tabular lands at, 0 with
     /// none; None when only a build knows (a column inside a repeat or a
     /// choice). For the tabular itself.

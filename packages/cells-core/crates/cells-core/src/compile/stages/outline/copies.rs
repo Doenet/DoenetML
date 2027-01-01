@@ -3591,6 +3591,19 @@ impl Outlining<'_> {
                         self.outlined(rt_t).elems[one.index()].component_type
                     })
                 }
+                // A conditional that always shows one value of a type is that
+                // value. One with no `<else>` is refused: the list of it is
+                // empty while it shows none (#4457).
+                Some((rt_t, re))
+                    if matches!(self.outlined(rt_t).elems[re.index()].body,
+                        Body::Choice(c) if !self.rd().nothing_in_some(c)
+                            && self.settled.choices[c.index()].conditions.iter().any(Option::is_none)) =>
+                {
+                    self.rd()
+                        .elem_author_type(rt_t, re)
+                        .filter(|&ty| is_one_value(ty))
+                        .unwrap_or(rt)
+                }
                 _ => rt,
             }
             && rt.entry_row().is_none()
@@ -4519,6 +4532,12 @@ impl Outlining<'_> {
                 }
                 return Ok(None);
             }
+            // A math whose tuples are vectors (`createVectors`) holds one
+            // expression, which is as many coordinates as a tuple is.
+            let of_vectors = at.is_some_and(|(rt, re)| {
+                let node = self.outlined(rt).elems[re.index()].node;
+                self.rd().shapes_tuples(node) && !self.rd().attr_flag(node, "createIntervals")
+            });
             match made {
                 // A value copied from a conditional or a group that stands for no one
                 // component is refused here, as an extend is when built:
@@ -4556,7 +4575,7 @@ impl Outlining<'_> {
                     if crate::components::values::math::reads_whole_tuple(component_type)
                         && (held.is_some_and(|n| n >= 2)
                             || held.is_none()
-                                && self.rd().names_live_math(&self.ar, t, p)
+                                && (self.rd().names_live_math(&self.ar, t, p) || of_vectors)
                                 // One written as no tuple (`x+1`) is none.
                                 && at.is_none_or(|(rt, re)| {
                                     self.rd().written_entries(&self.ar, rt, re) != Some(0)
@@ -4569,7 +4588,8 @@ impl Outlining<'_> {
                 // a point or a vector of as many, as one with the math as
                 // its content is (#2989).
                 ExtendAs::Prop("entries")
-                    if (held != Some(2) && self.rd().names_live_math(&self.ar, t, p)
+                    if (held != Some(2)
+                        && (self.rd().names_live_math(&self.ar, t, p) || of_vectors)
                         || held == Some(2)
                             && self.outlined(t).elems[e.index()].copy.unlinked())
                         && at.is_none_or(|(rt, re)| {
@@ -6568,4 +6588,12 @@ mod tests {
             assert_eq!(tpl.plan(e).extend.is_some(), copy, "{name}");
         }
     }
+}
+
+/// Whether a component of type `ty` is one number, math, text or boolean.
+fn is_one_value(ty: ComponentType) -> bool {
+    matches!(
+        crate::components::PropType::Is(ty).value_kind(),
+        Some(ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Boolean)
+    )
 }

@@ -9512,8 +9512,9 @@ impl<'a> SourceReader<'a> {
                     // pick, whatever it holds.
                     && self.branches_alike(&def.branches).is_some()
                     // Lists of points are read case by case, below: each is
-                    // a point of its own (#4584).
+                    // a point of its own (#4584); not yet in an iteration.
                     && !(def.reactive
+                        && steps.iter().all(|s| matches!(s, Step::Elem(_)))
                         && def.branches.iter().all(|&b| {
                             self.iface_member(b, &[]).is_some_and(|x| {
                                 self.elem(b, x).component_type.holds_list_points()

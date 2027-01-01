@@ -130,6 +130,10 @@ impl Planning<'_> {
             {
                 continue;
             }
+            // One the planner holds as state, for a write to set (#4554).
+            if matches!(plan.props.get(pi), Some(Source::Leaf(Leaf::Given(..)))) {
+                continue;
+            }
             let kind = component_type
                 .prop_type(def.name)
                 .and_then(|ty| ty.value_kind());
