@@ -6024,6 +6024,12 @@ steps:
     - do: load
       variant: 2
       expect: { shows: "«≠a» «b2», «c2» «d2», «e2» «f2» 3 [«≠a» «b2»] «g2» «h2», «i2» «j2», «k2» «l2» «m2» «n2», «o2» «p2» 3 2" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "variants 1 and 2 happen to draw the same order of the three groups; the other two shuffles differ"
+        fails:
+            - 'after step 1 (load): shows'
 ```
 
 ```yaml case

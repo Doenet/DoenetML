@@ -903,8 +903,8 @@ fn d75_an_index_past_a_fixed_end_at_any_depth_is_an_error() {
         ("$M[2][2]", false),
         ("$tl[2][1]", false),
         ("$pl[2].xs[2]", false),
-        // Named, not indexed: the blank of a point of two (#2989).
-        ("$pl[2].z", false),
+        // By its name too (#2674).
+        ("$pl[2].z", true),
     ] {
         let doc = load(&format!(r#"{setup}<p name="p">{body}</p>"#)).unwrap();
         let errors: Vec<_> = doc

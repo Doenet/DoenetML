@@ -84,6 +84,13 @@ fn of_a_maths_parts() {
         )),
         ["$u.matrix[1][3]", "$u.matrix[3]", "$w.list[3]"]
     );
+    // A tuple's matrix is one column.
+    assert_eq!(
+        errors(
+            r#"<math name="w">(3,4)</math><math name="t">((1,2),(3,4))</math><p>$w.matrix[2][1] $w.rows[1][1] $w.matrix[3][1] $w.matrix[1][2] $t.matrix[1][1][2]</p>"#
+        ),
+        ["$w.matrix[1][2]", "$w.matrix[3]"]
+    );
     assert_eq!(
         errors(r#"<sort name="i">3 1</sort><p>$i[1] $i[1][1]</p>"#),
         ["$i[1][1]"]

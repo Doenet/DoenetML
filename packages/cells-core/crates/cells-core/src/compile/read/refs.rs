@@ -16788,7 +16788,10 @@ impl SourceReader<'_> {
             let index = IndexPlan::constant(k as i64);
             match self.written_entries_at(ar, at.0, at.1, inside) {
                 // One value is a list of itself.
-                Some(0) if i == 0 && lists => return Ok(()),
+                Some(0) if i == 0 => return Ok(()),
+                // A tuple's matrix is one column: each row has one entry.
+                Some(0) if i == 1 && !lists && k == 1 => return Ok(()),
+                _ if i > 1 && !lists => return Ok(()),
                 Some(n) => {
                     let r = self.entry_written_at(&index, n, at.0, at.1, shown, inside);
                     if r.is_err() {
