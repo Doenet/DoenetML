@@ -7634,7 +7634,7 @@ fn an_inputs_boxes_have_its_least_width() {
         // No size read: its default (#5192).
         (r#"<fractionInput minComponentWidth="-$m"/>"#, 20.0),
         (
-            r#"<matrixInput bindValueTo="$A" minComponentWidth="$m"/>"#,
+            r#"<matrixInput bindValueTo="$A" showSizeControls="false" minComponentWidth="$m"/>"#,
             30.2,
         ),
     ] {
