@@ -1734,20 +1734,22 @@ impl SourceReader<'_> {
         {
             return true;
         }
-        if let Some((ct, e)) = self.static_target(ar, t, p)
-            && self.outlined(ct).elems[e.index()]
-                .component_type
-                .def()
-                .attributes
-                .iter()
-                .any(|k| k.name == "isLatex")
-            && let Some(a) = self.dast.attr_peek(
-                self.outlined(ct).elems[e.index()].attr_node(self.dast, "isLatex"),
-                "isLatex",
-            )
-        {
-            let written = self.attr_text(a).unwrap_or_default();
-            return !written.trim().eq_ignore_ascii_case("false");
+        // One that doesn't say takes what it extends or copies (#4336).
+        let mut at = self.static_target(ar, t, p);
+        for _ in 0..8 {
+            let Some((ct, e)) = at else { break };
+            let el = &self.outlined(ct).elems[e.index()];
+            let mut reads = el.component_type.def().attributes.iter();
+            if !reads.any(|k| k.name == "isLatex") {
+                break;
+            }
+            if let Some(a) = (self.dast).attr_peek(el.attr_node(self.dast, "isLatex"), "isLatex") {
+                let written = self.attr_text(a).unwrap_or_default();
+                return !written.trim().eq_ignore_ascii_case("false");
+            }
+            at = (el.extend)
+                .filter(|q| ar.refs[q.index()].prop.is_none())
+                .and_then(|q| self.static_target(ar, ct, q));
         }
         reader_latex
     }

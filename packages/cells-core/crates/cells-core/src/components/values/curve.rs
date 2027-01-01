@@ -1507,9 +1507,13 @@ struct Outputs {
 /// reference that may bring entries, its value's count at each moment, the
 /// one written being what it is planned with.
 fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, toks: &[Token]) -> Result<Outputs> {
-    let written = match attrs.numOutputs.clone()? {
-        m if m.is_nan() => None,
-        m => Some(m),
+    let written = match attrs.numOutputs.clone() {
+        Ok(m) if m.is_nan() => None,
+        Ok(m) => Some(m),
+        // From a value a reader can change: its formula's whatever it is,
+        // and an info at load ([`info_settings_from_input`], #5422).
+        Err(_) if ctx.attr_reads_an_input("numOutputs") => None,
+        Err(error) => return Err(error),
     };
     let (own, known) = formula_outputs(ctx, toks);
     if known {

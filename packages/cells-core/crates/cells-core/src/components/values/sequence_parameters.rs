@@ -17,7 +17,14 @@ pub(crate) const TYPES: &str = "number, letters, math";
 pub(crate) fn take_out_invalid(d: &mut Dast) {
     let names = Names::default();
     for n in NodeId::below(d.len()) {
-        if d.kind(n) != NodeKind::Element || !matches!(d.str(n), "sequence" | "repeatForSequence") {
+        if d.kind(n) != NodeKind::Element {
+            continue;
+        }
+        if d.str(n) == "selectFromSequence" {
+            length_overspecified(d, n);
+            continue;
+        }
+        if !matches!(d.str(n), "sequence" | "repeatForSequence") {
             continue;
         }
         // None for one made from another, whose type is its source's.
@@ -76,14 +83,19 @@ pub(crate) fn take_out_invalid(d: &mut Dast) {
                 d.take_out(n, a, why);
             }
         }
-        // With all four, `from`, `to` and `step` decide (#3802).
-        if ["from", "to", "step"]
-            .iter()
-            .all(|name| d.attr_peek(n, name).is_some())
-            && let Some(a) = d.attr_peek(n, "length")
-        {
-            d.take_out(n, a, Rejected::Overspecified);
-        }
+        length_overspecified(d, n);
+    }
+}
+
+/// With all four written on `n`, `from`, `to` and `step` decide, and
+/// `length` is ignored (#3802).
+fn length_overspecified(d: &mut Dast, n: NodeId) {
+    if ["from", "to", "step"]
+        .iter()
+        .all(|name| d.attr_peek(n, name).is_some())
+        && let Some(a) = d.attr_peek(n, "length")
+    {
+        d.take_out(n, a, Rejected::Overspecified);
     }
 }
 
