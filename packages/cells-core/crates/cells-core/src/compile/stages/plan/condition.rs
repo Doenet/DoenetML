@@ -1335,6 +1335,64 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The text of condition `nodes`, planned from `scope`, when a math in it
+    /// has an operator with nothing on one side (`2+ = 3`,
+    /// `boolean.written-blanks`), each reference spelled `…`. The words a
+    /// text is compared with are no math: `$t = A+` holds no blank.
+    pub(super) fn blank_in_condition(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Option<String> {
+        fn leaves(tree: Clause, out: &mut Vec<String>) {
+            match tree {
+                Clause::Leaf(s) => out.push(s),
+                Clause::Not(inner) => leaves(*inner, out),
+                Clause::And(parts) | Clause::Or(parts) => {
+                    parts.into_iter().for_each(|part| leaves(part, out));
+                }
+            }
+        }
+        let dangles = |s: &str| {
+            let mut toks = Vec::new();
+            for (i, piece) in s.split('\u{0}').enumerate() {
+                if i % 2 == 1 {
+                    toks.push(Token::Ident("x".into()));
+                } else if expr::tokenize(piece, &mut toks).is_err() {
+                    return false;
+                }
+            }
+            expr::dangling_operator(&toks)
+        };
+        let (spelled, refs) = self.spelled(nodes);
+        let mut clauses = Vec::new();
+        leaves(Clause::parse(&spelled), &mut clauses);
+        clauses.retain(|s| dangles(s));
+        let whole = dangles(&spelled);
+        if !whole && clauses.is_empty() {
+            return None;
+        }
+        // What reading them plans or says was said as the condition was
+        // planned.
+        let (planned, said) = (self.ar.refs.len(), self.ar.warnings.len());
+        let texts: Vec<bool> = (refs.iter())
+            .map(|&m| self.reads_text(t, scope, m) || self.names_text_list(t, scope, m))
+            .collect();
+        self.ar.truncate_refs(planned);
+        self.ar.warnings.truncate(said);
+        // Only a condition with a text in it is read clause by clause:
+        // elsewhere a `||` may be the bars of two absolute values.
+        let blank = match texts.contains(&true) {
+            true => (clauses.iter()).any(|s| !placeholders(s).any(|k| texts[k])),
+            false => whole,
+        };
+        blank.then(|| {
+            let shown = |(i, piece)| if i % 2 == 1 { "…" } else { piece };
+            spelled.split('\u{0}').enumerate().map(shown).collect()
+        })
+    }
+
     /// `simplifyOnCompare` and `expandOnCompare` act only under
     /// `symbolicEquality`: one written on an answer, an award, a when or a
     /// boolean

@@ -1192,7 +1192,7 @@ impl<'a> Planning<'a> {
     /// nothing on one side (`cells-missing-operand`), as a math's text
     /// is (#3509, #3700).
     fn warn_dangling(&mut self, at: NodeId, nodes: &[NodeId]) {
-        use crate::compile::ir::expr::{Token, dangling_operator, missing_operand, tokenize};
+        use crate::compile::ir::expr::{Token, dangling_operator, tokenize};
         let d = self.rd.dast;
         let mut toks = Vec::new();
         let mut text = String::new();
@@ -1212,13 +1212,19 @@ impl<'a> Planning<'a> {
             }
         }
         if dangling_operator(&toks) {
-            self.ar.warn_with(
-                at,
-                crate::compile::ir::expr::MISSING_OPERAND,
-                &missing_operand(&text),
-                [("text", text.trim().to_string())].into(),
-            );
+            self.warn_of_blank(at, &text);
         }
+    }
+
+    /// The warning at `at` that math `text` has an operator with nothing on
+    /// one side.
+    fn warn_of_blank(&mut self, at: NodeId, text: &str) {
+        self.ar.warn_with(
+            at,
+            crate::compile::ir::expr::MISSING_OPERAND,
+            &crate::compile::ir::expr::missing_operand(text),
+            [("text", text.trim().to_string())].into(),
+        );
     }
 
     /// The first reference in award `award` (written in answer `answer`)
@@ -3952,6 +3958,9 @@ impl<'a> Planning<'a> {
             }
             met => met?,
         };
+        if !unread && let Some(text) = self.blank_in_condition(t, w, &nodes) {
+            self.warn_of_blank(w_el, &text);
+        }
         // `$w` is whether its condition holds of the values it names now,
         // while its award's credit is of what the answer submitted.
         let port = if unread || self.rd.own_row(t, w).name == StrId::NONE {
@@ -4216,6 +4225,9 @@ impl<'a> Planning<'a> {
                 ));
                 let mut args = vec![pick, wiring.hidden(Source::constant(0.0))];
                 for nodes in &branches {
+                    if form.content_el == form.el {
+                        self.warn_dangling(form.el, nodes);
+                    }
                     let id = self.answer_math(t, form.e, &els, nodes)?;
                     let correct = wiring.hidden(Source::sym_expr(id, Post::None));
                     let mut compare = compare;
@@ -4239,6 +4251,11 @@ impl<'a> Planning<'a> {
                     els.insert(0, form.content_el);
                 }
                 els.push(answer_el);
+                // As an answer's own content; a `<math>` in it warns at
+                // itself (answer.compare).
+                if form.content_el == form.el {
+                    self.warn_dangling(form.el, &form.nodes);
+                }
                 let id = self.answer_math(t, form.e, &els, &form.nodes)?;
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));
                 let mut compare = compare;

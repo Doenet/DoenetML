@@ -5498,7 +5498,9 @@ impl<'a> PlanCtx<'_, 'a> {
         let planned = self
             .p
             .plan_condition_content(self.t, scope, nodes, compare, wiring)?;
-        self.warn_of_missing_operand(nodes);
+        if let Some(text) = self.p.blank_in_condition(self.t, scope, nodes) {
+            self.warn_of_blank(&text);
+        }
         Ok(planned)
     }
 
@@ -5583,12 +5585,18 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (#3509, DIAGNOSTICS-2.2).
     pub(crate) fn warn_of_missing_operand(&mut self, nodes: &[NodeId]) {
         if let Some(text) = self.dangling_text(nodes) {
-            self.warn_with(
-                crate::compile::ir::expr::MISSING_OPERAND,
-                &crate::compile::ir::expr::missing_operand(&text),
-                &[("text", text.trim().to_string())],
-            );
+            self.warn_of_blank(&text);
         }
+    }
+
+    /// The warning at the element that math `text` has an operator with
+    /// nothing on one side.
+    fn warn_of_blank(&mut self, text: &str) {
+        self.warn_with(
+            crate::compile::ir::expr::MISSING_OPERAND,
+            &crate::compile::ir::expr::missing_operand(text),
+            &[("text", text.trim().to_string())],
+        );
     }
 
     /// The text of content `nodes`, when it has an operator written with
