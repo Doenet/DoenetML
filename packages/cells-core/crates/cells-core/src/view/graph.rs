@@ -1500,9 +1500,15 @@ pub(crate) fn contracts() -> &'static [(&'static str, Contract)] {
                 // One whose parts disagree on how many coordinates they
                 // have has no value, and isn't drawn (`ray.dimensions`).
                 let none = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n));
-                let mut end = |x, y| match none {
-                    true => json!([]),
-                    false => json!([r.num(c, x), r.num(c, y)]),
+                // A part that is a symbol is its one coordinate, no number
+                // (ray.not-numbers, #5440).
+                let mut end = |x, y| {
+                    let (x, y) = (r.num(c, x), r.num(c, y));
+                    match none {
+                        true => json!([]),
+                        false if crate::program::is_whole(x, y) => json!([x]),
+                        false => json!([x, y]),
+                    }
                 };
                 let mut out = props([
                     ("numericalEndpoint", end("endpointX", "endpointY")),

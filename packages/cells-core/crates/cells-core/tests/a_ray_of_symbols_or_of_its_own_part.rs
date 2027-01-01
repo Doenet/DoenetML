@@ -3,8 +3,11 @@
 //! that part, no cycle (#5439).
 
 mod common;
+use cells_core::api::Element;
 use cells_core::testing::test_utils::load;
+use cells_core::view::{DisplayFlags, View};
 use common::{move_point, text};
+use std::collections::HashMap;
 
 fn codes(doc: &cells_core::Document) -> Vec<&str> {
     (doc.diagnostics().iter())
@@ -22,6 +25,16 @@ fn parts_that_are_symbols_keep_their_math() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "B, A, A - B");
     assert!(codes(&doc).is_empty(), "{:?}", codes(&doc));
+    // Drawn by one coordinate each, no number, as the spec case reads it.
+    let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+    let root = view.tree(&doc);
+    let r = view.id_of(doc.resolve_path("r").unwrap()).unwrap();
+    let Element::Component { properties, .. } = &root.elements[&r] else {
+        panic!("an error box");
+    };
+    for end in ["numericalEndpoint", "numericalThroughpoint"] {
+        assert_eq!(properties[end], serde_json::json!([null]), "{end}");
+    }
 }
 
 /// A number is still no point.
