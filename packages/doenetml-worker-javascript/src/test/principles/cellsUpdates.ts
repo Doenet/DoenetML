@@ -176,7 +176,13 @@ export function checkUpdates(folder: "principles/" | "tags/") {
                             failures.filter((f) => f.includes(FATAL_PREFIX)),
                             "a crash",
                         ).toEqual([]);
-                        expect(comparisons).toBeGreaterThan(before);
+                        // A source the core doesn't load (a failure its
+                        // `expectedFailures` marks) sends nothing.
+                        if (
+                            !failures.some((f) => f.startsWith("does not load"))
+                        ) {
+                            expect(comparisons).toBeGreaterThan(before);
+                        }
                         expect(
                             [...missed.keys()].sort(),
                             [...missed.values()].join("\n"),
