@@ -13,7 +13,8 @@ use crate::program::SAMPLES;
 use super::elements::{Contract, Props, props};
 use super::graph::{curve_props, run};
 use super::inputs::{
-    input_credit, math_input_props, parsons_blocks, presentation, shown_items, takes_nothing,
+    input_credit, least_width, math_input_props, parsons_blocks, presentation, shown_items,
+    takes_nothing,
 };
 use super::read::{Reader, children_of_type, described_by, flag, is_tag, list_cells, prop_cell};
 use super::values::num;
@@ -204,7 +205,7 @@ fn box_width(r: &mut Reader<'_>, c: CompIdx) -> f64 {
     }
 }
 
-/// The least width of box `c` of a matrix or a fraction input, in pixels:
+/// The least width of box `c` of a matrix or a fraction input:
 /// its input's `minComponentWidth` (#2996), as the current core's box, whose
 /// renderer reads its own `minWidth`.
 fn least_box_width(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
@@ -216,13 +217,10 @@ fn least_box_width(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             Some(p)
         }
     });
-    // A size in pixels; one in em, which the renderer can't draw, is not
-    // sent (#5192).
     if let Some(p) = input.filter(|&p| prop_cell(doc, p, "minComponentWidth").is_some())
-        && let Some((w, "px")) =
-            crate::components::inputs::text_input::read_size(&r.text(p, "minComponentWidth"))
+        && let Some(width) = least_width(&r.text(p, "minComponentWidth"))
     {
-        out.insert("minWidth".into(), w.into());
+        out.insert("minWidth".into(), width);
     }
 }
 

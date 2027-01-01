@@ -276,6 +276,17 @@ fn as_typed(latex: &str) -> String {
     out
 }
 
+/// The least width of a math input's box that the size `text` says, as its
+/// renderer takes it: a number of pixels, or a multiple of the font size as
+/// written (`10em`). None for one that is neither (#2995, #5192).
+pub(super) fn least_width(text: &str) -> Option<Value> {
+    match crate::components::inputs::text_input::read_size(text)? {
+        (w, "px") => Some(w.into()),
+        (_, "em") => Some(text.trim().into()),
+        _ => None,
+    }
+}
+
 /// What the student typed comes back as the expression the core parsed
 /// it to, as text and as LaTeX (or the number, for a math input bound to
 /// one), with the LaTeX the field is given (#3359).
@@ -457,12 +468,11 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("immediateValueLatex", latex.into()),
         ("rawRendererValue", raw.into()),
     ]);
-    // The least width of its box, in pixels, as its renderer draws it
-    // (mathInput.min-width); one in em, which it can't draw, is not sent.
+    // The least width of its box (mathInput.min-width).
     if prop_cell(r.doc, c, "minWidth").is_some() {
         let text = r.text(c, "minWidth");
-        if let Some((w, "px")) = crate::components::inputs::text_input::read_size(&text) {
-            out.insert("minWidth".into(), w.into());
+        if let Some(width) = least_width(&text) {
+            out.insert("minWidth".into(), width);
         }
     }
     // Its own written flag, else its parent's (an answer's), as the
