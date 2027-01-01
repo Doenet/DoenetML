@@ -60,7 +60,7 @@ component! {
         // A drag keeps its shape, scaled: always (the current core's).
         preserveSimilarity: computed(OpSpec::Copy, [(1.0)]) { boolean },
         allowDilation: echo("true"),
-        addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true=centerAndRadius", "false=none"]),
+        addControls: echo_choice(&["centerandradius", "center", "radius", "none", "true=centerandradius", "false=none"]),
         filled: echo("false"),
         controlOrder: echo("0"),
         // Its points' coordinates: two, as its points' are here (#2989).

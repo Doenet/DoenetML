@@ -46,7 +46,7 @@ component! {
         preserveSimilarity: by_planner { boolean },
         allowDilation: echo("true"),
         allowReflection: echo("true"),
-        addControls: echo_choice(&["centerwidthandheight=centerWidthAndHeight", "center", "widthandheight=widthAndHeight", "none", "true=centerWidthAndHeight", "false=none"]),
+        addControls: echo_choice(&["centerwidthandheight", "center", "widthandheight", "none", "true=centerwidthandheight", "false=none"]),
         filled: echo("false"),
         controlOrder: echo("0"),
         // Its points' coordinates: two, as its points' are here (#2989).

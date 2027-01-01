@@ -37,7 +37,7 @@ component! {
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         showCoordsWhenDragging: echo("true"),
         hideOffGraphIndicator: echo("false"),
-        addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true=both", "false=none"]),
+        addControls: echo_choice(&["both", "none", "xonly", "yonly", "true=both", "false=none"]),
         controlOrder: echo("0"),
         // Whether a click switches it, which the renderer reads (#5536).
         switchable: by_planner { rendered, boolean },

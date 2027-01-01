@@ -97,7 +97,7 @@ component! {
         yGridSpacing: by_planner { rendered },
         // Attributes read back as the current core shows them (ADR 0124).
         identicalAxisScales: echo("false"),
-        addControls: echo_choice(&["none", "all", "slidersonly=slidersOnly", "inputsonly=inputsOnly", "true=all", "false=none"]),
+        addControls: echo_choice(&["none", "all", "slidersonly", "inputsonly", "true=all", "false=none"]),
         controlsPosition: echo_choice(&["left", "bottom", "right", "top"]),
         hideOffGraphIndicators: echo("false"),
         renderer: echo_choice(&["doenet", "prefigure"]),

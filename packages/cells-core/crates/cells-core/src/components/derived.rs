@@ -1223,14 +1223,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo_choice(
         &[ComponentType::Point],
         "addControls",
-        &[
-            "both",
-            "none",
-            "xonly=xOnly",
-            "yonly=yOnly",
-            "true=both",
-            "false=none",
-        ],
+        &["both", "none", "xonly", "yonly", "true=both", "false=none"],
     ),
     echo(&[ComponentType::Point], "controlOrder", "0"),
     echo(&[ComponentType::Number], "renderAsMath", "false"),
