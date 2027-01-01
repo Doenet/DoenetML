@@ -6956,9 +6956,8 @@ a sort or a shuffle, and in an operator), #5717 (the JavaScript core takes each 
 or boolean operator as an operand of its own), #1980 and #5725 (the JavaScript core: in a tag that
 orders, finds or counts, such as a `<sort>` or an `<indexOf>`, `$a $b` with text beside them is one
 item, and `$a$b` with a tag beside them and no text two), #5723 (both cores: a tag inside brackets
-breaks them up, or is refused, and on the JavaScript core so does a reference in an operator), #4704
-and #5724 (the cells core: an entry that is half an expression has no warning, and is an error in an
-operator), #5906 (the same in a list attribute: no warning on either core, and the cells core reads one
+breaks them up, or is refused, and on the JavaScript core so does a reference in an operator),
+#5724 (the cells core: an operand that is half an expression is an error), #5906 (the same in a list attribute: no warning on either core, and the cells core reads one
 entry, the difference), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
 cells core: a point's `xs` with an operator and commas is refused). Open:
 what references to objects with nothing between them are (`<sort>$P$Q</sort>` of points,
@@ -7043,12 +7042,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "/"'
-    cells:
-        ref: "#4704"
-        reason: "the warning is at the list, not at the entry"
-        fails:
-            - 'after the load: no warning at "/"'
-            - 'after the load: unexpected warning cells-missing-operand at "<list name=\"l\">3 / 4</list>"'
 ```
 
 ```yaml case
