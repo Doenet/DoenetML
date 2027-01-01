@@ -253,6 +253,24 @@ pub(crate) fn apply(
     engine.store(Expr::Apply(Box::new(Expr::sym(HEAD)), args))
 }
 
+/// An ODE system's solution `h` as another formula holds it, applied to the
+/// variable `var` of the function that is made of it, or as it shows with
+/// none; any other expression as it is. The solution's own marker is the
+/// whole of a function's value, and has none within a formula.
+pub(crate) fn solution(engine: &mut Engine, h: Handle, var: Option<Handle>) -> Handle {
+    if super::ode::of(engine.expr(h)).is_none() {
+        return h;
+    }
+    let Some(var) = var else {
+        return shown(engine, h);
+    };
+    let whole = [f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
+    let mut f = whole.to_vec();
+    f.extend([h.to_value(), var.to_value()]);
+    f.extend(whole);
+    apply(engine, &f, var, None)
+}
+
 /// The value at the number `x` of the function `f` ([`eval_function`]'s
 /// cells, one piece), which has no formula to show: a number, the blank
 /// outside its domain (#5268), and a tuple of numbers where its expression

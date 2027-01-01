@@ -114,11 +114,13 @@ pub enum SymKind {
         tape: TapeIdx,
     },
     /// Input 0, an expression in `x`, with its values held between inputs 1
-    /// and 2 (`<clampFunction>`): an expression again.
+    /// and 2 (`<clampFunction>`): an expression again. In the variable input
+    /// 3 is, a math cell, where an ODE system's solution is read in it
+    /// (`sym::applied`): the missing value where it is only shown.
     ClampFunction,
     /// Input 0, an expression in `x`, with its values wrapped periodically
     /// into the range from input 1 to input 2 (`<wrapFunctionPeriodic>`): an
-    /// expression again.
+    /// expression again, in input 3 as [`Self::ClampFunction`]'s.
     WrapFunctionPeriodic,
     /// `a x² + b x + c` (inputs 0 to 2) at `SAMPLES` evenly spaced x from
     /// input 3 to input 4: a `<parabola>`'s curve. Numeric, but a run of
@@ -2686,9 +2688,8 @@ impl OpSpec {
                 }
             }
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
-            OpSpec::Sym(
-                SymKind::Sample | SymKind::ClampFunction | SymKind::WrapFunctionPeriodic,
-            ) => 3,
+            OpSpec::Sym(SymKind::Sample) => 3,
+            OpSpec::Sym(SymKind::ClampFunction | SymKind::WrapFunctionPeriodic) => 4,
             OpSpec::Sym(SymKind::SampleQuadratic) => 5,
             OpSpec::Sym(
                 SymKind::Join { n, .. } | SymKind::JoinWith { n, .. } | SymKind::Order { n, .. },

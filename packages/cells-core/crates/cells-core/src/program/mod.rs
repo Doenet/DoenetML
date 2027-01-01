@@ -1828,6 +1828,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = match handle(v(0)) {
                 Some(h) if v(1).is_finite() && v(2).is_finite() => {
                     let (lo, hi) = (v(1), v(2));
+                    let h = crate::sym::applied::solution(engine, h, handle(v(3)));
                     let h = if kind == SymKind::ClampFunction {
                         engine.over_pieces(h, &mut |engine, h| engine.clamp(h, lo, hi))
                     } else {

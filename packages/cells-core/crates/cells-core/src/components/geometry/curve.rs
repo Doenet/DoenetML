@@ -5,8 +5,8 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::curve::{
-    self as function, FunctionParts, evaluated_named, first_variable, function_curve, plan_domain,
-    read_as_applied, whole_line,
+    self as function, FunctionParts, evaluated_named, first_variable, function_curve,
+    is_ode_solution, plan_domain, read_as_applied, whole_line,
 };
 use crate::components::values::math::{live_flag, written_flag};
 use crate::components::{ComponentType, ConstrainTarget, Flipped, OrRef};
@@ -702,7 +702,7 @@ fn function_children(
             Some(_) => return Ok(Vec::new()),
             None if matches!(
                 ctx.lone_element(&[n]).as_deref(),
-                Some("piecewiseFunction" | "function")
+                Some("piecewiseFunction" | "function" | "clampFunction" | "wrapFunctionPeriodic")
             ) =>
             {
                 out.push(n);
@@ -716,13 +716,21 @@ fn function_children(
     Ok(out)
 }
 
-/// Whether reference `p` names a function itself, not a prop of one or an
-/// evaluation.
+/// Whether reference `p` names a function itself, or an ODE system's
+/// solution, which is one, not another prop or an evaluation.
 fn names_function(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
+    if is_ode_solution(ctx, &[Token::Cell(p)]) {
+        return Ok(true);
+    }
     Ok(ctx.ref_prop_name(p).is_none()
         && matches!(
             ctx.reference_type(p)?,
-            Some(ComponentType::Function | ComponentType::PiecewiseFunction)
+            Some(
+                ComponentType::Function
+                    | ComponentType::PiecewiseFunction
+                    | ComponentType::ClampFunction
+                    | ComponentType::WrapFunctionPeriodic
+            )
         ))
 }
 
