@@ -3587,7 +3587,18 @@ impl<'a> Planning<'a> {
                 Source::constant(0.0)
             } else {
                 let scope = self.rd.own_row(t, e).name_scope;
+                // A list of texts, of what it holds too (a repeat): compared
+                // entry by entry (answer.text-list).
+                let listed = self.text_list_compare(
+                    t,
+                    e,
+                    content_el,
+                    &[el],
+                    Arg::Own(ports.submitted),
+                    &mut wiring,
+                )?;
                 let correct = match text_child {
+                    _ if let Some(listed) = listed => listed,
                     // A `<text>` child with no content of its own (an
                     // extend): its value.
                     Some(node) if content.is_empty() => {
@@ -3607,23 +3618,10 @@ impl<'a> Planning<'a> {
                         self.text_compared(t, scope, &[el], &mut wiring, sides)?
                     }
                     _ => {
-                        // A list of texts: compared entry by entry
-                        // (answer.text-list).
-                        if let Some(listed) = self.text_list_compare(
-                            t,
-                            e,
-                            content_el,
-                            &[el],
-                            Arg::Own(ports.submitted),
-                            &mut wiring,
-                        )? {
-                            listed
-                        } else {
-                            let correct =
-                                self.plan_text_content(t, e, scope, &mut wiring, content_el)?;
-                            let sides = [Arg::Own(ports.submitted), Arg::Own(correct)];
-                            self.text_compared(t, scope, &[el], &mut wiring, sides)?
-                        }
+                        let correct =
+                            self.plan_text_content(t, e, scope, &mut wiring, content_el)?;
+                        let sides = [Arg::Own(ports.submitted), Arg::Own(correct)];
+                        self.text_compared(t, scope, &[el], &mut wiring, sides)?
                     }
                 };
                 Source::own(correct)
