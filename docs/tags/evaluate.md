@@ -202,6 +202,99 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '\infty -\infty -\infty \infty \infty|\infty -\infty' }, { name: q, shows: '0 0 \infty -\infty NaN|\sin(\infty)' }] }
 ```
 
+```yaml case
+name: a pair is a point's content or coords, a circle's or a rectangle's center, a vector's displacement and a text's anchor
+doenetML: |
+    <number name="k">1</number><setup><function name="f">(x+1,2x)</function><function name="g" symbolic="false">(x+1,2x)</function><function name="h">(x+$k,2x)</function></setup>
+    <graph name="gr">
+      <circle name="c" center="$$f(3)"/>
+      <point name="P">$$f(3)</point>
+      <point name="Q" coords="$$f(3)"/>
+      <vector name="v" displacement="$$f(3)"/>
+      <rectangle name="r" center="$$f(3)"/>
+      <text name="a" anchor="$$f(3)">a</text>
+      <circle name="cg" center="$$g(3)"/>
+      <circle name="ch" center="$$h(3)"/>
+    </graph>
+expect:
+    renders:
+        c: { center: [4, 6] }
+        P: { coords: [4, 6] }
+        Q: { coords: [4, 6] }
+        v: { tail: [0, 0], head: [4, 6] }
+        a: { anchor: [4, 6] }
+        cg: { center: [4, 6] }
+        ch: { center: [4, 6] }
+    references:
+        - { ref: $r.center, value: "(4,6)" }
+expectedFailures:
+    cells:
+        ref: "#5958"
+        reason: "the evaluation isn't read as a pair: the circles and the rectangle have no center, and the other four are errors"
+        fails:
+            - "after the load: renders c: center"
+            - "after the load: renders P: it is not drawn"
+            - "after the load: renders Q: it is not drawn"
+            - "after the load: renders v: it is not drawn"
+            - "after the load: renders a: it is not drawn"
+            - "after the load: renders cg: center"
+            - "after the load: renders ch: center"
+            - "after the load: $r.center is"
+            - 'unexpected warning doenet-w0033 at "<circle'
+            - 'unexpected error cells-bad-math at "<point name=\"P\">'
+            - 'unexpected error cells-bad-math at "<point name=\"Q\"'
+            - 'unexpected error cells-bad-math at "<vector'
+            - 'unexpected error cells-bad-math at "<rectangle'
+            - 'unexpected error cells-bad-math at "<text'
+```
+
+```yaml case
+principle: VALUES-1.1
+name: a pair that is a center, coordinates, a displacement or an anchor follows what its input reads
+doenetML: |
+    <setup><function name="f">(x+1,2x)</function></setup>
+    <graph name="gr">
+      <point name="A">(3,0)</point>
+      <circle name="c" center="$$f($A.x)"/>
+      <point name="Q" coords="$$f($A.x)"/>
+      <vector name="v" displacement="$$f($A.x)"/>
+      <text name="a" anchor="$$f($A.x)">a</text>
+    </graph>
+expect:
+    renders:
+        c: { center: [4, 6] }
+        Q: { coords: [4, 6] }
+        v: { tail: [0, 0], head: [4, 6] }
+        a: { anchor: [4, 6] }
+steps:
+    - do: drag
+      name: A
+      to: [1, 0]
+      expect:
+          renders:
+              c: { center: [2, 2] }
+              Q: { coords: [2, 2] }
+              v: { tail: [0, 0], head: [2, 2] }
+              a: { anchor: [2, 2] }
+expectedFailures:
+    cells:
+        ref: "#5958"
+        reason: "the evaluation isn't read as a pair: the circle has no center, and the others are errors"
+        fails:
+            - "after the load: renders c: center"
+            - "after the load: renders Q: it is not drawn"
+            - "after the load: renders v: it is not drawn"
+            - "after the load: renders a: it is not drawn"
+            - "after step 1 (drag): renders c: center"
+            - "after step 1 (drag): renders Q: it is not drawn"
+            - "after step 1 (drag): renders v: it is not drawn"
+            - "after step 1 (drag): renders a: it is not drawn"
+            - 'unexpected warning doenet-w0033 at "<circle'
+            - 'unexpected error cells-bad-math at "<point'
+            - 'unexpected error cells-bad-math at "<vector'
+            - 'unexpected error cells-bad-math at "<text'
+```
+
 ## Symbolic or numerical
 
 ### evaluate.symbolic: as the function's `symbolic` says, or `forceSymbolic` and `forceNumeric`

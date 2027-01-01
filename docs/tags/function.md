@@ -853,6 +853,32 @@ expectedFailures:
             - "after the load: p shows"
 ```
 
+```yaml case
+principle: [ATTRIBUTES-1.2, DIAGNOSTICS-2.9]
+name: numOutputs from a math input is an info at load, and read as not written while it isn't the formula's count
+doenetML: |
+    <mathInput name="n" prefill="2"/><setup><function name="f" numOutputs="$n">(x, x+1)</function></setup>
+    <p name="p">$f.numOutputs|$$f(3)</p>
+expect: { showsOf: [{ name: p, shows: "2|( 3, 4 )" }], diagnostics: [{ level: info, marks: 'numOutputs="$n"' }] }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "2|( 3, 4 )" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #5422"
+        reason: "no info at load, and the count is taken as it is"
+        fails:
+            - 'no info at "numOutputs=\"$n\""'
+            - "after step 1 (typeMath): p shows"
+    cells:
+        ref: "#5422"
+        reason: "the function is refused"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "numOutputs=\"$n\""'
+            - 'unexpected error cells-banned at "<function'
+            - "after step 1 (typeMath): p shows"
+```
+
 ### function.formula-follows: a formula written from a value follows it, and a reload keeps it
 
 **Statement.** A formula that holds a reference (to a number, a math, a math input) is computed

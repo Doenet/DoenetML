@@ -2347,6 +2347,25 @@ expect:
         - { name: t, shows: "13 13 13 13 31 13 13 13" }
 ```
 
+```yaml case
+name: .z of a vector of two coordinates names nothing
+doenetML: <setup><vector name="v">(1,2)</vector></setup><p>[$v.z]</p>
+expect: { shows: "[⟦⟧]", diagnostics: [{ level: error, marks: $v.z }] }
+expectedFailures:
+    js:
+        ref: "#3241"
+        reason: "a blank with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$v.z"'
+    cells:
+        ref: "#2674"
+        reason: "a blank with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$v.z"'
+```
+
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
 
 **Rule.**

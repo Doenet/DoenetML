@@ -275,6 +275,53 @@ expectedFailures:
             - "after the load: p shows"
 ```
 
+```yaml case
+principle: ANSWERS-1.2
+name: an answer holding a problem and no award takes a submission, its response a blank and its credit 0
+doenetML: |
+    <answer name="ans"><parsons name="a"><label>a</label><block>o</block><block>q</block></parsons></answer>
+    <p name="p">$ans.numSubmissions $ans.creditAchieved</p><p name="q">[$ans.submittedResponses]</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "1 0" }, { name: q, shows: "[＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#5244"
+        reason: "the response is nothing, not a blank"
+        fails:
+            - "after step 1 (submit): q shows"
+    cells:
+        ref: "#5244"
+        reason: "the answer is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer'
+            - "after step 1 (submit): Error"
+```
+
+```yaml case
+principle: ANSWERS-1.2
+name: an empty solution is a blank among the responses of an answer that has a math input too
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><parsons name="a"><label>a</label><block>o</block><block>q</block></parsons></answer>
+    <p name="q">[$ans.submittedResponses]</p>
+expect: {}
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: q, shows: "[3, ＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#5244"
+        reason: "the problem's response is nothing, not a blank"
+        fails:
+            - "after step 2 (submit): q shows"
+    cells:
+        ref: "#5244"
+        reason: "the record is one blank, without the math input"
+        fails:
+            - "after step 2 (submit): q shows"
+```
+
 ### parsons.partial-credit: the longest run of blocks in a right order, over the blocks needed
 
 **Statement.** `$p.partialCredit` is a number from 0 to 1: the length of the longest run of blocks

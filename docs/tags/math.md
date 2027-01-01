@@ -2196,6 +2196,26 @@ expectedFailures:
             - "after step 7 (drag): Error: a <_error> has no part head to drag"
 ```
 
+```yaml case
+name: a row from rows and a column from columns of a math holding a matrix are vectors
+doenetML: |
+    <setup><math name="M" format="latex">\begin{bmatrix}1&amp;2\\3&amp;4\end{bmatrix}</math><math name="i" createIntervals>(3,4)</math><math name="j" createIntervals>(1,3)</math></setup>
+    <p><boolean>$M.rows[2] = ⟨3,4⟩</boolean>|<boolean>$M.rows[2] = $i</boolean>|<boolean>$M.columns[1] = ⟨1,3⟩</boolean>|<boolean>$M.columns[1] = $j</boolean></p>
+    <p>$M.rows[2]|$M.columns[1]</p>
+expect: { shows: "true|false|true|false ( 3, 4 )|( 1, 3 )" }
+expectedFailures:
+    js:
+        ref: "#3495"
+        reason: "a row from rows and a column from columns are matrices, equal to no vector"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3495"
+        reason: "a row from rows and a column from columns are matrices, equal to no vector"
+        fails:
+            - "after the load: shows"
+```
+
 ### math.list: `list` is a tuple's entries as a list; `numListItems` is retired
 
 **Statement.** `$m.list` is the entries of a math holding a tuple or a vector, as a list, so a

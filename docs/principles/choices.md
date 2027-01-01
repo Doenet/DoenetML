@@ -10719,6 +10719,20 @@ steps:
     - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: e, shows: "Enter «a»: [answer]" }, { name: q, shows: "«ta»" }] } }
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: a select extending what names nothing adds no variants, and is one error at the reference
+doenetML: <select extend="$nothing"/><p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: $nothing }] }
+expectedFailures:
+    cells:
+        ref: "#5060"
+        reason: "the select is also refused, and there are 100 variants"
+        fails:
+            - "after the load: the variants are named"
+            - 'after the load: unexpected error cells-banned at "<select extend='
+```
+
 ### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them
 
 **Rule.** With unique variants, the document's combinations are put in one fixed shuffled order,

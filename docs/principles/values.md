@@ -4924,6 +4924,43 @@ expectedFailures:
 
 ---
 
+```yaml case
+principle: REFERENCES-2.2
+name: a label read as a number in an attribute, a point's xs or a matrix's row is an error at the reference
+doenetML: |
+    <setup><label name="k">3</label></setup>
+    <p name="s"><sequence to="$k"/></p>
+    <p name="p"><point xs="$k 1"/></p>
+    <p name="m"><matrix><row>$k 1</row></matrix></p>
+expect:
+    showsOf:
+        - { name: s, shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10 ⟦⟧" }
+        - { name: p, shows: "(＿, 1) ⟦⟧" }
+        - { name: m, shows: '\begin{bmatrix} ＿ & 1 \end{bmatrix} ⟦⟧' }
+    diagnostics: [{ level: error, marks: $k }, { level: error, marks: $k }, { level: error, marks: $k }]
+expectedFailures:
+    js:
+        ref: "#4976"
+        reason: "the label is a warning each time, with no error box"
+        fails:
+            - "after the load: s shows"
+            - "after the load: p shows"
+            - "after the load: m shows"
+            - 'after the load: no error at "$k"'
+            - 'unexpected warning doenet-w0203 at "$k"'
+            - 'unexpected info doenet-i0014 at "<sequence'
+            - 'unexpected warning doenet-w0107 at "<row>'
+            - 'unexpected warning doenet-w0106 at "xs='
+    cells:
+        ref: "#4976"
+        reason: "the label's text is read as the number 3, with no diagnostic"
+        fails:
+            - "after the load: s shows"
+            - "after the load: p shows"
+            - "after the load: m shows"
+            - 'after the load: no error at "$k"'
+```
+
 ## What a value tag reads from what is written
 
 ### VALUES-1.6: the operator words and tests in a `<boolean>` are keywords, in any case

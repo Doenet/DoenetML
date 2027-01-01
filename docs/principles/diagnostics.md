@@ -8068,6 +8068,33 @@ expectedFailures:
 
 ---
 
+```yaml case
+principle: REPEATS-1.3
+name: a reference past what a repeat makes, now or after it shrinks, has an info from the load
+doenetML: |
+    <mathInput name="n" prefill="3"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><p name="q">$v</p></repeatForSequence>
+    <div name="p">[$r[2].q|$r[5].q]</div>
+expect:
+    showsOf: [{ name: p, shows: "[2|＿]" }]
+    diagnostics: [{ level: info, marks: 'to="$n"' }, { level: info, marks: "$r[2].q" }, { level: info, marks: "$r[5].q" }]
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "[＿|＿]" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "[2|＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#3395, #3949"
+        reason: "no info at load at to or at $r[2].q, and none at $r[2].q once the repeat shrinks"
+        fails:
+            - 'no info at "to=\"$n\""'
+            - 'no info at "$r[2].q"'
+    cells:
+        ref: "#3395, #5180"
+        reason: "no info at load at either reference to a paragraph of an iteration"
+        fails:
+            - 'no info at "$r[2].q"'
+            - 'no info at "$r[5].q"'
+```
+
 ## Tier 3
 
 - **Which code a condition gets, and the words of its message, are not the rule.** The examples
