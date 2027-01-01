@@ -493,21 +493,20 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             error.map_or(Value::Null, Value::from),
         );
     }
-    // The names its editor shows as functions, where one of the attributes
-    // that change them is written (CORE-REQUESTS row 38).
+    // The names its editor shows as functions (CORE-REQUESTS row 38): the
+    // editor's own defaults are the JavaScript core's.
     let attr = |name: &str| r.doc.attr_through(c, name);
     let (additional, removed, reset) = (
         attr("additionalFunctionNames"),
         attr("removedFunctionNames"),
         attr("resetFunctionNames"),
     );
-    if let Some(names) = crate::components::inputs::math_input::effective_function_names(
+    let names = crate::components::inputs::math_input::effective_function_names(
         additional.as_deref(),
         removed.as_deref(),
         reset.as_deref(),
-    ) {
-        out.insert("effectiveFunctionNames".into(), names.into());
-    }
+    );
+    out.insert("effectiveFunctionNames".into(), names.into());
     presentation(r, c, &mut out);
     input_credit(r, c, false, &mut out);
     out

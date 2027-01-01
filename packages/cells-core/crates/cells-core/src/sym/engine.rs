@@ -1081,10 +1081,8 @@ impl Engine {
     pub fn notation_text(&self, latex: &str, rows: bool) -> String {
         let display = super::Display::default();
         let text_of = |latex: &str| -> Option<String> {
-            let mut p = me::LatexToAst::new(latex_options());
             let wrapped = super::latex_input::wrap_words(latex, true, false);
-            let e = p
-                .convert(&wrapped)
+            let e = convert_latex(latex_options(), &wrapped)
                 .ok()
                 .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
                 .map(me::expr::flatten)?;
@@ -1138,8 +1136,8 @@ impl Engine {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
-            let mut p = me::LatexToAst::new(latex_options());
-            p.convert(&super::latex_input::wrap_words(latex, true, false))
+            let wrapped = super::latex_input::wrap_words(latex, true, false);
+            convert_latex(latex_options(), &wrapped)
                 .map(|e| super::workarounds::signs_apart(e, latex))
                 .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
                 .map(me::expr::flatten)
@@ -1658,8 +1656,7 @@ impl Engine {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
-            let mut p = me::LatexToAst::new(latex_options());
-            me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?)
+            me::expr::flatten(convert_latex(latex_options(), latex).map_err(|e| e.to_string())?)
         };
         to_tree(&e).ok_or_else(|| format!("'{latex}' is not supported in a math cell"))
     }
@@ -1668,8 +1665,8 @@ impl Engine {
     /// builder tree says it as written (an inequality, `x \ge 1`), as its
     /// intervals and points (`[1, \infty)`).
     pub fn latex_subset<L: Leaf>(&mut self, latex: &str, var: &str) -> Result<Tree<L>, String> {
-        let mut p = me::LatexToAst::new(latex_options());
-        let e = me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?);
+        let e = convert_latex(latex_options(), latex).map_err(|e| e.to_string())?;
+        let e = me::expr::flatten(e);
         let none = || format!("'{latex}' names no subset of the reals");
         let var = self.convert_text(var).unwrap_or_else(|_| Expr::sym(var));
         match super::subset::Subset::read(&me::to_intervals(&e), &var) {
@@ -4417,6 +4414,44 @@ pub(crate) fn latex_options() -> me::LatexToAstOptions {
         parse_scientific_notation: false,
         ..Default::default()
     }
+}
+
+/// The functions LaTeX applies beyond the engine's own: DoenetML's
+/// ([`DOENET_APPLIED`]), and those the engine's text parser alone applies
+/// (math.functions, #5950).
+const LATEX_APPLIED: &[&str] = &["mod", "re", "im", "cbrt", "nthroot"];
+
+/// Those with a LaTeX command of their own, which the editor writes.
+const LATEX_COMMANDS: &[&str] = &["max", "min", "gcd"];
+
+/// `latex` read with `opts`, where `\operatorname{max}(x, 3)` is the
+/// function, as `max(x, 3)` is in text, and so is `\max(x, 3)`. With no
+/// argument after it a name is a symbol (`v_{\operatorname{max}}`), and a command
+/// is refused, as are those of another meaning (`\sum_{i=1}^n i`).
+pub(crate) fn convert_latex(
+    mut opts: me::LatexToAstOptions,
+    latex: &str,
+) -> Result<Expr, me::ParseError> {
+    let names = || DOENET_APPLIED.iter().chain(LATEX_APPLIED);
+    let mut rest = latex;
+    let mut refused = false;
+    while let Some(at) = rest.find('\\') {
+        let after = &rest[at + 1..];
+        let end = after.find(|c: char| !c.is_ascii_alphabetic());
+        let (name, next) = after.split_at(end.unwrap_or(after.len()));
+        if names().any(|n| *n == name) {
+            let next = next.trim_start();
+            let next = (next.strip_prefix("\\left")).map_or(next, str::trim_start);
+            refused |= !LATEX_COMMANDS.contains(&name) || !next.starts_with(['(', '{', '^']);
+        }
+        // A command of one character (`\\`) is that character.
+        let one = after.chars().next().map_or(0, char::len_utf8);
+        rest = &after[name.len().max(one)..];
+    }
+    if !refused {
+        (opts.function_symbols).extend(names().map(|n| n.to_string()));
+    }
+    me::LatexToAst::new(opts).convert(latex)
 }
 
 /// A number as math text the engine parses back to it: `-3`, `0.5`,
