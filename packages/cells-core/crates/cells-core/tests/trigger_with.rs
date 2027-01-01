@@ -106,3 +106,29 @@ fn a_number_entered_again_does_not_trigger() {
         assert_eq!(doc.rendered_text(n), presses, "the blur after {typed:?}");
     }
 }
+
+/// A chain of buttons, each pressed by the one before, runs whole however
+/// long it is, and a loop of them stops (#3016).
+#[test]
+fn a_long_chain_runs_whole_and_a_loop_stops() {
+    let links: String = (1..80)
+        .map(|k| {
+            format!(
+                r#"<updateValue name="u{k}" triggerWith="$u{}" target="$n" newValue="$n+1" type="number"/>"#,
+                k - 1
+            )
+        })
+        .collect();
+    for (first, wanted) in [("", 80.0), (r#"triggerWith="$u79""#, 81.0)] {
+        let src = format!(
+            r#"<number name="n">0</number><updateValue name="u0" {first} target="$n" newValue="$n+1" type="number"/>{links}"#
+        );
+        let mut doc = load(&src).unwrap();
+        let (u, n) = (
+            doc.resolve_path("u0").unwrap(),
+            doc.resolve_path("n").unwrap(),
+        );
+        doc.act(u, "updateValue", &[]);
+        assert_eq!(doc.rendered_text(n), wanted.to_string(), "{first}");
+    }
+}

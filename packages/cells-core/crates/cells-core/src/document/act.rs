@@ -7,7 +7,8 @@
 //! `triggerWhen` went from false to true, and each whose `triggerWith`
 //! (or `triggerWhenObjectsClicked`, `...Focused`) names a component that
 //! acted in the tick, is pressed as a tick of its own, in document order,
-//! and so on from those, at most [`MAX_FOLLOW_UPS`] in all. A click or a
+//! and so on from those, at most [`MAX_FOLLOW_UPS`] in all, or as many as
+//! there are such buttons where that is more. A click or a
 //! focus of one gesture on several objects presses each once
 //! ([`Gesture`]).
 
@@ -707,7 +708,7 @@ impl Document {
     /// A tick, and its follow-ups (ADR 0042): each button the tick
     /// pressed, by a condition's rise or by acting on what it waits on
     /// (`fired`, the actions the tick carried out), pressed as a tick of
-    /// its own in document order, then theirs, at most `MAX_FOLLOW_UPS`.
+    /// its own in document order, then theirs, a bounded number.
     /// Their outcomes fold into the first's.
     pub(super) fn tick_and_follow(
         &mut self,
@@ -919,7 +920,9 @@ impl Document {
         let mut queue: VecDeque<Key> = self.follow_ups(&before, &fired).into();
         self.gesture.now = false;
         while let Some(key) = queue.pop_front() {
-            if out.follow_ups == MAX_FOLLOW_UPS {
+            // A chain in which each button is pressed once runs whole,
+            // however long; a loop stops (#3016).
+            if out.follow_ups as usize >= self.pressed.len().max(MAX_FOLLOW_UPS as usize) {
                 break;
             }
             let Some(c) = self.pressed.iter().copied().find(|&c| self.key(c) == key) else {
