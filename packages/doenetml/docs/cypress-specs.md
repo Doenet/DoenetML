@@ -335,8 +335,7 @@ reload/host cases, which move to family 7.
      - `tagSpecific/fractioninput.cy.js`: ported whole in `prototype/fractionInputTag.cy.js`
      - `tagSpecific/codeeditor.cy.js`: **ported** in `prototype/codeeditorTag.cy.js`. The
        results viewer's state is checked on what it draws (`#editor::p1`). Not ported: the
-       two cases skipped in the original, and the Comlink keystroke race. A self-reference
-       shows "Error: error", not a circular dependency: a known failure.
+       two cases skipped in the original, and the Comlink keystroke race.
    - Needs contract item 4 (inputs an answer creates for itself).
    - **Ported** in `prototype/textInputUiTag.cy.js` and `prototype/answerChecksTag.cy.js`: the
      cases of `tagSpecific/textinput.cy.js` and `tagSpecific/answer.cy.js` that run as written,
@@ -501,9 +500,7 @@ reload/host cases, which move to family 7.
        in `prototype/mathTag.cy.js` and `prototype/textTag.cy.js`. A copy made by a macro is
        found by the id the prototype gives it, its parent's name and its place (`p1:1`), an
        author-visible difference from `DoenetViewer`. The texts and maths are dragged with
-       `dragInGraph`. Known failure: the anchor of a math's value drawn in a
-       graph, read through a collect of the graph, doesn't follow a drag. The math reload case
-       passes.
+       `dragInGraph`. The math reload case passes.
    - Errors: `errorsAndWarnings/errors.cy.js`
    - Text-only rendering specs (port only as smoke tests, since Vitest covers them):
    - **Ported** whole in `prototype/`: `listsamplersTag`, `collectsortshuffleTag` and
