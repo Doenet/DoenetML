@@ -126,12 +126,16 @@ export function buildSlopeFieldData({
 
     const stride = forEachLatticePoint(bounds, grid, maxMarks, (x, y) => {
         const slope = f(x, y);
-        if (!Number.isFinite(slope)) {
-            // Outside the function's domain: draw nothing here.
+        if (Number.isNaN(slope)) {
+            // Outside the function's domain, or 0/0: draw nothing here.
             return;
         }
 
-        const d = scaledDisplacement(1, slope, scale, markLength);
+        // Where the slope is infinite, of either sign, the mark is upright,
+        // as a line of that slope is.
+        const d = Number.isFinite(slope)
+            ? scaledDisplacement(1, slope, scale, markLength)
+            : scaledDisplacement(0, 1, scale, markLength);
         if (d === null) {
             return;
         }

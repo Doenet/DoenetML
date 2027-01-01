@@ -55,12 +55,13 @@ function numberOrNull(value: unknown): number | null {
 }
 
 /** One output of a field's function: its value at a point, `null` where it has
- * none or an infinite one, as both cores' renderers draw no mark at either
- * (a slope field should have an upright one at an infinite slope: #5698). A
- * function of one input ignores `y`: the second argument of one is another
- * setting, not an input. */
+ * none, or an infinite one where not `infinite`. Both cores' renderers draw an
+ * upright mark at an infinite slope (slopeField.marks) and no arrow at a
+ * vector with an infinite part. A function of one input ignores `y`: the
+ * second argument of one is another setting, not an input. */
 function outputOf(
     definition: any,
+    infinite: boolean,
 ): ((x: number, y: number) => number | null) | null {
     if (typeof definition?.functionType !== "string") return null;
     let f: (...args: number[]) => unknown;
@@ -71,7 +72,10 @@ function outputOf(
     }
     return (x, y) => {
         try {
-            return numberOrNull(definition.numInputs > 1 ? f(x, y) : f(x));
+            const value = definition.numInputs > 1 ? f(x, y) : f(x);
+            return infinite && Math.abs(value as number) === Infinity
+                ? (value as number)
+                : numberOrNull(value);
         } catch {
             return null;
         }
@@ -103,7 +107,7 @@ export function describeField(
     if (kind === "pegboard") return lattice;
     const outputs: ReturnType<typeof outputOf>[] =
         props.haveFunction === true && Array.isArray(props.fDefinitions)
-            ? props.fDefinitions.map(outputOf)
+            ? props.fDefinitions.map((d) => outputOf(d, !vector))
             : [];
     const { dx, dy, xOffset, yOffset } = lattice;
     const markLength = numberOrNull(props.markLength);

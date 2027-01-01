@@ -46,27 +46,6 @@ expect:
         b: { marks: [[6, 0, upright], [-6, 0, upright], [0, 0, null]] }
         c: { marks: [[1, 3, 0], [0, 3, upright]] }
         d: { marks: [[1, 3, 1.5], [0, 3, upright], [3, 3, null], [-1, 3, null]] }
-expectedFailures:
-    js:
-        ref: "#5698"
-        reason: "no mark there"
-        fails:
-            - "after the load: renders a: marks: at (0, 4) it draws none, expected an upright mark"
-            - "after the load: renders a: marks: at (0, -4) it draws none, expected an upright mark"
-            - "after the load: renders b: marks: at (6, 0) it draws none, expected an upright mark"
-            - "after the load: renders b: marks: at (-6, 0) it draws none, expected an upright mark"
-            - "after the load: renders c: marks: at (0, 3) it draws none, expected an upright mark"
-            - "after the load: renders d: marks: at (0, 3) it draws none, expected an upright mark"
-    cells:
-        ref: "#5698"
-        reason: "no mark there"
-        fails:
-            - "after the load: renders a: marks: at (0, 4) it draws none, expected an upright mark"
-            - "after the load: renders a: marks: at (0, -4) it draws none, expected an upright mark"
-            - "after the load: renders b: marks: at (6, 0) it draws none, expected an upright mark"
-            - "after the load: renders b: marks: at (-6, 0) it draws none, expected an upright mark"
-            - "after the load: renders c: marks: at (0, 3) it draws none, expected an upright mark"
-            - "after the load: renders d: marks: at (0, 3) it draws none, expected an upright mark"
 ```
 
 ```yaml case
