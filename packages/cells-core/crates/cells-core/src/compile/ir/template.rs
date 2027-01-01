@@ -922,6 +922,32 @@ pub(crate) fn graph_of_value<'a>(
     }
 }
 
+/// Whether reference `child` of template `t` makes a value where it is: it
+/// names a property or an entry, or the item or the index of an iteration it
+/// is in (`$v`), which no source writes.
+pub(crate) fn makes_a_value<'t>(
+    outlined: impl Fn(TemplateId) -> &'t Outlined,
+    t: TemplateId,
+    child: &RefChild,
+    dast: &crate::dast::Dast,
+) -> bool {
+    if child.makes_a_value(dast) {
+        return true;
+    }
+    let &[name] = dast.macro_path(child.node) else {
+        return false;
+    };
+    let mut at = Some(t);
+    while let Some(t) = at {
+        let tpl = outlined(t);
+        if (tpl.elems.iter()).any(|e| e.node == NodeId::NONE && e.name == name) {
+            return true;
+        }
+        at = tpl.parent.map(|(up, _)| up);
+    }
+    false
+}
+
 /// The place (from 1) of each value a reference makes in a graph in the
 /// graph's `valueAnchors`, by the reference, of which each copy of what
 /// holds it has its own ([`graph_of_value`]). They are counted over every
@@ -936,7 +962,12 @@ pub(crate) fn value_places(
     for (t, (tpl, tables)) in templates.iter().zip(tables).enumerate() {
         for (child, plan) in tpl.ref_children.iter().zip(&tables.ref_child_plans) {
             if let RefChildPlan::Ref(p) = plan
-                && child.makes_a_value(dast)
+                && makes_a_value(
+                    |t| &templates[t.index()],
+                    TemplateId::from_index(t),
+                    child,
+                    dast,
+                )
                 && graph_of_value(|t| &templates[t.index()], TemplateId::from_index(t), child)
                     .is_some()
             {

@@ -197,3 +197,32 @@ fn a_value_in_a_repeat_of_the_graph_has_one_in_each_iteration() {
         assert_eq!(places(&reloaded, "g"), more);
     }
 }
+
+/// So is an iteration's own item or index drawn there, `$v` and `$i`; a math
+/// that reads one keeps its own, as it did.
+#[test]
+fn an_item_drawn_in_a_repeat_of_the_graph_has_one_too() {
+    let source = r#"<graph name="g"><repeat for="1 x/2" valueName="v" indexName="i">$v<group>$i</group><math>$v+1</math></repeat><repeatForSequence type="letters" from="a" to="b" valueName="l">$l</repeatForSequence></graph>"#;
+    for load in [load, load_unpruned] {
+        let mut doc = load(source).unwrap();
+        let places = |doc: &Document| -> Vec<f64> {
+            (values_in(doc, doc.resolve_path("g").unwrap()).into_iter())
+                .map(|k| doc.cells[doc.prop_cells(k, "anchorX").unwrap()[0].index()])
+                .collect()
+        };
+        assert_eq!(places(&doc), [0.0; 8]);
+        let g = doc.resolve_path("g").unwrap();
+        for (k, c) in values_in(&doc, g).into_iter().enumerate() {
+            let cells = ["anchorX", "anchorY"].map(|prop| doc.prop_cells(c, prop).unwrap()[0]);
+            let values = [k as f64 + 1.0, -1.0];
+            let outcome = doc.request_points(&[PointRequest { cells, values }]);
+            assert!(outcome.dropped.is_empty(), "{k}: {:?}", outcome.dropped);
+        }
+        let moved: Vec<f64> = (1..=8).map(f64::from).collect();
+        assert_eq!(places(&doc), moved);
+        let state = doc.save_state();
+        let mut reloaded = load(source).unwrap();
+        reloaded.restore_state(&state).unwrap();
+        assert_eq!(places(&reloaded), moved);
+    }
+}

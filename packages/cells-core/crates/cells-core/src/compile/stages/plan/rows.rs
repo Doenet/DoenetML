@@ -263,7 +263,7 @@ impl<'a> Rows<'a> {
     pub(super) fn keeps_a_value_s_place(&self, t: TemplateId, e: ElemId) -> bool {
         (TemplateId::below(self.whole.settled().templates.len())).any(|at| {
             (self.ref_children(at).iter()).any(|child| {
-                child.makes_a_value(self.dast)
+                makes_a_value(|t| self.whole.outlined(t), at, child, self.dast)
                     && graph_of_value(|t| self.whole.outlined(t), at, child) == Some((t, e))
             })
         })

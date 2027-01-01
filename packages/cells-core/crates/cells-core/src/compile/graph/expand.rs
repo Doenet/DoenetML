@@ -678,36 +678,7 @@ impl<'c> Stamp<'c> {
                     // through it, so a copy of it holds them (#4418).
                     self.owner_settings(Comp::Made(m), component_type, owner);
                 }
-                // Where it is drawn, a value in a graph: the graph keeps
-                // it (graph.anchor).
-                if let (Some(x), Some(y)) = (
-                    component_type.prop_index("anchorX"),
-                    component_type.prop_index("anchorY"),
-                ) && let Some(&k) = self.c.plans.value_places.get(&p)
-                    && let Some((t, e)) = match self.g.made[m as usize].owner {
-                        Some(Comp::Elem(t, e)) => Some((t, e)),
-                        Some(Comp::Made(_)) => None,
-                        // A case's own child, whose conditional holds it.
-                        None => self.c.plans.templates[t.index()].parent,
-                    }
-                    && let Some((gt, ge, list, repeated)) = self.value_anchors_over(t, e)
-                {
-                    let list = self.slot(Comp::Elem(gt, ge), list);
-                    let k = match repeated {
-                        // Another in each iteration.
-                        Some(body) => {
-                            let n = self.value(body, Def::Const(Known::of(f64::from(k))));
-                            self.g.scope_leaves.insert(n, ScopeLeaf::Varies);
-                            n
-                        }
-                        None => self.constant(f64::from(k)),
-                    };
-                    let sx = self.slot(Comp::Made(m), x);
-                    let op = GraphOp::Spec(OpSpec::Sym(SymKind::RowAnchor));
-                    self.set(sx, Def::op(op, vec![list, k]));
-                    let sy = self.slot(Comp::Made(m), y);
-                    self.set(sy, Def::VecOut(sx, 1));
-                }
+                self.place_in_graph(m, t, p);
             }
             (at, None) => {
                 let Some(mut referent) = self.single_component(at) else {
@@ -809,6 +780,13 @@ impl<'c> Stamp<'c> {
                             self.set(s, Def::Alias(target));
                             self.label(s, target, &label);
                         }
+                        // A copy of an iteration's item, which no source
+                        // writes, is the value it holds.
+                        if let Comp::Elem(rt_t, re) = referent
+                            && self.c.plans.templates[rt_t.index()].row(re).node == NodeId::NONE
+                        {
+                            self.place_in_graph(m, t, p);
+                        }
                         // A copy of a list has rows of its own over its
                         // entries.
                         let rows = self.rows_of(Comp::Made(m), t, &[], &[]);
@@ -827,6 +805,38 @@ impl<'c> Stamp<'c> {
                     }
                 }
             }
+        }
+    }
+
+    /// Where value `m`, which reference `p` makes in template `t`, is drawn
+    /// when it is in a graph: the graph keeps it (graph.anchor).
+    fn place_in_graph(&mut self, m: u32, t: TemplateId, p: RefId) {
+        let ty = self.component_type(Comp::Made(m));
+        if let (Some(x), Some(y)) = (ty.prop_index("anchorX"), ty.prop_index("anchorY"))
+            && let Some(&k) = self.c.plans.value_places.get(&p)
+            && let Some((t, e)) = match self.g.made[m as usize].owner {
+                Some(Comp::Elem(t, e)) => Some((t, e)),
+                Some(Comp::Made(_)) => None,
+                // A case's own child, whose conditional holds it.
+                None => self.c.plans.templates[t.index()].parent,
+            }
+            && let Some((gt, ge, list, repeated)) = self.value_anchors_over(t, e)
+        {
+            let list = self.slot(Comp::Elem(gt, ge), list);
+            let k = match repeated {
+                // Another in each iteration.
+                Some(body) => {
+                    let n = self.value(body, Def::Const(Known::of(f64::from(k))));
+                    self.g.scope_leaves.insert(n, ScopeLeaf::Varies);
+                    n
+                }
+                None => self.constant(f64::from(k)),
+            };
+            let sx = self.slot(Comp::Made(m), x);
+            let op = GraphOp::Spec(OpSpec::Sym(SymKind::RowAnchor));
+            self.set(sx, Def::op(op, vec![list, k]));
+            let sy = self.slot(Comp::Made(m), y);
+            self.set(sy, Def::VecOut(sx, 1));
         }
     }
 

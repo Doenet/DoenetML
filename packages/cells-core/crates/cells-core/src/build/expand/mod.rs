@@ -2871,25 +2871,7 @@ impl<'c> Builder<'c> {
                         self.set_source(s, BuiltSource::Alias(from));
                     }
                 }
-                // Where it is drawn, a value in a graph: the graph keeps
-                // it (graph.anchor), as the compile graph has it.
-                if let (Some(x), Some(y)) = (
-                    component_type.prop_index("anchorX"),
-                    component_type.prop_index("anchorY"),
-                ) && let Some(&k) = self.compiled.plans.value_places.get(&plan)
-                    && let Some((list, iteration)) = self.value_anchors_over(idx, scope)
-                {
-                    // Of a repeat of the graph, another in each iteration:
-                    // after every place of the iterations before.
-                    let places = self.compiled.plans.value_places.len() as u32;
-                    let k = f64::from(k) + f64::from(iteration - 1) * f64::from(places);
-                    let k = self.const_slot(k);
-                    let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
-                    let sx = self.slot(idx, x);
-                    self.set_source(sx, source);
-                    let sy = self.slot(idx, y);
-                    self.set_source(sy, BuiltSource::VecOut(sx, 1));
-                }
+                self.place_in_graph(idx, plan, scope);
             }
             (target, None) => {
                 // What a select picks, shown by a bare reference to the
@@ -2986,6 +2968,11 @@ impl<'c> Builder<'c> {
                     return Ok(());
                 }
                 self.copy_into(idx, referent);
+                // A copy of an iteration's item, which no source writes, is
+                // the value it holds.
+                if self.is_an_item(referent) {
+                    self.place_in_graph(idx, plan, scope);
+                }
                 self.held_where_placed(idx);
                 if let Some(choice) = picked_from {
                     self.hidden_with_choice(idx, choice, scope);
@@ -3228,6 +3215,30 @@ impl<'c> Builder<'c> {
         None
     }
 
+    /// Where value `idx`, which reference `plan` makes in `scope`, is drawn
+    /// when it is in a graph: the graph keeps it (graph.anchor), as the
+    /// compile graph has it.
+    fn place_in_graph(&mut self, idx: CompIdx, plan: RefId, scope: ScopeId) {
+        let component_type = self.components.component_type[idx.index()];
+        if let (Some(x), Some(y)) = (
+            component_type.prop_index("anchorX"),
+            component_type.prop_index("anchorY"),
+        ) && let Some(&k) = self.compiled.plans.value_places.get(&plan)
+            && let Some((list, iteration)) = self.value_anchors_over(idx, scope)
+        {
+            // Of a repeat of the graph, another in each iteration: after
+            // every place of the iterations before.
+            let places = self.compiled.plans.value_places.len() as u32;
+            let k = f64::from(k) + f64::from(iteration - 1) * f64::from(places);
+            let k = self.const_slot(k);
+            let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
+            let sx = self.slot(idx, x);
+            self.set_source(sx, source);
+            let sy = self.slot(idx, y);
+            self.set_source(sy, BuiltSource::VecOut(sx, 1));
+        }
+    }
+
     /// Which iteration (from 1) of repeat `repeat` scope `s` is in.
     fn iteration_of(&self, repeat: CompIdx, mut s: ScopeId) -> Option<u32> {
         while s != ScopeId::NONE {
@@ -3298,6 +3309,17 @@ impl<'c> Builder<'c> {
         }
         let inst = self.instances.get(i.index())?;
         Some(self.compiled.plans.templates[inst.template.index()].plan(inst.elem))
+    }
+
+    /// Whether `c` is an element no source writes: an iteration's item or
+    /// its index.
+    fn is_an_item(&self, c: CompIdx) -> bool {
+        let inst = (self.comp_instance.get(c.index())).filter(|&&i| i != InstanceId::NONE);
+        inst.and_then(|i| self.instances.get(i.index()))
+            .is_some_and(|inst| {
+                let tpl = &self.compiled.plans.templates[inst.template.index()];
+                tpl.row(inst.elem).node == NodeId::NONE
+            })
     }
 
     /// Make `idx` an `as_type` holding `referent`'s value: each
