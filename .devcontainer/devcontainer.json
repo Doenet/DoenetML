@@ -11,7 +11,7 @@
         // security mirror sometimes does, and the build then fails at random).
         // `devcontainer-apt-snapshot.yml` proposes a newer date weekly.
         "./features/apt-snapshot": {
-            "date": "20261215T000000Z"
+            "date": "20261221T000000Z"
         },
         "ghcr.io/devcontainers/features/node:1": {
             "version": "lts"
