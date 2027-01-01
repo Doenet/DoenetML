@@ -384,13 +384,13 @@ pub(crate) fn differs(new: f64, old: f64) -> bool {
 }
 
 impl Program {
-    /// Orders `instrs` topologically. Returns the cell index of an output
-    /// involved in a cycle on failure.
+    /// Orders `instrs` topologically. Returns with the program the
+    /// instructions on a cycle, or reading one that is, which it leaves out.
     pub fn schedule(
         instrs: Vec<Instr>,
         n_cells: usize,
         operands: Operands,
-    ) -> std::result::Result<Program, CellIdx> {
+    ) -> (Program, Vec<Instr>) {
         let Operands {
             cells: operands,
             syms,
@@ -406,7 +406,7 @@ impl Program {
             })
         });
         if in_order {
-            return Ok(Program {
+            let program = Program {
                 instrs,
                 producer,
                 operands,
@@ -416,7 +416,8 @@ impl Program {
                 tapes: Vec::new(),
                 style_texts: Vec::new(),
                 holds: Holds::default(),
-            });
+            };
+            return (program, Vec::new());
         }
 
         // Kahn's algorithm over instructions, with the dependents lists in
@@ -463,12 +464,12 @@ impl Program {
                 }
             }
         }
+        let mut stuck = Vec::new();
         if order.len() != n {
-            let stuck = (0..n).find(|&i| indegree[i] > 0).unwrap();
-            return Err(instrs[stuck].out);
+            stuck.extend((0..n).filter(|&i| indegree[i] > 0).map(|i| instrs[i]));
         }
         let producer = Program::producers(&order, n_cells);
-        Ok(Program {
+        let program = Program {
             instrs: order,
             producer,
             operands,
@@ -478,7 +479,8 @@ impl Program {
             tapes: Vec::new(),
             style_texts: Vec::new(),
             holds: Holds::default(),
-        })
+        };
+        (program, stuck)
     }
 
     /// Evaluate one instruction into `cells`. With `changed`, outputs whose

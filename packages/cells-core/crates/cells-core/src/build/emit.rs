@@ -612,13 +612,12 @@ impl Emit<'_> {
         // reads only constants and the folds before it, so their outputs
         // are constants from here on (ADR 0028).
         if !folded.is_empty() {
-            let mut once =
-                Program::schedule(folded, cells.len(), fold_operands).map_err(|cell| Failure {
-                    error: Error::Unchecked(format!(
-                        "the folded instructions form a cycle at cell {cell}"
-                    )),
-                    node: None,
-                })?;
+            let (mut once, stuck) = Program::schedule(folded, cells.len(), fold_operands);
+            blank(&stuck, &mut cells);
+            if let (Some(ins), None) = (stuck.first(), &self.x.cycle) {
+                let s = SlotId::below(n).find(|s| slot_to_cell[s.index()] == ins.out);
+                self.x.cycle = s.map(|s| self.x.slots().slot_label(s));
+            }
             once.tapes = tapes.clone();
             once.style_texts = self.x.style_texts.clone();
             let mut state = crate::program::SymState::new(&once);
@@ -940,6 +939,7 @@ impl Emit<'_> {
             style_texts: std::mem::take(&mut self.x.style_texts),
             holds,
             owners,
+            cycle: self.x.cycle.take(),
             live,
             exact,
             decimal,

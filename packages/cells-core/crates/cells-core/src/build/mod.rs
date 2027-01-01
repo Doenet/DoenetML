@@ -200,6 +200,9 @@ pub struct BuildOutput {
     holds: crate::program::Holds,
     /// What a cell's owner is read from, for a cycle's error.
     owners: CellOwners,
+    /// Where values read each other in a circle that is no instruction's
+    /// (`Expanded::cycle`).
+    cycle: Option<String>,
     /// Which cells the document computes.
     live: Live,
     /// The exact number of each cell that has one (ADR 0141).
@@ -244,20 +247,34 @@ impl BuildOutput {
         self,
         math: &MathStore,
     ) -> std::result::Result<(crate::document::Built, Session), BuildError> {
+        let (built, session, cycle) = self.schedule_pass(math);
+        match cycle {
+            Some(cycle) => Err(cycle),
+            None => Ok((built, session)),
+        }
+    }
+
+    /// [`Self::schedule_built`] for a pass that may not be the last: with
+    /// the error of values that read each other in a circle, each missing.
+    /// While a repeat has not its iterations yet, or a case is not shown
+    /// yet, a collect's first item can be one that reads the first item,
+    /// which it is not once they are there: no error, unless the
+    /// structure is settled.
+    pub(crate) fn schedule_pass(
+        mut self,
+        math: &MathStore,
+    ) -> (crate::document::Built, Session, Option<BuildError>) {
         let n = self.cells.len();
-        let program = match Program::schedule(self.instrs, n, self.operands) {
-            Ok(mut p) => {
-                p.tapes = self.tapes;
-                p.style_texts = self.style_texts;
-                p.holds = self.holds;
-                p
-            }
-            Err(cell) => {
-                let owner = self.owners.label(cell, &self.components, &self.strings);
-                let cycle = Error::Cycle(owner);
-                return Err(BuildError::Unchecked(cycle.to_string()));
-            }
-        };
+        let (mut program, stuck) = Program::schedule(self.instrs, n, self.operands);
+        program.tapes = self.tapes;
+        program.style_texts = self.style_texts;
+        program.holds = self.holds;
+        blank(&stuck, &mut self.cells);
+        let owner = self.cycle.or_else(|| {
+            let cell = stuck.first()?.out;
+            Some(self.owners.label(cell, &self.components, &self.strings))
+        });
+        let cycle = owner.map(|owner| BuildError::Unchecked(Error::Cycle(owner).to_string()));
         let mut built = crate::document::Built::new(
             self.cells,
             self.n_essential,
@@ -275,6 +292,14 @@ impl BuildOutput {
         built.sym.exact = self.exact;
         built.sym.decimal = self.decimal;
         built.sym.simplified = self.simplified;
-        Ok((built, self.session))
+        (built, self.session, cycle)
+    }
+}
+
+/// Make each output of `stuck`, instructions on a cycle, missing.
+fn blank(stuck: &[Instr], cells: &mut [f64]) {
+    for ins in stuck {
+        let out = ins.out.index();
+        cells[out..out + ins.op.n_out()].fill(crate::program::MISSING);
     }
 }

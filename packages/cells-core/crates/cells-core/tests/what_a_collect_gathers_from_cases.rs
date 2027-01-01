@@ -91,3 +91,31 @@ fn an_item_may_read_one_before_it() {
         "8, 5",
     );
 }
+
+/// Nor is one in a circle that reads the first, after a repeat's or a
+/// case's: the first pass has no iteration and no case yet, so there it is
+/// the first itself.
+#[test]
+fn an_item_may_read_the_first_after_iterations_or_cases() {
+    for (graph, p) in [
+        (
+            r#"<repeat for="1 2" valueName="v"><point x="$v" y="0"/></repeat><point name="z" x="$d[1].x" y="5"/>"#,
+            "1, 5",
+        ),
+        (
+            r#"<repeat for="1 2" valueName="v"><point x="$v" y="0"/></repeat><point name="z" x="$d[2].x+1" y="5"/>"#,
+            "3, 5",
+        ),
+        (
+            r#"<conditionalContent><case condition="true"><point x="7" y="0"/></case><else><point x="6" y="0"/></else></conditionalContent><point name="z" x="$d[1].x" y="5"/>"#,
+            "7, 5",
+        ),
+    ] {
+        shows(
+            &format!(
+                r#"<graph name="g">{graph}</graph><collect name="d" from="$g" componentType="point"/><p name="p">$z.x, $z.y</p>"#
+            ),
+            p,
+        );
+    }
+}

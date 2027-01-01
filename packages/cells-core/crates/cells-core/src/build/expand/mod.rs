@@ -505,6 +505,9 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) weights: Vec<(SlotId, (ScopeId, NodeId), u32)>,
     pub(in crate::build) sites: Vec<SiteComp>,
     pub(in crate::build) missing: Option<SlotId>,
+    /// A slot on a loop of slots that are each the next, or of constants
+    /// computed from each other, by its label: each is missing.
+    pub(in crate::build) cycle: Option<String>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
     pub(in crate::build) consts: HashMap<u64, SlotId>,
@@ -761,6 +764,7 @@ impl<'c> Builder<'c> {
             weights,
             sites,
             missing,
+            cycle: None,
             consts,
             holds,
             style_texts,

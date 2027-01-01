@@ -801,11 +801,11 @@ pub(super) fn settle(
             let session = next.as_ref().unwrap_or(session);
             crate::build::build(compiled, session, math, &counts, reseed && pass > 0)?
         };
-        let (mut built, mut returned) = {
+        let (mut built, mut returned, cycle) = {
             let _s = crate::trace::span("schedule");
-            let (built, returned) = built.schedule_built(math)?;
+            let (built, returned, cycle) = built.schedule_pass(math);
             crate::trace::count("instructions", built.program.len());
-            (built, returned)
+            (built, returned, cycle)
         };
         {
             let _s = crate::trace::span("compute");
@@ -843,6 +843,9 @@ pub(super) fn settle(
             }
         }
         if built.structure_settled() {
+            if let Some(cycle) = cycle {
+                return Err(cycle.into());
+            }
             return Ok((built, returned, pass as u32 + 1));
         }
         counts = Counts::of(&built, &returned);
