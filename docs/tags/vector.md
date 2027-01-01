@@ -1842,7 +1842,7 @@ drag: vector.drag-parts.
 A vector one of whose ends is written from its own displacement (`head="$(v.displacement)"` or
 `tail="$(v.displacement)"`), or its displacement from one of its ends (`displacement="$(v.tail)"`), moves
 when a reader drags either end: the drag isn't refused, and the
-vector changes (INTERACTION-1.5). Where its ends land is unspecified, beyond what its definition
+vector changes (INTERACTION-1.9). Where its ends land is unspecified, beyond what its definition
 fixes: with `head="$(v.displacement)"` the head minus the tail is the head, so the tail is always
 the origin, and a drag of the tail moves the head. Neither can be moved rigidly, so what a drag of
 the whole of such a vector does is unspecified.

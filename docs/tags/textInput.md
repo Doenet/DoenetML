@@ -210,7 +210,8 @@ entry that isn't a number, the empty entry, one that doesn't parse and one in La
 refused: the input snaps back, with no diagnostic (INTERACTION-1.1). Bound to a `<math>`, it shows
 the math as its `text` (math.latex-text), and an entry is read as the math's content is, in text
 notation (math.notation); one that doesn't parse, or is LaTeX, a math input's notation, is refused. Bound to a `<boolean>`, it shows the word `true` or `false`, and takes the texts a
-boolean takes (boolean.change).
+boolean takes (boolean.change). Bound to a value that isn't there, as a `<choiceInput>` with nothing
+chosen or an entry a list doesn't have (`$l[$i]`), it is a blank, not the empty text (VALUES-1.2).
 
 ```yaml case
 name: bound to a text by bindValueTo, or by a child beside a bindValueTo, it and an extend of it show the text, and an entry in either changes it
@@ -275,6 +276,29 @@ expectedFailures:
             - 'after the load: no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
             - 'after step 1 (editText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
             - 'after step 2 (typeText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
+```
+
+```yaml case
+name: bound to a choice input with nothing chosen, its first selected value, or an entry a list doesn't have, it is a blank
+principle: [VALUES-1.2, INTERACTION-1.1]
+doenetML: |
+    <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><list name="l" type="text">x y</list><mathInput name="i" prefill="5"/>
+    <textInput name="t1">$ci</textInput><textInput name="t2">$ci.selectedValues[1]</textInput><textInput name="t3">$l[$i]</textInput><p name="p">$t1|$t2|$t3</p>
+expect:
+    showsOf: [{ name: p, shows: ＿|＿|＿ }]
+    diagnostics: [{ level: info, marks: "$l[$i]" }]
+steps:
+    - { do: typeText, name: t3, value: w, expect: { showsOf: [{ name: p, shows: ＿|＿|＿ }] } }
+    - { do: typeText, name: t1, value: b, expect: { showsOf: [{ name: p, shows: b|b|＿ }] } }
+    - { do: typeMath, name: i, value: "2", expect: { showsOf: [{ name: p, shows: b|b|y }] } }
+expectedFailures:
+    js:
+        ref: "#5970, #1499"
+        reason: "the empty text, not a blank; no info at the index"
+        fails:
+            - 'after the load: p shows'
+            - 'no info at "$l[$i]"'
+            - 'after step 1 (typeText): p shows'
 ```
 
 ```yaml case

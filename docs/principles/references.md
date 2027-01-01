@@ -3761,6 +3761,13 @@ makes, why an extend can't change it, and what to write instead.
   a `<point>`, `<line>`, `<matrix>`, `<function>`, `<answer>`, `<m>`, …): children written inside
   its extend are an error, which suggests a new tag holding the reference (`<math>$m+1</math>`) or a
   `copy`.
+- **How a math's text is read decides what it holds**, so `splitSymbols`, `functionSymbols`,
+  `referencesAreFunctionSymbols`, `parseScientificNotation` and `format` on an extend of a math, or
+  of any tag that reads its content with them (a `<function>`, a `<matrix>`, …), are errors at the
+  attribute, whatever their value, even the source's, as `type` is on a `<list>`'s extend. The
+  message suggests writing the attribute on the source, or a `copy`. A `<math>` that extends a
+  `<text>` or a `<textInput>` is the first to read it as a math, so it takes them. `simplify`,
+  `expand` and the display settings work on the value, so any extend takes them (REFERENCES-2.4).
 - **An `<angle>`'s measure is what it holds:** an `<angle>` that extends another, however that one
   is made, or anything else it can be made from (a `<math>`, a number; REFERENCES-2.2), has its
   source's measure (`angle.extend`; decided on #3250). `radians` or `degrees` on it is an error at
@@ -3796,7 +3803,9 @@ makes, why an extend can't change it, and what to write instead.
   `sortByProp` on a `<sort>`'s extend is this one error, at the extend, also when it is written with
   a reference, which the tag doesn't take (`sortByProp="$t"`, TYPES-2.5).
 - **A `<module>`:** an attribute it declares in `<moduleAttributes>` is an error (PLACEMENT-1.3).
-- **A `<choiceInput>`:** choices written inside, and `shuffleOrder`, are errors.
+- **A `<choiceInput>`:** choices written inside, `shuffleOrder` and
+  `selectMultiple` are errors, whatever their value: how many choices can be chosen is what its state
+  can hold.
 - **An `<answer>`:** an attribute that decides what it records or how it grades (`type`, `weight`,
   `maxNumAttempts`, the comparison attributes, …), and anything written inside but a label or
   description, are errors; an appearance attribute (`showCorrectness`) is allowed.
@@ -3840,9 +3849,9 @@ thing again: that is a `copy`.
 **Related.** REFERENCES-1.2, REFERENCES-1.6, REFERENCES-1.7, COPIES-1.12, COPIES-2.4, PLACEMENT-1.2,
 PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 
-**Status.** Known violations: #5849 (the cells core: an extend of a conditional or a select that holds
-an answer takes no attribute), #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
-makes its content, through a copy or an index into what a case shows), #3075 (the cells core:
+**Status.** Known violations: #5849 (the cells core: an extend of a conditional or a select that
+holds an answer takes no attribute), #2764 (`list="false"` on an extend), #2686 (an extend of a tag
+that makes its content, through a copy or an index into what a case shows), #3075 (the cells core:
 `type="math"` on the extend of a `<list>` of numbers is no error), #2701 (the JavaScript core: rows
 written inside a `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its
 source's), #5635 (both cores: a measure on an extend of an `<angle>` is no error), #5659 (both
@@ -3855,7 +3864,9 @@ a `sortByProp` written with a reference on a `<sort>`'s extend has its error at 
 extend, and gives no warning at one on any input), #2825 (the JavaScript core: no error box in a
 case that isn't shown), #5602 (the cells core refuses an extend of a module in which a button adds a
 copy of a list an action writes), #5737 (the cells core: a component written inside an extend of an
-operator, such as a `<max>`, an `<and>` or a `<hasSameFactoring>`, is one more item, with no error).
+operator, such as a `<max>`, an `<and>` or a `<hasSameFactoring>`, is one more item, with no error),
+#5970 (both cores take `selectMultiple` on an extend of a choice input, and `splitSymbols` and the
+like on one of a math).
 
 **Cases.**
 
@@ -4841,6 +4852,33 @@ steps:
 ```
 
 ```yaml case
+name: selectMultiple in an extend of a choice input is an error, whichever way it differs, and the choice input keeps its own
+doenetML: |
+    <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput name="cm" selectMultiple><choice>c</choice><choice>d</choice></choiceInput>
+    <p name="p"><choiceInput extend="$ci" selectMultiple/>|<choiceInput extend="$cm" selectMultiple="false"/>|$ci.numChoices|after</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|2|after" }]
+    diagnostics:
+        - { level: error, marks: '<choiceInput extend="$ci" selectMultiple/>', quotes: ["$ci", selectMultiple] }
+        - { level: error, marks: '<choiceInput extend="$cm" selectMultiple="false"/>', quotes: ["$cm", selectMultiple] }
+expectedFailures:
+    cells:
+        ref: "#5970"
+        reason: "selectMultiple on an extend is taken silently"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<choiceInput extend=\"$ci\" selectMultiple/>"'
+            - 'no error at "<choiceInput extend=\"$cm\" selectMultiple=\"false\"/>"'
+    js:
+        ref: "#5970"
+        reason: "selectMultiple on an extend is taken silently"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "<choiceInput extend=\"$ci\" selectMultiple/>"'
+            - 'no error at "<choiceInput extend=\"$cm\" selectMultiple=\"false\"/>"'
+```
+
+```yaml case
 name: choices or shuffleOrder in an extend of a choice input are an error that names it, and the choice input keeps its own choices
 doenetML: |
     <choiceInput name="ci"><shortDescription>pick</shortDescription><choice>a</choice><choice>b</choice></choiceInput>
@@ -5068,6 +5106,66 @@ expectedFailures:
         reason: "an info that the style colors it only in a graph"
         fails:
             - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+```
+
+```yaml case
+name: an attribute that decides how a math's text is read is an error on an extend of a math, which shows an error box, and a reference to it is a blank
+doenetML: |
+    <math name="m" splitSymbols="false" functionSymbols="h">xy + h(x)</math><math name="w">2E3+ab</math><math name="h">k</math><math name="r">$h(x)</math>
+    <p name="p"><math extend="$m"/>|<math extend="$m.value"/></p>
+    <p name="q"><math name="e" extend="$m" splitSymbols/>|<math extend="$m" functionSymbols="g"/>|<math extend="$w" splitSymbols="false"/>|<math extend="$w" parseScientificNotation/>|<math extend="$w" format="latex"/>|<math extend="$r" referencesAreFunctionSymbols="$h"/>|$e</p>
+expect:
+    showsOf:
+        - { name: p, shows: '\operatorname{xy} + h(x)|\operatorname{xy} + h(x)' }
+        - { name: q, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿' }
+    diagnostics:
+        - { level: error, marks: splitSymbols }
+        - { level: error, marks: 'functionSymbols="g"' }
+        - { level: error, marks: 'splitSymbols="false"' }
+        - { level: error, marks: parseScientificNotation }
+        - { level: error, marks: 'format="latex"' }
+        - { level: error, marks: 'referencesAreFunctionSymbols="$h"' }
+expectedFailures:
+    cells:
+        ref: "#5970"
+        reason: "the extend reads the source's text again"
+        fails:
+            - 'after the load: q shows'
+            - 'no error at "splitSymbols"'
+            - 'no error at "functionSymbols=\"g\""'
+            - 'no error at "splitSymbols=\"false\""'
+            - 'no error at "parseScientificNotation"'
+            - 'no error at "format=\"latex\""'
+            - 'no error at "referencesAreFunctionSymbols=\"$h\""'
+    js:
+        ref: "#5970"
+        reason: "the extend reads the source's text again"
+        fails:
+            - 'after the load: q shows'
+            - 'no error at "splitSymbols"'
+            - 'no error at "functionSymbols=\"g\""'
+            - 'no error at "splitSymbols=\"false\""'
+            - 'no error at "parseScientificNotation"'
+            - 'no error at "format=\"latex\""'
+            - 'no error at "referencesAreFunctionSymbols=\"$h\""'
+```
+
+```yaml case
+name: splitSymbols and functionSymbols on a math that extends a text read it
+principle: REFERENCES-2.2
+doenetML: <setup><text name="t">ab+h(x)</text></setup><p name="p"><math extend="$t"/>|<math extend="$t" splitSymbols="false"/>|<math extend="$t" functionSymbols="h"/></p>
+expect: { showsOf: [{ name: p, shows: 'a b + h x|\operatorname{ab} + h x|a b + h(x)' }] }
+expectedFailures:
+    cells:
+        ref: "#5970"
+        reason: "the attribute is ignored where a text is extended"
+        fails:
+            - 'after the load: p shows'
+    js:
+        ref: "#5970"
+        reason: "the attribute is ignored where a text is extended"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -8941,15 +9039,15 @@ expectedFailures:
 
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value
 
-**Rule.** An extend reads the source's content again with its own attributes: those that control
-how the content is read (`simplify`, `splitSymbols`, …) apply to the extend's reading of the same
-content. An extend of a property is the property's value.
+**Rule.** An extend starts from the source's content, and applies its own attributes that work on the
+value (`simplify`, `expand`, …) to that, not to what the source's made of it. An extend of a property
+is the property's value. An attribute that decides how the content's text is read (`splitSymbols`,
+`functionSymbols`, …) is an error on an extend (REFERENCES-1.9).
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<math name="m" simplify>x+x</math><p><math extend="$m" simplify="none"/> <math extend="$m.value" simplify="none"/></p>` | shows `2x x + x 2x` |
-| `<math name="m" splitSymbols="false" functionSymbols="h">xy + h(x)</math><p><math extend="$m"/> <math extend="$m" splitSymbols="true"/> <math extend="$m" functionSymbols="g"/> <math extend="$m.value"/></p>` | shows `xy + h(x) xy + h(x) x y + h(x) xy + h x xy + h(x)`: `xy` one symbol where `splitSymbols` is false |
 
 **Why.** An extend means "the same definition, my attributes"; a property means "that value".
 
@@ -8963,20 +9061,6 @@ content. An extend of a property is the property's value.
 name: an extend reads the source's content with its own simplify; a property's extend is its value
 doenetML: <math name="m" simplify>x+x</math><p><math extend="$m" simplify="none"/> <math extend="$m.value" simplify="none"/></p>
 expect: { shows: 2x x + x 2x }
-```
-
-```yaml case
-name: an extend of a math reads its content again with its own splitSymbols and functionSymbols; a property doesn't
-doenetML: |
-    <math name="m" splitSymbols="false" functionSymbols="h">xy + h(x)</math>
-    <p><math extend="$m"/>|<math extend="$m" splitSymbols="true"/>|<math extend="$m" functionSymbols="g"/>|<math extend="$m.value"/></p>
-expect: { shows: '\operatorname{xy} + h(x) \operatorname{xy} + h(x)|x y + h(x)|\operatorname{xy} + h x|\operatorname{xy} + h(x)' }
-```
-
-```yaml case
-name: functionSymbols and splitSymbols written on an extend of a math that writes neither
-doenetML: <setup><math name="m">f(x)+h(x)</math><math name="w">xyz</math></setup><p><math extend="$m" functionSymbols="h"/>|<math extend="$w" splitSymbols="false"/></p>
-expect: { shows: 'f x + h(x)|\operatorname{xyz}' }
 ```
 
 ```yaml case

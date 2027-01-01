@@ -1137,7 +1137,7 @@ as a list with entries is, so the count of responses doesn't change as the list 
 **Why.** Nothing has no place to keep. A blank stands for a value the author or a reader still has
 to give, so what comes after it must not move when it is given.
 
-**Related.** VALUES-1.2, LISTS-2.4, LISTS-2.5, REPEATS-2.1, PLACEMENT-1.2, ATTRIBUTES-1.4,
+**Related.** VALUES-1.2, LISTS-2.4, LISTS-2.5, REPEATS-2.1, PLACEMENT-1.2, ATTRIBUTES-1.4, INTERACTION-1.1,
 DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #5009 (both cores: what holds nothing, or is in error, is counted among

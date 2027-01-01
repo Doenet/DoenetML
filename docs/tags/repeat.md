@@ -928,10 +928,21 @@ doenetML: |
     <p><ref name="r1" to="$Ps[2].P">second</ref> <ref name="r2" to="$Ps[2]">second</ref></p>
 expect:
     showsOf: [{ name: p, shows: 0 0 }]
-    renders: { lg: { entries: [{ swatch: marker, label: second }, { swatch: marker, label: first }] }, r1: { link: "#Ps:2" }, r2: { link: "#Ps:2" } }
+    renders: { lg: { entries: [{ swatch: marker, label: second }, { swatch: marker, label: first }] }, r1: { link: "#Ps:2.P" }, r2: { link: "#Ps:2" } }
 steps:
     - { do: focus, name: "g/point[2]", expect: { showsOf: [{ name: p, shows: 0 0 }] } }
     - { do: focus, name: "g/point[1]", expect: { showsOf: [{ name: p, shows: 1 1 }] } }
+expectedFailures:
+    cells:
+        ref: "#5970"
+        reason: "a name alone in its iteration has the iteration's address"
+        fails:
+            - 'after the load: renders r1: link'
+    js:
+        ref: "#5970"
+        reason: "a name alone in its iteration has the iteration's address"
+        fails:
+            - 'after the load: renders r1: link'
 ```
 
 ```yaml case

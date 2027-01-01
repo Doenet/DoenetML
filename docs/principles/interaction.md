@@ -29,6 +29,13 @@ written in place as the input's content, text in a `<textInput>hello</textInput>
 elsewhere and referenced: the input shows it, what the reader enters changes it, and a reload keeps
 the change (#3620). An input bound to nothing keeps what the reader enters, starting from its
 `prefill`; a bound input's `prefill` isn't used.
+- **An input whose binding holds nothing is bound to nothing** (VALUES-1.7): `bindValueTo=""`, and a
+  child or a `bindValueTo` that refers to an empty `<group>` or to a `<conditionalContent>` with no case
+  shown. It starts from its `prefill` and keeps what the reader enters. While a case is shown, the
+  input is bound to what it shows; when none is again, the input has its own entry back. There is a
+  warning at the attribute, or at the child, or an info where it may hold something later
+  (DIAGNOSTICS-2.8, DIAGNOSTICS-2.2). A binding to a blank, such as an entry a list doesn't have
+  (`$l[$i]`), is still a binding: the input shows the blank, and takes no entry.
 - **A prefill is followed until the reader enters a value**, on every input bound to nothing
   (`<mathInput>`, `<textInput>`, `<booleanInput>`). If the prefill changes before the reader enters
   a value, for example because it refers to another input the reader changes, the input's value
@@ -123,7 +130,7 @@ an input bound to a graph's bound, makes the bound `NaN`); #5299 (the cells core
 input bound to the radius of a circle that can never have one); #5337 (both cores: an entry in a
 text input bound to a math's `format` stays, with no warning at the input); #5669 (an input bound to
 one entry of a list of numbers: both cores take a blank, and the JavaScript core takes an entry that
-isn't a number, as `NaN`).
+isn't a number, as `NaN`), #5970 (both cores: an input whose binding holds nothing).
 
 **Cases.**
 
@@ -228,6 +235,120 @@ steps:
       name: bi
       value: false
       expect: { shows: "bye ignore me [bye] false false [false]" }
+```
+
+```yaml case
+name: an input whose bindValueTo is empty, or which refers to an empty group, is bound to nothing, with a warning
+principle: [VALUES-1.7, DIAGNOSTICS-2.8]
+doenetML: |
+    <setup><group name="e"/></setup>
+    <mathInput name="m1" prefill="7" bindValueTo=""/><mathInput name="m2" prefill="7" bindValueTo="$e"/><mathInput name="m3" prefill="7">$e</mathInput>
+    <textInput name="t1" prefill="a" bindValueTo=""/><textInput name="t2" prefill="a" bindValueTo="$e"/><textInput name="t3" prefill="a">$e</textInput>
+    <booleanInput name="b1" prefill="true" bindValueTo=""/><booleanInput name="b2" prefill="true" bindValueTo="$e"/><booleanInput name="b3" prefill="true">$e</booleanInput>
+    <p name="p">$m1 $m2 $m3|$t1 $t2 $t3|$b1 $b2 $b3</p>
+expect:
+    showsOf: [{ name: p, shows: "7 7 7|a a a|true true true" }]
+    diagnostics:
+        - { level: warning, marks: 'bindValueTo=""' }
+        - { level: warning, marks: 'bindValueTo=""' }
+        - { level: warning, marks: 'bindValueTo=""' }
+        - { level: warning, marks: 'bindValueTo="$e"' }
+        - { level: warning, marks: 'bindValueTo="$e"' }
+        - { level: warning, marks: 'bindValueTo="$e"' }
+        - { level: warning, marks: "$e" }
+        - { level: warning, marks: "$e" }
+        - { level: warning, marks: "$e" }
+steps:
+    - { do: typeMath, name: m1, value: "4", expect: {} }
+    - { do: typeMath, name: m2, value: "5", expect: {} }
+    - { do: typeMath, name: m3, value: "6", expect: { showsOf: [{ name: p, shows: "4 5 6|a a a|true true true" }] } }
+    - { do: typeText, name: t1, value: x, expect: {} }
+    - { do: typeText, name: t2, value: y, expect: {} }
+    - { do: typeText, name: t3, value: z, expect: { showsOf: [{ name: p, shows: "4 5 6|x y z|true true true" }] } }
+    - { do: setBoolean, name: b1, value: false, expect: {} }
+    - { do: setBoolean, name: b2, value: false, expect: {} }
+    - { do: setBoolean, name: b3, value: false, expect: { showsOf: [{ name: p, shows: "4 5 6|x y z|false false false" }] } }
+expectedFailures:
+    cells:
+        ref: "#5970"
+        reason: "bound to a blank, or an error"
+        fails:
+            - 'after the load: p shows'
+            - 'no warning at "bindValueTo=\"\""'
+            - 'no warning at "bindValueTo=\"$e\""'
+            - 'no warning at "$e"'
+            - 'unexpected error cells-bad-attribute-value at "bindValueTo=\"\""'
+            - 'unexpected error doenet-w0203 at "$e"'
+            - 'unexpected error cells-no-default-prop at "<textInput name=\"t2\" prefill=\"a\" bindValueTo=\"$e\"/>"'
+            - 'unexpected error cells-no-default-prop at "<textInput name=\"t3\" prefill=\"a\">$e</textInput>"'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
+    js:
+        ref: "#5970"
+        reason: "the prefill isn't used, a boolean input's included, and no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'no warning at "bindValueTo=\"\""'
+            - 'no warning at "bindValueTo=\"$e\""'
+            - 'no warning at "$e"'
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 6 (typeText): p shows'
+```
+
+```yaml case
+name: an input bound to a conditional is bound while it shows something, and has its own entry while it shows nothing
+principle: [VALUES-1.7, DIAGNOSTICS-2.2]
+doenetML: |
+    <booleanInput name="c"/><number name="n">1</number><setup><conditionalContent name="cc" condition="$c">$n</conditionalContent></setup>
+    <mathInput name="m1" prefill="7">$cc</mathInput><mathInput name="m2" prefill="7" bindValueTo="$cc"/><p name="p">$m1 $m2|$n</p>
+expect:
+    showsOf: [{ name: p, shows: 7 7|1 }]
+    diagnostics: [{ level: info, marks: "$cc" }, { level: info, marks: 'bindValueTo="$cc"' }]
+steps:
+    - { do: typeMath, name: m1, value: "5", expect: { showsOf: [{ name: p, shows: 5 7|1 }] } }
+    - { do: typeMath, name: m2, value: "6", expect: { showsOf: [{ name: p, shows: 5 6|1 }] } }
+    - { do: setBoolean, name: c, value: true, expect: { showsOf: [{ name: p, shows: 1 1|1 }] } }
+    - { do: typeMath, name: m1, value: "8", expect: { showsOf: [{ name: p, shows: 8 8|8 }] } }
+    - { do: setBoolean, name: c, value: false, expect: { showsOf: [{ name: p, shows: 5 6|8 }] } }
+expectedFailures:
+    cells:
+        ref: "#5970"
+        reason: "bound to a blank while nothing is shown"
+        fails:
+            - 'after the load: p shows'
+            - 'no info at "$cc"'
+            - 'no info at "bindValueTo=\"$cc\""'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 5 (setBoolean): p shows'
+    js:
+        ref: "#5970, #3949"
+        reason: "the prefill isn't used, and the entry is lost once the conditional has shown something; no info"
+        fails:
+            - 'after the load: p shows'
+            - 'no info at "$cc"'
+            - 'no info at "bindValueTo=\"$cc\""'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 5 (setBoolean): p shows'
+```
+
+```yaml case
+name: an input bound to an entry a list doesn't have is bound to a blank and takes no entry, by a child or bindValueTo
+principle: VALUES-1.2
+doenetML: |
+    <list name="l" type="math">1 2</list><mathInput name="i" prefill="9"/><mathInput name="m1" prefill="7">$l[$i]</mathInput><mathInput name="m2" prefill="7" bindValueTo="$l[$i]"/><p name="p">$m1 $m2|$l</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ ＿|1, 2" }]
+    diagnostics: [{ level: info, marks: "$l[$i]" }, { level: info, marks: "$l[$i]" }]
+steps:
+    - { do: typeMath, name: m1, value: "5", expect: { showsOf: [{ name: p, shows: "＿ ＿|1, 2" }] } }
+    - { do: typeMath, name: m2, value: "6", expect: { showsOf: [{ name: p, shows: "＿ ＿|1, 2" }] } }
+    - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "1 1|1, 2" }] } }
+expectedFailures:
+    js:
+        ref: "#1499, #3949"
+        reason: "no info at an index past an end that can change"
+        fails:
+            - 'no info at "$l[$i]"'
 ```
 
 ```yaml case
@@ -7384,7 +7505,9 @@ expectedFailures:
 
 **Rule.** When one drag or one entry writes the same value through two paths (a point `($a,$a)`, a
 square whose width and height are one value), the first write wins: for a point, its first
-coordinate's; for a square, its width's, however its size is written (rectangle.drag). The value
+coordinate's; for a square, its width's, however its size is written (rectangle.drag). A shape's
+position is written before its size: its center, or the corner it is placed by, and then its width,
+its height or its radius (circle.drag, rectangle.drag). The value
 takes it, during a drag and on release alike, and every place that reads it follows.
 
 **Examples.**
@@ -7396,7 +7519,7 @@ takes it, during a drag and on release alike, and every place that reads it foll
 
 **Exceptions.** A whole object whose points' writes disagree: INTERACTION-1.4.
 
-**Related.** INTERACTION-1.3, INTERACTION-1.4.
+**Related.** INTERACTION-1.3, INTERACTION-1.4, INTERACTION-1.9.
 
 **Status.** Known violation: #5285 (both cores: a square dragged by a corner moves the opposite
 corner).
@@ -9981,15 +10104,7 @@ values, not to which children a container holds: `addChildren` and `deleteChildr
 `<graph>` or section, and the children added inherit `fixed`. Children added get the checks written
 ones get, as if written there: one the target doesn't take is a warning at the `<callAction>`'s
 child, at load when the target is known (DIAGNOSTICS-2.1), otherwise when the action runs.
-- **Nothing else refuses a drag.** A reader's drag of a graphical object, whole or by a part, isn't
-  refused unless something written holds what the drag would move (`fixed`, `fixLocation`,
-  `draggable="false"`, a part's own flag such as a vector's `headDraggable="false"`), or the logic
-  of the object's own definition fixes it: a formula that doesn't run backward (INTERACTION-2.2); a
-  move that would leave a value that isn't a number, or that a `rigid` shape's attributes and
-  constraints don't allow (INTERACTION-1.4); the tail of a vector whose head is written from its
-  own displacement, which is always the origin; a line written as an equation whose constant can't take
-  the drag, as when it is fixed (line.drag). Otherwise the object moves. Where it lands may be
-  left unspecified, as for a vector written from its own displacement (vector.drag).
+- **Nothing else refuses a drag**: INTERACTION-1.9.
 
 **Examples.**
 | Written | Result |
@@ -10049,6 +10164,77 @@ steps:
       name: mi
       value: "2"
       expect: { shows: "[2] 2+1" }
+```
+
+### INTERACTION-1.9: a drag changes what it can, even where the object can't land where it is dropped
+
+**Rule.** A reader's drag of a graphical object, whole or by a part, changes everything it can. Where
+what the object is written from can't put it exactly where it is dropped, it still moves as far as
+its writes take it, and doesn't stay put for missing the place. It is refused only when
+- **something written holds what the drag would move:** `fixed`, `fixLocation`, `draggable="false"`, a
+  part's own flag such as a vector's `headDraggable="false"`; or
+- **the object's own definition allows no move:** a formula that doesn't run backward
+  (INTERACTION-2.2); a move that would leave a value that isn't a number, or that a `rigid` shape's
+  attributes and constraints don't allow (INTERACTION-1.4); the tail of a vector whose head is
+  written from its own displacement, which is always the origin; a line written as an equation whose
+  constant can't take the drag, as when it is fixed (line.drag).
+
+These say where it lands:
+- **One value written twice takes the first write** (INTERACTION-2.4). So it can happen that a drag
+  changes nothing: a point `($a,$a)` dragged straight up has its first coordinate written, which is
+  the same.
+- **A coordinate that can't move holds only its own direction** (INTERACTION-1.4).
+- **A value that snaps, or a constraint, takes the nearest place it allows** (INTERACTION-2.3,
+  INTERACTION-1.4).
+
+Where it lands may be left unspecified, as for a vector written from its own displacement
+(vector.drag).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<number name="a">1</number><graph><point name="P">($a,$a)</point></graph>` | drag `P` to (3, 5): it is at (3, 3) |
+| `<number name="a">1</number><graph><point name="P">($a,2)</point><point name="Q">($a^2,$a)</point></graph>` | drag `Q` to (5, 4): it is at (16, 4) |
+| `<number name="v">3</number><graph><rectangle name="r" vertices="(1,$v/2)" height="$v"/></graph>` | drag the corner at (1, 1.5) to (0, 2): `v` is 4, and the corner is there; the top moves too |
+
+**Exceptions.** An entry typed in an input that fits the value only in part (another dimension, another
+count) snaps back whole: INTERACTION-1.1.
+
+**Why.** An object that doesn't move looks broken, or held by the author. One that moves some other way
+than the pointer shows the reader how its parts depend on each other.
+
+**Related.** INTERACTION-1.2, INTERACTION-1.3, INTERACTION-1.4, INTERACTION-1.5, INTERACTION-2.4.
+
+**Status.** Known violation: #5970 (the cells core: a rectangle's size is written before its position).
+
+**Cases.**
+
+```yaml case
+name: a point dragged where its formulas can't put it takes the coordinates that run backward
+doenetML: <number name="a">1</number><graph><point name="Q">($a^2,$a)</point></graph><p name="p">$a</p>
+expect: { renders: { Q: { coords: [1, 1] } } }
+steps:
+    - { do: drag, name: Q, to: [5, 4], expect: { renders: { Q: { coords: [16, 4] } }, showsOf: [{ name: p, shows: "4" }] } }
+```
+
+```yaml case
+name: a rectangle whose corner and height read one value, dragged by any corner, writes the corner it is placed by first
+principle: [INTERACTION-2.4, rectangle.drag]
+doenetML: |
+    <number name="v">3</number><graph><rectangle name="r" vertices="(1,$v/2)" height="$v"/></graph><p name="p">$v</p>
+expect: { renders: { r: { vertices: [[1, 1.5], [2, 1.5], [2, 4.5], [1, 4.5]] } } }
+steps:
+    - { do: drag, name: r, part: 3, to: [4, 6], expect: { renders: { r: { vertices: [[1, 1.5], [4, 1.5], [4, 4.5], [1, 4.5]] } }, showsOf: [{ name: p, shows: "3" }] } }
+    - { do: drag, name: r, part: 1, to: [0, 2], expect: { renders: { r: { vertices: [[0, 2], [4, 2], [4, 6], [0, 6]] } }, showsOf: [{ name: p, shows: "4" }] } }
+expectedFailures:
+    cells:
+        ref: "#5970"
+        reason: "the height is written before the corner"
+        fails:
+            - 'after step 1 (drag): p shows'
+            - 'after step 1 (drag): renders r: vertices'
+            - 'after step 2 (drag): p shows'
+            - 'after step 2 (drag): renders r: vertices'
 ```
 
 ### INTERACTION-2.5: an object is attracted when its distance is at most the threshold
