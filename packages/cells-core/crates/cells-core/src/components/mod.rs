@@ -3283,6 +3283,8 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
             // A number of no prop, as the tag is never a component (#5697).
             || (ty == ComponentType::AttractToAngles && attr.eq_ignore_ascii_case("threshold"))
             || (ty == ComponentType::Select && attr.eq_ignore_ascii_case("withReplacement"))
+            // Bare it is a medium grid; empty, none is asked for (#5656).
+            || (ty == ComponentType::Graph && attr.eq_ignore_ascii_case("grid"))
             // The one set or diagram it starts with, unlike a text or a
             // math input's, which an empty one is a value of (#5755).
             || (matches!(
