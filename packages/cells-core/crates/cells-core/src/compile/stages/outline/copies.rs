@@ -729,6 +729,12 @@ impl Outlining<'_> {
             },
             false => p,
         };
+        // So is a copy of an answer that extends another: one of that
+        // other, with what the extend writes (COPIES-1.1).
+        let p = match self.outlined(t).elems[e.index()].copy.unlinked() {
+            true => self.through_extended_answers(t, e, p),
+            false => p,
+        };
         // A copy of a value with content of its own, by an index a value
         // gives (`<text copy="$r[$n]">!</text>`): the iteration it names
         // at load, with that content ([`Self::copy_value_by_index`]).
@@ -2790,6 +2796,41 @@ impl Outlining<'_> {
         }
     }
 
+    /// What copy `e` of template `t`, made from what `p` names, is a copy
+    /// of: where that is an answer that extends another and holds nothing
+    /// of its own, the answer at the end of those extends, whose responses
+    /// and awards it shows, the extend's settings being the copy's
+    /// (`Settled::copied_extends`). Else `p`.
+    fn through_extended_answers(&mut self, t: TemplateId, e: ElemId, p: RefId) -> RefId {
+        let mut p = p;
+        let mut of = (t, e);
+        for _ in 0..32 {
+            let Some(at) = self.rd().plan_elem_target(&self.ar, t, p) else {
+                break;
+            };
+            let el = &self.outlined(t).elems[at.index()];
+            let (Some(next), node) = (el.extend, el.node) else {
+                break;
+            };
+            if el.component_type.def().machinery != Some(Machinery::Answer)
+                || el.copy != CopyKind::Extend
+                || node != NodeId::NONE && !self.dast.children(node).is_empty()
+                || (t, at) == (t, e)
+            {
+                break;
+            }
+            let Some(source) = self.rd().plan_elem_target(&self.ar, t, next) else {
+                break;
+            };
+            self.settled.copied_extends.insert(of, (t, at));
+            of = (t, at);
+            p = self.reference_to_original(t, source, None);
+            self.outlined_mut(t).elems[e.index()].extend = Some(p);
+            record_read(&mut self.work.reads, t, e, p);
+        }
+        p
+    }
+
     /// What clone `ne` of an answer's extend or copy is made from
     /// ([`Self::answer_extend_clones`]): in a container shown again, that
     /// extend; in a copy of one, what the extend is of, the copy's own
@@ -2812,6 +2853,7 @@ impl Outlining<'_> {
             Some(&own) => self.reference_to_original(t, own, None),
             None => self.reference_to_original(ft, target, path),
         };
+        self.settled.copied_extends.insert((t, ne), (ft, c));
         let el = &mut self.outlined_mut(t).elems[ne.index()];
         el.extend = Some(ep);
         el.copy = copy;

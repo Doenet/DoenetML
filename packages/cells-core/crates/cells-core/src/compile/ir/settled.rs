@@ -466,6 +466,11 @@ pub(in crate::compile) struct Settled {
     /// `componentType` of its own (#4755): the reference to the collect it
     /// collects as, gathering from what that one's `from` names there.
     pub(in crate::compile) collect_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// Each answer in an unlinked copy of a container whose original there
+    /// is an extend or a copy: that original, whose settings it has
+    /// (COPIES-1.1), being made from what the original is made from.
+    pub(in crate::compile) copied_extends:
+        crate::fx::HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
     /// Each `<sort>` or `<shuffle>` a list names whole whose operands are
     /// all points: its entries are points, two cells each.
     pub(in crate::compile) point_orders: crate::fx::HashSet<(TemplateId, ElemId)>,

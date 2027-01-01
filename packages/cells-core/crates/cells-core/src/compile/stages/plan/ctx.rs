@@ -13001,7 +13001,9 @@ impl Planning<'_> {
         mut wiring: Option<&mut ElemWiring>,
     ) -> Source {
         let d = self.rd.dast;
-        let node = self.rd.own_row(t, e).node;
+        let node = (["submitLabel", "submitLabelNoCorrectness", "showCorrectness"].iter())
+            .find_map(|name| self.own_setting_node(t, e, name))
+            .unwrap_or(self.rd.own_row(t, e).node);
         // Written with a reference to a text, that text, followed.
         if let Some(m) = (node != NodeId::NONE)
             .then(|| d.attr(node, "submitLabel"))

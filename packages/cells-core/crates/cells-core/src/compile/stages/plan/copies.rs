@@ -2172,7 +2172,7 @@ impl<'a> Planning<'a> {
         }
         if !other_type && by_name.is_none() {
             self.number_where_shown(t, e, extend);
-            if !of_prop {
+            if !of_prop || self.rd.copied_extend((t, e)).is_some() {
                 self.correctness_where_shown(t, e);
             }
         }
@@ -2189,7 +2189,7 @@ impl<'a> Planning<'a> {
     ) -> Option<Source> {
         let d = self.rd.dast;
         let row = self.rd.own_row(t, e);
-        let (own, extend) = (row.node, row.extend?);
+        let extend = row.extend?;
         let node = self.setting_node(t, e, name)?;
         let a = d.attr(node, name)?;
         if self.rd.attr_text(a).is_some() {
@@ -2197,7 +2197,7 @@ impl<'a> Planning<'a> {
                 self.rd.attr_flag(node, name),
             ))));
         }
-        if node != own {
+        if self.own_setting_node(t, e, name) != Some(node) {
             let at = row.component_type.prop_index(name)?;
             return Some(Source::port_of(extend, at));
         }
@@ -2234,12 +2234,10 @@ impl<'a> Planning<'a> {
             false => None,
         };
         let (own_show, own_color) = (own("showCorrectness"), own("colorCorrectness"));
-        let node = self.rd.own_row(t, e).node;
         let own_label = answer
-            && node != NodeId::NONE
             && ["submitLabel", "submitLabelNoCorrectness"]
                 .iter()
-                .any(|name| self.rd.dast.attr_peek(node, name).is_some());
+                .any(|name| self.own_setting_node(t, e, name).is_some());
         if wrote_show && wrote_color && own_show.is_none() && own_color.is_none() && !own_label {
             return;
         }

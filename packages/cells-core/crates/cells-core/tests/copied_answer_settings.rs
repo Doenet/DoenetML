@@ -3,8 +3,11 @@
 //! container it sits in, not its original's (INHERITANCE-1.5,
 //! INHERITANCE-1.7).
 
+mod common;
+
 use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::{CompIdx, Document};
+use common::text;
 
 const ANSWER: &str = r#"<answer name="a"><mathInput/><award>1</award></answer>"#;
 
@@ -276,4 +279,42 @@ fn a_check_work_submits_an_answer_and_its_extends_once() {
             assert_eq!(doc.value("a", "numSubmissions"), Some(count), "{src}");
         }
     }
+}
+
+/// An answer made from another in a container that is copied keeps what it
+/// writes: the copy had its source's settings, silently.
+#[test]
+fn one_made_from_another_in_a_copied_section_keeps_what_it_writes() {
+    for made in ["extend", "copy"] {
+        for section in ["copy", "extend"] {
+            let doc = load(&format!(
+                r#"<section name="s"><answer name="A">1</answer><answer name="G" {made}="$A" showCorrectness="false" submitLabel="Go"/></section><section name="w" {section}="$s"/><p name="p">$w.A.showCorrectness $w.A.submitLabel|$w.G.showCorrectness $w.G.colorCorrectness $w.G.submitLabel</p>"#
+            ))
+            .unwrap();
+            assert_eq!(
+                text(&doc, "p"),
+                "true Check Work|false false Go",
+                "{made} {section}"
+            );
+        }
+    }
+}
+
+/// A copy of an answer that extends another is an answer of its own, with
+/// the extend's settings: it was refused.
+#[test]
+fn a_copy_of_an_extended_answer_is_its_own() {
+    let mut doc = load(
+        r#"<answer name="A"><mathInput name="i"/><award><when>$i=1</when></award></answer><answer name="G" extend="$A" submitLabel="Go"/><answer name="K" copy="$G"/><p name="p">$K.creditAchieved $G.creditAchieved $A.creditAchieved $K.submitLabel</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "0 0 0 Go");
+    let v = {
+        let c = doc.resolve_path("K.i").unwrap();
+        doc.parse_math_for(c, "1").unwrap()
+    };
+    common::set_unchecked(&mut doc, "K.i", "expr", v);
+    let k = doc.resolve_path("K").unwrap();
+    doc.submit(k);
+    assert_eq!(text(&doc, "p"), "1 0 0 Go");
 }

@@ -1595,16 +1595,10 @@ impl<'a> Planning<'a> {
     /// The node that writes attribute `name` of element `e` of template
     /// `t`: its own, else its source's, through what it extends or copies.
     pub(super) fn setting_node(&self, t: TemplateId, e: ElemId, name: &str) -> Option<NodeId> {
-        let d = self.rd.dast;
-        let writes = |row: &Elem| {
-            let node = row.attr_node(d, name);
-            (node != NodeId::NONE && d.attr(node, name).is_some()).then_some(node)
-        };
-        let row = self.rd.own_row(t, e);
-        if let Some(node) = writes(row) {
+        if let Some(node) = self.own_setting_node(t, e, name) {
             return Some(node);
         }
-        let (mut t, mut from) = (t, row.extend);
+        let (mut t, mut from) = (t, self.rd.own_row(t, e).extend);
         for _ in 0..32 {
             let p = from?;
             let plan = &self.ar.refs[p.index()];
@@ -1612,11 +1606,26 @@ impl<'a> Planning<'a> {
                 return None;
             }
             let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
-            let row = self.rd.referent_row(rt, re);
-            if let Some(node) = writes(row) {
+            if let Some(node) = self.own_setting_node(rt, re, name) {
                 return Some(node);
             }
-            (t, from) = (rt, row.extend);
+            (t, from) = (rt, self.rd.referent_row(rt, re).extend);
+        }
+        None
+    }
+
+    /// The node that writes attribute `name` of element `e` of template `t`
+    /// where that is its own, or, for a copy a container's copy made of an
+    /// extend, the extend's (`Settled::copied_extends`).
+    pub(super) fn own_setting_node(&self, t: TemplateId, e: ElemId, name: &str) -> Option<NodeId> {
+        let d = self.rd.dast;
+        let mut at = (t, e);
+        for _ in 0..32 {
+            let node = self.rd.referent_row(at.0, at.1).attr_node(d, name);
+            if node != NodeId::NONE && d.attr(node, name).is_some() {
+                return Some(node);
+            }
+            at = self.rd.copied_extend(at)?;
         }
         None
     }
@@ -1639,7 +1648,7 @@ impl<'a> Planning<'a> {
         let node = (placed).then(|| self.setting_node(ct, ce, "submitLabel"))??;
         let d = self.rd.dast;
         let text = self.rd.attr_text(d.attr(node, "submitLabel")?);
-        if text.is_none() && node == self.rd.own_row(ct, ce).node {
+        if text.is_none() && Some(node) == self.own_setting_node(ct, ce, "submitLabel") {
             let attr = "submitLabel".into();
             self.ar
                 .error_at(node, &Error::AttributeWrittenAsReference { attr });

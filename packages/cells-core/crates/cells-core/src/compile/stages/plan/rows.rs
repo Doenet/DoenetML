@@ -97,6 +97,12 @@ impl<'a> Rows<'a> {
         self.whole.settled().content_extends.get(&(t, e)).copied()
     }
 
+    /// The original of an answer a container's copy made of an extend
+    /// (`Settled::copied_extends`).
+    pub(super) fn copied_extend(&self, at: (TemplateId, ElemId)) -> Option<(TemplateId, ElemId)> {
+        self.whole.settled().copied_extends.get(&at).copied()
+    }
+
     /// `componentType`, collects as (#4755), as outlining settled it.
     pub(super) fn collect_copy_of(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
         self.whole.settled().collect_copies.get(&(t, e)).copied()
