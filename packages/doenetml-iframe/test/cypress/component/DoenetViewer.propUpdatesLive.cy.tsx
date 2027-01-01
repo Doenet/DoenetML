@@ -112,11 +112,15 @@ describe("DoenetViewer (iframe wrapper) — serializable prop changes apply with
 
         // The viewer mounts with render=false: the srcdoc's loading
         // placeholder is replaced by the (empty) React render, and no
-        // document content appears.
+        // document content appears. The iframe's first document is a blank
+        // page without the placeholder either, so look for the srcdoc's root.
         cy.get("iframe", { timeout: IFRAME_READY_TIMEOUT })
-            .its("0.contentDocument.body", { timeout: IFRAME_READY_TIMEOUT })
-            .find(".doenet-loading", { timeout: CONTENT_TIMEOUT })
-            .should("not.exist");
+            .its("0.contentDocument.body", { timeout: CONTENT_TIMEOUT })
+            .should((body: HTMLElement) => {
+                expect(body.querySelector("#root"), "srcdoc's root").to.exist;
+                expect(body.querySelector(".doenet-loading"), "placeholder").to
+                    .not.exist;
+            });
         cy.get("iframe")
             .its("0.contentDocument.body")
             .should("not.contain.text", "Deferred document");
