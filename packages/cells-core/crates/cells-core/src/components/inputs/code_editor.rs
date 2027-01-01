@@ -22,9 +22,8 @@ component! {
     /// core's `immediateValue` follows `value`). `updateValue` commits the
     /// edit. `valueChanged` and `immediateValueChanged` say whether each
     /// action ran (ADR 0094). The editor's layout and its viewer's
-    /// (`width`, `height`, `viewerRatio`, `showResults`, `showFormatter`,
-    /// `readOnly`, `renderedName`, `staticName`) are presentation a
-    /// renderer reads; the core runs no DoenetML it holds.
+    /// (`width`, `height`, `showResults`, `showFormatter`, `readOnly`) are
+    /// presentation a renderer reads; the core runs no DoenetML it holds.
     tags: ["codeEditor"],
     flags: [copyable, source_content, worked, reads_no_text, read_only_attr],
     reads_as: Text,
@@ -63,7 +62,7 @@ component! {
         text: value,
     }
     presentation {
-        width, height, viewerRatio, showResults, showFormatter, readOnly, renderedName, staticName
+        width, height, showResults, showFormatter, readOnly
     }
     attributes {
         prefill: Text,

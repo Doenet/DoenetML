@@ -284,26 +284,17 @@ spec! {
     }
 
     // Its text operands, and the maths and operators over math written in
-    // it, read as its `splitSymbols`, `functionSymbols` and
+    // it, read as its `splitSymbols` and
     // `parseScientificNotation` say where they write none, as the current
     // core's maths take their parent's; its `format` they don't take.
-    // Its functionSymbols read back as the current core's text list.
-    case "its functionSymbols read back as written, else f, g" {
-        doenet r#"<sum name="s" functionSymbols="h  k,m">1 2</sum><abs name="a">x</abs>
-                  <mathInput name="mi" functionSymbols="h k"><label>m</label></mathInput>
-                  <text name="t">$s.functionSymbols | $a.functionSymbols | $mi.functionSymbols</text>"#;
-        // Spaces that meet in a text are one (VALUES-2.10).
-        expect { "t.value" = "h k, m | f, g | h, k" }
-    }
-
-    case "its operands read as its splitSymbols and functionSymbols say" {
+    case "its operands read as its splitSymbols says" {
         doenet r#"<sum name="a" splitSymbols="false">xy 2</sum><sum name="b">xy 2</sum>
-                  <product name="c" functionSymbols="h">h(x) 2</product>
+                  <product name="c">f(x) 2</product>
                   <sum name="d" splitSymbols="false"><math>xy</math> <abs>ab</abs></sum>
                   <max name="e" splitSymbols="false"><math splitSymbols="true">cd</math> z</max>
                   <variance name="f" splitSymbols="false">xy 1</variance>
                   <text name="p">$a.text; $b.text; $c.text; $d.text; $e.text</text>"#;
-        expect { "p.value" = "xy + 2; x y + 2; h(x) * 2; xy + |ab|; max(c d, z)" }
+        expect { "p.value" = "xy + 2; x y + 2; f(x) * 2; xy + |ab|; max(c d, z)" }
     }
 
     // `createVectors` and `createIntervals` shape its value after the

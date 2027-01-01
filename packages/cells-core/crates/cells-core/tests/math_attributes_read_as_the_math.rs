@@ -9,10 +9,10 @@ use common::text;
 #[test]
 fn a_maths_attributes_are_read_by_its_split_symbols() {
     let src = r#"<setup><math name="a" splitSymbols="false" assumptions="xy > 0">xy</math><math name="b" assumptions="xy > 0">xy</math></setup>
-        <p name="p"><math simplify splitSymbols="false" assumptions="xy > 0">sqrt(xy^2)</math>|<math simplify splitSymbols="false">sqrt(xy^2)</math>|<sum simplify splitSymbols="false" assumptions="xy > 0">sqrt(xy^2)</sum></p>
+        <p name="p"><math simplify splitSymbols="false" assumptions="xy > 0">sqrt(xy^2)</math>|<math simplify splitSymbols="false">sqrt(xy^2)</math></p>
         <p name="q">$a.assumptions|$b.assumptions|<math splitSymbols="false" valueOnBlank="xy"/></p>"#;
     for doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
-        assert_eq!(text(&doc, "p"), "xy|sqrt(xy²)|xy");
+        assert_eq!(text(&doc, "p"), "xy|sqrt(xy²)");
         assert_eq!(text(&doc, "q"), "xy > 0|x y > 0|xy");
     }
 }

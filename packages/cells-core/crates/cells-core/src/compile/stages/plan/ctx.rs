@@ -5065,14 +5065,20 @@ impl<'a> PlanCtx<'_, 'a> {
     /// current core's maths fall back to their parent's `splitSymbols`,
     /// `functionSymbols` and `parseScientificNotation`.
     pub(crate) fn operator_attr_text(&self, name: &str) -> Option<String> {
-        if let Some(text) = self.written_attr_text(name) {
+        use crate::components::operators::over_math;
+        // `functionSymbols` is no attribute of a tag that computes with
+        // maths (#5898).
+        let takes = |ty| name != "functionSymbols" || !over_math::computes_with_maths(ty);
+        if takes(self.component_type())
+            && let Some(text) = self.written_attr_text(name)
+        {
             return Some(text);
         }
         let rd = &self.p.rd;
         // In a copy, as the copy's containers read it.
         let ((mut t, mut e), placed) = self.p.sits(self.t, self.e);
         while let Some((at, ae, row)) = rd.enclosing_row(t, e) {
-            if !crate::components::operators::over_math::gives_math_read(row.component_type)
+            if !over_math::gives_math_read(row.component_type)
                 || row.node == NodeId::NONE && !placed
             {
                 return None;
@@ -5081,9 +5087,10 @@ impl<'a> PlanCtx<'_, 'a> {
                 true => self.p.settings_writers(at, ae),
                 false => vec![row.node],
             };
-            if let Some(text) = (writers.into_iter())
-                .find_map(|node| rd.dast.attr_peek(node, name))
-                .and_then(|a| rd.attr_text(a))
+            if takes(row.component_type)
+                && let Some(text) = (writers.into_iter())
+                    .find_map(|node| rd.dast.attr_peek(node, name))
+                    .and_then(|a| rd.attr_text(a))
             {
                 return Some(text);
             }

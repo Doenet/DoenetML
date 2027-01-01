@@ -1,8 +1,7 @@
-//! `assumptions` on the operators over math that simplify (#2866): a full
-//! simplify of the value assumes them, as the current core's operators
-//! normalize their value (`normalizeMathExpression`); a lesser one
-//! ignores them; over numbers the value is the number; the prop reads
-//! back what is written, else the blank.
+//! `assumptions` on an interval and a matrix (#2866): a full simplify of
+//! the value assumes them; the prop reads back what is written, else the
+//! blank. The tags that compute with maths don't take it, nor
+//! `functionSymbols` (`removed-in-0.8.md`, #5898).
 
 use cells_core::testing::test_utils::load;
 
@@ -20,48 +19,48 @@ fn shown(src: &str, names: &[&str]) -> (Vec<String>, Vec<String>) {
     (texts, codes)
 }
 
+/// Each of these is an error at the attribute, which changes nothing, and
+/// a reference to the property names nothing: the cases of DIAGNOSTICS for
+/// what 0.8 drops, on the tags they don't name.
 #[test]
-fn a_full_simplify_of_an_operator_assumes_what_it_is_given() {
+fn what_0_8_drops_is_an_unknown_attribute_and_property() {
     let (texts, codes) = shown(
         r#"<sum name="s" simplify assumptions="x>0">sqrt(x^2) 1</sum>
-        <sum name="s2" simplify>sqrt(x^2) 1</sum>
-        <sum name="s3" assumptions="x>0">sqrt(x^2) 1</sum>
-        <sum name="n" simplify assumptions="x>0">1 2</sum>
-        <mean name="me" simplify assumptions="x>0">sqrt(x^2) x</mean>
-        <variance name="va" simplify assumptions="x>0">sqrt(x^2) x</variance>
-        <abs name="ab" simplify assumptions="x<0">x</abs>
-        <round name="r" simplify assumptions="x>0">sqrt(x^2)</round>
-        <setSmallToZero name="z" simplify assumptions="x>0">sqrt(x^2)</setSmallToZero>"#,
-        &["s", "s2", "s3", "n", "me", "va", "ab", "r", "z"],
+        <product name="h" functionSymbols="h">h(x)</product>
+        <math name="m" functionSymbols="h"><sum>h(x) 1</sum></math>
+        <extractMath name="e" type="operand" operandNumber="1" functionSymbols="h">h(x)</extractMath>
+        <p name="p">$s.assumptions|$s.functionSymbols</p>"#,
+        &["s", "h", "m", "e", "p"],
     );
+    assert_eq!(texts, ["1 + sqrt(x²)", "h x", "h(x) + 1", "h", "＿|＿"]);
     assert_eq!(
-        texts,
+        codes,
         [
-            "x + 1",
-            "1 + sqrt(x²)",
-            "sqrt(x²) + 1",
-            "3",
-            "x",
-            "0",
-            "-x",
-            "x",
-            "x"
+            "doenet-e0004",
+            "doenet-e0004",
+            "doenet-e0004",
+            "doenet-e0106",
+            "doenet-e0106"
         ]
     );
-    assert!(codes.is_empty(), "{codes:?}");
-}
-
-#[test]
-fn an_operators_assumptions_read_back_as_written_else_blank() {
-    let (texts, codes) = shown(
-        r#"<sum name="s" assumptions="x>0">1 2</sum><sum name="s2">1 2</sum>
-        <count name="c" assumptions="x>0">1 2</count>
-        <p name="a">$s.assumptions</p><p name="b">$s2.assumptions</p>
-        <p name="c2">$c.assumptions</p>"#,
-        &["a", "b", "c2"],
+    let (_, codes) = shown(
+        r#"<wrapNumberPeriodic name="w" format="latex">3</wrapNumberPeriodic>
+        <periodicSet name="s" offsets="1" period="5" simplify/>
+        <conditionalContent><case condition="true" styleNumber="2">a</case><else styleNumber="2">b</else></conditionalContent>
+        <graph><shortDescription>a</shortDescription><piecewiseFunction throughSlopes="1"><function domain="(0,1)">x</function></piecewiseFunction></graph>
+        <p>$w.format $s.simplify</p>"#,
+        &[],
     );
-    assert_eq!(texts, ["x > 0", "＿", "x > 0"]);
-    assert!(codes.is_empty(), "{codes:?}");
+    assert_eq!(
+        codes.iter().filter(|c| *c == "doenet-e0004").count(),
+        5,
+        "{codes:?}"
+    );
+    assert_eq!(
+        codes.iter().filter(|c| *c == "doenet-e0106").count(),
+        2,
+        "{codes:?}"
+    );
 }
 
 #[test]

@@ -40,14 +40,12 @@ spec! {
     }
 
     // Read as a `<math>`'s text, as the current core's (#2866): by its
-    // `format`, `splitSymbols`, `functionSymbols` and
-    // `parseScientificNotation`.
+    // `format`, `splitSymbols` and `parseScientificNotation`.
     case "its text is read as a math's" {
         doenet r#"<convertSetToList name="l" format="latex">\{1,2\}</convertSetToList>
                   <convertSetToList name="s" splitSymbols="false">{ab, c}</convertSetToList>
-                  <convertSetToList name="f" functionSymbols="h">{h(x), c}</convertSetToList>
                   <convertSetToList name="e" parseScientificNotation>{1E2, c}</convertSetToList>"#;
-        expect { "l.expr" = "1, 2", "s.expr" = "ab, c", "f.expr" = "h(x), c", "e.expr" = "100, c" }
+        expect { "l.expr" = "1, 2", "s.expr" = "ab, c", "e.expr" = "100, c" }
     }
 
     // `simplify`, `expand` and the shapes are done to the list, after the
@@ -70,17 +68,5 @@ spec! {
         act("a", "submitAnswer")
         act("o", "submitAnswer")
         expect { "t.value" = 1, "f.value" = 0, "a.creditAchieved" = 1, "o.creditAchieved" = 0 }
-    }
-
-    // A full simplify of its value assumes what `assumptions` says, as a
-    // `<math>`'s (ADR 0102), as the current core's; with no full simplify
-    // they change nothing, and they read back as written.
-    case "it simplifies under its assumptions" {
-        doenet r#"<convertSetToList name="a" simplify="full" assumptions="x>0">{sqrt(x^2), 2}</convertSetToList>
-                  <convertSetToList name="b" simplify="full">{sqrt(x^2), 2}</convertSetToList>
-                  <convertSetToList name="c" assumptions="x>0">{sqrt(x^2), 2}</convertSetToList>
-                  <math name="r">$a.assumptions</math>"#;
-        diagnostics []
-        expect { "a.expr" = "x, 2", "b.expr" = "sqrt(x^2), 2", "c.expr" = "sqrt(x^2), 2", "r.expr" = "x > 0" }
     }
 }

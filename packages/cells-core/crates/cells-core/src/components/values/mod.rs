@@ -2285,7 +2285,6 @@ pub(crate) mod clamp_number {
             format: Text,
             parseScientificNotation: Bool(false),
             splitSymbols: Bool(true),
-            functionSymbols: Text,
             simplify: Text,
             expand: OnOrRef,
             createVectors: On,

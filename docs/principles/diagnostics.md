@@ -7072,22 +7072,6 @@ expectedFailures:
             - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<round>"]'
             - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<max>"]'
             - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<abs>"]'
-    cells:
-        ref: "#5898"
-        reason: "the attributes are accepted with no message"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: p3 shows'
-            - 'after the load: p4 shows'
-            - 'after the load: p5 shows'
-            - 'after the load: p6 shows'
-            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<sum>"]'
-            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<sum>"]'
-            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<round>"]'
-            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<round>"]'
-            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<max>"]'
-            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<abs>"]'
 ```
 
 ```yaml case
@@ -7115,15 +7099,6 @@ expectedFailures:
             - 'after the load: p3 shows'
             - 'after the load: no error at "format=\"latex\"" quoting ["format","<wrapNumberPeriodic>"]'
             - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<wrapNumberPeriodic>"]'
-            - 'after the load: no error at "throughSlopes=\"1\"" quoting ["throughSlopes","<piecewiseFunction>"]'
-            - 'after the load: no error at "styleNumber=\"2\"" quoting ["styleNumber","<case>"]'
-    cells:
-        ref: "#5898"
-        reason: "all but the assumptions are accepted with no message"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p3 shows'
-            - 'after the load: no error at "format=\"latex\"" quoting ["format","<wrapNumberPeriodic>"]'
             - 'after the load: no error at "throughSlopes=\"1\"" quoting ["throughSlopes","<piecewiseFunction>"]'
             - 'after the load: no error at "styleNumber=\"2\"" quoting ["styleNumber","<case>"]'
 ```
@@ -7156,16 +7131,6 @@ expectedFailures:
             - 'after the load: no error at "createIntervals=\"true\"" quoting ["createIntervals","<periodicSet>"]'
             - 'after the load: no error at "createVectors=\"true\"" quoting ["createVectors","<periodicSet>"]'
             - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<periodicSet>"]'
-    cells:
-        ref: "#5898"
-        reason: "all but format and unordered are accepted with no message"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "simplify=\"full\"" quoting ["simplify","<periodicSet>"]'
-            - 'after the load: no error at "expand=\"true\"" quoting ["expand","<periodicSet>"]'
-            - 'after the load: no error at "createIntervals=\"true\"" quoting ["createIntervals","<periodicSet>"]'
-            - 'after the load: no error at "createVectors=\"true\"" quoting ["createVectors","<periodicSet>"]'
-            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<periodicSet>"]'
 ```
 
 ```yaml case
@@ -7186,13 +7151,6 @@ expectedFailures:
         reason: "the code editor accepts its three with no message, and no box follows the list"
         fails:
             - 'after the load: p shows'
-            - 'after the load: no error at "renderedName=\"r\"" quoting ["renderedName","<codeEditor>"]'
-            - 'after the load: no error at "staticName=\"s\"" quoting ["staticName","<codeEditor>"]'
-            - 'after the load: no error at "viewerRatio=\"0.5\"" quoting ["viewerRatio","<codeEditor>"]'
-    cells:
-        ref: "#5898"
-        reason: "the code editor accepts its three with no message"
-        fails:
             - 'after the load: no error at "renderedName=\"r\"" quoting ["renderedName","<codeEditor>"]'
             - 'after the load: no error at "staticName=\"s\"" quoting ["staticName","<codeEditor>"]'
             - 'after the load: no error at "viewerRatio=\"0.5\"" quoting ["viewerRatio","<codeEditor>"]'

@@ -2179,13 +2179,19 @@ impl<'a> Outlining<'a> {
     /// The settings math operator `el` gives the `<math>`s written in it:
     /// its literal ones, else those `around` gives it.
     fn operator_read_of(&self, el: NodeId, around: Option<OperatorRead>) -> OperatorRead {
+        use crate::components::operators::over_math;
         let d = self.dast;
         let text = |name: &str| d.attr_peek(el, name).and_then(|a| self.rd().attr_text(a));
         let flag = |name: &str| text(name).map(|s| !s.trim().eq_ignore_ascii_case("false"));
         let around = around.unwrap_or_default();
         OperatorRead {
             split: flag("splitSymbols").or(around.split),
-            function_symbols: text("functionSymbols").or(around.function_symbols),
+            // No attribute of a tag that computes with maths (#5898).
+            function_symbols: (ComponentType::from_tag(d.str(el)))
+                .is_none_or(|ty| !over_math::computes_with_maths(ty))
+                .then(|| text("functionSymbols"))
+                .flatten()
+                .or(around.function_symbols),
             scientific: flag("parseScientificNotation").or(around.scientific),
             // Read here: it reaches the `<math>`s in it.
             function_refs: d

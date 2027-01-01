@@ -1498,29 +1498,10 @@ pub(crate) const DERIVED: &[Derived] = &[
     // the types whose planner does not plan them: each row on every type
     // it lists. A list, a size or a math (`functionSymbols`,
     // `assumptions`, `width`) is no echo.
-    // The function symbols the operators over math and the math, fraction
-    // and matrix inputs read their text with (`over_math::reading`,
-    // `math_input`, `boxes_reading`), as written, else `f, g`.
+    // The function symbols the math, fraction and matrix inputs read their
+    // text with (`math_input`, `boxes_reading`), as written, else `f, g`.
     echo_words(
         &[
-            ComponentType::Abs,
-            ComponentType::Sign,
-            ComponentType::Floor,
-            ComponentType::Ceil,
-            ComponentType::Round,
-            ComponentType::SetSmallToZero,
-            ComponentType::Sum,
-            ComponentType::Product,
-            ComponentType::Mean,
-            ComponentType::Median,
-            ComponentType::Min,
-            ComponentType::Max,
-            ComponentType::Mod,
-            ComponentType::Gcd,
-            ComponentType::Lcm,
-            ComponentType::Count,
-            ComponentType::Variance,
-            ComponentType::StandardDeviation,
             ComponentType::MathInput,
             ComponentType::FractionInput,
             ComponentType::MatrixInput,
@@ -1578,10 +1559,6 @@ pub(crate) const DERIVED: &[Derived] = &[
     // what is written, else `f, g`.
     echo_words(
         &[
-            ComponentType::ClampNumber,
-            ComponentType::WrapNumberPeriodic,
-            ComponentType::ConvertSetToList,
-            ComponentType::ExtractMath,
             ComponentType::ArgMin,
             ComponentType::ArgMax,
             ComponentType::ElectronConfiguration,

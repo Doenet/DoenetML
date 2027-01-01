@@ -44,7 +44,7 @@ fn an_items_text_is_refused_not_rounded_wrong() {
 fn an_index_into_function_symbols_is_one_of_them() {
     assert_eq!(
         shows(
-            r#"<mathInput name="i" prefill="3"/><setup><math name="m" functionSymbols="f g h"/><math name="b"/><abs name="a" functionSymbols="p q">x</abs></setup>
+            r#"<mathInput name="i" prefill="3"/><setup><math name="m" functionSymbols="f g h"/><math name="b"/><interval name="a" functionSymbols="p q">(1,2)</interval></setup>
             <p name="t">$m.functionSymbols[2]|$m.functionSymbols[$i]|$m.functionSymbols[4]|$b.functionSymbols[1]|$a.functionSymbols[2]|<text>$m.functionSymbols[1] z</text></p>"#
         ),
         "g|h|＿|f|q|f z"
