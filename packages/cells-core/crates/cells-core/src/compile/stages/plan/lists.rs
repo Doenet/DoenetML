@@ -1015,7 +1015,7 @@ impl<'a> Planning<'a> {
             .filter(|row| row.component_type.live_len().is_none())
             .map(|row| {
                 (row.node != NodeId::NONE
-                    && crate::components::values::list::capped_of(row.component_type).is_some())
+                    && crate::components::values::list::can_be_live(row.component_type))
                 .then_some(row.node)
             })
             .collect();

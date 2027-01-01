@@ -756,6 +756,13 @@ fn holds_components_of(ty: ComponentType) -> bool {
         && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
 }
 
+/// Whether the next compile can give a list of type `ty` a live length
+/// (ADR 0143): one with a capped list, or a sequence, whose count then is
+/// one that follows a value.
+pub(crate) fn can_be_live(ty: ComponentType) -> bool {
+    capped_of(ty).is_some() || super::sequence::is_static_sequence(ty)
+}
+
 /// The capped list of typed list `ty` (ADR 0129, amended): a typed list
 /// holding a collection whose count is a cell lists its items as the
 /// live entries of one. None for a type that has none.

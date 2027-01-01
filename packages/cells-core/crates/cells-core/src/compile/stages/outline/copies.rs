@@ -4651,22 +4651,6 @@ impl Outlining<'_> {
                 }
                 return Ok(None);
             }
-            // A list made from a name in a choice's branches that is a
-            // sequence there holds its entries, as one made from it where
-            // it is written does (REFERENCES-2.2): read as
-            // `<list>$cc.z</list>` reads them.
-            if rt != component_type
-                && !self.outlined(t).elems[e.index()].copy.unlinked()
-                && crate::components::values::list::is_settled_list(component_type)
-                && crate::components::values::sequence::is_static_sequence(rt)
-                && matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
-                && let Some(sel) = rt.default_sel()
-            {
-                let r = self.ar.ref_mut(p);
-                r.prop = Some(RefProp::of(rt, sel));
-                self.outlined_mut(t).elems[e.index()].extend = Some(p);
-                return Ok(Some(p));
-            }
             // A math whose tuples are vectors (`createVectors`) holds one
             // expression, which is as many coordinates as a tuple is.
             let of_vectors = at.is_some_and(|(rt, re)| {

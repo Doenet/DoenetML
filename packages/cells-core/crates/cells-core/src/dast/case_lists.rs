@@ -88,6 +88,17 @@ const READS_ITEMS: &[&str] = &[
     "differences",
 ];
 
+/// The tags of a collection that is no list itself.
+const COLLECTIONS: &[&str] = &[
+    "repeat",
+    "repeatForSequence",
+    "select",
+    "collect",
+    "sequence",
+    "sort",
+    "shuffle",
+];
+
 /// The tags of one value.
 const VALUES: &[&str] = &["number", "math", "text", "boolean", "integer"];
 /// The tags of a list of values, by a literal `type` or none for `list`.
@@ -339,16 +350,7 @@ impl Dast {
         }
         let collections: Vec<&str> = self
             .elements()
-            .filter(|&n| match self.str(n) {
-                "repeat" | "repeatForSequence" | "select" | "collect" => true,
-                // One whose count a value may give.
-                "sequence" => ["length", "from", "to", "step"].iter().any(|name| {
-                    self.attr_peek(n, name).is_some_and(|a| {
-                        (self.attr_children(a).iter()).any(|&k| self.kind(k) != NodeKind::Text)
-                    })
-                }),
-                _ => false,
-            })
+            .filter(|&n| COLLECTIONS.contains(&self.str(n)))
             .filter_map(|n| self.written_name(n))
             .collect();
         let mut paths = self.ordered_paths();

@@ -4111,3 +4111,59 @@ fn an_index_into_a_pick_of_a_math_or_a_point_is_its_entry() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(text(&doc, "p"), "8; 10");
 }
+
+/// A sequence, a sort or a shuffle the cases name is the shown case's, of
+/// however many items: by an index, whole, and as what a list is made from
+/// (CHOICES-1.5, LISTS-1.8).
+#[test]
+fn a_sequence_or_a_sort_named_in_cases_has_the_shown_ones_items() {
+    for (one, other, shown, then) in [
+        (
+            r#"<sequence name="z" to="3"/>"#,
+            r#"<sequence name="z" to="5"/>"#,
+            "1, 2, 3, 4, 5",
+            "1, 2, 3",
+        ),
+        (
+            r#"<sequence name="z" to="3"/>"#,
+            r#"<sequence name="z" to="$k"/>"#,
+            "1, 2, 3, 4",
+            "1, 2, 3",
+        ),
+        (
+            r#"<sequence name="z" length="3" type="letters"/>"#,
+            r#"<sequence name="z" length="4" type="letters"/>"#,
+            "a, b, c, d",
+            "a, b, c",
+        ),
+        (
+            r#"<sort name="z">3 1 2</sort>"#,
+            r#"<sort name="z">7 6 5 4</sort>"#,
+            "4, 5, 6, 7",
+            "1, 2, 3",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><number name="k">4</number><conditionalContent name="cc"><case condition="$b">{one}</case><else>{other}</else></conditionalContent><p name="p">$cc.z|<list name="l" extend="$cc.z"/>|$l.numItems|<list>$cc.z</list></p><p name="q">$cc.z[2]|$cc.z[4]|$l[2]</p>"#
+        ))
+        .unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.kind == cells_core::DiagnosticKind::Error),
+            "{one}: {:?}",
+            doc.diagnostics()
+        );
+        let all = |items: &str| {
+            let n = items.split(", ").count();
+            format!("{items}|{items}|{n}|{items}")
+        };
+        let of = |items: &str, k: usize| items.split(", ").nth(k).unwrap_or("\u{ff3f}").to_string();
+        let some = |items: &str| format!("{}|{}|{}", of(items, 1), of(items, 3), of(items, 1));
+        assert_eq!(text(&doc, "p"), all(shown), "{one}");
+        assert_eq!(text(&doc, "q"), some(shown), "{one}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), all(then), "{one}");
+        assert_eq!(text(&doc, "q"), some(then), "{one}");
+    }
+}
