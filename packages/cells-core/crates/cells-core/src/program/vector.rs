@@ -3994,16 +3994,25 @@ impl VecOp {
                     let (asked_a, asked_b) = (asked(j), asked(d + j));
                     let end = |k: usize| if asked(k) { want(k) } else { cur[k] };
                     let (a, b) = (end(j), end(d + j));
-                    let q = inp[d + j];
+                    let (p, q) = (inp[j], inp[d + j]);
+                    // What is computed from both ends, as it was where only
+                    // rounding moves it.
+                    let scale = a.abs().max(b.abs());
+                    let size = unless_rounding(b - a, q, scale);
+                    let middle = (a + b) / 2.0;
                     let (np, nq) = match by {
-                        PairBy::Offset => (a, if asked_b { b - a } else { q }),
-                        PairBy::Back => (b, if asked_a { b - a } else { q }),
-                        PairBy::Mirror => (a, if asked_b { (a + b) / 2.0 } else { q }),
-                        PairBy::Center | PairBy::SquareCenter => ((a + b) / 2.0, b - a),
+                        PairBy::Offset => (a, if asked_b { size } else { q }),
+                        PairBy::Back => (b, if asked_a { size } else { q }),
+                        PairBy::Mirror if !asked_b => (a, q),
+                        PairBy::Center | PairBy::SquareCenter => {
+                            (unless_rounding(middle, p, scale), size)
+                        }
                         PairBy::Points => (a, b),
                         // `want` of an end not asked is where it is.
-                        PairBy::Corner | PairBy::Square => (a, b - a),
-                        PairBy::CornerMirror => (a, (a + b) / 2.0),
+                        PairBy::Corner | PairBy::Square => (a, size),
+                        PairBy::Mirror | PairBy::CornerMirror => {
+                            (a, unless_rounding(middle, q, scale))
+                        }
                     };
                     next[j] = np;
                     next[d + j] = nq;
@@ -4076,7 +4085,16 @@ impl VecOp {
                 } else {
                     return false;
                 };
-                let u = [v[0] - center[0], v[1] - center[1]];
+                // The offset, as it was where only rounding moves it.
+                let u = [0, 1].map(|k| {
+                    let held = match by {
+                        RegularBy::CenterOffset => inp[2 + k],
+                        RegularBy::VertexOffset => -inp[2 + k],
+                        _ => f64::NAN,
+                    };
+                    let scale = v[k].abs().max(center[k].abs());
+                    unless_rounding(v[k] - center[k], held, scale)
+                });
                 let next = match by {
                     RegularBy::CenterVertex => [center[0], center[1], v[0], v[1]],
                     RegularBy::CenterOffset => [center[0], center[1], u[0], u[1]],
@@ -4175,6 +4193,18 @@ impl VecOp {
                 true
             }
         }
+    }
+}
+
+/// `new`, or `old` where the two differ by no more than the rounding of a
+/// coordinate of size `scale`. A shape moved without a change of its size
+/// writes none: where one value gives both its place and its size, the size
+/// it had would be written over the move.
+fn unless_rounding(new: f64, old: f64, scale: f64) -> f64 {
+    if (new - old).abs() <= 1e-12 * scale {
+        old
+    } else {
+        new
     }
 }
 

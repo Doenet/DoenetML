@@ -1,0 +1,82 @@
+//! One value gives both where a shape is and how big it is. A whole drag asks
+//! for the shape elsewhere at the size it has, so what it writes is the
+//! value that puts it there. The size read back from the corners dragged to
+//! differs by rounding from the one it had; written too, it put the value
+//! back, and the drag did nothing (docs: reference/repeat).
+
+use cells_core::testing::test_utils::load;
+use cells_core::{Document, PointRequest};
+
+/// Every vertex of `name` (its center, where it lists none) moved by `by`.
+fn drag(doc: &mut Document, name: &str, by: [f64; 2]) {
+    let c = doc.resolve_path(name).unwrap();
+    let cells = doc
+        .prop_cells(c, "vertices")
+        .or_else(|| doc.prop_cells(c, "center"))
+        .unwrap();
+    let all: Vec<PointRequest> = cells
+        .chunks(2)
+        .map(|p| PointRequest {
+            cells: [p[0], p[1]],
+            values: [0, 1].map(|k| doc.cells[p[k].index()] + by[k]),
+        })
+        .collect();
+    doc.request_points(&all);
+}
+
+/// Each `shape`, in a repeat over a list and by a number, dragged up by
+/// several distances `d`: the value `v`, 3, is then `3 + per * d`.
+fn follows(shape: &str, per: f64) {
+    for d in [0.1, 0.2, 0.3, 0.37, 0.7, 0.731, 1.0, 1.1, 2.3, -0.1, -0.213] {
+        let repeat = format!(
+            r#"<list type="number" name="n">2 3</list><graph><repeat name="r" for="$n" valueName="v">{shape}</repeat></graph><number name="t">$n[2]</number>"#
+        );
+        let alone = format!(
+            r#"<number name="v">3</number><graph>{shape}</graph><number name="t">$v</number>"#
+        );
+        for (source, name) in [(repeat, "r[2].s"), (alone, "s")] {
+            let mut doc = load(&source).unwrap();
+            drag(&mut doc, name, [d, d]);
+            let got = doc.value("t", "value").unwrap();
+            assert!(
+                (got - (3.0 + per * d)).abs() < 1e-9,
+                "{shape}, {name} by {d}: {got}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_rectangle_by_its_center() {
+    follows(
+        r#"<rectangle name="s" center="(1,$v/2)" width="4" height="$v" filled/>"#,
+        2.0,
+    );
+    follows(
+        r#"<rectangle name="s" center="(1,$v)" width="4" height="$v"/>"#,
+        1.0,
+    );
+}
+
+#[test]
+fn a_rectangle_by_a_corner() {
+    follows(
+        r#"<rectangle name="s" vertices="(1,$v/2)" width="4" height="$v"/>"#,
+        2.0,
+    );
+}
+
+#[test]
+fn a_circle() {
+    follows(r#"<circle name="s" center="(1,$v/2)" radius="$v"/>"#, 2.0);
+}
+
+#[test]
+fn a_regular_polygon() {
+    for size in ["circumradius", "sideLength", "inradius"] {
+        follows(
+            &format!(r#"<regularPolygon name="s" numVertices="4" center="(1,$v)" {size}="$v"/>"#),
+            1.0,
+        );
+    }
+}
