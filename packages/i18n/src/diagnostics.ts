@@ -534,6 +534,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-coprime-one": "select-from-sequence-coprime-ignored-for-one",
     "cells-data-point-left-out": "best-fit-line-data-point-left-out",
     "cells-default-entry-from-a-reader": "matrix-default-entry-from-input",
+    "cells-matrix-size-controls": "matrix-input-size-controls-not-drawn",
     "cells-matrix-size-from-a-reader": "matrix-input-size-from-input",
     "cells-dropped-coordinate": "coordinate-third-dropped",
     "cells-dynamic-index": "reference-index-form-unsupported",

@@ -799,11 +799,6 @@ expectedFailures:
         reason: "no info at load"
         fails:
             - 'no info at "<matrixInput name=\"mi\">$M</matrixInput>"'
-    cells:
-        ref: "#5249"
-        reason: "no info at load"
-        fails:
-            - 'no info at "<matrixInput name=\"mi\">$M</matrixInput>"'
 ```
 
 ### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
@@ -839,12 +834,6 @@ expectedFailures:
             - 'no info at "<matrixInput name=\"mv\" bindValueTo=\"$v\"/>"'
             - 'no info at "<matrixInput name=\"mm\" bindValueTo=\"$M\"/>"'
             - 'no error at "<updateValue name=\"u\" target=\"$mv.numRows\" newValue=\"3\"/>"'
-    cells:
-        ref: "#5249"
-        reason: "no info at the input, at load"
-        fails:
-            - 'no info at "<matrixInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'no info at "<matrixInput name=\"mm\" bindValueTo=\"$M\"/>"'
 ```
 
 ```yaml case
@@ -863,12 +852,6 @@ expectedFailures:
         fails:
             - 'after the load: renders a: sizeControls'
             - 'after the load: renders b: sizeControls'
-            - 'after the load: no info at "<matrixInput name=\"a\">$v</matrixInput>"'
-            - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
-    cells:
-        ref: "#5249"
-        reason: "no info at the input, at load"
-        fails:
             - 'after the load: no info at "<matrixInput name=\"a\">$v</matrixInput>"'
             - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
 ```

@@ -251,6 +251,20 @@ pub(crate) mod bound {
         // Bound to a vector or a matrix, it keeps their size, so its size
         // controls aren't drawn (matrixInput.bound-fixed-size).
         let fixed = ctx.matrix_input_fixed_bound();
+        let none_asked = ctx
+            .attr_fixed_text("showSizeControls")
+            .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"));
+        if fixed.is_some() && !none_asked {
+            let written = ctx.ref_written(p);
+            ctx.info_at_attribute(
+                None,
+                "cells-matrix-size-controls",
+                &format!(
+                    "This `<matrixInput>` is bound to `{written}`, whose size can't change, so its size controls aren't drawn. Write `showSizeControls=\"false\"` to say so."
+                ),
+                &[("reference", written)],
+            );
+        }
         let min_width =
             super::super::min_component_width(ctx, &mut wiring, attrs.minComponentWidth.as_ref())?;
         super::super::Defaults::of(ctx).plan(&mut wiring, at.displayDigits, at.displaySmallAsZero);

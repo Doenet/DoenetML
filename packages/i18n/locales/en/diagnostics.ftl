@@ -4617,6 +4617,9 @@ best-fit-line-data-point-left-out =
     A point in `{ $attribute }` with a coordinate that is not a number is left out of the fit.
 
 # $reference is a value, such as `$m`.
+matrix-input-size-controls-not-drawn =
+    This `<matrixInput>` is bound to `{ $reference }`, whose size can't change, so its size controls aren't drawn. Write `showSizeControls="false"` to say so.
+
 matrix-input-size-from-input =
     This `<mathInput>` is bound to `{ $reference }`, which keeps its size: what a reader enters of another size changes nothing.
 

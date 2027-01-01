@@ -96,6 +96,7 @@ spec! {
                   <matrix name="A2" extend="$A.value"/>
                   <matrixInput name="mi" bindValueTo="$A"/>
                   <matrixInput name="mi2" bindValueTo="$A2"/>"#;
+        diagnostics["cells-matrix-size-controls", "cells-matrix-size-controls"]
         expect { "mi.expr" = "[[a, b], [c, d]]" }
         request { "mi[1][1][2].expr" = "x" }
         expect { "A.expr" = "[[a, x], [c, d]]", "A2.expr" = "[[a, x], [c, d]]" }

@@ -24,7 +24,8 @@ fn bound_to_a_vector_or_a_matrix_has_no_size_controls() {
         r#"<vector name="v">(1,2)</vector><matrix name="M"><row>1 2</row></matrix><math name="m">(1,2)</math><matrixInput name="a">$v</matrixInput><matrixInput name="b" bindValueTo="$M"/><matrixInput name="c">$m</matrixInput><matrixInput name="d" bindValueTo="$v" showSizeControls="false"/>"#,
     )
     .unwrap();
-    assert!(codes(&doc).is_empty(), "{:?}", codes(&doc));
+    // One for each bound to a vector or a matrix but the last, which says it.
+    assert_eq!(codes(&doc), ["cells-matrix-size-controls"; 2]);
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
     let root = view.tree(&doc);
     for (n, shown) in [("a", false), ("b", false), ("c", true), ("d", false)] {
