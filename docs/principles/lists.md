@@ -14070,13 +14070,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "x + 1, y|2" }, { name: r, shows: "y|0 inline false" }, { name: s, shows: "y" }] }
 steps:
     - { do: typeMath, name: mi, value: "z", expect: { showsOf: [{ name: q, shows: "x + 1, z|2" }, { name: r, shows: "z|0 inline false" }, { name: s, shows: "y" }] } }
-expectedFailures:
-    cells:
-        ref: "#5038"
-        reason: "the renderMode and hide of the entry of a reference to an input are blanks, not a math's defaults"
-        fails:
-            - 'after the load: r shows'
-            - 'after step 1 (typeMath): r shows'
 ```
 
 ```yaml case

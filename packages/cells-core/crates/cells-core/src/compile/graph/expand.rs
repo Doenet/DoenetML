@@ -772,8 +772,14 @@ impl<'c> Stamp<'c> {
                                     self.label(s, target, &label);
                                 }
                                 _ => {
-                                    let missing = self.missing();
-                                    self.set(s, Def::Alias(missing));
+                                    let value = match (self.c.plans.value_defaults)
+                                        .get(&(as_type, def.name))
+                                        .filter(|_| rt.is_input())
+                                    {
+                                        Some(&v) => self.constant(v),
+                                        None => self.missing(),
+                                    };
+                                    self.set(s, Def::Alias(value));
                                 }
                             }
                         }
