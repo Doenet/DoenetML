@@ -135,10 +135,10 @@ impl Seal<'_> {
                             .branches
                             .iter()
                             .map(|&b| {
-                                let mut comps = self.templates[b.index()]
-                                    .children
-                                    .iter()
-                                    .filter(|c| !matches!(c, Child::Text(_)) && !self.aside(b, c));
+                                let mut comps =
+                                    self.templates[b.index()].children.iter().filter(|c| {
+                                        !matches!(c, Child::Text(_)) && !self.uncounted(b, c)
+                                    });
                                 match (comps.next(), comps.next()) {
                                     // A group of one is its component
                                     // (LISTS-2.4).
@@ -443,9 +443,8 @@ impl Seal<'_> {
             for c in &self.templates[t.index()].elems[x.index()].children {
                 match *c {
                     Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                    Child::Elem(y)
-                        if self.view(t).row(y).component_type.tag() == "setup"
-                            || self.view(t).row(y).node == NodeId::NONE => {}
+                    ref c if self.uncounted(t, c) => {}
+                    Child::Elem(y) if self.view(t).row(y).node == NodeId::NONE => {}
                     Child::Elem(y) if one.is_none() => one = Some(y),
                     _ => return (t, x),
                 }
@@ -471,7 +470,7 @@ impl Seal<'_> {
                 .iter()
                 .filter(|c| match c {
                     Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                    c => !self.aside(t, c),
+                    c => !self.uncounted(t, c),
                 });
             match (comps.next(), comps.next()) {
                 (Some(&Child::Elem(y)), None) => x = y,
@@ -481,10 +480,17 @@ impl Seal<'_> {
         x
     }
 
-    /// Whether child `c` in template `t` is a setup, which is no component
-    /// of a wrapper (LISTS-2.4).
-    fn aside(&self, t: TemplateId, c: &Child) -> bool {
-        matches!(c, Child::Elem(x) if self.view(t).row(*x).component_type.is_aside())
+    /// Whether child `c` in template `t` isn't counted among a wrapper's
+    /// components (LISTS-2.4): a setup, and [`Settled::uncounted`].
+    pub(super) fn uncounted(&self, t: TemplateId, c: &Child) -> bool {
+        let node = match c {
+            Child::Text(_) => return false,
+            Child::Elem(x) if self.view(t).row(*x).component_type.is_aside() => return true,
+            Child::Elem(x) if self.settled.uncounted_refs.contains(&(t, *x)) => return true,
+            Child::Elem(x) => self.view(t).row(*x).node,
+            Child::Macro(id) => self.templates[t.index()].ref_children[id.index()].node,
+        };
+        self.settled.uncounted.nodes.contains(&node)
     }
 
     /// The element a plain `<group>` `x` of template `t` names by its one
@@ -498,7 +504,7 @@ impl Seal<'_> {
         for c in &self.templates[t.index()].elems[x.index()].children {
             match *c {
                 Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                Child::Elem(y) if self.view(t).row(y).component_type.tag() == "setup" => {}
+                ref c if self.uncounted(t, c) => {}
                 ref c if one.is_none() => one = Some(c.clone()),
                 _ => return None,
             }
@@ -633,7 +639,7 @@ impl Seal<'_> {
             let mut comps = self.templates[b.index()]
                 .children
                 .iter()
-                .filter(|c| !matches!(c, Child::Text(_)) && !self.aside(b, c));
+                .filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(b, c));
             match (comps.next(), comps.next()) {
                 (Some(&Child::Elem(y)), None) => Some(self.stand_type(b, y)),
                 _ => None,
@@ -736,7 +742,7 @@ impl Seal<'_> {
             .iter()
             .filter(|c| match c {
                 Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                c => !self.aside(b, c),
+                c => !self.uncounted(b, c),
             });
         match (comps.next(), comps.next()) {
             (Some(&Child::Elem(x)), None) => Some((b, self.group_one(b, x))),
@@ -1111,9 +1117,8 @@ impl Seal<'_> {
         for c in &self.templates[b.index()].children {
             match *c {
                 Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                Child::Elem(y)
-                    if self.view(b).row(y).component_type.tag() == "setup"
-                        || self.view(b).row(y).node == NodeId::NONE => {}
+                ref c if self.uncounted(b, c) => {}
+                Child::Elem(y) if self.view(b).row(y).node == NodeId::NONE => {}
                 Child::Elem(y) if one.is_none() => one = Some(y),
                 _ => return None,
             }

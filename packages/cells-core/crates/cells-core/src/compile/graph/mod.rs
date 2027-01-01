@@ -2928,12 +2928,13 @@ impl<'c> Stamp<'c> {
         self.child_comps(t, &self.c.plans.templates[t.index()].children)
     }
 
-    /// The components template `t` holds as a wrapper: its children, a
-    /// setup aside (LISTS-2.4).
+    /// The components template `t` holds as a wrapper: its children, but
+    /// those not counted (LISTS-2.4).
     pub(super) fn wrapped(&self, t: TemplateId) -> Vec<Comp> {
-        let mut all = self.root_children(t);
-        all.retain(|&c| !self.component_type(c).is_aside());
-        all
+        let tpl = &self.c.plans.templates[t.index()];
+        let mut counted = tpl.children.clone();
+        counted.retain(|c| !self.c.plans.uncounted(t, c));
+        self.child_comps(t, &counted)
     }
 
     /// Whether the wrapper `c`, a case of it for a conditional, holds text,
@@ -2954,15 +2955,33 @@ impl<'c> Stamp<'c> {
         }
     }
 
-    /// Component `c`'s children but the setups, which are no components of
-    /// a wrapper (LISTS-2.4).
+    /// Component `c`'s children but those not counted among a wrapper's
+    /// components (LISTS-2.4).
     pub(super) fn shown_children(&self, c: Comp) -> Vec<Comp> {
+        if let Comp::Elem(t, e) = c {
+            let tpl = &self.c.plans.templates[t.index()];
+            let row = tpl.row(e);
+            match row.body {
+                Body::Repeat { template } => return self.wrapped(template),
+                Body::Plain
+                    if !row.component_type.holds_list_points()
+                        && !self.elem_children.contains_key(&(t, e)) =>
+                {
+                    let mut counted = row.children.clone();
+                    counted.retain(|k| {
+                        !matches!(k, Child::Elem(x) if tpl.row(*x).is_value())
+                            && !self.c.plans.uncounted(t, k)
+                    });
+                    return self.child_comps(t, &counted);
+                }
+                _ => {}
+            }
+        }
         let mut all = self.children(c);
         all.retain(|&k| !self.component_type(k).is_aside());
         all
     }
 
-    /// The components among `children` of template `t`.
     fn child_comps(&self, t: TemplateId, children: &[Child]) -> Vec<Comp> {
         children
             .iter()

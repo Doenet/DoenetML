@@ -281,7 +281,10 @@ fn label_alone_in_math(dast: &Dast, n: NodeId) -> bool {
 impl<'a> Outlining<'a> {
     /// Outlining of `dast`, with what boxing records: nothing made yet.
     fn new(dast: &'a Dast, boxes: Boxes<'a>) -> Self {
-        let mut settled = Settled::default();
+        let mut settled = Settled {
+            uncounted: boxes.uncounted.cloned().unwrap_or_default(),
+            ..Settled::default()
+        };
         // The references written in attributes, by the element they are
         // written on (NAMES-2.1).
         for k in 0..dast.len() {
@@ -470,6 +473,7 @@ impl<'a> Outlining<'a> {
             self.make_inner_names(0);
             self.make_branch_props(0);
             self.make_case_maths(0);
+            self.make_case_ones(0);
             self.make_case_texts(0);
             self.make_branch_items(0);
         });
@@ -517,6 +521,7 @@ impl<'a> Outlining<'a> {
         self.make_inner_names(with_props);
         self.make_branch_props(with_props);
         self.make_case_maths(with_props);
+        self.make_case_ones(with_props);
         self.make_case_texts(with_props);
         self.make_branch_items(with_props);
         // A repeat's item is typed before the extends are planned: an

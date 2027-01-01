@@ -3259,7 +3259,7 @@ impl Outlining<'_> {
             && !ty.plays(Role::ItemList)
             && el.children.iter().all(|c| match c {
                 Child::Text(id) => self.dast.strings.get(*id).trim().is_empty(),
-                _ => false,
+                c => self.rd().uncounted(t, c),
             })
     }
 
@@ -4114,13 +4114,17 @@ impl Outlining<'_> {
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
             && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
-            && (self.rd().one_component_cases(cid) || self.one_component_each_case(cid))
+            && let one = self.settled.case_ones.get(&cid).copied()
+            && (one.is_some()
+                || self.rd().one_component_cases(cid)
+                || self.one_component_each_case(cid))
         {
             self.ar
                 .ref_mut(p)
                 .steps
-                .push(Step::Iface(cid, Box::new([])));
+                .push(Step::Iface(cid, one.into_iter().collect()));
             self.warn_missing_without_case(cid, node, m);
+            self.warn_missing_in_an_empty_case(cid, node, m);
         }
         // A value copied from what each case names or holds (`<math
         // copy="$cc.x"/>`, `<math copy="$cc"/>`): of the case shown when
@@ -4374,9 +4378,13 @@ impl Outlining<'_> {
                     .all(|s| matches!(s, Step::Elem(_)))
                 && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
                 && !component_type.plays(Role::Group)
-                && self.outlined(rt_t).elems[re.index()].children.iter().all(
-                    |c| matches!(c, Child::Text(s) if self.dast.strings.get(*s).trim().is_empty()),
-                )
+                && self.outlined(rt_t).elems[re.index()]
+                    .children
+                    .iter()
+                    .all(|c| match c {
+                        Child::Text(s) => self.dast.strings.get(*s).trim().is_empty(),
+                        c => self.rd().uncounted(rt_t, c),
+                    })
             {
                 let node = self.outlined(t).elems[e.index()].node;
                 self.ar.warn(
@@ -5040,6 +5048,25 @@ impl Outlining<'_> {
             "doenet-i0055",
             &format!(
                 "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, this `<{tag}>` is missing."
+            ),
+        );
+    }
+
+    /// An info at `node`, a tag made from what reference `m` names,
+    /// conditional `choice`, where one of its cases holds nothing: it is
+    /// missing while that one is shown (VALUES-1.7, #5009).
+    fn warn_missing_in_an_empty_case(&mut self, choice: ChoiceId, node: NodeId, m: NodeId) {
+        let branches = &self.settled.choices[choice.index()].branches;
+        if !branches.iter().any(|&b| self.rd().shows_nothing(b)) {
+            return;
+        }
+        let written = self.dast.macro_written(m);
+        let tag = self.dast.str(node).to_string();
+        self.ar.warn(
+            node,
+            "doenet-i0055",
+            &format!(
+                "`${written}` holds nothing in one of its cases: while that case is shown, this `<{tag}>` is missing."
             ),
         );
     }
@@ -5836,7 +5863,10 @@ impl Outlining<'_> {
     /// Put element `e` where `$ref` child `id` stands among its owner's
     /// children.
     pub(super) fn replace_ref_child(&mut self, t: TemplateId, id: RefChildId, e: ElemId) {
-        let owner = self.outlined(t).ref_children[id.index()].owner;
+        let RefChild { node, owner, .. } = self.outlined(t).ref_children[id.index()];
+        if self.settled.uncounted.nodes.contains(&node) {
+            self.settled.uncounted_refs.insert((t, e));
+        }
         let children = match owner {
             Some(o) => &mut self.outlined_mut(t).elems[o.index()].children,
             None => &mut self.outlined_mut(t).children,

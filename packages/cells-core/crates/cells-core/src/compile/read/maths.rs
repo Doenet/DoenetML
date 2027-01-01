@@ -916,7 +916,7 @@ impl SourceReader<'_> {
         for c in &el.children {
             match c {
                 // A setup is no component of it (LISTS-2.4).
-                c if self.never_shown(gt, c) => aside = true,
+                c if self.uncounted(gt, c) => aside = true,
                 Child::Elem(_) => elems += 1,
                 Child::Text(s) => text |= !self.dast.strings.get(*s).trim().is_empty(),
                 Child::Macro(_) => return None,
@@ -2539,7 +2539,7 @@ impl SourceReader<'_> {
             }
             let mut kids = el.children.iter().filter(|c| match c {
                 Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-                c => !self.never_shown(rt, c),
+                c => !self.uncounted(rt, c),
             });
             let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
                 break;
@@ -2695,7 +2695,7 @@ impl SourceReader<'_> {
     fn option_ref(&self, ar: &Arenas, b: TemplateId) -> Option<RefPlan> {
         let mut kids = self.outlined(b).children.iter().filter(|c| match c {
             Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-            c => !self.never_shown(b, c),
+            c => !self.uncounted(b, c),
         });
         let node = match (kids.next(), kids.next()) {
             (Some(&Child::Macro(id)), None) => {
@@ -2736,7 +2736,7 @@ impl SourceReader<'_> {
             .outlined(template)
             .children
             .iter()
-            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(template, c))
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(template, c))
             .count()
             > 1;
         if several && let Some(prop) = RefProp::named(el.component_type, "products") {

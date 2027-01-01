@@ -887,14 +887,11 @@ impl<'a> Planning<'a> {
             // An extend that writes none takes what its source writes
             // (INHERITANCE-1.5), which a copy of it takes as written, not
             // a change to it (COPIES-1.4, #5000).
-            // So does a copy of a whole component (COPIES-2.1).
             let writes = self.rd.dast.attr_peek(row.node, name).is_some();
-            let followed = match row.copy {
-                CopyKind::CopyWithState => false,
-                _ if row.copy.unlinked() => self.names_whole(q),
-                _ => true,
-            };
-            if writes || row.cloned || !followed || depth >= 16 {
+            // So does a copy of a component, which writes its source again
+            // (INHERITANCE-1.7).
+            let whole = !row.copy.unlinked() || self.copies_whole(q);
+            if writes || row.cloned || !whole || depth >= 16 {
                 return Ok(None);
             }
             return self.written_flag_at(rt, q, name, depth + 1);
@@ -1749,18 +1746,10 @@ impl<'a> Planning<'a> {
         })
     }
 
-    /// Whether `p` names a whole component by names alone: no property, no
-    /// entry, no item of a collection.
-    fn names_whole(&self, p: RefId) -> bool {
-        let plan = &self.ar.refs[p.index()];
-        plan.prop.is_none()
-            && plan.entries.is_empty()
-            && !plan.names_nothing()
-            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-    }
-
     /// [`Self::referent_writes`], `depth` extends deep: what a linked
-    /// extend writes nothing of is written where it extends (#3844).
+    /// extend writes nothing of is written where it extends (#3844), and
+    /// what a copy of a component writes nothing of, on its source
+    /// (INHERITANCE-1.7).
     fn referent_writes_at(&self, t: TemplateId, p: RefId, name: &str, depth: u32) -> bool {
         let plan = &self.ar.refs[p.index()];
         if !plan.entries.is_empty() || plan.steps.iter().any(|s| matches!(s, Step::Item(..))) {
@@ -1777,16 +1766,20 @@ impl<'a> Planning<'a> {
             Some(q)
                 if depth < 16
                     && (row.copy == CopyKind::Extend
-                        // A copy of a copy is what that one was made of,
-                        // written out again (COPIES-2.1).
-                        || row.copy.unlinked()
-                            && row.copy != CopyKind::CopyWithState
-                            && self.names_whole(q)) =>
+                        || (row.copy.unlinked() && !row.cloned && self.copies_whole(q))) =>
             {
                 self.referent_writes_at(rt, q, name, depth + 1)
             }
             _ => false,
         }
+    }
+
+    /// Whether `p` names a component whole: no prop, entry, item or pick.
+    fn copies_whole(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.entries.is_empty()
+            && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
+            && !self.names_a_prop(p)
     }
 
     /// Flag `k` of element `e` of template `t` when the source decides it

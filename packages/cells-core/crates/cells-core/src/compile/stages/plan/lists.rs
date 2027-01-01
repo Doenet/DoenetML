@@ -3105,7 +3105,7 @@ impl<'a> Planning<'a> {
         // component beside it, the group holds several.
         let mut comps = el.children.iter().filter(|c| match c {
             Child::Text(id) => !self.rd.dast.strings.get(*id).trim().is_empty(),
-            c => !self.rd.never_shown(t, c),
+            c => !self.rd.uncounted(t, c),
         });
         match (comps.next(), comps.next()) {
             (None, _) => None,
@@ -5207,9 +5207,19 @@ impl<'a> Planning<'a> {
     /// a value gives.
     pub(super) fn placed_entries(&mut self, t: TemplateId, p: RefId) -> Option<Vec<ListEntry>> {
         let mut at = t;
+        let mut last = None;
         for step in &self.ar.refs[p.index()].steps {
-            if let Step::InOption(b) = step {
-                at = *b;
+            match step {
+                Step::InOption(b) => at = *b,
+                Step::Elem(x) => last = Some(*x),
+                // What an iteration holds is in the repeat's template.
+                Step::Iter(_) => {
+                    let Body::Repeat { template } = self.rd.own_row(at, last?).body else {
+                        return None;
+                    };
+                    at = template;
+                }
+                _ => {}
             }
         }
         let &Step::Elem(elem) = self.ar.refs[p.index()].steps.last()? else {

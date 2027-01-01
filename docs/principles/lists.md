@@ -5332,13 +5332,6 @@ expectedFailures:
         reason: "a math from a group holding a math and a reference in error is a blank"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5009"
-        reason: "a component in error is counted, so the tag is an error too"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$h\"/>"'
 ```
 
 ```yaml case
@@ -5355,12 +5348,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "for=\"\""'
             - 'after the load: unexpected error doenet-e0072 at "<repeat for=\"\"><math>3</math></repeat>"'
-    cells:
-        ref: "#5009"
-        reason: "a component in error is counted, so the point is an error too"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -5378,13 +5365,6 @@ expectedFailures:
         reason: "the math keeps the value of the other branch while that branch is shown"
         fails:
             - "after step 1 (setBoolean): p shows"
-    cells:
-        ref: "#5009"
-        reason: "the math is an error too"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (setBoolean): p shows"
-            - 'unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -15373,12 +15353,6 @@ expect:
         - { ref: $ch9.text, value: "2" }
         - { ref: $ch10.text, value: "2" }
         - { ref: $ch15.text, value: "2" }
-expectedFailures:
-    cells:
-        ref: "#2982, #4178, #4278, #4502"
-        reason: "hidden content in a typed list is drawn and counts in a choice's text, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect in a list"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

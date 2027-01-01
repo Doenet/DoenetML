@@ -596,6 +596,18 @@ pub(crate) fn written_size(
     }
 }
 
+/// Whether a component of type `ty` lays its children out in panels, by a
+/// layout it may take from the group it is in: a `<sideBySide>`.
+pub(crate) fn lays_out_panels(ty: crate::components::ComponentType) -> bool {
+    ty == crate::components::ComponentType::SideBySide
+}
+
+/// Whether a component of type `ty` gives its layout to the side-by-sides in
+/// it: an `<sbsGroup>`.
+pub(crate) fn shares_a_layout(ty: crate::components::ComponentType) -> bool {
+    ty == crate::components::ComponentType::SbsGroup
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

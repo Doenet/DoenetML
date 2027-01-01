@@ -1143,14 +1143,9 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$c\"/>"'
     cells:
         ref: "#5009"
-        reason: "what holds nothing is counted: a math from such a group is a blank or an error"
+        reason: "a conditional that never shows a case is counted, as a case of references.md has it"
         fails:
             - "after the load: p shows"
-            - 'after the load: no info at "<math extend=\"$h\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$h\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$k\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$c\"/>"'
 ```
 

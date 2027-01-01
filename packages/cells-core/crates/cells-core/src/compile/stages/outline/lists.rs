@@ -2353,7 +2353,7 @@ impl Outlining<'_> {
     fn only_child(&self, t: TemplateId) -> Option<Child> {
         let mut held = self.outlined(t).children.iter().filter(|c| match c {
             Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-            _ => true,
+            c => !self.rd().uncounted(t, c),
         });
         let one = held.next()?;
         held.next().is_none().then(|| one.clone())

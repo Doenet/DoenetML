@@ -118,6 +118,34 @@ spec! {
         expect { "t.value" = "50, 50 | top, top | 50, 50 | 10, 20, 30, 40 | 50, 50" }
     }
 
+    // Where it stands decides its group, in an extend, a copy and what is
+    // copied whole (INHERITANCE-1.7), a reference in either's attribute too
+    // (ATTRIBUTES-1.3, #5752).
+    case "one made from another follows the reference its source or the group it is in writes" {
+        doenet r#"<slider name="n" from="0" to="50" initialValue="30"/><slider name="m" from="0" to="50" initialValue="10"/>
+                  <sbsGroup name="g" width="$n%"><sideBySide name="s"><p>a</p><p>b</p></sideBySide><sideBySide name="u" margins="$m%"><p>c</p><p>d</p></sideBySide></sbsGroup>
+                  <sideBySide name="e" extend="$g.u"/><sideBySide name="c" copy="$g.u"/>
+                  <sbsGroup name="h" extend="$g" margins="$(m)% 2%"/><sbsGroup name="k" copy="$g" vAlign="bottom"/>
+                  <section name="x"><sbsGroup width="$m%"><sideBySide name="s" extend="$g.s"/></sbsGroup></section><section name="y" copy="$x"/><section name="z" extend="$x"/>
+                  <text name="t">$e.widths, $e.margins | $c.widths, $c.margins</text>
+                  <text name="th">$h.widths, $h.margins | $h.s.widths, $h.s.margins | $h.u.widths, $h.u.margins</text>
+                  <text name="tk">$k.widths, $k.vAligns | $k.s.widths, $k.s.vAligns | $k.u.margins</text>
+                  <text name="tx">$x.s.widths | $y.s.widths | $z.s.widths</text>"#;
+        expect {
+            "t.value" = "30, 30, 10, 10 | 30, 30, 10, 10",
+            "th.value" = "30, 30, 10, 2 | 30, 30, 10, 2 | 30, 30, 10, 10",
+            "tk.value" = "30, 30, bottom, bottom | 30, 30, bottom, bottom | 10, 10",
+            "tx.value" = "10, 10 | 10, 10 | 10, 10"
+        }
+        request { "n.value" = 20, "m.value" = 5 }
+        expect {
+            "t.value" = "40, 40, 5, 5 | 40, 40, 5, 5",
+            "th.value" = "20, 20, 5, 2 | 20, 20, 5, 2 | 20, 20, 5, 5",
+            "tk.value" = "20, 20, bottom, bottom | 20, 20, bottom, bottom | 5, 5",
+            "tx.value" = "5, 5 | 5, 5 | 5, 5"
+        }
+    }
+
     // A reader's change to the layout is refused (ATTRIBUTES-2.1).
     case "a change to its layout is refused" {
         doenet r#"<sideBySide name="s" widths="30% 50%"><p>l</p><p>r</p></sideBySide>

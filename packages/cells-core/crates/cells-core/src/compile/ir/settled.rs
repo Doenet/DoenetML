@@ -207,6 +207,18 @@ pub(in crate::compile) struct Settled {
     /// type, read bare in a math: the name of the math made in each case,
     /// which the math reads through it (CHOICES-1.8, #5017).
     pub(in crate::compile) case_maths: HashMap<ChoiceId, NameId>,
+    /// What a wrapper holds that isn't counted among its components
+    /// (LISTS-2.4, #5009): what holds nothing, and what is in error beside
+    /// another. A setup, never drawn, is told by its type.
+    pub(in crate::compile) uncounted: crate::compile::uncounted::Uncounted,
+    /// The elements made where a reference among those stood (`$e` of an
+    /// empty group), which have no node.
+    pub(in crate::compile) uncounted_refs: HashSet<(TemplateId, ElemId)>,
+    /// By conditional one of whose cases holds nothing, or only what is in
+    /// error, and each other one component, of types that join: the name of
+    /// the component made in each case for a tag made from the conditional,
+    /// a blank in that one (LISTS-2.4, #5009).
+    pub(in crate::compile) case_ones: HashMap<ChoiceId, NameId>,
     /// By choice whose text what holds it reads (a `<p>`'s `text`, a
     /// `<choice>`'s), the name of the text made in each case or option: its
     /// content as it shows (CHOICES-1.3).

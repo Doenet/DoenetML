@@ -9,7 +9,7 @@ use crate::components::ConstrainTarget;
 use crate::dast::choice_cases::ChoiceCase;
 
 mod table;
-pub(crate) use table::{ColumnSetting, LayoutSetting};
+pub(crate) use table::{ColumnSetting, LayoutGiven, LayoutSetting};
 
 /// What an equation written for a line says of it
 /// ([`PlanCtx::linear_equation`]).
@@ -5607,11 +5607,15 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Vec<NodeId> {
         let rd = &self.p.rd;
         let mut nodes = vec![row.node];
-        while nodes.len() < 32
-            && (copies || row.copy == crate::dast::CopyKind::Extend)
-            && let Some(p) = row.extend
-            && let Some((rt, re)) = rd.static_target(&self.p.ar, t, p)
-        {
+        // So many steps, not nodes: one that extends itself adds none.
+        for _ in 0..32 {
+            if !copies && row.copy != crate::dast::CopyKind::Extend {
+                break;
+            }
+            let Some((rt, re)) = (row.extend).and_then(|p| rd.static_target(&self.p.ar, t, p))
+            else {
+                break;
+            };
             row = rd.referent_row(rt, re);
             t = rt;
             if row.node != NodeId::NONE && !nodes.contains(&row.node) {
@@ -11308,9 +11312,23 @@ impl<'a> PlanCtx<'_, 'a> {
         {
             return false;
         }
+        let mut told = false;
         for one in placed {
             let row = self.p.rd.own_row(one.at.0, one.at.1);
             let (ty, node) = (row.component_type, row.node);
+            if node == NodeId::NONE && !ty.is_function() && ty.structure_kind().is_none() {
+                // What a tag makes of itself (an iterate of a
+                // `<functionIterates>`) is told at the tag, once.
+                let maker = self.p.rd.own_row(self.t, x);
+                let (tag, node) = (maker.component_type.tag(), maker.node);
+                if node != NodeId::NONE
+                    && !std::mem::replace(&mut told, true)
+                    && self.component_type().plays(Role::PiecewiseFunction)
+                {
+                    self.no_piece(node, format!("<{tag}>"));
+                }
+                continue;
+            }
             if ty.is_function() {
                 out.push(HeldFunction {
                     ty,

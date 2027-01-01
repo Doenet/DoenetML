@@ -37,7 +37,7 @@ pub(crate) use condition::constant_condition;
 pub(crate) use ctx::Inner;
 pub(crate) use ctx::math_latex;
 pub(crate) use ctx::reads_as_condition;
-pub(crate) use ctx::{ColumnSetting, LayoutSetting};
+pub(crate) use ctx::{ColumnSetting, LayoutGiven, LayoutSetting};
 pub(crate) use ctx::{HeldFunction, Reached, Written};
 pub(crate) use ctx::{LineEquation, PlanCtx};
 pub(crate) use display::constant_math;
@@ -2371,10 +2371,12 @@ impl<'a> Planning<'a> {
             // One numbered where it is shown says its own number
             // (PROPERTIES-2.2, #4377).
             ElemShape::Cloned
-                if (component_type.says_a_section_number()
-                    || component_type.says_a_figure_number())
-                    && let Some(p) = self.tables[t.index()].plans[e.index()].extend
-                    && self.extends_a_written_tag(t, p) =>
+                if let Some(p) = self.tables[t.index()].plans[e.index()].extend
+                    && ((component_type.says_a_section_number()
+                        || component_type.says_a_figure_number())
+                        && self.extends_a_written_tag(t, p)
+                        // Or laid out by the `<sbsGroup>` it is in (#5752).
+                        || self.laid_out_where_it_stands(t, e, p)) =>
             {
                 self.plan_container_copy(t, e, p)
             }

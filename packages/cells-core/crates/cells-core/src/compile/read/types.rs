@@ -112,7 +112,7 @@ impl SourceReader<'_> {
     fn alone(&self, children: &[Child], t: TemplateId) -> Option<ElemId> {
         let mut shown = children.iter().filter(|c| match c {
             Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-            c => !self.never_shown(t, c),
+            c => !self.uncounted(t, c),
         });
         match (shown.next(), shown.next()) {
             (Some(&Child::Elem(e)), None) => Some(e),
@@ -275,7 +275,7 @@ impl SourceReader<'_> {
     fn bare_reference(&self, t: TemplateId) -> Option<NodeId> {
         let mut kids = self.outlined(t).children.iter().filter(|c| match c {
             Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-            c => !self.never_shown(t, c),
+            c => !self.uncounted(t, c),
         });
         let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
             return None;

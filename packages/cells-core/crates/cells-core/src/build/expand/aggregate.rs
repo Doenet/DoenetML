@@ -235,11 +235,8 @@ impl<'c> Builder<'c> {
             let per = match plans.templates[inst.template.index()].row(inst.elem).body {
                 Body::Repeat { template } => {
                     let held = &plans.templates[template.index()];
-                    let shown = |c: &&Child| match c {
-                        Child::Text(_) => false,
-                        Child::Elem(x) => !held.row(*x).component_type.is_aside(),
-                        _ => true,
-                    };
+                    let shown =
+                        |c: &&Child| !matches!(c, Child::Text(_)) && !plans.uncounted(template, c);
                     held.children.iter().filter(shown).count()
                 }
                 _ => 1,
@@ -628,11 +625,21 @@ impl<'c> Builder<'c> {
             .collect()
     }
 
-    /// The components among `c`'s children but the setups, which are no
-    /// components of a wrapper (LISTS-2.4), as the template graph has it.
+    /// Whether component `c` isn't counted among those of the wrapper that
+    /// holds it (LISTS-2.4), as `Plans::uncounted` has it.
+    pub(in crate::build) fn uncounted(&self, c: CompIdx) -> bool {
+        let uncounted = &self.compiled.plans.uncounted;
+        self.components.component_type[c.index()].is_aside()
+            || uncounted.contains(&self.components.dast_node[c.index()])
+            // What a reference shows, made with that as its node.
+            || (self.components.ref_node.get(&c)).is_some_and(|n| uncounted.contains(n))
+    }
+
+    /// The components among `c`'s children but those not counted among a
+    /// wrapper's (LISTS-2.4), as the template graph has it.
     pub(in crate::build) fn shown_child_comps(&self, c: CompIdx) -> Vec<CompIdx> {
         let mut all = self.child_comps(c);
-        all.retain(|&k| !self.components.component_type[k.index()].is_aside());
+        all.retain(|&k| !self.uncounted(k));
         all
     }
 

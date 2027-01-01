@@ -1207,7 +1207,7 @@ impl<'a> SourceReader<'a> {
             .outlined(t)
             .children
             .iter()
-            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(t, c));
         match (comps.next(), comps.next()) {
             (Some(&Child::Elem(e)), None) => Some(e),
             _ => None,
@@ -11770,7 +11770,7 @@ impl<'a> SourceReader<'a> {
         }
         let mut held = el.children.iter().filter(|c| match c {
             Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-            c => !self.never_shown(t, c),
+            c => !self.uncounted(t, c),
         });
         match (held.next(), held.next()) {
             (Some(&Child::Elem(k)), None) => Some(k),
@@ -12037,7 +12037,7 @@ impl<'a> SourceReader<'a> {
         if !elem.component_type.stands_for_its_one() {
             return None;
         }
-        let mut held = elem.children.iter().filter(|c| !self.never_shown(t, c));
+        let mut held = elem.children.iter().filter(|c| !self.uncounted(t, c));
         match (held.next(), held.next()) {
             (Some(&Child::Elem(k)), None) => Some(k),
             _ => None,
@@ -14303,9 +14303,8 @@ impl<'a> SourceReader<'a> {
             for c in &el.children {
                 match *c {
                     Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                    Child::Elem(y)
-                        if self.outlined(t).elems[y.index()].component_type.tag() == "setup"
-                            || self.outlined(t).elems[y.index()].node == NodeId::NONE => {}
+                    ref c if self.uncounted(t, c) => {}
+                    Child::Elem(y) if self.outlined(t).elems[y.index()].node == NodeId::NONE => {}
                     Child::Elem(y) if one.is_none() => one = Some(y),
                     _ => return el.component_type,
                 }
@@ -14343,10 +14342,41 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether child `c` in template `t` is a container never drawn (a
-    /// setup), which is no component of a wrapper (LISTS-2.4).
+    /// setup).
     pub(in crate::compile) fn never_shown(&self, t: TemplateId, c: &Child) -> bool {
         matches!(c, Child::Elem(x)
             if self.outlined(t).elems[x.index()].component_type.is_aside())
+    }
+
+    /// Whether child `c` in template `t` isn't counted among the components
+    /// of the wrapper that holds it (LISTS-2.4): a setup, what holds
+    /// nothing, and what is in error beside another component.
+    pub(in crate::compile) fn uncounted(&self, t: TemplateId, c: &Child) -> bool {
+        let node = match c {
+            Child::Text(_) => return false,
+            Child::Elem(x) if self.settled.uncounted_refs.contains(&(t, *x)) => return true,
+            Child::Elem(x) => self.outlined(t).elems[x.index()].node,
+            Child::Macro(id) => self.outlined(t).ref_children[id.index()].node,
+        };
+        self.never_shown(t, c) || self.settled.uncounted.nodes.contains(&node)
+    }
+
+    /// Whether branch `b` of a choice holds what is in error and nothing
+    /// else, which decides nothing about the choice (LISTS-2.4, #5009).
+    pub(in crate::compile) fn holds_only_an_error(&self, b: TemplateId) -> bool {
+        let tpl = self.outlined(b);
+        match self.components(b, &tpl.children)[..] {
+            [&Child::Elem(x)] => {
+                let el = &tpl.elems[x.index()];
+                el.component_type.plays(Role::Refused)
+                    || self.settled.uncounted.alone_in_error.contains(&el.node)
+            }
+            [&Child::Macro(id)] => {
+                let node = tpl.ref_children[id.index()].node;
+                self.settled.uncounted.alone_in_error.contains(&node)
+            }
+            _ => false,
+        }
     }
 
     /// The one component plain group `e` of template `t` holds, a setup
@@ -14360,7 +14390,7 @@ impl<'a> SourceReader<'a> {
         }
         let mut comps = el.children.iter().filter(|c| match c {
             Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-            c => !self.never_shown(t, c),
+            c => !self.uncounted(t, c),
         });
         match (comps.next(), comps.next()) {
             (Some(&Child::Elem(x)), None) => Some(x),
@@ -14835,12 +14865,7 @@ impl<'a> SourceReader<'a> {
         let (group, tag) = (ty.plays(Role::Group), ty.tag());
         let held: Vec<&Child> = children
             .iter()
-            .filter(|c| {
-                !self.is_blank_text(c)
-                    && !matches!(c, Child::Elem(x) if self.outlined(t).elems[x.index()]
-                        .component_type
-                        .tag() == "setup")
-            })
+            .filter(|c| !self.is_blank_text(c) && !self.uncounted(t, c))
             .collect();
         if held.len() < 2 {
             return None;
@@ -15685,8 +15710,7 @@ impl<'a> SourceReader<'a> {
             .iter()
             .filter(|c| match c {
                 Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-                Child::Elem(x) => !self.outlined(t).elems[x.index()].component_type.is_aside(),
-                _ => true,
+                c => !self.uncounted(t, c),
             })
             .collect()
     }
@@ -16063,7 +16087,7 @@ impl<'a> SourceReader<'a> {
                         false => crate::components::values::list::split_pieces(text).len(),
                     }
                 }
-                c => usize::from(!self.never_shown(t, c)),
+                c => usize::from(!self.uncounted(t, c)),
             })
             .sum()
     }
@@ -16079,7 +16103,7 @@ impl<'a> SourceReader<'a> {
             .outlined(t)
             .children
             .iter()
-            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.uncounted(t, c));
         match (comps.next(), comps.next()) {
             (Some(Child::Elem(e)), None) => Some(*e),
             _ => None,

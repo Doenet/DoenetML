@@ -1239,10 +1239,7 @@ impl Outlining<'_> {
                 .iter()
                 .filter(|c| match c {
                     Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                    Child::Elem(x) => {
-                        self.outlined(t).elems[x.index()].component_type.tag() != "setup"
-                    }
-                    Child::Macro(_) => true,
+                    c => !self.rd().uncounted(t, c),
                 })
         };
         // Conditionals alone, none of which ever shows a case, hold
@@ -1301,8 +1298,7 @@ impl Outlining<'_> {
         for c in &self.outlined(t).elems[g.index()].children {
             match *c {
                 Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
-                Child::Elem(x)
-                    if self.outlined(t).elems[x.index()].component_type.tag() == "setup" => {}
+                ref c if self.rd().uncounted(t, c) => {}
                 Child::Elem(x) if one.is_none() => one = Some(x),
                 _ => return None,
             }
@@ -1568,8 +1564,7 @@ impl Outlining<'_> {
             .iter()
             .filter(|c| match c {
                 Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                Child::Elem(x) => self.outlined(t).elems[x.index()].component_type.tag() != "setup",
-                Child::Macro(_) => true,
+                c => !self.rd().uncounted(t, c),
             })
             .cloned()
             .collect();

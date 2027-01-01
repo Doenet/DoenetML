@@ -1666,10 +1666,10 @@ impl<'s, 'a> Types<'s, 'a> {
         bt: TemplateId,
         children: &[Child],
     ) -> Option<(TemplateId, ElemId)> {
-        // A setup is no component of what holds it (LISTS-2.4).
+        // A setup is no component of what holds it, nor is what holds
+        // nothing (LISTS-2.4).
         let mut children = children.to_vec();
-        children
-            .retain(|c| !matches!(c, Child::Elem(e) if self.row(bt, *e).component_type.is_aside()));
+        children.retain(|c| !self.seal.uncounted(bt, c));
         let roots: Vec<ElemId> = children
             .iter()
             .filter_map(|c| match c {
