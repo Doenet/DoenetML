@@ -5883,9 +5883,11 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// A reference to each component the collect `p` names whole gathers,
     /// where its source alone says how many: a sort's operands
-    /// (LISTS-2.5, #5528). None for any other reference.
+    /// (LISTS-2.5, #5528). So is the one component a group or a conditional
+    /// always holds, in a sort (#5316). None for any other reference.
     pub(crate) fn gathered_item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
-        self.p.gathered_item_refs(self.t, p)
+        let drawn = self.component_type().orders_by_draw();
+        self.p.gathered_item_refs(self.t, p, drawn)
     }
 
     /// A reference to each iteration of the repeat reference `p` names,
@@ -6057,6 +6059,10 @@ impl<'a> PlanCtx<'_, 'a> {
                         .ref_target_type(&self.p.ar, self.t, p)
                         .ok()
                         .flatten();
+                }
+                // What each case of a conditional holds.
+                Step::Iface(cid, path) if path.is_empty() => {
+                    return self.p.rd.iface_join(*cid, path);
                 }
                 _ => return None,
             }

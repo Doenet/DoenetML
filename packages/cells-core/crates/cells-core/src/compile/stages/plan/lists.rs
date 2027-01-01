@@ -4234,7 +4234,12 @@ impl<'a> Planning<'a> {
     /// gathers, each where it is written, where its source alone says
     /// which ([`crate::compile::read::SourceReader::gathered_members`]) and each
     /// is in a template around `t`'s; none for any other reference.
-    pub(super) fn gathered_item_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+    pub(super) fn gathered_item_refs(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        drawn: bool,
+    ) -> Option<Vec<RefId>> {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some()
             || !plan.entries.is_empty()
@@ -4247,7 +4252,16 @@ impl<'a> Planning<'a> {
         };
         let rt = self.rd.template_up(t, plan.hops);
         if !matches!(self.rd.referent_row(rt, x).body, Body::Collect { .. }) {
-            return None;
+            if drawn {
+                return None;
+            }
+            let q = self.always_one_in(t, p)?;
+            // A list there is several, which it does not stand for.
+            let list = matches!(self.ar.refs[q.index()].steps.last(), Some(&Step::Elem(x))
+            if (self.last_step_in(t, q)).is_some_and(|rt| {
+                self.rd.referent_row(rt, x).component_type.plays(Role::ItemList)
+            }));
+            return (!list).then(|| vec![q]);
         }
         let members = self.rd.gathered_members(&mut self.ar, rt, x)?;
         let mut out = Vec::with_capacity(members.len());
@@ -4267,6 +4281,26 @@ impl<'a> Planning<'a> {
             )));
         }
         Some(out)
+    }
+
+    /// The one component `<group>` or `<conditionalContent>` `p` names holds,
+    /// of one type whichever case is shown, where one always is: a case with
+    /// no condition, or one written `true` (LISTS-2.5, #5316).
+    fn always_one_in(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let q = self.target_through_one(t, p)?;
+        if let Some(&Step::Iface(cid, _)) = self.ar.refs[q.index()].steps.last() {
+            let def = self.rd.choice(cid);
+            let shown = def.conditions.iter().any(|c| match *c {
+                None => true,
+                Some(a) => {
+                    (self.rd.attr_text(a)).is_some_and(|c| c.trim().eq_ignore_ascii_case("true"))
+                }
+            });
+            if !shown {
+                return None;
+            }
+        }
+        Some(q)
     }
 
     /// How many points reference `p` in list `e` of template `t` gives,
