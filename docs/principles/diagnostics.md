@@ -2647,14 +2647,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0031 at "<circle name=\"c3\" radius=\"1\" through=\"(0,0) $n0.anchor\"/>"'
             - 'after the load: unexpected warning doenet-w0031 at "<circle name=\"c4\" radius=\"1\" through=\"(0,0) $x.anchor\"/>"'
             - 'after the load: unexpected warning doenet-w0031 at "<circle name=\"c5\" radius=\"1\" through=\"(0,0) (5,0)\"/>"'
-    cells:
-        ref: "#5180, #5379"
-        reason: "no diagnostic where a reference to an anchor gives the point"
-        fails:
-            - 'after the load: no info at "through=\"(0,0) $m.anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $ml[1].anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $n0.anchor\""'
-            - 'after the load: no warning at "through=\"(0,0) $x.anchor\""'
 ```
 
 ```yaml case
@@ -2697,19 +2689,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $r[1].m\"/>"'
             - 'after the load: no warning at "through=\"(0,0) $Q\""'
             - 'after the load: unexpected warning doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $Q\"/>"'
-    cells:
-        ref: "#5180, #5379"
-        reason: "no diagnostic where a reference gives the point"
-        fails:
-            - 'after the load: no info at "through=\"(0,0) $q\""'
-            - 'after the load: no info at "through=\"(0,0) $q2\""'
-            - 'after the load: no info at "through=\"(0,0) $a.anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $ml2[1].anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $ml3[1].anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $r[1].m.anchor\""'
-            - 'after the load: no info at "through=\"(0,0) $D\""'
-            - 'after the load: no warning at "through=\"(0,0) $r[1].m\""'
-            - 'after the load: no warning at "through=\"(0,0) $Q\""'
 ```
 
 ```yaml case
