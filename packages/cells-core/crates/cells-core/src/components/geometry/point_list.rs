@@ -88,7 +88,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let points = super::list_points(ctx, pieces.clone(), attrs.maxNumber?)?;
     let n = points.len();
     super::warn_of_dropped_entries(ctx, &pieces);
-    ctx.element_rows(&pieces, n, true);
     let mut wiring = ElemWiring::with_list(ComponentType::PointList, n);
     let mut list = Vec::with_capacity(n);
     let mut constrained = Vec::new();
@@ -101,7 +100,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         list.push([x, y]);
     }
-    ctx.constrained_rows(&constrained);
+    ctx.element_rows(&pieces, n, true, &constrained);
     wiring.set_list(list);
     wiring.set_planned(Planned {});
     Ok(wiring)

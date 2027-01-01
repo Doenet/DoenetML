@@ -981,7 +981,7 @@ fn given_controls(
                 Source::computed(OpSpec::Sym(SymKind::DirectionCode), vec![text])
             }
         };
-        let alone = vs.iter().flatten().any(|c| ctx.names_itself(c));
+        let alone = vs.iter().flatten().any(|c| ctx.reads_itself(c, false));
         let point = &mut out[k];
         point.alone = alone;
         // What is written as a value is saved by its place.

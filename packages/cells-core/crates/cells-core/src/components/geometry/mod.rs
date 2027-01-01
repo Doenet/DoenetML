@@ -10,6 +10,18 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::error::Result;
 
+/// Whether reference `p` names a `<math>` or a `<coords>` whose content is
+/// one number: as a point, one coordinate (#2989).
+fn names_one_number(ctx: &PlanCtx<'_, '_>, p: RefId) -> bool {
+    ctx.ref_kind(p) == Some(ValueKind::Math)
+        && match ctx.ref_elem_type(p) {
+            Some(ty) if ty.tag() == "coords" => true,
+            Some(ty) => ty.tag() == "math" && !ctx.names_live_math(p),
+            None => false,
+        }
+        && ctx.ref_content_one_number(p, Numbers::Lowered)
+}
+
 /// An info at load where a position is read from what a reader enters,
 /// at attribute `attr`, or the element's content with none: while that
 /// isn't coordinates, the object isn't drawn (DIAGNOSTICS-2.9, #5180).

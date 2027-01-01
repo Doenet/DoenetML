@@ -426,7 +426,7 @@ fn plan_limited(
     };
     // Its rows count a capped list read whole as its cap only where it is
     // listed so.
-    ctx.element_rows(&pieces, n, wide);
+    ctx.element_rows(&pieces, n, wide, &[]);
     let mut wiring = ElemWiring::with_list(component_type, n);
     // A boolean list's entry written as math text with references
     // (`!$p.open`, `$a and $b`) is a condition, as in a `<boolean>`.

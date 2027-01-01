@@ -1280,7 +1280,7 @@ pub(crate) mod slider {
             (None, None) => {
                 // One that reads the slider itself is a cycle, and the
                 // slider starts as with none (NAMES-1.7, #5175).
-                let initial = attrs.initialValue.filter(|s| !ctx.reads_itself(s));
+                let initial = attrs.initialValue.filter(|s| !ctx.reads_itself(s, true));
                 starts_at(&mut wiring, attr::initialValue, initial)
             }
         };

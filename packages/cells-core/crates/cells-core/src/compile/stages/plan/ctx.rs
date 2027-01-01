@@ -5750,14 +5750,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.tables[self.t.index()].plans[self.e.index()].reads_as = Some(ty);
     }
 
-    pub(crate) fn element_rows(&mut self, pieces: &[ListPiece], n: usize, wide: bool) {
+    /// `constrained`: for each row in order of a list whose own constraints
+    /// apply to it, the port that says whether one did (#5309).
+    pub(crate) fn element_rows(
+        &mut self,
+        pieces: &[ListPiece],
+        n: usize,
+        wide: bool,
+        constrained: &[Port],
+    ) {
         self.p.element_rows(self.t, self.e, pieces, n, wide);
-    }
-
-    /// Record, for each row in order of a list whose own constraints apply
-    /// to it, the port that says whether one did (#5309).
-    pub(crate) fn constrained_rows(&mut self, used: &[Port]) {
-        self.p.constrained_rows(self.t, self.e, used);
+        self.p.constrained_rows(self.t, self.e, constrained);
     }
 
     /// Record the operands of a list that orders them itself, whose
@@ -6276,18 +6279,6 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p
             .rd
             .content_one_number(rt, scope, row.node, numbers, 8)
-    }
-
-    /// Whether reference `p` names a `<math>` or a `<coords>` whose content
-    /// is one number: as a point, one coordinate (#2989).
-    pub(crate) fn names_one_number(&self, p: RefId) -> bool {
-        self.ref_kind(p) == Some(ValueKind::Math)
-            && match self.ref_elem_type(p) {
-                Some(ty) if ty.tag() == "coords" => true,
-                Some(ty) => ty.tag() == "math" && !self.names_live_math(p),
-                None => false,
-            }
-            && self.ref_content_one_number(p, Numbers::Lowered)
     }
 
     /// The `<math>` reference `p` names, as math, where the build lowers it
@@ -8956,9 +8947,17 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whether `source`, planned from one of the element's attributes,
     /// reads the element itself (`initialValue="$i.value"` on slider
     /// `i`): a cycle, an error at each such reference (NAMES-1.7,
-    /// #5175), and the attribute is then as not written.
-    pub(crate) fn reads_itself(&mut self, source: &Source) -> bool {
+    /// #5175), and the attribute is then as not written. With `told` false,
+    /// where another part of the element may be what is read, no error, and
+    /// an entry of its prop counts too.
+    pub(crate) fn reads_itself(&mut self, source: &Source, told: bool) -> bool {
         let mut own = self.refs_in(source);
+        if !told {
+            return own.into_iter().any(|p| {
+                let plan = &self.p.ar.refs[p.index()];
+                plan.hops == 0 && matches!(plan.steps[..], [super::Step::Elem(e)] if e == self.e)
+            });
+        }
         own.retain(|&p| self.target_elem(p) == Some(self.e));
         for &p in &own {
             let m = self.p.ar.refs[p.index()].node;
@@ -8974,15 +8973,6 @@ impl<'a> PlanCtx<'_, 'a> {
             self.p.ar.error_at(m, &error);
         }
         !own.is_empty()
-    }
-
-    /// Whether `source` reads a prop of the element itself, or an entry of
-    /// one: no error here, where another part of it may be what is read.
-    pub(crate) fn names_itself(&self, source: &Source) -> bool {
-        self.refs_in(source).into_iter().any(|p| {
-            let plan = &self.p.ar.refs[p.index()];
-            plan.hops == 0 && matches!(plan.steps[..], [super::Step::Elem(e)] if e == self.e)
-        })
     }
 
     /// The references `source` reads.

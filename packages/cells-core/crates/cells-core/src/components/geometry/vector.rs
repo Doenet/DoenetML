@@ -1313,7 +1313,7 @@ fn lone_coordinate(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<Source>
         Some(ValueKind::Point) if ctx.referent_dims(p, ComponentType::Vector) == Some(1) => {
             Ok(Some(Source::reference(ctx.with_prop(p, "x")?)))
         }
-        _ if ctx.names_one_number(p) => Ok(Some(Source::reference(p))),
+        _ if super::names_one_number(ctx, p) => Ok(Some(Source::reference(p))),
         _ => Ok(None),
     }
 }

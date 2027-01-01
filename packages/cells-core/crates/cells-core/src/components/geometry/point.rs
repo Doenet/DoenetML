@@ -381,7 +381,7 @@ pub(super) fn plan_as(
         Some(p)
             if any_dims
                 && ctx.ref_kind(p) == Some(ValueKind::Math)
-                && !ctx.names_one_number(p)
+                && !super::names_one_number(ctx, p)
                 && (matches!(
                     ctx.reference_type(p)?,
                     Some(ComponentType::MathInput | ComponentType::MathChoiceInput)
@@ -430,7 +430,7 @@ pub(super) fn plan_as(
                 GivenId::Attr(attr::coords, j as u32)
             })),
             // A math of one number (`coords="$c"`): one coordinate.
-            PointAttr::Point(GivenPoint::Ref(p)) if any_dims && ctx.names_one_number(p) => {
+            PointAttr::Point(GivenPoint::Ref(p)) if any_dims && super::names_one_number(ctx, p) => {
                 Some(given_coords(vec![Source::reference(p)], |j| {
                     GivenId::Attr(attr::coords, j as u32)
                 }))
@@ -504,7 +504,7 @@ pub(super) fn plan_as(
                     _ => None,
                 }
             }
-            Some(p) if any_dims && ctx.names_one_number(p) => Some((p, 0)),
+            Some(p) if any_dims && super::names_one_number(ctx, p) => Some((p, 0)),
             // A number, written there or named whole: one coordinate, the
             // number, as on the tag written alone (COPIES-1.10, #4969).
             Some(p)

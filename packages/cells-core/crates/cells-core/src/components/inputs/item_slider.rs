@@ -284,7 +284,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(p) => bound(ctx, &mut wiring, p).into(),
         None => {
             // One that reads the slider itself is a cycle (#5175).
-            let initial = attrs.initialValue.filter(|s| !ctx.reads_itself(s));
+            let initial = attrs.initialValue.filter(|s| !ctx.reads_itself(s, true));
             super::slider::starts_at(&mut wiring, attr::initialValue, initial)
         }
     };
