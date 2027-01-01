@@ -196,7 +196,7 @@ const SHAPES_AND_LEVEL: &str =
 /// A size attribute: a literal number, None when absent or no size a
 /// matrix has, an error at it (DIAGNOSTICS-2.8); a size that follows a
 /// value would make the matrix's shape structural (ADR 0041, decision 2),
-/// which is not done.
+/// which is not done: an error at it too, the matrix made without it.
 fn size(
     ctx: &mut PlanCtx<'_, '_>,
     name: &'static str,
@@ -207,9 +207,10 @@ fn size(
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
             Ok(super::whole_count(ctx, name, v, 1..=MAX_MATRIX_ENTRIES))
         }
-        Some(_) => Err(Error::Unsupported(format!(
-            "<matrix {name}> that follows a value: a structural matrix"
-        ))),
+        Some(_) => {
+            ctx.error_not_boxing(&Error::AttributeWrittenAsReference { attr: name.into() });
+            Ok(None)
+        }
     }
 }
 

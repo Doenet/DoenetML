@@ -2275,7 +2275,7 @@ impl Planning<'_> {
 
     /// An echoed attribute written with references (ADR 0124): one
     /// reference as the value it names, a boolean one fitted to a boolean,
-    /// a text one to the text a `true` or `false` shows; a number or a
+    /// a text one to the text a `true`, a `false` or a number shows; a number or a
     /// boolean written as an expression as the value it computes. Anything
     /// else is refused.
     pub(super) fn echo_reference(
@@ -2311,10 +2311,10 @@ impl Planning<'_> {
                 })
             }
             _ => {
-                let m = self.rd.single_macro(a).ok_or_else(|| Error::BadValue {
-                    attr: name.into(),
-                    text: String::new(),
-                })?;
+                // A reference beside other words (`width="$n px"`).
+                let Some(m) = self.rd.single_macro(a) else {
+                    return self.echo_joined(t, e, a);
+                };
                 let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
                 let p = self.rd.word_shown(&mut self.ar, t, p);
                 match self.rd.ref_value_kind(&self.ar, t, p) {
@@ -2331,6 +2331,10 @@ impl Planning<'_> {
                             vec![pick, no, yes],
                         ))
                     }
+                    // A number as it shows: a slider's width, in pixels. One
+                    // that names nothing has its own error, and is a blank.
+                    Some(ValueKind::Number | ValueKind::Math) => self.echo_joined(t, e, a),
+                    _ if self.ar.refs[p.index()].names_nothing() => self.echo_joined(t, e, a),
                     _ => Err(Error::Unsupported(format!(
                         "{name}=\"{}\": only a literal or a reference to a text or a boolean is modelled",
                         d.macro_display(m)

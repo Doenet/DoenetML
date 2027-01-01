@@ -1331,17 +1331,17 @@ impl<'a> Planning<'a> {
     }
 
     /// The factors `creditByAttempt` gives the credit (#3760), and
-    /// whether any is below 1: a literal list of numbers, one given by
-    /// reference refused; none without it.
-    fn credit_factors(&self, el: NodeId) -> Result<Vec<f64>> {
+    /// whether any is below 1: a literal list of numbers; none without
+    /// it, or where a reference gives it, an error at it (DIAGNOSTICS-2.8).
+    fn credit_factors(&mut self, el: NodeId) -> Result<Vec<f64>> {
         let d = self.rd.dast;
         let Some(a) = d.attr(el, "creditByAttempt") else {
             return Ok(Vec::new());
         };
         let Some(text) = self.rd.attr_text(a) else {
-            return Err(Error::Unsupported(
-                "'creditByAttempt' given by a reference".into(),
-            ));
+            let attr = d.attr_name(a).to_string();
+            (self.ar).error_at(el, &Error::AttributeWrittenAsReference { attr });
+            return Ok(Vec::new());
         };
         let factors: Vec<f64> = text
             .split(|c: char| c.is_whitespace() || c == ',')

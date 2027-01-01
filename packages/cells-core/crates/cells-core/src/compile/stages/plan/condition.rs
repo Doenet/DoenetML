@@ -1464,6 +1464,19 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Attribute `name` of `el`, a count read as the document loads. One
+    /// given by a reference is an error at it, and is as not written: the
+    /// answer is made (DIAGNOSTICS-2.8).
+    fn literal_count(&mut self, el: NodeId, name: &str) -> Option<AttrId> {
+        let a = self.rd.dast.attr(el, name)?;
+        if self.rd.attr_text(a).is_none() {
+            let attr = self.rd.dast.attr_name(a).to_string();
+            (self.ar).error_at(el, &Error::AttributeWrittenAsReference { attr });
+            return None;
+        }
+        Some(a)
+    }
+
     /// A `matchByExactPositions` that changes nothing: without
     /// `matchPartial` and with nothing unordered to compare, or where the
     /// written value is a set, whose elements have no positions
@@ -1617,6 +1630,8 @@ impl<'a> Planning<'a> {
             }
         }
         // The nearest written decides.
+        let [signs, shown] = ["numSignErrorsMatched", "numPeriodicSetMatchesRequired"]
+            .map(|name| els.iter().find_map(|&el| self.literal_count(el, name)));
         let on = |name: &str| {
             els.iter()
                 .find(|&&el| self.rd.dast.attr(el, name).is_some())
@@ -1690,10 +1705,7 @@ impl<'a> Planning<'a> {
         // The sign errors a match forgives, the nearest given: a literal
         // count, as the allowed error is. As written (`symbolicEquality`),
         // the current core matches nothing with one (#2818): refused.
-        let sign_errors = match els
-            .iter()
-            .find_map(|&el| self.rd.dast.attr(el, "numSignErrorsMatched"))
-        {
+        let sign_errors = match signs {
             None => 0,
             Some(a) => {
                 let text = self.rd.attr_text(a).unwrap_or_default();
@@ -1717,10 +1729,7 @@ impl<'a> Planning<'a> {
         // How many items a list shows of a periodic set, the nearest given:
         // a literal count, as the allowed error is. Fewer than 1 is 1, as
         // a list with no items matches none.
-        let periodic_matches = match els
-            .iter()
-            .find_map(|&el| self.rd.dast.attr(el, "numPeriodicSetMatchesRequired"))
-        {
+        let periodic_matches = match shown {
             None => 0,
             Some(a) => {
                 let text = self.rd.attr_text(a).unwrap_or_default();
