@@ -100,3 +100,15 @@ fn a_hidden_repeat_or_conditional_leads_no_item() {
         }
     }
 }
+
+/// An `<animateFromSequence>`, rendered for its clock, draws nothing: the
+/// graph after it leads (#5808).
+#[test]
+fn an_animation_leads_no_item() {
+    let doc = load(
+        r#"<ol><li name="a"><div><animateFromSequence target="$P.x" from="1" to="5"/><graph><point name="P">(1,2)</point></graph></div></li></ol>"#,
+    )
+    .unwrap();
+    let a = find(&doc, "a");
+    assert_eq!(doc.first_child_list_item_alignment(a), "flex-start");
+}

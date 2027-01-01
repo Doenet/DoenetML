@@ -2361,6 +2361,11 @@ impl ComponentType {
             .filter(|&pi| !self.disabled_is_flag() || self.is_read_by_action_prop(pi))
     }
 
+    /// Whether its renderer draws nothing: it is rendered for its clock.
+    pub(crate) fn draws_nothing(self) -> bool {
+        self == ComponentType::AnimateFromSequence
+    }
+
     /// Whether a renderer draws the type's `disabled` flag (ADR 0122):
     /// what a reader works, but not a type that declares a `disabled` of
     /// its own. A container's is what it passes on, which nothing draws.

@@ -67,7 +67,10 @@ impl Document {
             LeadChild::Component(k) => {
                 // A cascade's message not chosen, or a step not reached,
                 // is not shown, though no `hide` hides it (row 58).
+                // An animation is rendered for its clock, and draws
+                // nothing (li.number-place, #5808).
                 self.component_type(k).def().renders != Renders::Never
+                    && !self.component_type(k).draws_nothing()
                     && !self.hidden_value(k)
                     && self.revealed(k) != super::cascade::Revealed::Hidden
             }
