@@ -1901,13 +1901,6 @@ expect:
     showsOf: [{ name: p, shows: "b" }]
     diagnostics:
         - { level: warning, marks: '<graph/>', quotes: ["`<graph>`"] }
-expectedFailures:
-    cells:
-        ref: "#5351"
-        reason: "the point is the error, with no warning at the graph"
-        fails:
-            - 'after the load: no warning at "<graph/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point><graph/></point>"'
 ```
 
 ```yaml case
