@@ -242,7 +242,7 @@ expect:
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
-name: a height that can't be read is an error at it, and is read as not written
+name: a height that can't be read is an error at it
 doenetML: <spreadsheet name="s" height="abc"/>
 expect:
     diagnostics: [{ level: error, marks: 'height="abc"' }]

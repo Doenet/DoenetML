@@ -8048,7 +8048,7 @@ steps:
     - { do: typeMath, name: k, value: "3", expect: { showsOf: [{ name: p, shows: "[d] [e]" }], diagnostics: *d } }
 expectedFailures:
     js:
-        ref: "#4674"
+        ref: "#4674, #3949"
         reason: "no info at $cc.x or $s[2]; once no case is shown, none at $s[3] either, and a warning about a missing component at each index"
         fails:
             - 'no info at "$cc.x"'

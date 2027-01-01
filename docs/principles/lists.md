@@ -9763,8 +9763,8 @@ expect:
     diagnostics: [{ level: warning, marks: "$$f($l)", code: doenet-w0249 }]
 expectedFailures:
     js:
-        ref: "#3235"
-        reason: "the flat document shows a missing number as NaN"
+        ref: "#3210"
+        reason: "NaN, not a blank"
         fails:
             - 'after the load: p shows'
     cells:
