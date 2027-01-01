@@ -6570,6 +6570,15 @@ impl<'a> SourceReader<'a> {
         }
         (ar.refs[r.index()].hops, ar.refs[r.index()].steps) = (plan.hops, plan.steps.clone());
         let row = &self.outlined(rt).elems[e.index()];
+        // How an entry shows, where its list says: not its component's alone
+        // to answer (LISTS-1.5), so its own row does (`Settled::entry_rows`).
+        let mut settings = crate::document::DISPLAY_SETTINGS.iter();
+        if settings.clone().any(|s| s.eq_ignore_ascii_case(name))
+            && row.node != NodeId::NONE
+            && settings.any(|s| d.attr_peek(row.node, s).is_some())
+        {
+            return None;
+        }
         // A sort's or a shuffle's entry: its row, whose flags are the
         // operand's its order puts there (#4430, #2982).
         if row.component_type.resolve_prop("componentOrder").is_some() {

@@ -182,3 +182,72 @@ fn a_vector_from_an_entry_of_a_sort_of_vectors_has_its_operands_tail() {
         "(6, 6)"
     );
 }
+
+/// `$l[k].displayDigits` is what the entry shows by: what is written on
+/// the item, then on the list, then what the value brings (LISTS-1.5).
+#[test]
+fn an_entrys_display_settings_are_those_it_shows_by() {
+    for (list, read, expected) in [
+        (
+            r#"<numberList name="l" displayDigits="2">1.2345</numberList>"#,
+            "$l[1].displayDigits $l[1]",
+            "2 1.2",
+        ),
+        (
+            r#"<list name="l" type="math" displayDigits="2">1.2345</list>"#,
+            "$l[1].displayDigits $l[1]",
+            "2 1.2",
+        ),
+        (
+            r#"<sequence name="l" displayDigits="2" from="1.234" to="2"/>"#,
+            "$l[1].displayDigits",
+            "2",
+        ),
+        (
+            r#"<sort name="l" displayDigits="2">2.345 1.234</sort>"#,
+            "$l[1].displayDigits",
+            "2",
+        ),
+        (
+            r#"<numberList name="l" displayDecimals="1" padZeros>1 2</numberList>"#,
+            "$l[1].displayDecimals $l[1].padZeros $l[1]",
+            "1 true 1.0",
+        ),
+        (
+            r#"<numberList name="k" displayDigits="2">1.2345</numberList><numberList name="l" extend="$k"/>"#,
+            "$l[1].displayDigits",
+            "2",
+        ),
+        (
+            r#"<numberList name="k" displayDigits="2">1.2345</numberList><numberList name="l" extend="$k" displayDigits="4"/>"#,
+            "$l[1].displayDigits",
+            "4",
+        ),
+        (
+            r#"<number name="d">4</number><list name="l" type="number" displayDigits="$d">1.23456</list>"#,
+            "$l[1].displayDigits",
+            "4",
+        ),
+        (
+            r#"<numberList name="k" displayDigits="2">1.2345</numberList><number name="l" extend="$k[1]"/>"#,
+            "$l.displayDigits $l",
+            "2 1.2",
+        ),
+        (
+            r#"<number name="n" displayDigits="5">3.14159265</number><list name="l" displayDigits="3">$n <number displayDigits="5">3.14159265</number> 2</list>"#,
+            "$l[1].displayDigits $l[2].displayDigits $l[3].displayDigits",
+            "3 5 3",
+        ),
+        (
+            r#"<mathInput name="n" prefill="x"/><list name="l">$n 2</list>"#,
+            "$l[1].displayDigits $l[2].displayDigits",
+            "10 3",
+        ),
+    ] {
+        assert_eq!(
+            shows(&format!(r#"{list}<p name="t">{read}</p>"#)),
+            expected,
+            "{list}"
+        );
+    }
+}

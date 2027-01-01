@@ -118,3 +118,16 @@ fn a_copy_of_an_input_keeps_its_ten_digits() {
         "123.4567891|123.4567891|123.4567891|123.4567891"
     );
 }
+
+/// The text of a collected `<textInput>` has the flags a text made from it
+/// has, not a blank.
+#[test]
+fn a_collected_text_inputs_is_latex_is_false() {
+    let doc = load(
+        r#"<textInput name="ti" prefill="x^2"/><p name="w">$ti</p>
+           <collect name="c" componentType="text" from="$w"/>
+           <p name="p">$c[1].isLatex <text name="t">$ti</text> $t.isLatex</p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "false x^2 false");
+}
