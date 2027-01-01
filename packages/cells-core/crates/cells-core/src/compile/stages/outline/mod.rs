@@ -622,6 +622,7 @@ impl<'a> Outlining<'a> {
                     .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
             }
         }
+        self.mark_compared_clones();
         self.settle_clones_outlined();
         self.settle_case_clones();
         self.settle_replacements();
