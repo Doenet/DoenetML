@@ -198,6 +198,51 @@ pub(crate) mod pile {
     }
 }
 
+/// What `doenet-w0244` says.
+const ALONE: &str = "Every card of a `<cardSort>` belongs alone: no `<pile>` has two cards.";
+
+/// The most ways tried to leave each pile one card.
+const MAX_WAYS: usize = 256;
+
+/// Whether no pile of `cards`, each with its key group, has two cards shown:
+/// for good, by what is written, or while a reader has cards hidden
+/// (cardSort.diagnostics, DIAGNOSTICS-2.9, #5856). Hidden ones are told only
+/// where all cards are `counted`.
+fn no_pile_of_two(ctx: &PlanCtx<'_, '_>, cards: &[(Inner, f64)], counted: bool) -> Together {
+    let mut piles: Vec<(f64, Vec<Inner>)> = Vec::new();
+    for &(card, key) in cards {
+        match piles.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, pile)) => pile.push(card),
+            None => piles.push((key, vec![card])),
+        }
+    }
+    piles.retain(|(_, pile)| pile.len() > 1);
+    if piles.is_empty() {
+        return Together::Always;
+    }
+    let ways = (piles.iter()).try_fold(1usize, |n, (_, pile)| n.checked_mul(pile.len()));
+    let Some(ways) = ways.filter(|&n| counted && n <= MAX_WAYS) else {
+        return Together::Unknown;
+    };
+    // Each way to leave one card of every pile, the others hidden.
+    let mut found = Together::Unknown;
+    for way in 0..ways {
+        let mut left = way;
+        let mut hidden = Vec::new();
+        for (_, pile) in &piles {
+            let kept = left % pile.len();
+            left /= pile.len();
+            hidden.extend((pile.iter().enumerate()).filter_map(|(k, &c)| (k != kept).then_some(c)));
+        }
+        match ctx.hidden_together(&hidden) {
+            Together::Always => return Together::Always,
+            Together::Sometimes => found = Together::Sometimes,
+            Together::Unknown => {}
+        }
+    }
+    found
+}
+
 /// Its cards, read through the `<pile>`s; their key; the order they are
 /// shown in, drawn at load; the student's piles; and their credit.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -262,16 +307,25 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         ctx.warn_at_child(&r.inner, code, |_| message.into(), &[]);
     }
+    // How many cards are written isn't all there is where a repeat may
+    // make more.
+    let counted = reached.iter().all(|r| {
+        r.ty.structure_kind().is_none()
+            || matches!(
+                r.ty,
+                ComponentType::Pile | ComponentType::Label | ComponentType::ShortDescription
+            )
+    });
     if n == 0 {
         ctx.warn("doenet-w0243", "A `<cardSort>` has no `<card>`.");
-    } else if cards
-        .iter()
-        .all(|(_, k)| cards.iter().filter(|(_, j)| j == k).count() == 1)
-    {
-        ctx.warn(
-            "doenet-w0244",
-            "Every card of a `<cardSort>` belongs alone: no `<pile>` has two cards.",
-        );
+    } else {
+        match no_pile_of_two(ctx, &cards, counted) {
+            Together::Always => {
+                ctx.warn("doenet-w0244", ALONE);
+            }
+            Together::Sometimes => ctx.info_at_attribute(None, "doenet-w0244", ALONE, &[]),
+            Together::Unknown => {}
+        }
     }
 
     // A text written on cards of two piles: which pile a card with it

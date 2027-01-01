@@ -13,6 +13,8 @@ import {
     type NounKey,
     type NounSpec,
     type PhraseRole,
+    type StyleDescriptionKind,
+    type StyleDescriptionNoun,
 } from "./styleDescriptions";
 
 /**
@@ -37,20 +39,6 @@ import {
 
 /** The shape of a component's state-variable definition table. */
 type StateVariableDefinitions = Record<string, any>;
-
-/**
- * What a component's style description is built out of.
- *
- * - `stroke` — a line, ray, curve, vector: width, dash pattern, color.
- * - `marker` — a point, described by its color and drawn as its marker shape.
- * - `closedShape` — a circle or polygon, which may be filled and has a border.
- * - `region` — an area described by its fill color alone.
- */
-export type StyleDescriptionKind =
-    "stroke" | "marker" | "closedShape" | "region";
-
-/** The noun a component's description names. */
-export type StyleDescriptionNoun = NounKey | "regular-polygon";
 
 /**
  * The English word for a noun key, for the author-facing `description`s.

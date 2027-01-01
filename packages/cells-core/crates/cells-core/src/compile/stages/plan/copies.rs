@@ -1806,6 +1806,19 @@ impl<'a> Planning<'a> {
             let node = self.ar.refs[p.index()].node;
             let record = match kind {
                 ChildrenKind::List if adds => {
+                    // Named in a choice's branch, its entries are those a
+                    // reference to it whole gives (`$s.z`).
+                    let mut whole = self.ar.refs[p.index()].clone();
+                    let p = match whole.prop {
+                        Some(rp)
+                            if matches!(whole.steps.last(), Some(Step::Iface(..)))
+                                && rp.of.default_sel() == Some(rp.sel) =>
+                        {
+                            whole.prop = None;
+                            self.ar.push_ref(whole)
+                        }
+                        _ => p,
+                    };
                     record.with_entries_first(vec![record::ListPiece::Reference(p)])
                 }
                 _ => record
@@ -3948,6 +3961,8 @@ impl<'a> Planning<'a> {
         let mut seen = HashSet::from_iter([(t, e)]);
         // Whether a link so far is a copy.
         let mut copied = false;
+        // Whether its entries hold its source's, by a reference to it.
+        let mut entries_linked = false;
         // What a module's attribute gives of what a link so far names.
         let mut upstream = None;
         let (mut link_t, mut link) = (t, first);
@@ -4121,10 +4136,25 @@ impl<'a> Planning<'a> {
             if !other_spellings.is_empty() {
                 theirs = theirs.without(ty, &other_spellings);
             }
+            // Entries written in an extend of a list come after the list's,
+            // which are its own read and written there (REFERENCES-1.9,
+            // #4973): one reference to it, as to a property's, so that the
+            // ones it writes as text are no second copy of them.
+            if links.len() == 1
+                && !copy.unlinked()
+                && !module_given
+                && ty.lists_entries()
+                && !ty.lists_points()
+                && !record.list_pieces().is_empty()
+                && theirs.writes_entries_as_text()
+            {
+                record = record.with_entries_first(vec![record::ListPiece::Reference(p)]);
+                entries_linked = true;
+            }
             // A module's attribute gives the whole value (ADR 0117): a
             // list's entries replace the default's, not follow them
             // (#4206).
-            record = if module_given {
+            record = if module_given || entries_linked {
                 record.replacing_over(&theirs)
             } else if copy.unlinked() && crate::components::is_choice_input(ty) {
                 record.adding_to(&theirs)

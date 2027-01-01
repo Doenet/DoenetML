@@ -2860,7 +2860,14 @@ impl<'c> Builder<'c> {
                     }
                     _ => None,
                 };
-                let referent = self.single_component(target, plan)?;
+                let mut referent = self.single_component(target, plan)?;
+                // A group of one left uncopied is the one it holds
+                // (NAMES-1.3, #5517), as the template graph has it.
+                while self.components.component_type[referent.index()].plays(Role::Group)
+                    && let [one] = self.shown_child_comps(referent)[..]
+                {
+                    referent = one;
+                }
                 let component_type = self.components.component_type[referent.index()];
                 // What a bare reference to it reads as: its type's, else
                 // what planning decided of it (an answer's submitted
@@ -3235,7 +3242,8 @@ impl<'c> Builder<'c> {
     /// of its props aliases the referent's prop of the same name (a math's
     /// `value` and `expr` from a mathInput's), its default prop the
     /// referent's (a text's `value` a choice input's `selectedValue`), and
-    /// one the referent lacks is the missing value.
+    /// one the referent lacks is its setting's default where the document
+    /// reads it, else the missing value.
     fn value_copy_into(&mut self, idx: CompIdx, referent: CompIdx, as_type: ComponentType) {
         self.components.component_type[idx.index()] = as_type;
         self.components.referent[idx.index()] = referent;
@@ -3253,7 +3261,14 @@ impl<'c> Builder<'c> {
                 Some(rp) if rp < self.slots().n_public(referent) => {
                     BuiltSource::Alias(self.slot(referent, rp))
                 }
-                _ => BuiltSource::Alias(self.missing_slot()),
+                // Only an input's: a hidden label's text is hidden with it.
+                _ => match (self.compiled.plans.value_defaults)
+                    .get(&(as_type, def.name))
+                    .filter(|_| rt.is_input())
+                {
+                    Some(&v) => BuiltSource::Const(v),
+                    None => BuiltSource::Alias(self.missing_slot()),
+                },
             };
             self.set_source(s, source);
         }

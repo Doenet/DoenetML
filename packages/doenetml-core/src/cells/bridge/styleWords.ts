@@ -26,7 +26,7 @@ import {
     type NounSpec,
     type StyleDescriptionKind,
     type StyleDescriptionNoun,
-} from "@doenet/utils/style";
+} from "@doenet/utils/style/descriptions";
 
 /** What the core asks for: the prop, what it describes and the style's
  * words, in English, each empty where the style has none. */

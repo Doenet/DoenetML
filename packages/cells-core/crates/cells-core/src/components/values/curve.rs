@@ -1747,7 +1747,7 @@ pub(crate) fn read_as_applied(ctx: &mut PlanCtx<'_, '_>, toks: &mut Vec<Token>) 
 /// Whether formula `toks` is an ODE system's solution alone
 /// (`extend="$ode.numericalSolution"`, ADR 0118), which is evaluated as an
 /// interpolated function is, numerically.
-fn is_ode_solution(ctx: &PlanCtx<'_, '_>, toks: &[Token]) -> bool {
+pub(crate) fn is_ode_solution(ctx: &PlanCtx<'_, '_>, toks: &[Token]) -> bool {
     matches!(toks, [Token::Cell(p)]
         if ctx.ref_prop_name(*p).is_some_and(|prop| prop.starts_with("numericalSolution")))
 }

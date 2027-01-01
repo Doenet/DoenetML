@@ -219,6 +219,8 @@ impl<'c> Stamp<'c> {
                 };
                 // The entries the index reads, and whether one entry
                 // stands for entries that differ at other counts.
+                // How many there are, for an index a value gives.
+                let mut of = None;
                 let (entries, varies): (Vec<At>, bool) = match step {
                     Step::Iter(_) => {
                         let Comp::Elem(rt, re) = c else {
@@ -239,6 +241,7 @@ impl<'c> Stamp<'c> {
                             let ty = self.c.plans.templates[rt.index()].row(re).component_type;
                             let pi = ty.count_prop().expect("a repeat has a count");
                             let count = Count::Node(self.g.port(rt, re, pi));
+                            of = counted(&count);
                             self.needs_index(count, ip, t);
                         }
                         (vec![At::Iter(template)], true)
@@ -286,6 +289,7 @@ impl<'c> Stamp<'c> {
                             }
                             _ => Count::Fixed(items.len() as u32),
                         };
+                        of = counted(&count);
                         self.needs_index(count, ip, t);
                         (items.into_iter().map(At::Comp).collect(), follows)
                     }
@@ -327,6 +331,7 @@ impl<'c> Stamp<'c> {
                         };
                         let varies = over.is_some();
                         let count = over.unwrap_or(Count::Fixed(points.len() as u32));
+                        of = counted(&count);
                         self.needs_index(count, ip, t);
                         (points, varies)
                     }
@@ -335,7 +340,11 @@ impl<'c> Stamp<'c> {
                 };
                 if ip.is_dynamic() {
                     // The index cell's own walk, with its own label.
+                    let p = self.walking;
                     let (index, label) = self.dynamic_index(ip, t);
+                    if let (Some(index), Some((n, live))) = (index, of) {
+                        self.g.value_indexes.push((index, n, live, p));
+                    }
                     return At::Chosen {
                         index,
                         label,
@@ -2260,6 +2269,16 @@ impl<'c> Stamp<'c> {
                 ]
             })
             .collect()
+    }
+}
+
+/// `count` as [`TemplateGraph::value_indexes`] holds it: how many, at most
+/// where a node counts them.
+fn counted(count: &Count) -> Option<(usize, Option<GraphNode>)> {
+    match *count {
+        Count::Fixed(n) => Some((n as usize, None)),
+        Count::Node(node) => Some((usize::MAX, Some(node))),
+        _ => None,
     }
 }
 

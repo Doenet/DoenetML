@@ -1525,6 +1525,14 @@ impl ComponentType {
         self.list_width() == 2
     }
 
+    /// [`Self::lists_points`], of a type an author writes it as too: a list
+    /// of points over a repeat's, whose points are its iterations'.
+    pub(crate) fn is_a_list_of_points(self) -> bool {
+        self.lists_points()
+            || matches!(self.type_decl(), TypeDecl::Presents(x)
+                if x.lists_points() && !self.is_over_value())
+    }
+
     /// The attribute that gives the type's list its points, and the most
     /// the list keeps, when they are as many as an element was given
     /// ([`ListPoints::Given`]): a circle's `through`, at most three.
@@ -1832,13 +1840,14 @@ impl ComponentType {
     }
 
     /// Whether prop `pi` is an output of a component of this type drawn in
-    /// text as its value ([`Flags::value_in_text`]): its default prop, or
-    /// a line's equation.
+    /// text as its value ([`Flags::value_in_text`]): its formula
+    /// as drawn (`drawn`, a piecewise function's), its default prop, or a
+    /// line's equation.
     pub fn is_value_prop(self, pi: usize) -> bool {
         self.def().flags.value_in_text
             && self
-                .default_prop()
-                .and_then(|n| self.prop_index(n))
+                .prop_index("drawn")
+                .or_else(|| self.default_prop().and_then(|n| self.prop_index(n)))
                 .or_else(|| self.prop_index("equation"))
                 == Some(pi)
     }
@@ -3242,6 +3251,9 @@ pub(crate) fn attr_takes_text_or_list(tag: &str, attr: &str) -> bool {
                         a.kind,
                         AttrKind::Content | AttrKind::Entries | AttrKind::Scalars
                     )
+                    // What an `<indexOf>` looks for may be of any type.
+                    || a.name == "target" && matches!(a.kind, AttrKind::Scalar)
+                        && crate::dast::same_attr(attr, a.name)
             })
     })
 }

@@ -357,14 +357,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         None => Wire::absent(),
     };
     let numeric = match fold {
-        // No items written (#4235): a sum of none is 0, another reduction
-        // of none the blank, with a warning; a count is not one of these.
+        // No items written (#4235): a sum of none is 0, a product 1, another
+        // reduction of none the blank, with a warning; a count is not one
+        // of these.
         Fold::Reduce(op, _) if pieces.is_empty() => {
             super::no_items_written(ctx);
-            if op == Reduction::Sum {
-                Wire::constant(0.0)
-            } else {
-                Wire::missing()
+            match op {
+                Reduction::Sum => Wire::constant(0.0),
+                Reduction::Product => Wire::constant(1.0),
+                _ => Wire::missing(),
             }
         }
         // A count of none is 0 (LISTS-2.11, count.items).

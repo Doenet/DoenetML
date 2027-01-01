@@ -2336,18 +2336,28 @@ fn unlisted_in_another_case(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
         if tag == "collect" {
             continue;
         }
-        let (Some(listed), Some(ty)) = (
-            super::link::unread::language_attributes(tag),
-            ComponentType::from_tag(tag),
-        ) else {
+        let Some(ty) = ComponentType::from_tag(tag) else {
             continue;
+        };
+        // Spelled as the type has it, as nearly all are: told apart with
+        // nothing allocated, and the language's table not read.
+        let own = |attr: &str| {
+            attr == "name"
+                || crate::dast::is_extend_attr(attr)
+                || crate::components::PRESENTATION_ATTRS.contains(&attr)
+                || ty.def().attributes.iter().any(|k| k.name == attr)
+                || (ty.prop_defs().iter()).any(|p| {
+                    use crate::components::PropFrom;
+                    matches!(
+                        p.from,
+                        PropFrom::Attribute | PropFrom::Hold | PropFrom::Style
+                    ) && p.attr.unwrap_or(p.name) == attr
+                })
         };
         for a in d.attrs(n) {
             let attr = d.attr_name(a);
             // One beside itself in its own case isn't the one applied.
-            if listed.iter().any(|k| k.eq_ignore_ascii_case(attr))
-                || d.attr_peek(n, attr) != Some(a)
-            {
+            if own(attr) || d.attr_peek(n, attr) != Some(a) {
                 continue;
             }
             let Some(name) = (crate::components::accepted_attributes(ty).into_iter())
@@ -2356,6 +2366,11 @@ fn unlisted_in_another_case(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
             else {
                 continue;
             };
+            if super::link::unread::language_attributes(tag)
+                .is_none_or(|listed| listed.iter().any(|k| k.eq_ignore_ascii_case(attr)))
+            {
+                continue;
+            }
             found.push(in_another_case(n, attr, name, tag));
         }
     }

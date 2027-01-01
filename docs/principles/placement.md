@@ -495,12 +495,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "n"'
             - 'after the load: no error at "t"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty: a warning at the number, and nothing at the text, which is empty"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "t"'
 ```
 
 ```yaml case

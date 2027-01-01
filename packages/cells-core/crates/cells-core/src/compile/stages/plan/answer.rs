@@ -1055,6 +1055,12 @@ impl<'a> Planning<'a> {
         let read = responses.len();
         self.plan_written_responses(t, e, &mut responses);
         let apart = self.rd.color_inputs_separately(el)?;
+        if let Some(a) = self.rd.dast.attr_peek(el, "colorInputsSeparately")
+            && self.rd.attr_text(a).is_none()
+        {
+            let attr = "colorInputsSeparately".into();
+            (self.ar).error_at(el, &Error::AttributeWrittenAsReference { attr });
+        }
         // Its one input, a fraction input made a response to hold its boxes'
         // credits, is its response all the same (#5821).
         let read = match responses[..] {
@@ -1325,17 +1331,17 @@ impl<'a> Planning<'a> {
     }
 
     /// The factors `creditByAttempt` gives the credit (#3760), and
-    /// whether any is below 1: a literal list of numbers, one given by
-    /// reference refused; none without it.
-    fn credit_factors(&self, el: NodeId) -> Result<Vec<f64>> {
+    /// whether any is below 1: a literal list of numbers; none without
+    /// it, or where a reference gives it, an error at it (DIAGNOSTICS-2.8).
+    fn credit_factors(&mut self, el: NodeId) -> Result<Vec<f64>> {
         let d = self.rd.dast;
         let Some(a) = d.attr(el, "creditByAttempt") else {
             return Ok(Vec::new());
         };
         let Some(text) = self.rd.attr_text(a) else {
-            return Err(Error::Unsupported(
-                "'creditByAttempt' given by a reference".into(),
-            ));
+            let attr = d.attr_name(a).to_string();
+            (self.ar).error_at(el, &Error::AttributeWrittenAsReference { attr });
+            return Ok(Vec::new());
         };
         let factors: Vec<f64> = text
             .split(|c: char| c.is_whitespace() || c == ',')
@@ -1650,11 +1656,14 @@ impl<'a> Planning<'a> {
             {
                 self.rd.attr_flag(node, AFTER_CORRECT)
             }
-            Some(_) => {
-                return Err(Error::Unsupported(
-                    "'disableAfterCorrect' written with a reference: only a literal is modelled"
-                        .into(),
-                ));
+            // One written with a reference is as not written: an error at
+            // it, a container's its own (DIAGNOSTICS-2.8).
+            Some(node) => {
+                if node == el {
+                    let attr = AFTER_CORRECT.into();
+                    (self.ar).error_at(node, &Error::AttributeWrittenAsReference { attr });
+                }
+                false
             }
             None => false,
         };

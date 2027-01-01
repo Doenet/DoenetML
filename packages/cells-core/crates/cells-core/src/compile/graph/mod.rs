@@ -470,8 +470,8 @@ pub(crate) struct TemplateGraph {
     /// What each of the plans' `credit_refs` reads, with the reference's
     /// node.
     pub(crate) credits: Vec<(GraphNode, crate::dast::NodeId)>,
-    /// Each index a value gives (`$l[$k]`) into the entries a list has,
-    /// with how many it has and the node of its length where that can
+    /// Each index a value gives (`$l[$k]`) into the entries a list, a
+    /// repeat or a collect has, with how many it has and the node of its length where that can
     /// change: past the end, where the load fixes the index, a warning
     /// (DIAGNOSTICS-2.2, #5214).
     pub(crate) value_indexes: Vec<(GraphNode, usize, Option<GraphNode>, RefId)>,

@@ -87,8 +87,8 @@ spec! {
         expect { "a2.feedback" = "Good job!", "a2.numFeedbacks" = 2, "ans.numFeedbacks" = 2 }
     }
 
-    case "refused: a definition given by a reference" {
-        doenet r#"<text name="t">hi</text><feedbackDefinition code="c" text="$t"/>"#;
+    case "refused: a definition given by a reference to what can change" {
+        doenet r#"<textInput name="t"><label>t</label></textInput><feedbackDefinition code="c" text="$t"/>"#;
         diagnostics["cells-unsupported"]
     }
 

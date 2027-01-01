@@ -182,7 +182,7 @@ impl SourceReader<'_> {
                 "'{name}' must be a number written, or a reference to a component whose content is one: a count computed from a value is read before any value is computed"
             ))
         })?;
-        text.trim().parse::<f64>().map_err(|_| Error::BadValue {
+        written_number(&text).ok_or_else(|| Error::BadValue {
             attr: name.into(),
             text,
         })
@@ -701,4 +701,12 @@ pub(in crate::compile) enum Description {
 /// one of type `ty` bears in each case or option of a choice.
 pub(in crate::compile) fn description_name(ty: ComponentType) -> String {
     format!(".={}", ty.tag())
+}
+
+/// The number `text` of an attribute writes, which may be math, `1+1`
+/// (ATTRIBUTES-1.1); None where it is none.
+pub(in crate::compile) fn written_number(text: &str) -> Option<f64> {
+    let text = text.trim();
+    (text.parse().ok())
+        .or_else(|| crate::compile::stages::plan::constant_math(text).filter(|v| !v.is_nan()))
 }

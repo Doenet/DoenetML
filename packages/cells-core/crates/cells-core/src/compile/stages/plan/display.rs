@@ -89,6 +89,9 @@ impl Planning<'_> {
             };
             self.tables[t.index()].plans[e.index()].props[pi] = source;
         }
+        if component_type.is_input() {
+            self.plan_value_defaults(component_type);
+        }
         // An attribute echoed as a prop (ADR 0124): what the element
         // writes, else what its extend's referent gave, else the default.
         // Peeked, not read: an echo is no reading of the attribute, so one
@@ -2272,7 +2275,7 @@ impl Planning<'_> {
 
     /// An echoed attribute written with references (ADR 0124): one
     /// reference as the value it names, a boolean one fitted to a boolean,
-    /// a text one to the text a `true` or `false` shows; a number or a
+    /// a text one to the text a `true`, a `false` or a number shows; a number or a
     /// boolean written as an expression as the value it computes. Anything
     /// else is refused.
     pub(super) fn echo_reference(
@@ -2308,10 +2311,10 @@ impl Planning<'_> {
                 })
             }
             _ => {
-                let m = self.rd.single_macro(a).ok_or_else(|| Error::BadValue {
-                    attr: name.into(),
-                    text: String::new(),
-                })?;
+                // A reference beside other words (`width="$n px"`).
+                let Some(m) = self.rd.single_macro(a) else {
+                    return self.echo_joined(t, e, a);
+                };
                 let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
                 let p = self.rd.word_shown(&mut self.ar, t, p);
                 match self.rd.ref_value_kind(&self.ar, t, p) {
@@ -2328,6 +2331,10 @@ impl Planning<'_> {
                             vec![pick, no, yes],
                         ))
                     }
+                    // A number as it shows: a slider's width, in pixels. One
+                    // that names nothing has its own error, and is a blank.
+                    Some(ValueKind::Number | ValueKind::Math) => self.echo_joined(t, e, a),
+                    _ if self.ar.refs[p.index()].names_nothing() => self.echo_joined(t, e, a),
                     _ => Err(Error::Unsupported(format!(
                         "{name}=\"{}\": only a literal or a reference to a text or a boolean is modelled",
                         d.macro_display(m)
@@ -2381,6 +2388,34 @@ impl Planning<'_> {
     /// Text `text` as a string id's value, for an echo's default.
     fn echo_text_value(&mut self, text: &str) -> f64 {
         self.ar.intern_literal(self.rd.dast, text).to_value()
+    }
+
+    /// The defaults a reference to an input of type `input` has as its value
+    /// ([`Planned::value_defaults`](crate::compile::ir::planned::Planned)).
+    fn plan_value_defaults(&mut self, input: ComponentType) {
+        use crate::components::types::StandsIn;
+        let Some(StandsIn::IsItsValue { ty, .. }) = input.typing().and_then(|t| t.stands_in) else {
+            return;
+        };
+        for def in ty.prop_defs() {
+            // Shown wherever it is (INHERITANCE-1.5).
+            let value = if def.name == "hide" {
+                Some(0.0)
+            } else if let Some(default) = def.echo
+                && !crate::compile::unread_derived(def)
+            {
+                let kind = ty.prop_type(def.name).and_then(|p| p.value_kind());
+                Some(match echo_value(kind, default) {
+                    Some(v) => v,
+                    None => self.echo_text_value(default),
+                })
+            } else {
+                None
+            };
+            if let Some(value) = value {
+                self.planned.value_defaults.insert((ty, def.name), value);
+            }
+        }
     }
 
     /// Setting `error` at `node`, a tag of `ty`, its message naming the

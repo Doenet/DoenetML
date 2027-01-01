@@ -1807,12 +1807,6 @@ doenetML: |
     <setup><piecewiseFunction name="pf"><function domain="[0,1]">x+5</function><function through="(0,0) (1,1) (2,0)"/></piecewiseFunction></setup>
     <p name="p">$pf</p><p name="q">$$pf(0.5) $$pf(2)</p>
 expect: { showsOf: [{ name: p, shows: "«a»x+5«b»＿«c»" }, { name: q, shows: "5.5 0" }] }
-expectedFailures:
-    cells:
-        ref: "#4828"
-        reason: "the whole function is drawn as a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ## Interpolation and extrema

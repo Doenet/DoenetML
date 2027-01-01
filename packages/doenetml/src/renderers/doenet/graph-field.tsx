@@ -6,6 +6,7 @@ import { useGraphObjects } from "./jsxgraph/use-graph-objects";
 import { look } from "./jsxgraph/look";
 import type { StyleProps } from "./jsxgraph/style";
 import {
+    EvaluatedDefinition,
     FieldData,
     FieldDefinition,
     FieldSampling,
@@ -20,7 +21,7 @@ type FieldData_ = {
         haveFunction: boolean;
         /** The field's function, one definition per output: a slope
          * field's one, a vector field's two. */
-        fDefinitions: FieldDefinition[];
+        fDefinitions: (FieldDefinition | EvaluatedDefinition)[];
         dx: number;
         dy: number;
         xoffset: number;

@@ -398,6 +398,64 @@ describe("The fields read on their own", () => {
         });
     }
 
+    for (const core of CORES) {
+        it(`counts the feedbacks drawn in a component, on ${core}`, async () => {
+            expect(
+                await failuresOf(
+                    core,
+                    `
+<div name="d"><feedback name="f"><p>a</p></feedback><div><feedback>b</feedback></div><feedback condition="false">c</feedback></div>
+<div name="e"><p>a</p></div>`,
+                    {
+                        d: { feedbacksDrawn: 2 },
+                        e: { feedbacksDrawn: 1 },
+                        f: { feedbacksDrawn: 0 },
+                    },
+                ),
+            ).toEqual({ e: ["feedbacksDrawn is 0, expected 1"] });
+        });
+
+        it(`reads which names an input's editor makes function names, on ${core}`, async () => {
+            const failures = await failuresOf(
+                core,
+                `
+<mathInput name="a"/><mathInput name="b" additionalFunctionNames="erf" removedFunctionNames="sin"/>
+<mathInput name="c" resetFunctionNames="abc"/><mathInput name="d" list/><textInput name="t"/>`,
+                {
+                    a: { functionNames: { sin: true, erf: false } },
+                    b: { functionNames: { sin: false, erf: true, cos: true } },
+                    c: { functionNames: { abc: true, cos: true } },
+                    d: { functionNames: { sin: true } },
+                    t: { functionNames: { sin: true } },
+                },
+            );
+            expect(failures).toEqual({
+                c: [
+                    'functionNames is ["abc"], expected {"abc":true,"cos":true}',
+                ],
+                t: ["a <textInput> has no functionNames"],
+            });
+        });
+    }
+
+    it("refuses a count of feedbacks or a mapping of names of the wrong form", () => {
+        expect(
+            drawnFieldsProblems({ feedbacksDrawn: -1, functionNames: ["sin"] }),
+        ).toEqual([
+            "feedbacksDrawn is not a number of feedbacks",
+            "functionNames is not a mapping of names, each true or false",
+        ]);
+        expect(drawnFieldsProblems({ functionNames: { sin: 1 } })).toHaveLength(
+            1,
+        );
+        expect(
+            drawnFieldsProblems({
+                feedbacksDrawn: 0,
+                functionNames: { a: true },
+            }),
+        ).toEqual([]);
+    });
+
     it("marks a nested document's language, on the core that draws one", async () => {
         expect(
             await failuresOf(

@@ -300,6 +300,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
         ctx.blank_label(*p);
     }
     let value = match (takes_target, attrs.target) {
+        // Written with no value, or empty, which has its own finding.
+        (true, None) if ctx.attr_emptied("target") => Wire::constant(0.0),
         // An attribute it can't work without: an error at it, boxing it
         // (DIAGNOSTICS-2.1, #5235).
         (true, None) => {

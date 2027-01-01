@@ -7,7 +7,7 @@ a copy of its value, by a child or extend, reads its size from the value: cells 
 an entry by row then column: cells 23 · essential 0 · constant 23 · instrs 0 · components 9
 an entry by cells, and an error past the end: cells 25 · essential 0 · constant 24 · instrs 1 · components 12
 an entry by inputs follows them, and an input bound to one writes it: cells 62 · essential 24 · constant 18 · instrs 20 · components 12
-a size that follows a value is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
+a size that follows a value is an error at it alone: cells 27 · essential 7 · constant 16 · instrs 4 · components 4
 of several maths, the last is used, with an info: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
 a math beside rows is ignored, with a warning: cells 17 · essential 0 · constant 17 · instrs 0 · components 7
 a row of cells: cells 17 · essential 0 · constant 17 · instrs 0 · components 8

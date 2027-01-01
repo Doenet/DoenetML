@@ -3,7 +3,7 @@
  * (#2934). The original moved the entries with `callAction1`; here they are
  * dragged with the pointer (`dragInGraph`), as a student would.
  */
-import { dragInGraph, knownFailure } from "./prototype";
+import { dragInGraph } from "./prototype";
 
 describe(
     "Prototype Point and vector list rendering",
@@ -88,12 +88,8 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2934",
-            "the tails of a vectorList's vectors read (NaN,NaN)",
-            "draws and moves each vector of a vector list",
-            () => {
-                const doenetML = `
+        it("draws and moves each vector of a vector list", () => {
+            const doenetML = `
     <text name="ready">ready</text>
     <graph name="g">
       <vectorList name="vl">(1,2) <vector tail="(1,1)" head="(4,5)" /></vectorList>
@@ -102,62 +98,64 @@ describe(
     <p name="ptails"><repeat for="$vl" valueName="ev">$ev.tail</repeat></p>
     `;
 
-                cy.window().then(async (win) => {
-                    win.postMessage({ doenetML }, "*");
-                });
+            cy.window().then(async (win) => {
+                win.postMessage({ doenetML }, "*");
+            });
 
-                cy.get("#ready").should("have.text", "ready");
-                cy.get("#pvl").should("contain.text", "(1,2), (3,4)");
-                cy.get("#ptails").should("contain.text", "(0,0), (1,1)");
+            cy.get("#ready").should("have.text", "ready");
+            cy.get("#pvl").should("contain.text", "(1,2), (3,4)");
+            cy.get("#ptails").should("contain.text", "(0,0), (1,1)");
 
-                function arrows(board) {
-                    return Object.values(board.objects)
-                        .filter(
-                            (o) =>
-                                o?.elType === "arrow" &&
-                                o.visProp?.visible !== false,
-                        )
-                        .map((a) => [
-                            [a.point1.X(), a.point1.Y()],
-                            [a.point2.X(), a.point2.Y()],
-                        ])
-                        .sort((a, b) => a[0][0] - b[0][0]);
-                }
+            function arrows(board) {
+                return Object.values(board.objects)
+                    .filter(
+                        (o) =>
+                            // A segment with an arrowhead, as the new
+                            // viewer draws a vector.
+                            o?.elType === "segment" &&
+                            o.visProp?.lastarrow &&
+                            o.visProp?.visible !== false,
+                    )
+                    .map((a) => [
+                        [a.point1.X(), a.point1.Y()],
+                        [a.point2.X(), a.point2.Y()],
+                    ])
+                    .sort((a, b) => a[0][0] - b[0][0]);
+            }
 
-                withBoard("g", (board) => {
-                    expect(arrows(board)).eqls([
-                        [
-                            [0, 0],
-                            [1, 2],
-                        ],
-                        [
-                            [1, 1],
-                            [4, 5],
-                        ],
-                    ]);
-                });
+            withBoard("g", (board) => {
+                expect(arrows(board)).eqls([
+                    [
+                        [0, 0],
+                        [1, 2],
+                    ],
+                    [
+                        [1, 1],
+                        [4, 5],
+                    ],
+                ]);
+            });
 
-                // drag the whole of the first vector by its middle, then the tail of
-                // the second
-                dragInGraph("#g", [0.5, 1], [-1.5, 2]);
-                cy.get("#ptails").should("contain.text", "(−2,1), (1,1)");
-                dragInGraph("#g", [1, 1], [2, 2]);
+            // drag the whole of the first vector by its middle, then the tail of
+            // the second
+            dragInGraph("#g", [0.5, 1], [-1.5, 2]);
+            cy.get("#ptails").should("contain.text", "(−2,1), (1,1)");
+            dragInGraph("#g", [1, 1], [2, 2]);
 
-                cy.get("#pvl").should("contain.text", "(1,2), (2,3)");
-                cy.get("#ptails").should("contain.text", "(−2,1), (2,2)");
-                withBoard("g", (board) => {
-                    expect(arrows(board)).eqls([
-                        [
-                            [-2, 1],
-                            [-1, 3],
-                        ],
-                        [
-                            [2, 2],
-                            [4, 5],
-                        ],
-                    ]);
-                });
-            },
-        );
+            cy.get("#pvl").should("contain.text", "(1,2), (2,3)");
+            cy.get("#ptails").should("contain.text", "(−2,1), (2,2)");
+            withBoard("g", (board) => {
+                expect(arrows(board)).eqls([
+                    [
+                        [-2, 1],
+                        [-1, 3],
+                    ],
+                    [
+                        [2, 2],
+                        [4, 5],
+                    ],
+                ]);
+            });
+        });
     },
 );

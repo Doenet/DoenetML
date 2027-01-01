@@ -2239,6 +2239,7 @@ impl Compiler {
             live_needs,
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
+            value_defaults: std::mem::take(&mut planned.value_defaults),
             style_overrides: std::mem::take(&mut planned.style_overrides),
             given_settings: given_settings.into(),
             container_settings: Arc::new(std::mem::take(&mut planned.container_settings)),

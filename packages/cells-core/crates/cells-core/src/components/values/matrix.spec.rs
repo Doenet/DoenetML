@@ -80,9 +80,9 @@ spec! {
         expect { "e.expr" = "z" }
     }
 
-    case "a size that follows a value is refused" {
-        doenet r#"<number name="n">2</number><matrix name="A" numRows="$n"/>"#;
-        diagnostics["cells-unsupported"]
+    case "a size that follows a value is an error at it alone" {
+        doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput><matrix name="A" numRows="$n"/>"#;
+        diagnostics["doenet-e0090"]
     }
 
     // REFERENCES-1.7: a matrix uses one <math> child, the last written, an

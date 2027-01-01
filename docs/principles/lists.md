@@ -3496,15 +3496,6 @@ doenetML: |
     <repeat name="r" for="1 2" valueName="v"><list name="rl" type="point"><point name="A">($v,2)</point></list><group name="g">$rl</group><point name="q" extend="$g.A"/><math name="w">$g.A.x</math></repeat><repeat name="r2" extend="$r"/><repeat name="r3" copy="$r"/></setup>
     <p name="p">$l2.P.x $so.n $e.h $e.j $g2.P $g3.P $g3.P.x</p><p name="q">$r[1].q $r[2].w $r2[2].q $r3[2].q</p>
 expect: { showsOf: [{ name: p, shows: "1 3 x x (1,2) (1,2) 1" }, { name: q, shows: "(1,2) 2 (2,2) (2,2)" }] }
-expectedFailures:
-    cells:
-        ref: "#3853"
-        reason: "a name after a group holding an extend of a list names nothing"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$g3.P.x"'
-            - 'after the load: unexpected error doenet-e0106 at "$g2.P"'
-            - 'after the load: unexpected error doenet-e0106 at "$g3.P"'
 ```
 
 ```yaml case
@@ -6676,7 +6667,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, polygon] ⟦⟧, ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, polygon] ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -6692,11 +6683,6 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
-    cells:
-        ref: "#4719"
-        reason: "the error at the sort shows its box at the setup's place too (DIAGNOSTICS-1.2), which the case leaves out"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6708,7 +6694,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, triangle] 2 3 4, 3 ⟦⟧, ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, triangle] 2 3 4, 3 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -6724,11 +6710,6 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
-    cells:
-        ref: "#4719"
-        reason: "the error at the sort shows its box at the setup's place too (DIAGNOSTICS-1.2), which the case leaves out"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6938,7 +6919,8 @@ several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`,
   in the middle. Spaces never make one;
 - **only written text counts.** A comma in a reference's value never chooses commas. A space beside
   a reference decides the entries as it does beside text: `2$a` is one entry, `2 $a` two (the
-  editor hints at it);
+  editor hints at it), and with spaces around an operator `$a - $b` is three, the one in the middle
+  half an expression (below), where `$a-$b` is one, the difference;
 - **references with nothing between them are one entry,** read as the list's type reads them: in
   maths or numbers `$a$b` is the product, in texts the two texts joined, and in booleans no
   boolean, so `false`, with an error at each (boolean.content);
@@ -6956,7 +6938,10 @@ several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`,
   half an expression. So it is where a tag splits the expression, as `/2` in
   `<sum><number>7</number>/2</sum>`, `^2`, or a lone `-`. The warning says the spaces, or the tag,
   split one expression and suggests writing it without spaces (`3/4`), with commas, or as a
-  `<math>` child. The entry stays as it is. A list of texts is exempt, as a lone `+` is valid text.
+  `<math>` child. The entry stays as it is. In an attribute, which takes no child, the warning is at
+  the attribute: `xs="$a - $b"` is three coordinates with a warning at `xs="$a - $b"`, since a
+  subtraction was probably meant (in one that takes only numbers, an entry that is no number is an
+  error, DIAGNOSTICS-2.8). A list of texts is exempt, as a lone `+` is valid text.
 
 Several angles in `<constrainToAngles>` or `<attractToAngles>` are such a list: `$a $b` is two
 angles, not their product. An entry that is no angle is dropped, with a warning (an info when the
@@ -6978,6 +6963,8 @@ angle comes from a value that can change).
 | `<math name="a">2</math><list name="l">2$a 2 $a</list><p>$l.numItems</p>` | shows `2 2 2, 2, 2 3`                                       |
 | `<number name="a">3</number><number name="b">5</number><p><sum>$a $b</sum> <sum>$a$b 7</sum> <sum>$a $b, 2</sum> <sum>2$a 7</sum></p>` | shows `3 5 8 22 17 13` |
 | `<list name="l">3 / 4</list><p>$l.numItems</p>`                           | shows `3, \frac{＿}{＿}, 4 3`, with a warning at `/`      |
+| `<number name="a">3</number><number name="b">4</number><p><point name="P" xs="$a - $b"/></p>` | `P` has three coordinates, 3, `-` and 4, with a warning at `xs="$a - $b"` |
+| `<number name="a">3</number><number name="b">4</number><p><point name="P" xs="$a-$b 5"/></p>` | shows `3 4 (-1, 5)` |
 | `<graph grid="(1 2"/>`                                                    | draws no grid; an error at `grid="(1 2"`, and nothing else  |
 
 **Exceptions.** `removeStrings` on a `<mathInput>` splits on spaces only, since a comma there is
@@ -7002,7 +6989,8 @@ orders, finds or counts, such as a `<sort>` or an `<indexOf>`, `$a $b` with text
 item, and `$a$b` with a tag beside them and no text two), #5723 (both cores: a tag inside brackets
 breaks them up, or is refused, and on the JavaScript core so does a reference in an operator), #4704
 and #5724 (the cells core: an entry that is half an expression has no warning, and is an error in an
-operator), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
+operator), #5906 (the same in a list attribute: no warning on either core, and the cells core reads one
+entry, the difference), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
 cells core: a point's `xs` with an operator and commas is refused). Open:
 what references to objects with nothing between them are (`<sort>$P$Q</sort>` of points,
 `<intersection>$l$m</intersection>` of lines),
@@ -7293,13 +7281,6 @@ doenetML: |
     <setup><number name="a">3</number><number name="b">4</number></setup>
     <p><sum simplify>1 + 1, 3</sum>|<sum>1 2 3</sum>|<sum>$a $b</sum>|<sum>$a, $b, 1</sum>|<max simplify>1 + 5, 3</max>|<and>1 < 2, 3 > 2</and></p>
 expect: { shows: "5|6|7|8|6|true" }
-expectedFailures:
-    cells:
-        ref: "#4726"
-        reason: "comparisons in an <and>'s text are refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<and>1 < 2, 3 > 2</and>"'
 ```
 
 ```yaml case
@@ -7378,14 +7359,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: unexpected warning doenet-w0203 at "$x"'
             - 'after the load: unexpected warning doenet-w0203 at "$y"'
-    cells:
-        ref: "#4726"
-        reason: "a comparison is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<or>false, $x = 3</or>"'
-            - 'after the load: unexpected error cells-unsupported at "<and>$x$y = 15, $t</and>"'
-            - 'after the load: unexpected error cells-unsupported at "<xor>$x = 3, $y = 5</xor>"'
 ```
 
 ```yaml case
@@ -7626,6 +7599,37 @@ doenetML: |
     <setup><number name="n1">3</number><number name="n2">4</number><math name="m1">x</math></setup>
     <p name="p"><point xs="$n1-$n2 $n1$m1"/>|<point xs="$n1 -$n2"/></p><p name="q"><point xs="$n1+$n2, $n2 $m1"/></p>
 expect: { showsOf: [{ name: p, shows: "(-1, 3 x)|(3, -4)" }, { name: q, shows: "(7, 4 x)" }] }
+```
+
+```yaml case
+name: in a list attribute, references with spaces around the operator between them are three entries, with a warning at the attribute, and with no spaces one
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <number name="a">3</number><number name="b">4</number>
+    <setup><point name="P" xs="$a - $b"/><point name="Q" xs="$a + $b"/></setup>
+    <p name="p">$P.numDimensions $P.x $P.z|$Q.numDimensions $Q.x $Q.z</p>
+    <p name="q"><point xs="$a-$b"/>|<point xs="$a-$b 5"/>|<point xs="$a - $b, 5"/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "3 3 4|3 3 4" }
+        - { name: q, shows: "-1|(-1, 5)|(-1, 5)" }
+    diagnostics:
+        - { level: warning, marks: 'xs="$a - $b"' }
+        - { level: warning, marks: 'xs="$a + $b"' }
+expectedFailures:
+    js:
+        ref: "#5906"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "xs=\"$a - $b\""'
+            - 'after the load: no warning at "xs=\"$a + $b\""'
+    cells:
+        ref: "#5906"
+        reason: "with spaces around the operator it is one entry, the difference or the sum, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "xs=\"$a - $b\""'
+            - 'after the load: no warning at "xs=\"$a + $b\""'
 ```
 
 ```yaml case
@@ -10819,7 +10823,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, rectangle] 4, 4 ⟦⟧, ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, rectangle] 4, 4 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -10834,11 +10838,6 @@ expectedFailures:
             - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
-    cells:
-        ref: "#4719"
-        reason: "the error at the sort shows its box at the setup's place too (DIAGNOSTICS-1.2), which the case leaves out"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -14041,15 +14040,6 @@ doenetML: |
     <p><point name="e1" extend="$l2[1]"/> <point name="e2" extend="$l2[2]"/> <point name="e3" extend="$s[1]"/> <point name="e4" extend="$s[2]"/> <point name="e5" extend="$l3[1]"/> <point name="e6" extend="$l3[2]"/> <point name="e7" extend="$l4[1]"/> <point name="e8" extend="$l4[2]"/> <point name="e9" extend="$s2[1]"/> <point name="e10" extend="$s2[2]"/> <point name="e11" extend="$l5[1]"/> <point name="e12" extend="$l5[2]"/> <point name="e13" extend="$l6[1]"/> <point name="e14" extend="$l6[2]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844, #4717"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is, and a sort of a list of points is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"e9\\\" extend=\\\"$s2[1]\\\"/>\""
-            - "after the load: unexpected error cells-no-entry at \"$s2[2]\""
 ```
 
 ```yaml case
@@ -14067,14 +14057,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: *a }
     - { do: click, name: two, expect: { showsOf: [{ name: p, shows: "true false|true false|2: false" }] } }
     - { do: click, name: one, expect: *a }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 4 (click): p shows'
 ```
 
 ```yaml case
@@ -14111,13 +14093,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "x + 1, y|2" }, { name: r, shows: "y|0 inline false" }, { name: s, shows: "y" }] }
 steps:
     - { do: typeMath, name: mi, value: "z", expect: { showsOf: [{ name: q, shows: "x + 1, z|2" }, { name: r, shows: "z|0 inline false" }, { name: s, shows: "y" }] } }
-expectedFailures:
-    cells:
-        ref: "#5038"
-        reason: "the renderMode and hide of the entry of a reference to an input are blanks, not a math's defaults"
-        fails:
-            - 'after the load: r shows'
-            - 'after step 1 (typeMath): r shows'
 ```
 
 ```yaml case
@@ -14431,15 +14406,6 @@ expectedFailures:
     js:
         ref: "#1499"
         reason: "no info at load"
-        fails:
-            - 'after the load: no info at "$l[3]"'
-            - 'after step 1 (click): no info at "$l[3]"'
-            - 'after step 2 (click): no info at "$l[3]"'
-            - 'after step 3 (drag): no info at "$l[3]"'
-            - 'after step 4 (click): no info at "$l[3]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "$l[3]"'
             - 'after step 1 (click): no info at "$l[3]"'
@@ -15354,8 +15320,8 @@ expect:
         - { ref: $ch12.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#4178, #4502"
-        reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
+        ref: "ADR 0037, ADR 0085"
+        reason: "the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
 ```

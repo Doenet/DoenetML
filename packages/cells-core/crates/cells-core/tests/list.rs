@@ -1543,3 +1543,108 @@ fn a_list_input_bound_to_a_list_with_a_conditional_writes_what_it_shows() {
     seen.push(common::text(&doc, "p"));
     assert_eq!(seen, ["5|5", "5|5", "7|7", "1, 7|1, 7"]);
 }
+
+/// A comparison with no reference in it is a condition among booleans, as
+/// one with a reference is (LISTS-1.6, #4726).
+#[test]
+fn a_comparison_of_literals_among_booleans() {
+    let doc = load(r#"<p name="p"><list type="boolean">1 < 2, 3 < 2, !false</list></p>"#).unwrap();
+    assert_eq!(text(&doc, "p"), "true, false, true");
+}
+/// A product of no items is 1 (#4235).
+#[test]
+fn a_product_of_nothing() {
+    let doc = load(r#"<p name="p"><product/> <product forceSymbolic/> <sum/></p>"#).unwrap();
+    assert_eq!(text(&doc, "p"), "1 1 0");
+}
+
+/// An index into a sort or a shuffle of a list of points is the point
+/// there, and a name after it its coordinate (LISTS-2.3, #4717): of a list
+/// named whole, written in it, of a repeat's points, and of another sort.
+#[test]
+fn a_sort_of_a_list_of_points_is_indexed_by_its_points() {
+    let list = r#"<list type="point" name="l"><point>(3,2)</point><point>(1,4)</point></list>"#;
+    for (sorted, from) in [
+        ("$l", list.to_string()),
+        ("$l", r#"<list type="point" name="l">(3,2) (1,4)</list>"#.into()),
+        ("$k", format!(r#"{list}<list name="k" type="point">$l[1] $l[2]</list>"#)),
+        ("$k", format!(r#"{list}<sort name="k">$l</sort>"#)),
+        (
+            "$k",
+            r#"<repeat name="r" for="3 1" valueName="v"><point>($v,5-$v)</point></repeat><list name="k" type="point">$r</list>"#.into(),
+        ),
+        (r#"<list type="point">(3,2) (1,4)</list>"#, String::new()),
+    ] {
+        let doc = load(&format!(
+            r#"<setup>{from}</setup><sort name="s">{sorted}</sort>
+               <p name="p">$s[1]|$s[2]|$s[2].x|$s.numItems</p><p name="q"><point extend="$s[2]"/></p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{sorted} of {from}: {:?}", doc.diagnostics());
+        assert_eq!(common::text(&doc, "p"), "(1, 4)|(3, 2)|3|2", "{sorted} of {from}");
+        assert_eq!(common::text(&doc, "q"), "(3, 2)", "{sorted} of {from}");
+    }
+}
+
+/// Points of three coordinates named by an index into their list keep all
+/// three when sorted; such a list whole is refused, not cut to two (#2989).
+#[test]
+fn a_sort_of_a_lists_points_in_space() {
+    let doc = load(
+        r#"<list type="point" name="l"><point>(3,2,1)</point><point>(1,4,2)</point></list>
+           <list type="point" name="t">(3,2,1) (1,4,2)</list>
+           <sort name="a">$l[1] $l[2]</sort><sort name="b">$t[1] $t[2]</sort>
+           <p name="p">$a|$a[2].z|$b|$b[1]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 4, 2), (3, 2, 1)|1|(1, 4, 2), (3, 2, 1)|(1, 4, 2)"
+    );
+    let doc = load(
+        r#"<list type="point" name="l"><point>(3,2,1)</point><point>(1,4,2)</point></list><sort name="s">$l</sort>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.diagnostics().iter().map(|d| d.code).collect::<Vec<_>>(),
+        ["cells-unsupported"]
+    );
+}
+
+/// A group holding one list made from another stands for it: a component
+/// the list it is made from names is named through the group (LISTS-2.4,
+/// NAMES-1.3, #3853).
+#[test]
+fn a_name_through_a_group_of_a_list_made_from_another() {
+    let doc = load(
+        r#"<setup><list name="l" type="point"><point name="P">(1,2)</point><point>(3,4)</point></list>
+           <group name="g"><list extend="$l"/></group><group name="h"><list name="k" extend="$l"/></group>
+           <group name="o"><group><list extend="$l"/></group></group></setup>
+           <p name="p">$g.P $h.P $h.P.x $o.P.y $g.numItems</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(common::text(&doc, "p"), "(1, 2) (1, 2) 1 2 2");
+}
+
+/// A list made from a name in a choice's branches that is a sequence there,
+/// of a count the DoenetML fixes, holds its entries (REFERENCES-2.2), as
+/// `<list>$cc.z</list>` does: before its own, and cut by its `maxNumber`.
+#[test]
+fn a_list_made_from_a_sequence_named_in_a_choices_branch_holds_its_entries() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><sequence name="z" length="3"/></case><else><sequence name="z" from="4" to="6"/></else></conditionalContent>
+<select name="s"><option><sequence name="z" type="letters" length="3"/></option></select>
+<p name="p"><list name="w" extend="$cc.z"/>|$w[2]|$w.numItems</p>
+<p name="q"><list name="v" extend="$cc.z">7</list>|$v.numItems|<list extend="$cc.z" maxNumber="2"/></p>
+<p name="r"><list name="u" extend="$s.z"/>|$u[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "4, 5, 6|5|3");
+    assert_eq!(text(&doc, "q"), "4, 5, 6, 7|4|4, 5");
+    assert_eq!(text(&doc, "r"), "a, b, c|b");
+    set_unchecked(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1, 2, 3|2|3");
+    assert_eq!(text(&doc, "q"), "1, 2, 3, 7|4|1, 2");
+}

@@ -685,12 +685,12 @@ fn several_type_failures_compile_twice() {
 fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
     let line = r#"<graph><line name="l">y = $b</line></graph>"#;
     for maths in [
-        r#"<point name="p"/><math name="b" createVectors="$p">2x + 1</math>"#,
-        r#"<point name="p"/><math name="a" createVectors="$p">x</math><math name="b">2$a + x - x + 1</math>"#,
+        r#"<text name="p"/><math name="b" simplify="$p a">2x + 1</math>"#,
+        r#"<text name="p"/><math name="a" simplify="$p a">x</math><math name="b">2$a + x - x + 1</math>"#,
     ] {
         for src in [format!("{maths}{line}"), format!("{line}{maths}")] {
             let (codes, plans) = error_codes_and_plans(&src);
-            assert_eq!(codes, ["doenet-e0090"], "{src}");
+            assert_eq!(codes, ["cells-unsupported"], "{src}");
             assert_eq!(plans, 1, "{src}");
             let doc = load(&src).unwrap();
             assert_eq!(doc.value("l", "slope"), None, "{src}");
@@ -1718,6 +1718,14 @@ fn an_index_a_fixed_value_gives_past_a_fixed_end_is_a_warning() {
             r#"<list name="l">1 2</list><number name="five">5</number><p><sort>$l[$five] 3 1</sort></p>"#
         ),
         ["cells-no-entry: '$l[$five]' names nothing: the index is past the end"]
+    );
+    // Of a repeat, a collect and a list of components too.
+    assert_eq!(
+        warned(
+            r#"<repeat name="r" for="1 2"><text name="k">k</text></repeat><group name="g"><text>a</text></group><collect name="c" from="$g" componentType="text"/><list name="l"><text>b</text><text>c</text></list><number name="n">3</number><number name="m">1</number><p>$r[$n] $r[$n].k $c[$n] $l[$n] $r[$m] $c[$m] $l[$m]</p>"#
+        ),
+        ["$r[$n]", "$r[$n].k", "$c[$n]", "$l[$n]"]
+            .map(|r| format!("cells-no-entry: '{r}' names nothing: the index is past the end"))
     );
     assert!(
         warned(r#"<list name="l">1 2</list><number name="two">2</number><p>$l[$two]</p>"#)

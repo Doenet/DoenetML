@@ -72,16 +72,4 @@ expectedFailures:
             - 'after step 1 (setBoolean): no error at "<implies>true true true</implies>"'
             - 'after step 1 (setBoolean): no error at "<implies>$b1 $b2 $b3</implies>"'
             - 'after step 1 (setBoolean): no error at "<implies>$b1 $b2 false true</implies>"'
-    cells:
-        ref: "#4839"
-        reason: "false, with no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<implies>true true true</implies>"'
-            - 'after the load: no error at "<implies>$b1 $b2 $b3</implies>"'
-            - 'after the load: no error at "<implies>$b1 $b2 false true</implies>"'
-            - "after step 1 (setBoolean): p shows"
-            - 'after step 1 (setBoolean): no error at "<implies>true true true</implies>"'
-            - 'after step 1 (setBoolean): no error at "<implies>$b1 $b2 $b3</implies>"'
-            - 'after step 1 (setBoolean): no error at "<implies>$b1 $b2 false true</implies>"'
 ```

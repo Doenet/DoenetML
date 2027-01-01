@@ -326,7 +326,8 @@ impl Reader<'_> {
             return super::math::displayed_held_latex(self, c, cell);
         }
         if matches!(tag, "function" | "piecewiseFunction" | "derivative") {
-            let Some(cell) = prop_cell(doc, c, "expr") else {
+            let drawn = prop_cell(doc, c, "drawn").or_else(|| prop_cell(doc, c, "expr"));
+            let Some(cell) = drawn else {
                 return BLANK.into();
             };
             if self.cell(cell).is_nan() {

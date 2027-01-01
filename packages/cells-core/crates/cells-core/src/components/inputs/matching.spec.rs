@@ -220,12 +220,12 @@ spec! {
         expect { "m.matchState" = [1, 2], "m.numSubmissions" = 2 }
     }
 
-    case "disableAfterCorrect written with a reference is refused" {
-        doenet r#"<boolean name="b">true</boolean>
+    case "disableAfterCorrect written with a reference to what can change is refused" {
+        doenet r#"<booleanInput name="b"><label>b</label></booleanInput>
                   <matching name="m" disableAfterCorrect="$b">
                     <match><premise>A</premise><response>1</response></match>
                   </matching>"#;
-        diagnostics ["cells-unsupported"]
+        diagnostics ["doenet-e0090"]
     }
 
     // A response's text is its content's joined, as a premise's, in a

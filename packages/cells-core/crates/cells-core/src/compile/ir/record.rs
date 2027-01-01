@@ -723,6 +723,18 @@ impl Record {
         self
     }
 
+    /// Whether it is a list's that writes an entry as text, no component
+    /// of its own, or that writes none, its source's being its entries.
+    pub(crate) fn writes_entries_as_text(&self) -> bool {
+        match &self.children.content {
+            Content::Absent => true,
+            Content::List(pieces) => {
+                (pieces.iter()).any(|p| matches!(p, ListPiece::Text(_) | ListPiece::Math(_)))
+            }
+            _ => false,
+        }
+    }
+
     /// Every reference and math text the record holds rewritten, for a
     /// record read from another template. Whether it lost content the path
     /// can't rewrite: elements among math or text, and members.
@@ -880,6 +892,34 @@ fn rebase_point(p: &mut GivenPoint, rw: &mut dyn Rewriter) {
             }
         }
     }
+}
+
+/// The flags read as the document loads, which a reference to what can
+/// change can't give, each with the tags it is one on (none for every tag):
+/// whether an input takes a list is its type (TYPES-2.5, #3625), and the
+/// others decide how the component is wired.
+const READ_AT_LOAD: &[(&str, &[&str])] = &[
+    ("list", &[]),
+    ("asList", &[]),
+    ("disableAfterCorrect", &[]),
+    ("allowUnsorted", &[]),
+    ("revealAll", &["cascade"]),
+    ("hideFutureSections", &["cascade"]),
+    ("alwaysVisible", &["bezierControls"]),
+    ("number", &["odeSystem"]),
+    ("handGraded", &["matching", "cardSort", "pretzel"]),
+    ("shuffle", &["parsons"]),
+];
+
+/// Whether flag `attr` of a `tag` is read as the document loads; one that
+/// may follow a value (not `literal`) on the tags named alone.
+fn is_read_at_load(tag: &str, attr: &str, literal: bool) -> bool {
+    (READ_AT_LOAD.iter()).any(|(a, on)| {
+        crate::dast::same_attr(a, attr)
+            && (literal && on.is_empty() || on.contains(&tag))
+            // A sort's or a shuffle's is reported with the lists' (link).
+            && !(*a == "asList" && matches!(tag, "sort" | "shuffle"))
+    })
 }
 
 /// Reading the source, an element's record: every attribute its type declares
@@ -2437,12 +2477,13 @@ impl Reader<'_> {
             ar.error_at(node, &error);
             return Ok(AttrValue::Absent);
         }
-        // A kind read as written takes no reference: reading one as absent
-        // or as its text gave the default, or a wrong value, with no
-        // diagnostic (ATTRIBUTES-1.2, TYPES-2.5). How a math or an entry
-        // is read (TYPES-2.5's reading settings) is an error at the
-        // attribute, and the element is made as if it were not written
-        // (DIAGNOSTICS-2.8), as a literal that is no number is.
+        // A kind read as written takes no reference but one to what never
+        // changes, which the load wrote as what it holds
+        // (`Dast::settle_fixed_settings`): reading another as absent or as
+        // its text gave the default, or a wrong value, with no diagnostic.
+        // It is an error at the attribute, and the element is made as if it
+        // were not written (ATTRIBUTES-1.2, TYPES-2.5, DIAGNOSTICS-2.8), as
+        // for a literal that is no number.
         let literal_only = matches!(
             decl.kind,
             AttrKind::Bool { .. }
@@ -2451,25 +2492,15 @@ impl Reader<'_> {
                 | AttrKind::Text
                 | AttrKind::Choice(_)
         );
+        // So are the flags that decide the wiring ([`READ_AT_LOAD`]); what
+        // another does with a reference is its planner's.
+        let literal_only = literal_only
+            || match decl.kind {
+                AttrKind::LiteralFlag => is_read_at_load(d.str(node), decl.name, true),
+                AttrKind::Flag { .. } => is_read_at_load(d.str(node), decl.name, false),
+                _ => false,
+            };
         if literal_only && self.attr_text(a).is_none() {
-            let attr = d.attr_name(a).to_string();
-            let error = Error::AttributeWrittenAsReference { attr };
-            if READING_SETTINGS
-                .iter()
-                .any(|r| crate::dast::same_attr(r, decl.name))
-            {
-                ar.error_at(node, &error);
-                return Ok(AttrValue::Absent);
-            }
-            return Err(error);
-        }
-        // Whether an input takes a list is its type, decided at load
-        // (TYPES-2.5): an error at a `list` written with a reference, and
-        // the input a plain one (#3625).
-        if matches!(decl.kind, AttrKind::LiteralFlag)
-            && crate::dast::same_attr("list", decl.name)
-            && self.attr_text(a).is_none()
-        {
             let attr = d.attr_name(a).to_string();
             ar.error_at(node, &Error::AttributeWrittenAsReference { attr });
             return Ok(AttrValue::Absent);
@@ -2799,6 +2830,12 @@ impl Reader<'_> {
                         self.invalid_value(ar, node, a, InvalidKind::Number);
                         AttrValue::Absent
                     }
+                    // So is any other list written with what is no number
+                    // (an isBetween's `limits="-1 y"`, #4841).
+                    Err(error @ Error::BadValue { .. }) if self.attr_text(a).is_some() => {
+                        ar.error_at(node, &error);
+                        AttrValue::Absent
+                    }
                     list => {
                         let list = list?;
                         // A slope written that is no number is as if it
@@ -2890,10 +2927,12 @@ impl Reader<'_> {
             AttrKind::Written => AttrValue::Bool(true),
             AttrKind::Number { default } => {
                 let text = self.attr_text(a).unwrap_or_default();
-                AttrValue::Number(text.trim().parse::<f64>().unwrap_or_else(|_| {
-                    self.invalid_value(ar, node, a, InvalidKind::Number);
-                    default
-                }))
+                AttrValue::Number(crate::compile::read::written_number(&text).unwrap_or_else(
+                    || {
+                        self.invalid_value(ar, node, a, InvalidKind::Number);
+                        default
+                    },
+                ))
             }
             // A width with text beside its reference (`width="$w%"`): the
             // planner reads what is written (`media::layout_following`).

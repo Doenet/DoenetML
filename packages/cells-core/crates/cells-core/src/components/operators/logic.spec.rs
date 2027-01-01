@@ -33,20 +33,37 @@ spec! {
         }
     }
 
+    // LISTS-1.6, #4726.
+    case "a comparison among them, by commas" {
+        doenet r#"<mathInput name="x" prefill="3"/><boolean name="t">true</boolean>
+                  <or name="o">false, $x = 3</or>
+                  <and name="a">$x$x = 9, $t</and>
+                  <and name="n">1 < 2, 3 > 2, !false</and>
+                  <xor name="e">$x = 3, $t</xor>"#;
+        expect { "o.value" = 1, "a.value" = 1, "n.value" = 1, "e.value" = 0 }
+        request { "x.value" = 4 }
+        expect { "o.value" = 0, "a.value" = 0, "n.value" = 1, "e.value" = 1 }
+    }
+
     case "literals, whatever their case" {
         doenet r#"<and name="a">TRUE true</and>
                   <or name="o">false False</or>"#;
         expect { "a.value" = 1, "o.value" = 0 }
     }
 
-    case "of no operands, and of one or several implications" {
+    case "of no operands, and of an implication of one" {
         doenet r#"<and name="a"/><or name="o"/><xor name="x"/><iff name="i"/>
-                  <implies name="i0"/><implies name="i1">true</implies>
-                  <implies name="i3">false false false</implies>"#;
+                  <implies name="i0"/><implies name="i1">true</implies>"#;
         expect {
             "a.value" = 1, "o.value" = 0, "x.value" = 0, "i.value" = 1,
-            "i0.value" = 1, "i1.value" = 0, "i3.value" = 0,
+            "i0.value" = 1, "i1.value" = 0,
         }
+    }
+
+    // #4839: it was false, with nothing said.
+    case "an implication of three operands is an error" {
+        doenet r#"<implies>false false false</implies>"#;
+        diagnostics["cells-banned"]
     }
 
     // A boolean cannot hold a blank, so one made from a missing operand is

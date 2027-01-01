@@ -11,7 +11,10 @@
  * Each field is read by `FIELDS`: the kinds that have it, the form of the
  * value a case writes, and its reading from the element drawn.
  */
-import type { HeadlessFlatDast } from "@doenet/utils";
+import {
+    DEFAULT_MATH_INPUT_FUNCTION_NAMES,
+    type HeadlessFlatDast,
+} from "@doenet/utils";
 import { SECTIONING } from "./divisions";
 import { textStyleOf } from "./textStyles";
 
@@ -358,6 +361,19 @@ function sameValueDrawn(want: unknown, got: ValueDrawn): boolean {
     );
 }
 
+/** How many feedbacks are drawn in `element`, each in its box. */
+function feedbacksDrawn(element: Drawn, flatDast: HeadlessFlatDast): number {
+    return childrenDrawn(element, flatDast)
+        .filter((e) => e.data?.props?.hidden !== true)
+        .reduce(
+            (n, e) =>
+                n +
+                (e.name === "feedback" ? 1 : 0) +
+                feedbacksDrawn(e, flatDast),
+            0,
+        );
+}
+
 const FIELDS: Record<string, Field> = {
     values: {
         form: "a list of values, each text, inline, display, numbered or aligned, or a mapping of its as, textColor, textColorDarkMode and clickable",
@@ -400,6 +416,28 @@ const FIELDS: Record<string, Field> = {
                 props.embeddedInputComponentIndices ?? props.embeddedInputs;
             return Array.isArray(inputs) ? inputs.length : 0;
         },
+    },
+    // How many feedbacks are drawn in it, whatever shows them.
+    feedbacksDrawn: {
+        form: "a number of feedbacks",
+        isForm: isCount,
+        read: (_props, element, flatDast) => feedbacksDrawn(element, flatDast),
+    },
+    // Whether the input's editor turns each name into a function name as it
+    // is typed: the names the core sends, else the editor's default ones.
+    functionNames: {
+        kinds: new Set(["mathInput", "_mathListInput"]),
+        form: "a mapping of names, each true or false",
+        isForm: (v) =>
+            typeof v === "object" &&
+            v !== null &&
+            !Array.isArray(v) &&
+            Object.keys(v).length > 0 &&
+            Object.values(v).every(isBoolean),
+        read: (props) =>
+            props.effectiveFunctionNames ?? DEFAULT_MATH_INPUT_FUNCTION_NAMES,
+        same: (want: Record<string, boolean>, got: string[]) =>
+            Object.entries(want).every(([n, is]) => got.includes(n) === is),
     },
     markerAt: {
         // A division is an item too, in one whose parts are a list.

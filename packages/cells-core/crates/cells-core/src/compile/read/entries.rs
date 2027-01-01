@@ -67,16 +67,20 @@ impl SourceReader<'_> {
     /// does: of what each names (`$cc.r[2]`), of a list made from that
     /// (`$l[2]` of `<list name="l" extend="$cc.r"/>`), or of the one math
     /// each holds (`$cc[1]`, `$cc.d[2]`). Only where the DoenetML writes
-    /// how many each has.
-    pub(super) fn some_case_is_shorter(&self, t: TemplateId, scope: ElemId, m: NodeId) -> bool {
+    /// how many each has. Or the same of a select's options, one of which
+    /// each variant picks (DIAGNOSTICS-1.1, #5180): when that is, in words.
+    pub(super) fn some_case_is_shorter(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<&'static str> {
         let d = self.dast;
         if !d.macro_has_index(m) {
-            return false;
+            return None;
         }
         let path = d.macro_path(m);
-        let Some((mut node, _)) = self.source_named(t, scope, m) else {
-            return false;
-        };
+        let (mut node, _) = self.source_named(t, scope, m)?;
         let mut name = path.get(1).map(|&w| d.strings.get(w));
         let mut at = 1;
         // Made from what the cases name, each holding its own.
@@ -90,18 +94,25 @@ impl SourceReader<'_> {
         {
             (node, name, at) = (of, Some(d.strings.get(held)), 0);
         }
-        if d.str(node) != "conditionalContent" || d.copy_kind(node).is_some() {
-            return false;
+        let when = match d.str(node) {
+            "conditionalContent" => "while the case shown holds fewer: it shows a blank then",
+            "select" => "in the variants whose option picked holds fewer: it shows a blank there",
+            _ => return None,
+        };
+        if d.copy_kind(node).is_some() {
+            return None;
         }
         let k = match name {
             Some(_) => self.literal_index_after(m, at),
             None => self.literal_index_after(m, 0),
         };
-        let Some(k) = k else { return false };
+        let k = k?;
         let mut counts = Vec::new();
         let mut has_else = false;
         for &case in d.children(node) {
-            if d.kind(case) != NodeKind::Element || !matches!(d.str(case), "case" | "else") {
+            if d.kind(case) != NodeKind::Element
+                || !matches!(d.str(case), "case" | "else" | "option")
+            {
                 continue;
             }
             has_else |= d.attr_peek(case, "condition").is_none();
@@ -123,14 +134,12 @@ impl SourceReader<'_> {
                     None => true,
                 });
             let (Some(n), None) = (held.next(), held.next()) else {
-                return false;
+                return None;
             };
-            match self.entries_written(n) {
-                Some(count) => counts.push(count),
-                None => return false,
-            }
+            counts.push(self.entries_written(n)?);
         }
-        has_else && counts.iter().any(|&n| n < k) && counts.iter().any(|&n| n >= k)
+        (has_else && counts.iter().any(|&n| n < k) && counts.iter().any(|&n| n >= k))
+            .then_some(when)
     }
 
     /// How many entries an index into element `n` can name, where its

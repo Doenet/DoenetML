@@ -841,6 +841,34 @@ steps:
 ```
 
 ```yaml case
+name: an award's feedback shown by a reference, of one or of all, is drawn as a feedback, as an extend of it is
+doenetML: |
+    <answer name="ans">
+      <mathInput name="mi" />
+      <award name="aw" feedbackText="good job!">x</award>
+    </answer>
+    <div name="one">$aw.feedback</div>
+    <div name="all">$aw.feedbacks</div>
+    <div name="extended"><feedback extend="$aw.feedback"/></div>
+expect:
+    renders: { one: { feedbacksDrawn: 0 }, all: { feedbacksDrawn: 0 }, extended: { feedbacksDrawn: 0 } }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          showsOf: [{ name: one, shows: good job! }, { name: all, shows: good job! }, { name: extended, shows: good job! }]
+          renders: { one: { feedbacksDrawn: 1 }, all: { feedbacksDrawn: 1 }, extended: { feedbacksDrawn: 1 } }
+expectedFailures:
+    cells:
+        ref: "#5936"
+        reason: "a reference to a feedback shows its text with no box"
+        fails:
+            - 'after step 2 (submit): renders one: feedbacksDrawn'
+            - 'after step 2 (submit): renders all: feedbacksDrawn'
+```
+
+```yaml case
 name: an extend of each award's feedback shows the awarded award's
 doenetML: |
     <p><answer name="ans">
@@ -975,6 +1003,40 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] all: A B | n: 2 | 1" } }
     - { do: typeMath, name: mi, value: "1.5", expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] all: A | n: 1 | 0.4" } }
+```
+
+```yaml case
+name: each of the answer's feedbacks is drawn as a feedback, and so is one reached by an index
+doenetML: |
+    <answer name="ans" numAwardsCredited="2">
+      <mathInput name="mi" />
+      <award credit="0.4" feedbackText="A"><when>$mi > 1</when></award>
+      <award credit="0.6" feedbackText="B"><when>$mi > 2</when></award>
+    </answer>
+    <div name="all">$ans.feedbacks</div>
+    <div name="first">$ans.feedbacks[1]</div>
+expect:
+    renders: { all: { feedbacksDrawn: 0 }, first: { feedbacksDrawn: 0 } }
+    diagnostics: [{ level: info, marks: "$ans.feedbacks[1]" }]
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          showsOf: [{ name: all, shows: A B }, { name: first, shows: A }]
+          renders: { all: { feedbacksDrawn: 2 }, first: { feedbacksDrawn: 1 } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$ans.feedbacks[1]"'
+    cells:
+        ref: "#5936"
+        reason: "a reference to a feedback shows its text with no box"
+        fails:
+            - 'after step 2 (submit): renders all: feedbacksDrawn'
+            - 'after step 2 (submit): renders first: feedbacksDrawn'
 ```
 
 ### feedback.codes: `feedbackCodes` names texts given by `<feedbackDefinition>`s or built in

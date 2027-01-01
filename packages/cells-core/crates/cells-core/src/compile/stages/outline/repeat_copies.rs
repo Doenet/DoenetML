@@ -687,7 +687,7 @@ impl Outlining<'_> {
                             .resolve_prop(d.strings.get(path[1]))
                             .is_some()
                 };
-                Reader::new(d, &self.settled)
+                let p = Reader::new(d, &self.settled)
                     .plan_ref_naming(&mut self.ar, t, name_scope, m)
                     .map_err(|e| {
                         if (past_choice || of_a_pick)
@@ -722,7 +722,17 @@ impl Outlining<'_> {
                         } else {
                             not_a_repeat()
                         }
-                    })?
+                    })?;
+                // In an iteration an input names (`$outer[$k].inner`), there
+                // may be none (DIAGNOSTICS-2.9, #5180).
+                Reader::new(d, &self.settled).info_index_from_input(
+                    &mut self.ar,
+                    t,
+                    name_scope,
+                    p,
+                    m,
+                );
+                p
             }
         };
         let plan = &self.ar.refs[p.index()];

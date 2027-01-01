@@ -254,13 +254,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
     let bound = |source: Option<Source>, attr: Attr, default: f64| {
         Wire::attr(attr, source).unwrap_or(Wire::constant(default))
     };
+    // An ODE system's solution itself: a function with no formula.
+    let (toks, _) = ctx.math_tokens(&nodes)?;
+    let solution = curve::is_ode_solution(ctx, &toks);
     let evaluated = curve::evaluated_as(ctx, &nodes)?;
     let numerically = evaluated.as_ref().is_some_and(|e| e.numerically);
     let (eval_port, eval_expr, symbolic_expr) = match evaluated {
         Some(e) => {
             let eval = wiring.hidden(e.eval);
-            let made = Wire::computed(OpSpec::Sym(kind), vec![eval, at.lowerValue, at.upperValue]);
+            let made = Wire::computed(
+                OpSpec::Sym(kind),
+                vec![eval, at.lowerValue, at.upperValue, at.variable],
+            );
             (at.evalExpr, made, e.symbolic_expr)
+        }
+        None if solution => {
+            let made = Wire::computed(
+                OpSpec::Sym(kind),
+                vec![of, at.lowerValue, at.upperValue, at.variable],
+            );
+            (at.evalExpr, made, Wire::absent())
         }
         None => (at.expr, Wire::own(at.expr), Wire::own(at.expr)),
     };
@@ -288,12 +301,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         f,
         crate::sym::extrema::Pieces::Numeric,
     );
+    let only_shown = wiring.hidden_wire(Wire::missing());
     wiring.set_planned(Planned {
         // None over a function evaluated numerically, which has none.
         expr: if numerically {
             Wire::missing()
         } else {
-            Wire::computed(OpSpec::Sym(kind), vec![of, at.lowerValue, at.upperValue])
+            Wire::computed(
+                OpSpec::Sym(kind),
+                vec![of, at.lowerValue, at.upperValue, only_shown],
+            )
         },
         lowerValue: bound(attrs.lowerValue, attr::lowerValue, 0.0),
         upperValue: bound(attrs.upperValue, attr::upperValue, 1.0),

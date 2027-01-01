@@ -52,8 +52,9 @@ pub enum Pieces {
     /// A piecewise function's, each piece followed by a cell, the scale of
     /// its own search (its `xScale`, #5349), negative where it is itself a
     /// piecewise function, whose pieces are then searched in its place,
-    /// each on what of the domain is the piece's (#5209). An interpolated piece is not: as the current core's, its
-    /// formula, none, is all the search has of it.
+    /// each on what of the domain is the piece's (#5209), to its own scale
+    /// where that cell is -∞. An interpolated piece is not: as the current
+    /// core's, its formula, none, is all the search has of it.
     Nested,
     /// A spline's (an interpolated function's): a piecewise function's
     /// whose first and last cubics run on to the infinite ends, where it

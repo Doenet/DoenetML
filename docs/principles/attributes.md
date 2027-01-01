@@ -99,13 +99,6 @@ name: a selection's numToSelect written as a sum is read as math
 doenetML: |
     <variantControl uniqueVariants="false"/><p>[<selectFromSequence to="3" numToSelect="1+2" sort/>|<selectPrimeNumbers to="6" numToSelect="1+2" sort/>|<select numToSelect="1+1" type="text">u u</select>]</p>
 expect: { shows: "[1, 2, 3|2, 3, 5|u, u]" }
-expectedFailures:
-    cells:
-        ref: "#5085"
-        reason: "it is refused where the selection isn't a select"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"1+2\""'
 ```
 
 ```yaml case
@@ -2016,15 +2009,6 @@ steps:
     - { do: setBoolean, name: i, value: true, expect: { showsOf: [{ name: p, shows: "false false" }, { name: i, shows: "[false]" }] } }
     - { do: setBoolean, name: j, value: true, expect: { showsOf: [{ name: p, shows: "false false" }, { name: j, shows: "[false]" }] } }
     - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4998"
-        reason: "the change is taken, at the entry too"
-        fails:
-            - "after step 1 (setBoolean): p shows"
-            - "after step 1 (setBoolean): i shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 2 (setBoolean): j shows"
 ```
 
 ```yaml case

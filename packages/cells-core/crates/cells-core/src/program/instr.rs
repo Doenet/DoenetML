@@ -114,11 +114,13 @@ pub enum SymKind {
         tape: TapeIdx,
     },
     /// Input 0, an expression in `x`, with its values held between inputs 1
-    /// and 2 (`<clampFunction>`): an expression again.
+    /// and 2 (`<clampFunction>`): an expression again. In the variable input
+    /// 3 is, a math cell, where an ODE system's solution is read in it
+    /// (`sym::applied`): the missing value where it is only shown.
     ClampFunction,
     /// Input 0, an expression in `x`, with its values wrapped periodically
     /// into the range from input 1 to input 2 (`<wrapFunctionPeriodic>`): an
-    /// expression again.
+    /// expression again, in input 3 as [`Self::ClampFunction`]'s.
     WrapFunctionPeriodic,
     /// `a x² + b x + c` (inputs 0 to 2) at `SAMPLES` evenly spaced x from
     /// input 3 to input 4: a `<parabola>`'s curve. Numeric, but a run of
@@ -1148,13 +1150,18 @@ pub enum SymKind {
     /// `piecewise((f1, c1), (f2, c2), ..)`, each condition inequalities in
     /// the variable, `true` for otherwise ([`crate::sym::piecewise`]).
     PiecewiseCases,
+    /// The cases [`SymKind::PiecewiseCases`] gives, from its inputs, as they
+    /// are drawn: a piece with no formula to write (one made through
+    /// points) is a blank on its line, the other pieces as they are (#4828).
+    PiecewiseDrawn,
     /// What a `<piecewiseFunction>` evaluates numerically (ADR 0104), from
-    /// the inputs [`SymKind::PiecewiseCases`] reads: a list of a tuple per
+    /// the inputs [`SymKind::PiecewiseCases`] reads, each piece's `xScale`
+    /// after it: a list of a tuple per
     /// piece, its formula in the function's variable (an interpolated
     /// piece's pieces, a list, too) and its domain's endpoints and
     /// closedness, as [`SymKind::EvalFunction`] reads an interpolated
     /// function's pieces as one piece: at `x`, the first piece whose
-    /// domain holds it.
+    /// domain holds it; then its `xScale`, where that is a finite number.
     PiecewisePieces,
     /// A function made from another, in a variable of its own: where input
     /// 0, the other's `evalExpr`, is an interpolated or a piecewise
@@ -2493,6 +2500,7 @@ impl SymKind {
                 | SymKind::EntryAsMath { .. }
                 | SymKind::LatexAsMath
                 | SymKind::PiecewiseCases
+                | SymKind::PiecewiseDrawn
                 | SymKind::PiecewisePieces
                 | SymKind::PiecesIn
                 | SymKind::ExtractMath { .. }
@@ -2686,9 +2694,8 @@ impl OpSpec {
                 }
             }
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
-            OpSpec::Sym(
-                SymKind::Sample | SymKind::ClampFunction | SymKind::WrapFunctionPeriodic,
-            ) => 3,
+            OpSpec::Sym(SymKind::Sample) => 3,
+            OpSpec::Sym(SymKind::ClampFunction | SymKind::WrapFunctionPeriodic) => 4,
             OpSpec::Sym(SymKind::SampleQuadratic) => 5,
             OpSpec::Sym(
                 SymKind::Join { n, .. } | SymKind::JoinWith { n, .. } | SymKind::Order { n, .. },
@@ -2724,7 +2731,9 @@ impl OpSpec {
                 | SymKind::PointInSpace,
             ) => 2,
             OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
-            OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => usize::MAX,
+            OpSpec::Sym(
+                SymKind::PiecewiseCases | SymKind::PiecewiseDrawn | SymKind::PiecewisePieces,
+            ) => usize::MAX,
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::ChartData {
                 datum: ChartDatum::Outliers,
@@ -2924,8 +2933,12 @@ impl OpSpec {
             // Any number of entries, none included.
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => true,
             // The variable and any number of pieces.
-            OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => {
+            OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewiseDrawn) => {
                 n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS)
+            }
+            // Each with its `xScale`.
+            OpSpec::Sym(SymKind::PiecewisePieces) => {
+                n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS + 1)
             }
             _ => self.arity() == n,
         }
@@ -3321,6 +3334,7 @@ mod arity {
             OpSpec::Sym(SymKind::LineCoeffs),
             OpSpec::Sym(SymKind::FitPoints),
             OpSpec::Sym(SymKind::PiecewiseCases),
+            OpSpec::Sym(SymKind::PiecewiseDrawn),
             OpSpec::Sym(SymKind::PiecewisePieces),
             OpSpec::Sym(SymKind::PiecesIn),
             OpSpec::Sym(SymKind::Applied),
@@ -3551,6 +3565,7 @@ mod arity {
                     SymKind::ListAtMost { .. } => 59,
                     // 60 and 61 would be vector tags 88 and 89.
                     SymKind::PiecewiseCases => 62,
+                    SymKind::PiecewiseDrawn => 186,
                     SymKind::LettersLowercase => 63,
                     SymKind::ExtractMath { .. } => 64,
                     SymKind::MathOperator => 65,
@@ -3667,7 +3682,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 214;
+    const N_TAGS: usize = 215;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -3751,7 +3766,8 @@ mod arity {
                     ..
                 }) => 1 + DOMAIN_CELLS + PIECE_CELLS + 1,
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
-                OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => 1 + PIECE_CELLS,
+                OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewiseDrawn) => 1 + PIECE_CELLS,
+                OpSpec::Sym(SymKind::PiecewisePieces) => 1 + PIECE_CELLS + 1,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
                 // The bounds and the bins, and one series.
                 OpSpec::Sym(SymKind::ChartBound { .. } | SymKind::ChartSeriesSeen { .. }) => 7,

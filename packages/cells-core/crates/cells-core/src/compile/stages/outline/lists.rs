@@ -1702,7 +1702,12 @@ impl Outlining<'_> {
         }
         let mut unknown: Vec<_> = unknown
             .into_iter()
-            .map(|(t, e)| ((t, e), self.order_operands(t, e)))
+            .map(|(t, e)| {
+                let refs = self.order_operands(t, e);
+                let rd = Reader::new(self.dast, &self.settled);
+                let three = (refs.iter()).any(|&p| rd.names_three(&mut self.ar, t, p, 0));
+                ((t, e), refs, three)
+            })
             .collect();
         // One that orders another waits for its kind; where none is left
         // that waits for no other, each is as its type alone tells.
@@ -1710,7 +1715,7 @@ impl Outlining<'_> {
         loop {
             let found: Vec<_> = unknown
                 .iter()
-                .filter(|((t, _), refs)| {
+                .filter(|((t, _), refs, _)| {
                     let rd = self.rd();
                     let known = |p| {
                         rd.ordered_kind(&self.ar, *t, p).is_some()
@@ -1718,7 +1723,9 @@ impl Outlining<'_> {
                     };
                     !wait || refs.iter().all(|&p| known(p))
                 })
-                .filter_map(|((t, e), refs)| Some(((*t, *e), self.operands_kind(*t, *e, refs)?)))
+                .filter_map(|((t, e), refs, three)| {
+                    Some(((*t, *e), self.operands_kind(*t, *e, refs, *three)?))
+                })
                 .collect();
             if found.is_empty() {
                 if !std::mem::take(&mut wait) {
@@ -1726,7 +1733,7 @@ impl Outlining<'_> {
                 }
                 continue;
             }
-            unknown.retain(|(at, _)| found.iter().all(|(f, _)| f != at));
+            unknown.retain(|(at, ..)| found.iter().all(|(f, _)| f != at));
             let points = found.iter().filter(|(_, k)| *k == ValueKind::Point);
             self.settled.point_orders.extend(points.map(|(at, _)| *at));
             self.settled.order_kinds.extend(found);
@@ -1755,9 +1762,15 @@ impl Outlining<'_> {
     }
 
     /// The kind of the operands of the sort, shuffle or tally `e` of
-    /// template `t`, `refs` the references among them; None where one's
-    /// isn't known.
-    fn operands_kind(&self, t: TemplateId, e: ElemId, refs: &[RefId]) -> Option<ValueKind> {
+    /// template `t`, `refs` the references among them, `three` whether one
+    /// names a point of three coordinates; None where one's isn't known.
+    fn operands_kind(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        refs: &[RefId],
+        three: bool,
+    ) -> Option<ValueKind> {
         use crate::compile::read::{joined_kind, literals_kind};
         let el = &self.outlined(t).elems[e.index()];
         let d = self.dast;
@@ -1817,7 +1830,11 @@ impl Outlining<'_> {
             // One of other than two coordinates among them: each entry is
             // its point's value, a math (#2989).
             let rd = self.rd();
-            let flat = |t: TemplateId, k: ElemId| rd.written_dims(t, k).is_none_or(|d| d == 2);
+            let flat = |t: TemplateId, k: ElemId| {
+                rd.written_dims(t, k).is_none_or(|d| d == 2)
+                    && (!rd.elem(t, k).component_type.is_a_list_of_points()
+                        || rd.lists_plane_points(&self.ar, t, k, 0))
+            };
             let flat = el.children.iter().all(|c| match c {
                 Child::Elem(k) => flat(t, *k),
                 _ => true,
@@ -1825,7 +1842,7 @@ impl Outlining<'_> {
                 !self.ar.refs[p.index()].entries.is_empty()
                     || (rd.static_target(&self.ar, t, p)).is_none_or(|(rt, x)| flat(rt, x))
             });
-            return points.then_some(if flat {
+            return points.then_some(if flat && !three {
                 ValueKind::Point
             } else {
                 ValueKind::Math
@@ -2732,6 +2749,9 @@ type SortOperands = HashMap<(TemplateId, ElemId), Vec<RefId>>;
 /// The kind of value a component of type `ty` is, or each entry of it
 /// where it is a list of one kind.
 fn held_kind(ty: ComponentType) -> Option<ValueKind> {
+    if ty.is_a_list_of_points() {
+        return Some(ValueKind::Point);
+    }
     let ty = match ty.type_decl() {
         crate::components::TypeDecl::ListOf(x) => x,
         _ => match ty.list_entry() {

@@ -3373,14 +3373,6 @@ steps:
     - { do: typeMath, name: mi, value: "5,6,7,8", expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8|1, 2|1, 2" }] } }
     - { do: typeMath, name: mi, value: "1,2,3", expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8|1, 2|1, 2" }] } }
     - { do: typeMath, name: mi2, value: "5,6,7", expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8|5, 6, 7|5, 6, 7" }] } }
-expectedFailures:
-    cells:
-        ref: "#4973"
-        reason: "the source's entries keep their values"
-        fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 3 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -3391,12 +3383,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1, 2|1, 2, 3, 4" }] }
 steps:
     - { do: click, name: u4, expect: { showsOf: [{ name: p, shows: "5, 6|5, 6, 7, 8" }] } }
-expectedFailures:
-    cells:
-        ref: "#4973"
-        reason: "the source's entries keep their values"
-        fails:
-            - 'after step 1 (click): p shows'
 ```
 
 ```yaml case

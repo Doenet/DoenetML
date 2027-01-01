@@ -2611,11 +2611,6 @@ expectedFailures:
             - 'after the load (variant 1): no info at "$s.g[2]"'
             - 'unexpected warning doenet-w0100 at "$e[2]"'
             - 'unexpected warning doenet-w0100 at "$d[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info where a pick decides it"
-        fails:
-            - 'no info at "$s.g[2]"'
 ```
 
 ```yaml case
@@ -2844,11 +2839,6 @@ expectedFailures:
             - 'after the load: no error at "$f[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
             - 'after the load: no error at "<updateValue target=\"$P\" newValue=\"(3,4)\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info where a reader could leave the point with no position"
-        fails:
-            - 'after the load: no info at "<point fixLocation>(<math name=\"c\">5</math>,1)</point>"'
 ```
 
 ```yaml case
@@ -4107,11 +4097,6 @@ expectedFailures:
             - "after the load: r5 shows"
             - "after the load: r6 shows"
             - "after the load: r8 shows"
-    cells:
-        ref: "#5255"
-        reason: "the error box of l6's unknown tag stands among the items"
-        fails:
-            - "after the load: l6p shows"
 ```
 
 ```yaml case
@@ -4397,6 +4382,44 @@ expect:
 ```
 
 ```yaml case
+name: h, topic, textListFromString, embed, the tags of a function's extrema and those of a polygon's constraints are unknown tags, and the rest renders
+doenetML: |
+    <p><h>a</h></p><p><topic>a</topic></p><p><textListFromString>a b</textListFromString></p><p><embed>a</embed></p>
+    <p><extrema>(1,2)</extrema></p><p><extremum>(1,2)</extremum></p><p><maxima>(1,2)</maxima></p><p><minima>(1,2)</minima></p>
+    <p><edgeConstraints>a</edgeConstraints></p><p><vertexConstraints>a</vertexConstraints></p><p><attractSegmentTo>a</attractSegmentTo></p>
+    <p name="after">The rest renders.</p>
+expect:
+    showsOf: [{ name: after, shows: The rest renders. }]
+    diagnostics:
+        - { level: error, marks: <h>a</h>, code: doenet-e0002 }
+        - { level: error, marks: <topic>a</topic>, code: doenet-e0002 }
+        - { level: error, marks: <textListFromString>a b</textListFromString>, code: doenet-e0002 }
+        - { level: error, marks: <embed>a</embed>, code: doenet-e0002 }
+        - { level: error, marks: "<extrema>(1,2)</extrema>", code: doenet-e0002 }
+        - { level: error, marks: "<extremum>(1,2)</extremum>", code: doenet-e0002 }
+        - { level: error, marks: "<maxima>(1,2)</maxima>", code: doenet-e0002 }
+        - { level: error, marks: "<minima>(1,2)</minima>", code: doenet-e0002 }
+        - { level: error, marks: <edgeConstraints>a</edgeConstraints>, code: doenet-e0002 }
+        - { level: error, marks: <vertexConstraints>a</vertexConstraints>, code: doenet-e0002 }
+        - { level: error, marks: <attractSegmentTo>a</attractSegmentTo>, code: doenet-e0002 }
+expectedFailures:
+    js:
+        ref: "#2980"
+        reason: "the tags are read still, but for the maxima, the minima and the constraints"
+        fails:
+            - 'after the load: no error at "<h>a</h>"'
+            - 'after the load: no error at "<topic>a</topic>"'
+            - 'after the load: no error at "<textListFromString>a b</textListFromString>"'
+            - 'after the load: no error at "<embed>a</embed>"'
+            - 'after the load: no error at "<extrema>(1,2)</extrema>"'
+            - 'after the load: no error at "<extremum>(1,2)</extremum>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><embed>a</embed></p>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<embed>a</embed>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><extrema>(1,2)</extrema></p>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><extremum>(1,2)</extremum></p>"'
+```
+
+```yaml case
 name: an index that isn't math, after a name that names nothing or that two components have, doesn't stop the document
 doenetML: |
     <setup><group><math name="F">x</math><math name="F">x^2</math></group></setup>
@@ -4563,13 +4586,6 @@ expectedFailures:
     js:
         ref: "#5190"
         reason: "the math has no place in the list, only its error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-    cells:
-        ref: "#5190"
-        reason: "only the error box is shown, no item"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
@@ -6271,7 +6287,8 @@ selection's `exclude` that is no number is ignored with no error), #5292 (the ce
 `simplifyOnCompare` or `expandOnCompare` on a `<boolean>` without `symbolicEquality` has no
 warning), #5293 (the cells core: a `type` that names no distribution refuses the sampler), #5344
 (the cells core: a second `name` on a `<division>` whose `type` names no division gives a warning
-beside the tag's error).
+beside the tag's error), #5898 (both cores: some attributes dropped from a tag, such as
+`assumptions` from `<sum>`, are accepted with no message).
 
 **Cases.**
 
@@ -7017,6 +7034,196 @@ expect:
     diagnostics:
         - { level: error, marks: functionSymbols="h", quotes: [functionSymbols], code: doenet-e0004 }
         - { level: error, marks: functionSymbols="k", quotes: [functionSymbols], code: doenet-e0004 }
+```
+
+```yaml case
+name: assumptions and functionSymbols are attributes a tag that computes with maths doesn't have, errors at them, and the tag computes without them
+doenetML: |
+    <p name="p1"><sum assumptions="x>0">1 2</sum></p>
+    <p name="p2"><sum functionSymbols="g">1 2</sum></p>
+    <p name="p3"><round assumptions="x>0">1.2</round></p>
+    <p name="p4"><round functionSymbols="g">1.2</round></p>
+    <p name="p5"><max assumptions="x>0">1 2</max></p>
+    <p name="p6"><abs functionSymbols="g">-3</abs></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "3⟦⟧" }
+        - { name: p2, shows: "3⟦⟧" }
+        - { name: p3, shows: "1⟦⟧" }
+        - { name: p4, shows: "1⟦⟧" }
+        - { name: p5, shows: "2⟦⟧" }
+        - { name: p6, shows: "3⟦⟧" }
+    diagnostics:
+        - { level: error, marks: 'assumptions="x>0"', quotes: [assumptions, <sum>], code: doenet-e0004 }
+        - { level: error, marks: 'functionSymbols="g"', quotes: [functionSymbols, <sum>], code: doenet-e0004 }
+        - { level: error, marks: 'assumptions="x>0"', quotes: [assumptions, <round>], code: doenet-e0004 }
+        - { level: error, marks: 'functionSymbols="g"', quotes: [functionSymbols, <round>], code: doenet-e0004 }
+        - { level: error, marks: 'assumptions="x>0"', quotes: [assumptions, <max>], code: doenet-e0004 }
+        - { level: error, marks: 'functionSymbols="g"', quotes: [functionSymbols, <abs>], code: doenet-e0004 }
+expectedFailures:
+    js:
+        ref: "#5898"
+        reason: "the attributes are accepted with no message"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: p4 shows'
+            - 'after the load: p5 shows'
+            - 'after the load: p6 shows'
+            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<sum>"]'
+            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<sum>"]'
+            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<round>"]'
+            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<round>"]'
+            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<max>"]'
+            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<abs>"]'
+    cells:
+        ref: "#5898"
+        reason: "the attributes are accepted with no message"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: p4 shows'
+            - 'after the load: p5 shows'
+            - 'after the load: p6 shows'
+            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<sum>"]'
+            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<sum>"]'
+            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<round>"]'
+            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<round>"]'
+            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<max>"]'
+            - 'after the load: no error at "functionSymbols=\"g\"" quoting ["functionSymbols","<abs>"]'
+```
+
+```yaml case
+name: format and assumptions of a wrapNumberPeriodic, throughSlopes of a piecewiseFunction and styleNumber of a case are attributes those tags don't have, errors at them
+doenetML: |
+    <p name="p1"><wrapNumberPeriodic format="latex" lowerValue="0" upperValue="2">3</wrapNumberPeriodic></p>
+    <p name="p2"><wrapNumberPeriodic assumptions="x>0" lowerValue="0" upperValue="2">3</wrapNumberPeriodic></p>
+    <graph name="g"><piecewiseFunction name="f" throughSlopes="1"><function domain="(0,1)">x</function></piecewiseFunction></graph>
+    <p name="p3"><conditionalContent><case condition="true" styleNumber="2">a</case></conditionalContent></p>
+expect:
+    showsOf: [{ name: p1, shows: "1⟦⟧" }, { name: p2, shows: "1⟦⟧" }, { name: p3, shows: "a⟦⟧" }]
+    renders: { f: { kind: curve } }
+    diagnostics:
+        - { level: error, marks: 'format="latex"', quotes: [format, <wrapNumberPeriodic>], code: doenet-e0004 }
+        - { level: error, marks: 'assumptions="x>0"', quotes: [assumptions, <wrapNumberPeriodic>], code: doenet-e0004 }
+        - { level: error, marks: 'throughSlopes="1"', quotes: [throughSlopes, <piecewiseFunction>], code: doenet-e0004 }
+        - { level: error, marks: 'styleNumber="2"', quotes: [styleNumber, <case>], code: doenet-e0004 }
+expectedFailures:
+    js:
+        ref: "#5898"
+        reason: "the attributes are accepted with no message"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: no error at "format=\"latex\"" quoting ["format","<wrapNumberPeriodic>"]'
+            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<wrapNumberPeriodic>"]'
+            - 'after the load: no error at "throughSlopes=\"1\"" quoting ["throughSlopes","<piecewiseFunction>"]'
+            - 'after the load: no error at "styleNumber=\"2\"" quoting ["styleNumber","<case>"]'
+    cells:
+        ref: "#5898"
+        reason: "all but the assumptions are accepted with no message"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: no error at "format=\"latex\"" quoting ["format","<wrapNumberPeriodic>"]'
+            - 'after the load: no error at "throughSlopes=\"1\"" quoting ["throughSlopes","<piecewiseFunction>"]'
+            - 'after the load: no error at "styleNumber=\"2\"" quoting ["styleNumber","<case>"]'
+```
+
+```yaml case
+name: what a math reads is no attribute of a periodicSet, an error at each, and the set is made from its offsets and its period
+doenetML: |
+    <setup><periodicSet name="s" offsets="1" period="5" simplify="full" expand="true" format="latex" unordered="true" createIntervals="true" createVectors="true" assumptions="x>0"/></setup>
+    <p name="p">$s.period</p>
+expect:
+    shows: "⟦⟧⟦⟧⟦⟧⟦⟧⟦⟧⟦⟧⟦⟧ 5"
+    diagnostics:
+        - { level: error, marks: 'simplify="full"', quotes: [simplify, <periodicSet>], code: doenet-e0004 }
+        - { level: error, marks: 'expand="true"', quotes: [expand, <periodicSet>], code: doenet-e0004 }
+        - { level: error, marks: 'format="latex"', quotes: [format, <periodicSet>], code: doenet-e0004 }
+        - { level: error, marks: 'unordered="true"', quotes: [unordered, <periodicSet>], code: doenet-e0004 }
+        - { level: error, marks: 'createIntervals="true"', quotes: [createIntervals, <periodicSet>], code: doenet-e0004 }
+        - { level: error, marks: 'createVectors="true"', quotes: [createVectors, <periodicSet>], code: doenet-e0004 }
+        - { level: error, marks: 'assumptions="x>0"', quotes: [assumptions, <periodicSet>], code: doenet-e0004 }
+expectedFailures:
+    js:
+        ref: "#5898"
+        reason: "the attributes are accepted with no message"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "simplify=\"full\"" quoting ["simplify","<periodicSet>"]'
+            - 'after the load: no error at "expand=\"true\"" quoting ["expand","<periodicSet>"]'
+            - 'after the load: no error at "format=\"latex\"" quoting ["format","<periodicSet>"]'
+            - 'after the load: no error at "unordered=\"true\"" quoting ["unordered","<periodicSet>"]'
+            - 'after the load: no error at "createIntervals=\"true\"" quoting ["createIntervals","<periodicSet>"]'
+            - 'after the load: no error at "createVectors=\"true\"" quoting ["createVectors","<periodicSet>"]'
+            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<periodicSet>"]'
+    cells:
+        ref: "#5898"
+        reason: "all but format and unordered are accepted with no message"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "simplify=\"full\"" quoting ["simplify","<periodicSet>"]'
+            - 'after the load: no error at "expand=\"true\"" quoting ["expand","<periodicSet>"]'
+            - 'after the load: no error at "createIntervals=\"true\"" quoting ["createIntervals","<periodicSet>"]'
+            - 'after the load: no error at "createVectors=\"true\"" quoting ["createVectors","<periodicSet>"]'
+            - 'after the load: no error at "assumptions=\"x>0\"" quoting ["assumptions","<periodicSet>"]'
+```
+
+```yaml case
+name: renderedName, staticName and viewerRatio are attributes a codeEditor doesn't have, and removeEmptyArrayEntries one a list doesn't, errors at them
+doenetML: |
+    <codeEditor name="e" renderedName="r" staticName="s" viewerRatio="0.5"/>
+    <p name="p"><list removeEmptyArrayEntries>1 2</list></p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: 'renderedName="r"', quotes: [renderedName, <codeEditor>], code: doenet-e0004 }
+        - { level: error, marks: 'staticName="s"', quotes: [staticName, <codeEditor>], code: doenet-e0004 }
+        - { level: error, marks: 'viewerRatio="0.5"', quotes: [viewerRatio, <codeEditor>], code: doenet-e0004 }
+        - { level: error, marks: removeEmptyArrayEntries, quotes: [removeEmptyArrayEntries, <list>], code: doenet-e0004 }
+expectedFailures:
+    js:
+        ref: "#5898"
+        reason: "the code editor accepts its three with no message, and no box follows the list"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "renderedName=\"r\"" quoting ["renderedName","<codeEditor>"]'
+            - 'after the load: no error at "staticName=\"s\"" quoting ["staticName","<codeEditor>"]'
+            - 'after the load: no error at "viewerRatio=\"0.5\"" quoting ["viewerRatio","<codeEditor>"]'
+    cells:
+        ref: "#5898"
+        reason: "the code editor accepts its three with no message"
+        fails:
+            - 'after the load: no error at "renderedName=\"r\"" quoting ["renderedName","<codeEditor>"]'
+            - 'after the load: no error at "staticName=\"s\"" quoting ["staticName","<codeEditor>"]'
+            - 'after the load: no error at "viewerRatio=\"0.5\"" quoting ["viewerRatio","<codeEditor>"]'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: how a graph is drawn is no property of it, an error at each reference to one
+doenetML: |
+    <graph name="g"/>
+    <p name="p">$g.effectiveRenderer|$g.hasAuthorAnnotations|$g.prefigureXML</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: $g.effectiveRenderer, quotes: [effectiveRenderer], code: doenet-e0106 }
+        - { level: error, marks: $g.hasAuthorAnnotations, quotes: [hasAuthorAnnotations], code: doenet-e0106 }
+        - { level: error, marks: $g.prefigureXML, quotes: [prefigureXML], code: doenet-e0106 }
+expectedFailures:
+    js:
+        ref: "#5898"
+        reason: "each is a property still"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$g.effectiveRenderer" quoting ["effectiveRenderer"]'
+            - 'after the load: no error at "$g.hasAuthorAnnotations" quoting ["hasAuthorAnnotations"]'
+            - 'after the load: no error at "$g.prefigureXML" quoting ["prefigureXML"]'
 ```
 
 ```yaml case

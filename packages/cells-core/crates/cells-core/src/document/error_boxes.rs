@@ -159,6 +159,24 @@ impl Document {
                 // extend that would change what it makes is one box
                 // however much of it is in error (REFERENCES-1.9).
                 let stands = *stands.entry(boxed).or_insert(*i);
+                // One in a math or a number that is an entry of a list of
+                // values: after the list, which draws its entries
+                // (DIAGNOSTICS-2.5, #5255).
+                if stands == *i && chain.first() == Some(&boxed) {
+                    for &c in by_node.get(&boxed).into_iter().flatten() {
+                        if rendered[c.index()]
+                            && let Some(at) = self.list_of_the_entry_around(c)
+                            && rendered[at.index()]
+                        {
+                            out.push(ErrorBox {
+                                diagnostic: *i,
+                                at,
+                                place: BoxPlace::After,
+                                beside: false,
+                            });
+                        }
+                    }
+                }
                 let changes_what_it_makes = (self.loaded.diagnostics.get(stands))
                     .is_some_and(|d| ["doenet-e0056", "doenet-e0057"].contains(&d.code));
                 if stands != *i && !changes_what_it_makes {
@@ -304,6 +322,23 @@ impl Document {
             }
         }
         out
+    }
+
+    /// The list of values that has as an entry the math or the number
+    /// component `c` is written in; None for any other.
+    fn list_of_the_entry_around(&self, c: CompIdx) -> Option<CompIdx> {
+        let mut up = self.parent(c);
+        while let Some(p) = up {
+            up = self.parent(p);
+            let value = matches!(
+                self.component_type(p).text_kind(),
+                Some(TextKind::Math(..) | TextKind::Number(_))
+            );
+            if value {
+                return up.filter(|&l| self.component_type(l).list_entry().is_some());
+            }
+        }
+        None
     }
 
     /// The error the box of `node` shows where none is at the tag itself:
