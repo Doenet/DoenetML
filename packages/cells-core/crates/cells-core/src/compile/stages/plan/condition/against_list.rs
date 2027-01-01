@@ -531,7 +531,7 @@ impl Planning<'_> {
         let &[name] = d.macro_path(n) else {
             return None;
         };
-        let Ok(Some((hops, e))) = self.rd.lookup(t, scope, name) else {
+        let Ok(Some((hops, e))) = self.rd.lookup_in_doc(t, scope, name, d.source_doc(n), n) else {
             return None;
         };
         let row = self.rd.referent_row(self.rd.template_up(t, hops), e);

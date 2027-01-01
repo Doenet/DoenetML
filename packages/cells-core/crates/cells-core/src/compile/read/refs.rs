@@ -1438,6 +1438,12 @@ impl<'a> SourceReader<'a> {
                         && self.dast.holds(orig, m)
                         && (own == NodeId::NONE || !self.dast.holds(own, m))
                     {
+                        // The source's own name there is the copy here
+                        // (`$b.i` in answer `b`, COPIES-1.1).
+                        let source = self.outlined(ot).elems[oe.index()].name;
+                        if source != StrId::NONE && names.id_of(self.dast, source) == Some(id) {
+                            return Ok(found(t, hops, moved, a));
+                        }
                         moved_from.push((ot, oe));
                         (t, from) = (ot, self.outlined(ot).elems[oe.index()].name_scope);
                         moved = true;

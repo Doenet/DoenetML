@@ -61,19 +61,92 @@ fn the_sources_content_is_an_award_beside_its_own() {
     );
 }
 
-/// Where the source can't be written again, the copy is refused, and no
-/// answer is graded without it.
+/// Named by an index, or in a copied section, it has its source's awards
+/// too: it had its own alone.
 #[test]
-fn one_by_an_index_is_refused() {
-    let doc = load(
-        r#"<repeat name="r" for="2 3" valueName="v"><answer name="b">$v</answer></repeat><answer name="a" copy="$r[1].b"><award credit="0.5">7</award></answer>"#,
-    )
-    .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unsupported"),
-        "{:?}",
-        doc.diagnostics()
+fn one_by_an_index_or_in_a_copied_section_has_its_sources() {
+    let half = r#"<award credit="0.5">7</award>"#;
+    for held in ["2", "<award>2</award>", "<mathInput/><award>2</award>"] {
+        earns(
+            &format!(
+                r#"<repeat name="r" for="2 3"><answer name="b">{held}</answer></repeat><answer name="a" copy="$r[1].b">{half}</answer>"#
+            ),
+            &[("2", 1.0)],
+        );
+        for own in [half, ""] {
+            earns(
+                &format!(
+                    r#"<section name="s"><answer name="b">{held}</answer></section><section name="t" copy="$s"/><answer name="a" copy="$t.b" weight="2">{own}</answer>"#
+                ),
+                &[("2", 1.0)],
+            );
+        }
+    }
+}
+
+/// What the source names is what it names there (COPIES-1.1): its own name
+/// is the copy, whose input the copy's `<when>` reads, and one beside it is
+/// found from the source, not from the copy.
+#[test]
+fn the_sources_names_are_read_from_it() {
+    for own in ["", r#"<award credit="0.5">7</award>"#] {
+        earns(
+            &format!(
+                r#"<answer name="b"><award><when>$b.i=2</when></award><mathInput name="i"/></answer><answer name="a" copy="$b" weight="2">{own}</answer>"#
+            ),
+            &[("2", 1.0), ("3", 0.0)],
+        );
+    }
+    for (outer, inner, typed) in [
+        (
+            "<number name=\"n\">9</number>",
+            "<number name=\"n\">2</number>",
+            "2",
+        ),
+        (
+            "<number name=\"n\">9</number>",
+            "<text name=\"n\">cat</text>",
+            "cat",
+        ),
+        (
+            "<list name=\"n\">5</list>",
+            "<list name=\"n\" type=\"text\" unordered>cat dog</list>",
+            "dog, cat",
+        ),
+    ] {
+        let source = format!(
+            r#"{outer}<section name="s">{inner}<answer name="b"><award name="w">$n</award></answer></section><answer name="a" copy="$s.b" weight="2"/>"#
+        );
+        earns(&source, &[(typed, 1.0)]);
+        let doc = load(&source).unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.code == "doenet-e0105")
+            .collect();
+        assert!(errors.is_empty(), "{source}: {errors:?}");
+    }
+}
+
+/// An award a case holds counts only while the case is shown, in a copy too.
+#[test]
+fn an_award_in_a_case_counts_while_it_is_shown() {
+    earns(
+        r#"<boolean name="c">false</boolean><answer name="b"><mathInput name="i"/><conditionalContent condition="$c"><award>2</award></conditionalContent><award>3</award></answer><answer name="a" copy="$b" weight="2"/>"#,
+        &[("2", 0.0), ("3", 1.0)],
     );
+}
+
+/// What a case holds is compared, not shown, in a copy as in its source.
+#[test]
+fn a_case_of_the_source_is_not_shown() {
+    for made in [
+        r#"<answer name="a" copy="$b"/>"#,
+        r#"<answer name="a" extend="$b"/>"#,
+    ] {
+        let doc = load(&format!(
+            r#"<answer name="b"><conditionalContent condition="true"><math>42</math></conditionalContent></answer>{made}"#
+        ))
+        .unwrap();
+        let shown = doc.rendered_text(doc.resolve_path("a").unwrap());
+        assert!(!shown.contains("42"), "{made}: {shown}");
+    }
 }

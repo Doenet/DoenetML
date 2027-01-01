@@ -440,15 +440,6 @@ impl<'a> Planning<'a> {
                 "a copy of an <answer> named by an index, whose '{attr}' it doesn't write: write '{attr}' on the copy"
             )));
         }
-        // One beside which the copy writes awards: an award of its own there
-        // (COPIES-1.10), which a source named by an index or in a copied
-        // container isn't written as: refused, never left out.
-        if content && d.copies_a_content_shortcut(el) {
-            return Err(Error::Unsupported(
-                "a copy of an <answer> named by an index, or in a copied container, whose content is in no <award>, with content of its own: write the source's in an <award>"
-                    .into(),
-            ));
-        }
         // A copy of an answer of `<choice>`s that writes choices of its
         // own would add them to the choice input it makes, which this core
         // doesn't do yet (#5386): refused. An input in one of its choices,
@@ -986,17 +977,19 @@ impl<'a> Planning<'a> {
                 made_input = true;
                 // The input takes a list where what it is compared with is
                 // one (ANSWERS-1.8).
-                let contents: Vec<Vec<NodeId>> = std::iter::once(text_nodes.clone())
-                    .chain(
-                        forms
-                            .iter()
-                            .filter(|f| f.when.is_none() && f.content_el == f.el)
-                            .map(|f| f.nodes.clone()),
-                    )
-                    .collect();
+                // Each read where it is written: an award's, in a copy of
+                // the answer, is what its source names.
+                let contents: Vec<(ElemId, Vec<NodeId>)> =
+                    std::iter::once((scope, text_nodes.clone()))
+                        .chain(
+                            (forms.iter())
+                                .filter(|f| f.when.is_none() && f.content_el == f.el)
+                                .map(|f| (self.rd.own_row(t, f.e).name_scope, f.nodes.clone())),
+                        )
+                        .collect();
                 if contents
                     .iter()
-                    .any(|nodes| self.content_is_list(t, scope, nodes))
+                    .any(|(scope, nodes)| self.content_is_list(t, *scope, nodes))
                 {
                     self.ar.list_answers.push(el);
                 }
@@ -2584,9 +2577,9 @@ impl<'a> Planning<'a> {
         if !self.one_plain_input(t, e, inputs) {
             return;
         }
-        let mut at: Vec<(Vec<NodeId>, Vec<NodeId>, bool)> = Vec::new();
+        let mut at: Vec<(ElemId, Vec<NodeId>, Vec<NodeId>, bool)> = Vec::new();
         if !text_nodes.is_empty() {
-            at.push((vec![el], text_nodes.to_vec(), false));
+            at.push((scope, vec![el], text_nodes.to_vec(), false));
         }
         // A `<math>` child is one math, a list written in it an error at
         // it (`doenet-e0098`), no list (#3668).
@@ -2597,9 +2590,10 @@ impl<'a> Planning<'a> {
             let mut els = form.attr_els();
             els.push(el);
             let beside = full.iter().any(|&other| other != form.e);
-            at.push((els, form.nodes.clone(), beside));
+            let scope = self.rd.own_row(t, form.e).name_scope;
+            at.push((scope, els, form.nodes.clone(), beside));
         }
-        for (els, nodes, beside) in at {
+        for (scope, els, nodes, beside) in at {
             if !self.content_is_list(t, scope, &nodes) || !self.list_of_maths(&nodes) {
                 continue;
             }
@@ -2788,6 +2782,7 @@ impl<'a> Planning<'a> {
             if d.kind(m) != crate::dast::NodeKind::Macro {
                 continue;
             }
+            let scope = award.map_or(scope, |a| self.rd.own_row(t, a).name_scope);
             let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, m) else {
                 continue;
             };
@@ -3364,8 +3359,7 @@ impl<'a> Planning<'a> {
     /// `unorderedCompare`, `caseInsensitiveMatch`. None for other content.
     fn text_list_compare(
         &mut self,
-        t: TemplateId,
-        e: ElemId,
+        (t, e, scope): (TemplateId, ElemId, ElemId),
         content_el: NodeId,
         els: &[NodeId],
         typed: Arg,
@@ -3385,7 +3379,6 @@ impl<'a> Planning<'a> {
         let [n] = kept[..] else {
             return Ok(None);
         };
-        let scope = self.rd.own_row(t, e).name_scope;
         let p = match d.kind(n) {
             NodeKind::Element if d.str(n) == "list" => match self.rd.value_elem(t, n) {
                 Some(x) => self.rd.plan_value_elem(&mut self.ar, x, n),
@@ -3423,7 +3416,7 @@ impl<'a> Planning<'a> {
             }
         };
         // A list `unordered` itself is compared so, as one of maths is.
-        let content = self.content_unordered(t, e, &kept);
+        let content = self.content_unordered(t, scope, &kept);
         let compare = self.compare_attrs(t, scope, els)?.beside_content(content);
         let mut args = vec![typed];
         for k in 1..=count {
@@ -3599,8 +3592,7 @@ impl<'a> Planning<'a> {
                 // A list of texts, of what it holds too (a repeat): compared
                 // entry by entry (answer.text-list).
                 let listed = self.text_list_compare(
-                    t,
-                    e,
+                    (t, e, scope),
                     content_el,
                     &[el],
                     Arg::Own(ports.submitted),
@@ -3700,14 +3692,15 @@ impl<'a> Planning<'a> {
                     award_wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.met)))
                 }
                 None => {
-                    let scope = self.rd.own_row(t, e).name_scope;
+                    // The award's, which a copy of the answer reads where
+                    // its source writes it.
+                    let scope = self.rd.own_row(t, a).name_scope;
                     let mut els = form.attr_els();
                     els.push(el);
                     // A list of texts: compared entry by entry
                     // (answer.text-list).
                     if let Some(listed) = self.text_list_compare(
-                        t,
-                        e,
+                        (t, e, scope),
                         form.content_el,
                         &els,
                         Arg::Elem(e, answer::Props::PORTS.submitted),
@@ -4166,7 +4159,8 @@ impl<'a> Planning<'a> {
         wiring: &mut ElemWiring,
         sides: [Arg; 2],
     ) -> Result<Source> {
-        let content = self.content_unordered(t, e, nodes);
+        let written_in = self.rd.own_row(t, e).name_scope;
+        let content = self.content_unordered(t, written_in, nodes);
         let sets = self.content_is_set(nodes);
         let compare = compare.beside_content(content);
         let one = |cp: &mut Self, compare: super::condition::Compare, wiring: &mut _| {
@@ -4564,7 +4558,7 @@ impl<'a> Planning<'a> {
             }
         };
         // One held in a case or an option is there while that is (#3709).
-        let own = self.rd.own_row(t, form.e).node;
+        let own = self.rd.own_row(t, form.e).written();
         let holds = match self
             .rd
             .dast

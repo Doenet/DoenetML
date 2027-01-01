@@ -69,7 +69,17 @@ impl Outlining<'_> {
     /// read as a value, never drawn, which would show the reader the answer.
     /// The clones are made before the originals' children are marked.
     pub(super) fn mark_compared_clones(&mut self) {
-        let of = |at: &(TemplateId, ElemId)| self.work.clones.of.get(at).map(|&(of, _)| of);
+        // A conditional or a select is rebuilt in a copy, no clone: its
+        // original is in the copy's map.
+        let clones = &self.work.clones;
+        let of = |at: &(TemplateId, ElemId)| match clones.of.get(at) {
+            Some(&(of, _)) => Some(of),
+            None => {
+                let map = clones.maps.get(&(at.0, *clones.rebuilt.get(at)?))?;
+                let (&r, _) = map.elems.iter().find(|&(_, &c)| c == at.1)?;
+                Some((map.from, r))
+            }
+        };
         let mut compared = Vec::new();
         for t in TemplateId::below(self.settled.templates.len()) {
             for el in &self.outlined(t).elems {

@@ -769,9 +769,10 @@ impl Outlining<'_> {
             if let Some((it, y, n)) = self.value_by_index(t, e, p) {
                 return self.copy_value_by_index(t, e, p, (it, y), n);
             }
-            // A choice input by an index written holds clones of its
-            // source's choices, as one of any other does (#5386).
-            if !self.choice_input_copy(self.outlined(t).elems[e.index()].node) {
+            // A choice input or an answer by an index written holds clones
+            // of what its source holds, as one of any other does (#5386).
+            let node = self.outlined(t).elems[e.index()].node;
+            if !self.choice_input_copy(node) && !self.answer_copy_with_content(node) {
                 return Ok(());
             }
         }
@@ -3198,7 +3199,16 @@ impl Outlining<'_> {
                     let written = if self
                         .answer_copy_with_content(self.outlined(t).elems[root.index()].node)
                     {
-                        self.source_node(ft, c)
+                        // That of a clone, in a copied section, is what it
+                        // was cloned from, followed back.
+                        let (mut of, mut node) = ((ft, c), self.source_node(ft, c));
+                        while node == NodeId::NONE
+                            && let Some(&(from, _)) = self.work.clones.of.get(&of)
+                        {
+                            of = from;
+                            node = self.source_node(of.0, of.1);
+                        }
+                        node
                     } else {
                         NodeId::NONE
                     };

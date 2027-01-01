@@ -2,15 +2,19 @@
 //! written again where it is, with what the copy writes over it (COPIES-1.1,
 //! COPIES-1.9). One that writes an attribute deciding how it grades is written
 //! so, before anything is planned; so is one that writes `<choice>`s of its
-//! own, which come after its source's (COPIES-1.10, #5386), and one where
-//! either writes what it compares with no award around it
-//! (`<answer>2</answer>`), which is an award of its own beside the other's.
-//! One that writes other content stays a copy, which planning makes of its source's children and its own
+//! own, which come after its source's (COPIES-1.10, #5386). One that writes
+//! other content stays a copy, which planning makes of its source's children and its own
 //! (ADR 0056), and takes the attributes of its source it doesn't write.
+//!
+//! What a copy that writes content, or its source, compares with no award
+//! around it (`<answer>2</answer>`) is written in one
+//! ([`Dast::answers_added_to`]), so that each keeps its own beside the
+//! other's (COPIES-1.10).
 
 use super::choice_repeats::{Copier, Iteration};
 use super::{AttrId, CopyKind, Dast, NodeId, NodeKind, StrId};
 use crate::components::{ComponentType, Machinery};
+use crate::fx::HashSet;
 
 /// The tags whose iterations or cases hold names of their own.
 const SCOPES: [&str; 5] = [
@@ -30,8 +34,6 @@ pub(super) struct CopiedAnswer {
     /// The source's children, where it is written again: those the copy
     /// writes come after them.
     children: Option<Vec<NodeId>>,
-    /// The source and the copy, those whose content is written in an award.
-    in_awards: Vec<NodeId>,
 }
 
 impl Dast {
@@ -119,24 +121,40 @@ impl Dast {
             })
     }
 
-    /// Whether `n`, a copy of an answer, names one whose content is in no
-    /// award, as far as its name says.
-    pub(crate) fn copies_a_content_shortcut(&self, n: NodeId) -> bool {
-        let Some(a) = self.attr_peek(n, "extend") else {
-            return false;
-        };
-        let &[m] = self.attr_children(a) else {
-            return false;
-        };
-        if self.kind(m) != NodeKind::Macro {
-            return false;
+    /// The copies of answers that write content of their own, and the
+    /// answers they are made from, as far as their names say, each to the one
+    /// that is no copy.
+    pub(super) fn answers_added_to(&self) -> HashSet<NodeId> {
+        let mut todo: Vec<NodeId> = (self.elements())
+            .filter(|&n| {
+                self.is_answer_copied_apart(n)
+                    && self.has_content(n)
+                    && !self.holds_choices_alone(n)
+            })
+            .collect();
+        let mut found = HashSet::default();
+        if todo.is_empty() {
+            return found;
         }
-        let Some(&name) = self.macro_path(m).last() else {
-            return false;
-        };
-        let name = self.strings.get(name).trim();
-        (self.named_elements().iter())
-            .any(|&(x, at)| x == name && self.is_answer(at) && self.is_content_shortcut(at))
+        let named = self.named_elements();
+        while let Some(n) = todo.pop() {
+            if !found.insert(n) {
+                continue;
+            }
+            let of = (self.attr_peek(n, "extend")).and_then(|a| match *self.attr_children(a) {
+                [m] if self.kind(m) == NodeKind::Macro => self.macro_path(m).last().copied(),
+                _ => None,
+            });
+            if let Some(of) = of {
+                let of = self.strings.get(of).trim();
+                todo.extend(
+                    (named.iter())
+                        .filter(|&&(name, at)| name == of && self.is_answer(at))
+                        .map(|&(_, at)| at),
+                );
+            }
+        }
+        found
     }
 
     fn copied_answer(&self, copy: NodeId, named: &[(&str, NodeId)]) -> Option<CopiedAnswer> {
@@ -179,17 +197,8 @@ impl Dast {
         if !alone && !given.all(same) {
             return None;
         }
-        let in_awards: Vec<NodeId> = match self.has_content(copy) {
-            true => ([source, copy].into_iter())
-                .filter(|&n| self.is_content_shortcut(n))
-                .collect(),
-            false => Vec::new(),
-        };
         let again = alone
             && self.copy_kind(copy) == Some(CopyKind::Copy)
-            && ((self.children(copy).iter()).all(|&k| self.is_space(k))
-                || self.holds_choices_alone(copy) && self.holds_choices_alone(source)
-                || !in_awards.is_empty())
             && !sources[1..sources.len() - 1]
                 .iter()
                 .any(|&n| self.has_content(n))
@@ -220,14 +229,12 @@ impl Dast {
                         })
                         .collect(),
                 ),
-                in_awards,
             });
         }
         (!attrs.is_empty()).then_some(CopiedAnswer {
             copy,
             attrs,
             children: None,
-            in_awards: Vec::new(),
         })
     }
 
@@ -243,18 +250,9 @@ impl Dast {
         }
         let path = self.macro_path(m);
         let name = self.strings.get(*path.last()?).trim();
-        let (at, alone) = match !self.macro_has_index(m) {
-            true if path.len() == 1 => (self.named_from(name, n, named)?, true),
-            // Through what it is written in (`$section.a`).
-            true if let Some(at) = self.named_from(name, n, named)
-                && path[..path.len() - 1].iter().all(|&p| {
-                    self.named_from(self.strings.get(p).trim(), n, named)
-                        .is_some_and(|x| self.holds(x, at))
-                }) =>
-            {
-                (at, true)
-            }
-            _ => {
+        let (at, alone) = match path.len() == 1 && !self.macro_has_index(m) {
+            true => (self.named_from(name, n, named)?, true),
+            false => {
                 let mut found = named.iter().filter(|&&(x, _)| x == name);
                 let (Some(&(_, at)), None) = (found.next(), found.next()) else {
                     return None;
@@ -322,28 +320,6 @@ impl Dast {
 }
 
 impl Copier<'_> {
-    /// Adds `held`, what an answer holds, to `kids`, its content written in
-    /// an award.
-    fn content_as_award(&mut self, held: Vec<NodeId>, kids: &mut Vec<NodeId>) {
-        let aside = |k: &NodeId| {
-            let d = &self.b.dast;
-            d.kind(*k) == NodeKind::Other
-                || d.kind(*k) == NodeKind::Element
-                    && matches!(
-                        d.str(*k),
-                        "label" | "shortDescription" | "description" | "setup"
-                    )
-        };
-        let (asides, content): (Vec<NodeId>, Vec<NodeId>) = held.into_iter().partition(aside);
-        kids.extend(asides);
-        let Some(&first) = content.first() else {
-            return;
-        };
-        let tag = self.b.intern("award");
-        let made = self.b.element(tag, Vec::new(), &content);
-        kids.push(self.wrote(made, first));
-    }
-
     /// Writes each copy of an answer with what it takes from its source.
     pub(super) fn copied_answers(&mut self, copies: &[CopiedAnswer]) {
         for c in copies {
@@ -365,18 +341,10 @@ impl Copier<'_> {
                 .collect();
             self.b.set_attrs(c.copy, attrs);
             if let Some(children) = &c.children {
-                let copied: Vec<NodeId> = (children.iter())
+                let kids: Vec<NodeId> = (children.iter())
                     .map(|&k| self.node(k, &Iteration::NONE, false))
+                    .chain(d.children(c.copy).iter().copied())
                     .collect();
-                let own = d.children(c.copy).to_vec();
-                let mut kids = Vec::new();
-                for (part, held) in [(None, copied), (Some(c.copy), own)] {
-                    let in_award = (c.in_awards.iter()).any(|&n| (n == c.copy) == part.is_some());
-                    match in_award {
-                        true => self.content_as_award(held, &mut kids),
-                        false => kids.extend(held),
-                    }
-                }
                 self.b.set_children(c.copy, &kids);
             }
         }

@@ -42,9 +42,17 @@ enum Part {
 impl Dast {
     /// The answers whose content is written again, each with its runs.
     pub(crate) fn answer_runs(&self) -> Vec<AnswerRuns> {
+        let added_to = self.answers_added_to();
         NodeId::below(self.len())
             .filter(|&n| self.kind(n) == NodeKind::Element && self.str(n) == "answer")
-            .filter_map(|n| self.runs_of(n))
+            .filter_map(|n| self.runs_of(n, added_to.contains(&n)))
+            .collect()
+    }
+
+    /// Those of the answers a copy adds to, and of what it adds.
+    pub(super) fn runs_added_to(&self) -> Vec<AnswerRuns> {
+        (self.answers_added_to().into_iter())
+            .filter_map(|n| self.runs_of(n, true))
             .collect()
     }
 
@@ -85,8 +93,9 @@ impl Dast {
         found
     }
 
-    /// The runs of answer `n`; None where it is read as it is written.
-    fn runs_of(&self, n: NodeId) -> Option<AnswerRuns> {
+    /// The runs of answer `n`; None where it is read as it is written. One
+    /// `added_to` has awards beside it in a copy.
+    fn runs_of(&self, n: NodeId, added_to: bool) -> Option<AnswerRuns> {
         let video = (self.attr_peek(n, "type"))
             .and_then(|a| match self.attr_children(a) {
                 &[k] if self.kind(k) == NodeKind::Text => Some(self.str(k)),
@@ -131,6 +140,7 @@ impl Dast {
         // are what it reads (ANSWERS-2.1).
         // So is content a case's input is compared with (ANSWERS-1.3).
         let as_award = beside_awards
+            || added_to
             || matches!(run[..], [k] if self.shows_condition(k))
             || !run.is_empty() && self.input_in_cases(n).is_some();
         (!(after.is_empty() && stray.is_empty()) || as_award && !run.is_empty()).then_some(
@@ -215,20 +225,6 @@ impl Dast {
                 }
             },
         })
-    }
-
-    /// Whether answer `n` holds what it compares, with no award or input
-    /// beside it: the shortcut for one award (answer.content-award).
-    pub(super) fn is_content_shortcut(&self, n: NodeId) -> bool {
-        let mut content = false;
-        for &k in self.children(n) {
-            match self.part_of_answer(k) {
-                Some(Part::Content) => content = true,
-                Some(Part::Space | Part::Aside) => {}
-                _ => return false,
-            }
-        }
-        content
     }
 
     /// Whether child `k` of an answer is no part of one.

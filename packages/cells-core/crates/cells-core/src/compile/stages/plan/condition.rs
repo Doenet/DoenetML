@@ -501,10 +501,11 @@ impl<'a> Planning<'a> {
 
     /// Whether reference `m` names an answer whole, which is its response.
     fn names_an_answer(&self, t: TemplateId, scope: ElemId, m: NodeId) -> bool {
-        let &[name] = self.rd.dast.macro_path(m) else {
+        let d = self.rd.dast;
+        let &[name] = d.macro_path(m) else {
             return false;
         };
-        let Ok(Some((hops, e))) = self.rd.lookup(t, scope, name) else {
+        let Ok(Some((hops, e))) = self.rd.lookup_in_doc(t, scope, name, d.source_doc(m), m) else {
             return false;
         };
         let ty = (self.rd.referent_row(self.rd.template_up(t, hops), e)).component_type;
@@ -2162,15 +2163,15 @@ impl<'a> Planning<'a> {
             && row.component_type.resolve_prop(last).is_some()
     }
 
-    /// Whether content `nodes` of element `at`, an award or an answer, is one value
-    /// written `unordered` (a `<list unordered>`, or a reference alone to
+    /// Whether content `nodes`, an award's or an answer's, read in
+    /// `scope`, is one value written `unordered` (a `<list unordered>`, or a reference alone to
     /// one, [`Self::unordered_as_written`]): compared with the response in any
     /// order, as such a value alone on a side of a `<when>` is.
     /// Where that is written as a value, what it reads.
     pub(super) fn content_unordered(
         &mut self,
         t: TemplateId,
-        at: ElemId,
+        scope: ElemId,
         nodes: &[NodeId],
     ) -> OnOff {
         let d = self.rd.dast;
@@ -2184,12 +2185,11 @@ impl<'a> Planning<'a> {
         }
         let named = sole.and_then(|n| match d.kind(n) {
             NodeKind::Element => self.rd.value_elem(t, n).map(|e| (0, e)),
-            NodeKind::Macro if d.macro_path(n).len() == 1 && !d.macro_has_index(n) => {
-                let row = self.rd.referent_row(t, at);
-                (self.rd.lookup(t, row.name_scope, d.macro_path(n)[0]))
-                    .ok()
-                    .flatten()
-            }
+            NodeKind::Macro if d.macro_path(n).len() == 1 && !d.macro_has_index(n) => (self
+                .rd
+                .lookup_in_doc(t, scope, d.macro_path(n)[0], d.source_doc(n), n))
+            .ok()
+            .flatten(),
             _ => None,
         });
         let Some((hops, e)) = named else {
@@ -2250,8 +2250,13 @@ impl<'a> Planning<'a> {
                 .and_then(|a| self.rd.single_macro(a))
                 .filter(|&m| d.macro_path(m).len() == 1 && !d.macro_has_index(m))
             {
-                let Ok(Some((hops, next))) = self.rd.lookup(t, row.name_scope, d.macro_path(m)[0])
-                else {
+                let Ok(Some((hops, next))) = self.rd.lookup_in_doc(
+                    t,
+                    row.name_scope,
+                    d.macro_path(m)[0],
+                    d.source_doc(m),
+                    m,
+                ) else {
                     return Some(false);
                 };
                 t = self.rd.template_up(t, hops);
@@ -2292,7 +2297,9 @@ impl<'a> Planning<'a> {
             if d.macro_path(m).len() != 1 || d.macro_has_index(m) {
                 return Some(false);
             }
-            let Ok(Some((hops, next))) = self.rd.lookup(t, row.name_scope, d.macro_path(m)[0])
+            let Ok(Some((hops, next))) =
+                self.rd
+                    .lookup_in_doc(t, row.name_scope, d.macro_path(m)[0], d.source_doc(m), m)
             else {
                 return Some(false);
             };
