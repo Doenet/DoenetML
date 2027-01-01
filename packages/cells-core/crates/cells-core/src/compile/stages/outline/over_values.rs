@@ -1707,13 +1707,14 @@ impl Outlining<'_> {
     }
 
     /// The options of element `x`, a `<select>` that picks one by its tag
-    /// (CHOICES-1.8), as their templates; None for any other.
+    /// or a conditional with an else (CHOICES-1.8), which shows one always,
+    /// as their templates; None for any other.
     fn options_of_one_pick(&self, t: TemplateId, x: ElemId) -> Option<Vec<TemplateId>> {
         let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
             return None;
         };
         let def = &self.settled.choices[cid.index()];
-        (!def.reactive && def.num_to_select == Some(1)).then(|| def.branches.clone())
+        def.always_one().then(|| def.branches.clone())
     }
 
     /// Whether every reference to select `x` of template `t`, to one of
@@ -1859,14 +1860,17 @@ impl Outlining<'_> {
     /// be made from a list over a value.
     fn copied_from_options(&self, options: &[TemplateId]) -> bool {
         let rd = self.rd();
+        let choices = &self.settled.choices;
+        let reactive = choices.iter().any(|c| c.reactive && c.branches == options);
         self.settled.templates.iter().enumerate().any(|(ti, tpl)| {
             let t = TemplateId::from_index(ti);
             tpl.elems.iter().any(|el| {
                 let Some(p) = el.extend else { return false };
                 let plan = &self.ar.refs[p.index()];
                 // A list that copies one is a list of its own, holding
-                // what it loads with (`settle_held_copy`).
-                if el.copy.unlinked()
+                // what it loads with (`settle_held_copy`); a conditional's,
+                // where a reference shows it, is that list again.
+                if (el.copy.unlinked() || reactive)
                     && whole_type(el.component_type).is_some()
                     && !el.component_type.lists_points()
                     && plan.prop.is_none()

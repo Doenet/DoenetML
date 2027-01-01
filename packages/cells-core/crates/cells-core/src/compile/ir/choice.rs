@@ -116,6 +116,15 @@ pub(crate) struct ChoiceDef {
 }
 
 impl ChoiceDef {
+    /// Whether it shows one always: a select of one, or a conditional with
+    /// an else.
+    pub(in crate::compile) fn always_one(&self) -> bool {
+        match self.reactive {
+            true => self.conditions.iter().any(Option::is_none),
+            false => self.num_to_select == Some(1),
+        }
+    }
+
     /// Whether it is a conditional with no else, which at times shows no
     /// case.
     pub(crate) fn may_show_none(&self) -> bool {

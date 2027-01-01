@@ -1184,11 +1184,7 @@ impl<'a> Planning<'a> {
         points: bool,
     ) -> ChoiceItem {
         let def = self.rd.choice(cid);
-        let always = match def.reactive {
-            true => def.conditions.iter().any(Option::is_none),
-            false => def.num_to_select == Some(1),
-        };
-        if !always {
+        if !def.always_one() {
             return ChoiceItem::Other;
         }
         let mut lens = def.branches.iter().map(|&b| {
@@ -1241,8 +1237,8 @@ impl<'a> Planning<'a> {
         p
     }
 
-    /// Reference `p` of template `t`, naming whole a select of one each of
-    /// whose options holds one list over a value, as the list it shows: one
+    /// Reference `p` of template `t`, naming whole a select of one, or a
+    /// conditional with an else, each of whose options holds one list over a value, as the list it shows: one
     /// value a write reaches whole, of any count (ACTIONS-1.4, #4531). None
     /// for any other.
     pub(super) fn one_pick_whole(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
@@ -1250,13 +1246,19 @@ impl<'a> Planning<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, x) = self.choice_named(t, p)?;
-        let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
-            return None;
+        // A conditional is read through its interface already.
+        let cid = match plan.steps.last() {
+            Some(Step::Iface(cid, path)) if path.is_empty() => *cid,
+            _ => {
+                let (rt, x) = self.choice_named(t, p)?;
+                let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+                    return None;
+                };
+                cid
+            }
         };
         let def = self.rd.choice(cid);
-        let whole = !def.reactive
-            && def.num_to_select == Some(1)
+        let whole = def.always_one()
             && !def.branches.is_empty()
             && def.branches.iter().all(|&b| {
                 self.rd.one_elem(b).is_some_and(|k| {

@@ -205,11 +205,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
     }
     // A wrapper of one (a group, a pick, a case) as a target is its
-    // component (ACTIONS-1.6, LISTS-2.4).
-    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
-        && let Some(q) = ctx.through_one(*p)
-    {
-        *p = q;
+    // component (ACTIONS-1.6, LISTS-2.4), and a choice of lists written
+    // whole the list it shows (ACTIONS-1.4, CHOICES-1.8).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target {
+        *p = ctx.through_one(*p).unwrap_or(*p);
+        *p = ctx.one_pick_whole(*p).unwrap_or(*p);
     }
     // A `<latex>` takes a text (latex.change, #5506).
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
@@ -1183,12 +1183,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// Whether reference `p` names a list over a value (its own pieces, a list
-/// input's), set and read as that value, any count (ACTIONS-1.4).
+/// input's), or a choice showing one, set and read as that value, any count
+/// (ACTIONS-1.4, CHOICES-1.8).
 fn over_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
     ctx.reference_type(p)
         .ok()
         .flatten()
         .is_some_and(crate::components::values::over_value::is_over_value)
+        || ctx.one_pick_whole(p).is_some()
 }
 
 /// The value whose items reference `p`, in a list's `newValue`, stands for:
