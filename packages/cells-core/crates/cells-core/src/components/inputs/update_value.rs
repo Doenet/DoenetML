@@ -604,6 +604,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 );
             }
         }
+        // An entry a reader enters may be no number, which a list of numbers
+        // can't hold, and no part of the new value is set (#5179,
+        // ACTIONS-1.4): an info at load, there for good.
+        if attrs.r#type.is_none()
+            && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+            && holds_numbers(ctx, *p)
+            && let Some(v) = attrs.newValue.as_ref()
+            && let Some(input) = entered_entry(ctx, v)?
+        {
+            let (list, input) = (ctx.ref_written(*p), ctx.ref_written(input));
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0223",
+                &format!(
+                    "this <updateValue>, whose target is `{list}`, may change nothing: what a reader enters in `{input}` may be no number, which a list of numbers can't hold"
+                ),
+                &[],
+            );
+        }
         let new_value = list_new_value(ctx, &mut wiring, attrs.newValue, whole)?;
         wiring.set_planned(Planned {
             target: Wire::absent(),
@@ -1189,6 +1208,37 @@ fn entry_no_number(v: &ValueChildren) -> Option<(usize, String)> {
         .enumerate()
         .find(|(_, t)| crate::compile::constant_math(t).is_none_or(f64::is_nan))
         .map(|(k, t)| (k + 1, t))
+}
+
+/// Whether the list reference `p` names takes numbers alone.
+fn holds_numbers(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
+    matches!(
+        ctx.reference_type(p).ok().flatten(),
+        Some(ComponentType::OverValueNumberList | ComponentType::NumberList)
+    )
+}
+
+/// The first input a list target's `newValue` names as an entry, which a
+/// reader may enter what is no number in.
+fn entered_entry(ctx: &mut PlanCtx<'_, '_>, v: &ValueChildren) -> Result<Option<RefId>> {
+    let entries = match &v.value {
+        ChildValue::Reference(p) => vec![*p],
+        ChildValue::Math => (ctx.list_pieces(&v.nodes)?.into_iter())
+            .filter_map(|piece| match piece {
+                ListPiece::Reference(p) => Some(p),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    Ok(entries.into_iter().find(|&p| {
+        ctx.ref_prop_is_none(p)
+            && !ctx.reads_as_list(p)
+            && matches!(
+                ctx.reference_type(p).ok().flatten(),
+                Some(ComponentType::MathInput | ComponentType::TextInput)
+            )
+    }))
 }
 
 /// Whether a value that can change decides how many entries `newValue`

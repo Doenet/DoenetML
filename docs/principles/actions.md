@@ -3481,11 +3481,6 @@ expectedFailures:
             - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
             - "after step 1 (click): p shows"
             - "after step 3 (click): p shows"
-    cells:
-        ref: "#5179"
-        reason: "the info comes with a click that is refused, not at load"
-        fails:
-            - 'no info at "<updateValue name=\"u\" target=\"$l\" newValue=\"4 $g 6\"/>"'
 ```
 
 ```yaml case

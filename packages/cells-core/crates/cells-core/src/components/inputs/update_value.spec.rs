@@ -555,6 +555,30 @@ spec! {
         expect { "c.radius" = 3.0 }
     }
 
+    // What a reader enters may be no number, which a list of numbers can't
+    // hold: an info at load (DIAGNOSTICS-2.9, #5179), none for a list of
+    // maths or texts.
+    case "an entry a reader enters is an info at load in a list of numbers alone" {
+        doenet r#"<mathInput name="g"><label>a</label></mathInput><textInput name="t"><label>b</label></textInput><number name="n">1</number>
+                  <list name="l" type="number">1 2 3</list><list name="k"><number>1</number><number>2</number></list>
+                  <list name="m" type="math">1 2 3</list><list name="x" type="text">a b</list>
+                  <updateValue name="u" target="$l" newValue="4 $g 6"/><updateValue name="v" target="$l" newValue="$t"/>
+                  <updateValue name="w" target="$k" newValue="$g 6"/>
+                  <updateValue name="a" target="$m" newValue="4 $g 6"/><updateValue name="b" target="$x" newValue="4 $t 6"/>
+                  <updateValue name="c" target="$l" newValue="4 $n 6"/><text name="s">$l</text><text name="sk">$k</text>"#;
+        diagnostics["doenet-w0223", "doenet-w0223", "doenet-w0223"]
+        act("u", "updateValue")
+        expect { "s.value" = "1, 2, 3" }
+        act_text("t", "updateImmediateValue", "x")
+        act("t", "updateValue")
+        act("v", "updateValue")
+        act("w", "updateValue")
+        expect { "s.value" = "1, 2, 3", "sk.value" = "1, 2" }
+        request { "g.value" = 5 }
+        act("u", "updateValue")
+        expect { "s.value" = "4, 5, 6" }
+    }
+
     // A list of numbers takes numbers alone, all of them or none
     // (INTERACTION-1.1, ACTIONS-1.4).
     case "a list of numbers refuses a value with an entry that is no number" {
