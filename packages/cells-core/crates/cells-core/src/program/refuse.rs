@@ -76,8 +76,9 @@ pub(crate) trait Graph {
     /// Whether vector node `node` inverts from any of its outputs, or
     /// several together, to the same write (a point's constraint program,
     /// which writes the point asked, constrained; the places chosen, a list
-    /// of as many written at once): its outputs read
-    /// together are one path to what it writes.
+    /// of as many written at once), or is a choice, whose place a condition
+    /// gives: its outputs read together are one path to what it writes, and
+    /// what it reads and doesn't write is none.
     fn joint(&self, node: Self::Node) -> bool;
     /// Whether symbolic node `node` inverts entry by entry, a value two
     /// entries write taking the first entry's (a tuple, `($a, 2$a)`,
@@ -264,7 +265,7 @@ impl Graph for ProgramGraph<'_> {
     fn joint(&self, node: InstrIdx) -> bool {
         matches!(
             self.instrs[node.index()].op,
-            Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. } | VecOp::ChosenPlaces { .. })
+            Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. } | VecOp::ChosenPlaces { .. } | VecOp::Choose { .. })
         ) || matches!(
             self.instrs[node.index()].op,
             Op::Sym(_, _, s, _) if matches!(self.syms[s.index()].kind, super::SymKind::OnFunction { .. } | super::SymKind::TextsRanked { .. })
@@ -917,7 +918,8 @@ impl<G: Graph> Walker<'_, G> {
             }
             // A joint node (a point's constraint program) passes a request
             // back only to the inputs its inverse writes, the point: what
-            // else it reads (an attraction's threshold, a target) is no
+            // else it reads (an attraction's threshold, a target, the place
+            // a case's condition chooses) is no
             // path for it, however many ways that reads `e` (#5221).
             let passes = if vector && graph.joint(node) {
                 graph.writes(node)

@@ -23,3 +23,22 @@ fn it_has_the_items_of_the_case_shown() {
         }
     }
 }
+
+/// So is one of a group of it (LISTS-2.4), and a hidden group's items are
+/// not shown in a list, by what the group writes (LISTS-1.5).
+#[test]
+fn a_group_of_it_is_what_it_shows() {
+    let of = |hide: &str, p: &str| {
+        load(&format!(
+            r#"<mathInput name="n" prefill="1"/><group name="g"{hide}><conditionalContent><case condition="$n=2"><list>1 2</list></case><else><list>4 5 6</list></else></conditionalContent></group><p name="p">{p}</p>"#
+        ))
+        .unwrap()
+    };
+    let mut doc = of("", "<math>($g,3)</math>");
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "(4, 5, 6, 3)");
+    common::type_into(&mut doc, "n", "2");
+    assert_eq!(doc.rendered_text(p), "(1, 2, 3)");
+    let hidden = of(" hide", "<list>$g 7</list>");
+    assert_eq!(hidden.rendered_text(hidden.resolve_path("p").unwrap()), "7");
+}

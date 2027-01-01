@@ -11513,11 +11513,19 @@ impl<'a> SourceReader<'a> {
         if prop.is_none()
             && entries.is_empty()
             && !self.settled.case_lists.is_empty()
-            && let Some(&Step::Elem(x)) = steps.last()
+            && let Some(&Step::Elem(mut x)) = steps.last()
             && whole
-            && let Some((cid, id)) = self.whole_list(&steps, self.template_up(t, hops), x)
         {
-            steps.push(Step::Iface(cid, Box::new([id])));
+            // One that a group of one holds is what the group is (LISTS-2.4).
+            let at = self.template_up(t, hops);
+            while let Some(k) = self.one_held(at, x) {
+                x = k;
+            }
+            if let Some((cid, id)) = self.whole_list(&steps, at, x) {
+                steps.pop();
+                steps.push(Step::Elem(x));
+                steps.push(Step::Iface(cid, Box::new([id])));
+            }
         }
         let _p = crate::trace::tally("push");
         let plan = RefPlan {

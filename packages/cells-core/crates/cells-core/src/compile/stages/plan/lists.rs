@@ -4658,12 +4658,14 @@ impl<'a> Planning<'a> {
                     Splice::Value if self.names_maths(t, p) => {
                         return Err(crate::compile::read::points_in_a_math());
                     }
-                    // One a conditional shows at times: a list of a live
-                    // length in the next compile (CHOICES-1.8).
+                    // One a conditional shows at times, or a list of a live
+                    // length in its cases: a list of a live length in the
+                    // next compile (CHOICES-1.8).
                     Splice::Value
                         if self.rd.own_row(t, e).component_type == Role::PointValues.ty()
                             && self.rd.own_row(t, e).node != NodeId::NONE
-                            && self.shows_none_at_times(t, p) =>
+                            && (self.shows_none_at_times(t, p)
+                                || self.rd.names_live_points(&self.ar, t, p)) =>
                     {
                         return Err(Error::NeedLiveLists {
                             cap: vec![self.rd.own_row(t, e).node],

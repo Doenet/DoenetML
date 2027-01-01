@@ -557,10 +557,9 @@ impl<'c> Builder<'c> {
         }
         let ty = self.components.component_type[comp.index()];
         let pi = self.slots().port_of(comp, slot);
-        let entry = crate::components::values::math::form_ports(ty)
-            .is_some_and(|[value, ..]| pi >= ty.prop_defs().len() || pi == value)
-            && !self.is_symbolic(comp)
-            && self.value_type(slot) == ValueType::Number;
+        let entry = crate::components::values::math::form_ports(ty).is_some_and(|[value, ..]| {
+            pi >= ty.prop_defs().len() || pi == value && !self.is_symbolic(comp)
+        }) && self.value_type(slot) == ValueType::Number;
         entry.then(|| {
             self.op_slot(
                 crate::components::values::math::NUMBER_AS_MATH,

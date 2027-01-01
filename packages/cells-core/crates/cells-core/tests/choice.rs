@@ -845,8 +845,8 @@ fn a_math_of_numbers_in_a_case_is_read_as_written() {
 }
 
 /// Lists of points of different lengths a name has in the branches follow
-/// the case shown, whole, by index and as a list's points; those of a
-/// conditional read whole by an extend are refused.
+/// the case shown, whole, by index and as a list's points; so do those of a
+/// conditional read whole, by an extend too (#4457).
 #[test]
 fn lists_of_points_of_different_lengths_in_the_branches_follow_the_case() {
     let doc = |name: &str, p: &str| {
@@ -866,8 +866,18 @@ fn lists_of_points_of_different_lengths_in_the_branches_follow_the_case() {
     );
     set(&mut named, "b", "value", 1.0);
     assert_eq!(text(&named, "p"), "(1, 2)|(1, 2)|(0, 0), (1, 2), (9, 9)|1");
-    let whole = doc("", r#"<list extend="$cc"/>"#);
-    assert_eq!(told(&whole), ["cells-unsupported"]);
+    let whole = r#"<list name="l" extend="$cc"/>|$l.numItems|<list>$cc</list>|<list>$cc (9,9)</list>|<math>($cc,3)</math>"#;
+    let mut whole = doc("", whole);
+    assert_eq!(told(&whole), Vec::<String>::new());
+    assert_eq!(
+        text(&whole, "p"),
+        "(1, 2), (3, 4)|2|(1, 2), (3, 4)|(1, 2), (3, 4), (9, 9)|((1, 2), (3, 4), 3)"
+    );
+    set(&mut whole, "b", "value", 1.0);
+    assert_eq!(
+        text(&whole, "p"),
+        "(1, 2)|1|(1, 2)|(1, 2), (9, 9)|((1, 2), 3)"
+    );
 }
 
 /// A count of a conditional named whole is of what the case shown holds, a

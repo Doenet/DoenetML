@@ -632,6 +632,7 @@ impl Dast {
                 let Some(x) = self.one_named(m, &named) else {
                     continue;
                 };
+                let x = self.held_by_groups(x, &named);
                 if !self.is_in(x, &["conditionalContent"]) || self.is_function_macro(m) {
                     continue;
                 }
@@ -823,7 +824,10 @@ impl Dast {
     /// one reference by name, and so on through those it holds (LISTS-2.4).
     fn held_by_groups(&self, mut n: NodeId, named: &[(&str, NodeId)]) -> NodeId {
         for _ in 0..64 {
-            if !self.is_in(n, &["group"]) || self.copy_kind(n).is_some() {
+            if !self.is_in(n, &["group"])
+                || self.copy_kind(n).is_some()
+                || self.attr_peek(n, "hide").is_some()
+            {
                 break;
             }
             let mut held = (self.children(n).iter()).filter(|&&k| !self.is_space(k));

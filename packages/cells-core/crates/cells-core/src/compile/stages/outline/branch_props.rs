@@ -854,15 +854,12 @@ impl Outlining<'_> {
         let made = std::mem::take(&mut self.settled.case_lists);
         #[allow(clippy::iter_over_hash_type, reason = "each is kept or not")]
         for ((cid, path), id) in made {
-            let kept = match path.is_empty() {
-                // What the cases hold: lists of values of types that join.
-                true => self.rd().lists_of_one_type(cid, id),
-                // A sort's item is no type until what it orders settles.
-                false => {
-                    self.rd().iface_collection(cid, &path).is_some()
-                        || self.rd().lists_of_one_type(cid, id)
-                }
-            };
+            // What the cases hold: lists of values of types that join, or of
+            // points. A sort's item is no type until what it orders settles.
+            let held = [id];
+            let of = if path.is_empty() { &held[..] } else { &path };
+            let kept = self.rd().iface_collection(cid, of).is_some()
+                || self.rd().lists_of_one_type(cid, id);
             if kept {
                 self.settled.case_lists.insert((cid, path), id);
             } else if path.is_empty() {
