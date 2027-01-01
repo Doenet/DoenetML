@@ -39,6 +39,40 @@ fn in_a_list() {
     ));
 }
 
+/// Through a list that names it, or by the name its cases give their lists:
+/// an entry of another count was lost.
+#[test]
+fn by_a_reference_in_a_list_or_a_name_in_each_case() {
+    typed(&format!(
+        r#"{CONDITIONAL}<list name="w">$cc</list><mathInput list name="iw">$w</mathInput><p>$w</p>"#
+    ));
+    let named = CONDITIONAL.replace("<list ", r#"<list name="l" "#);
+    typed(&format!(
+        r#"{named}<mathInput list name="iw">$cc.l</mathInput><p>$cc.l|$cc</p>"#
+    ));
+    typed(&format!(
+        r#"{named}<list name="w">$cc.l</list><mathInput list name="iw">$w</mathInput>"#
+    ));
+}
+
+/// What reads the list has its new entries, counted.
+#[test]
+fn what_reads_it_follows() {
+    for bound in ["$w", "$cc.l"] {
+        let named = CONDITIONAL.replace("<list ", r#"<list name="l" "#);
+        let mut doc = load(&format!(
+            r#"<mathInput name="n" prefill="1"/>{named}<list name="w">$cc.l</list><mathInput list name="iw" bindValueTo="{bound}"/><p name="p">$w|$w.numItems|<sum>$cc.l</sum>|<list>$w 9</list></p>"#
+        ))
+        .unwrap();
+        let shown = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+        assert_eq!(shown(&doc), "1, 2|2|3|1, 2, 9", "{bound}");
+        common::type_into(&mut doc, "iw", "3, 4, 5");
+        assert_eq!(shown(&doc), "3, 4, 5|3|12|3, 4, 5, 9", "{bound}");
+        common::type_into(&mut doc, "n", "2");
+        assert_eq!(shown(&doc), "6, 7, 8|3|21|6, 7, 8, 9", "{bound}");
+    }
+}
+
 /// An action writes it too, by a list or several values, and a select's: the
 /// conditional's was refused, and the select's several values a product.
 #[test]

@@ -748,6 +748,20 @@ pub(crate) fn can_be_live(ty: ComponentType) -> bool {
 /// holding a collection whose count is a cell lists its items as the
 /// live entries of one. None for a type that has none.
 pub(crate) fn capped_of(ty: ComponentType) -> Option<ComponentType> {
+    capped_types()
+        .find(|(of, _)| of.ty() == ty)
+        .map(|(_, capped)| capped.ty())
+}
+
+/// The typed list capped list `ty` is the capped one of ([`capped_of`]).
+pub(crate) fn uncapped_of(ty: ComponentType) -> Option<ComponentType> {
+    capped_types()
+        .find(|(_, capped)| capped.ty() == ty)
+        .map(|(of, _)| of.ty())
+}
+
+/// Each typed list and its capped one.
+fn capped_types() -> impl Iterator<Item = (crate::components::Role, crate::components::Role)> {
     [
         (
             crate::components::Role::NumberValues,
@@ -771,8 +785,6 @@ pub(crate) fn capped_of(ty: ComponentType) -> Option<ComponentType> {
         ),
     ]
     .into_iter()
-    .find(|(of, _)| of.ty() == ty)
-    .map(|(_, capped)| capped.ty())
 }
 
 /// The typed list whose entries are of type `entry`, or of a type it is

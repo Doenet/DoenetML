@@ -108,7 +108,7 @@ impl Outlining<'_> {
         let mut left = std::mem::take(&mut self.over_values);
         let mut joins = self.lists_of_several();
         loop {
-            let before = left.len() + joins.len() + settled.len();
+            let before = settled.len();
             let spatial = self.settle_spatial_point_lists(&settled);
             let none = spatial.is_empty();
             settled.extend(spatial);
@@ -132,7 +132,7 @@ impl Outlining<'_> {
             self.hold_clones_of_lists(&mut settled);
             self.settle_clones(&mut settled);
             self.link_clones_of_lists(&mut settled);
-            if none && left.len() + joins.len() + settled.len() == before {
+            if none && settled.len() == before {
                 break;
             }
         }
@@ -1025,6 +1025,13 @@ impl Outlining<'_> {
             if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
                 continue;
             }
+            // By a name each case declares: that list of each (CHOICES-1.8,
+            // #4273).
+            if let Some(Step::Iface(cid, path)) = plan.steps.last() {
+                let (cid, path) = (*cid, path.clone());
+                found.extend(self.lists_in_cases(cid, &path, 0).unwrap_or_default());
+                continue;
+            }
             // By a path of names, or the one pick of a select.
             let path = match &plan.steps[..] {
                 [
@@ -1042,6 +1049,79 @@ impl Outlining<'_> {
             found.push((t, x));
         }
         found
+    }
+
+    /// The lists the cases of conditional `cid` declare by the name `path`,
+    /// where each can be written whole and all are of one type of maths, and
+    /// what reads them reads such a list; None for any others.
+    fn lists_in_cases(
+        &mut self,
+        cid: ChoiceId,
+        path: &[NameId],
+        depth: u8,
+    ) -> Option<Vec<(TemplateId, ElemId)>> {
+        let def = &self.settled.choices[cid.index()];
+        // With no else, a list of it has a blank or nothing while no case is
+        // shown, which the value is not.
+        if !def.reactive || !def.always_one() || path.is_empty() {
+            return None;
+        }
+        let (at, branches) = (def.at, def.branches.clone());
+        let members = (branches.iter())
+            .map(|&b| Some((b, self.rd().iface_member(b, path)?)))
+            .collect::<Option<Vec<_>>>()?;
+        // A list made in each case of what it holds has a count of its own,
+        // which the value it is written over is to give.
+        let was: Vec<_> = (members.iter()).map(|&(t, x)| self.uncap(t, x)).collect();
+        let mut lists = Vec::new();
+        for &(t, x) in &members {
+            self.lists_written(t, x, depth + 1, &mut lists);
+        }
+        if self.write_whole_in_cases(at, &branches, &lists) {
+            return Some(lists);
+        }
+        for (&(t, x), ty) in members.iter().zip(was) {
+            self.set_list_type(t, x, ty);
+        }
+        None
+    }
+
+    /// Give list `x` of template `t`, capped, the type of its entries' plain
+    /// list; the type it had.
+    fn uncap(&mut self, t: TemplateId, x: ElemId) -> ComponentType {
+        let was = self.outlined(t).elems[x.index()].component_type;
+        if let Some(ty) = crate::components::values::list::uncapped_of(was) {
+            self.set_list_type(t, x, ty);
+        }
+        was
+    }
+
+    fn set_list_type(&mut self, t: TemplateId, x: ElemId, ty: ComponentType) {
+        let el = &mut self.outlined_mut(t).elems[x.index()];
+        (el.component_type, el.planned_as) = (ty, ty);
+    }
+
+    /// Whether `lists`, what a write to a list each of `branches` of the
+    /// conditional `at` holds lands on, are one of each, each of which can be
+    /// written whole.
+    fn write_whole_in_cases(
+        &self,
+        (t, x): (TemplateId, ElemId),
+        branches: &[TemplateId],
+        lists: &[(TemplateId, ElemId)],
+    ) -> bool {
+        let over = |&(t, x): &(TemplateId, ElemId)| {
+            let over = self.outlined(t).elems[x.index()]
+                .component_type
+                .over_value();
+            over.filter(|ty| !ty.lists_points() && self.whole_pieces(t, x).is_some())
+        };
+        let first = lists.first().and_then(over);
+        first.is_some()
+            && lists.len() == branches.len()
+            && lists.iter().all(|l| over(l) == first)
+            && !self.copied_from_options(branches)
+            && self.read_as_lists_written_whole(t, x, lists)
     }
 
     /// Whether list `x` of template `t` can be one over a value of its own:
@@ -1689,6 +1769,22 @@ impl Outlining<'_> {
     /// The type of the list written whole that reference `p` of template `t`
     /// names whole, in it or in one around it (an iteration's `$l`).
     fn whole_type_of(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        // The list each case of a conditional declares by one name.
+        let plan = &self.ar.refs[p.index()];
+        if let Some(Step::Iface(cid, path)) = plan.steps.last()
+            && !path.is_empty()
+            && self.settled.choices[cid.index()].always_one()
+            && plan.prop.is_none()
+            && plan.entries.is_empty()
+        {
+            let mut tys = (self.settled.choices[cid.index()].branches.iter()).map(|&b| {
+                let ty =
+                    self.outlined(b).elems[self.rd().iface_member(b, path)?.index()].component_type;
+                crate::components::values::over_value::is_over_value(ty).then_some(ty)
+            });
+            let first = tys.next()??;
+            return tys.all(|ty| ty == Some(first)).then_some(first);
+        }
         let x = self.names_whole(p)?;
         let rt = self.rd().template_up(t, self.ar.refs[p.index()].hops);
         self.whole_named(rt, x)
@@ -1958,6 +2054,23 @@ impl Outlining<'_> {
             x = k;
         }
         x = self.bare_list_extend_source(t, x).unwrap_or(x);
+        let (list, was) = ((t, x), self.uncap(t, x));
+        let before = out.len();
+        self.list_written(t, x, depth, out);
+        if out.len() == before || out.last() == Some(&list) {
+            self.set_list_type(t, x, was);
+        }
+    }
+
+    /// The lists a write to `x` of template `t`, which passes it on by no
+    /// extend, lands on ([`lists_written`](Self::lists_written)).
+    fn list_written(
+        &mut self,
+        t: TemplateId,
+        x: ElemId,
+        depth: u8,
+        out: &mut Vec<(TemplateId, ElemId)>,
+    ) {
         if let Some(options) = self.options_of_one_pick(t, x) {
             // Each option's list, where each can be written whole, all of
             // one type, of math values; else the select's entries are
@@ -1994,14 +2107,27 @@ impl Outlining<'_> {
             && d.attrs(node)
                 .all(|a| matches!(d.attr_name(a), "name" | "type"))
         {
+            let before = out.len();
             let select = match self.only_element(t, x) {
                 Some(k) => Some(k),
                 None => self.one_reference_content(node).and_then(|m| {
                     let rd = Reader::new(self.dast, &self.settled);
                     let p = rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()?;
+                    let plan = &self.ar.refs[p.index()];
+                    if let Some(Step::Iface(cid, path)) = plan.steps.last()
+                        && plan.prop.is_none()
+                        && plan.entries.is_empty()
+                    {
+                        let (cid, path) = (*cid, path.clone());
+                        out.extend(self.lists_in_cases(cid, &path, depth).unwrap_or_default());
+                        return None;
+                    }
                     self.one_named(p)
                 }),
             };
+            if out.len() > before {
+                return;
+            }
             if let Some(k) = select.filter(|&k| self.options_of_one_pick(t, k).is_some()) {
                 return self.lists_written(t, k, depth + 1, out);
             }

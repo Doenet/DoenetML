@@ -1254,6 +1254,17 @@ impl<'a> Planning<'a> {
         // A conditional is read through its interface already.
         let cid = match plan.steps.last() {
             Some(Step::Iface(cid, path)) if path.is_empty() => *cid,
+            // A list of each case's, by the name they give it.
+            Some(Step::Iface(cid, path)) => {
+                let whole = (self.rd.choice(*cid).branches.iter()).all(|&b| {
+                    self.rd.iface_member(b, path).is_some_and(|k| {
+                        crate::components::values::over_value::is_over_value(
+                            self.rd.referent_row(b, k).component_type,
+                        )
+                    })
+                });
+                return whole.then_some(p);
+            }
             _ => {
                 let (rt, x) = self.choice_named(t, p)?;
                 let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
