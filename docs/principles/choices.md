@@ -2006,6 +2006,7 @@ expect:
         - { level: error, marks: '<selectFromSequence from="$i5" to="1000000"/>' }
         - { level: error, marks: '<select numToSelect="$i6">a b c</select>' }
         - { level: error, marks: '<selectFromSequence type="math" from="x" length="$i8" numToSelect="2"/>' }
+        - { level: error, marks: '<selectFromSequence type="letters" from="a" to="z" length="$i10+1" numToSelect="$i10+1"/>' } # no 27 letters from a to z
         - { level: info, marks: 'to="$n"' }
         - { level: info, marks: 'to="$n"' }
         - { level: info, marks: 'to="$n"' }
@@ -2019,15 +2020,11 @@ expect:
         - { level: info, marks: 'to="$n"' }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info at load where a reader could cause it"
+        ref: "#3949, #5968"
+        reason: "no info at load where a reader could cause it, and no error for letters past z"
         fails:
             - 'after the load: no info at "to=\"$n\""'
-    cells:
-        ref: "#5395"
-        reason: "errors on selections that can always be made"
-        fails:
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" length=\"$i10+1\" numToSelect=\"$i10+1\"/>"'
+            - 'after the load: no error at "<selectFromSequence type=\"letters\"'
 ```
 
 ```yaml case

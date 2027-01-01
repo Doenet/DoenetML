@@ -3671,8 +3671,10 @@ wrapper of what it holds.
   `<math>$g</math>`). Where content is shown (`<p>$g</p>`), a bare reference shows the wrapper's
   content again. "One component" ignores blank text, comments, a `<setup>`, what holds nothing
   (VALUES-1.7), and, beside another component, one in error, whose error is the only one reported
-  (DIAGNOSTICS-2.4). It is decided at load, so a `<conditionalContent>` that could show something is
-  a component also while it shows nothing.
+  (DIAGNOSTICS-2.4). It is decided at load, whatever the
+  conditions are: a `<conditionalContent>` with something to show is a component also while it shows
+  nothing, or never will (`condition="false"`), so that no variant or setting decides whether a tag
+  can be made from the wrapper.
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
   nothing: an error, which says to name the component. What a bare reference gives where a value is
   read: REFERENCES-1.3. Among the items of a list, or of a tag that computes over
@@ -6764,7 +6766,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, polygon] ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, polygon] ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -6791,7 +6793,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, triangle] 2 3 4, 3 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, triangle] 2 3 4, 3 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -10555,8 +10557,17 @@ name: a point in a list of points keeps its properties
 doenetML: <point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>
 expect:
     shows: "(1, 2) (1, 2) 2"
-    diagnostics:
-        - { level: info, marks: styleNumber="2", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -11098,7 +11109,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, rectangle] 4, 4 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, rectangle] 4, 4 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -14029,8 +14040,17 @@ name: an entry has its source's style and value
 doenetML: <list name="l" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[1].x</p>
 expect:
     shows: "(1, 2), (3, 4) 3 1"
-    diagnostics:
-        - { level: info, marks: styleNumber="3", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -15116,8 +15136,17 @@ name: an entry's own style wins; the list's fills in
 doenetML: <list name="l" styleNumber="2"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[2].styleNumber</p>
 expect:
     shows: "(1, 2), (3, 4) 3 2"
-    diagnostics:
-        - { level: info, marks: styleNumber="3", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
 ```
 
 ```yaml case

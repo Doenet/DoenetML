@@ -2223,9 +2223,11 @@ What follows from the rule for each attribute:
   would be; its own `styleNumber`, written or default, doesn't color that text. Its `styleNumber`,
   `textColor`, `textStyleDescription` and other style properties report its own style wherever it is
   drawn: `<p><point name="P"/></p>` is drawn in the page's text color and `$P.textColor` is style
-  1's. A `styleNumber` written on the object where it is drawn as text is an info, which says to
-  wrap the object in `<text styleNumber="…">` to color it; a reference such as `$P` that carries its
-  source's `styleNumber` is not.
+  1's. A `styleNumber` written on the object there has no diagnostic: it is the style a graph that
+  shows the object draws it in, and `<text styleNumber="…">` around the object colors its text. Nor
+  has one written on a container where nothing takes it: it is a default for what is put there. A
+  list acts as a container does, so `<list type="point" styleNumber="3">` in text is in style 3's
+  text color.
 - Through a reference, attribute by attribute: INHERITANCE-2.4.
 
 A list's own attributes act on its entries as a container's do: they fill in what an entry's source
@@ -2464,12 +2466,38 @@ expect: { shows: "(0, 0) (1, 0) 0 = -y 1 1 1" }
 ```
 
 ```yaml case
-name: a styleNumber written on an object drawn as text doesn't color it, and says so
+name: a styleNumber written on an object drawn as text doesn't color it, with no diagnostic
 doenetML: <p><point name="P" styleNumber="3">(1,2)</point></p><p>$P.styleNumber</p>
 expect:
     shows: "(1, 2) 3"
-    diagnostics:
-        - { level: info, marks: styleNumber="3", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
+```
+
+```yaml case
+name: a styleNumber on a list of points, or on a paragraph or a group with nothing to color, has no diagnostic, and the list's points are in its text color
+doenetML: |
+    <p name="p"><list name="l" type="point" styleNumber="3"><point>(1,2)</point><point>(3,4)</point></list></p>
+    <p name="q" styleNumber="2"></p><group styleNumber="4"></group><graph><shortDescription>g</shortDescription>$l</graph>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2), (3, 4)" }]
+    renders:
+        p: { values: [{ textColor: "#BE5A0E" }, { textColor: "#BE5A0E" }] }
+expectedFailures:
+    js:
+        ref: "#3314"
+        reason: "the points are in the page's text color"
+        fails:
+            - "after the load: renders p: values"
 ```
 
 ```yaml case
@@ -2623,8 +2651,17 @@ expect:
         - { ref: $R.styleNumber, value: 1 }
         - { ref: $R.textColor, value: blue }
         - { ref: $R.textStyleDescription, value: blue }
-    diagnostics:
-        - { level: info, marks: styleNumber="2" }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -2649,8 +2686,17 @@ expect:
     references:
         - { ref: $f.styleNumber, value: 1 }
         - { ref: $g.styleNumber, value: 3 }
-    diagnostics:
-        - { level: info, marks: styleNumber="2" }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -2837,7 +2883,6 @@ expect:
         - { ref: $c.backgroundColor, value: none }
         - { ref: $c.textStyleDescription, value: blue }
     diagnostics:
-        - { level: info, marks: 'styleNumber="2"' }
         - { level: info, marks: 'styleNumber="$sn"' }
 steps:
     - do: typeMath
@@ -2849,8 +2894,7 @@ steps:
               - { ref: $c.backgroundColor, value: none }
               - { ref: $c.textStyleDescription, value: green }
           diagnostics:
-              - { level: info, marks: 'styleNumber="2"' }
-              - { level: info, marks: 'styleNumber="$sn"' }
+                    - { level: info, marks: 'styleNumber="$sn"' }
     - do: typeMath
       name: sn
       value: "3"
@@ -2860,8 +2904,18 @@ steps:
               - { ref: $c.backgroundColor, value: blue }
               - { ref: $c.textStyleDescription, value: red with a blue background }
           diagnostics:
-              - { level: info, marks: 'styleNumber="2"' }
-              - { level: info, marks: 'styleNumber="$sn"' }
+                    - { level: info, marks: 'styleNumber="$sn"' }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -4014,11 +4068,17 @@ expect:
         F: { textColor: "#BE5A0E" }
         D: { textColor: "#644CD6" }
         q: { values: [{ textColor: "#644CD6" }, { textColor: "#644CD6" }, { textColor: "#644CD6" }] }
-    diagnostics:
-        - { level: info, marks: styleNumber="2" }
-        - { level: info, marks: styleNumber="2" }
-        - { level: info, marks: styleNumber="2" }
-        - { level: info, marks: styleNumber="2" }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -4033,7 +4093,6 @@ expect:
         f: { textColor: "#D4042D" }
         P: { textColor: "#D4042D" }
     diagnostics:
-        - { level: info, marks: styleNumber="5" }
         - { level: info, marks: 'styleNumber="$sn"' }
         - { level: info, marks: 'styleNumber="$sn"' }
         - { level: info, marks: 'styleNumber="$sn"' }
@@ -4048,10 +4107,16 @@ steps:
             P: { textColor: "#BE5A0E" }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#3949, #5961"
+        reason: "an info that the style colors it only in a graph; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
+            - 'unexpected info doenet-i0067 at "styleNumber=\"5\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"5\""'
 ```
 
 ```yaml case

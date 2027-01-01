@@ -897,8 +897,40 @@ the choice a math choice equals, or a text choice whose text is the math's text,
 writes the choice's math, or its text read as a math. With `selectMultiple`, a text is split at its
 commas, and each item names a choice so: an item naming none is passed over, a choice named
 twice is chosen once, and the choices named are chosen in the order shown; choosing writes the texts of the choices chosen, in the order shown, with
-`, ` between them. A choice input bound to a value that can't change, a `fixed` one, is a warning at
+`, ` between them. Bound to another choice input with `selectMultiple`, or to its
+`selectedValues`, the two hold the same choices: one chosen or unchosen in either is so in both, and
+unchoosing everything clears both. A choice input bound to a value that can't change, a `fixed` one, is a warning at
 load (INTERACTION-1.1): choosing snaps back to the choice the value names.
+
+```yaml case
+name: a choice input with selectMultiple bound to another holds the same choices, and unchoosing everything in either clears both
+doenetML: |
+    <choiceInput name="c" selectMultiple><choice>red</choice><choice>blue</choice></choiceInput>
+    <choiceInput name="d" selectMultiple bindValueTo="$c"><choice>red</choice><choice>blue</choice></choiceInput>
+    <choiceInput name="e" selectMultiple bindValueTo="$c.selectedValues"><choice>red</choice><choice>blue</choice></choiceInput>
+    <p name="p">$c.selectedIndices|$d.selectedIndices|$e.selectedIndices</p>
+expect: { showsOf: [{ name: p, shows: "||" }] }
+steps:
+    - { do: choose, name: c, index: [1, 2], expect: { showsOf: [{ name: p, shows: "1, 2|1, 2|1, 2" }] } }
+    - { do: choose, name: d, index: [2], expect: { showsOf: [{ name: p, shows: "2|2|2" }] } }
+    - { do: choose, name: d, index: [], expect: { showsOf: [{ name: p, shows: "||" }] } }
+    - { do: choose, name: e, index: [1], expect: { showsOf: [{ name: p, shows: "1|1|1" }] } }
+    - { do: choose, name: e, index: [], expect: { showsOf: [{ name: p, shows: "||" }] } }
+    - { do: choose, name: d, index: [1], expect: { showsOf: [{ name: p, shows: "1|1|1" }] } }
+    - { do: choose, name: c, index: [], expect: { showsOf: [{ name: p, shows: "||" }] } }
+expectedFailures:
+    js:
+        ref: "#5965"
+        reason: "unchoosing everything is refused, and unchoosing one of two is undone"
+        fails:
+            - "after step"
+    cells:
+        ref: "#5965"
+        reason: "a choice input bound to another with selectMultiple is refused"
+        fails:
+            - "after the load"
+            - "after step"
+```
 
 ```yaml case
 name: bound to a text input, matching its text in any case

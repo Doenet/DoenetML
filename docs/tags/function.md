@@ -1280,7 +1280,7 @@ expect:
     showsOf:
         - { name: p, shows: "1 ＿ ＿|1 ＿ ＿|1 ＿ ＿|0.25 ＿" }
         - { name: q, shows: "＿ ＿ ＿ + 1" }
-        - { name: r, shows: "2 ＿|y + ＿" }
+        - { name: r, shows: "2 ＿|＿ + y" }
 expectedFailures:
     js:
         ref: "#5268"
@@ -1606,13 +1606,22 @@ expect:
 ```
 
 ```yaml case
-name: a styleNumber on a function drawn in text does nothing, with an info at it
+name: a styleNumber on a function drawn in text does nothing there, with no diagnostic
 doenetML: <p name="p"><m>f(x) = <function styleNumber="2">x^2+1</function></m></p>
 expect:
     showsOf:
         - { name: p, shows: "f(x) = x^{2} + 1" }
-    diagnostics:
-        - { level: info, marks: 'styleNumber="2"' }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case

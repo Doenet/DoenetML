@@ -1269,7 +1269,6 @@ expect:
         - { ref: $c.backgroundColor, value: none }
         - { ref: $c.textStyleDescription, value: blue }
     diagnostics:
-        - { level: info, marks: 'styleNumber="2"' }
         - { level: info, marks: 'styleNumber="$sn"' }
 steps:
     - do: typeMath
@@ -1287,8 +1286,7 @@ steps:
               - { ref: $c.backgroundColor, value: none }
               - { ref: $c.textStyleDescription, value: green }
           diagnostics:
-              - { level: info, marks: 'styleNumber="2"' }
-              - { level: info, marks: 'styleNumber="$sn"' }
+                    - { level: info, marks: 'styleNumber="$sn"' }
     - do: typeMath
       name: sn
       value: "3"
@@ -1304,8 +1302,18 @@ steps:
               - { ref: $c.backgroundColor, value: blue }
               - { ref: $c.textStyleDescription, value: red with a blue background }
           diagnostics:
-              - { level: info, marks: 'styleNumber="2"' }
-              - { level: info, marks: 'styleNumber="$sn"' }
+                    - { level: info, marks: 'styleNumber="$sn"' }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ## Outside a graph

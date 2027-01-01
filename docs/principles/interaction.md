@@ -6473,13 +6473,26 @@ doenetML: |
     <p><math name="c">($l, $m)</math> <mathInput name="ci" bindValueTo="$c"/> $m</p>
     <p><math name="e">{$l}</math> <mathInput name="ei" bindValueTo="$e"/></p>
     <p><math name="w">(<sequence length="0"/>, $l, x)</math> <mathInput name="wi" bindValueTo="$w"/></p>
-expect: { shows: "x [x] (a, b) [(a, b)] a, b \\{\\} [\\{\\}] x [x]" }
+expect:
+    shows: "x [x] (a, b) [(a, b)] a, b \\{\\} [\\{\\}] x [x]"
+    diagnostics: [{ level: warning, marks: <mathInput name="ei" bindValueTo="$e"/> }]
 steps:
     - { do: typeMath, name: bi, value: "y", expect: { shows: "y [y] (a, b) [(a, b)] a, b \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: ci, value: "(c, d)", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: ci, value: "(e, f, g)", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: ei, value: "\\{5\\}", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: wi, value: "y", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] y [y]" } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding of a formula with nothing to write"
+        fails:
+            - 'no warning at "<mathInput name=\"ei\"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding of a formula with nothing to write"
+        fails:
+            - 'no warning at "<mathInput name=\"ei\"'
 ```
 
 ```yaml case
@@ -11283,13 +11296,13 @@ expectedFailures:
 ```yaml case
 name: a negative threshold reads as the default through its property
 doenetML: |
-    <graph>
+    <setup><function name="f">x/2+1</function></setup><graph>
       <line name="l" through="(0,0) (1,0)"/>
       <point>(1,5)<attractTo name="a" threshold="-0.25">$l</attractTo></point><point>(1,5)<attractTo name="b" threshold="-0.25" relativeToGraphScales>$l</attractTo></point>
       <point>(1,5)<attractToConstraint name="c" threshold="-0.25"><constrainTo>$l</constrainTo></attractToConstraint></point>
       <point>(1,5)<attractToGrid name="d" xThreshold="-0.25"/></point>
       <stickyGroup name="s" threshold="-0.25" angleThreshold="-0.7"><point>(1,7)</point></stickyGroup>
-      <cobwebPolyline name="w" attractThreshold="-0.25"/>
+      <cobwebPolyline name="w" function="$f" attractThreshold="-0.25"/>
     </graph>
     <p name="p">$a.threshold $b.threshold $c.threshold | $d.xThreshold | $s.threshold $s.angleThreshold | $w.attractThreshold</p>
 expect:

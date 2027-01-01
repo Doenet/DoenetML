@@ -683,6 +683,64 @@ for an award holding a list (ANSWERS-1.8), and a `<choiceInput>` for `<choice>` 
 types (plain text alone, with no `type`) is a math answer. The answer's `<label>` labels the input
 it adds (ANSWERS-1.7).
 
+An answer with nothing in it, `<answer/>`, has nothing to grade a response by: it is an error at the
+answer, with an error box in its place (DIAGNOSTICS-2.8). One that a person grades (`handGraded`,
+answer.hand-graded) needs nothing in it, nor does one whose `type` says what it grades
+(`videoWatched`).
+
+A math answer whose content has an operator with nothing on one side, as a letter grade does
+(`<answer>A+</answer>`), holds a blank there (math.display-blanks), and a blank equals nothing
+(VALUES-1.3), so it can't be right as written: a warning at the answer, which suggests
+`type="text"`.
+
+```yaml case
+name: an answer with nothing in it is an error, with or without a type, and a hand-graded one isn't
+doenetML: <answer name="a"/><answer name="b" type="text"/><answer name="h" handGraded/>
+expect:
+    shows: "⟦⟧ ⟦⟧ [answer]"
+    diagnostics:
+        - { level: error, marks: <answer name="a"/> }
+        - { level: error, marks: <answer name="b" type="text"/> }
+expectedFailures:
+    js:
+        ref: "#3311"
+        reason: "no diagnostic, and an answer with no input"
+        fails:
+            - "after the load: shows"
+            - 'no error at "<answer name=\"a\"/>"'
+            - 'no error at "<answer name=\"b\" type=\"text\"/>"'
+```
+
+```yaml case
+name: a letter grade is a math with a blank, which nothing equals, with a warning, and with type="text" it is graded
+principle: [VALUES-1.3, math.display-blanks]
+doenetML: |
+    <answer name="a">A+</answer><answer name="b" type="text">A+</answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "0 0" }]
+    diagnostics: &g [{ level: warning, marks: <answer name="a">A+</answer> }]
+steps:
+    - { do: typeMath, name: a, value: A+, expect: { diagnostics: *g } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0 0" }], diagnostics: *g } }
+    - { do: typeText, name: b, value: A+, expect: { diagnostics: *g } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }], diagnostics: *g } }
+expectedFailures:
+    js:
+        ref: "#3490"
+        reason: "`A+` is one symbol, which equals itself, with no warning"
+        fails:
+            - 'no warning at "<answer name=\"a\">A+</answer>"'
+            - "after step 2 (submit): p shows"
+            - "after step 4 (submit): p shows"
+    cells:
+        ref: "#3490"
+        reason: "`A+` is one symbol, which equals itself"
+        fails:
+            - "after step 2 (submit): p shows"
+            - "after step 4 (submit): p shows"
+```
+
 ```yaml case
 name: plain text with nothing to decide its type is a math
 doenetML: <answer name="a">x+1</answer><p>$a.creditAchieved</p>
@@ -1997,6 +2055,50 @@ the same order, and an `unorderedCompare` written beside it is ignored, a warnin
 value written, no `unorderedCompare`), it changes nothing and is a warning at it (DIAGNOSTICS-2.8).
 A set's elements have no positions, so a set compares as a set under it (ANSWERS-1.6), in whole or
 in part, and where only sets are compared it changes nothing: a warning at it.
+
+```yaml case
+name: a response written to all its decimals is right by default, as one whose roundoff is its own, and exactly compared with an allowed error of 0
+principle: boolean.allowed-error
+doenetML: |
+    <answer name="a">1/3</answer><answer name="b">1</answer><answer name="c">sqrt(2)</answer><answer name="d">10^20+1</answer>
+    <answer name="e" allowedErrorInNumbers="0">1/3</answer><answer name="f" allowedErrorInNumbers="0.01">e^3</answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: a, value: "0.3333333333333333", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0 0 0 0 0" }] } }
+    - { do: typeMath, name: b, value: "0.999999999999999", expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 1 0 0 0 0" }] } }
+    - { do: typeMath, name: c, value: "1.4142135623730951", expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 1 1 0 0 0" }] } }
+    - { do: typeMath, name: d, value: "10^{20}+2", expect: {} }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 1 1 0 0 0" }] } }
+    - { do: typeMath, name: e, value: "0.3333333333333333", expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1 1 1 0 0 0" }] } }
+    - { do: typeMath, name: f, value: "20.5", expect: {} }
+    - { do: submit, name: f, expect: { showsOf: [{ name: p, shows: "1 1 1 0 0 0" }] } }
+    - { do: typeMath, name: f, value: "20.2", expect: {} }
+    - { do: submit, name: f, expect: { showsOf: [{ name: p, shows: "1 1 1 0 0 1" }] } }
+expectedFailures:
+    js:
+        ref: "#5963"
+        reason: "the error allowed is never less than 1e-12"
+        fails:
+            - "after step 10 (submit): p shows"
+            - "after step 12 (submit): p shows"
+            - "after step 14 (submit): p shows"
+    cells:
+        ref: "#5963"
+        reason: "two plain numbers are compared exactly, and e^3 takes the error twice over"
+        fails:
+            - "after step 2 (submit): p shows"
+            - "after step 4 (submit): p shows"
+            - "after step 6 (submit): p shows"
+            - "after step 8 (submit): p shows"
+            - "after step 10 (submit): p shows"
+            - "after step 12 (submit): p shows"
+            - "after step 14 (submit): p shows"
+```
 
 ```yaml case
 name: simplifyOnCompare and expandOnCompare without symbolicEquality change nothing, with a warning
@@ -6530,11 +6632,32 @@ expectedFailures:
 **Statement.** An `<answer extend>` is the same answer again (REFERENCES-1.9): it shows the same
 inputs, and shares their responses, its submissions, credit and `justSubmitted`, a submission of
 either being a submission of both. So it can't change what is graded: an input, an award or another
-response written in it is an error at load, as is a grading attribute (`weight`); a `<label>` and
-appearance attributes are allowed. A `copy` is an answer of its own (COPIES-1.1), with its own
+response written in it is an error at load, as is a grading attribute (`weight`); a `<label>`,
+`disabled` and appearance attributes are allowed. A `copy` is an answer of its own (COPIES-1.1), with its own
 inputs, submissions and credit, and may write inputs and awards of its own; its responses are
 reached by its source's names (ANSWERS-1.2). A `copyWithState` is a copy starting from its source's
 state (COPIES-1.2). Each keeps its submissions through a reload.
+
+```yaml case
+name: an extend of an answer may write disabled, which is its own, and shares the submission
+principle: [answer.extend-copy, REFERENCES-1.9]
+doenetML: |
+    <answer name="a"><mathInput name="mi"/>x</answer>
+    <answer name="b" extend="$a" disabled/>
+    <p name="p">$a.disabled $b.disabled $b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "false true 0" }] }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "false true 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5965"
+        reason: "disabled is an error, as an attribute that decides the grade is"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error doenet-e0083 at "<answer name=\"b\" extend=\"$a\" disabled/>"'
+            - "after step 2 (submit): p shows"
+```
 
 ```yaml case
 name: an extend shares the answer's submission and a copy has its own, through a reload
@@ -8565,6 +8688,55 @@ Where a boxed or collapsible section, or a problem, has a `showCorrectness` of `
 says nothing of the credit either: it keeps the color it has before anything is submitted,
 `notStartedColor`, whatever is submitted in it.
 
+A section's own check-work button says only that the work was submitted where the section's
+`showCorrectness` is `false`. Where every answer in a section hides its correctness, the section
+hides its own too, its button and its heading as with `showCorrectness="false"`, since either would
+tell how they did. Where some answer in it shows its correctness, the section's own setting decides,
+for its author asked for both.
+
+```yaml case
+name: a section whose answers all hide their correctness hides its own, on its button and its heading, and one with an answer that shows it follows its own setting
+doenetML: |
+    <section name="s" boxed sectionWideCheckWork><answer name="a" showCorrectness="false">x</answer><answer name="b" showCorrectness="false">y</answer></section>
+    <section name="t" boxed sectionWideCheckWork><answer name="c" showCorrectness="false">x</answer><answer name="d">y</answer></section>
+expect: { renders: { s: { checkWork: { state: unsubmitted } }, t: { checkWork: { state: unsubmitted } } } }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: typeMath, name: b, value: y, expect: {} }
+    - { do: submit, name: s, expect: { renders: { s: { checkWork: { state: submitted }, titleColor: "var(--mainGray)" } } } }
+    - { do: typeMath, name: c, value: x, expect: {} }
+    - { do: typeMath, name: d, value: y, expect: {} }
+    - { do: submit, name: t, expect: { renders: { t: { checkWork: { state: correct }, titleColor: "var(--lightGreen)" } } } }
+expectedFailures:
+    js:
+        ref: "#5964"
+        reason: "the section's button and heading say that the answers are right"
+        fails:
+            - "after step 3 (submit): renders s: checkWork.state"
+            - "after step 3 (submit): renders s: titleColor"
+    cells:
+        ref: "#5964"
+        reason: "the section's button and heading say that the answers are right"
+        fails:
+            - "after step 3 (submit): renders s: checkWork.state"
+            - "after step 3 (submit): renders s: titleColor"
+```
+
+```yaml case
+name: a section's button says only that the work was submitted where the section hides correctness
+doenetML: <section name="s" sectionWideCheckWork showCorrectness="false"><answer name="a">x</answer></section>
+expect: { renders: { s: { checkWork: { state: unsubmitted } } } }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: s, expect: { renders: { s: { checkWork: { state: submitted } } } } }
+expectedFailures:
+    cells:
+        ref: "#5846"
+        reason: "the button says that the answer is right"
+        fails:
+            - "after step 2 (submit): renders s: checkWork.state"
+```
+
 ```yaml case
 name: a section's and a paragraph's showCorrectness pass to the answers in them
 doenetML: |
@@ -8925,6 +9097,12 @@ hand-graded answer's, say. `submitLabel` gives it a label of its own, used eithe
 `$a.submitLabel` is the label it has. `submitLabelNoCorrectness` is an older spelling of
 `submitLabel`: it means the same, with a warning at it that it is deprecated, and does nothing beside a
 `submitLabel`.
+
+Pressing Enter in an answer's input submits the answer when that input is the only one of the
+answer's that shows. Where more than one shows, as with two inputs or one that a
+`<conditionalContent>` adds, Enter only enters the value, for the other may not be filled in yet,
+and the button submits. (Which key was pressed is the renderer's, so no case here checks it.)
+
 
 ```yaml case
 name: the button's label follows showCorrectness, and an authored one is used either way

@@ -6136,17 +6136,21 @@ doenetML: |
     <math name="a">$b</math><math name="b">$a</math><p>$a.bogus</p>
     <math name="c" extend="$d"/><math name="d" extend="$c"/><p>$c.bogus</p>
 expect:
-    diagnostics: [{ level: error, marks: $b }, { level: error, marks: $a }, { level: error, marks: $a.bogus }, { level: error, marks: '<math name="c" extend="$d"/>' }, { level: error, marks: '<math name="d" extend="$c"/>' }]
+    diagnostics: [{ level: error, marks: $b }, { level: error, marks: $a }, { level: error, marks: $a.bogus }, { level: error, marks: $d }, { level: error, marks: $c }]
 expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error of a cycle is at the tag, not at the reference"
+        fails:
+            - 'no error at "$d"'
+            - 'no error at "$c"'
+            - 'unexpected error doenet-e0005 at "<math name=\"c\"'
+            - 'unexpected error doenet-e0005 at "<math name=\"d\"'
     cells:
         ref: "#5867"
         reason: "no error at the property"
         fails:
             - 'after the load: no error at "$a.bogus"'
-            - 'after the load: no error at "<math name=\"c\" extend=\"$d\"/>"'
-            - 'after the load: no error at "<math name=\"d\" extend=\"$c\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "$d"'
-            - 'after the load: unexpected error doenet-e0005 at "$c"'
 ```
 
 ```yaml case
@@ -7578,6 +7582,9 @@ an iteration not made yet.
   polyline, a vector's `head`, `tail` or `displacement`, and a point, a vector or a line with such a
   value in its content, also where a list, a number, a point or a function between them passes it
   on. While the input is empty, or holds what isn't coordinates, the object isn't drawn.
+- **An attribute a module declares has one where a reader can clear what it is given,** from an
+  input (`n="$mi"`) or from a value an input is bound to (`n="$m"`): the module reads a blank then,
+  whatever it does with it.
 - **A setting a reader can clear has one, also where a blank has a meaning of its own.** With
   `<constrainToGrid dx="$dx"/>`, clearing `dx` leaves `x` unconstrained (point.constraints): the blank
   keeps that meaning, and there is an info at `dx="$dx"`, at load.

@@ -382,8 +382,8 @@ not one that writes the attribute itself (ATTRIBUTES-2.4).
 **Exceptions.**
 - A component that is fixed refuses the change: INHERITANCE-1.1.
 - A component's layout isn't written by a reader: a change to a graph's `size`, `width` or
-  `aspectRatio` through a bound input is refused, and the input shows the value again (as decided
-  on #3250; `graph.bound-input`).
+  `aspectRatio`, or to an image's `size` or `width`, through a bound input is refused, and the input
+  shows the value again (as decided on #3250; `graph.bound-input`, `image.size`).
 
 **Related.** ATTRIBUTES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.7, SAVING-2.1.
 
