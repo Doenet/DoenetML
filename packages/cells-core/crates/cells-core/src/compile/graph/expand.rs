@@ -1216,13 +1216,6 @@ impl<'c> Stamp<'c> {
                     "<collect from> cannot be indexed by a cell".into(),
                 )),
             }
-            if let Some(tag) = self.unlike_layout(at, component_type) {
-                let error = Error::Unsupported(format!(
-                    "a <collect> of <{tag}>s where one of them reads a value that gives its entries or how many it has"
-                ));
-                self.need_live_lists(&all.found, error);
-                return;
-            }
         }
         let Gathering {
             mut found,
@@ -1613,32 +1606,6 @@ impl<'c> Stamp<'c> {
             cap,
             otherwise: Box::new(otherwise),
         });
-    }
-
-    /// The tag of a list among what a collect of `listed` gathers from,
-    /// `at`, that is laid out another way than they are
-    /// ([`laid_out_otherwise`](crate::components::values::list::laid_out_otherwise)):
-    /// it would be left out, with nothing to say so.
-    fn unlike_layout(&self, at: At, listed: ComponentType) -> Option<&'static str> {
-        use crate::components::values::list::{is_settled_list, laid_out_otherwise};
-        if !is_settled_list(listed) {
-            return None;
-        }
-        let mut left = match at {
-            At::Comp(root) => self.children(root),
-            At::Iter(s) => self.root_children(s),
-            _ => return None,
-        };
-        while let Some(k) = left.pop() {
-            let ty = self.component_type(k);
-            if laid_out_otherwise(ty, listed) {
-                return ty.def().tags.first().copied();
-            }
-            if ty != listed && ty.collected_through() {
-                left.extend(self.children(k));
-            }
-        }
-        None
     }
 
     /// The repeats whose iterations enclose template `t`, innermost first.

@@ -9,7 +9,7 @@ use cells_core::Document;
 use cells_core::testing::test_utils::load;
 
 const REPEAT: &str = r#"<setup><repeat name="c" for="1 2" valueName="i"><list type="number" name="l">$i 5</list></repeat></setup>"#;
-const NUMBERS: &str = r#"<setup><group name="g"><list type="number">1 2</list><list type="number">3 4 5</list></group><collect name="c" componentType="numberList" from="$g"/></setup>"#;
+const NUMBERS: &str = r#"<setup><repeat name="c" for="2 3" valueName="k"><list type="number"><repeatForSequence length="$k" valueName="v"><number>$v+2*($k-2)</number></repeatForSequence></list></repeat></setup>"#;
 
 fn shown(doc: &Document) -> String {
     doc.rendered_text(doc.resolve_path("p").unwrap())
@@ -94,10 +94,6 @@ fn the_lists_whole_are_a_list_of_lists() {
         (NUMBERS, "<sum>$c</sum>"),
         (NUMBERS, "<sort>$c</sort>"),
         (NUMBERS, "<list>$c</list>"),
-        (
-            NUMBERS,
-            "<list><collect componentType=\"numberList\" from=\"$g\"/></list>",
-        ),
         (NUMBERS, "<list type=\"number\">0 $c</list>"),
         (NUMBERS, "<count>$c</count>"),
         (

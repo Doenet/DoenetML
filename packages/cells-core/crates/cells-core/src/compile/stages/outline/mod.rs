@@ -2099,32 +2099,32 @@ impl<'a> Outlining<'a> {
                 // A tag in another case is a name, applied with a warning for
                 // one release (NAMES-1.1, #3163).
                 let tag = text.trim();
-                let (found, other_case) = match ComponentType::from_tag(tag)
-                    .or_else(|| crate::components::values::list::gathered_by_tag(tag))
-                {
+                let (found, other_case) = match ComponentType::from_tag(tag) {
                     Some(k) => (Some(k), None),
                     None => match ComponentType::ALL
                         .iter()
                         .filter(|k| !k.def().flags.internal)
                         .flat_map(|&k| k.def().tags.iter().map(move |&t| (t, k)))
-                        .chain(crate::components::values::list::gathered_tags())
                         .find(|(t, _)| t.eq_ignore_ascii_case(tag))
                     {
                         Some((t, k)) => (Some(k), Some(t)),
                         None => (None, None),
                     },
                 };
-                // At the attribute (DIAGNOSTICS-2.4).
-                let component_type = found
-                    .filter(|k| k.copyable() || k.def().flags.gathered_whole)
-                    .ok_or_else(|| Error::BadCollectType(tag.into()).at_attr(&written))?;
-                // What it gathers would be a list of lists (LISTS-2.11).
-                if crate::components::values::list::is_list(component_type) {
+                // What it gathers would be a list of lists (LISTS-2.11), by the
+                // tag of a list or of one `<list>` replaced (#4804).
+                if found.is_some_and(crate::components::values::list::is_list)
+                    || crate::components::values::list::was_typed_list(tag)
+                {
                     let what = format!(
                         "a <collect> of lists (componentType=\"{tag}\"), a list of lists: write the type of their entries"
                     );
                     return Err(Error::Unsupported(what).at_attr(&written));
                 }
+                // At the attribute (DIAGNOSTICS-2.4).
+                let component_type = found
+                    .filter(|k| k.copyable() || k.def().flags.gathered_whole)
+                    .ok_or_else(|| Error::BadCollectType(tag.into()).at_attr(&written))?;
                 if let Some(suggestion) = other_case {
                     let collect = d.str(el).to_string();
                     let mut warning = Diagnostic::warning(

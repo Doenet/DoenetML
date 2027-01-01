@@ -169,12 +169,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "componentType=\"list\""'
             - 'after the load: no error at "componentType=\"numberList\""'
-    cells:
-        ref: "#4804"
-        reason: "no error for `numberList`, which gathers the list of numbers"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "componentType=\"numberList\""'
 ```
 
 ### collect.inside-source: a collect written inside what it gathers from is an error at its `from`
