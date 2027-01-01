@@ -110,7 +110,15 @@ impl Dast {
                 return None;
             }
         }
-        let holder = holder?;
+        // In what holds it, as a paragraph.
+        let mut holder = holder?;
+        while !matches!(self.str(holder), "conditionalContent" | "select") {
+            let mut within = (self.children(holder).iter().copied()).filter(|&k| {
+                self.kind(k) == NodeKind::Element
+                    && (self.str(k).ends_with("Input") || self.holds_input(k))
+            });
+            holder = within.next().filter(|_| within.next().is_none())?;
+        }
         let case = |&k: &NodeId| {
             self.kind(k) == NodeKind::Element && matches!(self.str(k), "case" | "else" | "option")
         };
