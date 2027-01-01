@@ -12,11 +12,15 @@ For someone fixing a spec case. All paths are under `packages/cells-core/crates/
 | Repeats, lists, collects | `compile/stages/outline/lists.rs`, `repeat_items.rs`; `compile/stages/plan/lists.rs`, `iterates.rs` | `build/expand/mod.rs`, `build/expand/aggregate.rs` |
 | Conditions and answers | `compile/stages/plan/condition.rs`, `answer.rs` | `compile/read/answer.rs`, `document/act.rs` (submit, trigger) |
 | Math text read wrongly | `compile/read/maths.rs` | `sym/engine.rs` |
+| LaTeX read wrongly (typed, or `format="latex"`) | `sym/latex_input.rs`, `convert_latex` in `sym/engine.rs` | `sym/parse_opts.rs` |
+| What a reference in a math may hold | `compile/stages/seal/types.rs` (`LeafShape`) | `build/expand/math.rs`, `compile/graph/math.rs`, which must agree with it |
 | Text, latex or number formatting | `compile/stages/plan/display.rs` | the `*_text` and `*_latex` methods of `plan/ctx.rs` |
+| Which digits an entry or an item is shown with | `shown_by` in `plan/lists.rs`, `settings_of_pieces` in `plan/repeat_literal.rs`, `item_holds_entries_settings` in `plan/iterates.rs` | `document/display.rs` for the view |
 | A drag or a typed value goes to the wrong place | `tick/invert.rs` | the operator's inverse in `program/` |
 | Right value, wrong in the renderer | `view/graph.rs`, `view/elements.rs`, `view/rest.rs` | `packages/doenetml-core/src/cells/bridge/` (stream P1's) |
 | A selection's or a sequence's parameters, checked at load | `compile/graph/eval.rs` (`check_choices`, `check_sequence`), `compile/graph/eval/combos.rs` | `compile/graph/define.rs` (what a reader can change) |
 | A request refused, or reaching its source twice | `compile/graph/refuse.rs`, `program/refuse.rs` | `tick/invert.rs` |
+| A property after an index or of an item (`$l[2].text`) | `compile/stages/outline/entry_rows.rs` | `compile/read/refs.rs` |
 | A property after a select or a conditional (`$s.x`) | `compile/stages/outline/branch_props.rs`, `repeat_copies.rs` (`wrap_indexed_refs`) | the choice part of `compile/read/refs.rs` |
 | A tag made from what each case or option holds | `compile/stages/outline/copies.rs` (`hold_what_each_holds`) | |
 | An attribute read back as a property or by the view (`boxed`, `hide`) | `components/derived.rs`, `compile/stages/plan/display.rs` | `document/request.rs` (`attr_through`) |
@@ -45,3 +49,4 @@ See what an earlier fix of the same kind touched, before searching the code:
 
 - Ask for everything you already know you need in one command.
 - Cut output at the source (`grep -m`, `sed -n`, `tail`), and read more only if it wasn't enough.
+- Run the native tests near a change with `node scripts/test-all.mjs <filter>...` in `packages/cells-core`. It builds the test files as one binary, which is sooner than linking each one; with no filter it runs them all.
