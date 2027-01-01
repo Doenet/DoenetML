@@ -2079,15 +2079,45 @@ impl Outlining<'_> {
         });
         // A collection (a repeat) is no component a copy is made of: an
         // error where it is read (REFERENCES-2.2).
+        let groups = ty0.plays(Role::Group);
         if !all_same
-            || (ty0.copyable() && !values)
-            || ty0.plays(Role::Group)
+            || (ty0.copyable() && !values && !groups)
+            || (groups && !self.groups_of_more(*cid, path))
             || rd.iface_collection(*cid, path).is_some()
             || (def.branches.iter().zip(&xs)).any(|(&b, &x)| rd.collection_item(b, x).is_some())
         {
             return None;
         }
         Some((def.at.0, def.at.1, k, xs))
+    }
+
+    /// Whether name `path` of select `cid` is in each option a group, in
+    /// one or more of them of more than the one value it would stand for
+    /// (`$s.go` of `<group name="go"><p/><p/></group>`, #3894).
+    fn groups_of_more(&self, cid: ChoiceId, path: &[crate::compile::ir::names::NameId]) -> bool {
+        let rd = self.rd();
+        let mut more = false;
+        for &b in &self.settled.choices[cid.index()].branches {
+            let NameHit::One(x) = rd.iface_hit(b, path) else {
+                return false;
+            };
+            let el = &self.outlined(b).elems[x.index()];
+            if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+                return false;
+            }
+            let mut held = (el.children.iter()).filter(|c| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                c => !rd.never_shown(b, c),
+            });
+            more |= match (held.next(), held.next()) {
+                (Some(&Child::Elem(k)), None) => {
+                    !self.outlined(b).elems[k.index()].component_type.copyable()
+                }
+                (_, None) => false,
+                (_, Some(_)) => true,
+            };
+        }
+        more
     }
 
     /// Give copy `e` of template `t`, of pick `k` of select `sel` (reference
@@ -5717,12 +5747,12 @@ impl Outlining<'_> {
                     ty.container() || ty.plays(Role::Root)
                 });
                 let ty = self.rd().iface_join(cid, &path)?;
-                return (shown
-                    && ty.container()
+                let whole = ty.container()
                     && !ty.copyable()
                     && ty.def().machinery.is_none()
-                    && ty.structure_kind().is_none())
-                .then_some((p, Role::Group.ty()));
+                    && ty.structure_kind().is_none();
+                return (shown && (whole || self.groups_of_more(cid, &path)))
+                    .then_some((p, Role::Group.ty()));
             }
             let (rt, r) = if through_iteration {
                 match self.rd().ref_target(&self.ar, t, p) {
