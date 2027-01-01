@@ -10,5 +10,5 @@ a match to a response hidden after it does not count while it is hidden: cells 6
 a disabled matching takes no match: cells 35 · essential 7 · constant 18 · instrs 9 · components 5
 a matching's own showCorrectness hides its item feedback: cells 132 · essential 24 · constant 50 · instrs 55 · components 17
 disableAfterCorrect closes it once a submission earns full credit: cells 55 · essential 9 · constant 30 · instrs 15 · components 10
-disableAfterCorrect written with a reference is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
+disableAfterCorrect written with a reference to what can change is refused: cells 41 · essential 10 · constant 20 · instrs 10 · components 7
 a premise's and a response's text: cells 83 · essential 9 · constant 60 · instrs 13 · components 12

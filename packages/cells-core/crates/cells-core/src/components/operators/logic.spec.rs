@@ -51,14 +51,19 @@ spec! {
         expect { "a.value" = 1, "o.value" = 0 }
     }
 
-    case "of no operands, and of one or several implications" {
+    case "of no operands, and of an implication of one" {
         doenet r#"<and name="a"/><or name="o"/><xor name="x"/><iff name="i"/>
-                  <implies name="i0"/><implies name="i1">true</implies>
-                  <implies name="i3">false false false</implies>"#;
+                  <implies name="i0"/><implies name="i1">true</implies>"#;
         expect {
             "a.value" = 1, "o.value" = 0, "x.value" = 0, "i.value" = 1,
-            "i0.value" = 1, "i1.value" = 0, "i3.value" = 0,
+            "i0.value" = 1, "i1.value" = 0,
         }
+    }
+
+    // #4839: it was false, with nothing said.
+    case "an implication of three operands is an error" {
+        doenet r#"<implies>false false false</implies>"#;
+        diagnostics["cells-banned"]
     }
 
     // A boolean cannot hold a blank, so one made from a missing operand is

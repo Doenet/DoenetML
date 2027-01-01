@@ -5,7 +5,7 @@ matchBlanks (ANSWERS-1.9): cells 110 · essential 40 · constant 24 · instrs 44
 an outside input is no response of an answer with an input: cells 214 · essential 78 · constant 45 · instrs 89 · components 30
 a response no award reads leaves justSubmitted true: cells 108 · essential 42 · constant 24 · instrs 40 · components 13
 a container's disableAfterCorrect passes to the answers in it: cells 197 · essential 61 · constant 43 · instrs 86 · components 19
-a container's disableAfterCorrect written with a reference is refused: cells 19 · essential 4 · constant 15 · instrs 0 · components 4
+a container's disableAfterCorrect written with a reference is an error at it: cells 51 · essential 16 · constant 19 · instrs 14 · components 5
 a response a branch not picked reads leaves justSubmitted true: cells 70 · essential 25 · constant 18 · instrs 26 · components 15
 a response in an undecided part of a condition clears justSubmitted: cells 80 · essential 26 · constant 17 · instrs 36 · components 9
 an outside text input is credited at the submission: cells 59 · essential 21 · constant 19 · instrs 18 · components 6
@@ -85,7 +85,7 @@ referencesAreResponses naming an index into a group of one: cells 50 · essentia
 a hand-graded answer types into an input and earns nothing: cells 84 · essential 35 · constant 24 · instrs 23 · components 7
 a hand-graded answer is complete once any response holds an entry: cells 233 · essential 109 · constant 35 · instrs 87 · components 35
 refused: a text answer with nothing to check: cells 8 · essential 0 · constant 8 · instrs 0 · components 2
-refused: handGraded given by a reference: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
+refused: handGraded given by a reference to what can change: cells 11 · essential 3 · constant 8 · instrs 0 · components 4
 a text answer compares with a text child that extends: cells 39 · essential 11 · constant 16 · instrs 11 · components 5
 inputs naming the answer by forAnswer are its responses: cells 185 · essential 73 · constant 30 · instrs 80 · components 22
 inputs of several types, each read by a when, grade: cells 135 · essential 47 · constant 28 · instrs 58 · components 19

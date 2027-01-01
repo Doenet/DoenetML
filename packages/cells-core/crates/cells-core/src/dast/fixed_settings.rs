@@ -17,6 +17,7 @@ use crate::components::{AttrKind, ComponentType, VariantDecl};
 /// The attributes a reference may not give, whatever it names: those of
 /// TYPES-2.5, and the others ATTRIBUTES-1.2 lists as written literally.
 const WRITTEN_LITERALLY: &[&str] = &[
+    "type",
     "componentType",
     "columnTypes",
     "sortByProp",
@@ -37,16 +38,6 @@ const WRITTEN_LITERALLY: &[&str] = &[
     "valueName",
     "indexName",
     "prop",
-];
-
-/// The tags whose `type` is a word of their own, not the type of what they
-/// hold (TYPES-2.5): a kind of chart, a distribution, a part of a math.
-const OWN_TYPE: &[&str] = &[
-    "chart",
-    "extractMath",
-    "sampleMultivariateRandomNumber",
-    "sampleRandomNumbers",
-    "selectRandomNumbers",
 ];
 
 /// Settings a planner reads as their text with no [`AttrKind`] that says so,
@@ -99,7 +90,6 @@ const BY_HAND: &[(&str, ValueKind, &[&str])] = &[
     ("code", ValueKind::Text, &["feedbackDefinition"]),
     ("text", ValueKind::Text, &["feedbackDefinition"]),
     ("renderer", ValueKind::Text, &["graph"]),
-    ("type", ValueKind::Text, &["chart"]),
 ];
 
 /// The kind of value `attr` of a `<tag>` takes, where [`BY_HAND`] has it.
@@ -119,7 +109,6 @@ enum Fixed {
 /// Whether attribute `attr` of a `<tag>` is read as its text alone.
 fn is_read_as_text(tag: &str, attr: &str) -> bool {
     !(WRITTEN_LITERALLY.iter()).any(|w| same_attr(w, attr))
-        && (!same_attr("type", attr) || OWN_TYPE.contains(&tag))
         && (by_hand(tag, attr).is_some()
             || ComponentType::from_tag(tag).is_some_and(|ty| {
                 (ty.def().attributes.iter()).any(|a| same_attr(a.name, attr) && of_text(a.kind))

@@ -161,10 +161,10 @@ spec! {
         expect { "a.credit" = 1, "a.numSubmissions" = 2 }
     }
 
-    // Only a literal is read, as on an answer: refused, not passed over.
-    case "a container's disableAfterCorrect written with a reference is refused" {
+    // Only a literal is read, as on an answer: an error at it.
+    case "a container's disableAfterCorrect written with a reference is an error at it" {
         doenet r#"<booleanInput name="g"/><section disableAfterCorrect="$g"><answer>x</answer></section>"#;
-        diagnostics ["cells-unsupported"]
+        diagnostics ["doenet-e0090"]
     }
 
     // answer.just-submitted: a response behind a branch not picked changes no
