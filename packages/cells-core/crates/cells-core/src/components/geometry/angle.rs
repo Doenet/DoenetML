@@ -37,16 +37,17 @@ component! {
         degrees: by_planner { rendered, expr_of: degreesExpr },
         radiansExpr: by_planner { rendered, expr_of: radiansExpr },
         degreesExpr: by_planner { rendered, expr_of: degreesExpr },
-        x1: by_planner { rendered },
-        y1: by_planner { rendered },
-        x2: by_planner { rendered },
-        y2: by_planner { rendered },
+        // Its three points, which the current core's has no name for.
+        x1: by_planner { rendered, unnamed },
+        y1: by_planner { rendered, unnamed },
+        x2: by_planner { rendered, unnamed },
+        y2: by_planner { rendered, unnamed },
         // The third point: the third `through` point, else the point a
         // unit from the vertex at the measure from the first ray, as the
         // current core's `points` has it. Drawn through by the PreFigure
         // conversion (CORE-REQUESTS row 220).
-        x3: by_planner { rendered },
-        y3: by_planner { rendered },
+        x3: by_planner { rendered, unnamed },
+        y3: by_planner { rendered, unnamed },
         // The radius of its arc, as given: math, kept as written as a
         // measure is (`radiusExpr` its expression), else 1; and whether a
         // right angle is drawn as a square, 0/1, else 1 (ADR 0107). Each
@@ -65,9 +66,6 @@ component! {
         maskLabel: echo("false"),
         chooseReflexAngle: by_planner,
         inDegrees: echo("false"),
-    }
-    combined_props {
-        points: [x1, y1, x2, y2, x3, y3],
     }
     alternate_names {
         value: radians,
