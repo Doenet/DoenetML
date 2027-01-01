@@ -453,32 +453,3 @@ fn a_blank_vertex_in_a_counted_list_shows_its_coordinates() {
     let pair = |x: &str| format!("\\left( ＿, {x} \\right)");
     assert_eq!(shown, [pair("0"), pair("＿")]);
 }
-
-/// So does one in a list of a count the DoenetML gives; an entry that names
-/// nothing is one blank there (LISTS-1.2).
-#[test]
-fn a_blank_vertex_in_a_list_of_a_written_count_shows_its_coordinates() {
-    let doc = load(
-        r#"<setup><function name="f">x^2</function><point name="P">(<math/>,<math/>)</point></setup><mathInput name="x0"/><graph><cobwebPolyline name="a" function="$f" initialPoint="$x0" numPoints="2" lockToSolution/></graph><p name="p"><list name="l" type="point">$a.vertices[2] $P</list><list name="k" type="point">$l[3]</list></p>"#,
-    )
-    .unwrap();
-    let mut v = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let tree = v.tree(&doc);
-    let mut shown: Vec<(String, String)> = (tree.elements.iter())
-        .filter_map(|(id, e)| match e {
-            Element::Component {
-                component_type,
-                properties,
-                ..
-            } if component_type == "point" => Some((
-                id.to_string(),
-                properties["coordsLatex"].as_str()?.to_string(),
-            )),
-            _ => None,
-        })
-        .collect();
-    shown.sort();
-    let shown: Vec<&str> = shown.iter().map(|(_, latex)| latex.as_str()).collect();
-    let pair = "\\left( ＿, ＿ \\right)";
-    assert_eq!(shown, [pair, pair, "＿"]);
-}

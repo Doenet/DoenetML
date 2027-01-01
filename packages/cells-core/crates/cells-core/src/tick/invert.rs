@@ -30,7 +30,7 @@ use crate::index::CellIdx;
 use crate::order::InOrder;
 use crate::program::Produced;
 use crate::program::{InstrIdx, Program, SymRun};
-use crate::program::{Op, RigidOpts, SymKind, TextRead, VecOp, shape_pivot};
+use crate::program::{Op, PairBy, RigidOpts, SymKind, TextRead, VecOp, shape_pivot};
 use crate::sym::{Handle, math_ops};
 use crate::tick::Request;
 use crate::tick::rigid::{Drag, same};
@@ -693,15 +693,14 @@ impl RequestEngine<'_> {
             let mut consistent = true;
             // `realize` gives one value per requested cell: two per point.
             for (p, &[rx, ry]) in pts.iter().zip(realized.as_chunks::<2>().0) {
-                // One asked where it is, that what the others write moves
-                // (the opposite corner of a rectangle whose corners read one
-                // value), is held back by nothing: no shift of them.
-                if at_rest(self.cells, p) {
-                    continue;
-                }
                 let (sx, sy) = (rx - p.values[0], ry - p.values[1]);
                 if sx.abs() > REALIZED_TOL || sy.abs() > REALIZED_TOL {
                     n_held += 1;
+                    // One asked where it is, that what the others write moves
+                    // (the opposite corner of a rectangle whose corners read
+                    // one value, the head of a vector given by its
+                    // displacement), is held back by nothing: no shift.
+                    consistent &= !at_rest(self.cells, p);
                     match shift {
                         None => shift = Some((sx, sy)),
                         Some((px, py))
@@ -1521,9 +1520,10 @@ impl RequestEngine<'_> {
     /// own, in their order.
     fn writes_by_entry(&self, op: Op) -> bool {
         // A place, then a size or another place (a rectangle's): the first
-        // wins where both write one value (INTERACTION-2.4).
+        // wins where both write one value (INTERACTION-2.4). A vector's
+        // displacement is what its tail's write leaves of its head's.
         if let Op::Vec(_, _, v, _) = op {
-            return matches!(self.program.vecs.get(v.index()), Some(VecOp::Pair { .. }));
+            return matches!(self.program.vecs.get(v.index()), Some(VecOp::Pair { by, .. }) if !matches!(by, PairBy::Offset | PairBy::Back));
         }
         match self.sym_kind(op) {
             Some(

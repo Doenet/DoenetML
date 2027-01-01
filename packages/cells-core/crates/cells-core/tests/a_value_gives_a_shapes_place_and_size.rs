@@ -134,3 +134,25 @@ fn a_corner_dragged_writes_its_own_coordinates() {
         corner_gives(center, k, want);
     }
 }
+
+/// An end of a vector whose displacement and head are one value: the drag of
+/// its tail changes it, though the head is asked to stay (INTERACTION-1.5).
+#[test]
+fn a_vector_written_from_its_own_displacement() {
+    for vector in [
+        r#"<vector name="h" head="$(h.displacement)" displacement="(3,4)"/>"#,
+        r#"<vector name="h" displacement="$(h.head)" head="(3,4)"/>"#,
+    ] {
+        let source = format!("<graph>{vector}</graph>");
+        let mut doc = load(&source).unwrap();
+        let h = doc.resolve_path("h").unwrap();
+        let [tail, head] = ["tail", "head"].map(|p| doc.prop_cells(h, p).unwrap());
+        let at = |c: &[cells_core::CellIdx], values| PointRequest {
+            cells: [c[0], c[1]],
+            values,
+        };
+        doc.request_points(&[at(&tail, [1.0, 1.0]), at(&head, [3.0, 4.0])]);
+        let now = [0, 1].map(|k| doc.cells[head[k].index()]);
+        assert!(now != [3.0, 4.0], "{vector}: {now:?}");
+    }
+}
