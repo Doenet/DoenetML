@@ -228,12 +228,6 @@ doenetML: |
     <problem name="a"><p>x</p></problem><problem extend="$a" name="b"/><exercise name="c"><p>y</p></exercise><exercise extend="$c" name="d"/><example name="e"><p>z</p></example><example extend="$e" name="f"/>
     <p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber $f.sectionNumber</p>
 expect: { showsOf: [{ name: p, shows: "1 2 3 4 5 6" }] }
-expectedFailures:
-    cells:
-        ref: "#5953"
-        reason: "the extend takes its source's number"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ## Title

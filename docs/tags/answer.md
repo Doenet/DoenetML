@@ -5498,13 +5498,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'unexpected error doenet-e0101 at "$a.submittedResponses.r1"'
             - "after step 2 (submit): p shows"
-    cells:
-        ref: "#3683"
-        reason: "r1 names no response of the answer"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.r1"'
-            - "after step 2 (submit): p shows"
 ```
 
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated

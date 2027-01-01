@@ -4834,13 +4834,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "$k"'
             - 'unexpected info doenet-i0014 at "<sequence'
             - 'unexpected warning doenet-w0106 at "xs='
-    cells:
-        ref: "#4976"
-        reason: "the label's text is read as the number 3, with no diagnostic"
-        fails:
-            - "after the load: s shows"
-            - "after the load: p shows"
-            - 'after the load: no error at "$k"'
 ```
 
 ---

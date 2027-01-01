@@ -2281,12 +2281,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$v.z"'
-    cells:
-        ref: "#2674"
-        reason: "a blank with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$v.z"'
 ```
 
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
