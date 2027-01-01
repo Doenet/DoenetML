@@ -6254,6 +6254,13 @@ impl Outlining<'_> {
             el.cloned = !of_select;
             el.clones_pending = true;
         }
+        // One in an iteration a reader's count may leave out (`$r[2].q`).
+        if (self.ar.refs[p.index()].steps.iter())
+            .any(|s| matches!(s, Step::Iter(ip) if ip.constant_value().is_some()))
+        {
+            let rd = Reader::new(self.dast, &self.settled);
+            rd.info_index_from_input(&mut self.ar, t, scope, p, m);
+        }
         record_read(&mut self.work.reads, t, e, p);
         self.work.to_plan.push((t, e));
         self.ref_copies.insert((t, e));

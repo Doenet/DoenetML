@@ -83,3 +83,15 @@ fn a_sequence_picked_past_the_end_is_a_blank() {
         assert_eq!(doc.rendered_text(p), want);
     }
 }
+
+/// A paragraph of an iteration a reader's count may leave out has the info
+/// a value of one has, from the load (#5180).
+#[test]
+fn a_paragraph_of_an_iteration_that_may_go_has_an_info() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><repeatForSequence name="r" to="$n" valueName="v"><p name="q">$v</p></repeatForSequence><div>$r[2].q|$r[5].q</div>"#,
+    )
+    .unwrap();
+    let infos = (doc.diagnostics().iter()).filter(|d| d.code == "doenet-i0054");
+    assert_eq!(infos.count(), 2);
+}
