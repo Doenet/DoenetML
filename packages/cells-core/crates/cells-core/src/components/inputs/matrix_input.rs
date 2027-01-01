@@ -579,7 +579,9 @@ fn bound_row(ctx: &mut ItemCtx<'_>) -> bound_row::Planned {
     bound_row::Planned {
         numColumns: Wire::own(ctx.owner(at.numColumns)),
         rowIndex: Wire::own(ctx.index()),
-        bound: Wire::own(ctx.owner(at.bound)),
+        // As the matrix its boxes are of: an entry of a tuple is a row of
+        // one box, whatever it holds (`(1, 2)` of `((1, 2), 3)`).
+        bound: Wire::computed(OpSpec::Sym(SymKind::AsMatrix), vec![ctx.owner(at.bound)]),
     }
 }
 

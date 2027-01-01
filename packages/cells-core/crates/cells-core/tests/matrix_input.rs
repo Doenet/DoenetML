@@ -250,3 +250,19 @@ fn latex_prefills_are_read_with_its_other_settings() {
         assert_eq!(common::text(&doc, "p"), format!("[[{want}]]|{want}"));
     }
 }
+
+/// Bound to a tuple, each entry of it is a box, one that is a tuple too;
+/// what is typed there is that entry, and the tuple stays one.
+#[test]
+fn a_box_bound_to_a_tuple_of_tuples_holds_one() {
+    let mut doc = load_unpruned(
+        r#"<math name="m">((1,2),(3,4),5)</math><matrixInput name="u" bindValueTo="$m"/>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "u"), "[[(1, 2)], [(3, 4)], [5]]");
+    common::type_into(&mut doc, "u[2][1][1]", "(6,x)");
+    assert_eq!(common::text(&doc, "m"), "((1, 2), (6, x), 5)");
+    common::type_into(&mut doc, "u[1][1][1]", "q");
+    assert_eq!(common::text(&doc, "m"), "(q, (6, x), 5)");
+    assert_eq!(reference::check(&doc), None);
+}
