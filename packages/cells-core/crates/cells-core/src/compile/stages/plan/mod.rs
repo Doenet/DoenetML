@@ -101,6 +101,8 @@ struct Planning<'a> {
     tables: Vec<Tables>,
     /// What planning appends to.
     ar: Arenas,
+    /// The lists whose items are being counted (`written_count`).
+    lists_counted: Vec<NodeId>,
     /// What boxing records, planning's while it runs.
     boxes: Boxes<'a>,
     /// What planning makes for linking and sealing.
@@ -344,6 +346,7 @@ impl<'a> Planning<'a> {
             collected_for_graphs: Vec::new(),
             listed_in_graphs: HashSet::default(),
             entry_flag_depth: 0,
+            lists_counted: Vec::new(),
             rd: Rows::new(rd),
             parsed,
             tables,
