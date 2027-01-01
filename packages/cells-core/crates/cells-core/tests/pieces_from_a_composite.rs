@@ -50,3 +50,19 @@ fn a_repeat_gives_a_matrix_several_rows_for_each_iteration() {
     );
     assert_eq!(common::text(&doc, "p"), "[[1, 1], [2, 1], [2, 1], [2, 2]]");
 }
+
+/// As many as there are now, and a conditional's in each iteration.
+#[test]
+fn a_repeat_of_a_length_a_value_gives_has_its_pieces() {
+    let mut doc = loaded(
+        r#"<mathInput name="n" prefill="2"/><setup><piecewiseFunction name="f"><repeatForSequence length="$n" valueName="v"><conditionalContent condition="$v != 2"><function domain="[$v,$v+1)">10$v</function></conditionalContent></repeatForSequence></piecewiseFunction></setup>
+        <p name="p">$$f(1) $$f(2) $$f(3) $$f(12) $f.domainMin $f.domainMax</p>"#,
+    );
+    assert_eq!(common::text(&doc, "p"), "10 ＿ ＿ ＿ 1 2");
+    common::type_into(&mut doc, "n", "3");
+    assert_eq!(common::text(&doc, "p"), "10 ＿ 30 ＿ 1 4");
+    common::type_into(&mut doc, "n", "12");
+    assert_eq!(common::text(&doc, "p"), "10 ＿ 30 120 1 13");
+    common::type_into(&mut doc, "n", "0");
+    assert_eq!(common::text(&doc, "p"), "＿ ＿ ＿ ＿ -∞ ∞");
+}

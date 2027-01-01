@@ -5,6 +5,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::operators::sort::live_count;
 use crate::components::values::curve;
 use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::{Error, Result};
@@ -173,10 +174,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Which of them are a collect, or a repeat, whose count a build
     // decides, each as the port of its value, the list of its points.
     let mut counted = Vec::with_capacity(n);
+    let cap = ctx.live_cap();
     for p in &data {
         counted.push(match p {
             GivenPoint::Ref(r) if ctx.names_points_collect(*r) => {
                 Some(wiring.hidden(Source::reference(*r)))
+            }
+            // A repeat of several points an iteration, its first ones and
+            // how many there are (#5464).
+            GivenPoint::Ref(r)
+                if let Some((count, items)) =
+                    (ctx.repeated_points(*r, cap)).filter(|(count, _)| count.each > 1) =>
+            {
+                let n = items.len();
+                let count = live_count(&mut wiring, n, 0, &[count]);
+                let mut args = vec![count];
+                for q in items {
+                    args.extend([0, 1].map(|j| wiring.hidden(Source::coord(q, j))));
+                }
+                let list = SymKind::LiveList {
+                    n: n as u16,
+                    width: 2,
+                    bracket: crate::sym::Bracketed::None,
+                    kinds: 0,
+                };
+                Some(wiring.hidden(Source::computed(OpSpec::Sym(list), args)))
             }
             // A repeat of points (#5464).
             GivenPoint::Ref(r) if ctx.items_count(*r).is_some() => {

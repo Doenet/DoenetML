@@ -402,6 +402,7 @@ impl Planning<'_> {
             return Some(LiveCount {
                 of: self.ar.push_ref(counted),
                 by_index: false,
+                each: 1,
             });
         }
         let (ty, count, by_index) = match span.items {
@@ -423,6 +424,7 @@ impl Planning<'_> {
         Some(LiveCount {
             of: self.ar.push_ref(counted),
             by_index,
+            each: 1,
         })
     }
 

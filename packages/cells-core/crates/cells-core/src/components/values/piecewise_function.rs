@@ -5,6 +5,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::OrRef;
 use crate::components::define::*;
+use crate::components::operators::sort::MAX_LIVE_ITEMS;
 use crate::components::values::curve::{self, graph_range, plan_domain};
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind, VecOp};
@@ -207,6 +208,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ctx.component_type());
     let mut pieces = Vec::new();
     let children = ctx.functions_held()?;
+    for &count in children.iter().flat_map(|piece| &piece.counts) {
+        let count = wiring.hidden(Source::reference(count));
+        wiring.caps(count, ctx.live_cap_from(LIVE_PIECES), MAX_LIVE_ITEMS);
+    }
     // Its variable: the one `variables` names, else its first piece's,
     // else `x` (ADR 0104).
     let (name, written) = if attrs.variables.is_empty() {
