@@ -2884,17 +2884,20 @@ impl<'a> PlanCtx<'_, 'a> {
         if node == NodeId::NONE {
             return Ok(out);
         }
+        // Of a copy, its source's come first (#4426), their conditions read
+        // as written there: in this template.
+        let nodes = self.p.choice_input_nodes(self.t, self.e);
         if self.elem().copy != crate::dast::CopyKind::Extend
-            && let Some(from) = self.extend_node()
-            && (d.children(from).iter())
+            && (self.p.choice_input_chain(self.t, self.e).iter()).any(|&(t, _)| t != self.t)
+            && (nodes.iter().flat_map(|&n| d.children(n)))
                 .any(|&k| d.kind(k) == NodeKind::Element && d.str(k) == "conditionalContent")
         {
             return Err(Error::Unsupported(
-                "a copy of a <choiceInput> with a <conditionalContent> among its choices".into(),
+                "a copy, from a repeat or a choice, of a <choiceInput> with a <conditionalContent> among its choices".into(),
             ));
         }
         let mut at = 0;
-        for &k in d.children(node) {
+        for &k in nodes.iter().flat_map(|&n| d.children(n)) {
             if d.kind(k) != NodeKind::Element {
                 continue;
             }
@@ -2928,11 +2931,10 @@ impl<'a> PlanCtx<'_, 'a> {
         let Some((at, ae, _)) = self.p.rd.enclosing_row(self.t, self.e) else {
             return false;
         };
-        let (d, node) = (self.p.rd.dast, self.p.rd.own_row(at, ae).written());
-        node != NodeId::NONE
-            && d.children(node)
-                .iter()
-                .any(|&k| d.choice_cases(k).is_some())
+        let d = self.p.rd.dast;
+        (self.p.choice_input_nodes(at, ae).iter())
+            .flat_map(|&n| d.children(n))
+            .any(|&k| d.choice_cases(k).is_some())
     }
 
     /// The error of an element whose written content is an input and

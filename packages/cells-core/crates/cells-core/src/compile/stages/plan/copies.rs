@@ -3776,7 +3776,7 @@ impl<'a> Planning<'a> {
 
     /// Choice input `e` and those it is made from, itself first, while each
     /// is a choice input: where its choices are written and its settings.
-    fn choice_input_chain(&self, t: TemplateId, e: ElemId) -> Vec<(TemplateId, ElemId)> {
+    pub(super) fn choice_input_chain(&self, t: TemplateId, e: ElemId) -> Vec<(TemplateId, ElemId)> {
         let mut out = vec![(t, e)];
         while let Some(&(t, e)) = out.last()
             && let Some(p) = self.rd.referent_row(t, e).extend

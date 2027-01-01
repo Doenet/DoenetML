@@ -781,7 +781,7 @@ fn a_cases_choices_the_core_cannot_place_are_refused() {
     let case = r#"<conditionalContent condition="$b"><choice>two</choice></conditionalContent>"#;
     for source in [
         format!("<choiceInput><choice preSelect>one</choice>{case}</choiceInput>"),
-        format!(r#"<choiceInput name="c"><choice>one</choice>{case}</choiceInput><choiceInput copy="$c"/>"#),
+        format!(r#"<repeat name="r" for="1 2"><choiceInput name="c"><choice>one</choice>{case}</choiceInput></repeat><choiceInput copy="$r[1].c"/>"#),
         format!(r#"<answer><choice credit="1">one</choice>{case}</answer>"#),
         r#"<choiceInput><conditionalContent condition="$b"><choice name="k">two</choice></conditionalContent></choiceInput><p>$k</p>"#.into(),
         r#"<choiceInput><conditionalContent name="cc" condition="$b"><choice>two</choice></conditionalContent></choiceInput>"#.into(),
