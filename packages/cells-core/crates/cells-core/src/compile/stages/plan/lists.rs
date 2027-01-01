@@ -2925,14 +2925,14 @@ impl<'a> Planning<'a> {
         // The tag as written, not the typed list it settles as.
         let row = self.rd.own_row(t, e);
         let own = match row.node {
-            NodeId::NONE => row.component_type.tag(),
-            n => self.rd.dast.str(n),
+            NodeId::NONE => row.component_type.tag().to_string(),
+            n => crate::compile::stages::lint::tag_written(self.rd.dast, n),
         };
         self.ar.error_at(
             node,
             &Error::InputNotShown {
                 input: tag.into(),
-                tag: own.into(),
+                tag: own,
             },
         );
     }

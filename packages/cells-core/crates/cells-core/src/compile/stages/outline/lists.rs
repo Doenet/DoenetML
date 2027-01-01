@@ -2355,7 +2355,7 @@ impl Outlining<'_> {
                         mark,
                         error: Box::new(Error::InputNotShown {
                             input: input.into(),
-                            tag: self.dast.str(list).into(),
+                            tag: crate::compile::stages::lint::tag_written(self.dast, list),
                         }),
                     },
                 );
@@ -2420,7 +2420,7 @@ impl Outlining<'_> {
                     input: input.into(),
                     tag: match list {
                         NodeId::NONE => "list".into(),
-                        n => self.dast.str(n).into(),
+                        n => crate::compile::stages::lint::tag_written(self.dast, n),
                     },
                 }),
             };

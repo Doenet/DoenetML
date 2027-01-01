@@ -3013,6 +3013,10 @@ impl<'a> SourceReader<'a> {
             let (&first, inside) = path.split_first()?;
             return Some((self.written_item_entries(ar, up, x, first, inside)?, false));
         }
+        // A point's coordinates (`$P.xs[$n]`), as many as are written.
+        if prop.sel.is_list_parts() && path.is_empty() && prop.name() == "xs" {
+            return Some((self.fixed_coordinates(ar, up, x)?, false));
+        }
         let ty = self.elem(up, x).component_type;
         let whole =
             Some(prop.sel) == ty.handle_sel() || ty.resolve_prop("entries") == Some(prop.sel);

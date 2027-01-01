@@ -72,7 +72,7 @@ pub(super) fn report(dast: &Dast, list: &mut Vec<Diagnostic>) {
             Some(n),
             &Error::InputNotShown {
                 input: dast.str(n).into(),
-                tag: dast.str(reader).into(),
+                tag: crate::compile::stages::lint::tag_written(dast, reader),
             },
         ));
     }

@@ -706,10 +706,12 @@ impl SourceReader<'_> {
     pub(in crate::compile) fn input_in_value(&self, n: NodeId) -> Option<Error> {
         let d = self.dast;
         let input = ComponentType::from_tag(d.str(n)).filter(|c| c.is_shown_input())?;
-        let parent = self.read_in(n).map_or("", |p| d.str(p));
+        let parent = self
+            .read_in(n)
+            .map(|p| crate::compile::stages::lint::tag_written(d, p));
         Some(Error::InputNotShown {
             input: input.tag().into(),
-            tag: parent.into(),
+            tag: parent.unwrap_or_default(),
         })
     }
 

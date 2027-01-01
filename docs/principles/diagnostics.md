@@ -2329,12 +2329,6 @@ expect:
         - { level: warning, marks: "$P.xs[$z]", quotes: ["$P.xs[$z]"] }
         - { level: info, marks: "$l[$i]", quotes: ["$l[$i]"] }
         - { level: info, marks: "$P.xs[$i]", quotes: ["$P.xs[$i]"] }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index the DoenetML fixes out of range reports nothing"
-        fails:
-            - 'after the load: no warning at "$P.xs[$z]" quoting ["$P.xs[$z]"]'
 ```
 
 ```yaml case

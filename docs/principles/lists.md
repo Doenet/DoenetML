@@ -6452,12 +6452,6 @@ expectedFailures:
             - 'after the load: p8 shows'
             - 'after the load: no error at "<slider/>" quoting ["<slider>","<numberList>"]'
             - 'after the load: unexpected error doenet-e0100 at "<slider/>"'
-    cells:
-        ref: "#4583"
-        reason: "the error in a `<numberList>` names it `<list>`"
-        fails:
-            - 'after the load: no error at "<slider/>" quoting ["<slider>","<numberList>"]'
-            - 'after the load: unexpected error doenet-e0100 at "<slider/>"'
 ```
 
 ```yaml case
