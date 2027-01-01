@@ -1683,6 +1683,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::SimplifyAssuming { expand } => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.simplify_assuming(h, handle(v(1)), expand).to_value(),
+                // A number, which nothing assumed changes.
+                None if v(0).is_finite() => v(0),
                 None => engine.blank().to_value(),
             };
         }

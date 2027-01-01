@@ -2758,6 +2758,7 @@ impl RequestEngine<'_> {
                         self.program.syms[s.index()].kind,
                         SymKind::Normalize { .. }
                             | SymKind::NormalizeBy { .. }
+                            | SymKind::SimplifyAssuming { .. }
                             | SymKind::MathOnBlank
                             | SymKind::TextOnBlank
                             | SymKind::EmptyIfMissing { text: false }

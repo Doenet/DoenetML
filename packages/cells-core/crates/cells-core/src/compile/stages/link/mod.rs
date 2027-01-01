@@ -359,12 +359,16 @@ fn math_text(
                 Some(Source::Flow(Flow::MathHandle(..) | Flow::Alias(Arg::Elem(..)))) => {
                     Some((None, expr))
                 }
-                // A math whose `simplify` is a reference holds its text
-                // under the simplify (`SymKind::NormalizeBy`).
+                // A math whose `simplify` is a reference, or which
+                // simplifies under its `assumptions`, holds its text under
+                // the simplify.
                 Some(Source::Flow(Flow::Op(op, args)))
                     if matches!(
                         **op,
-                        crate::compile::OpSpec::Sym(crate::program::SymKind::NormalizeBy { .. })
+                        crate::compile::OpSpec::Sym(
+                            crate::program::SymKind::NormalizeBy { .. }
+                                | crate::program::SymKind::SimplifyAssuming { .. }
+                        )
                     ) =>
                 {
                     match args.first() {

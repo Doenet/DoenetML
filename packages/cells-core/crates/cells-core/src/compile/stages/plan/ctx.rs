@@ -11328,6 +11328,12 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Whether math `id` is one reference to a number or a math.
+    pub(crate) fn is_one_value(&self, id: ExprId) -> bool {
+        matches!(self.p.ar.arena.get(id), Expr::Cell(p)
+            if matches!(self.ref_kind(*p), Some(ValueKind::Number | ValueKind::Math)))
+    }
+
     /// Whether math `id` reads a reference.
     pub(crate) fn reads_a_cell(&self, id: ExprId) -> bool {
         let mut leaves = Vec::new();

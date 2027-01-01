@@ -2179,7 +2179,8 @@ impl SymKind {
             SymKind::Substitute { .. }
             | SymKind::SubstituteText
             | SymKind::Normalize { .. }
-            | SymKind::NormalizeBy { .. } => 1,
+            | SymKind::NormalizeBy { .. }
+            | SymKind::SimplifyAssuming { .. } => 1,
             // The value written, to what is shown where it isn't blank
             // (VALUES-2.5, #4492).
             SymKind::MathOnBlank | SymKind::TextOnBlank => 1,
