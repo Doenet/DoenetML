@@ -8392,15 +8392,43 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             _ => return false,
         };
+        // A copy or a reference written there is followed to each element
+        // of a name on its path.
         let mut inside = vec![node];
+        let mut seen = crate::fx::HashSet::default();
         while let Some(n) = inside.pop() {
-            if n == NodeId::NONE || d.kind(n) != NodeKind::Element {
+            if n == NodeId::NONE || !seen.insert(n) {
                 continue;
             }
-            if d.str(n) == "mathInput" && d.attr_peek(n, "list").is_some() {
-                return true;
+            match d.kind(n) {
+                NodeKind::Element => {
+                    if d.str(n) == "mathInput" && d.attr_peek(n, "list").is_some() {
+                        return true;
+                    }
+                    inside.extend_from_slice(d.children(n));
+                    for from in ["extend", "copy"] {
+                        if let Some(a) = d.attr_peek(n, from) {
+                            inside.extend_from_slice(d.attr_children(a));
+                        }
+                    }
+                }
+                NodeKind::Macro => {
+                    for &part in d.macro_path(n) {
+                        let part = d.strings.get(part).trim();
+                        inside.extend(
+                            (0..d.len())
+                                .map(NodeId::from_index)
+                                .filter(|&k| d.kind(k) == NodeKind::Element)
+                                .filter(|&k| {
+                                    d.attr_peek(k, "name").is_some_and(|a| {
+                                        d.attr_children(a).iter().any(|&c| d.str(c).trim() == part)
+                                    })
+                                }),
+                        );
+                    }
+                }
+                _ => {}
             }
-            inside.extend_from_slice(d.children(n));
         }
         false
     }
