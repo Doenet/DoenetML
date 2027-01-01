@@ -52,3 +52,20 @@ fn a_through_point_whose_coordinates_read_one_value_takes_the_first() {
         assert!((now - x).abs() < 1e-4, "{circle}: {now}");
     }
 }
+
+/// On one point with a coordinate or a radius that is a symbol, its center
+/// is math (ADR 0139).
+#[test]
+fn one_on_a_point_with_a_symbol_keeps_its_center() {
+    for (circle, center) in [
+        (r#"radius="b" through="(c,1)""#, "(c, -b + 1)"),
+        (r#"through="(c,1)""#, "(c, 0)"),
+        (r#"radius="2" through="(c,sqrt(2))""#, "(c, -0.586)"),
+    ] {
+        let doc = load(&format!(
+            r#"<graph><circle name="c" {circle}/></graph><p name="p">$c.center</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), center, "{circle}");
+    }
+}

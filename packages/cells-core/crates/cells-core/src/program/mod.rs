@@ -523,6 +523,7 @@ impl Program {
                 && let op @ (VecOp::Centroid { .. }
                 | VecOp::SegmentMeasures
                 | VecOp::CircleCenterPoint
+                | VecOp::CircleTwoPointsRadius
                 | VecOp::Magnitude) = self.vecs[v.index()]
                 && buf[..n].iter().any(|x| x.is_nan())
             {
@@ -1090,6 +1091,17 @@ fn symbolic_measures(
         if let Some(squares) = squares.collect::<Option<Vec<Expr>>>() {
             let length = crate::sym::engine::apply("sqrt", Expr::Add(squares));
             out[0] = sym.engine.coordinate_value(&length);
+        }
+        return;
+    }
+    // A circle on one through point, its center the radius below it. Through
+    // two points it has no center as math.
+    if op == VecOp::CircleTwoPointsRadius {
+        let same = |k: usize| v(k).to_bits() == v(k + 2).to_bits();
+        if same(0) && same(1) {
+            out[0] = v(0);
+            let (y, r) = (inputs[1], inputs[4]);
+            out[1] = symbolic_arithmetic(sym, Op::SubCoord(y, r), cells, [y, r], v(1) - v(4));
         }
         return;
     }
