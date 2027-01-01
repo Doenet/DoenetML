@@ -5095,6 +5095,25 @@ impl<'a> SourceReader<'a> {
         let parts = head.len();
         let (mut rt, mut x) = self.head_target(ar, t, scope, m, parts)?;
         if let Body::Choice(cid) = self.outlined(rt).elems[x.index()].body {
+            // The item of a repeat's iteration, one of several: a name none
+            // of them has (#4719).
+            if self.choice(cid).by_iteration {
+                let lacks = |&b: &TemplateId| {
+                    let e = self.single_child(b)?;
+                    let held = self.settled.item_held_as.get(&(b, e)).copied();
+                    let ty = held.unwrap_or(self.outlined(b).elems[e.index()].component_type);
+                    (!ty.computes_entries() && ty.named_prop(d.strings.get(prop).trim()).is_none())
+                        .then_some(ty)
+                };
+                let types: Option<Vec<_>> = self.choice(cid).branches.iter().map(lacks).collect();
+                if let Some(ty) = types.and_then(|types| crate::components::types::join(&types)) {
+                    return Some(Error::UnknownProp {
+                        name: d.macro_written(m).rsplit_once('.')?.0.into(),
+                        tag: ty.tag().into(),
+                        prop: d.strings.get(prop).trim().into(),
+                    });
+                }
+            }
             (rt, x) = (self.choice(cid).branches.iter())
                 .find_map(|&b| Some((b, self.single_child(b)?)))
                 .filter(|&(b, x)| self.is_collection(b, x))?;
@@ -10660,10 +10679,18 @@ impl<'a> SourceReader<'a> {
         // The item of a repeat over objects is chosen among them cell by
         // cell, which a list of the object's (its vertices) is not: refused,
         // not a blank (#3825).
-        if matches!(steps.last(), Some(&Step::Elem(x)) if x == ElemId::new(0))
-            && self.settled.chosen_items.contains(&cur_t)
-            && (!entries.is_empty()
-                || matches!(prop, Some(RefProp { sel: PropSel::At(at), .. })
+        // So is the whole of one where the items are drawn one by one, as
+        // each may have its own count; an entry of it is read.
+        let whole_of_several = matches!(steps.last(), Some(Step::Iface(cid, _))
+            if self.choice(*cid).by_iteration && self.choice(*cid).branches.len() > 1)
+            && entries.is_empty()
+            && matches!(prop, Some(RefProp { sel: PropSel::At(PropAt::List), of })
+                if of.entry_row().is_none());
+        if whole_of_several
+            || matches!(steps.last(), Some(&Step::Elem(x)) if x == ElemId::new(0))
+                && self.settled.chosen_items.contains(&cur_t)
+                && (!entries.is_empty()
+                    || matches!(prop, Some(RefProp { sel: PropSel::At(at), .. })
                     if !matches!(at, PropAt::Position(_))))
         {
             return Err(Error::Unsupported(format!(

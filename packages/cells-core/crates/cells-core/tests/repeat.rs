@@ -1048,7 +1048,7 @@ fn a_group_with_conditionals_is_one_item_or_none() {
 
 /// Objects of tags built on one common tag are of that tag: a rectangle
 /// beside a triangle, polygons (REPEATS-2.1, LISTS-2.5). A list of the
-/// item's (its vertices) is refused, not a blank.
+/// item's (its vertices), as long as each has, is refused, not a blank.
 #[test]
 fn a_repeat_over_polygons_of_several_tags_reads_a_polygons_properties() {
     let shapes =
@@ -1072,10 +1072,16 @@ fn a_repeat_over_polygons_of_several_tags_reads_a_polygons_properties() {
     );
     assert_eq!(codes, ["doenet-e0106"]);
     let (_, codes) = shows_and_codes(
-        &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.vertices[2]</repeat></p>"#),
+        &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.vertices</repeat></p>"#),
         "p",
     );
     assert_eq!(codes, ["cells-unsupported"]);
+    // One of them is read.
+    let (text, codes) = shows_and_codes(
+        &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.vertices[2]</repeat></p>"#),
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("(4, 0), (2, 0)", vec![]));
 }
 
 /// What a cell picks among symbolic maths is the expression, in every
@@ -1425,4 +1431,15 @@ fn a_repeat_over_one_object_has_it_as_its_one_item() {
             .iter()
             .all(|d| d.code.starts_with("doenet-a"))
     );
+}
+
+/// A point of a polygon that one case or another shows, by either's tag
+/// (REFERENCES-1.3).
+#[test]
+fn a_vertex_of_a_rectangle_or_a_triangle_a_case_shows() {
+    let (text, codes) = shows_and_codes(
+        r#"<graph><conditionalContent name="c"><case condition="false"><rectangle name="x" width="4"/></case><else><triangle name="x" vertices="(0,0) (2,0) (0,2)"/></else></conditionalContent></graph><p name="p">$c.x.vertices[2]|$c.x.vertices[3].y</p>"#,
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("(2, 0)|2", vec![]));
 }
