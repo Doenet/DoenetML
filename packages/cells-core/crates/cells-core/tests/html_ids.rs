@@ -427,3 +427,29 @@ fn entries_a_list_gains_have_their_ids() {
     ];
     assert_eq!(shown, expected.map(|(id, latex)| (id.to_string(), latex)));
 }
+
+/// A point whose coordinates are blank shows them (`( ＿, ＿ )`), also in a
+/// list whose count a value gives: a cobweb's vertex computed from a blank is
+/// a point, where a spreadsheet's place may hold none ("an initial point from
+/// an input that is empty, a number and a point", cobwebPolyline.md).
+#[test]
+fn a_blank_vertex_in_a_counted_list_shows_its_coordinates() {
+    let doc = load(
+        r#"<setup><function name="f">x^2</function></setup><mathInput name="x0"/><graph><cobwebPolyline name="a" function="$f" initialPoint="$x0" numPoints="2" lockToSolution/></graph><p name="p">$a.vertices</p>"#,
+    )
+    .unwrap();
+    let mut v = View::new(&doc, DisplayFlags::default(), HashMap::new());
+    let mut shown: Vec<String> = (v.tree(&doc).elements.values())
+        .filter_map(|e| match e {
+            Element::Component {
+                component_type,
+                properties,
+                ..
+            } if component_type == "point" => Some(properties["coordsLatex"].as_str()?.to_string()),
+            _ => None,
+        })
+        .collect();
+    shown.sort();
+    let pair = |x: &str| format!("\\left( ＿, {x} \\right)");
+    assert_eq!(shown, [pair("0"), pair("＿")]);
+}

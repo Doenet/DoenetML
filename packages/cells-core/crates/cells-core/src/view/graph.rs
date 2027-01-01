@@ -115,10 +115,12 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
     if missing.iter().all(|&m| m)
         && r.doc.parent(c).is_some_and(|l| {
             let ty = r.doc.component_type(l);
-            // One whose count a value gives too (#2970).
+            // One of a spreadsheet's places too, as many as an index's row
+            // has (#2970); not any whose count a value gives, whose points
+            // may have blank coordinates (a cobweb's vertices).
             crate::components::values::list::is_settled_list(ty)
-                || crate::components::values::list::is_typed_list(ty)
-                    && ty.plays(crate::components::Role::CappedPointValues)
+                || ty.plays(crate::components::Role::CappedPointValues)
+                    && prop_cell(r.doc, l, "ofPlaces").is_some_and(|cell| r.cell(cell) == 1.0)
         })
     {
         return BLANK.into();
