@@ -12,7 +12,7 @@
  *
  * Chrome reports a coarse primary pointer when touch emulation is on, which is
  * what the devtools protocol call below switches (see
- * `mathInputSystemKeyboard.cy.js`). Cypress's own clicks stand in for taps:
+ * `keyboardMathInputSystem.cy.js`). Cypress's own clicks stand in for taps:
  * what is checked is that the press does not move focus, which is what keeps
  * a real device's keyboard up. A real phone was tried separately (PR notes).
  */

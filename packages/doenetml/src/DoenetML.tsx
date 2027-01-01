@@ -154,6 +154,16 @@ export type DoenetMLProps = {
     /** Whether the embedding page provides the keyboard, posting its keys
      * to this window as `keyboard` messages (`@doenet/doenetml-iframe`). */
     externalVirtualKeyboardProvided?: boolean;
+    /** On a touch device, whether to show a row of math keys (fraction,
+     * power, nth root, ...) on top of the device's own keyboard while a math
+     * input has focus. It appears only while the device's keyboard is in
+     * play: with `addVirtualKeyboard={false}`, or once the reader closes the
+     * Doenet keyboard. `false` by default.
+     *
+     * With `externalVirtualKeyboardProvided`, the embedding page draws the
+     * row (`@doenet/standalone`'s `math-key-strip.js`), and this viewer
+     * reports focus to it and takes its keys. */
+    mathKeyStrip?: boolean;
     /** Where a link to another activity (`<ref to="doenet:…">`) goes, as
      * in `DoenetViewer`: `https://doenet.org/activityViewer` by default. */
     doenetViewerUrl?: string;
@@ -208,9 +218,6 @@ export type DoenetMLProps = {
     /** `DoenetViewer`'s starting values of the JavaScript core's counters;
      * not acted on (#2918). */
     initializeCounters?: Record<string, number>;
-    /** `DoenetViewer`'s row of math keys above a touch device's keyboard;
-     * not acted on. */
-    mathKeyStrip?: boolean;
     /** @deprecated As in `DoenetViewer`: use `setDiagnosticsCallback`.
      * Called where it is, with the same diagnostics split into errors and
      * warnings. */
@@ -304,6 +311,7 @@ export function DoenetMLWithStore({
     uiLocale,
     addVirtualKeyboard = true,
     externalVirtualKeyboardProvided = false,
+    mathKeyStrip = false,
     doenetViewerUrl = DEFAULT_DOENET_VIEWER_URL,
     prefixForIds = "",
     doenetImagesUrl,
@@ -441,6 +449,7 @@ export function DoenetMLWithStore({
                     externalVirtualKeyboardProvided={
                         externalVirtualKeyboardProvided
                     }
+                    mathKeyStrip={mathKeyStrip}
                     sourceHasMathInput={sourceHasMathInput(doenetML)}
                 >
                     <DocumentI18nProvider
@@ -618,6 +627,7 @@ function Keyboard(
     props: React.PropsWithChildren<{
         addVirtualKeyboard: boolean;
         externalVirtualKeyboardProvided: boolean;
+        mathKeyStrip: boolean;
         sourceHasMathInput: boolean;
     }>,
 ) {

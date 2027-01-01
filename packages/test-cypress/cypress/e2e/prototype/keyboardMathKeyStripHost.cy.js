@@ -5,7 +5,7 @@
  * `public/math-key-strip-host-page.html` holds two activity iframes, each
  * with a strip attached, and a text field of its own. The activities are
  * rendered as the README asks: no Doenet keyboard, an external one provided,
- * and `mathKeyStrip` on. Touch is emulated as in `mathKeyStrip.cy.js`.
+ * and `mathKeyStrip` on. Touch is emulated as in `keyboardMathKeyStrip.cy.js`.
  *
  * What is checked is the channel between the two pages: a key pressed on the
  * host types into the activity whose input has focus, and the strip is shown

@@ -158,7 +158,7 @@ export default defineConfig({
                             "../standalone/dist/coordinator.js",
                         ),
                         // The host-page math key strip, for
-                        // e2e/accessibility/mathKeyStripHost.cy.js.
+                        // e2e/prototype/keyboardMathKeyStripHost.cy.js.
                         path.resolve(
                             __dirname,
                             "../standalone/dist/math-key-strip.js",

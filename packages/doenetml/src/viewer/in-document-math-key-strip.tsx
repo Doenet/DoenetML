@@ -4,11 +4,9 @@ import {
     type KeyCommand,
     type MathKeyStrip,
 } from "@doenet/virtual-keyboard";
-import {
-    hasCoarsePrimaryPointer,
-    subscribeToPrimaryPointerType,
-} from "@doenet/utils";
+import { hasCoarsePrimaryPointer } from "@doenet/utils";
 import type { Translator } from "@doenet/i18n";
+import { useHasCoarsePrimaryPointer } from "./primary-pointer";
 
 /**
  * The box a keyboard along the bottom of the screen must leave clear for the
@@ -16,8 +14,8 @@ import type { Translator } from "@doenet/i18n";
  *
  * `owner` is what a math input registers as focused — the MathQuill field.
  * Its `.mathInputWrapper` sits in the input's row with the check button and
- * the description (see `mathInput.tsx`); a field anywhere else (in a graph)
- * is used alone.
+ * the description (see `LabeledInput`). In a graph, that row is the field and
+ * its grip.
  */
 export function focusedMathInputBox(owner: HTMLElement): {
     top: number;
@@ -28,14 +26,6 @@ export function focusedMathInputBox(owner: HTMLElement): {
     return { top: rect.top, bottom: rect.bottom };
 }
 
-function useHasCoarsePrimaryPointer(): boolean {
-    return React.useSyncExternalStore(
-        subscribeToPrimaryPointerType,
-        hasCoarsePrimaryPointer,
-        () => false,
-    );
-}
-
 /**
  * The math key strip for a viewer on the page it is rendered in (not in an
  * iframe — that is drawn by the embedding page, `host-math-key-strip.ts`).
@@ -43,7 +33,7 @@ function useHasCoarsePrimaryPointer(): boolean {
  * Shown on a touch device while one of this viewer's math inputs has focus,
  * or focus is in the strip itself, and the device's own keyboard is in play
  * for it — the same condition under which a math input lets the device raise
- * its keyboard (`mathInput.tsx`). With a Doenet keyboard on the page, that is
+ * its keyboard (`useSuppressSystemKeyboard`). With a Doenet keyboard on the page, that is
  * only once the reader has closed the tray.
  */
 export function InDocumentMathKeyStrip({
@@ -52,16 +42,13 @@ export function InDocumentMathKeyStrip({
     onKeys,
     theme,
     translate,
-    spacerRef,
 }: {
-    /** The focused math input of this viewer, as `FocusedMathInputContext`. */
+    /** The focused math input of this viewer (`VirtualKeyboardHub.focused`). */
     ownerRef: React.RefObject<HTMLElement | null>;
     deviceKeyboardInPlay: boolean;
     onKeys: (commands: KeyCommand[]) => void;
     theme?: "dark" | "light";
     translate?: Translator;
-    /** Kept the strip's height while it is shown; see `MathKeyStripOptions`. */
-    spacerRef: React.RefObject<HTMLElement | null>;
 }) {
     const coarsePointer = useHasCoarsePrimaryPointer();
     const stripRef = React.useRef<MathKeyStrip | null>(null);
@@ -71,7 +58,6 @@ export function InDocumentMathKeyStrip({
     React.useEffect(() => {
         const strip = createMathKeyStrip({
             onKeys: (commands) => onKeysRef.current(commands),
-            spacer: spacerRef.current,
             getAvoidRect() {
                 const owner = ownerRef.current;
                 return owner ? focusedMathInputBox(owner) : null;

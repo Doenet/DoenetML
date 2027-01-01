@@ -762,6 +762,7 @@ export function CypressTest({
             includeVariantSelector,
             doenetImagesUrl,
             addVirtualKeyboard,
+            mathKeyStrip,
             documentLocale,
             uiLocale,
         };
@@ -770,7 +771,6 @@ export function CypressTest({
                 key={"activityViewer" + updateNumber}
                 {...viewerProps}
                 render={render}
-                mathKeyStrip={mathKeyStrip}
             />
         );
 
