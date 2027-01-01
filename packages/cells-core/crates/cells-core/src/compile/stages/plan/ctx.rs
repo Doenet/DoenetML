@@ -6158,7 +6158,10 @@ impl<'a> PlanCtx<'_, 'a> {
         for step in &r.steps {
             match step {
                 Step::Elem(e) => last = Some(*e),
-                Step::Iter(_) if matches!(r.steps.last(), Some(Step::Elem(_))) => {
+                Step::Iter(_) | Step::Item(Collection::Picks, _)
+                    if matches!(step, Step::Item(..))
+                        || matches!(r.steps.last(), Some(Step::Elem(_))) =>
+                {
                     return self
                         .p
                         .rd

@@ -823,9 +823,15 @@ impl Document {
 
     /// The children of `k`, one run per iteration, where it is a repeat
     /// whose iterations each hold as many: what a shuffle of components
-    /// moves whole, an iteration one item (LISTS-2.5, #3163). None for
-    /// anything else.
+    /// moves whole, an iteration one item (LISTS-2.5, #3163). A select's, one
+    /// run per pick, each of one component (#5316). None for anything else.
     pub(crate) fn iteration_runs(&self, k: CompIdx) -> Option<Vec<Vec<Child<'_>>>> {
+        if self.component_type(k).chooses_at_load() {
+            let picks = self
+                .children(k)
+                .filter(|c| matches!(c, Child::Component(_)));
+            return Some(picks.map(|c| vec![c]).collect());
+        }
         let Some(crate::components::StructureKind::Repeat { count }) =
             self.component_type(k).structure_kind()
         else {
