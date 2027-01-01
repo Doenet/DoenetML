@@ -2062,6 +2062,17 @@ impl<'c> Builder<'c> {
                     Ok((Resolved::Comp(c), prop)) => {
                         match &self.compiled.plans.refs[p.index()].entries[..] {
                             [] => Some(c),
+                            // A row an index from cells chooses, as below.
+                            [only] if only.index.is_dynamic() => {
+                                if let Some(of) = self.entry_rows_of(c, prop)
+                                    && let Some((base, cells)) =
+                                        self.cells_of_index(&only.index, inst.scope)
+                                {
+                                    let link = (inst.comp, attr, base, cells, of);
+                                    self.link_chosen_slots.push(link);
+                                }
+                                None
+                            }
                             [only] => self.entry_row_of(c, prop, &only.index, inst.scope),
                             _ => None,
                         }
@@ -2409,6 +2420,16 @@ impl<'c> Builder<'c> {
         if dynamic.next().is_some() {
             return None;
         }
+        self.cells_of_index(&index, scope)
+    }
+
+    /// What is added to the cells that give `index`, and the slot of each
+    /// ([`Self::index_cells`]).
+    pub(super) fn cells_of_index(
+        &mut self,
+        index: &IndexPlan,
+        scope: ScopeId,
+    ) -> Option<(i64, Vec<(SlotId, bool)>)> {
         let (mut base, mut cells) = (0, Vec::new());
         for term in &index.terms {
             match term {

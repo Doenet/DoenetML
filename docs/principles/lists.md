@@ -14779,14 +14779,6 @@ expectedFailures:
         fails:
             - 'after the load: renders g/text[2]: clickable'
             - 'after step 2 (click): renders g/text[1]: clickable'
-    cells:
-        ref: "#5801"
-        reason: "with text entries and an index that is a reference, neither is a click target"
-        fails:
-            - 'after the load: renders g/text[2]: clickable'
-            - 'after step 1 (click): p shows'
-            - 'after step 2 (click): renders g/text[1]: clickable'
-            - 'after step 3 (click): p shows'
 ```
 
 ### LISTS-1.5: a hidden entry is not drawn but still counts; a list's own attributes act on its entries
