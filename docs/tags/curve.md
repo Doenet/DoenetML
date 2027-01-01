@@ -788,14 +788,6 @@ expectedFailures:
             - 'no warning at "<curve name=\"b\" through=\"(1,2) (3,4)\">x^2</curve>"'
             - 'no warning at "$f"'
             - 'no warning at "<bezierControls>(1,1)</bezierControls>"'
-    cells:
-        ref: "#5305"
-        reason: "no diagnostic"
-        fails:
-            - 'no warning at "<function>x^2</function>"'
-            - 'no warning at "<curve name=\"b\" through=\"(1,2) (3,4)\">x^2</curve>"'
-            - 'no warning at "$f"'
-            - 'no warning at "<bezierControls>(1,1)</bezierControls>"'
 ```
 
 ### curve.through-not-numbers: a curve isn't drawn on either side of a point with a coordinate that isn't a number

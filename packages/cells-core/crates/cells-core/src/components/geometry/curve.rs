@@ -966,7 +966,6 @@ fn given_controls(
         let member = |n: NodeId| controls_attrs.vectors.iter().find(|m| m.node == n);
         let entry = |n: NodeId| controls_attrs.entries.iter().find(|m| m.node == n);
         let mut run: Vec<NodeId> = Vec::new();
-        let mut stray = false;
         // Siblings are numbered in the order written.
         let mut kids: Vec<NodeId> = controls_attrs
             .children
@@ -994,10 +993,23 @@ fn given_controls(
                 continue;
             }
             let Some(m) = m else { continue };
-            // A point does nothing, a warning at the controls, as the
-            // current core gives (DIAGNOSTICS-2.1, #4967).
+            // A point does nothing, a warning at it (DIAGNOSTICS-2.1,
+            // #4967, #5232).
             if m.component_type == ComponentType::Point {
-                stray = true;
+                let children = "`<point>`".to_string();
+                ctx.warn_at_attribute_of(
+                    n.expect("a member is a node"),
+                    None,
+                    "doenet-w0107",
+                    &format!(
+                        "Invalid children for `<bezierControls>`: Found invalid children: {children}"
+                    ),
+                    &[
+                        ("componentType", "bezierControls".into()),
+                        ("children", children.clone()),
+                        ("rowOfTabular", "false".into()),
+                    ],
+                );
                 continue;
             }
             let v = if m.component_type == ComponentType::Vector {
@@ -1007,22 +1019,6 @@ fn given_controls(
                 ctx.tuple(math.children.as_deref().unwrap_or_default())?
             };
             written.push((None, None, vec![v], None));
-        }
-        if stray {
-            let children = "`<point>`".to_string();
-            ctx.warn_listing(
-                Some(controls),
-                "doenet-w0107",
-                &format!(
-                    "Invalid children for `<bezierControls>`: Found invalid children: {children}"
-                ),
-                &[
-                    ("componentType", "bezierControls".into()),
-                    ("children", children.clone()),
-                    ("rowOfTabular", "false".into()),
-                ],
-                Vec::new(),
-            );
         }
     }
     let mut next = 0;
@@ -1492,6 +1488,57 @@ fn graph_y_range(ctx: &PlanCtx<'_, '_>) -> [Wire; 2] {
     }
 }
 
+/// What a curve has written in it and doesn't use, a warning (#5305,
+/// DIAGNOSTICS-2.1): with `through`, a function or a formula, at it, or at
+/// the curve where it is loose text; without, `<bezierControls>`. Only what
+/// is written in this curve: an extend that writes its own `through` leaves
+/// its source's function in use there.
+fn warn_unused_content(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<()> {
+    const CODE: &str = "cells-curve-content-ignored";
+    let own = ctx.content_nodes_of(None);
+    if attrs.through.is_empty() {
+        for controls in attrs.controls.iter().filter(|c| own.contains(&c.node)) {
+            ctx.warn_at_attribute_of(
+                controls.node,
+                None,
+                CODE,
+                "`<bezierControls>` is ignored: it shapes a curve that goes through points, and this `<curve>` has no `through`. Remove it, or write `through`.",
+                &[("reason", "controls".into())],
+            );
+        }
+        return Ok(());
+    }
+    const MESSAGE: &str = "This function or formula is ignored: `through` gives the points of this `<curve>`. Remove it, or remove `through`.";
+    let args = [("reason", "function".to_string())];
+    let mut at: Vec<NodeId> = attrs.functions.iter().map(|f| f.node).collect();
+    let mut loose = false;
+    for &n in attrs.children.as_deref().unwrap_or_default() {
+        if !own.contains(&n) {
+            continue;
+        }
+        // A `<piecewiseFunction>` comes as math.
+        if ctx.lone_element(&[n]).is_some() {
+            at.push(n);
+            continue;
+        }
+        match ctx.list_pieces(&[n])?.first() {
+            Some(ListPiece::Text(_)) => loose = true,
+            // No function or formula.
+            Some(ListPiece::Reference(p))
+                if ctx.reference_type(*p)? == Some(ComponentType::Label) => {}
+            Some(_) => at.push(n),
+            None => {}
+        }
+    }
+    for n in at.into_iter().filter(|n| own.contains(n)) {
+        ctx.warn_at_attribute_of(n, None, CODE, MESSAGE, &args);
+    }
+    if loose {
+        ctx.warn_with(CODE, MESSAGE, &args);
+    }
+    Ok(())
+}
+
 /// Plans a curve of type `component_type`, whose table starts as a
 /// `<curve>`'s.
 pub(crate) fn plan_curve(
@@ -1532,6 +1579,7 @@ pub(crate) fn plan_curve(
         }
     }
     let n = attrs.through.len();
+    warn_unused_content(ctx, &attrs)?;
     let mut wiring = ElemWiring::with_list(component_type, n);
     let live = counted.map(|(count, before, read, most)| {
         let count = count.port(&mut wiring);

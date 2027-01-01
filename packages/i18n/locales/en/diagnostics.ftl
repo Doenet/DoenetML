@@ -3952,6 +3952,14 @@ circle-through-points-in-a-line =
 function-formula-ignored =
     The formula of this `<function>` is ignored: `through`, `minima`, `maxima` or `extrema` give its values. Remove the formula or those attributes.
 
+# What is written in a `<curve>` and does nothing there. $reason is
+# `controls` for a `<bezierControls>` in a curve with no `through`, and
+# `function` for a function or a formula in one with `through`.
+curve-content-ignored = { $reason ->
+        [controls] `<bezierControls>` is ignored: it shapes a curve that goes through points, and this `<curve>` has no `through`. Remove it, or write `through`.
+       *[function] This function or formula is ignored: `through` gives the points of this `<curve>`. Remove it, or remove `through`.
+    }
+
 line-through-one-point-twice =
     The two points this `<line>` goes through are the same point, so they do not make a line.
 

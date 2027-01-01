@@ -556,6 +556,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-limit-reached": "cells-limit-reached",
     "cells-line-one-point": "line-through-one-point-twice",
     "cells-function-formula-ignored": "function-formula-ignored",
+    "cells-curve-content-ignored": "curve-content-ignored",
     "cells-list-may-be-one": "list-compared-may-be-one",
     "cells-list-never-equal": "list-compared-never-equal",
     "cells-list-of-lists": "list-of-lists-unsupported",

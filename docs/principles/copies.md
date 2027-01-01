@@ -4386,12 +4386,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
-    cells:
-        ref: "#4967"
-        reason: "a name on bezierControls and a math among the controls are refused"
-        fails:
-            - 'after the load: no warning at "<point>(1,2)</point>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
 ```
 
 ```yaml case
