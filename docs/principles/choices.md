@@ -9450,6 +9450,25 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "3, 4" }] } }
 ```
 
+```yaml case
+name: a conditional that shows a boolean is read in a condition as that boolean
+doenetML: |
+    <booleanInput name="b" prefill="true"/><booleanInput name="z" prefill="true"/>
+    <p name="p"><boolean><conditionalContent condition="$b">$z</conditionalContent> and true</boolean></p>
+expect: { showsOf: [{ name: p, shows: "true" }] }
+steps:
+    - { do: setBoolean, name: z, value: false, expect: { showsOf: [{ name: p, shows: "false" }] } }
+expectedFailures:
+    cells:
+        ref: "#5217"
+        reason: "refused with cells-unsupported"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "<boolean>'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<boolean>'
+```
+
 ## Variants
 
 ### CHOICES-1.6: the same variant gives the same selections

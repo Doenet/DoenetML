@@ -4461,6 +4461,36 @@ steps:
     - { do: click, name: in, expect: { showsOf: [{ name: v, shows: "20 20 21 3 2" }] } }
 ```
 
+```yaml case
+name: a chain of seventy actions, each triggered by the one before, runs to its end
+doenetML: |
+    <number name="n">0</number><updateValue name="u1" target="$n" newValue="$n+1"/>
+    <updateValue name="u2" triggerWith="$u1" target="$n" newValue="$n+1"/><updateValue name="u3" triggerWith="$u2" target="$n" newValue="$n+1"/><updateValue name="u4" triggerWith="$u3" target="$n" newValue="$n+1"/><updateValue name="u5" triggerWith="$u4" target="$n" newValue="$n+1"/>
+    <updateValue name="u6" triggerWith="$u5" target="$n" newValue="$n+1"/><updateValue name="u7" triggerWith="$u6" target="$n" newValue="$n+1"/><updateValue name="u8" triggerWith="$u7" target="$n" newValue="$n+1"/><updateValue name="u9" triggerWith="$u8" target="$n" newValue="$n+1"/><updateValue name="u10" triggerWith="$u9" target="$n" newValue="$n+1"/>
+    <updateValue name="u11" triggerWith="$u10" target="$n" newValue="$n+1"/><updateValue name="u12" triggerWith="$u11" target="$n" newValue="$n+1"/><updateValue name="u13" triggerWith="$u12" target="$n" newValue="$n+1"/><updateValue name="u14" triggerWith="$u13" target="$n" newValue="$n+1"/><updateValue name="u15" triggerWith="$u14" target="$n" newValue="$n+1"/>
+    <updateValue name="u16" triggerWith="$u15" target="$n" newValue="$n+1"/><updateValue name="u17" triggerWith="$u16" target="$n" newValue="$n+1"/><updateValue name="u18" triggerWith="$u17" target="$n" newValue="$n+1"/><updateValue name="u19" triggerWith="$u18" target="$n" newValue="$n+1"/><updateValue name="u20" triggerWith="$u19" target="$n" newValue="$n+1"/>
+    <updateValue name="u21" triggerWith="$u20" target="$n" newValue="$n+1"/><updateValue name="u22" triggerWith="$u21" target="$n" newValue="$n+1"/><updateValue name="u23" triggerWith="$u22" target="$n" newValue="$n+1"/><updateValue name="u24" triggerWith="$u23" target="$n" newValue="$n+1"/><updateValue name="u25" triggerWith="$u24" target="$n" newValue="$n+1"/>
+    <updateValue name="u26" triggerWith="$u25" target="$n" newValue="$n+1"/><updateValue name="u27" triggerWith="$u26" target="$n" newValue="$n+1"/><updateValue name="u28" triggerWith="$u27" target="$n" newValue="$n+1"/><updateValue name="u29" triggerWith="$u28" target="$n" newValue="$n+1"/><updateValue name="u30" triggerWith="$u29" target="$n" newValue="$n+1"/>
+    <updateValue name="u31" triggerWith="$u30" target="$n" newValue="$n+1"/><updateValue name="u32" triggerWith="$u31" target="$n" newValue="$n+1"/><updateValue name="u33" triggerWith="$u32" target="$n" newValue="$n+1"/><updateValue name="u34" triggerWith="$u33" target="$n" newValue="$n+1"/><updateValue name="u35" triggerWith="$u34" target="$n" newValue="$n+1"/>
+    <updateValue name="u36" triggerWith="$u35" target="$n" newValue="$n+1"/><updateValue name="u37" triggerWith="$u36" target="$n" newValue="$n+1"/><updateValue name="u38" triggerWith="$u37" target="$n" newValue="$n+1"/><updateValue name="u39" triggerWith="$u38" target="$n" newValue="$n+1"/><updateValue name="u40" triggerWith="$u39" target="$n" newValue="$n+1"/>
+    <updateValue name="u41" triggerWith="$u40" target="$n" newValue="$n+1"/><updateValue name="u42" triggerWith="$u41" target="$n" newValue="$n+1"/><updateValue name="u43" triggerWith="$u42" target="$n" newValue="$n+1"/><updateValue name="u44" triggerWith="$u43" target="$n" newValue="$n+1"/><updateValue name="u45" triggerWith="$u44" target="$n" newValue="$n+1"/>
+    <updateValue name="u46" triggerWith="$u45" target="$n" newValue="$n+1"/><updateValue name="u47" triggerWith="$u46" target="$n" newValue="$n+1"/><updateValue name="u48" triggerWith="$u47" target="$n" newValue="$n+1"/><updateValue name="u49" triggerWith="$u48" target="$n" newValue="$n+1"/><updateValue name="u50" triggerWith="$u49" target="$n" newValue="$n+1"/>
+    <updateValue name="u51" triggerWith="$u50" target="$n" newValue="$n+1"/><updateValue name="u52" triggerWith="$u51" target="$n" newValue="$n+1"/><updateValue name="u53" triggerWith="$u52" target="$n" newValue="$n+1"/><updateValue name="u54" triggerWith="$u53" target="$n" newValue="$n+1"/><updateValue name="u55" triggerWith="$u54" target="$n" newValue="$n+1"/>
+    <updateValue name="u56" triggerWith="$u55" target="$n" newValue="$n+1"/><updateValue name="u57" triggerWith="$u56" target="$n" newValue="$n+1"/><updateValue name="u58" triggerWith="$u57" target="$n" newValue="$n+1"/><updateValue name="u59" triggerWith="$u58" target="$n" newValue="$n+1"/><updateValue name="u60" triggerWith="$u59" target="$n" newValue="$n+1"/>
+    <updateValue name="u61" triggerWith="$u60" target="$n" newValue="$n+1"/><updateValue name="u62" triggerWith="$u61" target="$n" newValue="$n+1"/><updateValue name="u63" triggerWith="$u62" target="$n" newValue="$n+1"/><updateValue name="u64" triggerWith="$u63" target="$n" newValue="$n+1"/><updateValue name="u65" triggerWith="$u64" target="$n" newValue="$n+1"/>
+    <updateValue name="u66" triggerWith="$u65" target="$n" newValue="$n+1"/><updateValue name="u67" triggerWith="$u66" target="$n" newValue="$n+1"/><updateValue name="u68" triggerWith="$u67" target="$n" newValue="$n+1"/><updateValue name="u69" triggerWith="$u68" target="$n" newValue="$n+1"/><updateValue name="u70" triggerWith="$u69" target="$n" newValue="$n+1"/>
+    <p name="p">$n</p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: "70" }] } }
+expectedFailures:
+    cells:
+        ref: "#3016"
+        reason: "the chain stops at 65 actions, with no diagnostic"
+        fails:
+            - 'after step 1 (click): p shows'
+```
+
 ### ACTIONS-2.2: `$uv` is the same button; an `extend` or `copy` is a new button with no triggers
 
 **Rule.** A bare reference to an action, `$uv`, shows the same button: clicking it is clicking

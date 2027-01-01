@@ -7109,8 +7109,9 @@ several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`,
   split one expression and suggests writing it without spaces (`3/4`), with commas, or as a
   `<math>` child. The entry stays as it is. In an attribute, which takes no child, the warning is at
   the attribute: `xs="$a - $b"` is three coordinates with a warning at `xs="$a - $b"`, since a
-  subtraction was probably meant (in one that takes only numbers, an entry that is no number is an
-  error, DIAGNOSTICS-2.8). A list of texts is exempt, as a lone `+` is valid text.
+  subtraction was probably meant. In a list attribute that takes only numbers, such as a sequence's
+  `exclude`, the lone `-` is an entry that is no number, so it is an error there (DIAGNOSTICS-2.8).
+  A list of texts is exempt, as a lone `+` is valid text.
 
 Several angles in `<constrainToAngles>` or `<attractToAngles>` are such a list: `$a $b` is two
 angles, not their product. An entry that is no angle is dropped, with a warning (an info when the
@@ -7159,7 +7160,8 @@ item, and `$a$b` with a tag beside them and no text two), #5723 (both cores: a t
 breaks them up, or is refused, and on the JavaScript core so does a reference in an operator), #4704
 and #5724 (the cells core: an entry that is half an expression has no warning, and is an error in an
 operator), #5906 (the same in a list attribute: no warning on either core, and the cells core reads one
-entry, the difference), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
+entry, the difference), #5957 (both cores: an entry of a sequence's `exclude` that is no number, such
+as a lone `-`, is ignored with no error), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
 cells core: a point's `xs` with an operator and commas is refused). Open:
 what references to objects with nothing between them are (`<sort>$P$Q</sort>` of points,
 `<intersection>$l$m</intersection>` of lines),
@@ -9584,6 +9586,69 @@ expectedFailures:
         reason: "NaN, not a blank"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.5
+name: a list of the wrong length given to a function in a point's coordinate is a blank there, with a warning
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><list name="l">1 2 3</list></setup>
+    <graph><point name="Q">($$f($l), 2)</point></graph><p name="p">$Q</p>
+expect:
+    showsOf: [{ name: p, shows: "(＿, 2)" }]
+    diagnostics: [{ level: warning, marks: "$$f($l)", code: doenet-w0249 }]
+expectedFailures:
+    js:
+        ref: "#5353"
+        reason: "an info in place of the warning"
+        fails:
+            - 'no warning at "$$f($l)"'
+            - 'unexpected info doenet-w0249 at "$$f($l)"'
+    cells:
+        ref: "#5353"
+        reason: "evaluated at the first two entries, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'no warning at "$$f($l)"'
+```
+
+```yaml case
+name: a list of the wrong length given to a function in a number makes it a blank, with a warning
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><list name="l">1 2 3</list></setup>
+    <p name="p"><number>$$f($l)</number></p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    diagnostics: [{ level: warning, marks: "$$f($l)", code: doenet-w0249 }]
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows a missing number as NaN"
+        fails:
+            - 'after the load: p shows'
+    cells:
+        ref: "#5353"
+        reason: "evaluated at the first two entries, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'no warning at "$$f($l)"'
+```
+
+```yaml case
+name: a list of the wrong length given to a function in another function's formula is a blank there, with a warning
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><list name="l">1 2 3</list><function name="g">$$f(x,$l)</function></setup>
+    <p name="p">$$g(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    diagnostics: [{ level: warning, marks: "$$f(x,$l)", code: doenet-w0249 }]
+expectedFailures:
+    cells:
+        ref: "#5353"
+        reason: "the list is added in the formula, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'no warning at "$$f(x,$l)"'
 ```
 
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load

@@ -731,6 +731,21 @@ doenetML: <setup><text name="t">two words</text></setup><p><m>\text{$t}</m></p>
 expect: { shows: "\\text{two words}" }
 ```
 
+```yaml case
+principle: REFERENCES-1.5
+name: a math from an extend or a copy of a text with isLatex reads it as LaTeX
+doenetML: |
+    <setup><text name="t" isLatex>\frac{1}{2}</text></setup>
+    <p name="p"><math><text extend="$t"/></math>|<math><text copy="$t"/></math></p>
+expect: { showsOf: [{ name: p, shows: '\frac{1}{2}|\frac{1}{2}' }] }
+expectedFailures:
+    cells:
+        ref: "#4336"
+        reason: "both are blank"
+        fails:
+            - 'after the load: p shows'
+```
+
 ---
 
 ## Blanks
@@ -1187,6 +1202,20 @@ doenetML: |
     <booleanInput name="b"/><setup><group name="g"><conditionalContent><case condition="$b"><math>5</math></case></conditionalContent><math>7</math></group></setup>
     <p name="p"><math extend="$g"/></p>
 expect: { showsOf: [{ name: p, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<math extend="$g"/>' }] }
+```
+
+```yaml case
+principle: sum.value
+name: a sum over a repeat of conditionals adds only what is shown
+doenetML: <p><sum><repeat for="1 2 3" valueName="v"><conditionalContent><case condition="$v>1"><number>$v</number></case></conditionalContent></repeat></sum></p>
+expect: { shows: "5" }
+expectedFailures:
+    cells:
+        ref: "#5955"
+        reason: "refused with cells-unsupported"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<sum>'
 ```
 
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
