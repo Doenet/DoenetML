@@ -14597,16 +14597,6 @@ expectedFailures:
             - 'after step 2 (click): no error at "actionName=\"noSuchAction\""'
             - 'after step 2 (click): no error at "actionName=\"numberClicked\""'
             - 'after step 2 (click): no error at "actionName=\"moveNumber\""'
-    cells:
-        ref: "#3934"
-        reason: "no diagnostic for an action an entry of a list of points doesn't have"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "actionName=\"noSuchAction\""'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "actionName=\"noSuchAction\""'
-            - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "actionName=\"noSuchAction\""'
 ```
 
 ```yaml case

@@ -1301,30 +1301,8 @@ impl<'a> Planning<'a> {
             self.plan_bare_copy(t, e);
             r = self.check_ports(t, e);
         }
-        // An extend of an answer whose own section sets another
-        // `maxNumAttempts` would stop at its source's: refused, not a count
-        // that silently isn't its own (INHERITANCE-1.5, #3221).
-        if r.is_ok()
-            && let Some(p) = self.rd.own_row(t, e).extend
-            && self.ar.refs[p.index()].prop.is_none()
-            && planned_as.prop_index("numAttemptsLeft").is_some()
-            && planned_as.prop_index("maxNumAttempts").is_some()
-            && let node = self.rd.own_row(t, e).node
-            && node != NodeId::NONE
-            && self.rd.dast.str(node) == "answer"
-            && ["extend", "copy", "copyWithState"]
-                .iter()
-                .any(|a| self.rd.dast.attr_peek(node, a).is_some())
-            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
-            && (rt, re) != (t, e)
-            && self.nearest_setting(t, e, "maxNumAttempts")
-                != self.nearest_setting(rt, re, "maxNumAttempts")
-        {
-            r = Err(Error::Unsupported(
-                "an extend of an answer where another maxNumAttempts applies than at its source: \
-                 its attempts would stop at its source's"
-                    .into(),
-            ));
+        if r.is_ok() {
+            r = self.attempts_where_shown(t, e, planned_as);
         }
         // Boxed where it fails; what reads it reads the box.
         if let Err(error) = r {

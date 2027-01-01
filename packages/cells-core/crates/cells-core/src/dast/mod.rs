@@ -755,7 +755,7 @@ impl Dast {
     /// Whether string `id` is `name`, ignoring case. The lengths are
     /// compared first, which settles most without reading the string.
     #[inline(always)]
-    fn is_named(&self, id: StrId, name: &str) -> bool {
+    pub(crate) fn is_named(&self, id: StrId, name: &str) -> bool {
         self.strings.len_of(id) == name.len() && self.strings.get(id).eq_ignore_ascii_case(name)
     }
 

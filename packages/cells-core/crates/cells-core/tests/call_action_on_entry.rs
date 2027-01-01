@@ -34,3 +34,18 @@ fn a_call_action_on_an_entry_of_a_list_of_maths_clicks_it() {
     assert_eq!(common::text(&doc, "v"), "1 1");
     assert_eq!(common::text(&doc, "w"), "1");
 }
+
+/// An entry of a list of points is the `<point>` there: one of its
+/// actions runs, and a name that is none of them is an error at it
+/// (ACTIONS-1.5, #3934).
+#[test]
+fn an_action_a_listed_point_lacks_is_an_error() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<graph decorative><list name="pl" type="point">(1,2) (3,4)</list></graph><callAction target="$pl[2]" actionName="POINTclicked"/><callAction target="$pl[2]" actionName="noSuch"/>"#,
+    )
+    .unwrap();
+    let found: Vec<(&str, Option<&str>)> = (doc.diagnostics().iter())
+        .map(|d| (d.code, d.attribute.as_deref()))
+        .collect();
+    assert_eq!(found, [("doenet-w0102", Some("actionName"))]);
+}

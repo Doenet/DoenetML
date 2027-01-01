@@ -3650,6 +3650,16 @@ impl<'a> PlanCtx<'_, 'a> {
     /// None for any other.
     pub(crate) fn entry_component_type(&self, p: RefId) -> Option<(ComponentType, ComponentType)> {
         let plan = &self.p.ar.refs[p.index()];
+        // A point of a list of points (`$pl[2]`, #3934).
+        if let [before @ .., Step::Item(Collection::ListPoints, _)] = &plan.steps[..]
+            && plan.prop.is_none()
+            && let [.., Step::Elem(list)] = before
+            && before.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            let at = self.p.rd.template_up(self.t, plan.hops);
+            let list = self.p.rd.own_row(at, *list).component_type;
+            return Some((list.entry_row()?, list));
+        }
         let [entry] = &plan.entries[..] else {
             return None;
         };

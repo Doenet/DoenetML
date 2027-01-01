@@ -1394,7 +1394,7 @@ impl<'a> Planning<'a> {
     /// template `t` that writes one, which passes to an answer with none
     /// of its own (ANSWERS-1.4, #3221); None when none does. Whatever type
     /// has no such prop reports the attribute itself.
-    fn passed_max_attempts(&mut self, t: TemplateId, e: ElemId) -> Option<Source> {
+    pub(super) fn passed_max_attempts(&mut self, t: TemplateId, e: ElemId) -> Option<Source> {
         const NAME: &str = "maxNumAttempts";
         let ((mut t, mut e), placed) = self.sits(t, e);
         let mut hops = 0u32;
