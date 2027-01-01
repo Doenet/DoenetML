@@ -953,6 +953,40 @@ impl SourceReader<'_> {
         text.then_some((gt, ge))
     }
 
+    /// The reference that stands for `toks[i]`, a list beside an operator
+    /// or a value in an entry of a list or an operand (`$l + 1`): a list
+    /// where one value is read, an error at it and a blank in its place, as
+    /// in a `<math>` (LISTS-1.7, #5845). None for any other token.
+    pub(in crate::compile) fn list_beside(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        toks: &[Token],
+        i: usize,
+    ) -> Option<RefId> {
+        let Token::Cell(p) = toks[i] else {
+            return None;
+        };
+        let entry = toks.len() == 1 || (alone_at(toks, i) && enclosing(toks, i).is_some());
+        let node = ar.refs[p.index()].node;
+        if entry
+            || node == NodeId::NONE
+            || !(self.names_a_list_value(ar, t, p)
+                || self.names_a_list_prop(ar, t, p)
+                || self.names_a_repeat(ar, t, p)
+                || self.names_iterations(ar, t, p, true)
+                || self.names_a_collect(ar, t, p))
+        {
+            return None;
+        }
+        let d = self.dast;
+        let display = match d.is_macro(node) && d.macro_has_index(node) {
+            true => d.macro_written(node).to_string(),
+            false => d.macro_display(node).to_string(),
+        };
+        Some(ar.mix_ref(p, &list_in_math(&display)))
+    }
+
     /// What reference `p`, planned from `t`, names, when it is a group of
     /// several written with text and elements alone, as math tokens: its
     /// text tokenized, each element a cell read through the group, and the
@@ -3125,11 +3159,17 @@ fn placeholder_an_entry(toks: &[Token], k: usize) -> bool {
     else {
         return true;
     };
+    alone_at(toks, i) && placeholder_bracketed(toks, k)
+}
+
+/// Whether token `i` of `toks` stands between brackets or commas, with
+/// nothing beside it.
+fn alone_at(toks: &[Token], i: usize) -> bool {
     let before = i > 0 && (toks[i - 1].opens() || toks[i - 1] == Token::Comma);
     let after = toks
         .get(i + 1)
         .is_some_and(|t| t.closes() || *t == Token::Comma);
-    before && after && placeholder_bracketed(toks, k)
+    before && after
 }
 
 /// Where placeholder `k` (0-based, in order) of math tokens `toks` sits

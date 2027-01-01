@@ -7650,13 +7650,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$l"'
             - 'after the load: unexpected warning doenet-w0203 at "$l"'
-    cells:
-        ref: "#5845"
-        reason: "an error box in place of the point"
-        fails:
-            - "after the load: renders F: it is not drawn"
-            - 'after the load: no error at "$l"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"F\" x=\"0\" y=\"3\"><constrainToAngles>$l + 1, pi</constrainToAngles></point>"'
 ```
 
 ### LISTS-1.7: a math is one value; several values are a `<list>`

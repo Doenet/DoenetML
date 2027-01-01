@@ -5053,7 +5053,8 @@ impl<'a> Planning<'a> {
     /// expression, its references its leaves.
     fn piece_math(&mut self, t: TemplateId, e: ElemId, frags: &[PieceFrag]) -> Result<ExprId> {
         let mut toks = Vec::new();
-        let mut spelled = String::new();
+        // The text of each, a reference's filled in once it is known.
+        let mut texts = Vec::new();
         for frag in frags {
             match frag {
                 PieceFrag::Text(text) => {
@@ -5063,13 +5064,29 @@ impl<'a> Planning<'a> {
                             reason,
                         }
                     })?;
-                    spelled.push_str(text);
+                    texts.push(Ok(text));
                 }
                 PieceFrag::Ref(p) => {
+                    texts.push(Err(toks.len()));
                     toks.push(Token::Cell(*p));
-                    spelled.push(' ');
-                    spelled.push_str(&crate::sym::engine::leaf_name(p.get(), false));
-                    spelled.push(' ');
+                }
+            }
+        }
+        for i in 0..toks.len() {
+            if let Some(q) = self.rd.list_beside(&mut self.ar, t, &toks, i) {
+                toks[i] = Token::Cell(q);
+            }
+        }
+        let mut spelled = String::new();
+        for text in texts {
+            match text {
+                Ok(text) => spelled.push_str(text),
+                Err(i) => {
+                    if let Token::Cell(p) = toks[i] {
+                        spelled.push(' ');
+                        spelled.push_str(&crate::sym::engine::leaf_name(p.get(), false));
+                        spelled.push(' ');
+                    }
                 }
             }
         }
