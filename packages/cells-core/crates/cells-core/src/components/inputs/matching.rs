@@ -312,6 +312,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if m == 0 {
         ctx.warn("doenet-w0228", "A `<matching>` has no `<response>`.");
     }
+    say_premises_hidden(ctx, &premises, &reached);
 
     // A `<match>`'s response: its first; any other is a distractor.
     // One with more than one is a warning at that `<match>`
@@ -645,6 +646,44 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         submitLabel: submit_label,
     });
     Ok(wiring)
+}
+
+/// Says where every premise is hidden, so there is nothing to match: a
+/// warning at the matching where that is so for good, and an info at load
+/// where a reader can make it so (matching.diagnostics, DIAGNOSTICS-2.1,
+/// DIAGNOSTICS-2.9, #5869). Nothing where that isn't shown by the DoenetML, or
+/// how many premises there are isn't written (a repeat's).
+fn say_premises_hidden(ctx: &mut PlanCtx<'_, '_>, premises: &[Item], reached: &[Reached]) {
+    let holds_no_other = |ty| {
+        matches!(
+            ty,
+            ComponentType::Match | ComponentType::Label | ComponentType::ShortDescription
+        )
+    };
+    if premises.is_empty()
+        || reached
+            .iter()
+            .any(|r| r.ty.structure_kind().is_some() && !holds_no_other(r.ty))
+    {
+        return;
+    }
+    let inner: Vec<Inner> = premises.iter().map(|p| p.inner).collect();
+    match ctx.hidden_together(&inner) {
+        Together::Always => {
+            ctx.warn_with(
+                "doenet-w0241",
+                "Every `<premise>` in the `<matching>` is hidden, so the reader has nothing to match and can earn no credit.",
+                &[("component", "matching".to_string())],
+            );
+        }
+        Together::Sometimes => ctx.info_at_attribute(
+            None,
+            "cells-matching-premises-may-hide",
+            "Values that can change can hide every `<premise>` in this `<matching>`: while they are all hidden, the reader has nothing to match and can earn no credit.",
+            &[],
+        ),
+        Together::Unknown => {}
+    }
 }
 
 /// Whether a matching, a card sort or a pretzel takes no more

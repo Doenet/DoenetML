@@ -314,12 +314,6 @@ expectedFailures:
         reason: "no info at load"
         fails:
             - 'after the load: no info at "<matching name=\"n\"><label>y</label><premise hide=\"$b\">a</premise><response>1</response></matching>"'
-    cells:
-        ref: "#5869"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no warning at "<matching name=\"m\"><label>x</label><premise hide>a</premise><response>1</response></matching>"'
-            - 'after the load: no info at "<matching name=\"n\"><label>y</label><premise hide=\"$b\">a</premise><response>1</response></matching>"'
 ```
 
 ## References to it

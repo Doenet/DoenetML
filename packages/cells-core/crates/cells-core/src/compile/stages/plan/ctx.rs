@@ -1,6 +1,7 @@
 //! [`PlanCtx`]: what every component planner is given.
 
 use super::LiveCount;
+use super::may_hold::{Together, hold_together};
 use super::{ListEntry, Planning, Splice};
 use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
@@ -2479,6 +2480,39 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let (rt, r) = rd.static_target(&self.p.ar, t, p)?;
         self.hide_known(rt, r).filter(|&on| row.cloned || !on)
+    }
+
+    /// Whether every one of the element's children `of` is hidden at once by
+    /// its own `hide`, as far as the DoenetML shows: one an extend or a copy
+    /// makes by its original's where it writes none.
+    pub(crate) fn hidden_together(&self, of: &[Inner]) -> Together {
+        let conditions = of.iter().map(|&k| self.hide_written(k));
+        match conditions.collect::<Option<Vec<_>>>() {
+            Some(conditions) => hold_together(&self.p.rd, &conditions),
+            None => Together::Unknown,
+        }
+    }
+
+    /// The `hide` of the element's child `child`, its own or its original's,
+    /// with where it is written; none where it has none, or that isn't told.
+    fn hide_written(&self, child: Inner) -> Option<super::may_hold::Written<'a>> {
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let (mut t, mut k) = (self.t, child.0);
+        for _ in 0..32 {
+            let row = match k == child.0 && t == self.t {
+                true => rd.owned_row(t, self.e, k),
+                false => rd.referent_row(t, k),
+            };
+            let node = row.attr_node(d, "hide");
+            if node != NodeId::NONE
+                && let Some(a) = d.attr_peek(node, "hide")
+            {
+                return Some((t, row.name_scope, d.attr_children(a)));
+            }
+            (t, k) = rd.static_target(&self.p.ar, t, row.extend?)?;
+        }
+        None
     }
 
     /// The flag `name` element `k` of the template writes, a literal

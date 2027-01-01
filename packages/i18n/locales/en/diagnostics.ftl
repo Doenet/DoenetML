@@ -4343,6 +4343,10 @@ fit-variables-from-input = `variables` is read from `{ $reference }`, which a re
 # a value a reader sets decides: it has points only while there are two.
 intersection-objects-vary = How many objects this intersection holds can change: while it is not two, it has no points.
 
+# A <matching> each of whose premises has a `hide` that a value a reader can
+# change decides, or is hidden already.
+matching-premises-may-hide = Values that can change can hide every `<premise>` in this `<matching>`: while they are all hidden, the reader has nothing to match and can earn no credit.
+
 # A circle's radius reads its own center or through points, which a reader
 # can drag; $through is `true` where it has points to go through.
 radius-follows-drag =

@@ -15,7 +15,7 @@ pub(crate) use super::read::ValueKind;
 pub(crate) use super::stages::plan::math_latex;
 pub(crate) use super::stages::plan::{
     ColumnSetting, Follow, HeldFunction, Inner, ItemCtx, LayoutSetting, LineEquation, Numbers,
-    PlanCtx, Planner, Reached, Setting, ShownBy, Written,
+    PlanCtx, Planner, Reached, Setting, ShownBy, Together, Written,
 };
 pub(crate) use super::stages::plan::{ListEntry, LiveCount, WrittenText};
 pub(crate) use super::stages::plan::{constant_math, is_setting_word, text_not_a_word};
