@@ -130,10 +130,14 @@ fn a_reference_takes_its_own_containers_not_its_sources() {
     );
 }
 
-/// One a value gives is refused in words, never left out in silence.
+/// One a value that can change gives is refused in words, never left out in
+/// silence.
 #[test]
 fn one_a_value_gives_is_refused() {
-    let doc = load(r#"<number name="k">4</number><p name="p" displayDigits="$k">$k</p>"#).unwrap();
-    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-    assert_eq!(codes, ["cells-unsupported-attribute"]);
+    let doc = load(
+        r#"<mathInput name="k" prefill="4"/><p name="p" displayDigits="$k"><number>3.14159</number></p>"#,
+    )
+    .unwrap();
+    let refused = (doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported-attribute");
+    assert!(refused, "{:?}", doc.diagnostics());
 }

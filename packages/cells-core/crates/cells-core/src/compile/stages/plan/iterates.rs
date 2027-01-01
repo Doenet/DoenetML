@@ -1464,6 +1464,103 @@ impl<'a> Planning<'a> {
         }));
     }
 
+    /// The item of iterations `sub` holds the display settings it shows by,
+    /// for a text made of it in the tick (`<text>$v.</text>`), which shows as
+    /// the item does (#3214).
+    pub(super) fn item_holds_settings(&mut self, sub: TemplateId) {
+        if !self.settings_said.contains(&true) {
+            return;
+        }
+        let item = ElemId::new(0);
+        let ty = self.rd.own_row(sub, item).component_type;
+        for name in crate::document::DISPLAY_SETTINGS {
+            let Some(pi) = ty.prop_index(name) else {
+                continue;
+            };
+            if let Ok(Some(held)) = self.owner_setting(sub, item, name) {
+                self.item_takes_setting(sub, pi, held);
+            }
+        }
+    }
+
+    /// [`Self::item_holds_settings`] over a list, which `base` names in the
+    /// repeat's template `t`: where it has `entries` the DoenetML fixes, each
+    /// item has those of its own entry, as `$l[2]` does.
+    fn item_holds_entries_settings(
+        &mut self,
+        t: TemplateId,
+        sub: TemplateId,
+        base: &RefPlan,
+        entries: Option<usize>,
+    ) {
+        if !self.settings_said.contains(&true) {
+            return;
+        }
+        let Some(n) = entries.filter(|&n| (1..=super::repeat_literal::MOST_VALUES).contains(&n))
+        else {
+            return self.item_holds_settings(sub);
+        };
+        let named: Vec<Option<RefId>> = (1..=n)
+            .map(|k| {
+                let mut one = base.clone();
+                one.node = NodeId::NONE;
+                one.entries.push(EntryIndex {
+                    index: IndexPlan::constant(k as i64),
+                    width: 1,
+                });
+                Some(self.ar.push_ref(one))
+            })
+            .collect();
+        let settings = self.settings_of_pieces(t, &named);
+        let item = self.rd.own_row(sub, ElemId::new(0)).component_type;
+        let position = Port::table(self.tables[sub.index()].plans[0].props.len());
+        let mut read = false;
+        for (at, name) in crate::document::DISPLAY_SETTINGS.iter().enumerate() {
+            if let Some(pi) = item.prop_index(name)
+                && let Some(by) = self.setting_by_piece(&settings, at, position)
+            {
+                self.item_takes_setting(sub, pi, by);
+                read = true;
+            }
+        }
+        if read {
+            (self.tables[sub.index()].plans[0].props)
+                .push(Source::Leaf(Leaf::Scope(ScopeConst::IterIndex)));
+        }
+    }
+
+    /// The item of iterations `sub` has `held` as its setting `pi`, where it
+    /// has none.
+    fn item_takes_setting(&mut self, sub: TemplateId, pi: usize, held: Source) {
+        let props = &mut self.tables[sub.index()].plans[0].props;
+        if let Some(own @ Source::Leaf(Leaf::Const(_))) = props.get_mut(pi)
+            && matches!(own, Source::Leaf(Leaf::Const(v)) if v.is_nan())
+        {
+            *own = held;
+        }
+    }
+
+    /// The item of repeat `e` of template `t` holds setting `name` that the
+    /// repeat itself has from a value (a `<repeatForSequence
+    /// displayDigits="$k">`), as [`Self::item_holds_settings`].
+    pub(super) fn item_holds_repeats(&mut self, t: TemplateId, e: ElemId, name: &'static str) {
+        let ty = self.rd.own_row(t, e).component_type;
+        let Some((sub, _)) = self.rd.body_rows(t, e).filter(|_| self.has_item(t, e)) else {
+            return;
+        };
+        let item = self.rd.own_row(sub, ElemId::new(0)).component_type;
+        let (Some(at), Some(pi)) = (ty.prop_index(name), item.prop_index(name)) else {
+            return;
+        };
+        let held = self.ar.push_ref(RefPlan::made(
+            1,
+            vec![Step::Elem(e)],
+            Some(RefProp::of(ty, PropSel::At(PropAt::Position(at)))),
+            RefDisplay::Spelled(format!("(repeat).{name}").into()),
+        ));
+        self.item_takes_setting(sub, pi, Source::reference(held));
+    }
+
     /// A reference to the cell of the index outlining made beside a
     /// repeat's item (`body`, its body's rows), read from the iteration.
     pub(super) fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
@@ -1571,6 +1668,7 @@ impl<'a> Planning<'a> {
             .into_vec();
             if let Some(props) = props {
                 self.tables[sub.index()].plans[0].props = props;
+                self.item_holds_settings(sub);
             }
             return Some(());
         }
@@ -1619,6 +1717,7 @@ impl<'a> Planning<'a> {
             .into_vec();
             if let Some(props) = props {
                 self.tables[sub.index()].plans[0].props = props;
+                self.item_holds_settings(sub);
             }
             return Some(());
         }
@@ -1835,6 +1934,8 @@ impl<'a> Planning<'a> {
             return Some(());
         }
         let mut settings_from = None;
+        // How many entries a static sequence has.
+        let mut entries = None;
         let (count, props) = if let (Some(declared), Some(count)) = (ty.def().item, ty.count_prop())
         {
             // A structural sequence: its count's cell, and iteration `i`'s
@@ -1952,7 +2053,10 @@ impl<'a> Planning<'a> {
                     count
                 }
                 None => match self.splice(t, e, fp) {
-                    Splice::Entries(n) => Source::constant(n as f64),
+                    Splice::Entries(n) => {
+                        entries = Some(n);
+                        Source::constant(n as f64)
+                    }
                     // A list whose length follows a value (a list
                     // operator over a sequence of live length, #3822): as
                     // many iterations as its length, or its count of
@@ -2071,6 +2175,7 @@ impl<'a> Planning<'a> {
         .into_vec();
         if let Some(props) = props {
             self.tables[sub.index()].plans[0].props = props;
+            self.item_holds_entries_settings(t, sub, &base, entries);
             self.tables[sub.index()].plans[0]
                 .set_settings(settings_from.map(|from| SettingsOf { from, entry: None }));
         }

@@ -1297,7 +1297,7 @@ impl Planning<'_> {
     /// that holds, or what a type that holds none (a point) writes. The
     /// view finds it by itself; what reads the element's
     /// `text` or setting in the tick reads this.
-    fn owner_setting(
+    pub(super) fn owner_setting(
         &mut self,
         t: TemplateId,
         e: ElemId,
@@ -1401,8 +1401,9 @@ impl Planning<'_> {
 
     /// The display settings container `e` writes, which what is in it shows
     /// by (INHERITANCE-1.5, #3214), noted for the build, the template graph
-    /// and the view. Only literal ones: one a value gives is refused, at the
-    /// attribute.
+    /// and the view. Only ones the DoenetML fixes, literal or a number it
+    /// writes (`displayDigits="$k"`): one another value gives is refused, at
+    /// the attribute.
     pub(super) fn container_settings(&mut self, t: TemplateId, e: ElemId) {
         if !self.settings_said.contains(&true) {
             return;
@@ -1426,7 +1427,14 @@ impl Planning<'_> {
                 },
                 // One with settings of its own follows the value (a
                 // `<repeatForSequence>`).
-                None if row.component_type.prop_index(name).is_some() => continue,
+                None if row.component_type.prop_index(name).is_some() => {
+                    self.item_holds_repeats(t, e, name);
+                    continue;
+                }
+                None if let Some((_, k)) = self.rd.known_number_at(t, row.name_scope, a) => {
+                    (self.planned.container_settings.read).push((node, attr, k));
+                    continue;
+                }
                 None => Error::UnsupportedAttribute {
                     tag: self.rd.written_tag(t, e),
                     attr,
@@ -1436,11 +1444,11 @@ impl Planning<'_> {
         }
         let said = self.container_says(t, e);
         if !said.is_none() {
-            self.planned.container_settings.0.insert(node, said);
+            self.planned.container_settings.said.insert(node, said);
         }
     }
 
-    /// The literal display settings container `e` writes, and after them
+    /// The display settings the DoenetML fixes that container `e` writes, and after them
     /// what the container it is a copy of writes.
     fn container_says(&self, t: TemplateId, e: ElemId) -> crate::document::Settings {
         let d = self.rd.dast;
@@ -1454,10 +1462,16 @@ impl Planning<'_> {
             {
                 break;
             }
+            let own = row.component_type;
             let here = crate::document::DISPLAY_SETTINGS.map(|name| {
-                (d.attr_peek(row.node, name))
-                    .and_then(|a| self.rd.attr_text(a))
-                    .map_or(f64::NAN, |text| literal_setting(name, &text))
+                let Some(a) = d.attr_peek(row.node, name) else {
+                    return f64::NAN;
+                };
+                match self.rd.attr_text(a) {
+                    Some(text) => literal_setting(name, &text),
+                    None if own.prop_index(name).is_some() => f64::NAN,
+                    None => (self.rd.known_number(at.0, row.name_scope, a)).unwrap_or(f64::NAN),
+                }
             });
             said = said.or(&crate::document::Settings(here));
             let Some(of) = (row.extend).and_then(|p| self.rd.static_target(&self.ar, at.0, p))
