@@ -115,7 +115,7 @@ impl Document {
     /// with the value it is bound to now: what `comp` writes to it is snapped
     /// to the value the slider shows (INTERACTION-2.3), where what is typed
     /// in the input a slider is bound to stays as typed (slider.bound).
-    fn sliders_bound_beside(&self, comp: CompIdx) -> Vec<(super::act::Key, f64)> {
+    pub(super) fn sliders_bound_beside(&self, comp: CompIdx) -> Vec<(super::act::Key, f64)> {
         if self.loaded.bound_sliders.is_empty() {
             return Vec::new();
         }

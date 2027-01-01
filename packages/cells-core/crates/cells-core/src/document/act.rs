@@ -592,6 +592,10 @@ impl Document {
         let requests = self.with_math(requests, math);
         let fired = fired.into_inner();
         let requests = self.counted_together(requests, &fired);
+        // What an input enters (`updateValue`), as a request from it is.
+        if self.component_type(comp).is_input() {
+            self.entered_in = self.sliders_bound_beside(comp);
+        }
         if let Some(edit) = self.edit_cell(comp)
             && requests.iter().any(|r| r.cell == edit)
         {
@@ -603,6 +607,7 @@ impl Document {
         let node = self.components.dast_node[comp.index()];
         self.in_gesture(comp, name, args);
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
+        self.entered_in.clear();
         self.gesture.now = false;
         out.refusals.extend(refusals);
         // An `<updateValue>` whose write its target can't take changes

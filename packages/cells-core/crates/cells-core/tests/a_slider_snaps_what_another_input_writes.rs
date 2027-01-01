@@ -64,3 +64,22 @@ fn what_is_typed_in_its_own_input_stays() {
     assert_eq!(doc.value("m", "value"), Some(2.5));
     assert_eq!(doc.value("n", "value"), Some(3.4));
 }
+
+/// What is typed is entered by the input's own action, as the page does; an
+/// action that sets the value sets it as written.
+#[test]
+fn what_is_typed_and_entered_is_snapped() {
+    let mut doc = load(
+        r#"<number name="n">2</number><slider name="s" bindValueTo="$n"/><mathInput name="mi">$n</mathInput><updateValue name="u" target="$n" newValue="6.4"/>"#,
+    )
+    .unwrap();
+    let mi = doc.resolve_path("mi").unwrap();
+    let typed = doc.parse_math_for(mi, "3.7").unwrap();
+    doc.act(mi, "updateImmediateValue", &[typed]);
+    assert_eq!(doc.value("n", "value"), Some(2.0));
+    doc.act(mi, "updateValue", &[]);
+    assert_eq!(doc.value("n", "value"), Some(4.0));
+    let u = doc.resolve_path("u").unwrap();
+    doc.act(u, "updateValue", &[]);
+    assert_eq!(doc.value("n", "value"), Some(6.4));
+}
