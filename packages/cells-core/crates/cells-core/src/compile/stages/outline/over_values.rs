@@ -625,6 +625,7 @@ impl Outlining<'_> {
                             ty.text_kind(),
                             Some(crate::components::TextKind::Coords(..))
                         ) && !piece_coordinate(ty)
+                            && !self.sequence_of_numbers(t, k)
                     })
                 {
                     continue;
@@ -812,6 +813,17 @@ impl Outlining<'_> {
         self.elem_other_dims(rt, e, depth)
     }
 
+    /// Whether element `e` of template `t` is a `<sequence>` of numbers,
+    /// not of letters or of maths.
+    fn sequence_of_numbers(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        el.component_type.tag() == "sequence"
+            && el.extend.is_none()
+            && el.node != NodeId::NONE
+            && self.dast.attr_peek(el.node, "type").is_none()
+            && !self.tables[t.index()].is_box(e)
+    }
+
     /// [`other_dims`](Self::other_dims) of element `e` of template `rt`,
     /// a point or a vector written so or referred to.
     fn elem_other_dims(&mut self, rt: TemplateId, e: ElemId, depth: u8) -> Option<bool> {
@@ -823,6 +835,10 @@ impl Outlining<'_> {
         if (one_coordinate(ty) || depth == 0 && piece_coordinate(ty))
             && !self.tables[rt.index()].is_box(e)
         {
+            return Some(true);
+        }
+        // A sequence of numbers: each is a point of one coordinate (#5126).
+        if depth == 0 && self.sequence_of_numbers(rt, e) {
             return Some(true);
         }
         // A group of one component is that one (LISTS-2.4).

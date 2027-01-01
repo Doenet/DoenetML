@@ -510,15 +510,15 @@ impl SourceReader<'_> {
 
     /// Whether element `k` of template `t` is, in a list of components, one
     /// kept whole: one no value can be read of, a conditional (a
-    /// `<feedback>`) with what it shows, or a group of several or of one
-    /// such (LISTS-2.5).
+    /// `<feedback>`) with what it shows, or a group of several, of one
+    /// such or of one beside text (LISTS-2.5).
     pub(in crate::compile) fn kept_whole(&self, t: TemplateId, k: ElemId) -> bool {
         use crate::components::types::TypeKind;
         let ty = self.outlined(t).elems[k.index()].component_type;
         if ty.plays(Role::Group) {
             return match self.elem_children(t, k)[..] {
                 [] => false,
-                [one] => self.kept_whole(t, one),
+                [one] => self.kept_whole(t, one) || self.holds_text(t, k),
                 _ => true,
             };
         }
@@ -532,6 +532,13 @@ impl SourceReader<'_> {
             && ty
                 .typing()
                 .is_some_and(|x| matches!(x.kind, TypeKind::Object | TypeKind::Content))
+    }
+
+    /// Whether text other than space is written beside what element `k` of
+    /// template `t` holds.
+    fn holds_text(&self, t: TemplateId, k: ElemId) -> bool {
+        (self.outlined(t).elems[k.index()].children.iter())
+            .any(|c| matches!(*c, Child::Text(s) if !self.dast.strings.get(s).trim().is_empty()))
     }
 
     /// Whether element `k` of template `t` is a repeat whose iterations

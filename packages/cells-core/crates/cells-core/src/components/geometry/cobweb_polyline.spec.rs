@@ -73,7 +73,9 @@ spec! {
         // on one is dropped.
 
         expect { "cw.numPoints" = 18, "cw.lockToSolution" = 1, "cw.fractionCorrectVertices" = 1,
-                 "cw.vertex2" = (f64::NAN, f64::NAN), "cw.vertex18" = (f64::NAN, f64::NAN) }
+                 // From a blank, a blank (VALUES-2.3, #5535).
+                 "cw.vertex2" = (crate::program::MISSING, crate::program::MISSING),
+                 "cw.vertex18" = (crate::program::MISSING, crate::program::MISSING) }
         request { "x0.expr" = "0.9" }
         expect { "cw.vertex1" = (0.9, 0), "cw.vertex2" = (0.9, 0.81),
                  "cw.vertex3" = (0.81, 0.81) }

@@ -33,6 +33,18 @@ const PrototypeEditor = React.lazy(async () => ({
     default: (await loadPrototypeRenderer()).PrototypeEditor,
 }));
 
+// A spec posts its document once the page has loaded, which can be before React
+// has drawn `CypressTest` and so before anything handles it: the document was
+// then lost, and the page stayed empty. What comes that early is kept, and
+// posted again once the page handles messages.
+const earlyMessages: unknown[] = [];
+function keepEarlyMessage(e: MessageEvent) {
+    if (!window.onmessage) {
+        earlyMessages.push(e.data);
+    }
+}
+window.addEventListener("message", keepEarlyMessage);
+
 export function CypressTest() {
     const defaultTestSettings: {
         updateNumber: number;
@@ -205,6 +217,13 @@ export function CypressTest() {
     }, []);
 
     // Reset diagnostics tracking when new DoenetML is posted to avoid stale values
+    useEffect(() => {
+        window.removeEventListener("message", keepEarlyMessage);
+        for (const data of earlyMessages.splice(0)) {
+            window.postMessage(data, "*");
+        }
+    }, []);
+
     useEffect(() => {
         diagnosticsSummaryRef.current = null;
         diagnosticsSummaryCallsRef.current = [];

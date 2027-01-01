@@ -625,6 +625,21 @@ pub(crate) fn group_leading_number(text: &str, samples: &str) -> String {
     grouped
 }
 
+/// Which of `texts` an item of `text`, split at its commas, names, letter
+/// case and the spaces around each ignored, by index: the choices a text
+/// names in a choice input of several (choiceInput.bind).
+pub(crate) fn items_named(text: &str, texts: &[&str]) -> Vec<usize> {
+    let plain = |s: &str| s.trim().to_lowercase();
+    let items: Vec<String> = text.split(',').map(plain).collect();
+    (texts.iter().enumerate())
+        .filter(|(_, t)| {
+            let t = plain(t);
+            !t.is_empty() && items.contains(&t)
+        })
+        .map(|(i, _)| i)
+        .collect()
+}
+
 #[cfg(test)]
 mod group_tests {
     use super::{ENGLISH_NUMBERS, group_leading_number};

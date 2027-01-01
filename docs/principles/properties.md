@@ -647,11 +647,6 @@ expectedFailures:
             - 'no info at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
             - 'no info at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
             - 'no info at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
-    cells:
-        ref: "#3949"
-        reason: "an info at a copy, which holds the value it was made with, so no reader can make it missing"
-        fails:
-            - 'unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
 ```
 
 ```yaml case

@@ -13,6 +13,8 @@ spec! {
                     <proof postponeRendering><title>Why</title><subsection name="x"/><subsection name="y"/></proof>
                     <subsection name="b"/>
                   </section>"#;
+        // Deprecated (aside.postpone).
+        diagnostics["doenet-w0110"]
         expect { "a.number" = 1, "x.number" = 1, "y.number" = 2, "b.number" = 2 }
     }
 

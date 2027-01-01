@@ -379,12 +379,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<group extend=\"$r[$k]\" name=\"h\"/>"'
-    cells:
-        ref: "#3949"
-        reason: "an info also at each value read through the tag that may be missing, beside the one at the tag"
-        fails:
-            - 'unexpected info doenet-i0054 at "$h.v"'
-            - 'unexpected info doenet-i0054 at "$h.i"'
 ```
 
 ```yaml case

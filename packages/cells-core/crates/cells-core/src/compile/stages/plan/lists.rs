@@ -131,6 +131,8 @@ enum ChoiceItem {
 pub(crate) struct Placed {
     /// The component.
     pub(crate) piece: RefId,
+    /// Where it is written.
+    pub(crate) at: (TemplateId, ElemId),
     /// Its type, where it is a row or a column.
     pub(crate) line: Option<ComponentType>,
     /// Whether it is in a select's option: missing where that isn't the one
@@ -3552,6 +3554,33 @@ impl<'a> Planning<'a> {
         self.shown_by_within(t, p, 0)
     }
 
+    /// [`Self::shown_by`], and by what the containers around what `p` names
+    /// write where nothing else says (INHERITANCE-1.5, #3214): a text of it,
+    /// not a copy, which takes no container's of its source.
+    pub(super) fn shown_where_it_is(&mut self, t: TemplateId, p: RefId) -> Option<ShownBy> {
+        let by = self.shown_by(t, p);
+        let mut by = match by {
+            None => [None; 6],
+            Some(ShownBy::Settings(by)) => by,
+            other => return other,
+        };
+        let mut owner = self.ar.refs[p.index()].clone();
+        owner.prop = None;
+        owner.entries.clear();
+        let owner = self.ar.push_ref(owner);
+        let around = (self.rd.static_target(&self.ar, t, owner))
+            .and_then(|(rt, x)| self.settings_around(rt, x));
+        let digits = by[0].is_some() || by[1].is_some();
+        for (k, v) in around.iter().flat_map(|a| a.0.into_iter().enumerate()) {
+            if by[k].is_none() && !v.is_nan() && !(k < 2 && digits) {
+                by[k] = Some(Setting::Written(v));
+            }
+        }
+        by.iter()
+            .any(Option::is_some)
+            .then_some(ShownBy::Settings(by))
+    }
+
     /// The display settings the component `p` names, of type `ty`, holds.
     pub(super) fn settings_held(&mut self, p: RefId, ty: ComponentType) -> [Option<Setting>; 6] {
         crate::document::DISPLAY_SETTINGS.map(|name| {
@@ -4898,7 +4927,7 @@ impl<'a> Planning<'a> {
     /// Adds to `out` what element `x` of template `at`, which `p` names,
     /// holds ([`Self::placed_lines`]), there while each of `cases` is the
     /// case shown. False where some of it can't be placed.
-    fn place_within(
+    pub(super) fn place_within(
         &mut self,
         t: TemplateId,
         p: RefId,
@@ -4955,11 +4984,15 @@ impl<'a> Planning<'a> {
                 let held = &row.children;
                 self.place_children(t, p, (at, held), &[], cases, out)
             }
-            (Body::Repeat { .. }, _) => {
+            (Body::Repeat { template }, _) => {
                 match self.repeat_object_refs(t, p, crate::limits::MAX_VEC_IN) {
                     Some((ty, Some(refs))) => {
+                        let at = self
+                            .repeat_object(t, p)
+                            .map_or((at, x), |(_, one, _)| (*template, one));
                         out.extend(refs.into_iter().map(|p| Placed {
                             piece: p,
+                            at,
                             line: line(ty),
                             picked: false,
                             cases: cases.to_vec(),
@@ -4970,18 +5003,31 @@ impl<'a> Planning<'a> {
                         // Told as rows this can't place.
                         out.push(Placed {
                             piece: p,
+                            at: (at, x),
                             line: line(ty),
                             picked: false,
                             cases: cases.to_vec(),
                         });
                         false
                     }
-                    _ => false,
+                    Some(_) => false,
+                    // Several components in each iteration.
+                    None => {
+                        let Some(n) = self.rd.iterations_at_load(at, x) else {
+                            return false;
+                        };
+                        let held = self.rd.template_children(*template);
+                        (1..=n).all(|k| {
+                            let steps = [Step::Iter(IndexPlan::constant(k))];
+                            self.place_children(t, p, (*template, held), &steps, cases, out)
+                        })
+                    }
                 }
             }
             _ => {
                 out.push(Placed {
                     piece: p,
+                    at: (at, x),
                     line: line(ty),
                     picked: false,
                     cases: cases.to_vec(),

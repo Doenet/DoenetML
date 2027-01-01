@@ -504,6 +504,40 @@ impl RequestEngine<'_> {
         }
     }
 
+    /// Whether `cell` is a coordinate of a vertex a drag places, which an
+    /// attraction draws where it belongs: until it is placed it is where its
+    /// author starts it, a symbol too (`defaultPoint="(a,b)"`), and a drag
+    /// gives it its place (#5535).
+    fn is_placed(&self, mut cell: CellIdx) -> bool {
+        loop {
+            let op = (self.program.producer_of(cell))
+                .and_then(|p| self.program.instrs.get(p.index()))
+                .map(|ins| ins.op);
+            let Some(Op::Vec(n_in, _, v, start)) = op else {
+                return false;
+            };
+            let Some(vec) = self.program.vecs.get(v.index()) else {
+                return false;
+            };
+            match vec {
+                VecOp::Attract => return true,
+                // One a live count shows, or a lock leaves where it is.
+                VecOp::Choose { .. } => {
+                    let inputs = self.program.operands_at(start, n_in as usize);
+                    let picked = (inputs.first())
+                        .and_then(|c| self.cells.get(c.index()))
+                        .and_then(|&choice| vec.picked(choice))
+                        .and_then(|k| inputs.get(k));
+                    let Some(&c) = picked else {
+                        return false;
+                    };
+                    cell = c;
+                }
+                _ => return false,
+            }
+        }
+    }
+
     /// Queue a point group after the equal-shift rule. A group of several
     /// points whose inversion writes one essential cell two different
     /// values (the vertices `$P` and `3$P` of a shape dragged whole, which
@@ -528,6 +562,7 @@ impl RequestEngine<'_> {
                 (self.cells.get(c.index()))
                     .is_some_and(|&x| crate::program::symbolic_handle(x).is_some())
             })
+            && !p.cells.iter().all(|&c| self.is_placed(c))
         {
             // A coordinate that is a math whose value is a list (a
             // `<convertSetToList>`, `((1, 2), 3)`) is no number a drag
@@ -1770,6 +1805,48 @@ impl RequestEngine<'_> {
                         _ => false,
                     }
                 }
+                // The texts chosen (a text input bound to a `selectMultiple`
+                // choice input, choiceInput.write, #3695): the texts an item
+                // of the text asked names, ranked in order, and the rest not;
+                // a text naming none refused.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::TextsRanked { .. }
+                    ) =>
+                {
+                    let SymKind::TextsRanked { n, ordered } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let n = n as usize;
+                    let inputs = (self.program).operands_at(start, (2 + usize::from(ordered)) * n);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let mut named = self.sym.texts.as_ref().map_or_else(Vec::new, |texts| {
+                        let text_of = |x: f64| match crate::program::is_missing(x) {
+                            true => "",
+                            false => texts.get(x).unwrap_or(""),
+                        };
+                        let shown: Vec<&str> = (inputs[n..2 * n].iter())
+                            .map(|&c| text_of(self.value_after(c)))
+                            .collect();
+                        crate::program::text_ops::items_named(text_of(d), &shown)
+                    });
+                    if ordered {
+                        let place = |i: usize| {
+                            (inputs[2 * n..].iter())
+                                .position(|&c| self.value_after(c) == (i + 1) as f64)
+                        };
+                        crate::order::InOrder::order_by_key(named.as_mut_slice(), |&i| place(i));
+                    }
+                    for (i, &rank) in inputs[..n].iter().enumerate() {
+                        let at = named.iter().position(|&k| k == i);
+                        if !named.is_empty() {
+                            produced.write(rank, at.map_or(0.0, |k| (k + 1) as f64));
+                        }
+                    }
+                    !named.is_empty()
+                }
                 // A list of texts joined from others: each the items where
                 // it stands, for as many as it holds (ACTIONS-1.4).
                 Op::Sym(_, _, s, start)
@@ -2581,6 +2658,7 @@ impl RequestEngine<'_> {
                             | SymKind::NormalizeBy { .. }
                             | SymKind::MathOnBlank
                             | SymKind::TextOnBlank
+                            | SymKind::EmptyIfMissing { text: false }
                             | SymKind::JoinWith { n: 1, .. }
                     ) =>
                 {

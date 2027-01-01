@@ -170,6 +170,12 @@ fn point_attr(ctx: &mut PlanCtx<'_, '_>, p: Option<PointAttr>) -> Result<Option<
     })
 }
 
+/// `v` where the choice `gate` is 1, else missing: a vertex a live count may
+/// hide, which stays a symbol where it is one (a `defaultPoint` of `(a,b)`).
+fn gated(gate: Port, v: Port) -> Source {
+    Source::vector(VecOp::Choose { n: 1 }, vec![gate, v])
+}
+
 /// The sum of `ports`, 0 of none, as many at a time as an operator reads.
 fn sum(wiring: &mut ElemWiring, ports: &[Port]) -> Port {
     let mut total: Option<Port> = None;
@@ -499,23 +505,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     for (k, &[x, y]) in items.iter().enumerate().skip(1) {
         let [px, py] = items[k - 1];
         // Where vertex `k` belongs: under the one before on the graph, or
-        // beside it on the diagonal. A blank initial `x` is no number, as
-        // the current core reads it.
+        // beside it on the diagonal; from a blank `x`, a blank (VALUES-2.3).
         let (ax, ay) = if k % 2 == 1 {
-            let ax = if k == 1 {
-                wiring.hidden(Source::computed_k(OpSpec::BlankTo, px, NO_VALUE))
-            } else {
-                px
-            };
             let ay = match &f {
                 Some(f) => {
-                    let mut eval = vec![ax];
+                    let mut eval = vec![px];
                     eval.extend(f.iter().copied());
                     wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalFunction), eval))
                 }
                 None => wiring.hidden_wire(Wire::absent()),
             };
-            (ax, ay)
+            (px, ay)
         } else {
             (py, py)
         };
@@ -563,7 +563,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                             Some(gate) => {
                                 let at =
                                     wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, args));
-                                Wire::computed(OpSpec::Mul, vec![at, gate])
+                                gated(gate, at).into()
                             }
                             None => Source::vector(VecOp::Choose { n: 2 }, args).into(),
                         }
@@ -571,7 +571,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 }
                 (None, Some(gate)) => {
                     let placed = wiring.hidden_vector(VecOp::Attract, attraction);
-                    [placed[0], placed[1]].map(|v| Wire::computed(OpSpec::Mul, vec![v, gate]))
+                    [placed[0], placed[1]].map(|v| Wire::from(gated(gate, v)))
                 }
                 (None, None) => {
                     let Ok(point) = <[Wire; 2]>::try_from(ElemWiring::vector_from(

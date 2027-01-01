@@ -237,11 +237,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no info at "through=\"$A $B\""'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info: a diagnostic is decided at compile, and the points can change"
-        fails:
-            - 'after the load: no info at "through=\"$A $B\""'
 ```
 
 ```yaml case

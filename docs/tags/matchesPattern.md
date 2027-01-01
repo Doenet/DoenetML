@@ -350,12 +350,6 @@ expect:
         - { name: p1, shows: "true 3, ＿|2" }
     diagnostics:
         - { level: warning, marks: parameters="a b" }
-expectedFailures:
-    cells:
-        ref: "#4904"
-        reason: "a parameter the pattern lacks gets no warning"
-        fails:
-            - 'after the load: no warning at "parameters=\"a b\""'
 ```
 
 ```yaml case

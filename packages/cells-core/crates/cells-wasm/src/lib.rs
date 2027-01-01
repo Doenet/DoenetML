@@ -499,22 +499,6 @@ impl Core {
         self.doc.strings.bytes.len()
     }
 
-    /// Literal attributes per DAST node, JSON `{node: {attr: text}}`: the
-    /// presentation a renderer reads by a component's node (style numbers,
-    /// decimals, widths), which is not state.
-    pub fn node_attrs_json(&self) -> String {
-        // Inserted one by one: `collect` compiles a sort for each iterator.
-        let mut map = serde_json::Map::new();
-        for (n, attrs) in self.doc.literal_attrs() {
-            let mut obj = serde_json::Map::new();
-            for (k, v) in attrs {
-                obj.insert(k.to_string(), serde_json::Value::String(v));
-            }
-            map.insert(n.to_string(), serde_json::Value::Object(obj));
-        }
-        serde_json::Value::Object(map).to_string()
-    }
-
     /// Apply cell-addressed requests. Returns the changed cell indices. When
     /// the tick rebuilt the document (`last_rebuilt`), the list is empty and
     /// every pointer and length above must be re-read. A request on a cell

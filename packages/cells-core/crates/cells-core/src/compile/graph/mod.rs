@@ -3061,6 +3061,9 @@ impl<'c> Stamp<'c> {
                         | SymKind::EntryInside { .. }
                         | SymKind::ListItem
                         | SymKind::CoordEntry
+                        // A math's `vector` is math, as the build has it
+                        // (#3444).
+                        | SymKind::EntriesVector
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. },
                     )) => PortType::Math,

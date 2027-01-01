@@ -385,3 +385,45 @@ fn an_equation_alone_in_its_iteration_has_its_own_name_after_it() {
     let row = doc.resolve_path("q[2].eq").unwrap();
     assert_eq!(v.html_id(row), Some("q:2.eq"));
 }
+
+/// Every entry of a list whose count follows an index has its id, also one
+/// there only later: a list of a spreadsheet row's points, one blank while
+/// the index names no row, `l:1`, `l:2` and `l:3` when it does. A cell with
+/// no point is the blank among them (spreadsheet.points-in-cells, #2970).
+#[test]
+fn entries_a_list_gains_have_their_ids() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="1" minNumColumns="3"><row><cell>(1,2)</cell><cell>B</cell><cell>(3,4)</cell></row></spreadsheet><mathInput name="n"/><p><pointList name="l" extend="$s.pointsInRows[$n]"/></p>"#,
+    )
+    .unwrap();
+    let mut v = View::new(&doc, DisplayFlags::default(), HashMap::new());
+    let first = v.tree(&doc);
+    assert_eq!(html_ids_of(&first, "point"), ["l:1"]);
+    let n = doc.resolve_path("n").unwrap();
+    let one = doc.parse_math_for(n, "1").unwrap();
+    doc.act(n, "updateImmediateValue", &[one]);
+    doc.act(n, "updateValue", &[]);
+    let again = v.tree(&doc);
+    let mut shown: Vec<(String, String)> = (again.elements.values())
+        .filter_map(|e| match e {
+            Element::Component {
+                component_type,
+                html_id,
+                properties,
+                ..
+            } if component_type == "point" => Some((
+                html_id.clone()?,
+                properties["coordsLatex"].as_str()?.to_string(),
+            )),
+            _ => None,
+        })
+        .collect();
+    shown.sort();
+    let coords = |x: u8, y: u8| format!("\\left( {x}, {y} \\right)");
+    let expected = [
+        ("l:1", coords(1, 2)),
+        ("l:2", "＿".into()),
+        ("l:3", coords(3, 4)),
+    ];
+    assert_eq!(shown, expected.map(|(id, latex)| (id.to_string(), latex)));
+}

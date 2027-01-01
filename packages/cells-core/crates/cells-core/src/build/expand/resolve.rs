@@ -1379,6 +1379,26 @@ impl<'c> Builder<'c> {
                     None => return Ok(vec![self.missing_slot()]),
                 }
             }
+            // What the containers around it write (INHERITANCE-1.5, #3214).
+            if let Resolved::Comp(c) = target
+                && let Some(around) = self.settings_around(c)
+            {
+                let ty = self.components.component_type[c.index()];
+                let read = inputs.clone();
+                for (k, v, other) in
+                    crate::components::derived::filled_by_container(op, ty, &around)
+                {
+                    let mut fill = self.const_slot(v);
+                    if let Some(other) = other {
+                        let [zero, one] = [0.0, 1.0].map(|v| self.const_slot(v));
+                        let given = self.op_slot(OpSpec::Mul, &[read[other], zero], scope);
+                        let free = self.op_slot(OpSpec::NanTo, &[given, one], scope);
+                        let some = self.op_slot(OpSpec::Mul, &[fill, free], scope);
+                        fill = self.op_slot(OpSpec::Div, &[some, free], scope);
+                    }
+                    inputs[k] = self.op_slot(OpSpec::NanTo, &[read[k], fill], scope);
+                }
+            }
             // A matrix's rows or columns with two indices: the entry of the
             // matrix itself they name.
             let entries = self.compiled.plans.refs[plan.index()].entries.clone();
@@ -1442,6 +1462,15 @@ impl<'c> Builder<'c> {
             slots = self.entry_of(&slots, entry, scope)?;
         }
         Ok(slots)
+    }
+
+    /// The display settings the containers around `c` write.
+    fn settings_around(&self, c: CompIdx) -> Option<crate::document::Settings> {
+        let up =
+            |c: CompIdx| Some(self.components.parent[c.index()]).filter(|p| *p != CompIdx::NONE);
+        let around = std::iter::successors(up(c), |&k| up(k));
+        (self.compiled.plans.container_settings)
+            .of(around.map(|k| self.components.dast_node[k.index()]))
     }
 
     /// The piece `plan`'s one index takes of the text `slot` holds, derived

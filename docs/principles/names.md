@@ -351,13 +351,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#5344"
-        reason: "the bounds are applied with no warning, and the label isn't read"
+        reason: "the bounds and the label are applied with no warning"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no warning at "xmin=\"-3\""'
             - 'after the load: no warning at "XMAX=\"7\""'
             - 'after the load: no warning at "xlabel=\"t\""'
-            - 'after the load: unexpected error doenet-e0106 at "$s.xLabel"'
 ```
 
 ### NAMES-2.2: a name made of several words is camelCase
@@ -5738,11 +5736,6 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "$r"'
             - 'unexpected error doenet-e0005 at "<point name=\"d\" extend=\"$c\"/>"'
             - 'unexpected error doenet-e0005 at "<line extend=\"$l\"/>"'
-    cells:
-        ref: "#5187"
-        reason: "the text of a paragraph that shows a line isn't known in a label"
-        fails:
-            - 'unexpected warning cells-unsupported at "<p name=\"r\"><line extend=\"$l\"/></p>"'
 ```
 
 ```yaml case
@@ -6155,16 +6148,6 @@ doenetML: |
 expect: { renders: { a: { label: "\\(\\left( 1, 2 \\right)\\), \\(\\left( 0, 0 \\right)\\)" }, b: { label: "\\(\\left( 0, 0 \\right)\\), \\(\\left( 3, 4 \\right)\\)" }, c: { label: "\\(\\left( 0, 0 \\right)\\), \\(\\left( 5, 6 \\right)\\)" }, d: { label: "\\(\\left( 0, 0 \\right)\\), \\(\\left( 7, 8 \\right)\\)" } } }
 steps:
     - { do: drag, name: a, to: [9, 9], expect: { renders: { a: { label: "\\(\\left( 9, 9 \\right)\\), \\(\\left( 0, 0 \\right)\\)" } } } }
-expectedFailures:
-    cells:
-        ref: "#5512"
-        reason: "the points in the label are plain text"
-        fails:
-            - 'after the load: renders a: label'
-            - 'after the load: renders b: label'
-            - 'after the load: renders c: label'
-            - 'after the load: renders d: label'
-            - 'after step 1 (drag): renders a: label'
 ```
 
 ```yaml case
@@ -6204,18 +6187,6 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "<point extend=\"$b\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"d\" from=\"$h2\" componentType=\"point\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"f\" from=\"$i2\" componentType=\"point\"/>"'
-    cells:
-        ref: "#5512"
-        reason: "a type warning at the collect, and the points in the label are plain text"
-        fails:
-            - "after the load: renders a: label"
-            - "after the load: renders b: label"
-            - "after the load: renders e: label"
-            - "after the load: renders k: label"
-            - 'after the load: unexpected error doenet-w0203 at "$c"'
-            - 'after the load: unexpected error doenet-w0203 at "$d"'
-            - 'after the load: unexpected error doenet-w0203 at "$f"'
-            - 'after the load: unexpected error doenet-w0203 at "$m"'
 ```
 
 ```yaml case

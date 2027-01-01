@@ -393,6 +393,12 @@ pub(super) fn plan_as(
         }
         _ => None,
     };
+    // A math written as a tuple, whole: the point has as many coordinates
+    // as it is given (INTERACTION-1.6, #3444).
+    let held = lone
+        .filter(|_| any_dims && follows.is_none())
+        .and_then(|p| ctx.held_tuple(p));
+    let follows = follows.or(held);
     if let Some(p) = lone {
         let attribute = attrs.coords.as_ref().map(|_| "coords");
         referent_not_coordinates(ctx, component_type, attribute, p)?;
@@ -415,7 +421,9 @@ pub(super) fn plan_as(
     // Content that isn't coordinates (`[5,6]`) is said once, by its
     // `doenet-i0053`: no warning that attributes override it (#4853).
     let mut not_coords = false;
-    let base: Option<Vec<Wire>> = if let Some(coords) = attrs.coords {
+    let base: Option<Vec<Wire>> = if let Some(p) = held {
+        Some(vec![Source::coord(p, 0).into(), Source::coord(p, 1).into()])
+    } else if let Some(coords) = attrs.coords {
         match coords {
             PointAttr::OtherDims(coords, _) if any_dims => Some(given_coords(coords, |j| {
                 GivenId::Attr(attr::coords, j as u32)

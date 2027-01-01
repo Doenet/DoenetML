@@ -86,3 +86,49 @@ fn the_entry_shows_once_typed() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "2");
 }
+
+/// A math of one reference has the entries of what that is written with: a
+/// text's as math, a number's and a coordinate's none (#5378).
+#[test]
+fn a_math_made_from_what_is_written() {
+    for (rest, code) in [
+        (
+            r#"<text name="u">5</text><math name="c">$u</math>"#,
+            Some("cells-no-entry"),
+        ),
+        (
+            r#"<text name="u">(1,2)</text><math name="c">$u</math>"#,
+            None,
+        ),
+        (
+            r#"<number name="u">5</number><math name="c">$u</math>"#,
+            Some("cells-no-entry"),
+        ),
+        (
+            r#"<math name="u">5</math><math name="c">$u</math>"#,
+            Some("cells-no-entry"),
+        ),
+        (
+            r#"<point name="u">(5,1)</point><math name="c">$u.x</math>"#,
+            Some("cells-no-entry"),
+        ),
+        (
+            r#"<graph><point name="u">(5,1)</point></graph><math name="c">$u.x</math>"#,
+            Some("doenet-i0054"),
+        ),
+        (
+            r#"<text name="u">5</text><textInput><text>$u</text></textInput><math name="c">$u</math>"#,
+            Some("doenet-i0054"),
+        ),
+        (
+            r#"<math name="u">5</math><mathInput bindValueTo="$u"/><math name="c">$u</math>"#,
+            Some("doenet-i0054"),
+        ),
+    ] {
+        let doc = load(&format!(r#"{rest}<p name="p">$c[2]</p>"#)).unwrap();
+        let found: Vec<_> = (doc.diagnostics().iter().map(|d| d.code))
+            .filter(|c| ["doenet-i0054", "cells-no-entry"].contains(c))
+            .collect();
+        assert_eq!(found, Vec::from_iter(code), "{rest}");
+    }
+}

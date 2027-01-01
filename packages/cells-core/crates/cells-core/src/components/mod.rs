@@ -1354,6 +1354,13 @@ impl ComponentType {
         (!self.given_coords()?.is_empty()).then(|| shape::entry_row_type(entry))
     }
 
+    /// Whether child `kid` of a list of this type stays its child, after
+    /// its rows, once they are made: the label of an object a graph draws
+    /// (INHERITANCE-1.9, #5535).
+    pub(crate) fn keeps_beside_rows(self, kid: ComponentType) -> bool {
+        self.is_graphical() && kid.tag() == "label"
+    }
+
     /// The ports of a row of this type (an [`ComponentType::entry_row`])
     /// that alias an entry's cells, in the entry's order: a value's one,
     /// a point's two coordinates.
@@ -3131,7 +3138,10 @@ pub(crate) fn attr_is_read(tag: &str, attr: &str) -> bool {
         .iter()
         .any(|a| attr.eq_ignore_ascii_case(a))
         || ComponentType::from_tag(tag).is_some_and(|ty| {
-            (ty.def().attributes.iter()).any(|a| crate::dast::same_attr(attr, a.name))
+            // `switchable`: a click is decided by it as written (the
+            // bridge's `switchFlag`), so one that is neither is taken out.
+            (ty.def().attributes.iter())
+                .any(|a| a.name != "switchable" && crate::dast::same_attr(attr, a.name))
         })
 }
 

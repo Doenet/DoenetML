@@ -2150,19 +2150,6 @@ steps:
     - { do: typeMath, name: i5, value: "y", expect: { showsOf: [{ name: p, shows: '(1, 9)|(3, 8)^{T}|\langle y, 6 \rangle|\begin{bmatrix} 5 \ z \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 7 & 4 \end{bmatrix}' }] } }
     - { do: typeMath, name: i4, value: "6", expect: {} }
     - { do: drag, name: d, part: head, to: [7, 8], expect: { showsOf: [{ name: p, shows: '(1, 9)|(3, 8)^{T}|\langle y, 6 \rangle|\begin{bmatrix} 7 \ 8 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 7 & 4 \end{bmatrix}' }] } }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a vector made from a math's vector is an error"
-        fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 5 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - 'after step 6 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"d\" extend=\"$c.vector\"/>"'
-            - "after step 7 (drag): Error: a <_error> has no part head to drag"
 ```
 
 ### math.list: `list` is a tuple's entries as a list; `numListItems` is retired

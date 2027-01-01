@@ -86,6 +86,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(lines_that_never_meet(dast, &shown, &names));
     list.extend(unpaired_legend_labels(dast, &shown, &names));
     list.extend(ignored_attributes(dast, &shown));
+    list.extend(postponed_rendering(dast, &shown));
     list.extend(stray_children(dast, &shown));
     list.extend(content_after_a_run(dast, &shown));
     crate::diagnostics::sort(&mut list);
@@ -605,14 +606,21 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         };
         text.contains(',').then_some(text)
     }
+    /// Whether `n` joins another list's entries: made as a `copy`, or with
+    /// a reference among its items. In a list with neither, the spec has no
+    /// info at a point written there ("a point written in a list of texts
+    /// is its coordinates", lists.md).
+    fn joins_others(d: &Dast, n: NodeId) -> bool {
+        d.attr_peek(n, "copy").is_some()
+            || (d.children(n).iter()).any(|&c| d.kind(c) == NodeKind::Macro)
+    }
     fn entries(d: &Dast, n: NodeId, texts: Texts, deep: u8, out: &mut Vec<String>) {
+        let coordinates = texts == Texts::Pieces && joins_others(d, n);
         for &c in d.children(n) {
             match d.kind(c) {
                 // A reference to one alone (`$P`).
                 NodeKind::Macro
-                    if texts == Texts::Pieces
-                        && d.macro_path(c).len() == 1
-                        && !d.macro_has_index(c) =>
+                    if coordinates && d.macro_path(c).len() == 1 && !d.macro_has_index(c) =>
                 {
                     let name = d.strings.get(d.macro_path(c)[0]).trim();
                     let mut named = NodeId::below(d.len()).filter(|&x| {
@@ -622,7 +630,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                         out.extend(coordinates_text(d, x));
                     }
                 }
-                NodeKind::Element if texts == Texts::Pieces && coordinates_text(d, c).is_some() => {
+                NodeKind::Element if coordinates && coordinates_text(d, c).is_some() => {
                     out.extend(coordinates_text(d, c));
                 }
                 NodeKind::Text if texts == Texts::Pieces => {
@@ -1426,6 +1434,37 @@ fn is_written(d: &Dast, n: NodeId, name: &str, text: &str) -> bool {
         (d.attr_children(a).iter()).all(|&c| d.kind(c) == NodeKind::Text)
             && attr_text(d, a).trim().eq_ignore_ascii_case(text)
     })
+}
+
+/// `postponeRendering` on an `<aside>` or a `<proof>`, deprecated, a warning
+/// at it (aside.postpone, #5191): it changes nothing a reader can tell.
+fn postponed_rendering(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        let tag = d.str(n);
+        if matches!(tag, "aside" | "proof")
+            && let Some(a) = d.attr_peek(n, "postponeRendering")
+        {
+            found.push(Diagnostic {
+                attribute: Some(d.attr_name(a).to_string()),
+                args: crate::diagnostics::texts(vec![
+                    ("attribute", "postponeRendering".to_string()),
+                    ("component", tag.to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0110",
+                    Some(n),
+                    format!(
+                        "Attribute `postponeRendering` on `<{tag}>` is deprecated and ignored."
+                    ),
+                )
+            });
+        }
+    }
+    found
 }
 
 /// An attribute that does nothing as written, by the DoenetML alone, a

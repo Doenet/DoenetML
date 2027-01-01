@@ -464,7 +464,12 @@ impl<'a> SourceReader<'a> {
     /// Whether element `e` of template `t` is a choice input that selects
     /// several: its own `selectMultiple`, or that of what it extends. Not
     /// the input an answer makes of its `<choice>`s, which no name reaches.
-    fn chooses_several(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
+    pub(in crate::compile) fn chooses_several(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> bool {
         let (mut t, mut e) = (t, e);
         // Along the chain of its extends.
         for _ in 0..64 {
@@ -2008,11 +2013,20 @@ impl<'a> SourceReader<'a> {
                 // iteration's own position, which names something always.
                 // So has a name read in the iteration a repeat was copied
                 // from (`$v`, #3811): the copy's own reference says it.
-                let in_copy = !self.settled.bodies_from_iterations.is_empty()
-                    && self
-                        .dast
-                        .macro_parts(m)
-                        .all(|part| self.dast.part_indices(part).next().is_none());
+                // And one read through a tag that extends the iteration an
+                // input's index names (`$h.v` of `<group name="h"
+                // extend="$r[$k]"/>`): that tag says it (#3949).
+                let through_a_tag = || {
+                    ar.refs[r.index()].steps.iter().any(|s| {
+                        matches!(s, Step::Iter(ip)
+                            if ip.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..))))
+                    })
+                };
+                let in_copy = self
+                    .dast
+                    .macro_parts(m)
+                    .all(|part| self.dast.part_indices(part).next().is_none())
+                    && (!self.settled.bodies_from_iterations.is_empty() || through_a_tag());
                 if !in_copy && !self.through_record(t, scope, m) {
                     self.info_index_from_input(ar, t, scope, r, m);
                 }
@@ -2041,9 +2055,10 @@ impl<'a> SourceReader<'a> {
                 self.spatial_coord(ar, t, r, m);
                 self.check_responses_decided(ar, t, r, m)?;
                 // An entry of a math that lists booleans is one (#5470).
-                let plan = ar.ref_mut(r);
+                // Asked first: `ref_mut` copies the plan it gives.
+                let plan = &ar.refs[r.index()];
                 if plan.lists_booleans() && !plan.entries.is_empty() {
-                    plan.then = Some(ValueText {
+                    ar.ref_mut(r).then = Some(ValueText {
                         whether: Some(Whether::True),
                         ..ValueText::TEXT
                     });
@@ -2730,6 +2745,24 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether `plan`, of template `t`, is one of a shape's points of which
+    /// it always has as many (a line's two) by the one index `c`, and the
+    /// input `c` reads starts at one of them.
+    fn copied_point_there(&self, ar: &Arenas, t: TemplateId, plan: &RefPlan, c: RefId) -> bool {
+        let (Some(rp), [entry]) = (plan.prop, &plan.entries[..]) else {
+            return false;
+        };
+        let Some(n) = table_points(rp, entry.width.into()) else {
+            return false;
+        };
+        plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            && matches!(entry.index.terms[..], [IndexTerm::Cell(at, false)] if at == c)
+            && matches!(self.ref_target(ar, t, c), Ok((_, Some(at)))
+                if self.typed_at_load(at, 0)
+                    .and_then(|v| v.trim().parse::<usize>().ok())
+                    .is_some_and(|k| (1..=n).contains(&k)))
+    }
+
     /// A permanent info at reference `m`, planned as `r` from template
     /// `t`, when an index of it is read from an input: some values the
     /// reader enters name nothing, and the reference is a blank then. It
@@ -2770,6 +2803,14 @@ impl<'a> SourceReader<'a> {
                         Ok((_, Some((rt, x)))) if self.reads_input(rt, x, 0)
                     )
             });
+        // A copy holds the point it was made with: where that is there, no
+        // reader makes it missing (COPIES-1.5, #3949).
+        if let Some(c) = from_input
+            && self.copied_point_there(ar, t, plan, c)
+            && self.in_copy_attr(m)
+        {
+            return;
+        }
         let written = || self.dast.macro_written(m);
         // One written as an expression or a tag (`$l[round($s+3)]`,
         // `$l[<number>$i</number>]`), which the plan holds as a number of
@@ -16689,8 +16730,9 @@ impl SourceReader<'_> {
     /// ([`Self::past_grid_edge`]).
     /// The count of coordinates element `e` of template `t` writes, a
     /// point's or a vector's fixed at the load (#2989): the entries of the
-    /// literal tuple that is its content, with no attribute giving
-    /// coordinates; `None` when the source doesn't fix it.
+    /// literal tuple that is its content or its `coords`, one for a lone
+    /// value there, three with a `z` and no content, as many as a literal
+    /// `xs` has; `None` when the source doesn't fix it.
     pub(in crate::compile) fn written_dims(&self, t: TemplateId, e: ElemId) -> Option<usize> {
         let row = self.elem(t, e);
         let (d, node) = (self.dast, row.node);
@@ -16698,13 +16740,34 @@ impl SourceReader<'_> {
             row.component_type.text_kind(),
             Some(crate::components::TextKind::Coords(..))
         ) || node == NodeId::NONE
-            || ["coords", "xs", "x", "y", "z", "extend", "copy"]
-                .iter()
-                .any(|a| d.attr_peek(node, a).is_some())
         {
             return None;
         }
+        let given = |names: &[&str]| names.iter().any(|a| d.attr_peek(node, a).is_some());
+        if given(&["extend", "copy", "copyWithState"]) {
+            return None;
+        }
         let children = d.children(node);
+        // Attributes alone (#3444).
+        if given(&["coords", "xs", "x", "y", "z"]) {
+            let bare = (children.iter()).all(|&n| {
+                self.is_not_content(n) || d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty()
+            });
+            if !bare || given(&["tail", "head", "displacement"]) {
+                return None;
+            }
+            if given(&["z"]) {
+                return Some(3);
+            }
+            if given(&["x", "y"]) {
+                return None;
+            }
+            if let Some(a) = d.attr_peek(node, "coords") {
+                return self.literal_coord_count(d.attr_children(a));
+            }
+            let xs = self.attr_text(d.attr_peek(node, "xs")?)?;
+            return (!xs.contains(['(', ',', '$'])).then(|| xs.split_whitespace().count());
+        }
         // A vector of no content: its literal pieces, when they agree.
         if children.is_empty() {
             let pieces = ["tail", "head", "displacement"];
@@ -16727,7 +16790,20 @@ impl SourceReader<'_> {
             }
             return dims;
         }
-        self.literal_tuple_len(children)
+        self.literal_coord_count(children)
+    }
+
+    /// The entries of the literal tuple `nodes` write, or one for a lone
+    /// value (`w`), text alone.
+    fn literal_coord_count(&self, nodes: &[NodeId]) -> Option<usize> {
+        self.literal_tuple_len(nodes).or_else(|| {
+            let d = self.dast;
+            let text: String = (nodes.iter())
+                .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+                .collect::<Option<_>>()?;
+            let lone = !text.trim().is_empty() && !text.contains([',', '(', '[', '{', '⟨', '\\']);
+            (lone && self.math_text(nodes).is_ok()).then_some(1)
+        })
     }
 
     /// The entries of the literal tuple `nodes` write, text alone with no
@@ -16783,7 +16859,10 @@ impl SourceReader<'_> {
             let index = IndexPlan::constant(k as i64);
             match self.written_entries_at(ar, at.0, at.1, inside) {
                 // One value is a list of itself.
-                Some(0) if i == 0 && lists => return Ok(()),
+                Some(0) if i == 0 => return Ok(()),
+                // A tuple's matrix is one column: each row has one entry.
+                Some(0) if i == 1 && !lists && k == 1 => return Ok(()),
+                _ if i > 1 && !lists => return Ok(()),
                 Some(n) => {
                     let r = self.entry_written_at(&index, n, at.0, at.1, shown, inside);
                     if r.is_err() {
@@ -16832,6 +16911,41 @@ impl SourceReader<'_> {
             }
             r => r,
         }
+    }
+
+    /// Where the point `p`, planned from `t`, names whole starts, where a
+    /// reader can drag it from there: one written with two numbers in its
+    /// content (`<point name="A">(1,2)</point>`), with nothing that says
+    /// whether it moves.
+    pub(in crate::compile) fn dragged_from(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<[f64; 2]> {
+        if ar.refs[p.index()].prop.is_some() {
+            return None;
+        }
+        let (t, e) = self.static_target(ar, t, p)?;
+        let (el, d) = (self.elem(t, e), self.dast);
+        if el.component_type.tag() != "point"
+            || el.node == NodeId::NONE
+            || d.kind(el.node) != NodeKind::Element
+            || d.attrs(el.node).any(|a| d.attr_name(a) != "name")
+        {
+            return None;
+        }
+        let mut said = (d.children(el.node).iter().copied())
+            .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+        let (Some(n), None) = (said.next(), said.next()) else {
+            return None;
+        };
+        if d.kind(n) != NodeKind::Text {
+            return None;
+        }
+        let inner = d.str(n).trim().strip_prefix('(')?.strip_suffix(')')?;
+        let (x, y) = inner.split_once(',')?;
+        Some([x.trim().parse().ok()?, y.trim().parse().ok()?])
     }
 
     /// A literal index past the coordinates a point's DoenetML fixes

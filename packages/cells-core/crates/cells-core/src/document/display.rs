@@ -21,6 +21,53 @@ pub(crate) const SETTINGS: [&str; 6] = [
     "displayBlanks",
 ];
 
+/// What is written of [`DISPLAY_SETTINGS`], in their order, NaN for one not
+/// written.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Settings(pub(crate) [f64; SETTINGS.len()]);
+
+impl Settings {
+    pub(crate) const NONE: Settings = Settings([f64::NAN; SETTINGS.len()]);
+
+    pub(crate) fn is_none(&self) -> bool {
+        self.0.iter().all(|v| v.is_nan())
+    }
+
+    /// These, filled in by those written farther out: digits and decimals
+    /// as one, each other by itself.
+    pub(crate) fn or(mut self, outer: &Settings) -> Settings {
+        if self.0[0].is_nan() && self.0[1].is_nan() {
+            self.0[..2].copy_from_slice(&outer.0[..2]);
+        }
+        for (v, o) in self.0.iter_mut().zip(outer.0).skip(2) {
+            if v.is_nan() {
+                *v = o;
+            }
+        }
+        self
+    }
+}
+
+/// The display settings containers write, by their DAST nodes
+/// (INHERITANCE-1.5, #3214): the build, the template graph and the view each
+/// read what is around a component here.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ContainerSettings(pub(crate) HashMap<NodeId, Settings>);
+
+impl ContainerSettings {
+    /// What the containers with nodes `around`, nearest first, say; none
+    /// where they write none.
+    pub(crate) fn of(&self, around: impl IntoIterator<Item = NodeId>) -> Option<Settings> {
+        if self.0.is_empty() {
+            return None;
+        }
+        let said = (around.into_iter())
+            .filter_map(|n| self.0.get(&n))
+            .fold(Settings::NONE, |s, outer| s.or(outer));
+        (!said.is_none()).then_some(said)
+    }
+}
+
 /// Display settings, as a reader resolves them.
 impl Document {
     /// Whether components of `c`'s type round what they show by their
@@ -39,6 +86,24 @@ impl Document {
         let mut reads = Vec::new();
         let mut d = Display::default();
         let chain = self.settings_chain(c, &mut reads);
+        // Last, what the containers it is in write (INHERITANCE-1.5): in
+        // place of the usual default only (INHERITANCE-1.8).
+        let parents = std::iter::successors(self.parent(c), |&k| self.parent(k));
+        let around = (self.loaded.container_settings)
+            .of(parents.map(|k| self.components.dast_node[k.index()]))
+            .unwrap_or(Settings::NONE);
+        if !around.0[0].is_nan() || !around.0[1].is_nan() {
+            d.digits = if around.0[0].is_nan() {
+                0.0
+            } else {
+                around.0[0]
+            };
+            d.decimals = if around.0[1].is_nan() {
+                f64::NEG_INFINITY
+            } else {
+                around.0[1]
+            };
+        }
         // Of an input a function holds as its content, the settings the
         // input writes, not its type's own defaults (#3630).
         let takes = self.components.holds_input.contains(&c)
@@ -50,6 +115,7 @@ impl Document {
             .any(|&k| self.component_type(k).def().flags.shows_rounded_digits)
         {
             d.digits = 14.0;
+            d.decimals = Display::default().decimals;
         }
         for &at in &chain {
             let digits = self
@@ -81,22 +147,26 @@ impl Document {
                 break;
             }
         }
-        let through = |name: &str, if_true: f64, reads: &mut Vec<CellIdx>| {
-            chain.iter().find_map(|&at| {
-                self.own_setting(at, name, if_true, reads)
-                    .filter(|&v| !(takes && self.is_type_default(at, name, v)))
-            })
+        let through = |k: usize, if_true: f64, reads: &mut Vec<CellIdx>| {
+            let name = SETTINGS[k];
+            chain
+                .iter()
+                .find_map(|&at| {
+                    self.own_setting(at, name, if_true, reads)
+                        .filter(|&v| !(takes && self.is_type_default(at, name, v)))
+                })
+                .or_else(|| Some(around.0[k]).filter(|v| !v.is_nan()))
         };
-        if let Some(v) = through(SETTINGS[2], d.small_as_zero, &mut reads) {
+        if let Some(v) = through(2, d.small_as_zero, &mut reads) {
             d.small_as_zero = v;
         }
-        if let Some(v) = through(SETTINGS[3], 1.0, &mut reads) {
+        if let Some(v) = through(3, 1.0, &mut reads) {
             d.pad_zeros = v != 0.0;
         }
-        if let Some(v) = through(SETTINGS[4], 1.0, &mut reads) {
+        if let Some(v) = through(4, 1.0, &mut reads) {
             d.avoid_scientific_notation = v != 0.0;
         }
-        if let Some(v) = through(SETTINGS[5], 1.0, &mut reads) {
+        if let Some(v) = through(5, 1.0, &mut reads) {
             d.show_blanks = v != 0.0;
         }
         (d, reads)

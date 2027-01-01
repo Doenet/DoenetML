@@ -87,11 +87,6 @@ expectedFailures:
         fails:
             - 'after the load: q shows'
             - 'after the load: no warning at "postponeRendering"'
-    cells:
-        ref: "#5191"
-        reason: "no deprecation warning"
-        fails:
-            - 'after the load: no warning at "postponeRendering"'
 ```
 
 ```yaml case
@@ -107,11 +102,6 @@ expectedFailures:
         reason: "no deprecation warning"
         fails:
             - 'no warning at "postponeRendering"'
-    cells:
-        ref: "#5191"
-        reason: "no deprecation warning"
-        fails:
-            - 'no warning at "postponeRendering"'
 ```
 
 ```yaml case
@@ -123,12 +113,6 @@ expect:
     diagnostics: [{ level: warning, marks: postponeRendering }, { level: warning, marks: postponeRendering="false" }]
 expectedFailures:
     js:
-        ref: "#5191"
-        reason: "no deprecation warning"
-        fails:
-            - 'after the load: no warning at "postponeRendering"'
-            - 'after the load: no warning at "postponeRendering=\"false\""'
-    cells:
         ref: "#5191"
         reason: "no deprecation warning"
         fails:

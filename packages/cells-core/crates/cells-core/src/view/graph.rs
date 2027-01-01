@@ -114,7 +114,11 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
     // circle's center) shows them.
     if missing.iter().all(|&m| m)
         && r.doc.parent(c).is_some_and(|l| {
-            crate::components::values::list::is_settled_list(r.doc.component_type(l))
+            let ty = r.doc.component_type(l);
+            // One whose count a value gives too (#2970).
+            crate::components::values::list::is_settled_list(ty)
+                || crate::components::values::list::is_typed_list(ty)
+                    && ty.plays(crate::components::Role::CappedPointValues)
         })
     {
         return BLANK.into();

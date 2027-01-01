@@ -90,17 +90,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "10 20 30|2 2" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "10 20 30|5 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5210"
-        reason: "refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<piecewiseFunction name=\"f\"><repeat for=\"1 2 3\" valueName=\"v\"><function domain=\"[$v,$v+1)\">10$v</function></repeat></piecewiseFunction>"'
-            - 'after the load: unexpected error cells-unsupported at "<piecewiseFunction name=\"g\"><conditionalContent><case condition=\"$b\"><function domain=\"(0,1)\">5</function></case></conditionalContent><function>2</function></piecewiseFunction>"'
-            - "after step 1 (setBoolean): p shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<piecewiseFunction name=\"f\"><repeat for=\"1 2 3\" valueName=\"v\"><function domain=\"[$v,$v+1)\">10$v</function></repeat></piecewiseFunction>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<piecewiseFunction name=\"g\"><conditionalContent><case condition=\"$b\"><function domain=\"(0,1)\">5</function></case></conditionalContent><function>2</function></piecewiseFunction>"'
 ```
 
 ```yaml case

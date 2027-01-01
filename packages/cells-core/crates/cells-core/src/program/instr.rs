@@ -756,6 +756,21 @@ pub enum SymKind {
         /// How many texts follow input 0.
         n: u8,
     },
+    /// The texts chosen, joined by `, `: of `n` ranks, then the `n` texts
+    /// they rank (then, `ordered`, the place from 1 of the text shown
+    /// first, second, …: a shuffle's), those whose rank is set (above 0), in the order of their
+    /// ranks: a `selectMultiple` choice input's response, and what a text
+    /// input bound to it edits (choiceInput.write, #3695). The texts are
+    /// string ids; it makes a string as a join does. The inverse writes
+    /// every rank: from 1, in order, to each text an item of the text asked
+    /// names, as [`TextItemsNamed`](Self::TextItemsNamed) finds them, in the
+    /// order shown, and 0 to the rest; a text naming none is refused.
+    TextsRanked {
+        /// How many texts, at most 64.
+        n: u8,
+        /// Whether the order shown is given, else as listed.
+        ordered: bool,
+    },
     /// What a spreadsheet's place shows once its formula is computed
     /// (`spreadsheet.evaluated-cells`, #2970): of the grid's texts, input 0
     /// (its rows joined by [`Sep::Record`](crate::program::texts::Sep::Record),
@@ -1232,7 +1247,9 @@ pub enum SymKind {
     },
     /// Input 0 the missing value as a list of no entries, anything else
     /// as it is: a list input's value or response where no list is (a
-    /// list input not shown, ANSWERS-1.2, #3681). One-way.
+    /// list input not shown, ANSWERS-1.2, #3681), or its binding to places
+    /// with none chosen (#3695). The inverse writes the math asked to
+    /// input 0; a text's is one-way.
     EmptyIfMissing {
         /// Input 0 a text (a choice input selecting several): the missing
         /// value as the empty text. Else a math.
@@ -2124,6 +2141,8 @@ impl SymKind {
             // The value written, to what is shown where it isn't blank
             // (VALUES-2.5, #4492).
             SymKind::MathOnBlank | SymKind::TextOnBlank => 1,
+            // The list asked, to the one it is (#3695).
+            SymKind::EmptyIfMissing { text: false } => 1,
             // A `<text>`'s content of one text is that text
             // (INTERACTION-2.2).
             SymKind::JoinWith {
@@ -2166,6 +2185,8 @@ impl SymKind {
             SymKind::TextItemsNamed { .. } => 1,
             // A text that is one list writes each item (text.change).
             SymKind::Join { writes: true, .. } => u64::MAX,
+            // The places of the texts named, to the ranks.
+            SymKind::TextsRanked { n, .. } => u64::MAX >> (64 - u32::from(n).clamp(1, 64)),
             // A list of texts joined writes each it joins.
             SymKind::TextListJoin { .. } => u64::MAX,
             // A `<math>` of its entries writes each (ADR 0064 §1).
@@ -2216,6 +2237,7 @@ impl SymKind {
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
                 | SymKind::PlaceText { .. }
+                | SymKind::TextsRanked { .. }
                 | SymKind::SizeText { .. }
                 | SymKind::TextOnBlank
                 | SymKind::Lorem
@@ -2268,6 +2290,7 @@ impl SymKind {
                 | SymKind::NumberAsWritten { symbolic: true }
                 | SymKind::Tuple { .. }
                 | SymKind::ListOf { .. }
+                | SymKind::LiveList { .. }
                 | SymKind::ListJoin { .. }
                 | SymKind::MathText { number: false, .. }
         )
@@ -2298,6 +2321,7 @@ impl SymKind {
                 | SymKind::ParseLength
                 | SymKind::TextPlace { .. }
                 | SymKind::PlaceText { .. }
+                | SymKind::TextsRanked { .. }
                 | SymKind::TextItemsNamed { .. }
                 | SymKind::SheetEvaluated
                 | SymKind::TextOnBlank
@@ -2705,6 +2729,9 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::PlaceText { n } | SymKind::PlaceMath { n }) => 2 + *n as usize,
             OpSpec::Sym(SymKind::TextItemsNamed { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::TextsRanked { n, ordered }) => {
+                (2 + *ordered as usize) * *n as usize
+            }
             OpSpec::Sym(SymKind::TextListJoin { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
@@ -3180,6 +3207,10 @@ mod arity {
             OpSpec::Sym(SymKind::PlaceText { n: 2 }),
             OpSpec::Sym(SymKind::PlaceMath { n: 2 }),
             OpSpec::Sym(SymKind::TextItemsNamed { n: 2 }),
+            OpSpec::Sym(SymKind::TextsRanked {
+                n: 2,
+                ordered: false,
+            }),
             OpSpec::Sym(SymKind::TextListJoin { n: 2, lists: 1 }),
             OpSpec::Sym(SymKind::SheetEvaluated),
             OpSpec::Sym(SymKind::SizeText { percent: true }),
@@ -3436,7 +3467,7 @@ mod arity {
                     SymKind::SampleQuadratic => 10,
                     SymKind::InstantiateBlank { .. } => 11,
                     SymKind::EvalFunction => 12,
-                    SymKind::EvalIterate => 181,
+                    SymKind::EvalIterate => 182,
                     SymKind::SampleFunction => 13,
                     SymKind::DerivativeBy => 14,
                     SymKind::SampleBezier { .. } => 15,
@@ -3540,6 +3571,7 @@ mod arity {
                     SymKind::MatrixFit { .. } => 178,
                     SymKind::StyleText { .. } => 111,
                     SymKind::TextItemsNamed { .. } => 112,
+                    SymKind::TextsRanked { .. } => 181,
                     SymKind::SheetEvaluated => 115,
                     SymKind::ListAmong { .. } => 114,
                     SymKind::EmptyIfMissing { .. } => 137,
@@ -3599,7 +3631,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 210;
+    const N_TAGS: usize = 211;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

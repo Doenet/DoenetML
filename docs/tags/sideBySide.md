@@ -645,14 +645,6 @@ expectedFailures:
             - 'after the load: no error at "width=\"-30%\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20%\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-30%\""'
-    cells:
-        ref: "#5092"
-        reason: "a negative width is taken, with no error"
-        fails:
-            - 'after the load: renders sW: widths'
-            - 'after the load: renders gW: widths'
-            - 'after the load: no error at "width=\"-20%\""'
-            - 'after the load: no error at "width=\"-30%\""'
 ```
 
 ```yaml case

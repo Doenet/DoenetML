@@ -31,9 +31,12 @@ pub(crate) fn parse_size(text: &str) -> Option<Size> {
     })
 }
 
-/// The sizes a list attribute writes, one per word.
+/// The sizes a list attribute writes, separated by spaces or commas.
 pub(crate) fn size_list(text: &str) -> Vec<Option<Size>> {
-    text.split_whitespace().map(parse_size).collect()
+    text.split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|word| !word.is_empty())
+        .map(parse_size)
+        .collect()
 }
 
 /// A size's number, or none for none or a non-finite one.

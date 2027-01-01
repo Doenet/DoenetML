@@ -24,6 +24,17 @@ pub(crate) enum LineEquation {
     NoLine,
 }
 
+/// A choice input a written text chooses in
+/// ([`PlanCtx::choices_written`]).
+pub(crate) struct ChoicesWritten {
+    /// It, whole.
+    pub(crate) input: RefId,
+    /// Whether it selects several, so a text names a choice an item.
+    pub(crate) several: bool,
+    /// The text to write, that of the choices chosen.
+    pub(crate) texts: Source,
+}
+
 /// What a planner is given: the element's record (its own attributes and
 /// children merged over its `extend` referent's), the planning of what the
 /// record holds, the port makers' facts, and `warn`; never the DAST, a
@@ -1208,6 +1219,15 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         let def = ty.def();
+        // An object with math to show, a line its equation, shows that
+        // (REFERENCES-2.2, #5187).
+        if def.default_prop.is_none()
+            && let Some(crate::components::types::StandsIn::Shows { prop, ty: shown }) =
+                ty.typing().and_then(|t| t.stands_in)
+            && crate::components::PropType::Is(shown).value_kind() == Some(ValueKind::Math)
+        {
+            return Ok(self.child_prop(k, prop).map(|p| show(self, wiring, p)));
+        }
         let mut listed = false;
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),
@@ -4282,6 +4302,13 @@ impl<'a> PlanCtx<'_, 'a> {
         node != NodeId::NONE && (nodes.iter()).all(|n| self.p.rd.dast.children(node).contains(n))
     }
 
+    /// Whether the element is written with a `name`, or isn't written: a
+    /// reference may then read an entry of it.
+    pub(crate) fn has_a_name(&self) -> bool {
+        let node = self.node();
+        node == NodeId::NONE || self.p.rd.dast.attr_peek(node, "name").is_some()
+    }
+
     /// Whether a graph above the element may draw and drag what it makes,
     /// or a reference names an `anchor`: else where it is drawn costs no
     /// state, as an anchor's doesn't (ADR 0019, 0047).
@@ -4891,7 +4918,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whose display settings the value `p` names shows by in a text
     /// ([`Planning::shown_by`]); None for the usual ones.
     pub(crate) fn shown_by(&mut self, p: RefId) -> Option<super::ShownBy> {
-        self.p.shown_by(self.t, p)
+        self.p.shown_where_it_is(self.t, p)
     }
 
     /// The display settings the math `p` names holds, by which a number
@@ -7998,6 +8025,37 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.written_items(self.t, p, &mut Vec::new(), false)
     }
 
+    /// The texts chosen in a choice input `p` names, whole or by its
+    /// `selectedValues`: of one that selects several their text, joined by
+    /// commas; else the one chosen, where its values are named. None for
+    /// anything else.
+    pub(crate) fn chosen_texts(&mut self, p: RefId) -> Option<Source> {
+        Some(self.choices_written(p)?.texts)
+    }
+
+    /// The choice input whose choices a text written to `p` chooses, `p`
+    /// naming the list of them: its `selectedValues`, or it whole where it
+    /// selects several (choiceInput.write).
+    pub(crate) fn choices_written(&mut self, p: RefId) -> Option<ChoicesWritten> {
+        let seq = self.p.rd.live_sequence(&self.p.ar, self.t, p)?;
+        let name = self.ref_prop_name(p);
+        if !matches!(name.as_deref(), None | Some("selectedValues" | "values")) {
+            return None;
+        }
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = None;
+        let whole = self.p.ar.push_ref(plan.clone());
+        let ty = self.ref_elem_type(whole)?;
+        let text = ["selectedValue", "responseValues"][usize::from(seq.several)];
+        let at = PropAt::Position(ty.prop_index(text)?);
+        plan.prop = Some(RefProp::of(ty, PropSel::At(at)));
+        Some(ChoicesWritten {
+            input: whole,
+            several: seq.several,
+            texts: Source::reference(self.p.ar.push_ref(plan)),
+        })
+    }
+
     /// The capped list `p` names whole, one [`Self::capped_items`] reads: a
     /// list of a live length (ADR 0129), or a named sequence of one
     /// (`$ci.selectedValues`, a bare `$ci` that selects several, #3691).
@@ -8264,6 +8322,18 @@ impl<'a> PlanCtx<'_, 'a> {
         p: RefId,
         cap: usize,
     ) -> Option<(RefId, Vec<RefId>, Vec<RefId>)> {
+        self.collect_items_shown(p, cap, false)
+    }
+
+    /// [`Self::collect_value_items`], and with `points` a collect of points
+    /// too, each item its point (`<label>$c</label>`, #5512).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn collect_items_shown(
+        &mut self,
+        p: RefId,
+        cap: usize,
+        points: bool,
+    ) -> Option<(RefId, Vec<RefId>, Vec<RefId>)> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()
             || !r.entries.is_empty()
@@ -8283,7 +8353,8 @@ impl<'a> PlanCtx<'_, 'a> {
         if !matches!(
             crate::components::PropType::Is(component_type).value_kind(),
             Some(ValueKind::Text | ValueKind::Boolean | ValueKind::Number | ValueKind::Math)
-        ) {
+        ) && !(points && self.names_points_collect(p))
+        {
             return None;
         }
         let count = self.items_count(p)?;
@@ -8783,10 +8854,34 @@ impl<'a> PlanCtx<'_, 'a> {
         Some([entry(1)?, entry(2)?])
     }
 
+    /// Where the point `p` names whole starts, where a reader can drag it.
+    pub(crate) fn dragged_from(&self, p: RefId) -> Option<[f64; 2]> {
+        self.p.rd.dragged_from(&self.p.ar, self.t, p)
+    }
+
     /// Whether `p` names one math whose value may be a point of any number
     /// of coordinates (#2989).
     pub(crate) fn names_live_math(&self, p: RefId) -> bool {
         self.p.rd.names_live_math(&self.p.ar, self.t, p)
+    }
+
+    /// Where `p` names whole a math written as a tuple that takes one of
+    /// any size (`<math>(1,2)</math>`, #3480), a reference to that math as
+    /// one value, not to the entries it was written with (#3444).
+    pub(crate) fn held_tuple(&mut self, p: RefId) -> Option<RefId> {
+        // Its `vector` is one value.
+        let plan = &self.p.ar.refs[p.index()];
+        if (plan.prop.as_ref()).is_some_and(|rp| rp.name() == "vector") && self.names_live_math(p) {
+            return Some(p);
+        }
+        if !self.p.rd.names_held_tuple(&self.p.ar, self.t, p) {
+            return None;
+        }
+        let ty = self.reference_type(p).ok().flatten()?;
+        let expr = PropAt::Position(ty.prop_index("expr")?);
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, PropSel::At(expr)));
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// The point or the points `p` names whole of a shape whose dimension
@@ -8837,6 +8932,12 @@ impl<'a> PlanCtx<'_, 'a> {
             return planned;
         }
         rd.written_dims(rt, re)
+    }
+
+    /// As the reader's: whether `p` names whole a point of as many
+    /// coordinates as a math has as the document runs.
+    pub(crate) fn names_live_dims(&mut self, p: RefId) -> bool {
+        self.p.rd.names_live_dims(&mut self.p.ar, self.t, p, 0)
     }
 
     /// As the reader's: whether what `p` gives coordinates of may have none.
@@ -10419,11 +10520,30 @@ impl<'a> PlanCtx<'_, 'a> {
             NodeKind::Element => attr.is_some() || d.is_from_function_macro(n),
             _ => false,
         };
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        // All a point's coordinates, one reference to a value an input is
+        // bound to (`coords="$m"`, `<point><math>$m</math></point>`): what a
+        // reader enters there may be none (#3444).
+        let alone = |nodes: &[NodeId]| {
+            let mut said = (nodes.iter().copied())
+                .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+            said.next().filter(|_| said.next().is_none())
+        };
+        if matches!(attr, Some("coords") | None)
+            && self.component_type().tag() == "point"
+            && let Some(one) = alone(written)
+            && let Some(m) = match d.kind(one) {
+                NodeKind::Element if d.str(one) == "math" => alone(d.children(one)),
+                _ => Some(one),
+            }
+            && rd.names_a_value_an_input_sets(self.t, scope, &[m])
+        {
+            return true;
+        }
         if !written.iter().any(|&n| reads(n)) {
             return false;
         }
         let nodes: Vec<NodeId> = written.iter().copied().filter(|&n| reads(n)).collect();
-        let scope = rd.own_row(self.t, self.e).name_scope;
         rd.values_read_an_input(self.t, scope, &nodes)
             // The cases of a `<point>` whose coordinate an input is bound to
             // give no info (tags/module.md, principles/lists.md).
@@ -11023,11 +11143,13 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The functions among the element's children, those a `<group>` there
     /// holds among them, in order: the pieces of a piecewise function (ADR
-    /// 0049). Those a repeat, a conditional or a select there would make,
-    /// written or named, are refused, not left out.
-    pub(crate) fn functions_held(&mut self) -> Result<Vec<Reached>> {
+    /// 0049). Those the cases of a conditional, the options of a select and
+    /// a repeat of a count the DoenetML tells hold are each in its place,
+    /// the missing value where it is not there (PLACEMENT-1.1, #5210).
+    /// Those of a repeat of any other count are refused, not left out.
+    pub(crate) fn functions_held(&mut self) -> Result<Vec<HeldFunction>> {
         let mut out = Vec::new();
-        self.functions_in(self.e, 0, &mut out)?;
+        self.functions_in(self.e, &mut out)?;
         Ok(out)
     }
 
@@ -11036,10 +11158,10 @@ impl<'a> PlanCtx<'_, 'a> {
     /// letter and none reads a value (#5272).
     pub(crate) fn letters_of_domain(
         &mut self,
-        piece: &Reached,
+        piece: &HeldFunction,
     ) -> Option<([ExprId; 2], [bool; 2])> {
         let d = self.p.rd.dast;
-        let (mut t, mut e) = (self.t, piece.inner.elem());
+        let (mut t, mut e) = piece.at;
         let mut seen = Vec::new();
         let written = loop {
             // One that extends itself is an error of its own.
@@ -11123,12 +11245,67 @@ impl<'a> PlanCtx<'_, 'a> {
         );
     }
 
-    fn functions_in(&mut self, at: ElemId, depth: usize, out: &mut Vec<Reached>) -> Result<()> {
+    /// Prop `name` of the function `piece`; None if its type has none.
+    pub(crate) fn held_prop(
+        &mut self,
+        piece: &HeldFunction,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let Some(at) = piece.ty.prop_index(name) else {
+            return Ok(None);
+        };
+        Ok(Some(match piece.placed {
+            None => Inner(piece.at.1).port(Port::table(at)),
+            Some(p) => Source::reference(self.with_prop(p, name)?),
+        }))
+    }
+
+    /// [`Self::functions_held`] of what composite child `x` holds, adding
+    /// each to `out`. False where some of it can't be placed.
+    fn functions_placed(&mut self, x: ElemId, out: &mut Vec<HeldFunction>) -> bool {
+        use crate::components::Role;
+        let p = self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(x)],
+            None,
+            RefDisplay::Spelled("(a child)".into()),
+        ));
+        let mut placed = Vec::new();
+        if !self
+            .p
+            .place_within(self.t, p, (self.t, x), &[], &mut placed)
+        {
+            return false;
+        }
+        for one in placed {
+            let row = self.p.rd.own_row(one.at.0, one.at.1);
+            let (ty, node) = (row.component_type, row.node);
+            if ty.is_function() {
+                out.push(HeldFunction {
+                    ty,
+                    at: one.at,
+                    placed: Some(one.piece),
+                    cases: one.cases,
+                    picked: one.picked,
+                });
+            } else if ty.structure_kind().is_some() {
+                return false;
+            } else if self.component_type().plays(Role::PiecewiseFunction)
+                && ty.tag() != "label"
+                && !self.p.rd.is_not_content(node)
+            {
+                self.no_piece(node, format!("<{}>", ty.tag()));
+            }
+        }
+        true
+    }
+
+    fn functions_in(&mut self, at: ElemId, out: &mut Vec<HeldFunction>) -> Result<()> {
         use crate::components::Role;
         let tag = self.component_type().tag();
         let refused = |what: &str| {
             Err(Error::Unsupported(format!(
-                "`{what}` among a <{tag}>'s pieces: only functions written there, in a <group> or by a name of their own are"
+                "`{what}` among a <{tag}>'s pieces: only functions written there, in a group, a select, a conditional or a repeat of a fixed length, or by a name of their own are"
             )))
         };
         let scope = self.p.rd.child_scope(self.t, at);
@@ -11145,16 +11322,18 @@ impl<'a> PlanCtx<'_, 'a> {
                     let ty = row.component_type;
                     let plain = matches!(row.body, Body::Plain);
                     if !plain {
-                        return refused(ty.tag());
+                        if !self.functions_placed(x, out) {
+                            return refused(ty.tag());
+                        }
                     } else if ty.plays(Role::Group) {
-                        self.functions_in(x, depth + 1, out)?;
+                        self.functions_in(x, out)?;
                     } else if ty.is_function() {
-                        out.push(Reached {
-                            inner: Inner(x),
+                        out.push(HeldFunction {
                             ty,
-                            record: None,
-                            within: None,
-                            depth,
+                            at: (self.t, x),
+                            placed: None,
+                            cases: Vec::new(),
+                            picked: false,
                         });
                     } else if self.component_type().plays(Role::PiecewiseFunction)
                         && ty.tag() != "label"
@@ -11792,6 +11971,30 @@ pub(crate) enum Written {
     Text,
 }
 
+/// A function a piecewise function holds ([`PlanCtx::functions_held`]).
+#[derive(Debug, Clone)]
+pub(crate) struct HeldFunction {
+    /// Its type.
+    pub(crate) ty: ComponentType,
+    /// Where it is written.
+    at: (TemplateId, ElemId),
+    /// For one in a composite, the reference that reads it.
+    placed: Option<RefId>,
+    /// The conditionals it is in: the prop that says which case each
+    /// shows, and the one that holds it.
+    pub(crate) cases: Vec<(RefId, usize)>,
+    /// Whether it is in a select's option, all it gives then missing where
+    /// that isn't picked.
+    picked: bool,
+}
+
+impl HeldFunction {
+    /// Whether it may not be there.
+    pub(crate) fn comes_and_goes(&self) -> bool {
+        self.picked || !self.cases.is_empty()
+    }
+}
+
 /// A child [`PlanCtx::children_through`] reaches: the child, its type, its
 /// record as parsed (none for one that failed to parse), the place (from
 /// 1, in document order) of the innermost child looked through that it
@@ -11808,13 +12011,6 @@ pub(crate) struct Reached {
     pub(crate) within: Option<usize>,
     /// How many children looked through hold it.
     pub(crate) depth: usize,
-}
-
-impl Reached {
-    /// Its prop `name`, read by the owner, if its type has one.
-    pub(crate) fn prop(&self, name: &str) -> Option<Source> {
-        Some(self.inner.port(Port::table(self.ty.prop_index(name)?)))
-    }
 }
 
 impl Inner {

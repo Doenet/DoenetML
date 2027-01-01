@@ -6024,6 +6024,12 @@ steps:
     - do: load
       variant: 2
       expect: { shows: "«≠a» «b2», «c2» «d2», «e2» «f2» 3 [«≠a» «b2»] «g2» «h2», «i2» «j2», «k2» «l2» «m2» «n2», «o2» «p2» 3 2" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "variants 1 and 2 happen to draw the same order of the three groups; the other two shuffles differ"
+        fails:
+            - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -11096,17 +11102,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<sequence from=\"4\" length=\"2\"/>"'
             - 'after the load: unexpected warning doenet-w0203 at "<sequence from=\"3\" length=\"1\"/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<list name=\"m\" type=\"point\">(1,2) $s</list>"'
-    cells:
-        ref: "#5126"
-        reason: "the sequence's items are one point, (4, 5); in a copy of a list of points it is an error at the copy"
-        fails:
-            - "after the load: a shows"
-            - "after the load: b shows"
-            - "after the load: c shows"
-            - "after the load: d shows"
-            - "after the load: unexpected error cells-unsupported at \"<list name=\\\"l\\\" type=\\\"point\\\">(1,2) <sequence from=\\\"4\\\" length=\\\"2\\\"/></list>\""
-            - "after the load: unexpected error cells-unsupported at \"<list name=\\\"m\\\" type=\\\"point\\\">(1,2) $s</list>\""
-            - "after the load: unexpected error cells-unsupported at \"<list type=\\\"point\\\" copy=\\\"$pl\\\"><sequence from=\\\"3\\\" length=\\\"1\\\"/></list>\""
 ```
 
 ```yaml case
@@ -11274,15 +11269,6 @@ expect:
         - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
         - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
         - { level: info, marks: '<list type="text">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>', code: doenet-i0065 }
-expectedFailures:
-    cells:
-        ref: "#4653"
-        reason: "an info at the list for an entry holding a comma is missing"
-        fails:
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <math>3</math> <number>4</number> <integer>5</integer> <text>6</text> <boolean>true</boolean> <interval>(7,8)</interval> <matrix><row>1 2</row></matrix> <label>L</label> <sequence from=\"9\" length=\"1\"/> <group><math>10</math></group></list>"'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
-            - 'after the load: no info at "<list type=\"text\">$l $rMath $rNumber $rInteger $rText $rBoolean $rPoint $rInterval $rAngle $rMatrix $rLabel $rSequence $rGroup $rMathInput $rTextInput $rBooleanInput $rChoiceInput</list>"'
 ```
 
 ```yaml case
@@ -11351,14 +11337,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<vector>(5,6)</vector>"'
             - 'after the load: unexpected warning doenet-w0107 at "$rVector"'
-    cells:
-        ref: "#4653"
-        reason: "an info at the list for an entry holding a comma is missing"
-        fails:
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
-            - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
 ```
 
 ```yaml case

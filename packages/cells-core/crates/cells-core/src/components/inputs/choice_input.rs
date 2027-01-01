@@ -994,6 +994,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // The places chosen, as shown, and how many: with `selectMultiple`
     // from the choices' flags, else the one `selectedIndex` names.
     let bound_multiple = multiple && attrs.bindValueTo.is_some();
+    // The rank each choice holds.
+    let mut place_ranks: Vec<Port> = Vec::new();
     let (first, indices, count): (Wire, Vec<Port>, Wire) = if multiple && own_choices {
         let ranks: Vec<Port> = choices
             .iter()
@@ -1014,6 +1016,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 }
             })
             .collect();
+        // A shuffle's are its choices', whose order is given beside them; of
+        // choices that come and go, each holds the rank of its place.
+        place_ranks.clone_from(&ranks);
         if live_choices.is_some() {
             // Each place's choice's digit, by what it is worth: none of a
             // place with no choice.
@@ -1217,8 +1222,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 inputs,
             )
         };
+        // Of its own choices, read from their ranks, below.
         let chosen: Vec<Port> = indices
             .iter()
+            .filter(|_| place_ranks.is_empty())
             .map(|&k| {
                 let c = choice_at(&mut wiring, k);
                 named(&mut wiring, c)
@@ -1251,7 +1258,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             _ => Source::absent(),
         };
-        (joined(chosen), submitted)
+        let chosen = if chosen.is_empty() {
+            Source::absent()
+        } else {
+            joined(chosen)
+        };
+        (chosen, submitted)
     } else {
         (Source::absent(), Source::absent())
     };
@@ -1273,6 +1285,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .collect()
     } else {
         texts.clone()
+    };
+    // A text written to it chooses the choices it names (#3695).
+    let response_values = if place_ranks.is_empty() || shown_ports.is_empty() || n > 64 {
+        response_values
+    } else {
+        let ordered = permuted && live_choices.is_none();
+        let args = if ordered {
+            [&place_ranks[..], &texts, &order_ports].concat()
+        } else {
+            [&place_ranks[..], &shown_ports].concat()
+        };
+        Source::computed(
+            OpSpec::Sym(SymKind::TextsRanked {
+                n: byte(n),
+                ordered,
+            }),
+            args,
+        )
     };
     // Where its places can be written (#3695): one place chosen, or of
     // several, its choices its own and not bound; its texts then the texts

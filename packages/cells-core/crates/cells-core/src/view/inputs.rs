@@ -1212,53 +1212,92 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     for child in doc.children(c) {
         let piece = match child {
             Child::Text(t) => t.to_string(),
-            Child::Component(k) => {
-                if hidden_by_hide(r, k) {
-                    String::new()
-                } else if is_tag(doc, k, "label") {
-                    label_value(r, k)
-                } else if is_display_math(doc, k) {
-                    crate::program::text_ops::delimited_latex(&r.md_latex(k))
-                } else if is_tag(doc, k, "math") {
-                    crate::program::text_ops::delimited_latex(&r.math_latex(k))
-                } else if is_tag(doc, k, "point") {
-                    // Its coordinates as math (`$p.coords`), as the current
-                    // core's label typesets them.
-                    // One that is missing is a blank, as other values are.
-                    match super::graph::point_latex(r, k) {
-                        latex if latex == BLANK => latex,
-                        latex => format!("\\({latex}\\)"),
-                    }
-                } else if is_tag(doc, k, "line") {
-                    // Its equation, as a math is (REFERENCES-2.2, #5187).
-                    match r.value_latex(k) {
-                        latex if latex == BLANK => latex,
-                        latex => crate::program::text_ops::delimited_latex(&latex),
-                    }
-                } else if crate::components::values::boolean::valueless_in_math(
-                    doc.component_type(k),
-                ) && doc
-                    .component_type(k)
-                    .typing()
-                    .is_some_and(|t| t.kind == crate::components::types::TypeKind::Object)
-                {
-                    // An object with no value to show is the blank.
-                    BLANK.into()
-                } else if is_tag(doc, k, "mathValue")
-                    && let Some(cell) = prop_cell(doc, k, "value")
-                    && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)
-                    && !r.cell(cell).is_nan()
-                {
-                    format!("\\({}\\)", r.held_latex(cell))
-                } else {
-                    record_all(r, k);
-                    doc.rendered_text(k)
-                }
-            }
+            Child::Component(k) => label_piece(r, k),
         };
         out.push_str(&piece);
     }
     out.trim().to_string()
+}
+
+/// A label's child component `k` as the label draws it.
+fn label_piece(r: &mut Reader<'_>, k: CompIdx) -> String {
+    let doc = r.doc;
+    if hidden_by_hide(r, k) {
+        String::new()
+    } else if is_tag(doc, k, "label") {
+        label_value(r, k)
+    } else if is_display_math(doc, k) {
+        crate::program::text_ops::delimited_latex(&r.md_latex(k))
+    } else if is_tag(doc, k, "math") {
+        crate::program::text_ops::delimited_latex(&r.math_latex(k))
+    } else if is_tag(doc, k, "point") {
+        // Its coordinates as math (`$p.coords`), as the current
+        // core's label typesets them.
+        // One that is missing is a blank, as other values are.
+        match super::graph::point_latex(r, k) {
+            latex if latex == BLANK => latex,
+            latex => format!("\\({latex}\\)"),
+        }
+    } else if is_tag(doc, k, "line") {
+        // Its equation, as a math is (REFERENCES-2.2, #5187).
+        match r.value_latex(k) {
+            latex if latex == BLANK => latex,
+            latex => crate::program::text_ops::delimited_latex(&latex),
+        }
+    } else if let Some(points) = points_listed(r, k) {
+        // A list of points, a sort or a collect of them: each as
+        // one alone (LISTS-1.1, #5512).
+        let pieces: Vec<String> = points.into_iter().map(|q| label_piece(r, q)).collect();
+        pieces.join(", ")
+    } else if crate::components::values::boolean::valueless_in_math(doc.component_type(k))
+        && doc
+            .component_type(k)
+            .typing()
+            .is_some_and(|t| t.kind == crate::components::types::TypeKind::Object)
+    {
+        // An object with no value to show is the blank.
+        BLANK.into()
+    } else if is_tag(doc, k, "mathValue")
+        && let Some(cell) = prop_cell(doc, k, "value")
+        && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)
+        && !r.cell(cell).is_nan()
+    {
+        format!("\\({}\\)", r.held_latex(cell))
+    } else {
+        record_all(r, k);
+        doc.rendered_text(k)
+    }
+}
+
+/// The points `k`, a list shown with commas, shows, in order: None for
+/// anything else, or where it shows any other.
+fn points_listed(r: &mut Reader<'_>, k: CompIdx) -> Option<Vec<CompIdx>> {
+    let doc = r.doc;
+    let ty = doc.component_type(k);
+    if !super::kinds::shows_items(ty)
+        || doc
+            .attr_through(k, "asList")
+            .is_some_and(|a| a.trim().eq_ignore_ascii_case("false"))
+    {
+        return None;
+    }
+    let children = super::tree::components_in_order(r, k, doc.children(k).collect());
+    let live = (ty.live_len())
+        .and_then(|pi| doc.comp_cells(k).get(pi).copied())
+        .map_or(usize::MAX, |cell| r.cell(cell).max(0.0) as usize);
+    let mut points = Vec::new();
+    for child in children.into_iter().take(live) {
+        match child {
+            Child::Text(t) if t.trim().is_empty() => {}
+            Child::Component(q) if is_tag(doc, q, "point") => {
+                if !hidden_by_hide(r, q) {
+                    points.push(q);
+                }
+            }
+            _ => return None,
+        }
+    }
+    (!points.is_empty()).then_some(points)
 }
 
 pub(crate) use crate::program::text_ops::label_has_latex;

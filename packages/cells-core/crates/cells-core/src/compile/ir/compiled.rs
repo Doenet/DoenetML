@@ -92,6 +92,8 @@ pub(crate) struct Plans {
     /// The settings the view reads from the props that hold them, by node
     /// ([`given_settings`](crate::components::derived::given_settings)).
     pub(crate) given_settings: Arc<[(crate::dast::NodeId, &'static str)]>,
+    /// The display settings containers write (INHERITANCE-1.5, #3214).
+    pub(crate) container_settings: Arc<crate::document::ContainerSettings>,
     pub(crate) refs: Vec<RefPlan>,
     /// The collects read as a fixed count of points, for the check.
     pub(crate) gathered_counts: Vec<GatheredCount>,
