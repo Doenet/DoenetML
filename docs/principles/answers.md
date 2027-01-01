@@ -2474,11 +2474,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (setBoolean): no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\"><answer>x</answer></section>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\"><answer>x</answer></section>"'
 ```
 
 ```yaml case

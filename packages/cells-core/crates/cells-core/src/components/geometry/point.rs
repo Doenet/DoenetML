@@ -1654,8 +1654,23 @@ impl Program {
                 match center {
                     Some(center) => {
                         let center = center.point()?;
+                        let mut read = false;
                         for j in 0..2 {
-                            self.args.push(Arg::Own(wiring.hidden(center.coord(j))));
+                            let coord = center.coord(j);
+                            read |= ctx.input_read_by(&coord).is_some();
+                            self.args.push(Arg::Own(wiring.hidden(coord)));
+                        }
+                        // Without one, its point isn't held (DIAGNOSTICS-2.9,
+                        // #5180). One an extend shares is its source's to tell.
+                        if read && ctx.content_nodes_of(None).contains(&c.node) {
+                            let tag = c.component_type.tag();
+                            ctx.info_at_attribute_of(
+                                c.node,
+                                Some("center"),
+                                "cells-constraint-center-from-input",
+                                &format!("`center` is read from what a reader enters: while that isn't coordinates, this `<{tag}>` does nothing."),
+                                &[("componentType", tag.to_string())],
+                            );
                         }
                     }
                     None => {

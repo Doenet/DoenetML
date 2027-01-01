@@ -49,6 +49,7 @@ spec! {
     case "recounts when a value changes" {
         doenet r#"<numberInput name="a" value="0.5"><label>a</label></numberInput>
                   <binCounts name="b" bins="0 1 2">$a 1.5</binCounts>"#;
+        diagnostics ["doenet-w0140"]
         expect { "b.numbers" = [1, 1] }
         request { "a.value" = 1.25 }
         expect { "b.numbers" = [0, 2] }

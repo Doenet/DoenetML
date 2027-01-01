@@ -603,6 +603,26 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         };
         text.contains(',').then_some(text)
     }
+    /// The one element the reference `m`, a name alone, names.
+    fn named(d: &Dast, m: NodeId) -> Option<NodeId> {
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        let name = d.strings.get(name).trim();
+        let mut all = NodeId::below(d.len())
+            .filter(|&x| d.kind(x) == NodeKind::Element && d.written_name(x) == Some(name));
+        let x = all.next().filter(|_| !d.macro_has_index(m))?;
+        all.next().is_none().then_some(x)
+    }
+    /// The literal `prefill` of the text input the reference `m` names.
+    fn prefilled(d: &Dast, m: NodeId) -> Option<String> {
+        let x = named(d, m).filter(|&x| d.str(x) == "textInput")?;
+        let a = d.attr_peek(x, "prefill")?;
+        let kids = d.attr_children(a);
+        (kids.iter().all(|&c| d.kind(c) == NodeKind::Text))
+            .then(|| kids.iter().map(|&c| d.str(c)).collect::<String>())
+            .map(|s| s.trim().to_string())
+    }
     /// Whether `n` joins another list's entries: made as a `copy`, or with
     /// a reference among its items. In a list with neither, the spec has no
     /// info at a point written there ("a point written in a list of texts
@@ -615,6 +635,13 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         let coordinates = texts == Texts::Pieces && joins_others(d, n);
         for &c in d.children(n) {
             match d.kind(c) {
+                // What a text input starts with (`$ti`), which a reader may
+                // change to another text with a comma.
+                NodeKind::Macro
+                    if texts != Texts::None && prefilled(d, c).is_some_and(|t| t.contains(',')) =>
+                {
+                    out.extend(prefilled(d, c));
+                }
                 // A reference to one alone (`$P`).
                 NodeKind::Macro
                     if coordinates && d.macro_path(c).len() == 1 && !d.macro_has_index(c) =>
@@ -770,6 +797,29 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
     for n in NodeId::below(d.len()) {
         if d.kind(n) == NodeKind::Element && parent[n.index()] == NodeId::NONE {
             walk(d, n, shown, &mut out);
+        }
+    }
+    // What a copy outside a `<setup>` shows of what is written in one.
+    let in_setup = |mut n: NodeId| {
+        while n != NodeId::NONE && d.str(n) != "setup" {
+            n = parent[n.index()];
+        }
+        n != NodeId::NONE
+    };
+    let mut copied = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Element
+            && let Some(a) = d.attr_peek(n, "copy")
+            && let &[m] = d.attr_children(a)
+            && d.kind(m) == NodeKind::Macro
+            && let Some(x) = named(d, m)
+            && texts_of(d, x).is_none()
+            && in_setup(x)
+            && !in_setup(n)
+            && !copied.contains(&x)
+        {
+            copied.push(x);
+            walk(d, x, shown, &mut out);
         }
     }
     out

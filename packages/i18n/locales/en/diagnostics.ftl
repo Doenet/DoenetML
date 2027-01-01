@@ -4304,6 +4304,11 @@ position-from-input =
        *[other] `{ $attribute }` is read from what a reader enters: while that isn't coordinates, this `<{ $componentType }>` isn't drawn.
     }
 
+# $componentType is `constrainToAngles` or `attractToAngles`. `center` is an
+# attribute name and stays in English.
+constraint-center-from-input =
+    `center` is read from what a reader enters: while that isn't coordinates, this `<{ $componentType }>` does nothing.
+
 # $componentType is `line` or `circle`: a reader can drag the points it
 # goes through to where they make none (two at one place, three in a line).
 # $why is `apart` for a circle's two points beside a radius it writes,

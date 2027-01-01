@@ -429,6 +429,13 @@ steps:
                       ],
               },
       }
+expectedFailures:
+    cells:
+        ref: "#5180"
+        reason: "an info at what a reader can clear, which DIAGNOSTICS-2.9 asks for and the case doesn't list"
+        fails:
+            - 'unexpected info cells-setting-default at "numRows=\"$n\""'
+            - 'unexpected info cells-setting-default at "numColumns=\"$m\""'
 ```
 
 ## Bound to a value

@@ -10094,6 +10094,13 @@ impl<'a> PlanCtx<'_, 'a> {
         if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = *aggregate
             && self.written_attr_nodes("weight").is_some()
         {
+            // One a reader turns off may leave it unused: an info, there
+            // for good (DIAGNOSTICS-2.9, #5180).
+            if self.attr_reads_an_input("aggregateScores") {
+                let message = crate::components::containers::check_work::UNUSED_WEIGHT;
+                self.info_at_attribute(None, "doenet-w0254", message, &[]);
+                return;
+            }
             let at = (self.node(), self.t, p);
             self.p.ar.weight_refs.push(at);
         }

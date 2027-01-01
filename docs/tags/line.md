@@ -1993,10 +1993,4 @@ expectedFailures:
             - 'no info at "slope=\"$s\""'
             - 'no info at "parallelTo=\"$d\""'
             - 'no info at "perpendicularTo=\"$e\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "parallelTo=\"$d\""'
-            - 'no info at "perpendicularTo=\"$e\""'
 ```

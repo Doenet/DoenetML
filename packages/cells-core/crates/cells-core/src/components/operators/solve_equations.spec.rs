@@ -13,6 +13,7 @@ spec! {
                   <number extend="$s.numSolutions" name="num"/>
                   <math name="first">$s.solutions[1]</math>
                   <round name="r" numDecimals="4">$s.solutions[1]</round>"#;
+        diagnostics ["doenet-w0057"]
         expect { "s.solutions" = "-1, 1", "num.value" = 2, "first.value" = -1 }
         request { "equation.expr" = "exp(-a) a^2 = e^(-a) a" }
         expect { "num.value" = 0 }

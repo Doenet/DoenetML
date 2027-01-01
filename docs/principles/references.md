@@ -472,11 +472,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected warning doenet-w0119 at "<graph name=\"g\" grid=\"$a $n\"/>"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0119 at "<graph name=\"h\" extend=\"$g\"/>"'
             - 'after step 3 (typeMath): no info at "<number name=\"n\" extend=\"$s[2]\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at the attributes"
-        fails:
-            - 'no info at "grid=\"$a $n\""'
 ```
 
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added

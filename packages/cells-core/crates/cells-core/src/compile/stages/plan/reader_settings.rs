@@ -29,6 +29,25 @@ const SETTINGS: &[Setting] = &[
         takes: is_number,
         meanwhile: Meanwhile::Unwritten,
     },
+    // A matrix input has no rows, or no columns, while it is no number.
+    Setting {
+        tags: &["matrixInput"],
+        attr: "numRows",
+        takes: is_count,
+        meanwhile: Meanwhile::Default("0"),
+    },
+    Setting {
+        tags: &["matrixInput"],
+        attr: "numColumns",
+        takes: is_count,
+        meanwhile: Meanwhile::Default("0"),
+    },
+    Setting {
+        tags: &["repeatForSequence"],
+        attr: "exclude",
+        takes: |t| !t.trim().is_empty(),
+        meanwhile: Meanwhile::Unwritten,
+    },
     Setting {
         tags: &["atom", "ion"],
         attr: "symbol",
@@ -153,6 +172,10 @@ fn is_number(text: &str) -> bool {
     number(text).is_some()
 }
 
+fn is_count(text: &str) -> bool {
+    number(text).is_some_and(|v| v >= 0.0)
+}
+
 fn is_positive(text: &str) -> bool {
     number(text).is_some_and(|v| v > 0.0)
 }
@@ -187,6 +210,13 @@ impl Planning<'_> {
             );
             info.attribute = Some(d.attr_name(start).to_string());
             self.ar.report(info);
+        }
+        // A matrix input bound to a math has the math's size.
+        if tag == "matrixInput"
+            && (d.attr_peek(node, "bindValueTo").is_some()
+                || (d.children(node).iter()).any(|&c| d.kind(c) != NodeKind::Text))
+        {
+            return;
         }
         for setting in SETTINGS.iter().filter(|s| s.tags.contains(&tag)) {
             let Some(a) = d

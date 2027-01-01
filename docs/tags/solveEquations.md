@@ -94,11 +94,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<solveEquations name=\"s\" variables=\"$v\" minVar=\"$lo\" maxVar=\"$hi\">$eq</solveEquations>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<solveEquations name=\"s\" variables=\"$v\" minVar=\"$lo\" maxVar=\"$hi\">$eq</solveEquations>"'
 ```
 
 ```yaml case

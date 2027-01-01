@@ -582,11 +582,6 @@ expectedFailures:
             - 'no info at "numVertices=\"$n\""'
             - 'no info at "numRows=\"$n\""'
             - 'no info at "maxNumber=\"$n\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numRows=\"$n\""'
 ```
 
 ```yaml case

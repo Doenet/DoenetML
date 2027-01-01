@@ -4009,6 +4009,10 @@ impl<'a> SourceReader<'a> {
                         }
                         return true;
                     }
+                    // A spreadsheet's cell, which a reader types in.
+                    if self.typed_in_cell(el) {
+                        return true;
+                    }
                     // A list of values over a value (`<list>$i</list>`)
                     // holds that value's entries, not a count of its own
                     // (#5779); a list of points over one is read as before.
@@ -4115,8 +4119,11 @@ impl<'a> SourceReader<'a> {
                 match d.macro_path(m) {
                     [name] => {
                         names.insert(*name);
+                        // Bound to an angle, it changes the measure the
+                        // angle is made from.
+                        props.extend(["radians", "degrees"].map(|prop| (*name, prop)));
                     }
-                    [name, prop] => props.push((*name, *prop)),
+                    [name, prop] => props.push((*name, d.strings.get(*prop).trim())),
                     _ => {}
                 }
             }
@@ -4124,7 +4131,6 @@ impl<'a> SourceReader<'a> {
             // which names a value whole: that value.
             for (name, prop) in props {
                 let name = d.strings.get(name).trim();
-                let prop = d.strings.get(prop).trim();
                 let mut found = NodeId::below(d.len()).filter(|&x| {
                     d.kind(x) == NodeKind::Element
                         && d.attr_peek(x, "name").is_some_and(|a| {
@@ -4152,6 +4158,37 @@ impl<'a> SourceReader<'a> {
             names
         });
         names.contains(&el.name)
+    }
+
+    /// Whether `el` is a cell written in a `<spreadsheet>` that a reader can
+    /// type in: neither it nor what holds it is written fixed or disabled.
+    fn typed_in_cell(&self, el: &Elem) -> bool {
+        let d = self.dast;
+        if el.node == NodeId::NONE
+            || d.kind(el.node) != NodeKind::Element
+            || d.str(el.node) != "cell"
+        {
+            return false;
+        }
+        let held = |n: NodeId| {
+            d.attrs(n)
+                .any(|a| ["fixed", "disabled"].contains(&d.attr_name(a)))
+        };
+        let holds = |n: NodeId| {
+            NodeId::below(d.len())
+                .find(|&x| d.kind(x) == NodeKind::Element && d.children(x).contains(&n))
+        };
+        let mut at = el.node;
+        while !held(at) {
+            if d.str(at) == "spreadsheet" {
+                return true;
+            }
+            match holds(at) {
+                Some(x) => at = x,
+                None => return false,
+            }
+        }
+        false
     }
 
     /// Whether input element `el` gives only finite numbers, as its
