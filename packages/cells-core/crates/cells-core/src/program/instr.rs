@@ -423,7 +423,13 @@ pub enum SymKind {
     /// point: [`SymKind::Entry`], but an array, a set or an interval isn't
     /// coordinates (LISTS-2.9), so it gives the missing value and takes no
     /// write (#3371).
-    CoordEntry,
+    CoordEntry {
+        /// Whether it is a shape's point, so that a number is none and gives
+        /// the missing value, as one written is a blank
+        /// (polygon.vertex-not-a-point, #5965): not a `<point>`'s, which has
+        /// one coordinate then.
+        point: bool,
+    },
     /// How many coordinates the value input 0 holds gives a point:
     /// [`SymKind::Count`], but 1, the blank, of a value that isn't
     /// coordinates.
@@ -2138,7 +2144,7 @@ impl SymKind {
                 from: 1,
             },
             SymKind::ListItem => Entries::Takes { item: true },
-            SymKind::Entry | SymKind::EntryInside { .. } | SymKind::CoordEntry => {
+            SymKind::Entry | SymKind::EntryInside { .. } | SymKind::CoordEntry { .. } => {
                 Entries::Takes { item: false }
             }
             SymKind::ListAtMost { .. } | SymKind::PointInSpace => Entries::Keeps,
@@ -2159,7 +2165,7 @@ impl SymKind {
             } => 1,
             SymKind::Entry
             | SymKind::EntryInside { .. }
-            | SymKind::CoordEntry
+            | SymKind::CoordEntry { .. }
             | SymKind::ListItem
             | SymKind::PointInSpace
             | SymKind::ListAtMost { .. } => 1,
@@ -2483,7 +2489,7 @@ impl SymKind {
                 | SymKind::Subset { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside { .. }
-                | SymKind::CoordEntry
+                | SymKind::CoordEntry { .. }
                 | SymKind::ListItem
                 | SymKind::PointInSpace
                 | SymKind::ListAtMost { .. }
@@ -2762,7 +2768,7 @@ impl OpSpec {
                 | SymKind::SetRelation { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside { .. }
-                | SymKind::CoordEntry
+                | SymKind::CoordEntry { .. }
                 | SymKind::ListItem
                 | SymKind::PointInSpace,
             ) => 2,
@@ -3205,7 +3211,7 @@ mod arity {
             OpSpec::Sym(SymKind::EntryInside { coordinate: false }),
             OpSpec::Sym(SymKind::EntryInside { coordinate: true }),
             OpSpec::Sym(SymKind::Count),
-            OpSpec::Sym(SymKind::CoordEntry),
+            OpSpec::Sym(SymKind::CoordEntry { point: true }),
             OpSpec::Sym(SymKind::CoordCount),
             OpSpec::Sym(SymKind::JoinWith {
                 n: 3,
@@ -3714,7 +3720,7 @@ mod arity {
                     SymKind::SubstitutePostOf { .. } => 176,
                     SymKind::EntryAsMath { .. } => 145,
                     SymKind::EntryInside { .. } => 144,
-                    SymKind::CoordEntry => 161,
+                    SymKind::CoordEntry { .. } => 161,
                     SymKind::CoordCount => 162,
                     SymKind::NearestAlong { .. } => 150,
                     SymKind::NearestOnCurve => 167,

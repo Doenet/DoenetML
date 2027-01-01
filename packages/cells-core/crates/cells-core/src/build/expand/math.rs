@@ -853,7 +853,7 @@ impl<'c> Builder<'c> {
                     SymKind::Entry
                         | SymKind::EntryInside { .. }
                         | SymKind::ListItem
-                        | SymKind::CoordEntry
+                        | SymKind::CoordEntry { .. }
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. }
                 ))

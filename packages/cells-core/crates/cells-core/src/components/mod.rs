@@ -2053,6 +2053,28 @@ impl ComponentType {
         self.is_graphical() && !values::list::is_settled_list(self)
     }
 
+    /// Whether it is a shape its points make, where a number a reader enters
+    /// for one is no point (polygon.vertex-not-a-point, #5965).
+    pub(crate) fn is_made_of_points(self) -> bool {
+        use ComponentType as C;
+        matches!(
+            self,
+            C::Polygon
+                | C::Polyline
+                | C::Triangle
+                | C::RegularPolygon
+                | C::Rectangle
+                | C::Line
+                | C::LineSegment
+                | C::EquilibriumLine
+                | C::EquilibriumCurve
+                | C::Curve
+                | C::Circle
+                | C::Ray
+                | C::Angle
+        )
+    }
+
     /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
     /// or one that takes a line, marker or fill setting. Its default style
     /// is 1, any other type's 0, the page's text.

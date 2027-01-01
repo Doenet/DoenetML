@@ -350,7 +350,7 @@ impl RequestEngine<'_> {
                             | SymKind::Coordinate
                             | SymKind::EntryNumber
                             | SymKind::Entry
-                            | SymKind::CoordEntry
+                            | SymKind::CoordEntry { .. }
                     )
                 ) && program.operands_at(start, 1).first() == Some(&cell)
             }
@@ -1343,7 +1343,7 @@ impl RequestEngine<'_> {
                     kind,
                     SymKind::Entry
                         | SymKind::EntryInside { .. }
-                        | SymKind::CoordEntry
+                        | SymKind::CoordEntry { .. }
                         | SymKind::ListItem
                 ))
             && (links.is_empty()
@@ -1385,8 +1385,14 @@ impl RequestEngine<'_> {
         for (at, &(kind, _, k)) in links.iter().enumerate().rev() {
             // A coordinate of arithmetic on tuples is one of the tuple it
             // gives, which the write replaces it with (#5745).
-            if kind == SymKind::CoordEntry {
+            if let SymKind::CoordEntry { point } = kind {
                 h = engine.as_tuple(h);
+                // A shape's point that is none yet, a number or a blank,
+                // takes the coordinates written as one (#5965).
+                if point && !engine.has_entries(h) && engine.is_coordinates(h) {
+                    let blank = engine.blank();
+                    h = engine.tuple(&[blank, blank]);
+                }
             }
             held.push((kind, k, h));
             if at > 0 {
@@ -1417,7 +1423,7 @@ impl RequestEngine<'_> {
             let none = match kind {
                 // A coordinate of what has none is refused as it is written.
                 SymKind::EntryInside { coordinate } => !coordinate && engine.is_scalar_value(h),
-                SymKind::CoordEntry => !engine.is_coordinates(h),
+                SymKind::CoordEntry { .. } => !engine.is_coordinates(h),
                 _ => false,
             };
             // Arithmetic on tuples written to an entry that is a tuple
@@ -1504,7 +1510,7 @@ impl RequestEngine<'_> {
                 Some(
                     SymKind::Entry
                         | SymKind::EntryInside { .. }
-                        | SymKind::CoordEntry
+                        | SymKind::CoordEntry { .. }
                         | SymKind::ListItem
                 )
             );
@@ -1553,7 +1559,7 @@ impl RequestEngine<'_> {
                 Some(
                     SymKind::Entry
                         | SymKind::EntryInside { .. }
-                        | SymKind::CoordEntry
+                        | SymKind::CoordEntry { .. }
                         | SymKind::ListItem
                         | SymKind::PointInSpace
                         | SymKind::EntriesList
@@ -3381,7 +3387,7 @@ impl RequestEngine<'_> {
                         self.program.syms[s.index()].kind,
                         SymKind::Entry
                             | SymKind::EntryInside { .. }
-                            | SymKind::CoordEntry
+                            | SymKind::CoordEntry { .. }
                             | SymKind::ListItem
                     ) =>
                 {

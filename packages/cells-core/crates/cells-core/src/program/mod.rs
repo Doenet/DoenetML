@@ -1375,10 +1375,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .map_or(MISSING, Handle::to_value)
         }
         // Arithmetic on tuples is the tuple it gives (#5745).
-        SymKind::CoordEntry => {
+        SymKind::CoordEntry { point } => {
             out[0] = handle(v(0))
                 .map(|h| engine.as_tuple(h))
                 .filter(|&h| engine.is_coordinates(h))
+                // A number is no point, as one written is none
+                // (polygon.vertex-not-a-point, #5965).
+                .filter(|&h| !point || engine.has_entries(h) || engine.evaluate(h, None).is_nan())
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value);
         }

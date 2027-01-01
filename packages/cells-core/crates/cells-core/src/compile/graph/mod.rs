@@ -2530,7 +2530,9 @@ impl<'c> Stamp<'c> {
                 };
                 if let Some(expr) = one {
                     let k = self.constant(f64::from(j) + 1.0);
-                    let s = self.op(t, OpSpec::Sym(SymKind::CoordEntry), vec![expr, k]);
+                    let point = (self.c.plans.templates[t.index()].row(e).component_type)
+                        .is_made_of_points();
+                    let s = self.op(t, OpSpec::Sym(SymKind::CoordEntry { point }), vec![expr, k]);
                     self.label(s, expr, &label);
                     // Its number, or the symbol that shows it, as the build
                     // reads it.
@@ -3179,7 +3181,7 @@ impl<'c> Stamp<'c> {
                         SymKind::Entry
                         | SymKind::EntryInside { .. }
                         | SymKind::ListItem
-                        | SymKind::CoordEntry
+                        | SymKind::CoordEntry { .. }
                         // A math's `vector` is math, as the build has it
                         // (#3444).
                         | SymKind::EntriesVector
