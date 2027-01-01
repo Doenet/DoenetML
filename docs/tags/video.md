@@ -69,11 +69,4 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "aspectRatio=\"abc\""'
             - 'after the load: no error at "aspectRatio=\"-1\""'
-    cells:
-        ref: "#5854"
-        reason: "it is 1, or as written, with no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "aspectRatio=\"abc\""'
-            - 'after the load: no error at "aspectRatio=\"-1\""'
 ```

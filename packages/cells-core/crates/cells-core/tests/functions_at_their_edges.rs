@@ -26,3 +26,13 @@ fn extrema_far_from_0_are_found() {
         "(-7, 7) (120, 9) (500, 1) (-300, 7)"
     );
 }
+
+/// What has no value has none to the power 0 (VALUES-2.3, #5840).
+#[test]
+fn nan_to_the_power_0_is_nan() {
+    let doc = load(
+        r#"<mathInput name="i"/><p name="p"><number><number>0^0</number>^0</number> <number>1^<number>0/0</number></number> [<number>$i^0</number>]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "NaN NaN [＿]");
+}

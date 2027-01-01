@@ -48,8 +48,8 @@ component! {
     props {
         size: by_planner { text, rendered },
         width: by_planner { text },
-        // Its player's width over its height: as written, 1 where that is
-        // no finite number, else 16/9, as the current core's.
+        // Its player's width over its height: as written, else 16/9, also
+        // where that is no number above 0 (video.aspect-ratio).
         aspectRatio: by_planner { rendered },
         horizontalAlign: choice(&["center", "left", "right"]) { rendered },
         displayMode: choice(&["block", "inline"]) { rendered },
@@ -116,14 +116,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }),
         args,
     );
-    let aspect_ratio = match Wire::attr(attr::aspectRatio, attrs.aspectRatio) {
-        Some(written) => {
-            let a = wiring.hidden_wire(written);
-            let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![a]));
-            let kept = wiring.hidden(Source::computed(OpSpec::Mul, vec![a, finite]));
-            Wire::from(Source::computed_k(OpSpec::NanTo, kept, 1.0))
+    const UNWRITTEN: f64 = 16.0 / 9.0;
+    let ratio = attrs
+        .aspectRatio
+        .filter(|_| !super::graph::ratio_refused(ctx));
+    let aspect_ratio = match ratio {
+        Some(ratio) if ctx.written_attr_text("aspectRatio").is_none() => {
+            super::graph::ratio_from_a_reader(ctx, &ratio, "video");
+            super::graph::positive_or(&mut wiring, ratio, UNWRITTEN).into()
         }
-        None => Wire::constant(16.0 / 9.0),
+        ratio => Wire::attr(attr::aspectRatio, ratio).unwrap_or(Wire::constant(UNWRITTEN)),
     };
     wiring.set_planned(Planned {
         size: l.size,
