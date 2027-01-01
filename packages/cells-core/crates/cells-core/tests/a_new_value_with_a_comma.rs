@@ -79,9 +79,30 @@ fn a_tuple_a_text_and_a_list_are_no_error() {
 
 #[test]
 fn a_list_input_takes_one() {
-    for target in ["$mi", "$mi.value", "$g"] {
+    let mi = r#"<group name="g"><mathInput list name="mi"/></group>"#;
+    for (made, target) in [
+        ("", "$mi"),
+        ("", "$mi.value"),
+        ("", "$g"),
+        // By a copy, whole and inside a wrapper.
+        (r#"<group extend="$g" name="g2"/>"#, "$g2"),
+        (r#"<group extend="$g" name="g2"/>"#, "$g2.mi"),
+        (r#"<mathInput extend="$mi" name="m2"/>"#, "$m2"),
+        (
+            r#"<conditionalContent name="cc"><case condition="true"><mathInput extend="$mi"/></case></conditionalContent>"#,
+            "$cc",
+        ),
+        (
+            r#"<conditionalContent name="cc"><case condition="true"><group extend="$g"/></case></conditionalContent>"#,
+            "$cc",
+        ),
+        (
+            r#"<select name="s"><option><mathInput extend="$mi"/></option></select>"#,
+            "$s",
+        ),
+    ] {
         let source = format!(
-            r#"<group name="g"><mathInput list name="mi"/></group><updateValue name="u" target="{target}" newValue="1, 2"/><p name="m">$mi</p>"#
+            r#"{mi}{made}<updateValue name="u" target="{target}" newValue="1, 2"/><p name="m">$mi</p>"#
         );
         let (codes, shows) = after_a_click(&source, "m");
         assert!(!codes.contains(&"doenet-e0098"), "{source}: {codes:?}");
