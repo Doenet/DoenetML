@@ -812,7 +812,7 @@ fn a_regular_polygons_vertices_are_points_of_a_list() {
 }
 
 /// A `<bestFitLine>`'s `data` is a list of its points (CORE-REQUESTS row
-/// 229), none with no data.
+/// 229), a blank with no data: the tag is in error.
 #[test]
 fn a_best_fit_lines_data_is_a_list_of_points() {
     let mut doc = load(
@@ -822,8 +822,15 @@ fn a_best_fit_lines_data_is_a_list_of_points() {
         <p name="p"><list name="k" extend="$l.data"/>|$k.numItems|$l.data[2]|$l.data|$none.data</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
-    let shown = |first: &str| format!("{first}, (3, 4)|2|(3, 4)|{first}, (3, 4)|");
+    // With none written it is an error at the tag (bestFitLine.no-data).
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(
+        codes,
+        ["cells-missing-attribute"],
+        "{:?}",
+        doc.diagnostics()
+    );
+    let shown = |first: &str| format!("{first}, (3, 4)|2|(3, 4)|{first}, (3, 4)|\u{ff3f}");
     assert_eq!(common::text(&doc, "p"), shown("(1, 2)"));
     common::set(&mut doc, "A", "x", 0.0);
     common::set(&mut doc, "A", "y", 5.0);
