@@ -3352,16 +3352,9 @@ expectedFailures:
             - 'after step 11 (load): unexpected warning doenet-w0181 at "$q[1]": `$q[1]`: the `<collect>` has no items.'
     cells:
         ref: "#4671"
-        reason: "a repeat, a group, a sort or a select in a branch that reads the collect in error is the every-branch error beside a list, the reference showing its box"
+        reason: "a repeat of an entry of the collect in error, beside a list, shows one blank, not one for each iteration"
         fails:
-            - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 5 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 9 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 10 (load): unexpected error doenet-e0094 at "$cc.x"'
             - "after step 11 (load): p shows"
-            - 'after step 11 (load): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
