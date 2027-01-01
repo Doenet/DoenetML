@@ -144,10 +144,112 @@ fn a_texts_award_is_compared_with_the_text_input_an_option_holds() {
 #[test]
 fn content_beside_two_inputs_in_cases_is_refused() {
     for inside in [
-        r#"<conditionalContent><case condition="$b"><mathInput name="mi"/></case><else><mathInput name="mj"/></else></conditionalContent><award>x</award>"#,
+        r#"<conditionalContent><case condition="$b"><mathInput name="mi"/><mathInput name="mj"/></case></conditionalContent><award>x</award>"#,
         r#"<conditionalContent><case condition="$b"><mathInput name="mi"/></case></conditionalContent><award><text>x</text></award>"#,
     ] {
         let doc = answer(inside);
         assert_eq!(codes(&doc), ["cells-unsupported"], "{inside}");
+    }
+}
+
+/// A case may hold the awards beside its input, or no input at all; each
+/// award counts while its case is shown (ANSWERS-1.3, #3709).
+#[test]
+fn awards_beside_the_input_in_each_case() {
+    for (first, second) in [
+        (
+            r#"<p>x? <mathInput name="mi"/></p><award>x</award>"#,
+            r#"<p>y? <mathInput name="mi"/></p><award>y</award>"#,
+        ),
+        (
+            r#"<mathInput name="mi"/><award name="w"><when>$mi = x</when></award>"#,
+            r#"<mathInput name="mi"/><group><award name="w2"><when>$mi = y</when></award></group>"#,
+        ),
+        (
+            r#"<math name="k">x</math><mathInput name="mi"/><award>$k</award>"#,
+            r#"<math name="k">y</math><mathInput name="mi"/><award>$k</award>"#,
+        ),
+    ] {
+        let mut doc = answer(&format!(
+            r#"<conditionalContent name="cc"><case condition="$b">{first}</case><else>{second}</else></conditionalContent>"#
+        ));
+        assert!(codes(&doc).is_empty(), "{first}: {:?}", codes(&doc));
+        for (shown, right, wrong) in [(1.0, "x", "y"), (0.0, "y", "x")] {
+            let cell = doc.cell("b", "value").unwrap();
+            doc.request(&[cells_core::Request { cell, value: shown }]);
+            type_into(&mut doc, "mi", right);
+            assert_eq!(submit(&mut doc), format!("1 {right}"), "{first}");
+            type_into(&mut doc, "mi", wrong);
+            assert_eq!(submit(&mut doc), format!("0 {wrong}"), "{first}");
+        }
+    }
+}
+
+/// A case of words alone is no error, in the answer or in an extend of it.
+#[test]
+fn a_case_with_no_input_earns_nothing() {
+    for (case, after) in [
+        (r#"<mathInput name="m" prefill="1"/>"#, "<award>1</award>"),
+        (r#"<mathInput prefill="1"/>"#, "<award>1</award>"),
+        (r#"<mathInput name="m" prefill="1"/><award>1</award>"#, ""),
+        (
+            r#"<p><mathInput name="m" prefill="1"/></p><award><when>$m = 1</when></award>"#,
+            "",
+        ),
+        (r#"<textInput prefill="1"/><award>1</award>"#, ""),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><answer name="a"><conditionalContent><case condition="$b">{case}</case><else>Not now.</else></conditionalContent>{after}</answer>
+            <answer name="c" extend="$a"/><p name="p">$a.creditAchieved $c.creditAchieved $a.numResponses</p>"#
+        ))
+        .unwrap();
+        assert!(codes(&doc).is_empty(), "{case}: {:?}", codes(&doc));
+        assert_eq!(submit(&mut doc), "0 0 1", "{case}");
+        let cell = doc.cell("b", "value").unwrap();
+        doc.request(&[cells_core::Request { cell, value: 1.0 }]);
+        submit(&mut doc);
+        let c = doc.resolve_path("c").unwrap();
+        doc.act(c, "submitAnswer", &[]);
+        assert_eq!(text(&doc, "p"), "1 1 1", "{case}");
+    }
+}
+
+/// One input in each case, by names nothing reads, is the one input.
+#[test]
+fn inputs_named_apart_in_the_cases() {
+    let mut doc = answer(
+        r#"<conditionalContent><case condition="$b"><mathInput name="m1" prefill="x"/></case><else><mathInput name="m2" prefill="y"/></else></conditionalContent><award>x</award>"#,
+    );
+    assert!(codes(&doc).is_empty(), "{:?}", codes(&doc));
+    assert_eq!(submit(&mut doc), "1 x");
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 0.0 }]);
+    assert_eq!(submit(&mut doc), "0 y");
+}
+
+/// VALUES-1.4: a `<when>` compares a text a case holds with another text as
+/// a text, as a `<boolean>` does.
+#[test]
+fn a_when_compares_a_text_a_case_holds_with_a_text() {
+    for when in [
+        "$m = $t",
+        "$t = $m",
+        "$m = <text>hi</text>",
+        "not ($m != $t)",
+    ] {
+        for held in [
+            r#"<text name="m">hi</text>"#,
+            r#"<textInput name="m" prefill="hi"/>"#,
+        ] {
+            let mut doc = load(&format!(
+                r#"<booleanInput name="b" prefill="true"/><text name="t">hi</text><conditionalContent condition="$b">{held}</conditionalContent>
+                <answer name="a"><award><when>{when}</when></award></answer><p name="p">$a.creditAchieved</p>"#
+            ))
+            .unwrap();
+            assert_eq!(submit(&mut doc), "1", "{when} {held}");
+            let cell = doc.cell("b", "value").unwrap();
+            doc.request(&[cells_core::Request { cell, value: 0.0 }]);
+            assert_eq!(submit(&mut doc), "0", "{when} {held}");
+        }
     }
 }

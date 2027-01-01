@@ -220,10 +220,7 @@ impl Dast {
             match self.attr_name(a).to_ascii_lowercase().as_str() {
                 "valuename" => value_name = Some(named()?),
                 "indexname" => index_name = Some(named()?),
-                "name"
-                    if self
-                        .literal(self.attr_children(a))
-                        .is_some_and(|name| !self.mentions_part(name.trim())) => {}
+                "name" if self.is_unread_name(a) => {}
                 "for" | "type" if !sequence => {}
                 "from" | "to" | "step" | "length" if sequence => {}
                 "type" if self.literal(self.attr_children(a))?.trim() == "number" => {}

@@ -11,6 +11,8 @@ pub(crate) struct HeldInput {
     answer: NodeId,
     /// The input as each case writes it, with what it is a child of.
     inputs: Vec<(NodeId, NodeId)>,
+    /// The cases that hold none.
+    without: Vec<NodeId>,
     /// Its name; None where it has none.
     name: Option<String>,
     /// The type of value the content is, by its tag.
@@ -85,18 +87,21 @@ impl Dast {
                     return false;
                 };
                 let name = self.strings.get(name).trim();
-                let mut named = NodeId::below(self.len()).filter(|&n| {
-                    self.kind(n) == NodeKind::Element && self.written_name(n) == Some(name)
-                });
-                let one = named.next().filter(|_| named.next().is_none());
-                !self.macro_has_index(k) && one.is_some_and(of_type)
+                // Cases may each have one of that name.
+                let mut named = (NodeId::below(self.len()))
+                    .filter(|&n| {
+                        self.kind(n) == NodeKind::Element && self.written_name(n) == Some(name)
+                    })
+                    .peekable();
+                !self.macro_has_index(k) && named.peek().is_some() && named.all(of_type)
             }
             NodeKind::Other => true,
         })
     }
 
     /// The one input of `answer`, which cases or options hold, each at most
-    /// once and by one name or none; None for any other answer.
+    /// once and by one name, or by names nothing reads; None for any other
+    /// answer.
     pub(super) fn input_in_cases(&self, answer: NodeId) -> Option<HeldInput> {
         let mut holder = None;
         for &k in self.children(answer) {
@@ -133,11 +138,15 @@ impl Dast {
             _ => return None,
         };
         let mut inputs = Vec::new();
+        let mut without = Vec::new();
         for c in cases {
             let first = inputs.len();
             self.inputs_shown(c, &mut inputs)?;
             if inputs.len() > first + 1 {
                 return None;
+            }
+            if inputs.len() == first {
+                without.push(c);
             }
         }
         let &(_, one) = inputs.first()?;
@@ -146,11 +155,16 @@ impl Dast {
             "textInput" => "text",
             _ => return None,
         };
-        let name = self.written_name(one);
+        // Named apart in names nothing reads, they have none.
+        let unread = |i| (self.attr_peek(i, "name")).is_none_or(|a| self.is_unread_name(a));
+        let apart = (inputs.iter()).any(|&(_, i)| self.written_name(i) != self.written_name(one))
+            && inputs.iter().all(|&(_, i)| unread(i));
+        let name = self.written_name(one).filter(|_| !apart);
         let alike = inputs.iter().all(|&(_, i)| {
             self.str(i) == self.str(one)
-                && self.written_name(i) == name
-                && (name.is_some() || self.attr_peek(i, "name").is_none())
+                && (apart
+                    || self.written_name(i) == name
+                        && (name.is_some() || self.attr_peek(i, "name").is_none()))
         });
         // No other component has that name, which then names the input.
         let alone = name.is_none_or(|name| {
@@ -164,6 +178,7 @@ impl Dast {
             answer,
             name: name.map(str::to_string),
             inputs,
+            without,
             of,
             awards: Vec::new(),
         })
@@ -215,6 +230,9 @@ impl Copier<'_> {
                 self.replace_child(parent, input, named);
             }
         }
+        for &case in &held.without {
+            self.add_twin(case, held.inputs[0].1, name);
+        }
         for &(award, ref content) in &held.awards {
             let blank = |k: NodeId| d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty();
             let mut pieces = content.iter().copied().filter(|&k| !blank(k));
@@ -244,6 +262,23 @@ impl Copier<'_> {
         }
     }
 
+    /// Adds to `case`, which holds no input, one not drawn that has the type
+    /// of `input` and the name `name`: every case then has one to read, and
+    /// this one is blank (ANSWERS-1.3).
+    pub(super) fn add_twin(&mut self, case: NodeId, input: NodeId, name: StrId) {
+        let value = self.b.leaf(NodeKind::Text, name);
+        let value = self.wrote(value, input);
+        let key = self.b.intern("name");
+        let twin = (self.b).element(self.d.str_id(input), vec![(key, vec![value])], &[]);
+        let twin = self.wrote(twin, input);
+        let setup = self.b.intern("setup");
+        let setup = self.b.element(setup, Vec::new(), &[twin]);
+        let setup = self.wrote(setup, case);
+        let mut kids = self.b.dast.children(case).to_vec();
+        kids.push(setup);
+        self.b.set_children(case, &kids);
+    }
+
     /// Puts `with` where child `k` of element `n` is.
     fn replace_child(&mut self, n: NodeId, k: NodeId, with: NodeId) {
         let kids: Vec<NodeId> = (self.b.dast.children(n).iter())
@@ -252,9 +287,11 @@ impl Copier<'_> {
         self.b.set_children(n, &kids);
     }
 
-    /// The attributes of element `n`, and one more.
+    /// The attributes of element `n`, and one more, or another for it.
     fn attrs_and(&self, n: NodeId, more: (StrId, Vec<NodeId>)) -> Vec<(StrId, Vec<NodeId>)> {
+        let of = self.b.dast.strings.get(more.0);
         (self.d.attrs(n))
+            .filter(|&a| !self.d.attr_name(a).eq_ignore_ascii_case(of))
             .map(|a| (self.d.attr_name_id(a), self.d.attr_children(a).to_vec()))
             .chain([more])
             .collect()
