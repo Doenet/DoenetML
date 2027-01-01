@@ -75,6 +75,20 @@ export type NounKey =
 export type NounSpec =
     { key: NounKey } | { key: "regular-polygon"; numSides: number };
 
+/**
+ * What a component's style description is built out of.
+ *
+ * - `stroke` — a line, ray, curve, vector: width, dash pattern, color.
+ * - `marker` — a point, described by its color and drawn as its marker shape.
+ * - `closedShape` — a circle or polygon, which may be filled and has a border.
+ * - `region` — an area described by its fill color alone.
+ */
+export type StyleDescriptionKind =
+    "stroke" | "marker" | "closedShape" | "region";
+
+/** The noun a component's description names. */
+export type StyleDescriptionNoun = NounKey | "regular-polygon";
+
 type Vocabulary = Record<
     string,
     (t: Translator, args: TranslationArgs) => string
