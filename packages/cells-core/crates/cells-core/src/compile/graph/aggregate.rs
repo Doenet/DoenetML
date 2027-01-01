@@ -196,7 +196,7 @@ impl<'c> Stamp<'c> {
                     Collection::Gathered => self
                         .collected
                         .get(&(t, e))
-                        .map(|(copies, _)| copies.clone())
+                        .map(|gathered| gathered.copies.clone())
                         .unwrap_or_default(),
                     _ => match self.c.plans.templates[t.index()].row(e).body {
                         // A function iterates': its item. A repeat's: the
@@ -482,7 +482,9 @@ impl<'c> Stamp<'c> {
     /// from.
     fn follows_counts(&self, c: Comp) -> bool {
         let Comp::Elem(t, e) = c else { return false };
-        self.collected.get(&(t, e)).is_some_and(|(_, f)| *f)
+        self.collected
+            .get(&(t, e))
+            .is_some_and(|gathered| gathered.follows)
     }
 
     /// Whether `c` is a load-time choice (a `<select>`), whose picks a
