@@ -36,7 +36,7 @@ import {
     sendEvent,
 } from "../../../host";
 import { lazyRenderersSettled } from "../../../renderers/lazy-renderers";
-import { isDocumentBuildError } from "../../boot";
+import { isDocumentBuildError, isMissingFileError } from "../../boot";
 
 /** The attempt a document loads as, and the state saved from it. */
 export type Attempt = {
@@ -101,7 +101,11 @@ export function failLoad(
                 ? _coreReducerActions._setDocumentLoadError(
                       loadErrorMessage(error),
                   )
-                : _coreReducerActions._setLoadError(loadErrorMessage(error)),
+                : isMissingFileError(error)
+                  ? _coreReducerActions._setMissingFileError(
+                        loadErrorMessage(error),
+                    )
+                  : _coreReducerActions._setLoadError(loadErrorMessage(error)),
         );
     }
     if (loadFailed(instance)) return;

@@ -8,6 +8,7 @@
  * (`./worker.ts`) serves the renderer through one.
  */
 import type { LocaleData } from "@doenet/i18n";
+import { missingFileError } from "../missingFileError";
 import { resolveWasmInput } from "../wasmLoading";
 import { CELLS_WASM_FILE_NAME } from "../../../doenetml-core/src/cells/bridge/loadCellsCore";
 import type { DastRoot } from "@doenet/parser";
@@ -104,7 +105,11 @@ export function theCore(): Promise<CellsCoreHandle> {
     // the worker's script, found as the Rust core's is
     // (`../wasmLoading.ts`), when nothing loaded it first.
     return (handlePromise ??= cellsCoreHandle(
-        async () => providedModule ?? resolveWasmInput(CELLS_WASM_FILE_NAME),
+        async () =>
+            providedModule ??
+            resolveWasmInput(CELLS_WASM_FILE_NAME).catch((e) => {
+                throw missingFileError(e);
+            }),
     ));
 }
 

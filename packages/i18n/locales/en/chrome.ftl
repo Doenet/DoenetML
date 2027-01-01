@@ -369,6 +369,11 @@ core-start-failed-busy-retry = This document could not be started. Several docum
 # the same code fails the same way. The cause follows this sentence.
 core-start-failed-document = This document could not be built. There is a problem in the document itself, so reloading will not help.
 
+# Shown when a file the viewer needs, such as its WebAssembly, could not be
+# loaded from where the page serves it. Which file, and why, follows in
+# parentheses, untranslated.
+core-start-missing-file = This document could not be started, because a file it needs could not be loaded. Please reload the page.
+
 # Shown in place of a document that was working until something the reader
 # did created a circular dependency in it, which stops the document. It says
 # nothing about reloading: a reload starts the document again, but the same

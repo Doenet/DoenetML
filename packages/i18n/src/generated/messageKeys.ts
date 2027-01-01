@@ -134,6 +134,7 @@ export type MessageKey =
     | "core-start-failed-retry"
     | "core-start-failed-busy-retry"
     | "core-start-failed-document"
+    | "core-start-missing-file"
     | "document-stopped"
     | "core-start-retry"
     | "saved-state-unavailable"
@@ -1253,6 +1254,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "core-start-failed-retry",
     "core-start-failed-busy-retry",
     "core-start-failed-document",
+    "core-start-missing-file",
     "document-stopped",
     "core-start-retry",
     "saved-state-unavailable",

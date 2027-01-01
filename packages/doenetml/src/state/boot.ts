@@ -47,6 +47,26 @@ export function isDocumentBuildError(err: unknown): boolean {
     );
 }
 
+/** The name of an error that says a file the document needs could not be
+ * loaded: the cells core's wasm (`packages/doenetml-worker`'s
+ * `missingFileError.ts`) or the math engine's (`mathWasm.ts` of
+ * `packages/doenetml-editor`). Its message says which file. */
+export const MISSING_FILE_ERROR_NAME = "DoenetMissingFileError";
+
+/** What such a document shows ahead of the error's message. */
+export const CORE_START_MISSING_FILE_MESSAGE =
+    "This document could not be started, because a file it needs could not be " +
+    "loaded. Please reload the page.";
+
+/** Whether `err` says a file the document needs could not be loaded. */
+export function isMissingFileError(err: unknown): boolean {
+    return (
+        typeof err === "object" &&
+        err !== null &&
+        (err as { name?: unknown }).name === MISSING_FILE_ERROR_NAME
+    );
+}
+
 /** The phases `DocViewer` awaits its test seam at. */
 export type BootPhase = "stateLoad" | "handshake" | "generate";
 
