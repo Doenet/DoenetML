@@ -117,10 +117,14 @@ impl Planning<'_> {
                 self.tables[t.index()].plans[e.index()].props[pi] = self.rd.shown_attr(t, e, q);
                 continue;
             }
+            // As below, one refused for a reference is not written.
             let written = if node == NodeId::NONE {
                 None
             } else {
-                d.attr_peek(node, def.name)
+                d.attr_peek(node, def.name).filter(|&a| {
+                    self.rd.attr_text(a).is_some()
+                        || !crate::dast::written_literally(d.attr_name(a))
+                })
             };
             let plan = &self.tables[t.index()].plans[e.index()];
             if written.is_none() && !plan.props.get(pi).is_some_and(is_absent) {
@@ -219,7 +223,11 @@ impl Planning<'_> {
             if node == NodeId::NONE {
                 continue;
             }
-            let Some(a) = d.attr_peek(node, echo.specified.unwrap_or(row.name)) else {
+            // One a reference may not give, given by one, is an error, and
+            // is read back as not written (DIAGNOSTICS-2.8, #5408).
+            let Some(a) = (d.attr_peek(node, echo.specified.unwrap_or(row.name))).filter(|&a| {
+                self.rd.attr_text(a).is_some() || !crate::dast::written_literally(d.attr_name(a))
+            }) else {
                 // What the one shown says, of those a case or an option
                 // holds (#5918).
                 let of_cases = self.rd.attrs_of_cases(t, e);

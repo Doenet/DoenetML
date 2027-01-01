@@ -21,6 +21,7 @@ pub(crate) mod choice_repeats;
 mod considered_lists;
 mod copied_awards;
 mod fixed_settings;
+pub(crate) use fixed_settings::written_literally;
 pub(crate) mod held_awards;
 pub(crate) mod held_inputs;
 mod joined_refs;
