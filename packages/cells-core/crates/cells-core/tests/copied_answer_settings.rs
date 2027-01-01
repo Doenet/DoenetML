@@ -318,3 +318,37 @@ fn a_copy_of_an_extended_answer_is_its_own() {
     doc.submit(k);
     assert_eq!(text(&doc, "p"), "1 0 0 Go");
 }
+
+/// An extend of a conditional or a select that holds an answer in each case
+/// or option is that answer again, with the settings it writes: it was
+/// refused (REFERENCES-1.9, #5849). In a section extended it is the same
+/// answer still; in one copied, the copy's own.
+#[test]
+fn one_made_from_an_answer_in_each_case_is_it() {
+    let a = r#"<answer name="a"><award><when>$mi=2</when></award></answer>"#;
+    let cases = format!(
+        r#"<conditionalContent name="h"><case condition="$b">{a}</case><else>{a}</else></conditionalContent>"#
+    );
+    let one = format!(r#"<select name="h"><option>{a}</option></select>"#);
+    let two = format!(r#"<select name="h"><option>{a}</option><option>{a}</option></select>"#);
+    let settings = "$S.e.showCorrectness $T.e.showCorrectness $U.e.showCorrectness";
+    let credits = "$S.h.a.creditAchieved $S.e.creditAchieved $T.e.creditAchieved $U.h.a.creditAchieved $U.e.creditAchieved";
+    for holder in [cases, one, two] {
+        let src = format!(
+            r#"<booleanInput name="b"/><mathInput name="mi" prefill="2"/>
+               <section name="S">{holder}<answer name="e" extend="$h" showCorrectness="false"/></section>
+               <section name="T" extend="$S"/><section name="U" copy="$S"/>
+               <p name="p">{settings}</p><p name="q">{credits}</p>"#
+        );
+        for mut doc in [load(&src).unwrap(), load_unpruned(&src).unwrap()] {
+            assert_eq!(text(&doc, "p"), "false false false", "{src}");
+            assert_eq!(text(&doc, "q"), "0 0 0 0 0", "{src}");
+            let own = doc.resolve_path("S.h.a").unwrap();
+            doc.submit(own);
+            assert_eq!(text(&doc, "q"), "1 1 1 0 0", "{src}");
+            let copied = doc.resolve_path("U.h.a").unwrap();
+            doc.submit(copied);
+            assert_eq!(text(&doc, "q"), "1 1 1 1 1", "{src}");
+        }
+    }
+}

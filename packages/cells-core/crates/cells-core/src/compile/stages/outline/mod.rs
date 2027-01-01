@@ -128,6 +128,9 @@ struct Outlining<'a> {
     /// Those of them that are clones, in a copy of what holds one: each
     /// the extend it is of, and the copy.
     answer_extend_clones: HashMap<(TemplateId, ElemId), ((TemplateId, ElemId), ElemId)>,
+    /// Each extend of an answer made case by case or option by option, with
+    /// what it named: the conditional's case shown, or the select's pick.
+    answer_cases: HashMap<(TemplateId, ElemId), RefPlan>,
     /// Extends that name a response an answer records of a value
     /// (`$a.submittedResponses.L`, ADR 0098): planned again once the
     /// answers' responses are made.
@@ -370,6 +373,7 @@ impl<'a> Outlining<'a> {
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
             answer_extend_clones: HashMap::default(),
+            answer_cases: HashMap::default(),
             response_extends: Vec::new(),
             item_copies: Vec::new(),
             items_settled: false,
@@ -583,6 +587,7 @@ impl<'a> Outlining<'a> {
                     .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
             }
         }
+        let of_cases = self.settled.choices.len();
         for (t, e) in std::mem::take(&mut self.answer_extends) {
             self.settle_answer_extend_clone(t, e);
             // Made already, for what reads inside it: before its referent
@@ -609,6 +614,8 @@ impl<'a> Outlining<'a> {
                 }
             }
         }
+        // What is read of one made case by case (`$e.creditAchieved`).
+        self.make_branch_props(of_cases);
         for (t, e) in waiting {
             if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
                 self.boxes

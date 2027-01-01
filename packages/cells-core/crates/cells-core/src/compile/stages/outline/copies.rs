@@ -651,6 +651,30 @@ impl Outlining<'_> {
                 }
             }
         }
+        // An extend of a select of one option that holds an answer: of it.
+        if self.extends_answer(t, e)
+            && let Some(b) = self.one_option_pick(t, p)
+            && let Some(x) = self.rd().one_elem(b)
+            && is_answer(self.outlined(b).elems[x.index()].component_type)
+        {
+            self.answer_cases
+                .insert((t, e), self.ar.refs[p.index()].clone());
+            let steps = &mut self.ar.ref_mut(p).steps;
+            steps.extend([Step::InOption(b), Step::Elem(x)]);
+        }
+        // An extend of a conditional that holds an answer in each case: one
+        // of each (REFERENCES-1.9, #5849).
+        if self.extends_answer(t, e)
+            && let Some((cid, xs)) = self.rd().iface_cases_of(&self.ar, p, true)
+            && (self.settled.choices[cid.index()].branches.iter().zip(&xs))
+                .all(|(&b, &x)| is_answer(self.outlined(b).elems[x.index()].component_type))
+        {
+            self.answer_cases
+                .insert((t, e), self.ar.refs[p.index()].clone());
+            self.copy_iface_cases(t, e, p, cid, &xs)?;
+            self.answers_in_each(t, e);
+            return Ok(());
+        }
         if self.settled.case_extends.contains(&(t, e))
             && let Some((cid, xs)) = self.rd().iface_cases_of(&self.ar, p, true)
         {
@@ -782,7 +806,6 @@ impl Outlining<'_> {
             Err(_) => None,
         };
         if let Some((nt, n)) = named {
-            let is_answer = |ty: ComponentType| ty.def().machinery == Some(Machinery::Answer);
             let ty = self.outlined(t).elems[e.index()].component_type;
             let of = self.outlined(nt).elems[n.index()].component_type;
             if is_answer(of) && !is_answer(ty) {
@@ -836,7 +859,16 @@ impl Outlining<'_> {
             // when it is that option (#3894).
             None if let Some((st, x, k)) = self.several_options_pick(t, p) => {
                 self.settled.pick_copies.insert((t, e), p);
-                return self.copy_pick_of_several(t, e, p, (st, x), k, None, None);
+                let answer = self.extends_answer(t, e);
+                if answer {
+                    self.answer_cases
+                        .insert((t, e), self.ar.refs[p.index()].clone());
+                }
+                self.copy_pick_of_several(t, e, p, (st, x), k, None, None)?;
+                if answer {
+                    self.answers_in_each(t, e);
+                }
+                return Ok(());
             }
             // A name every option of a select holds, read whole through
             // a pick (`<problem extend="$s.problem"/>`): as a pick of
@@ -2260,6 +2292,34 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// Whether `e` is an extend, writing no content, of an answer.
+    fn extends_answer(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        is_answer(el.component_type) && !el.copy.unlinked() && !self.writes_children(t, e)
+    }
+
+    /// Each answer under `e`, an answer's extend made case by case or option
+    /// by option, as the same answer again that an extend of one is.
+    fn answers_in_each(&mut self, t: TemplateId, e: ElemId) {
+        let Some(&ne) = self.settled.stand_ins.get(&(t, e)) else {
+            return;
+        };
+        let Body::Choice(cid) = self.outlined(t).elems[ne.index()].body else {
+            return;
+        };
+        for b in self.settled.choices[cid.index()].branches.clone() {
+            if let Some(x) = self.rd().one_elem(b)
+                && is_answer(self.outlined(b).elems[x.index()].component_type)
+            {
+                self.outlined_mut(b).elems[x.index()].cloned = true;
+                // In a container shown again, with what the original writes.
+                if let Some(&of) = self.settled.copied_extends.get(&(t, e)) {
+                    self.settled.copied_extends.insert((b, x), of);
+                }
+            }
+        }
+    }
+
     /// The select of [`Self::copy_pick_of_several`], under `e`, or `e` made
     /// that select where it is a value's extend (`Settled::case_extends`).
     fn follow_pick(
@@ -2842,6 +2902,44 @@ impl Outlining<'_> {
         let el = &self.outlined(ft).elems[c.index()];
         let (extend, copy) = (el.extend, el.copy);
         let map = &self.work.clones.maps[&(t, root)];
+        if let Some(mut plan) = self.answer_cases.get(&(ft, c)).cloned() {
+            // One made of each case or option: of each of the copy's own
+            // conditional or select, where it copied that too.
+            let own = match plan.steps[..] {
+                [Step::Elem(x), ..] if map.unlinked && plan.hops == 0 => map.elems.get(&x).copied(),
+                _ => None,
+            };
+            let path = map.path;
+            let ep = match own {
+                Some(own) => {
+                    let body = &self.outlined(t).elems[own.index()].body;
+                    plan.steps[0] = Step::Elem(own);
+                    if let (Body::Choice(cid), Some(Step::Iface(of, _))) =
+                        (body, plan.steps.get_mut(1))
+                    {
+                        *of = *cid;
+                    }
+                    self.ar.push_ref(plan)
+                }
+                None => {
+                    let ep = self.ar.push_ref(plan);
+                    match path {
+                        Some(path) => Reader::new(self.dast, &self.settled).rebase_ref_through(
+                            &mut self.ar,
+                            path,
+                            ep,
+                        ),
+                        None => ep,
+                    }
+                }
+            };
+            self.settled.copied_extends.insert((t, ne), (ft, c));
+            let el = &mut self.outlined_mut(t).elems[ne.index()];
+            el.extend = Some(ep);
+            el.copy = copy;
+            record_read(&mut self.work.reads, t, ne, ep);
+            return;
+        }
         if !map.unlinked {
             return;
         }
@@ -6860,6 +6958,11 @@ fn is_one_value(ty: ComponentType) -> bool {
         crate::components::PropType::Is(ty).value_kind(),
         Some(ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Boolean)
     )
+}
+
+/// Whether `ty` is `<answer>`.
+fn is_answer(ty: ComponentType) -> bool {
+    ty.def().machinery == Some(Machinery::Answer)
 }
 
 #[cfg(test)]

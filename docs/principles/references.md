@@ -4915,12 +4915,6 @@ expect:
         - { level: error, marks: '<answer name="e2" extend="$cc"><textInput/></answer>', code: doenet-e0084 }
         - { level: error, marks: '<answer name="e4" extend="$s" weight="3"/>', code: doenet-e0083 }
         - { level: error, marks: '<choiceInput name="e5" extend="$sc"><choice>b</choice></choiceInput>', code: doenet-e0058 }
-expectedFailures:
-    cells:
-        ref: "#5849"
-        reason: "the extend with showCorrectness is refused"
-        fails:
-            - 'after the load: unexpected error cells-uncopyable-type at "<answer name=\"e3\" extend=\"$cc\" showCorrectness=\"false\"/>"'
 ```
 
 ```yaml case
