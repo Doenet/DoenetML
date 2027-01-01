@@ -19,7 +19,7 @@ spec! {
                   <binCounts name="b" bins="$edges">$v</binCounts>
                   <sum name="sum">$b</sum>
                   <list type="number" name="all">$b</list>"#;
-        expect { "sum.value" = 6, "all.numbers" = [2, 1, 3] }
+        expect { "sum.value" = 6, "all.numItems" = 3, "all.number1" = 2, "all.number2" = 1, "all.number3" = 3 }
     }
 
     case "right-closed bins, the first closed at its lower cut point" {
@@ -55,13 +55,15 @@ spec! {
         expect { "b.numbers" = [0, 2] }
     }
 
-    case "cut points that come not to ascend make every count missing" {
+    // None, as with none written (#5180): it had two missing ones.
+    case "cut points that come not to ascend have no counts" {
         doenet r#"<numberInput name="c" value="1"><label>c</label></numberInput>
                   <binCounts name="b" bins="0 $c 2">0.5 1.5</binCounts>
                   <isNumber name="first">$b[1]</isNumber>"#;
+        diagnostics["cells-parameter-may-empty", "doenet-i0054"]
         expect { "b.numbers" = [1, 1], "first.value" = 1 }
         request { "c.value" = 3 }
-        expect { "b.numComponents" = 2, "first.value" = 0 }
+        expect { "b.numComponents" = 0, "first.value" = 0 }
     }
 
     // An error at the tag, boxing it (DIAGNOSTICS-2.1, #5235).

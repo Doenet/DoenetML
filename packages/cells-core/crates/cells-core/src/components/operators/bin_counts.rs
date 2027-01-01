@@ -4,16 +4,13 @@
 //! numbers, one per bin, its children read as a list (ADR 0041), bare
 //! text as numbers or math, the way `<sum>` reads its operands.
 //!
-//! Its count is the number of bins, `n - 1` for `n` cut points, a static
-//! sequence. Where `bins` describes no bins the current core gives no
-//! counts with a warning; here that is decided when the document is
-//! compiled, from what the cut points are written as: none, fewer than
-//! two, or written literals that do not ascend (or are no number) give
-//! no entries and the current core's warning. Cut points that follow a
-//! value and come not to ascend make every count the missing value
-//! ([`VecOp::BinCounts`]), the count unchanged (ADR 0078). A text is the
-//! number it writes; an operand that is no number is in no bin, with a
-//! warning at it (#5704).
+//! Its count is the number of bins, `n - 1` for `n` cut points. Written ones
+//! that describe no bins (none, fewer than two, or ones that do not ascend or
+//! are no number) give no entries and the current core's warning. Where one
+//! follows a value its count is a live length (ADR 0041): as many as the
+//! value gives cut points for (#5705), and none while they do not ascend
+//! ([`VecOp::BinCounts`], #5180). A text is the number it writes; an
+//! operand that is no number is in no bin, with a warning at it (#5704).
 
 use super::sort::{live_count, live_operands, none_past_cap, real_number};
 use super::tally::counted_in_parts;
@@ -22,7 +19,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::limits::byte;
-use crate::program::VecOp;
+use crate::program::{OpSpec, VecOp};
 
 component! {
     /// `<binCounts bins="0 1 2">0 0.5 1 1.5 2</binCounts>`: how many of
@@ -35,7 +32,9 @@ component! {
     flags: [copyable, joins_references],
     default_prop: numbers,
     props {
-        numComponents: list_len { rendered },
+        // How many bins: the live length, where a value gives how many cut
+        // points there are (#5705).
+        numComponents: by_planner { rendered },
         // How its numbers show (ADR 0058), as the current core's (#2866).
         displayDigits: display,
         displayDecimals: display,
@@ -51,6 +50,7 @@ component! {
         item: number,
         values: number of Number,
         rendered: true,
+        live: numComponents,
     }
     alternate_names {
         // Its count, as a collection's is named (LISTS-2.3).
@@ -74,14 +74,14 @@ fn bins(record: &Record) -> Vec<ListPiece> {
 }
 
 /// One bin between each two cut points; none where written cut points
-/// do not ascend ([`written_ascend`]).
+/// do not ascend ([`written_ascend`]), and only the run knows where one
+/// follows a value.
 fn one_less(record: &Record, n: usize) -> Option<usize> {
-    let n = if written_ascend(&Attrs::of(record).bins) == Some(false) {
-        0
-    } else {
-        n.saturating_sub(1)
-    };
-    Some(n)
+    match written_ascend(&Attrs::of(record).bins) {
+        Some(false) => Some(0),
+        None if n > 1 => None,
+        _ => Some(n.saturating_sub(1)),
+    }
 }
 
 /// Whether cut points all written as text ascend, each a number; None
@@ -141,6 +141,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let bin_edges = edges_listed(ctx, &mut wiring, written_bins.clone())?;
         wiring.set_planned(Planned {
             binEdges: bin_edges,
+            numComponents: Wire::constant(0.0),
         });
         Ok(wiring)
     };
@@ -160,6 +161,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // ascend, or are no number, describe no bins.
     let ascend = written_ascend(&attrs.bins);
     let edges = ctx.list_entries(attrs.bins, f64::INFINITY)?;
+    // Cut points whose count a value gives: as many as the load finds.
+    let (edges, cuts, trailing) = live_operands(ctx, edges);
+    if !cuts.is_empty() && !trailing {
+        return Err(Error::Unsupported(format!(
+            "a <{}> of cut points whose count a value gives, beside others after them: write them last",
+            ty.tag()
+        )));
+    }
     if edges.len() < 2 {
         return none(
             ctx,
@@ -176,6 +185,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             DECREASING,
             "Each `bins` cut point must be a number at least as large as the one before it, but one is not a number or is smaller than its predecessor, so no counts were produced.",
         );
+    }
+    // Cut points a reader may put out of order (DIAGNOSTICS-2.9, #5180).
+    if ctx.attr_reads_an_input("bins") {
+        crate::components::values::structural_sequence::may_empty(ctx, "bins", ty.tag());
     }
     let n = edges.len() - 1;
     // An item that isn't a number is in no bin, with a warning at it, or at
@@ -213,14 +226,32 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         false,
         MAX_REDUCED,
     )?;
-    let counts = counted_in_parts(&mut wiring, &values, &edges, &|wiring, part| {
+    // How many cut points there are, and the operator's other inputs beside
+    // the values.
+    let cuts = (!cuts.is_empty()).then(|| {
+        let cap = ctx.live_cap();
+        live_count(&mut wiring, cap, edges.len() - cap, &cuts)
+    });
+    let keys: Vec<Port> = edges.iter().copied().chain(cuts).collect();
+    let counts = counted_in_parts(&mut wiring, &values, &keys, &|wiring, part| {
         let op = VecOp::BinCounts {
             edges: byte(edges.len()),
             values: byte(part.len()),
             right,
+            counted: cuts.is_some(),
         };
-        let args = edges.iter().chain(part).copied().collect();
+        let args = (edges.iter().chain(part).copied()).chain(cuts).collect();
         wiring.hidden_vector(op, args)
+    });
+    // Cut points that follow a value have no bins while they don't ascend:
+    // no count is a number then.
+    let bins = ascend.is_none().then(|| {
+        let bins = match cuts {
+            Some(cuts) => super::scan::one_fewer(&mut wiring, cuts),
+            None => wiring.hidden(Source::constant(n as f64)),
+        };
+        let made = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![counts[0]]));
+        wiring.hidden(Source::computed(OpSpec::Mul, vec![made, bins]))
     });
     let mut counts: Vec<Wire> = counts.into_iter().map(Wire::own).collect();
     if !live.is_empty() {
@@ -229,8 +260,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         counts = none_past_cap(&mut wiring, live, counts);
     }
     wiring.set_entries(counts);
+    if let Some(bins) = bins {
+        wiring.set_live(bins);
+    }
     let bin_edges = edges_listed(ctx, &mut wiring, written_bins)?;
     wiring.set_planned(Planned {
+        numComponents: bins.map_or_else(|| Wire::constant(n as f64), Wire::own),
         binEdges: bin_edges,
     });
     Ok(wiring)
@@ -296,7 +331,7 @@ fn edges_listed(
     wiring: &mut ElemWiring,
     bins: Vec<ListPiece>,
 ) -> Result<Wire> {
-    use crate::program::{ChartDatum, OpSpec, SymKind};
+    use crate::program::{ChartDatum, SymKind};
     if bins.is_empty() {
         // An empty list: the outliers of no values.
         let none = wiring.hidden_wire(Wire::missing());

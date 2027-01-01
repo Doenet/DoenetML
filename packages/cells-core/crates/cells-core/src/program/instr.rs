@@ -3184,6 +3184,7 @@ mod arity {
                 edges: 3,
                 values: 2,
                 right: true,
+                counted: false,
             }),
             OpSpec::Sym(SymKind::Entry),
             OpSpec::Sym(SymKind::EntryInside { coordinate: false }),

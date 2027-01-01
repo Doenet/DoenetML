@@ -246,15 +246,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "bins=\"0 $n 4\""'
             - 'after step 2 (typeMath): unexpected info doenet-w0141 at "<binCounts bins=\"0 $n 4\">1 3</binCounts>"'
             - 'after step 3 (typeMath): no info at "bins=\"0 $n 4\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it, and the counts are blanks while they are"
-        fails:
-            - 'after the load: no info at "bins=\"0 $n 4\""'
-            - 'after step 1 (typeMath): no info at "bins=\"0 $n 4\""'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): no info at "bins=\"0 $n 4\""'
-            - 'after step 3 (typeMath): no info at "bins=\"0 $n 4\""'
 ```
 
 ### binCounts.bin-edges: `$b.binEdges` is the list of the cut points
@@ -339,23 +330,4 @@ expectedFailures:
             - 'after step 3 (typeMath): no info at "bins=\"$e\""'
             - 'after step 4 (typeMath): no info at "to=\"$n\""'
             - 'after step 4 (typeMath): no info at "bins=\"$e\""'
-    cells:
-        ref: "#5705, #5180"
-        reason: "cut points whose number a value gives have no counts, and there is no info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "bins=\"$e\""'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "bins=\"$e\""'
-            - 'after step 2 (typeMath): no info at "bins=\"$e\""'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): no info at "bins=\"$e\""'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): no info at "bins=\"$e\""'
-            - 'after the load: unexpected error doenet-w0139 at "bins=\"$e\""'
-            - 'after step 1 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
-            - 'after step 3 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
-            - 'after step 4 (typeMath): unexpected error doenet-w0139 at "bins=\"$e\""'
 ```
