@@ -15306,8 +15306,8 @@ expect:
         - { ref: $ch12.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#4178, #4502"
-        reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
+        ref: "ADR 0037, ADR 0085"
+        reason: "the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
 ```
