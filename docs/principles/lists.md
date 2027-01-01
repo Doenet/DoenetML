@@ -10797,8 +10797,17 @@ name: a point in a list of points keeps its properties
 doenetML: <point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>
 expect:
     shows: "(1, 2) (1, 2) 2"
-    diagnostics:
-        - { level: info, marks: styleNumber="2", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -14336,8 +14345,17 @@ name: an entry has its source's style and value
 doenetML: <list name="l" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[1].x</p>
 expect:
     shows: "(1, 2), (3, 4) 3 1"
-    diagnostics:
-        - { level: info, marks: styleNumber="3", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -15435,8 +15453,17 @@ name: an entry's own style wins; the list's fills in
 doenetML: <list name="l" styleNumber="2"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[2].styleNumber</p>
 expect:
     shows: "(1, 2), (3, 4) 3 2"
-    diagnostics:
-        - { level: info, marks: styleNumber="3", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
 ```
 
 ```yaml case

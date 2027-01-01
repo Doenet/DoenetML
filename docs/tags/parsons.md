@@ -221,7 +221,31 @@ the solution column holds fewer or more blocks than `numBlocksNeeded`.
 
 An `<answer>` awarding credit when `$p.correct` is true grades the problem; its credit is that of
 its last submission (ANSWERS-1.1), and a reload keeps it (SAVING-2.1). Its `submittedResponses` for an
-empty solution column is a blank.
+empty solution column is a blank. A `type` written on an answer whose only response is a problem
+decides nothing, since no input and no award's content is of it: it is ignored, with a warning at
+`type` (DIAGNOSTICS-2.8).
+
+```yaml case
+name: a type on an answer that holds only a problem is ignored, with a warning at it
+principle: [DIAGNOSTICS-2.8, ANSWERS-1.3]
+doenetML: <answer name="a" type="text"><parsons><label>L</label><block>o</block><block>q</block></parsons></answer><p name="p">$a.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    diagnostics: [{ level: warning, marks: 'type="text"' }]
+expectedFailures:
+    js:
+        ref: "#5244"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "type=\"text\""'
+    cells:
+        ref: "#5244"
+        reason: "the answer is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "type=\"text\""'
+            - "after the load: unexpected error cells-unsupported"
+```
 
 ```yaml case
 name: an answer submitted with an empty solution earns no credit, and keeps it at a reload

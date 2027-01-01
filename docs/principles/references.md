@@ -5020,11 +5020,21 @@ principle: INHERITANCE-1.5
 doenetML: |
     <math name="m">x</math><updateValue name="u" target="$m" newValue="1.2345"/><point name="P">(1,2)</point>
     <p name="p"><math extend="$m"/>|<point name="P2" extend="$P" styleNumber="2"/>|$P2.styleNumber|$P.styleNumber</p><p name="q"><math name="m2" extend="$m" displayDigits="2"/></p>
-expect: &a
+expect:
     showsOf: [{ name: p, shows: "x|(1, 2)|2|1" }, { name: q, shows: "x" }]
-    diagnostics: &d [{ level: info, marks: 'styleNumber="2"' }]
 steps:
-    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1.23|(1, 2)|2|1" }, { name: q, shows: "1.2" }], diagnostics: *d } }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1.23|(1, 2)|2|1" }, { name: q, shows: "1.2" }] } }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case

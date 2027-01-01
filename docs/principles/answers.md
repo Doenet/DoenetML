@@ -988,6 +988,8 @@ another case is read as the type it names, with a warning at `type`.
 - A written `type` that disagrees with the input is an error at load, at `type`, and is ignored.
   So is a
   `type` that names no type (DIAGNOSTICS-2.8).
+- A `type` on an answer whose only response is a `<parsons>`, which takes no type, is ignored, with a
+  warning at `type` (DIAGNOSTICS-2.8).
 - Award content of another type than the input can never earn credit: an error at load at the
   content, with an error box after the answer (VALUES-1.4). So is a collection whose entries are all
   of such a type, as a `<collect>` of texts beside a math input. Where the content itself holds a
