@@ -24,6 +24,7 @@ mod fixed_settings;
 mod grouped_labels;
 pub(crate) mod held_awards;
 pub(crate) mod held_inputs;
+mod indexed_options;
 mod joined_refs;
 mod json;
 mod math_cases;

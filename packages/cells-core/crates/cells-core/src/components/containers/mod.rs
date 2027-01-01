@@ -381,10 +381,12 @@ fn close_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request
 
 containers! {
     /// `<option>` outside a `<select>`: an unrendered container, what an
-    /// `<option copy>` in a select copies (COPIES-1.1, #3900).
-    loose_option: ["option"] {
+    /// `<option copy>` in a select copies (COPIES-1.1, #3900), by the index
+    /// of one a collect gathers too (#5403), with what it says of its picks.
+    loose_option: ["option"] with [gathered_whole] {
         renders: Never,
         scored: Skip,
+        presentation { selectWeight, selectForVariants }
     };
 
     /// `<setup>`: an unrendered container.

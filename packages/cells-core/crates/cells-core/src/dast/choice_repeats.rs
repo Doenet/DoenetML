@@ -546,6 +546,10 @@ impl Dast {
         if !copies.is_empty() {
             self.write_again(&mut |w| w.copied_awards(&copies));
         }
+        let options = self.indexed_options();
+        if !options.is_empty() {
+            self.write_again(&mut |w| w.indexed_options(&options));
+        }
         // Then, as the awards it writes are in cases.
         let conditions = self.cases_of_conditions();
         if !conditions.is_empty() {
