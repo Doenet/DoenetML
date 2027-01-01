@@ -390,6 +390,7 @@ impl Document {
         // An answer whose credit depends on what the tick changes was not
         // just submitted (ADR 0097).
         self.clear_just_submitted(&mut writes);
+        self.keep_anchors(&mut writes);
         self.settle_typed(&mut writes, &essentials);
         let mut sym = SymRun {
             state: &mut self.built.sym,

@@ -355,6 +355,11 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if has_content || attrs.bindValueTo.is_some() || attrs.prefill.is_some() {
         attrs.prefillLatex = None;
     }
+    // A line it starts as is its equation, as a math reads it
+    // (REFERENCES-2.2, `prefill="$l"`).
+    if let Some(ChildValue::Reference(p)) = attrs.prefill.as_ref().map(|v| &v.value) {
+        ctx.read_as_its_equation(*p);
+    }
     let unbound = unbind(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
@@ -664,6 +669,9 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
+    // A point it names whole is what a math of it reads: its tuple.
+    let read_as_math =
+        from_prefill.is_some_and(|p| ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point));
     // A prefill naming a value is followed until a value is written to the
     // input (ADR 0012, amended; #3602): the value's expression, a number's
     // as math, is the input's until the reader enters one, and an entry is
@@ -672,6 +680,7 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if attrs.bindValueTo.is_none()
         && blank
         && !text_prefill
+        && !read_as_math
         && let Some(ChildValue::Reference(p)) = attrs.prefill.as_ref().map(|v| &v.value)
     {
         let p = *p;
@@ -708,7 +717,7 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && blank
         && let Some(prefill) = &attrs.prefill
         && prefill.references > 0
-        && (text_prefill || matches!(prefill.value, ChildValue::Math))
+        && (text_prefill || read_as_math || matches!(prefill.value, ChildValue::Math))
     {
         let nodes = prefill.nodes.to_vec();
         let id = ctx.math_read_with(&nodes, opts.clone())?;

@@ -16,8 +16,6 @@
 //! sections around it.
 
 use crate::components::{ComponentDef, ComponentType};
-use crate::dast::{Dast, NodeId, NodeKind};
-use crate::diagnostics::Sink;
 
 /// The definition of `<table>`.
 mod table {
@@ -370,7 +368,7 @@ mod col {
         // A width that can't be read is an error at it (#5092).
         if let Some(text) = ctx.written_attr_text("width")
             && !text.trim().is_empty()
-            && !table_layout::takes("width", &text)
+            && table_layout::parse_size(&text).is_none()
         {
             ctx.error_not_boxing(&crate::error::Error::BadSize {
                 attr: "width".into(),
@@ -672,65 +670,6 @@ pub(crate) const LATEX: ComponentDef = latex::DEFINITION;
 /// `<xLabel>` and `<yLabel>`.
 pub(crate) const AXIS_LABEL: ComponentDef = axis_label::DEFINITION;
 
-/// A side-by-side's or an sbsGroup's sizes written in absolute units
-/// (`100px`, or a number with none): the current core reads them as
-/// relative, with a warning each for the widths and for the margins, as
-/// the renderer here reads them (ADR 0089).
-pub(crate) fn absolute_sizes(d: &Dast, el: NodeId, component_type: ComponentType, out: &mut Sink) {
-    if !matches!(
-        component_type,
-        ComponentType::SideBySide | ComponentType::SbsGroup
-    ) {
-        return;
-    }
-    // The sizes an attribute writes, each whether it is absolute; none
-    // when it holds a reference, which the unread check refuses.
-    let absolute = |names: &[&str], at_most: usize| {
-        names.iter().any(|name| {
-            let Some(a) = d.attr_peek(el, name) else {
-                return false;
-            };
-            let kids = d.attr_children(a);
-            if kids.iter().any(|&c| d.kind(c) != NodeKind::Text) {
-                return false;
-            }
-            let text: String = kids.iter().map(|&c| d.str(c)).collect();
-            text.split(|c: char| c.is_whitespace() || c == ',')
-                .filter(|size| !size.is_empty())
-                .take(at_most)
-                .any(|size| size_is_absolute(size) == Some(true))
-        })
-    };
-    let tag = component_type.tag();
-    if absolute(&["widths", "width"], usize::MAX) {
-        out.warning(
-            "doenet-w0018",
-            Some(el),
-            format!("`<{tag}>` is not implemented for absolute measurements. Setting widths to relative."),
-        )
-        .args(vec![("component", tag.to_string())]);
-    }
-    if absolute(&["margins"], 2) {
-        out.warning(
-            "doenet-w0019",
-            Some(el),
-            format!("`<{tag}>` is not implemented for absolute measurements. Setting margins to relative."),
-        )
-        .args(vec![("component", tag.to_string())]);
-    }
-}
-
-/// Whether a size as written (`40%`, `2em`, `100px`, `100`) is absolute:
-/// any unit but `%` and `em`, or none. `None` when it is no size.
-fn size_is_absolute(size: &str) -> Option<bool> {
-    let digits = size
-        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
-        .unwrap_or(size.len());
-    size[..digits].parse::<f64>().ok()?;
-    let unit = size[digits..].trim();
-    Some(!(unit == "%" || unit == "em"))
-}
-
 #[cfg(all(test, feature = "testing"))]
 #[path = "layout.spec.rs"]
 mod spec;
@@ -793,14 +732,14 @@ mod tests {
         assert!(found.is_empty(), "{found:?}");
     }
 
-    /// A size in absolute units is read as relative, with a warning, as
-    /// the current core reads it.
+    /// A size in absolute units is an error at it, on either tag
+    /// (`sideBySide.widths`, #5284).
     #[test]
-    fn absolute_sizes_warn() {
+    fn absolute_sizes_are_errors() {
         let doc = load(r#"<sideBySide width="100px" margins="1px"><p>a</p><p>b</p></sideBySide>"#)
             .unwrap();
         let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-        assert_eq!(codes, ["doenet-w0018", "doenet-w0019"]);
+        assert_eq!(codes, ["cells-bad-size", "cells-bad-size"]);
         let doc =
             load(r#"<sbsGroup widths="40% 2em"><sideBySide><p>a</p></sideBySide></sbsGroup>"#)
                 .unwrap();

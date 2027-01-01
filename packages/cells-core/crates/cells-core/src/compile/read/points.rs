@@ -822,7 +822,9 @@ impl<'a> SourceReader<'a> {
     /// Whether reference `p`, planned from `t`, names whole an entry of a
     /// list of points written as its own pieces (`$pl[2]`), and that piece,
     /// or every one where the index isn't a literal, has three coordinates.
-    /// None for any other reference.
+    /// None for any other reference. A list read already on the way, one
+    /// that names an entry of itself, gives none: `known` holds it
+    /// meanwhile.
     fn entry_of_three(
         &self,
         ar: &mut Arenas,
@@ -850,6 +852,30 @@ impl<'a> SourceReader<'a> {
         {
             return None;
         }
+        if known.contains_key(&(t, list)) {
+            return Some(false);
+        }
+        known.insert((t, list), false);
+        let pieces = self.pieces_of_three(ar, t, el, depth, known);
+        known.remove(&(t, list));
+        let pieces = pieces?;
+        Some(match k {
+            Some(k) => usize::try_from(k - 1).is_ok_and(|k| pieces.get(k) == Some(&true)),
+            None => !pieces.is_empty() && pieces.iter().all(|&three| three),
+        })
+    }
+
+    /// Whether each piece the list of points `el` of template `t` writes
+    /// has three coordinates; None where its pieces can't be counted.
+    fn pieces_of_three(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        el: &Elem,
+        depth: u8,
+        known: &mut HashMap<(TemplateId, ElemId), bool>,
+    ) -> Option<Vec<bool>> {
+        const DEEPEST: u8 = 32;
         let (d, mut pieces, mut at) = (self.dast, Vec::new(), 0);
         let nodes = d.children(el.node);
         let mt = self.math_text(nodes).ok()?;
@@ -875,13 +901,17 @@ impl<'a> SourceReader<'a> {
             pieces.push(match (piece, &names[..]) {
                 ([Token::Cell(_)], &[m]) => {
                     let q = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
-                    // One naming a list is as many pieces as it has.
-                    if self.whole_coords(ar, t, q).is_none()
-                        && self.entry_of_three(ar, t, q, depth + 1, known).is_none()
-                    {
+                    if depth >= DEEPEST {
                         return None;
                     }
-                    depth < 32 && self.names_three_within(ar, t, q, depth + 1, known)
+                    match self.entry_of_three(ar, t, q, depth + 1, known) {
+                        Some(three) => three,
+                        // One naming a list is as many pieces as it has.
+                        None => {
+                            self.whole_coords(ar, t, q)?;
+                            self.names_three_within(ar, t, q, depth + 1, known)
+                        }
+                    }
                 }
                 ([Token::LParen, ..], _) => {
                     expr::tuple_entries(piece).is_some_and(|e| e.len() == 3)
@@ -890,10 +920,7 @@ impl<'a> SourceReader<'a> {
                 _ => return None,
             });
         }
-        Some(match k {
-            Some(k) => usize::try_from(k - 1).is_ok_and(|k| pieces.get(k) == Some(&true)),
-            None => !pieces.is_empty() && pieces.iter().all(|&three| three),
-        })
+        Some(pieces)
     }
 
     /// Whether reference `p`, planned from `t`, names whole a point the

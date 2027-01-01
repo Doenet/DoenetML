@@ -597,6 +597,17 @@ pub enum Error {
         /// Its text, as written.
         text: String,
     },
+    /// A side by side's width or margin that is no percentage, a length
+    /// included: read as not written (`sideBySide.widths`, #5284).
+    #[error(
+        "{attr}=\"{text}\" is no percentage: {attr} takes percentages, such as `40%`, so the tag is made as if {attr} were not written"
+    )]
+    BadPercentage {
+        /// The attribute.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+    },
     /// Values depend on each other in a loop, at load or in a later build.
     #[error("Circular dependency involving component '{0}'.")]
     Cycle(String),

@@ -318,6 +318,9 @@ impl<'a> Outlining<'a> {
         }
         settled.description_refs = description_refs(dast, "description");
         for n in NodeId::below(dast.len()) {
+            use crate::components::values::text;
+            (settled.left_out).extend(text::left_out(dast, n));
+            (settled.left_out).extend(text::inputs_in_text(dast, n));
             for &c in dast.children(n) {
                 if crate::components::values::math::left_out_of_number(dast, n, c)
                     || unknown_beside_what_is_read(dast, n, c)
@@ -389,6 +392,12 @@ impl<'a> Outlining<'a> {
     /// tables in `tables`, and the work for the stages after it in `work`.
     fn outline(&mut self) {
         let dast = self.dast;
+        for n in NodeId::below(dast.len()) {
+            for c in crate::components::values::text::inputs_in_text(dast, n) {
+                let error = self.rd().input_in_value(c);
+                self.ar.error_at(c, &error.expect("an input in a value"));
+            }
+        }
         // Template 0, the document's.
         self.push_template(None);
         // Template 0 is the document: its one child is the root component.

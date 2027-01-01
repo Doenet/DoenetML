@@ -3116,7 +3116,11 @@ pub(crate) fn attr_is_boolean(tag: &str, attr: &str) -> bool {
         // One echoed as its own name has no definition here (a text's
         // `draggable`).
         let kind = ty.prop_type(def.map_or(attr, |d| d.name));
-        matches!(kind, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean))
+        // A literal flag is one whatever a prop of its name holds (a math
+        // input's `list`, where `$mi.list` is the list of its maths).
+        ty.def().attributes.iter().any(|a| {
+            matches!(a.kind, AttrKind::LiteralFlag) && crate::dast::same_attr(attr, a.name)
+        }) || matches!(kind, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean))
     })
 }
 

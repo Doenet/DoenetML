@@ -5607,7 +5607,8 @@ impl<'a> SourceReader<'a> {
     /// `hidden` is the list's (LISTS-1.4). None for anything else: an
     /// entry that is a component is reached as that component, and one
     /// from a component or a reference among a list's children stays
-    /// refused, not read as false.
+    /// refused, not read as false. So is its `styleNumber` the list's,
+    /// which it is drawn in (LISTS-1.4, #3163).
     fn walk_entry_hide(
         &self,
         ar: &mut Arenas,
@@ -5621,10 +5622,13 @@ impl<'a> SourceReader<'a> {
         let name = d.strings.get(*names.last()?).trim();
         if names.len() < 2
             || d.part_indices(last_part).next().is_some()
-            || !matches!(name, "hide" | "hidden")
+            || !matches!(name, "hide" | "hidden" | "styleNumber")
         {
             return None;
         }
+        // What an entry the list makes from its text has of the list.
+        let style = name == "styleNumber";
+        let of_list = style || name == "hidden";
         let r = self
             .walk_ref_upto(ar, t, scope, m, Some(names.len() - 1))
             .ok()?;
@@ -5653,6 +5657,11 @@ impl<'a> SourceReader<'a> {
         // doesn't read.
         let row = &self.outlined(rt).elems[e.index()];
         let list_ty = row.component_type;
+        // Any other entry may have a style of its own, and one past the
+        // last has none.
+        if style && !self.is_text_entry(rt, e, &plan.entries) {
+            return None;
+        }
         if row.extend.is_some() {
             let k = plan.entries[0].index.constant_value()?;
             return (plan.entries.len() == 1)
@@ -5729,10 +5738,10 @@ impl<'a> SourceReader<'a> {
                 self.authored_entries(rt, e).as_ref().and_then(|a| a.get(k))
         {
             let ty = self.outlined(rt).elems[x.index()].component_type;
-            let hidden = RefProp::named(ty, "hidden")?;
+            let hidden = RefProp::named(ty, if style { name } else { "hidden" })?;
             let plan = &mut ar.refs[r.index()];
             plan.node = m;
-            if name == "hidden" {
+            if of_list {
                 *plan.steps.last_mut()? = Step::Elem(x);
                 plan.entries.clear();
                 plan.prop = Some(hidden);
@@ -5798,10 +5807,10 @@ impl<'a> SourceReader<'a> {
             return Some(target);
         }
         let list = self.elem(rt, e).component_type;
-        let hidden = RefProp::named(list, "hidden")?;
+        let hidden = RefProp::named(list, if style { name } else { "hidden" })?;
         let plan = &mut ar.refs[r.index()];
         plan.node = m;
-        if name == "hidden" {
+        if of_list {
             plan.entries.clear();
             plan.prop = Some(hidden);
         } else {
@@ -5816,6 +5825,27 @@ impl<'a> SourceReader<'a> {
             });
         }
         Some(r)
+    }
+
+    /// Whether the one index of `entries` names an entry that list `e` of
+    /// template `t` makes from its own text, or a list written in it from
+    /// its text.
+    fn is_text_entry(&self, t: TemplateId, e: ElemId, entries: &[EntryIndex]) -> bool {
+        let row = &self.outlined(t).elems[e.index()];
+        let [only] = entries else { return false };
+        let k = (only.index.constant_value())
+            .and_then(|k| usize::try_from(k).ok())
+            .and_then(|k| k.checked_sub(1));
+        let Some(k) = k.filter(|_| row.extend.is_none() && !row.cloned) else {
+            return false;
+        };
+        if self.written_text_only(row) && row.node != NodeId::NONE {
+            let d = self.dast;
+            let text: String = d.children(row.node).iter().map(|&c| d.str(c)).collect();
+            return k < crate::components::values::list::split_pieces(&text).len();
+        }
+        (self.authored_entries(t, e))
+            .is_some_and(|all| matches!(all.get(k), Some(WrittenEntry::TextOf(_))))
     }
 
     /// A path too deep that ends on `functionSymbols`, or on an index into

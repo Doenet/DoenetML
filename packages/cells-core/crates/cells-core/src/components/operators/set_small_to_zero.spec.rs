@@ -28,9 +28,16 @@ spec! {
         expect { "n.value" = 0, "s.value" = 0 }
     }
 
+    // A term that becomes 0 is dropped (`setSmallToZero.threshold`, #5248).
     case "over math: each number in it so treated" {
         doenet r#"<setSmallToZero name="a">0.0000000000000001 x + y</setSmallToZero>
-                  <setSmallToZero name="b" threshold="0.01">0.001 x + 2</setSmallToZero>"#;
-        expect { "a.expr" = "0 x + y", "b.expr" = "0 x + 2" }
+                  <setSmallToZero name="b" threshold="0.01">0.001 x + 2</setSmallToZero>
+                  <setSmallToZero name="c" threshold="0.1">x - 0.05 y/3 + 3</setSmallToZero>
+                  <setSmallToZero name="d" threshold="0.1">0.05 x</setSmallToZero>
+                  <setSmallToZero name="e" threshold="0.1">(0.05 x, 2(0.05 x + 0.05) + y)</setSmallToZero>"#;
+        expect {
+            "a.expr" = "y", "b.expr" = "2", "c.expr" = "x + 3", "d.expr" = "0",
+            "e.expr" = "(0, y)",
+        }
     }
 }

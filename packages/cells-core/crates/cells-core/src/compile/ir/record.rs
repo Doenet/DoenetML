@@ -66,6 +66,8 @@ pub(crate) enum AttrValue {
     Length(crate::components::Length),
     Math(Box<[NodeId]>),
     Ref(RefId),
+    /// `FlagOrWords`: the number another component holds its word as.
+    Held(Source),
 }
 
 /// A point attribute as parsed: a point, or text that is no point (`A`),
@@ -422,6 +424,7 @@ impl Record {
             AttrValue::Choice(c) => Some(WordFlag::Word(c)),
             AttrValue::Ref(p) => Some(WordFlag::Text(*p)),
             AttrValue::Scalar(s) => Some(WordFlag::Flag(s.clone())),
+            AttrValue::Held(s) => Some(WordFlag::Held(s.clone())),
             _ => None,
         }
     }

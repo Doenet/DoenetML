@@ -263,6 +263,24 @@ pub struct Dast {
     sites: Vec<DastSite>,
     /// What of the tree is the document's, once sites are appended.
     document: Option<DocumentPart>,
+    /// The host's source of each element ([`Dast::written`]). No part of
+    /// the document, so none of its version hash, which a saved state is
+    /// known by: it stands here, as `rare` changes the hash by being there.
+    written: Option<Sources>,
+}
+
+/// The source of an element by its node, as the host has it: None for one
+/// the author didn't write.
+pub type WrittenAs = dyn Fn(u32) -> Option<String> + Send + Sync;
+
+/// A host's [`WrittenAs`], shared.
+#[derive(Clone)]
+struct Sources(std::sync::Arc<WrittenAs>);
+
+impl std::fmt::Debug for Sources {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Sources")
+    }
 }
 
 /// What a DAST rarely has: written only when there is some.
@@ -897,6 +915,17 @@ impl Dast {
         let contents = self.contents();
         let i = contents.binary_search_by_key(&n, |&(m, _)| m).ok()?;
         Some(self.strings.get(contents[i].1))
+    }
+
+    /// Reads the source of each element from `written`, the host's.
+    pub(crate) fn read_written_from(&mut self, written: std::sync::Arc<WrittenAs>) {
+        self.written = Some(Sources(written));
+    }
+
+    /// The source element `n` was written as, where the host has it.
+    pub(crate) fn written(&self, n: NodeId) -> Option<String> {
+        let sources = self.written.as_ref()?;
+        (sources.0)(n.index() as u32)
     }
 
     /// The elements whose content's source is at hand, each with it.

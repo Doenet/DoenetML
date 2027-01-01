@@ -30,6 +30,8 @@ import {
 } from "@doenet/i18n/worker";
 import type { DastRoot } from "@doenet/parser";
 
+import { styleDescriber, type StyleDescriber } from "./styleWords";
+
 /** Stands for the name in a template (`cells_core::words::NAME`). */
 export const NAME = "";
 /** Stands for the number in a template (`cells_core::words::NUMBER`). */
@@ -269,6 +271,8 @@ export type CellsWords = {
     /** For the bridge: a division's tag to its word, `feedback` to a
      * feedback's heading, and the core's own words by message id. */
     bridge: Record<string, string>;
+    /** What renders a style's descriptions; none in English. */
+    describe?: StyleDescriber;
 };
 
 /** The root `<document>`'s `lang`, read as the core reads a primitive
@@ -365,6 +369,7 @@ export function cellsWords(
     if (samples !== ENGLISH_NUMBERS) words.core["number-samples"] = samples;
     if (locale.split("-")[0].toLowerCase() === "en") return words;
     const t = catalogTranslator(locale, localeData?.resources ?? {});
+    words.describe = styleDescriber(t);
     for (const [tag, word] of Object.entries(SECTION_NAMES)) {
         const text = word(t);
         if (readable(text, false)) {

@@ -1004,10 +1004,17 @@ impl<'c> Stamp<'c> {
         });
         let of = |kind, n| Def::op(GraphOp::Spec(OpSpec::Sym(kind)), vec![n]);
         let anchor = ty.anchor_props().unwrap_or([usize::MAX; 2]);
-        // A math value's anchor is none it was given (#4176): the origin.
-        let row_anchor = Some(self.component_type(row))
-            .filter(|&r| r != crate::components::Role::MathValue.ty())
-            .and_then(|r| r.anchor_props());
+        // A math value's anchor is none it was given (#4176), the origin, but
+        // where the graph it is written in keeps one (#2934), as the build's.
+        let row_type = self.component_type(row);
+        let row_anchor = (row_type.anchor_props())
+            .map(|at| at.map(|pi| self.slot(row, pi)))
+            .filter(|at| {
+                row_type != crate::components::Role::MathValue.ty()
+                    || at
+                        .iter()
+                        .all(|n| matches!(self.g.defs[n.index()], Def::Op(_) | Def::VecOut(..)))
+            });
         for pi in 0..ty.prop_defs().len() {
             let def = if pi == expr {
                 match self.value_type(held) {
@@ -1039,7 +1046,7 @@ impl<'c> Stamp<'c> {
                 // Where it is drawn in a graph: where its value is, else
                 // the origin, as a math written there with none is.
                 match row_anchor {
-                    Some(at) => Def::Alias(self.slot(row, at[k])),
+                    Some(at) => Def::Alias(at[k]),
                     None => Def::Const(Known::of(0.0)),
                 }
             } else {

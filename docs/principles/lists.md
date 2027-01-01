@@ -6675,11 +6675,6 @@ expectedFailures:
             - 'no error at "$k1"'
             - 'no error at "$k2"'
             - 'no error at "$k3"'
-    cells:
-        ref: "#3311, #3826, #3539"
-        reason: "a warning, with no error box; a repeat of type text over a math with an item in error shows a box where the blank converts"
-        fails:
-            - "after the load: d2 shows"
 ```
 
 

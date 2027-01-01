@@ -96,6 +96,27 @@ pub struct Core {
 }
 
 #[wasm_bindgen]
+extern "C" {
+    /// The host's renderer of style descriptions.
+    #[wasm_bindgen(
+        typescript_type = "{ render(request: string, sides: number): string | undefined }"
+    )]
+    pub type StyleDescriber;
+
+    /// The description `request` asks for (`cells_core::words::Describe`).
+    #[wasm_bindgen(method, catch)]
+    fn render(this: &StyleDescriber, request: &str, sides: f64) -> Result<Option<String>, JsValue>;
+
+    /// The host's reader of its source.
+    #[wasm_bindgen(typescript_type = "{ written(node: number): string | undefined }")]
+    pub type SourceReader;
+
+    /// The source of the element at `node` (`LoadOptions::written`).
+    #[wasm_bindgen(method, catch)]
+    fn written(this: &SourceReader, node: u32) -> Result<Option<String>, JsValue>;
+}
+
+#[wasm_bindgen]
 impl Core {
     /// Load a document from either wire format (detected by content) and
     /// compute its initial values. `seed` is the document seed load-time
@@ -116,7 +137,12 @@ impl Core {
     /// state brings back the draws. `solution_display_mode` is the host's
     /// `solutionDisplayMode`, `button` without it. `initialize_counters` is
     /// the host's `initializeCounters` as JSON, an array of `[tag, number]`
-    /// in the order given.
+    /// in the order given. `describe` renders a
+    /// style's description in the document's language
+    /// (`cells_core::words::Describe`, #2983); without it they are English.
+    /// `written` gives the source of an element by its node in the DAST
+    /// (`LoadOptions::written`), which a `doenetML` shows; without it the
+    /// element is written back from the DAST.
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -134,6 +160,8 @@ impl Core {
         load_seed: Option<f64>,
         solution_display_mode: Option<String>,
         initialize_counters: Option<String>,
+        describe: Option<StyleDescriber>,
+        written: Option<SourceReader>,
     ) -> Result<Core, JsError> {
         // The reference sites (a core API `showReference`, ADR 0120): a JSON
         // array of `[reference, at]`, each a DAST macro node, `at` null for
@@ -156,6 +184,12 @@ impl Core {
             Some(json) => cells_core::Words::from_json(&json).map_err(|e| JsError::new(&e))?,
             None => cells_core::Words::default(),
         };
+        let words = match describe {
+            Some(d) => words.describing(std::sync::Arc::new(move |request: &str, sides| {
+                d.render(request, sides).ok().flatten()
+            })),
+            None => words,
+        };
         let refused_words = serde_json::to_string(words.refused()).unwrap_or_else(|_| "[]".into());
         // Every field is given unless a feature adds one (`testing`).
         #[allow(clippy::needless_update)]
@@ -169,6 +203,11 @@ impl Core {
                 auto_submit: auto_submit.unwrap_or(false),
                 words,
                 sites,
+                written: written.map(|w| {
+                    cells_core::HostSource(std::sync::Arc::new(move |node| {
+                        w.written(node).ok().flatten()
+                    }))
+                }),
                 show_correctness: show_correctness.unwrap_or(true),
                 show_feedback: show_feedback.unwrap_or(true),
                 solution_display_mode: match solution_display_mode.as_deref() {

@@ -7,6 +7,7 @@ use super::attrs::is_seeded_leaf;
 use super::copies::site_attr;
 use super::rows::Rows;
 use crate::compile::*;
+use crate::document::LAST_ANCHOR;
 
 /// The name written on element `node`, if any.
 fn name_of(rd: &Rows<'_>, node: NodeId) -> Option<StrId> {
@@ -221,7 +222,11 @@ impl Planning<'_> {
         };
         let coords: [Source; 2] = match attr {
             _ if !drawn => return Ok(()),
-            Some(given) => self.anchor_coords(t, given),
+            Some(given) => {
+                let count = self.entries_of_math(t, &given);
+                let coords = self.anchor_coords(t, given);
+                self.hold_last_anchor(t, e, coords, count)
+            }
             None => match extend {
                 Some(p) if copy.unlinked() => self.copied_anchor(t, e, p, at)?,
                 Some(p) => [Source::port_of(p, at[0]), Source::port_of(p, at[1])],
@@ -256,9 +261,15 @@ impl Planning<'_> {
                 // One that is no point is an error where it is written.
                 match (self.rd).plan_point_attr(&mut self.ar, site.t, site.scope, a) {
                     Err(Error::BadMath { .. }) => [Source::given(0.0), Source::given(0.0)],
-                    given => self
-                        .anchor_coords(site.t, given?)
-                        .map(|c| self.read_at_site(&site, c)),
+                    given => {
+                        let given = given?;
+                        let count = (self.entries_of_math(site.t, &given))
+                            .map(|n| self.read_at_site(&site, n));
+                        let coords = self
+                            .anchor_coords(site.t, given)
+                            .map(|c| self.read_at_site(&site, c));
+                        self.hold_last_anchor(t, e, coords, count)
+                    }
                 }
             }
         };
@@ -286,9 +297,7 @@ impl Planning<'_> {
         // A point named whole when it is a math, or one whose coordinates
         // are written (`(1,$y)`): a coordinate that is no number leaves
         // it undrawn (graph.anchor).
-        if let GivenPoint::Ref(p) = *given
-            && self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Math)
-        {
+        if matches!(given, GivenPoint::Ref(_)) && !self.is_whole_math(t, given) {
             return;
         }
         let d = self.rd.dast;
@@ -298,10 +307,67 @@ impl Planning<'_> {
         let mut info = Diagnostic::info(
             "cells-anchor-may-be-no-point",
             Some(node),
-            "`anchor` is read from what a reader enters. While that is no point, the anchor keeps none.".into(),
+            "`anchor` is read from what a reader enters. While that is no point, the anchor stays at the last point entered, or at (0,0) before any.".into(),
         );
         info.attribute = Some("anchor".into());
         self.ar.report(info);
+    }
+
+    /// Whether an anchor written as `given` in template `t` is a math read
+    /// whole, which may hold no point.
+    fn is_whole_math(&self, t: TemplateId, given: &GivenPoint) -> bool {
+        matches!(*given, GivenPoint::Ref(p)
+            if self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math))
+    }
+
+    /// How many entries the math has that an anchor written as `given` in
+    /// template `t` reads whole.
+    fn entries_of_math(&mut self, t: TemplateId, given: &GivenPoint) -> Option<Source> {
+        let GivenPoint::Ref(p) = *given else {
+            return None;
+        };
+        if !self.is_whole_math(t, given) {
+            return None;
+        }
+        let count = self.rd.plan_with_prop(&mut self.ar, t, p, "numDimensions");
+        count.ok().map(Source::reference)
+    }
+
+    /// The anchor of element `e` at `coords`, those of a math of `count`
+    /// entries, while it has two, else the last point it was, the origin
+    /// before any (graph.anchor, #3488): state that each tick writes before
+    /// it changes the math (`Document::keep_anchors`). At `coords` with no
+    /// `count`.
+    fn hold_last_anchor(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        coords: [Source; 2],
+        count: Option<Source>,
+    ) -> [Source; 2] {
+        let Some(count) = count else {
+            return coords;
+        };
+        // The first of (a coordinate, the last one) while it is a point,
+        // else the second.
+        let count = self.hide(t, e, count);
+        let is_point = self.hide(t, e, Source::computed_k(OpSpec::Eq, count, 2.0));
+        let choice = Source::op(OpSpec::Sub, vec![Arg::Const(2.0), Arg::Own(is_point)]);
+        let choice = self.hide(t, e, choice);
+        let mut k = 0;
+        coords.map(|coord| {
+            let now = self.hide(t, e, coord);
+            let last = self.hide(t, e, Source::given(0.0));
+            let id = GivenId::ParamAt(crate::compile::api::Param::declared(LAST_ANCHOR), k);
+            k += 1;
+            (self.planned.given.entry((t, e)).or_default()).insert(id, last);
+            // A drag has no point of the math to write: it stays.
+            let last = self.hide(t, e, Source::computed(OpSpec::ReadOnly, vec![last]));
+            Source::op(
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![Arg::Own(choice), Arg::Own(now), Arg::Own(last)],
+            )
+        })
     }
 
     /// The coordinates of an anchor written as `given` in template `t`.
@@ -310,9 +376,7 @@ impl Planning<'_> {
             // A math (an input's, `anchor="$ai"`): its `x` and `y`,
             // its tuple's first and second entries, the blank where it
             // holds no tuple (#3488).
-            GivenPoint::Ref(p)
-                if self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math) =>
-            {
+            GivenPoint::Ref(p) if self.is_whole_math(t, &given) => {
                 let x = self.rd.plan_with_prop(&mut self.ar, t, p, "x");
                 let y = self.rd.plan_with_prop(&mut self.ar, t, p, "y");
                 match (x, y) {

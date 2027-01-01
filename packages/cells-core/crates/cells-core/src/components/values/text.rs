@@ -91,6 +91,96 @@ pub(crate) fn holds_latex(ty: ComponentType) -> bool {
     ty == ComponentType::Latex
 }
 
+/// The elements written in the `<text>` `n` of `d` that it leaves out
+/// (DIAGNOSTICS-2.1): a block, what holds or reveals one, a link, a button
+/// or an answer. A text is the characters, the values and the inline markup
+/// written in it (text.content, text.markup).
+pub(crate) fn left_out(
+    d: &crate::dast::Dast,
+    n: crate::dast::NodeId,
+) -> impl Iterator<Item = crate::dast::NodeId> {
+    use crate::components::ComponentType as T;
+    written_in_text(d, n).filter(|&c| {
+        no_inline_content(d, c)
+            || matches!(
+                T::from_tag(d.str(c)),
+                Some(T::P | T::Title | T::Caption | T::Footnote | T::Ref | T::Br)
+            )
+    })
+}
+
+/// Whether element `c` of `d` is no inline content: a block, what holds or
+/// reveals one, a button or an answer. No part of the text of what holds
+/// inline content, a `<choice>` (choiceInput.choice-content).
+pub(crate) fn no_inline_content(d: &crate::dast::Dast, c: crate::dast::NodeId) -> bool {
+    use crate::components::ComponentType as T;
+    // A conditional's other name, which shows its content or nothing.
+    d.str(c) == "feedback"
+        || matches!(
+            T::from_tag(d.str(c)),
+            Some(
+                T::Div
+                    | T::Span
+                    | T::Pre
+                    | T::BlockQuote
+                    | T::Section
+                    | T::Introduction
+                    | T::Conclusion
+                    | T::Statement
+                    | T::Aside
+                    | T::Proof
+                    | T::Hint
+                    | T::Solution
+                    | T::GivenAnswer
+                    | T::List
+                    | T::Ol
+                    | T::ListItem
+                    | T::SideBySide
+                    | T::SbsGroup
+                    | T::Stack
+                    | T::Table
+                    | T::Tabular
+                    | T::Spreadsheet
+                    | T::Figure
+                    | T::Graph
+                    | T::Image
+                    | T::Video
+                    | T::Hr
+                    | T::Answer
+                    | T::UpdateValue
+                    | T::CallAction
+                    | T::TriggerSet,
+            )
+        )
+}
+
+/// The inputs written in the `<text>` `n` of `d` among other content, which
+/// stand for no value there: an error at each, left out of the text
+/// (REFERENCES-1.11). One alone is the text's own error.
+pub(crate) fn inputs_in_text(
+    d: &crate::dast::Dast,
+    n: crate::dast::NodeId,
+) -> impl Iterator<Item = crate::dast::NodeId> {
+    use crate::components::ComponentType;
+    written_in_text(d, n)
+        .filter(move |_| d.children(n).len() > 1)
+        .filter(|&c| ComponentType::from_tag(d.str(c)).is_some_and(ComponentType::is_input))
+}
+
+/// The elements written directly in `n` of `d`, a `<text>`; of any other
+/// node, none.
+fn written_in_text(
+    d: &crate::dast::Dast,
+    n: crate::dast::NodeId,
+) -> impl Iterator<Item = crate::dast::NodeId> {
+    use crate::dast::NodeKind::Element;
+    let children = match d.kind(n) == Element && d.str(n) == "text" {
+        true => d.children(n),
+        false => &[],
+    };
+    (children.iter().copied()).filter(|&c| d.kind(c) == Element)
+}
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let (on_blank, is_latex) = (attrs.valueOnBlank, attrs.isLatex);
@@ -392,6 +482,7 @@ fn of_reference(
         // #5184).
         None if ctx.names_a_whole_sequence(p) => Source::joined(p).into(),
         None if let Some(by) = ctx.ref_pieces(p) => pieces_joined(wiring, p, by).into(),
+        None if let Some(blank) = blank_in_error(ctx, p) => blank.into(),
         None => match kind_of(ctx, p) {
             Some(kind) => shown(ctx, wiring, p, kind)
                 .unwrap_or_else(|| Source::reference(p))
@@ -401,6 +492,16 @@ fn of_reference(
                 .into(),
         },
     }
+}
+
+/// The text of reference `p` to a math or a number in error, which keeps
+/// its type: a blank's (VALUES-1.2, DIAGNOSTICS-2.5, #3311).
+fn blank_in_error(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
+    if !ctx.names_error(p) || !matches!(kind_of(ctx, p)?, ValueKind::Math | ValueKind::Number) {
+        return None;
+    }
+    let blank = ctx.intern(crate::document::table::BLANK);
+    Some(Source::Leaf(Leaf::GivenText(Some(blank))))
 }
 
 /// The kind of the value `p` names, an entry of a `<sort>` by what it
@@ -502,6 +603,9 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
     let p = ctx.through_groups_of_one(p);
     // A line is its equation, as in a math (REFERENCES-2.2, #5187).
     ctx.read_as_its_equation(p);
+    if let Some(blank) = blank_in_error(ctx, p) {
+        return blank;
+    }
     if let Some(text) = label_as_text(ctx, wiring, p) {
         return text;
     }
@@ -852,7 +956,8 @@ fn as_displayed(
     p: RefId,
     math: Option<Port>,
 ) -> Source {
-    let by = match ctx.shown_by(p) {
+    let (by, around) = ctx.shown_by(p);
+    let by = match by {
         Some(ShownBy::Text(text)) => return Source::reference(text),
         Some(ShownBy::Itself(q)) => {
             // A number read from a math (an entry of a list of numbers) is
@@ -887,13 +992,27 @@ fn as_displayed(
         Some(math) => wiring.hidden(Source::value_of(math, math)),
         None => wiring.hidden(Source::reference(p)),
     };
+    let own = by.unwrap_or([None; 6]).map(|setting| match setting {
+        Some(Setting::Of(q)) => wiring.hidden(Source::reference(q)),
+        Some(Setting::Written(v)) => wiring.hidden(Source::constant(v)),
+        None => not_given,
+    });
     let mut args = vec![math.unwrap_or(not_given), value];
-    for setting in by.unwrap_or([None; 6]) {
-        args.push(match setting {
-            Some(Setting::Of(q)) => wiring.hidden(Source::reference(q)),
-            Some(Setting::Written(v)) => wiring.hidden(Source::constant(v)),
-            None => not_given,
-        });
+    for (k, v) in (around.map_or([NO_VALUE; 6], |a| a.0).into_iter()).enumerate() {
+        if v.is_nan() {
+            args.push(own[k]);
+            continue;
+        }
+        // What its containers write, where it says nothing itself; digits
+        // and decimals are one: neither where the other is given (#3214).
+        let mut fill = wiring.hidden(Source::constant(v));
+        if let Some(&other) = [own[1], own[0]].get(k) {
+            let given = wiring.hidden(Source::computed_k(OpSpec::Mul, other, 0.0));
+            let free = wiring.hidden(Source::computed_k(OpSpec::NanTo, given, 1.0));
+            let some = wiring.hidden(Source::computed_k(OpSpec::Mul, free, v));
+            fill = wiring.hidden(Source::computed(OpSpec::Div, vec![some, free]));
+        }
+        args.push(wiring.hidden(Source::computed(OpSpec::NanTo, vec![own[k], fill])));
     }
     let text = SymKind::MathText {
         latex: false,

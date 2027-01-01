@@ -56,6 +56,10 @@ pub struct ErrorBox {
     pub at: CompIdx,
     /// In place of `at`, or after it.
     pub place: BoxPlace,
+    /// Whether it goes beside an `_error` component that stands for
+    /// another error of the same tag, which is shown too.
+    #[serde(skip)]
+    pub(crate) beside: bool,
 }
 
 impl Document {
@@ -130,6 +134,14 @@ impl Document {
             }
             false
         };
+        // The error each shown box stands for: the first at its own tag,
+        // whose message it says, else the first inside it.
+        let mut stands: HashMap<NodeId, usize> = HashMap::default();
+        for (i, chain, _) in chains.iter() {
+            if let Some(&node) = chain.first() {
+                stands.entry(node).or_insert(*i);
+            }
+        }
         let mut out = Vec::new();
         for (i, chain, cause) in chains.iter() {
             if chain.is_empty() {
@@ -141,7 +153,27 @@ impl Document {
             // before its owner instead, unless its owner is a box too
             // (#4943).
             let inside = if *cause == Cause::MadeChild { 1 } else { 0 };
-            if chain.iter().skip(inside).any(|&a| shown_box(a)) {
+            if let Some(&boxed) = chain.iter().skip(inside).find(|&&a| shown_box(a)) {
+                // One error is one box (DIAGNOSTICS-1.2): a tag not made
+                // for two errors shows two, the others after its own. An
+                // extend that would change what it makes is one box
+                // however much of it is in error (REFERENCES-1.9).
+                let stands = *stands.entry(boxed).or_insert(*i);
+                let changes_what_it_makes = (self.loaded.diagnostics.get(stands))
+                    .is_some_and(|d| ["doenet-e0056", "doenet-e0057"].contains(&d.code));
+                if stands != *i && !changes_what_it_makes {
+                    for &c in by_node.get(&boxed).into_iter().flatten() {
+                        if rendered[c.index()] && self.component_type(c).plays(Role::Refused) {
+                            let (at, place) = self.move_out(c, BoxPlace::After, &rendered);
+                            out.push(ErrorBox {
+                                diagnostic: *i,
+                                at,
+                                place,
+                                beside: true,
+                            });
+                        }
+                    }
+                }
                 continue;
             }
             // The component made for the cause, else for the nearest
@@ -263,6 +295,7 @@ impl Document {
                     diagnostic: *i,
                     at,
                     place,
+                    beside: false,
                 };
                 // Iterations a box moves out of to one place share it.
                 if !out.contains(&error_box) {
@@ -271,6 +304,20 @@ impl Document {
             }
         }
         out
+    }
+
+    /// The error the box of `node` shows where none is at the tag itself:
+    /// the first in its attributes or content that no box inside it shows.
+    pub(crate) fn error_inside(&self, node: NodeId) -> Option<usize> {
+        let boxed = |a: &NodeId| {
+            CompIdx::below(self.n_components()).any(|c| {
+                self.components.dast_node[c.index()] == *a
+                    && self.component_type(c).plays(Role::Refused)
+            })
+        };
+        (self.loaded.error_chains.iter())
+            .find(|(_, chain, _)| chain.iter().find(|a| boxed(a)) == Some(&node))
+            .map(|(i, ..)| *i)
     }
 
     /// Whether component `c` is a box made for a tag made from a reference

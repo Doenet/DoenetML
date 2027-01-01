@@ -18,6 +18,8 @@ use crate::tick::eval::{DirtyClosure, Recompute};
 use crate::tick::{Request, TickOutcome};
 
 mod act;
+mod anchors;
+pub(crate) use anchors::LAST_ANCHOR;
 mod cascade;
 mod clock;
 mod copies;
@@ -49,7 +51,7 @@ pub(crate) use act::NO_EDIT;
 pub use cascade::Revealed;
 pub use error_boxes::{BoxPlace, ErrorBox};
 pub use list_items::LeadChild;
-pub use load::{LoadOptions, LoadTimings};
+pub use load::{HostSource, LoadOptions, LoadTimings};
 pub(crate) use table::ChildEntry;
 pub(crate) use table::ChosenSettings;
 pub use table::{Child, ComponentTable};
@@ -162,6 +164,9 @@ pub struct Built {
     /// What each answer's credit depends on, which clears its
     /// `justSubmitted` (ADR 0097), made on first use.
     watches: std::sync::OnceLock<Vec<just_submitted::Watch>>,
+    /// Each coordinate kept of the last point an anchor was at, with the
+    /// one shown (`Document::keep_anchors`), made on first use.
+    kept_anchors: std::sync::OnceLock<Vec<(CellIdx, CellIdx)>>,
     /// The answer whose credit each input shows (`Document::input_answer`),
     /// by input, made on first use.
     input_answers: std::sync::OnceLock<Vec<Option<CompIdx>>>,
@@ -292,6 +297,7 @@ impl Built {
             live,
             pressed: Vec::new(),
             watches: std::sync::OnceLock::new(),
+            kept_anchors: std::sync::OnceLock::new(),
             input_answers: std::sync::OnceLock::new(),
             edit_inputs: std::sync::OnceLock::new(),
         };

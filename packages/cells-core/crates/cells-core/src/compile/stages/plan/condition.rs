@@ -1091,19 +1091,20 @@ impl<'a> Planning<'a> {
             // A text ordered against a value can never hold (VALUES-1.4): a type
             // mix, warned as one.
             if spelled.contains(['<', '>']) {
-                let m = refs
-                    .iter()
-                    .copied()
-                    // Or the texts a choice input's choices are (#3536).
-                    .find(|&m| {
-                        self.reads_text(t, scope, m) || self.chosen_texts(t, scope, m).is_some()
-                    })
-                    .expect("a text reference among them");
-                let message = format!(
-                    "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
-                    d.macro_display(m)
-                );
-                self.ar.warn(m, "doenet-w0204", &message);
+                // Or a list of texts that holds none.
+                let is_macro = |&m: &NodeId| d.kind(m) == NodeKind::Macro;
+                let mut each = refs.iter().copied();
+                // Or the texts a choice input's choices are (#3536).
+                let text = each.clone().find(|&m| {
+                    self.reads_text(t, scope, m) || self.chosen_texts(t, scope, m).is_some()
+                });
+                if let Some(m) = text.or_else(|| each.find(is_macro)) {
+                    let message = format!(
+                        "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
+                        d.macro_display(m)
+                    );
+                    self.ar.warn(m, "doenet-w0204", &message);
+                }
                 let missing = Source::constant(crate::program::MISSING);
                 return Ok(two_valued(wiring, missing));
             }

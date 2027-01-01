@@ -19,8 +19,16 @@
 //! word that holds one, or a template that holds another or one twice,
 //! would be misread, so it is refused and its English stays.
 
+//!
+//! A style's description (`$l.styleDescription`, #2983) is not a word but a
+//! phrase, whose adjectives agree with its noun and its place, and whose
+//! noun may take a plural by a count known only as the document runs. So
+//! the host renders each as it is needed ([`Words::describing`]), from what
+//! it describes ([`crate::style`]'s words, in English).
+
 use crate::order::InOrder as _;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// Stands for the name (`$sectionName`) in a template.
 pub const NAME: char = '\u{E000}';
@@ -65,12 +73,37 @@ pub fn pieces(template: &str) -> Vec<Piece<'_>> {
     out
 }
 
+/// Renders a style's text prop in the document's language: from a JSON
+/// object of the prop, the kind of thing it describes, its noun, whether it
+/// is filled and the style's words in English, and a regular polygon's side
+/// count, NaN for anything else. None, the English stays.
+pub type Describe = dyn Fn(&str, f64) -> Option<String> + Send + Sync;
+
+/// A host's [`Describe`], shared.
+#[derive(Clone)]
+struct Describer(Arc<Describe>);
+
+impl std::fmt::Debug for Describer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Describer")
+    }
+}
+
+impl PartialEq for Describer {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for Describer {}
+
 /// The words a host rendered for the document's language, by catalog
 /// message id; empty for English.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Words {
     by_id: BTreeMap<String, String>,
     refused: Vec<String>,
+    describer: Option<Describer>,
 }
 
 impl Words {
@@ -105,6 +138,23 @@ impl Words {
         Ok(Words::new(map))
     }
 
+    /// The same words, with what renders a style's descriptions.
+    pub fn describing(mut self, describe: Arc<Describe>) -> Words {
+        self.describer = Some(Describer(describe));
+        self
+    }
+
+    /// Whether the host renders a style's descriptions.
+    pub(crate) fn describes(&self) -> bool {
+        self.describer.is_some()
+    }
+
+    /// The host's rendering of the description `request` asks for
+    /// ([`Describe`]).
+    pub(crate) fn describe(&self, request: &str, sides: f64) -> Option<String> {
+        (self.describer.as_ref()?.0)(request, sides)
+    }
+
     /// The word for message `id`, if the host gave one that was not refused.
     pub fn get(&self, id: &str) -> Option<&str> {
         self.by_id.get(id).map(String::as_str)
@@ -118,7 +168,7 @@ impl Words {
 
     /// Whether the host gave no word (the document shows English).
     pub fn is_empty(&self) -> bool {
-        self.by_id.is_empty()
+        self.by_id.is_empty() && self.describer.is_none()
     }
 }
 

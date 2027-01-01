@@ -635,6 +635,16 @@ const AXIS_WORDS: &[&str] = &[
     "negativeOnly",
 ];
 
+/// The prop that holds how much of an axis attribute `name` draws
+/// ([`portion_of`]), where it is one of an axis.
+pub(crate) fn portion_prop(name: &str) -> Option<&'static str> {
+    match name {
+        "displayXAxis" => Some("xAxisPortion"),
+        "displayYAxis" => Some("yAxisPortion"),
+        _ => None,
+    }
+}
+
 /// The portion of an axis word `word` draws: 0 none, 1 all, 2 the
 /// positive half, 3 the negative half.
 fn portion_of(word: &str) -> f64 {
@@ -676,6 +686,10 @@ fn axis(
                 Source::given(portion_of(word)),
                 GivenId::Attr(id, 0),
             ));
+            (Wire::computed(OpSpec::Drawn, vec![held]), Wire::own(held))
+        }
+        WordFlag::Held(source) => {
+            let held = wiring.hidden(source.clone());
             (Wire::computed(OpSpec::Drawn, vec![held]), Wire::own(held))
         }
         WordFlag::Text(p) => {

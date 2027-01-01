@@ -27,12 +27,6 @@ name: a word that isn't a noun stays as it is
 principle: [pluralize.count, pluralize.based-on-number]
 doenetML: <p><pluralize>only</pluralize>, <pluralize basedOnNumber="2">only</pluralize>, <pluralize>2 only</pluralize></p>
 expect: { shows: "only, only, 2 only" }
-expectedFailures:
-    cells:
-        ref: "#5248, #3005"
-        reason: "any word is made plural"
-        fails:
-            - "after the load: shows"
 ```
 
 ### pluralize.count: a count and a noun: the noun is plural unless the count is 1

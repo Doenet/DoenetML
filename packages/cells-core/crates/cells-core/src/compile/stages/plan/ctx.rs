@@ -463,7 +463,7 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<Option<Source>> {
         let (t, e) = (self.t, self.e);
         let d = self.p.rd.dast;
-        let children = self.elem().children.clone();
+        let children = read_in_its_text(self, self.elem().children.clone());
         // A label of one text element is that text, which a change
         // written to the label sets (`$ti.label` of
         // `<label><text>Hello</text></label>`, INHERITANCE-1.9, #2984).
@@ -1915,7 +1915,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // Of the text made for a case or an option, what that holds.
         let children = match self.p.rd.holds_case_text(t, self.e) {
             true => self.p.rd.template_children(t).to_vec(),
-            false => self.elem().children.clone(),
+            false => read_in_its_text(self, self.elem().children.clone()),
         };
         let show = |ctx: &mut Self, w: &mut ElemWiring, p: RefId| ctx.joined_ref(w, p);
         let mut parts = Vec::with_capacity(children.len());
@@ -4885,9 +4885,14 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whose display settings the value `p` names shows by in a text
-    /// ([`Planning::shown_by`]); None for the usual ones.
-    pub(crate) fn shown_by(&mut self, p: RefId) -> Option<super::ShownBy> {
-        self.p.shown_where_it_is(self.t, p)
+    /// ([`Planning::shown_by`]); None for the usual ones. And what the
+    /// containers around it write, where those say nothing (#3214).
+    pub(crate) fn shown_by(
+        &mut self,
+        p: RefId,
+    ) -> (Option<super::ShownBy>, Option<crate::document::Settings>) {
+        let by = self.p.shown_by(self.t, p);
+        (by, self.p.settings_around_named(self.t, p))
     }
 
     /// The display settings the math `p` names holds, by which a number
@@ -6072,7 +6077,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// piece is a reference alone, which may stand for any number.
     pub(crate) fn ref_written_items(&self, p: RefId) -> Option<usize> {
         self.ref_written_pieces(p)?;
-        let row = self.ref_written_row(p)?;
+        // Its children are of the template it is written in, which an
+        // action in a repeat is not in.
+        let (rt, row) = self.ref_written_at(p)?;
         let node = row.node;
         let d = self.p.rd.dast;
         let mut elems = row.children.iter().filter_map(|c| match c {
@@ -6088,7 +6095,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 // (#2989).
                 NodeKind::Element => {
                     let e = elems.next()?;
-                    let own = self.p.rd.own_row(self.t, e);
+                    let own = self.p.rd.referent_row(rt, e);
                     if own.node != k
                         || !matches!(
                             own.component_type.text_kind(),
@@ -6196,6 +6203,12 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
+        self.ref_written_at(p).map(|(_, row)| row)
+    }
+
+    /// The element of [`Self::ref_written_row`], with the template it is
+    /// written in, which its children are of.
+    fn ref_written_at(&self, p: RefId) -> Option<(TemplateId, &Elem)> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()
             || !r.entries.is_empty()
@@ -6208,7 +6221,7 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let t = self.p.rd.template_up(self.t, r.hops);
         let (t, last) = self.written_at(t, last);
-        Some(self.p.rd.referent_row(t, last))
+        Some((t, self.p.rd.referent_row(t, last)))
     }
 
     /// Where element `e` of template `t` is written: a clone an unlinked
@@ -6538,7 +6551,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if self.p.ar.refs[p.index()].hops != 0 {
             return None;
         }
-        let row = self.ref_written_row(p)?;
+        let (rt, row) = self.ref_written_at(p)?;
         let Some(&Step::Elem(x)) = self.p.ar.refs[p.index()].steps.last() else {
             return None;
         };
@@ -6576,10 +6589,10 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
                 NodeKind::Element => {
                     let e = elems.next()?;
-                    if self.p.rd.own_row(self.t, e).node != k {
+                    if self.p.rd.referent_row(rt, e).node != k {
                         return None;
                     }
-                    out.push(self.p.rd.written_dims(self.t, e));
+                    out.push(self.p.rd.written_dims(rt, e));
                 }
                 _ => return None,
             }
@@ -12813,6 +12826,25 @@ enum RowPlace {
     Written(ElemId),
     /// A repeat that makes one an iteration.
     Repeated(ElemId),
+}
+
+/// The `children` of `ctx`'s element that are part of its text: of a
+/// choice, which holds inline content, all but a block and the like
+/// (choiceInput.choice-content); of any other, all.
+fn read_in_its_text(ctx: &PlanCtx<'_, '_>, mut children: Vec<Child>) -> Vec<Child> {
+    if ctx.component_type().plays(Role::Choice) {
+        let rd = &ctx.p.rd;
+        children.retain(|ch| match *ch {
+            Child::Elem(k) => {
+                let node = rd.own_row(ctx.t, k).node;
+                node == NodeId::NONE
+                    || rd.dast.kind(node) != NodeKind::Element
+                    || !crate::components::values::text::no_inline_content(rd.dast, node)
+            }
+            _ => true,
+        });
+    }
+    children
 }
 
 /// The prop holding what a text of a value of type `ty` shows: its `text`,

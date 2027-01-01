@@ -365,7 +365,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .iter()
         .enumerate()
         .find(|(_, s)| s.tag == tag)
-        .ok_or_else(|| Error::UnsupportedTag(format!("division type=\"{tag}\"")))?;
+        .ok_or_else(|| {
+            // Named as written: one with no `type` has none in the message.
+            Error::UnsupportedTag(match ctx.written_attr_nodes("type") {
+                None => "division".into(),
+                Some(_) => format!("division type=\"{tag}\""),
+            })
+        })?;
     let flag = |name: &str, value: Option<Option<bool>>, default: bool| -> Result<f64> {
         match value {
             None => Ok(f64::from(default)),

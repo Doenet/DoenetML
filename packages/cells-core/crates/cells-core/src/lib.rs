@@ -161,7 +161,7 @@ pub(crate) use compile::diagnostics;
 pub use compile::diagnostics::{Arg as DiagnosticArg, Diagnostic, Kind as DiagnosticKind};
 pub use document::{
     ActionView, BoxPlace, Built, CellIdx, Child, CompIdx, ComponentTable, Document, ErrorBox,
-    LeadChild, LoadOptions, LoadTimings, NONE, Revealed, RootPath, Submitted, TEXT_BIT,
+    HostSource, LeadChild, LoadOptions, LoadTimings, NONE, Revealed, RootPath, Submitted, TEXT_BIT,
 };
 pub use error::{Error, Result};
 pub use program::ValueType;

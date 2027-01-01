@@ -25,6 +25,7 @@
 mod answer;
 // markup-text group
 mod doenetml;
+pub(crate) use doenetml::written_doenetml;
 mod entries;
 mod flag_param;
 mod flat_path;

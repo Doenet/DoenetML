@@ -1218,8 +1218,16 @@ impl<'a> Planning<'a> {
         // A reference that names nothing, or a component in error: no
         // iterations, and no error but the reference's own or its cause's
         // (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5); the item, which nothing
-        // reads, a blank of its type.
-        if self.names_error(t, fp) {
+        // reads, a blank of its type. A math or a number in error is one
+        // value still, the blank: one iteration (VALUES-1.2, #3311).
+        let one_blank = self.ar.refs[fp.index()].prop.is_none()
+            && (self.rd.static_target(&self.ar, t, fp)).is_some_and(|(rt, re)| {
+                let ty = self.rd.referent_row(rt, re).component_type;
+                let kind = crate::components::PropType::Is(ty).value_kind();
+                matches!(kind, Some(ValueKind::Math | ValueKind::Number))
+            });
+        let in_error = self.names_error(t, fp);
+        if in_error && !one_blank {
             return self.plan_repeat_of_nothing(t, e);
         }
         // Over a list of components, its items, objects of one type
@@ -1270,6 +1278,7 @@ impl<'a> Planning<'a> {
             && self.static_entries(t, fp).is_some();
         // So is one entry of a sort or a shuffle (`$so[2]`, #3858).
         if one_value
+            || in_error
             || self.rd.one_entry_kind(&self.ar, t, fp).is_some()
             || indexed_list
             || coordinates

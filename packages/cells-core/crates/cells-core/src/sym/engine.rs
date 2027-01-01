@@ -313,6 +313,68 @@ fn snapped(e: &Expr, at: &HashMap<String, f64>) -> Option<Expr> {
     snap(&mut out, at).then_some(out)
 }
 
+/// Makes each product and quotient in `e` that a factor 0 makes 0 that 0,
+/// and drops a 0 from each sum. One holding a blank or an infinity isn't
+/// known to be 0, so it stays.
+fn drop_zeros(e: &mut Expr) {
+    fn unknown(e: &Expr) -> bool {
+        let here = match e {
+            Expr::Blank
+            | Expr::Const(me::MathConst::Inf | me::MathConst::NegInf | me::MathConst::NaN) => true,
+            Expr::Num(n) => !n.to_f64().is_finite(),
+            _ => false,
+        };
+        here || e.children().into_iter().any(unknown)
+    }
+    let zero = |e: &Expr| matches!(e, Expr::Num(n) if n.to_f64() == 0.0);
+    let is_zero = match e {
+        Expr::Add(xs) => {
+            xs.iter_mut().for_each(drop_zeros);
+            xs.retain(|x| !zero(x));
+            if let [_] = xs.as_slice() {
+                let only = xs.swap_remove(0);
+                *e = only;
+                return;
+            }
+            xs.is_empty()
+        }
+        Expr::Mul(xs) => {
+            xs.iter_mut().for_each(drop_zeros);
+            xs.iter().any(zero) && !xs.iter().any(unknown)
+        }
+        Expr::Div(a, b) => {
+            drop_zeros(a);
+            drop_zeros(b);
+            zero(a) && !zero(b) && !unknown(b)
+        }
+        Expr::Neg(x) => {
+            drop_zeros(x);
+            zero(x)
+        }
+        Expr::Seq(_, xs) | Expr::Apply(_, xs) | Expr::And(xs) | Expr::Or(xs) => {
+            xs.iter_mut().for_each(drop_zeros);
+            false
+        }
+        Expr::Relation { operands, .. } => {
+            operands.iter_mut().for_each(drop_zeros);
+            false
+        }
+        Expr::Pow(a, b) | Expr::Index(a, b) => {
+            drop_zeros(a);
+            drop_zeros(b);
+            false
+        }
+        Expr::Not(x) => {
+            drop_zeros(x);
+            false
+        }
+        _ => false,
+    };
+    if is_zero {
+        *e = number(0.0);
+    }
+}
+
 /// What [`Engine::instantiate`] puts for [`crate::program::WHOLE`], until
 /// [`join_whole`] takes it out: no name an author can write.
 const NO_COORDINATE: &str = "\u{0}no coordinate";
@@ -3811,10 +3873,13 @@ impl Engine {
     }
 
     /// `h` with its numbers folded, in the order written, and each one of
-    /// magnitude below `threshold` made 0 (`<setSmallToZero>`).
+    /// magnitude below `threshold` made 0 (`<setSmallToZero>`), a term that
+    /// is then 0 dropped from its sum (`setSmallToZero.threshold`, #5248).
     pub fn small_to_zero(&mut self, h: Handle, threshold: f64) -> Handle {
         let e = me::evaluate_numbers_preserve_order(&self.exprs[h.index()]);
-        self.push(me::set_small_zero(&e, threshold))
+        let mut e = me::set_small_zero(&e, threshold);
+        drop_zeros(&mut e);
+        self.push(e)
     }
 
     /// The value at `t` of the ODE system's solution `h` is a marker of

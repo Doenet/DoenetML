@@ -51,11 +51,6 @@ expectedFailures:
         reason: "an empty piece at each end"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5248"
-        reason: "an empty piece at each end"
-        fails:
-            - "after the load: shows"
 ```
 
 ### split.follows: it splits the text of what it is given, and follows it

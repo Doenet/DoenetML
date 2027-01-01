@@ -46,6 +46,9 @@ pub(crate) enum Up {
     /// its `styleNumber` names in the table of its scope, with the style
     /// attributes it writes over it.
     Style(crate::style::describe::StyleProp),
+    /// `doenetML`: the tag it is written as (PROPERTIES-2.3), which never
+    /// changes.
+    Written,
 }
 
 /// An attribute echoed where a reference reads it (ADR 0124, 0127): what
@@ -1892,6 +1895,16 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: Some(Up::Disabled),
     },
+    // The tag it is written as (PROPERTIES-2.3, #2982): a text the build
+    // reads from the source, picked by the operator a style's words are.
+    Derived {
+        of: EVERY_TYPE,
+        name: "doenetML",
+        spec: OpSpec::Sym(SymKind::StyleText { list: 0 }),
+        args: &[],
+        echo: None,
+        up: Some(Up::Written),
+    },
     // A style's text props (ADR 0126, decision 2).
     style_row(EVERY_TYPE, "textColor", StyleProp::TextColor),
     style_row(EVERY_TYPE, "backgroundColor", StyleProp::BackgroundColor),
@@ -2111,11 +2124,12 @@ pub(crate) fn ignores_setting(ty: ComponentType, name: &str) -> bool {
 
 /// Whether what is written on a `ty` of the display settings is what is in it
 /// shows by, at every level (INHERITANCE-1.5, #3214). A `<module>`'s
-/// attributes are those it declares.
+/// attributes are those it declares. One with settings of its own passes
+/// them where it only holds what is in it (a `<repeatForSequence>`).
 pub(crate) fn passes_settings(ty: ComponentType) -> bool {
     ty != ComponentType::Module
-        && (ty.container() || ty.structure_kind().is_some())
-        && ty.prop_index("displayDigits").is_none()
+        && (ty.structure_kind().is_some()
+            || (ty.container() && ty.prop_index("displayDigits").is_none()))
 }
 
 /// How the settings a container writes fill in what derived row `op` reads of

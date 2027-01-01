@@ -408,6 +408,9 @@ pub(crate) enum WordFlag {
     Word(&'static str),
     /// One reference to a text, read as words as the document runs.
     Text(crate::compile::ir::RefId),
+    /// What a word says, held as a number by the component whose
+    /// attribute it is (the portion of an axis drawn).
+    Held(crate::compile::ir::Source),
     /// A flag: `true` or `false` written, or a boolean.
     Flag(crate::compile::ir::Source),
 }

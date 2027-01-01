@@ -282,3 +282,50 @@ fn a_copy_of_a_section_picked_has_its_settings() {
     assert_eq!(shown(&doc, "p"), "true false");
     assert!(shown(&doc, "k").contains("more"));
 }
+
+/// A copy holds the case shown at load (COPIES-1.1), and its attributes.
+#[test]
+fn a_copy_with_content_of_its_own_holds_the_case_shown_at_load() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><setup><conditionalContent name="c"><case condition="$b"><graph name="g" xMin="-7" hide><point name="a">(1,2)</point></graph></case><else><graph name="g" xMin="-4"><point name="a">(3,4)</point></graph></else></conditionalContent></setup><graph name="k" copy="$c.g"><point/></graph><p name="p">$k.xMin $k.hide</p><p name="q">$c.g.xMin</p><p name="r"><collect from="$k" componentType="point"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes(&doc), [""; 0]);
+    let held = "-4 false";
+    let points = shown(&doc, "r");
+    assert!(points.contains("3,") && !points.contains("1,"), "{points}");
+    assert_eq!(shown(&doc, "p"), held);
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(shown(&doc, "q"), "-7");
+    assert_eq!(shown(&doc, "p"), held);
+    assert_eq!(shown(&doc, "r"), points);
+}
+
+/// An attribute each option gives by a reference stays live in a copy
+/// (COPIES-1.6).
+#[test]
+fn a_copy_of_one_picked_follows_the_values_its_attributes_read() {
+    let mut doc = load(
+        r#"<number name="n">-3</number><setup><select name="c"><option><graph name="g" xMin="$n" xMax="5"/></option><option><graph name="g" xMin="$n" xMax="6"/></option></select></setup><graph name="k" copy="$c.g"><point/></graph><p name="p">$k.xMin</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes(&doc), [""; 0]);
+    assert_eq!(shown(&doc, "p"), "-3");
+    set(&mut doc, "n", "value", -6.0);
+    assert_eq!(shown(&doc, "p"), "-6");
+}
+
+/// An axis given by a word, half of it drawn, is drawn so (#5918).
+#[test]
+fn a_graph_holding_what_a_case_does_draws_the_half_axis_the_case_says() {
+    let portions =
+        |doc: &Document| ["xAxisPortion", "yAxisPortion"].map(|p| common::v(doc, "k", p));
+    let g = r#"<booleanInput name="b"/><text name="w">negativeOnly</text><setup><conditionalContent name="c"><case condition="$b"><graph name="g" displayXAxis="positiveOnly"/></case><else><graph name="g" displayYAxis="$w" displayXAxis="none"/></else></conditionalContent></setup><graph name="k" extend="$c.g"><point/></graph><p name="p">$k.displayXAxis $k.displayYAxis</p>"#;
+    let mut doc = load(g).unwrap();
+    assert_eq!(codes(&doc), [""; 0]);
+    assert_eq!(portions(&doc), [0.0, 3.0]);
+    assert_eq!(shown(&doc, "p"), "false true");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(portions(&doc), [2.0, 1.0]);
+    assert_eq!(shown(&doc, "p"), "true true");
+}
