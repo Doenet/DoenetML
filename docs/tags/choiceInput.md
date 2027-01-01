@@ -1495,11 +1495,12 @@ steps:
 
 **Statement.** A `<choice>` shows what is written in it, as inline content: text, maths, references
 and what they give, a `<conditionalContent>`. `$c.text` is that content's text, a math in it written
-as shown, and the choice input's `choiceTexts` are its choices' texts; a choice is chosen by that
-text (choiceInput.bind). A choice whose content is one math and nothing else, a `<math>`, a
-`<number>`, an `<m>`, an `<me>` or a `<men>` (TYPES-2.1, #3723), has that math as `$c.math`; another
-has a blank. `$c.selected` is
-whether it is chosen. Content of a choice may read the choice's own `selected`, and follows it.
+as shown, a `<p>`'s and a `<title>`'s text among it, but not a footnote's, which is a note on the
+choice that a reader opens, not part of it; and the choice input's `choiceTexts` are its choices'
+texts; a choice is chosen by that text (choiceInput.bind). A choice whose content is one math and
+nothing else, a `<math>`, a `<number>`, an `<m>`, an `<me>` or a `<men>` (TYPES-2.1, #3723), has
+that math as `$c.math`; another has a blank. `$c.selected` is whether it is chosen. Content of a
+choice may read the choice's own `selected`, and follows it.
 
 ```yaml case
 name: a choice's text, its math, and whether it is chosen
@@ -1523,6 +1524,25 @@ steps:
           shows: "[y] cat x²|y|＿|false true"
           references:
               - { ref: $ci.selectedValue, value: y }
+```
+
+```yaml case
+name: a paragraph and a title in a choice are part of its text, and a footnote isn't
+doenetML: |
+    <choiceInput name="ci"><choice name="a"><p>one</p> two<footnote>f</footnote></choice><choice name="b"><title>T</title> four</choice></choiceInput>
+    <p name="p">$a.text|$b.text|$ci.choiceTexts</p>
+expect: { showsOf: [{ name: p, shows: "one two|T four|one two, T four" }] }
+expectedFailures:
+    cells:
+        ref: "#5970"
+        reason: "the footnote's text is counted"
+        fails:
+            - 'after the load: p shows'
+    js:
+        ref: "#5970"
+        reason: "the footnote's text is counted"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ```yaml case

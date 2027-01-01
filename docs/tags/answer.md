@@ -9158,7 +9158,8 @@ hand-graded answer's, say. `submitLabel` gives it a label of its own, used eithe
 Pressing Enter in an answer's input submits the answer when that input is the only one of the
 answer's that shows. Where more than one shows, as with two inputs or one that a
 `<conditionalContent>` adds, Enter only enters the value, for the other may not be filled in yet,
-and the button submits. (Which key was pressed is the renderer's, so no case here checks it.)
+and the button submits. Where in the answer the input is written, in a `<p>` of it, say, doesn't
+matter. (Which key was pressed is the renderer's, so no case here checks it.)
 
 
 ```yaml case
