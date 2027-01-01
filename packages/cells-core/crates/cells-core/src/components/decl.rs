@@ -1770,6 +1770,10 @@ pub struct Flags {
     /// a text elsewhere: an atom or an ion is its symbol in a math
     /// (REFERENCES-2.2, #4654).
     pub math_in_math: bool,
+    /// Its text is a number grouped for a reader (an `<intComma>`), which
+    /// a math or a number it is written in reads as its `math`, the number
+    /// without the grouping (intComma.value).
+    pub groups_a_number: bool,
     /// It compares nothing by the compare attributes (`symbolicEquality`,
     /// ..., [`super::COMPARE_ATTRS`]), which it takes all the same, as
     /// the current core's boolean operators do (an `<and>`, an

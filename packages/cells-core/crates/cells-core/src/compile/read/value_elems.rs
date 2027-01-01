@@ -591,13 +591,16 @@ impl SourceReader<'_> {
 
     /// Whether element `n` is notation whose LaTeX a `<math>` reads as math
     /// (an `<m>`, #3163): of a type with a `math` prop and no default one.
+    /// So is a number grouped for its reader (an `<intComma>`), the number
+    /// it groups and not its text with the commas in it (intComma.value).
     pub(in crate::compile) fn reads_as_its_math(&self, n: NodeId) -> bool {
         let d = self.dast;
         d.kind(n) == NodeKind::Element
             && ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
-                ty.def().default_prop.is_none()
-                    && ty.def().encloses.is_some()
-                    && ty.prop_index("math").is_some()
+                ty.def().flags.groups_a_number
+                    || ty.def().default_prop.is_none()
+                        && ty.def().encloses.is_some()
+                        && ty.prop_index("math").is_some()
             })
     }
 

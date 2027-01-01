@@ -604,6 +604,7 @@ pub(super) const fn definition(
             keeps_entries: false,
             own_display_settings: false,
             math_in_math: false,
+            groups_a_number: false,
             compares_nothing: false,
             evaluated_numerically: false,
             center_in_numbers: false,
@@ -1009,6 +1010,12 @@ impl ComponentDef {
     /// A math reads it whole as its `math` ([`super::Flags::math_in_math`]).
     pub(super) const fn math_in_math(mut self) -> Self {
         self.flags.math_in_math = true;
+        self
+    }
+    /// Written in a math, it is the number it groups
+    /// ([`super::Flags::groups_a_number`]).
+    pub(super) const fn groups_a_number(mut self) -> Self {
+        self.flags.groups_a_number = true;
         self
     }
     /// It takes the compare attributes and compares nothing by them
