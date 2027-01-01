@@ -853,6 +853,10 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
     };
     if written(ctx, "renderer").as_deref() != Some("prefigure") {
         // Only PreFigure reads annotations (annotations.renderer).
+        // `children_through` copies every child's record: only with some.
+        if ctx.kept_child(ComponentType::Annotations).is_none() {
+            return;
+        }
         for r in ctx.children_through(|_| false) {
             if r.ty.tag() == "annotations" {
                 warn_unread(
