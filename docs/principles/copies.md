@@ -4268,7 +4268,18 @@ doenetML: |
     <matchesPattern name="mp" pattern="()^2">x^2</matchesPattern><matchesPattern name="mc" copy="$mp">y</matchesPattern>
     <piecewiseFunction name="pf"><function domain="(-10,0)">-x</function></piecewiseFunction><piecewiseFunction name="pfc" copy="$pf"><function domain="[0,10)">x</function></piecewiseFunction></setup>
     <p name="p">$fr.formula|$gr.formula|$fh.formula|$fl.formula $fl.label|$mp $mc|$$pf(-2) $$pfc(-2) $$pfc(2)</p>
-expect: { showsOf: [{ name: p, shows: "x^{3}|x^{3}|x^{2}|x^{2} L|true false|2 NaN 2" }] }
+expect: { showsOf: [{ name: p, shows: "x^{3}|x^{3}|x^{2}|x^{2} L|true false|2 ＿ 2" }] }
+expectedFailures:
+    js:
+        ref: "#5268"
+        reason: "a piecewise function is NaN, not a blank, where no piece holds"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5268"
+        reason: "a piecewise function is NaN, not a blank, where no piece holds"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case

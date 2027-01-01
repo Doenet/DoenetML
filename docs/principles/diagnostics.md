@@ -6348,17 +6348,21 @@ doenetML: |
     <math name="a">$b</math><math name="b">$a</math><p>$a.bogus</p>
     <math name="c" extend="$d"/><math name="d" extend="$c"/><p>$c.bogus</p>
 expect:
-    diagnostics: [{ level: error, marks: $b }, { level: error, marks: $a }, { level: error, marks: $a.bogus }, { level: error, marks: '<math name="c" extend="$d"/>' }, { level: error, marks: '<math name="d" extend="$c"/>' }]
+    diagnostics: [{ level: error, marks: $b }, { level: error, marks: $a }, { level: error, marks: $a.bogus }, { level: error, marks: $d }, { level: error, marks: $c }]
 expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error of a cycle is at the tag, not at the reference"
+        fails:
+            - 'no error at "$d"'
+            - 'no error at "$c"'
+            - 'unexpected error doenet-e0005 at "<math name=\"c\"'
+            - 'unexpected error doenet-e0005 at "<math name=\"d\"'
     cells:
         ref: "#5867"
         reason: "no error at the property"
         fails:
             - 'after the load: no error at "$a.bogus"'
-            - 'after the load: no error at "<math name=\"c\" extend=\"$d\"/>"'
-            - 'after the load: no error at "<math name=\"d\" extend=\"$c\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "$d"'
-            - 'after the load: unexpected error doenet-e0005 at "$c"'
 ```
 
 ```yaml case

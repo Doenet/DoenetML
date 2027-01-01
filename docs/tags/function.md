@@ -1303,7 +1303,7 @@ expect:
     showsOf:
         - { name: p, shows: "1 ＿ ＿|1 ＿ ＿|1 ＿ ＿|0.25 ＿" }
         - { name: q, shows: "＿ ＿ ＿ + 1" }
-        - { name: r, shows: "2 ＿|y + ＿" }
+        - { name: r, shows: "2 ＿|＿ + y" }
 expectedFailures:
     js:
         ref: "#5268"

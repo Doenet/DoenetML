@@ -6864,7 +6864,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, polygon] ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, polygon] ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -6900,7 +6900,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, triangle] 2 3 4, 3 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, triangle] 2 3 4, 3 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -11349,7 +11349,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, rectangle] 4, 4 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, rectangle] 4, 4 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
