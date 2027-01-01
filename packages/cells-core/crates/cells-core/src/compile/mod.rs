@@ -532,6 +532,68 @@ fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
     *list = told;
 }
 
+/// Whether what `<choiceInput>` `input` has chosen is a tuple whatever a
+/// reader chooses: one starts chosen, a reader can only choose another, and
+/// every choice is a `<math>` written as a tuple (TYPES-2.1,
+/// DIAGNOSTICS-2.9).
+fn always_a_tuple(dast: &Dast, input: NodeId) -> bool {
+    let tuple = |text: &str| {
+        let Some(inner) = text
+            .trim()
+            .strip_prefix('(')
+            .and_then(|t| t.strip_suffix(')'))
+        else {
+            return false;
+        };
+        let (mut depth, mut parts) = (0i32, 1);
+        for c in inner.chars() {
+            match c {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                ',' if depth == 0 => parts += 1,
+                _ => {}
+            }
+            if depth < 0 {
+                return false;
+            }
+        }
+        depth == 0 && parts > 1
+    };
+    // Its content but what is blank, and the one element that is all of it.
+    let content = |n: NodeId| {
+        (dast.children(n).iter().copied())
+            .filter(|&k| dast.kind(k) != NodeKind::Text || !dast.str(k).trim().is_empty())
+    };
+    let choices: Vec<NodeId> = content(input)
+        .filter(|&k| dast.kind(k) == NodeKind::Element && dast.str(k) != "label")
+        .collect();
+    let literal = |n: NodeId, name: &str| {
+        (dast.attr_peek(n, name)).and_then(|a| match dast.attr_children(a) {
+            &[k] if dast.kind(k) == NodeKind::Text => Some(dast.str(k).trim()),
+            _ => None,
+        })
+    };
+    let starts = (literal(input, "preselectChoice"))
+        .and_then(|k| k.parse::<usize>().ok())
+        .is_some_and(|k| (1..=choices.len()).contains(&k))
+        || (choices.iter()).any(|&c| {
+            (dast.attr_peek(c, "preSelect")).is_some_and(|a| dast.attr_children(a).is_empty())
+                || literal(c, "preSelect").is_some_and(|v| v.eq_ignore_ascii_case("true"))
+        });
+    starts
+        && ["selectMultiple", "bindValueTo", "extend", "copy"]
+            .iter()
+            .all(|a| dast.attr_peek(input, a).is_none())
+        && choices.iter().all(|&c| {
+            let held: Vec<NodeId> = content(c).collect();
+            dast.str(c) == "choice"
+                && matches!(held[..], [m] if dast.kind(m) == NodeKind::Element
+                    && dast.str(m) == "math"
+                    && matches!(dast.children(m), &[k] if dast.kind(k) == NodeKind::Text
+                        && tuple(dast.str(k))))
+        })
+}
+
 /// An info at each tag made by an extend of what a reader types, which
 /// may come to be no value of the tag's (REFERENCES-1.4, DIAGNOSTICS-2.9,
 /// `doenet-i0053`): a `<number>` of a text input, or of a text, a case or
@@ -646,6 +708,9 @@ fn made_from_what_is_typed(dast: &Dast, list: &mut Vec<Diagnostic>) {
                 "no number"
             }
             "point" | "vector" if source == "choiceInput" && dast.macro_path(m).len() == 2 => {
+                if always_a_tuple(dast, *e) {
+                    continue;
+                }
                 "no tuple"
             }
             "point" | "vector" | "angle"
