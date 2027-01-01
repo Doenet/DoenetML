@@ -25,7 +25,7 @@ pub(crate) mod orbital_diagram_input;
 
 /// The instruction computing `f`.
 pub(crate) const fn chem(f: Chem) -> OpSpec {
-    OpSpec::Sym(SymKind::Chem { f })
+    OpSpec::Sym(SymKind::Chem { f, words: 0 })
 }
 
 /// The instruction reading column `c` of the element an atomic number

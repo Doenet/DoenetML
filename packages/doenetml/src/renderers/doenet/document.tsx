@@ -5,7 +5,13 @@ import { Element } from "../element";
 import { useAppSelector, useAppStore } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import { flatDastSelector } from "../../state/redux-slices/dast";
-import { useContentLocale, useT, useUiLocale } from "../../i18n";
+import {
+    NestedDocumentI18nProvider,
+    directionOf,
+    useContentLocale,
+    useT,
+    useUiLocale,
+} from "../../i18n";
 import { StateLoadNotice } from "../../viewer/state-load-notice";
 import {
     DrawnDisabledContext,
@@ -18,6 +24,10 @@ type DocumentData = {
         /** The id of its title element, drawn as its heading; none when
          * it has no title. */
         title?: number | null;
+        /** Whether it is inside another document. */
+        nested?: boolean;
+        /** Its language, where that isn't the one around it. */
+        renderedLang?: string | null;
     };
 };
 
@@ -28,14 +38,56 @@ type DocumentData = {
  * `div.before-keyboard` after it. */
 export const EmbeddedDocumentContext = React.createContext(false);
 
-/** The document: its title as the top-level heading (`<h1>`, as
- * `DoenetViewer` draws a document's title), then its content. */
-export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
+/** A document: the outermost with the viewer's frame around it, one inside
+ * another as a block of its own. */
+export const Document: BasicComponentWithPassthroughChildren<DocumentData> = (
+    props,
+) =>
+    props.node.data.props?.nested ? (
+        <NestedDocument {...props} />
+    ) : (
+        <OutermostDocument {...props} />
+    );
+
+/** A document inside another (#5574): its content, marked as in its own
+ * language, with that language's direction, where that isn't the one around
+ * it. */
+const NestedDocument: BasicComponentWithPassthroughChildren<DocumentData> = ({
     children,
     node,
     ancestors,
     htmlId,
 }) => {
+    const { title, renderedLang } = node.data.props;
+    const block = (
+        <div
+            id={htmlId}
+            lang={renderedLang ?? undefined}
+            dir={renderedLang ? directionOf(renderedLang) : undefined}
+        >
+            {title != null ? (
+                <h1 id={htmlId ? `${htmlId}_title` : undefined}>
+                    <Element id={title} ancestors={ancestors} />
+                </h1>
+            ) : null}
+            {children}
+            <SubmitAllButton node={node as any} htmlId={htmlId} />
+        </div>
+    );
+    return renderedLang ? (
+        <NestedDocumentI18nProvider lang={renderedLang}>
+            {block}
+        </NestedDocumentI18nProvider>
+    ) : (
+        block
+    );
+};
+
+/** The outermost document: its title as the top-level heading (`<h1>`, as
+ * `DoenetViewer` draws a document's title), then its content. */
+const OutermostDocument: BasicComponentWithPassthroughChildren<
+    DocumentData
+> = ({ children, node, ancestors, htmlId }) => {
     // The host's `onInit`, as `DoenetViewer` calls it: with the root
     // element, here the document, once it is mounted.
     const store = useAppStore();

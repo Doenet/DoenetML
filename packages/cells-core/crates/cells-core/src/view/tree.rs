@@ -68,7 +68,7 @@ impl View {
             doc,
             self.ids.clone(),
             self.html_id_of.clone(),
-            self.words.clone(),
+            self.words_at(doc, c),
         );
         r.shows_correctness = self.flags.show_correctness;
         r.in_graph = in_graph;

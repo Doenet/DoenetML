@@ -635,21 +635,10 @@ pub(crate) fn check_extend_settings(ctx: &mut PlanCtx<'_, '_>) -> Result<()> {
     let inline = is_inline(ctx);
     warn_label_position(ctx, inline);
     if inline && ctx.written_attr_nodes("inline").is_some() {
-        inline_shows(ctx)?;
+        // A dropdown shows its choices as text.
+        ctx.source_shows_no_input_in("choice")?;
     }
     Ok(())
-}
-
-/// The error of an inline copy or extend of a source with an input in a
-/// choice: a dropdown shows its choices as text (REFERENCES-1.11).
-fn inline_shows(ctx: &PlanCtx<'_, '_>) -> Result<()> {
-    match ctx.source_input_in("choice") {
-        Some(input) => Err(ctx.marked_here(Error::InputNotShown {
-            input,
-            tag: "choice".into(),
-        })),
-        None => Ok(()),
-    }
 }
 
 /// What starts a choice input chosen and is ignored, a warning at the
@@ -777,7 +766,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     warn_label_position(ctx, inline);
     if inline {
-        inline_shows(ctx)?;
+        // A dropdown shows its choices as text.
+        ctx.source_shows_no_input_in("choice")?;
     }
     let multiple = attrs.selectMultiple;
     if multiple && attrs.selectedIndex.is_some() {

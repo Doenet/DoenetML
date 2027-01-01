@@ -16,6 +16,7 @@ import {
     NUMBER,
     cellsWords,
     documentLang,
+    nestedWords,
 } from "../../doenetml-core/src/cells/bridge/words";
 
 vi.hoisted(() => {
@@ -124,6 +125,43 @@ describe("the words of the document's language", () => {
             `${de["section-name.problem"]} 2`,
         ]);
         expect(de["section-name.problem"]).not.toBe("Problem");
+    });
+
+    it("are a nested document's own, in its `lang` (#5574)", async () => {
+        const source = `<document>${SECTIONS}<document lang="DE"><section name="t"/><graph><point name="P" styleNumber="2"/></graph><text extend="$t.title"/><text extend="$P.styleDescriptionWithNoun"/></document><document lang="en"><section name="u"/><text extend="$u.title"/></document></document>`;
+        const { root } = await load(source, localeData("es"));
+        expect(texts(root)).toEqual([
+            "Sección 1",
+            "Ejemplo 1",
+            "Problema 2",
+            "Abschnitt 2",
+            "rotes Quadrat",
+            "Section 3",
+        ]);
+        expect(labels(root)).toEqual([
+            "Sección",
+            "Ejemplo",
+            "Problema",
+            "Abschnitt",
+            "Section",
+        ]);
+    });
+
+    it("of a nested language are rendered only where a document writes one", () => {
+        const words = (source: string) =>
+            nestedWords(dast(source), localeData("es"));
+        expect(words(SECTIONS)).toBeUndefined();
+        expect(
+            words(`<document lang="de"><p>a</p></document>`),
+        ).toBeUndefined();
+        expect(
+            words(`<document><document><p>lang = x</p></document></document>`),
+        ).toBeUndefined();
+        const nested = words(
+            `<document><document lang="de"/><document lang=" DE "/><document lang="en"/></document>`,
+        )!;
+        expect(Object.keys(nested)).toEqual(["de", "en"]);
+        expect(nested.de.core["section-name.section"]).toBe("Abschnitt");
     });
 
     it("render the core's own words: an answer's labels, a table's and a figure's name", () => {

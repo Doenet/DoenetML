@@ -3327,9 +3327,9 @@ fn run_text(
             };
         }
         // chemistry group
-        SymKind::Chem { f } => {
+        SymKind::Chem { f, words } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            out[0] = crate::sym::chemistry::run(f, engine, texts, &vals);
+            out[0] = crate::sym::chemistry::run((f, words), engine, texts, &vals);
         }
         // math-operators group
         SymKind::SubstituteText => {

@@ -1736,16 +1736,6 @@ impl<'a> Planning<'a> {
         }
     }
 
-    /// Whether `node` is the document's root element: the `<document>`
-    /// the parser wraps the source in.
-    fn is_root_node(&self, node: NodeId) -> bool {
-        let d = self.rd.dast;
-        d.children(crate::dast::Dast::ROOT)
-            .iter()
-            .find(|&&n| d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == "document")
-            == Some(&node)
-    }
-
     /// Plans element `e`, and what holds it beside its plans, or the error
     /// that boxes it.
     fn plan_elem_body(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
@@ -1754,6 +1744,7 @@ impl<'a> Planning<'a> {
             return Err(error);
         }
         self.boolean_never_missing(t, e);
+        self.words_in_its_language(t, e);
         self.plan_anchor(t, e)?;
         self.hide_condition(t, e)?;
         self.hide_as_copied(t, e);
@@ -2323,16 +2314,6 @@ impl<'a> Planning<'a> {
 
     fn plan_elem_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).planned_as;
-        // A document has one root, the `<document>` around everything;
-        // another inside it would be a root with a parent, which nothing
-        // after planning can stand for.
-        let node = self.rd.own_row(t, e).node;
-        if component_type.plays(Role::Root) && !node.is_none() && !self.is_root_node(node) {
-            return Err(Error::Banned(format!(
-                "<{}> inside another element: a document has one, around everything",
-                component_type.tag()
-            )));
-        }
         // Content written inside an extend of a value would make another
         // value: an error, and the element boxed (REFERENCES-1.9).
         self.refuse_maker_of_a_choice(t, e)?;

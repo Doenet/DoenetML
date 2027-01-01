@@ -843,10 +843,10 @@ pub enum SymKind {
     /// with the spaces around it left out (#3543), and refuses any other.
     /// Reads and makes strings.
     BooleanWord {
-        /// Whether it is the word of the document's language
-        /// ([`Engine::boolean_words`](crate::sym::Engine), #3537): a
-        /// boolean's `text`.
-        local: bool,
+        /// Where it is the word of the document's language
+        /// ([`Engine::boolean_word`](crate::sym::Engine), #3537), a
+        /// boolean's `text`, which document's ([`Words::at`](crate::Words)).
+        local: Option<u16>,
     },
     /// The word of a curve's control direction, input 0 a code
     /// ([`bezier_controls`](crate::program::bezier_controls)): `none`,
@@ -1234,6 +1234,9 @@ pub enum SymKind {
     Chem {
         /// What it computes.
         f: crate::sym::chemistry::Chem,
+        /// Which document's language its names are in
+        /// ([`Words::at`](crate::Words)).
+        words: u16,
     },
     // math-operators group
     /// Inputs (equation, variable, `minVar`, `maxVar`,
@@ -2289,7 +2292,7 @@ impl SymKind {
                 | SymKind::OdeLatex { .. }
                 | SymKind::StyleText { .. }
                 | SymKind::SheetEvaluated
-        ) || matches!(self, SymKind::Chem { f } if f.makes_text())
+        ) || matches!(self, SymKind::Chem { f, .. } if f.makes_text())
             || matches!(self, SymKind::TableSetting(read) if read.makes_text())
     }
 
@@ -2534,7 +2537,7 @@ impl SymKind {
                 // Its first output, the matches.
                 | SymKind::MatchPattern
                 | SymKind::OdeSolution { .. }
-        ) || matches!(self, SymKind::Chem { f } if f.makes_math())
+        ) || matches!(self, SymKind::Chem { f, .. } if f.makes_math())
     }
 }
 
@@ -2658,6 +2661,18 @@ pub enum ChartDatum {
 }
 
 impl OpSpec {
+    /// This instruction with the words it makes, if any, those at `place`
+    /// of the document's ([`Words::at`](crate::Words)).
+    pub(crate) fn in_language(self, place: u16) -> OpSpec {
+        match self {
+            OpSpec::Sym(SymKind::BooleanWord { local: Some(_) }) => {
+                OpSpec::Sym(SymKind::BooleanWord { local: Some(place) })
+            }
+            OpSpec::Sym(SymKind::Chem { f, .. }) => OpSpec::Sym(SymKind::Chem { f, words: place }),
+            other => other,
+        }
+    }
+
     /// How many inputs the operator reads; `usize::MAX` for one that takes
     /// any number (`accepts`).
     pub const fn arity(&self) -> usize {
@@ -2844,7 +2859,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SequenceTermsLeft { n_exclude, count }) => {
                 3 + *n_exclude as usize + !*count as usize
             }
-            OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
+            OpSpec::Sym(SymKind::Chem { f, .. }) => f.arity(),
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
             OpSpec::Sym(SymKind::Substitute { .. }) => 3,
@@ -3283,7 +3298,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::TextAsMathIn(TextRead::default())),
-            OpSpec::Sym(SymKind::BooleanWord { local: false }),
+            OpSpec::Sym(SymKind::BooleanWord { local: None }),
             OpSpec::Sym(SymKind::DirectionWord),
             OpSpec::Sym(SymKind::DirectionCode),
             OpSpec::Sym(SymKind::SubstitutePostOf { expand: false }),
@@ -3368,6 +3383,7 @@ mod arity {
             // chemistry group
             OpSpec::Sym(SymKind::Chem {
                 f: crate::sym::chemistry::Chem::Ion(crate::sym::chemistry::IonPart::Text),
+                words: 0,
             }),
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations),

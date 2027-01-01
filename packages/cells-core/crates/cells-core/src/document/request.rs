@@ -752,6 +752,50 @@ impl Document {
             .is_some_and(|&node| self.loaded.literal_attrs.overrules_latex(node))
     }
 
+    /// The `lang` component `comp` writes, in lower case, where it is a
+    /// document in another (#5574).
+    pub(crate) fn nested_lang(&self, comp: crate::document::CompIdx) -> Option<String> {
+        if !self
+            .component_type(comp)
+            .plays(crate::components::Role::Root)
+        {
+            return None;
+        }
+        self.parent(comp)?;
+        let lang = self.attr_through(comp, "lang")?.trim().to_lowercase();
+        (!lang.is_empty()).then_some(lang)
+    }
+
+    /// The language `comp`, a document in another, is marked as being in:
+    /// its own, where that isn't the one around it
+    /// (document.marked-language).
+    pub(crate) fn marked_lang(&self, comp: CompIdx) -> Option<String> {
+        self.nested_lang(comp)?;
+        let own = self.language_at(comp);
+        let around = self.language_at(self.parent(comp)?);
+        (!own.eq_ignore_ascii_case(&around)).then_some(own)
+    }
+
+    /// The language of the document component `comp` is, or is in: the
+    /// host's tag for it, else as written, else English.
+    fn language_at(&self, mut comp: CompIdx) -> String {
+        let words = self.math.engine.words();
+        let tag = |place| Some(words.as_deref()?.at(place).get("locale")?.to_string());
+        loop {
+            if let Some(lang) = self.nested_lang(comp) {
+                let place = words.as_deref().map_or(0, |w| w.place_of(&lang));
+                return (place != 0).then(|| tag(place)).flatten().unwrap_or(lang);
+            }
+            let Some(up) = self.parent(comp) else { break };
+            comp = up;
+        }
+        tag(0)
+            .or_else(|| self.attr_through(comp, "lang"))
+            .map(|lang| lang.trim().to_string())
+            .filter(|lang| !lang.is_empty())
+            .unwrap_or_else(|| "en".to_string())
+    }
+
     /// [`Self::attr_text`] of `comp`, else of the nearest of its referents
     /// that writes it: a reference is shown as its referent is, unless it
     /// says otherwise (ADR 0024), as the bridge's `attrThrough`. A setting

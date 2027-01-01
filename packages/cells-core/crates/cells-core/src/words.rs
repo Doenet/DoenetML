@@ -104,6 +104,9 @@ pub struct Words {
     by_id: BTreeMap<String, String>,
     refused: Vec<String>,
     describer: Option<Describer>,
+    /// The words of each language a document in the document writes, by its
+    /// `lang` in lower case (#5574); none for almost every document.
+    nested: Option<Arc<BTreeMap<String, Words>>>,
 }
 
 impl Words {
@@ -144,6 +147,45 @@ impl Words {
         self
     }
 
+    /// The words of each language of a JSON object of such objects, by
+    /// `lang`.
+    pub fn nested_from_json(json: &str) -> Result<BTreeMap<String, Words>, String> {
+        let maps: BTreeMap<String, BTreeMap<String, String>> =
+            serde_json::from_str(json).map_err(|e| format!("nested words: {e}"))?;
+        Ok((maps.into_iter())
+            .map(|(lang, map)| (lang, Words::new(map)))
+            .collect())
+    }
+
+    /// The same words, with those of the documents in the document.
+    pub fn with_nested(mut self, nested: BTreeMap<String, Words>) -> Words {
+        self.nested = (!nested.is_empty()).then(|| Arc::new(nested));
+        self
+    }
+
+    /// Whether a document in the document writes a language.
+    pub(crate) fn has_nested(&self) -> bool {
+        self.nested.is_some()
+    }
+
+    /// Which of these words those of a document in the document that writes
+    /// `lang` are, for [`Words::at`]: 0, the document's own, where the host
+    /// gave none for it.
+    pub(crate) fn place_of(&self, lang: &str) -> u16 {
+        let lang = lang.trim().to_lowercase();
+        (self.nested.iter().flat_map(|n| n.keys()))
+            .position(|l| *l == lang)
+            .map_or(0, |k| u16::try_from(k + 1).unwrap_or(0))
+    }
+
+    /// The words at `place`: the document's own at 0, else those of a
+    /// document in it ([`Words::place_of`]).
+    pub(crate) fn at(&self, place: u16) -> &Words {
+        (usize::from(place).checked_sub(1))
+            .and_then(|k| self.nested.as_ref()?.values().nth(k))
+            .unwrap_or(self)
+    }
+
     /// Whether the host renders a style's descriptions.
     pub(crate) fn describes(&self) -> bool {
         self.describer.is_some()
@@ -168,7 +210,7 @@ impl Words {
 
     /// Whether the host gave no word (the document shows English).
     pub fn is_empty(&self) -> bool {
-        self.by_id.is_empty() && self.describer.is_none()
+        self.by_id.is_empty() && self.describer.is_none() && self.nested.is_none()
     }
 }
 

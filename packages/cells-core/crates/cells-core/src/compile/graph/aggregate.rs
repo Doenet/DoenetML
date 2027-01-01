@@ -37,6 +37,10 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
+            // A document in the document (#5574).
+            if c != root && self.component_type(c).plays(Role::Root) {
+                self.credit(c);
+            }
             if let Some(Scored::Aggregates { .. }) = self.component_type(c).scored() {
                 if self.aggregates_scores(c).ever() {
                     self.credit(c);

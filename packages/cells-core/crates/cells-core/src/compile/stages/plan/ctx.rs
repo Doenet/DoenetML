@@ -9968,23 +9968,11 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|node| self.p.rd.dast.attr_peek(node, name).is_some())
     }
 
-    /// `error` marked at the element as written, where one holding it (an
-    /// answer it is in) would otherwise be marked.
-    pub(crate) fn marked_here(&self, error: Error) -> Error {
-        match self.node() {
-            NodeId::NONE => error,
-            mark => Error::AtNode {
-                mark,
-                error: Box::new(error),
-            },
-        }
-    }
-
     /// The tag of an input written in a `<{child}>` of what the element is
     /// made from, followed through its copies and extends to the first that
     /// writes one: what an inline copy can't show as text
     /// (REFERENCES-1.11).
-    pub(crate) fn source_input_in(&self, child: &str) -> Option<String> {
+    fn source_input_in(&self, child: &str) -> Option<String> {
         let rd = &self.p.rd;
         let (mut t, mut p) = (self.t, self.elem().extend?);
         for _ in 0..32 {
@@ -9998,6 +9986,27 @@ impl<'a> PlanCtx<'_, 'a> {
             (t, p) = (rt, row.extend?);
         }
         None
+    }
+
+    /// The error of an inline copy or extend of a source with an input in a
+    /// `<{child}>`, which it would show as text (REFERENCES-1.11): marked
+    /// at the element as written, where one holding it (an answer it is in)
+    /// would otherwise be marked.
+    pub(crate) fn source_shows_no_input_in(&self, child: &'static str) -> Result<()> {
+        let Some(input) = self.source_input_in(child) else {
+            return Ok(());
+        };
+        let error = Error::InputNotShown {
+            input,
+            tag: child.into(),
+        };
+        Err(match self.node() {
+            NodeId::NONE => error,
+            mark => Error::AtNode {
+                mark,
+                error: Box::new(error),
+            },
+        })
     }
 
     /// An input written in a `<{child}>` of the element itself
@@ -12439,7 +12448,15 @@ impl PlanCtx<'_, '_> {
     /// The host's word for catalog message `id` in the document's language
     /// (`HostSettings::words`, #2945); None for the core's English.
     pub(crate) fn host_word(&self, id: &str) -> Option<String> {
-        self.p.host.words.get(id).map(str::to_string)
+        (self.p.words_at(self.t, self.e).get(id)).map(str::to_string)
+    }
+
+    /// The language of the document this is, or is in: the host's tag for
+    /// it, else as written, else English.
+    pub(crate) fn language(&self) -> String {
+        self.host_word("locale")
+            .or_else(|| (self.p.document_lang(self.t, self.e)).map(|(_, lang)| lang))
+            .unwrap_or_else(|| "en".to_string())
     }
 
     /// The host's cap on submissions (`HostSettings::max_num_attempts`).
@@ -12963,7 +12980,7 @@ impl Planning<'_> {
                     ("answer-submit-label", "Check Work"),
                 ]
                 .map(|(id, english)| {
-                    let word = self.host.words.get(id).unwrap_or(english).to_string();
+                    let word = self.words_at(t, e).get(id).unwrap_or(english).to_string();
                     let id = self.ar.intern_literal(d, &word);
                     wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
                 });
@@ -12994,10 +13011,7 @@ impl Planning<'_> {
             } else {
                 ("answer-submit-label-no-correctness", "Submit Response")
             };
-            self.host
-                .words
-                .get(id)
-                .map_or_else(|| english.to_string(), str::to_string)
+            (self.words_at(t, e).get(id)).map_or_else(|| english.to_string(), str::to_string)
         };
         Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, &text))))
     }

@@ -91,6 +91,10 @@ struct Boxes {
     after: Vec<usize>,
 }
 
+/// The host's words in the language of each document in the document, by its
+/// `lang` in lower case (#5574).
+pub type NestedWords = std::collections::HashMap<String, std::collections::HashMap<String, String>>;
+
 /// What a viewer was sent of a document, and how to send what changed.
 #[derive(Debug, Default)]
 pub struct View {
@@ -98,6 +102,8 @@ pub struct View {
     /// The host's words in the document's language, by tag: a division's
     /// label, a solution's toggle. Empty in English.
     words: Rc<std::collections::HashMap<String, String>>,
+    /// Those of the documents in it; empty where none writes a language.
+    nested_words: HashMap<String, Rc<std::collections::HashMap<String, String>>>,
     /// Element id by stable component key, for the life of the document.
     id_by_key: HashMap<String, u32>,
     /// This build's component of each element id, and the reverse
@@ -178,6 +184,30 @@ impl View {
         view
     }
 
+    /// Take the words of the documents in the document.
+    pub fn set_nested_words(&mut self, words: NestedWords) {
+        self.nested_words = words.into_iter().map(|(l, w)| (l, Rc::new(w))).collect();
+    }
+
+    /// The words of the document component `c` is in.
+    fn words_at(
+        &self,
+        doc: &Document,
+        c: CompIdx,
+    ) -> Rc<std::collections::HashMap<String, String>> {
+        if self.nested_words.is_empty() {
+            return self.words.clone();
+        }
+        let mut at = Some(c);
+        while let Some(k) = at {
+            if let Some(words) = (doc.nested_lang(k)).and_then(|l| self.nested_words.get(&l)) {
+                return words.clone();
+            }
+            at = doc.parent(k);
+        }
+        self.words.clone()
+    }
+
     /// The flags the view applies.
     pub fn flags(&self) -> DisplayFlags {
         self.flags
@@ -219,6 +249,7 @@ impl View {
         doc: &Document,
         flags: DisplayFlags,
         words: std::collections::HashMap<String, String>,
+        nested_words: NestedWords,
         c: CompIdx,
         in_graph: bool,
     ) -> (Tree, BTreeMap<u32, u32>) {
@@ -227,6 +258,7 @@ impl View {
             words: Rc::new(words),
             ..View::default()
         };
+        view.set_nested_words(nested_words);
         view.read_diagnostics(doc);
         view.assign_ids_from(doc, c, format!("site:{}", c.index()));
         view.describe_tree(doc, c, in_graph);

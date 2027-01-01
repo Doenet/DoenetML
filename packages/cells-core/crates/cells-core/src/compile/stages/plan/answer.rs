@@ -1484,6 +1484,60 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// The `lang` of the document element `e` of template `t` is or is in:
+    /// the nearest one that writes any (document.language), and whether that
+    /// is a document in another.
+    pub(super) fn document_lang(&self, t: TemplateId, e: ElemId) -> Option<(bool, String)> {
+        let ((mut t, mut e), _) = self.sits(t, e);
+        loop {
+            let row = self.rd.own_row(t, e);
+            if row.component_type.plays(Role::Root)
+                && let Some(node) = self.setting_node(t, e, "lang")
+                && let Some(lang) = (self.rd.dast.attr(node, "lang"))
+                    .and_then(|a| self.rd.attr_text(a))
+                    .map(|l| l.trim().to_string())
+                    .filter(|l| !l.is_empty())
+            {
+                return Some((self.rd.enclosing_row(t, e).is_some(), lang));
+            }
+            let (at, ae, _) = self.rd.enclosing_row(t, e)?;
+            (t, e) = (at, ae);
+        }
+    }
+
+    /// Which of the host's words are in the language of the document element
+    /// `e` of template `t` is in ([`crate::Words::at`]).
+    fn words_place(&self, t: TemplateId, e: ElemId) -> u16 {
+        let words = &self.host.words;
+        if !words.has_nested() {
+            return 0;
+        }
+        (self.document_lang(t, e))
+            .filter(|(nested, _)| *nested)
+            .map_or(0, |(_, lang)| words.place_of(&lang))
+    }
+
+    /// The host's words in the language of the document element `e` of
+    /// template `t` is in (document.language).
+    pub(super) fn words_at(&self, t: TemplateId, e: ElemId) -> &crate::Words {
+        self.host.words.at(self.words_place(t, e))
+    }
+
+    /// Has the instructions of element `e` of template `t` that make words
+    /// make them in the language of the document it is in, where that is a
+    /// document in another (#5574).
+    pub(super) fn words_in_its_language(&mut self, t: TemplateId, e: ElemId) {
+        let place = self.words_place(t, e);
+        if place == 0 {
+            return;
+        }
+        for source in &mut self.tables[t.index()].plans[e.index()].props {
+            if let Source::Flow(Flow::Op(op, _)) = source {
+                **op = op.in_language(place);
+            }
+        }
+    }
+
     /// The node that writes attribute `name` of element `e` of template
     /// `t`: its own, else its source's, through what it extends or copies.
     pub(super) fn setting_node(&self, t: TemplateId, e: ElemId, name: &str) -> Option<NodeId> {

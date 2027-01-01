@@ -1429,6 +1429,13 @@ impl<'c> Builder<'c> {
                 return Ok(slots);
             }
             let spec = crate::components::derived::indexed_spec(op, entries.len());
+            let spec = match (&target, self.engine.words().filter(|w| w.has_nested())) {
+                (&Resolved::Comp(c), Some(w)) => match self.words_place(c, &w) {
+                    0 => spec,
+                    place => spec.in_language(place),
+                },
+                _ => spec,
+            };
             let slot = self.op_slot(spec, &inputs, scope);
             let held = match crate::components::derived::holds(op) {
                 2 => ValueType::Text,
@@ -1864,7 +1871,10 @@ impl Builder<'_> {
             None
         });
         let list = self.style_texts.len() as u32;
-        let localized = self.engine.words().is_some_and(|w| w.describes());
+        let localized = self.engine.words().and_then(|w| {
+            let place = self.words_place(c, &w);
+            w.at(place).describes().then_some(place)
+        });
         self.style_texts
             .push(StyleTexts::of(&tables, table, over, style, ty, localized));
         self.op_slot(
@@ -1872,6 +1882,38 @@ impl Builder<'_> {
             &inputs,
             scope,
         )
+    }
+
+    /// Which of the host's `words` are in the language of the document
+    /// component `c` is in ([`crate::Words::at`], #5574).
+    pub(in crate::build) fn words_place(&self, c: CompIdx, words: &crate::Words) -> u16 {
+        if !words.has_nested() {
+            return 0;
+        }
+        let dast = self.compiled.dast;
+        let mut at = c;
+        loop {
+            let up = self.components.parent[at.index()];
+            if up == CompIdx::NONE {
+                return 0;
+            }
+            if self.components.component_type[at.index()].plays(Role::Root) {
+                // Its own `lang`, else that of what it copies or extends.
+                let mut k = at;
+                while k != CompIdx::NONE {
+                    let node = self.components.dast_node[k.index()];
+                    let lang = (node != NodeId::NONE)
+                        .then(|| dast.word(node, "lang"))
+                        .flatten()
+                        .filter(|l| !l.trim().is_empty());
+                    if let Some(lang) = lang {
+                        return words.place_of(lang);
+                    }
+                    k = self.components.referent[k.index()];
+                }
+            }
+            at = up;
+        }
     }
 
     /// The items of list of components `c` (LISTS-2.5), in order: its

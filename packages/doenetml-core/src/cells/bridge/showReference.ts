@@ -188,6 +188,7 @@ function describe(
             inGraph(bridge, at),
             JSON.stringify(bridge.display),
             JSON.stringify(bridge.words),
+            bridge.nestedViewWords,
         ),
     ) as { tree: Tree; errorDiagnostics: Record<number, number> };
 }
