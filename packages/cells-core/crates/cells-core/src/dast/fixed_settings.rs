@@ -40,6 +40,12 @@ const WRITTEN_LITERALLY: &[&str] = &[
     "prop",
 ];
 
+/// Whether attribute `attr` is one a reference may not give: one written so
+/// is an error, and is as if not written.
+pub(crate) fn written_literally(attr: &str) -> bool {
+    (WRITTEN_LITERALLY.iter()).any(|w| same_attr(w, attr))
+}
+
 /// Settings a planner reads as their text with no [`AttrKind`] that says so,
 /// and the kind of value each takes: on every tag, or on those named.
 const BY_HAND: &[(&str, ValueKind, &[&str])] = &[
@@ -108,7 +114,7 @@ enum Fixed {
 
 /// Whether attribute `attr` of a `<tag>` is read as its text alone.
 fn is_read_as_text(tag: &str, attr: &str) -> bool {
-    !(WRITTEN_LITERALLY.iter()).any(|w| same_attr(w, attr))
+    !written_literally(attr)
         && (by_hand(tag, attr).is_some()
             || ComponentType::from_tag(tag).is_some_and(|ty| {
                 (ty.def().attributes.iter()).any(|a| same_attr(a.name, attr) && of_text(a.kind))

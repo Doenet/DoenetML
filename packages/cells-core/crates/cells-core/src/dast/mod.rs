@@ -23,6 +23,7 @@ mod copied_awards;
 mod curve_functions;
 mod fixed_settings;
 mod grouped_labels;
+pub(crate) use fixed_settings::written_literally;
 pub(crate) mod held_awards;
 pub(crate) mod held_inputs;
 mod indexed_options;
