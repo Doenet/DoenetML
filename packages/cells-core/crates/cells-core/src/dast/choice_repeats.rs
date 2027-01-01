@@ -588,6 +588,10 @@ impl Dast {
                 }
             });
         }
+        let words = self.answers_of_words();
+        if !words.is_empty() {
+            self.write_again(&mut |w| w.answers_of_words(&words));
+        }
         let lists = self.answer_lists();
         if !lists.is_empty() {
             self.write_again(&mut |w| w.answer_lists(&lists));
