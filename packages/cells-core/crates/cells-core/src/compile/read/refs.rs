@@ -3433,6 +3433,8 @@ impl<'a> SourceReader<'a> {
                     // One a `copy` reads: the copy holds the value it was
                     // made with, which no reader makes missing (#3798).
                     (Some(_), ..) if self.in_copy_attr(m) => return,
+                    // One of a choice there only while its list has it.
+                    _ if self.dast.live_choice_macro(m).is_some() => return,
                     (Some(length), ..) => format!(
                         "'${}' names nothing while what it indexes is shorter, and its length is read from '${length}', which a reader enters: it shows a blank then",
                         written()

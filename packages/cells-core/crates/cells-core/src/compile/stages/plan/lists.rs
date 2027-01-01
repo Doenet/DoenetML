@@ -712,6 +712,11 @@ impl<'a> Planning<'a> {
             let node = plan.node;
             let written = self.rd.dast.macro_written(node);
             let error = Error::IndexPastEnd(written);
+            // One of a choice there only while its list has it (#3694): a
+            // blank, not shown.
+            if self.rd.dast.live_choice_macro(node).is_some() {
+                return true;
+            }
             // A tag between the brackets fixes the index too, but past the
             // end it is a warning (DIAGNOSTICS-2.2, #4187).
             if self.rd.has_fixed_tag_index(node) {

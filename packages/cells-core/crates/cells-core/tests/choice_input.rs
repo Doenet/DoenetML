@@ -639,16 +639,12 @@ fn a_repeated_choice_has_its_own_attributes_and_one_diagnostic() {
     assert_eq!(v(&doc, "a", "creditAchieved"), 0.5);
 }
 
-/// A repeat whose values a reference gives, whose choices are read by
-/// name, or whose value is read into is refused, never read as another.
+/// A repeat over what a `<select>` picks, whose choices are read by name, or
+/// whose value is read into is refused, never read as another.
 #[test]
 fn a_repeat_that_cannot_be_written_out_is_refused() {
     for repeat in [
-        r#"<number name="n">2</number><choiceInput><repeat for="$n" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
-        r#"<number name="n">2</number><sequence name="l" to="$n"/><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
         r#"<select name="l"><option><math>x</math><math>y</math></option></select><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
-        r#"<repeat for="1 2" valueName="l"><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput></repeat>"#,
-        r#"<repeat for="1 2"><list name="l">3 4</list></repeat><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
         r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice></repeat></choiceInput>$r[1]"#,
         r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice><choice>k</choice></repeat></choiceInput>$r[1]"#,
         r#"<choiceInput><repeat for="1 2" valueName="v"><choice name="k">$v</choice></repeat></choiceInput>$k"#,

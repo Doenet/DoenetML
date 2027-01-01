@@ -7856,25 +7856,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after step 1 (click): p shows'
             - 'after step 2 (reload): p shows'
-    cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is refused, and so is the point made from the input"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: no info at "<point extend=\"$ci\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\"><repeatForSequence length=\"$n\" valueName=\"v\"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$ci\"/>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 1 (click): q shows'
-            - 'after step 1 (click): no info at "<point extend=\"$ci\"/>"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<choiceInput name=\"ci\"><repeatForSequence length=\"$n\" valueName=\"v\"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>"'
-            - 'after step 1 (click): unexpected error doenet-e0065 at "<point extend=\"$ci\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): q shows'
-            - 'after step 2 (reload): no info at "<point extend=\"$ci\"/>"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<choiceInput name=\"ci\"><repeatForSequence length=\"$n\" valueName=\"v\"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>"'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$ci\"/>"'
 ```
 
 ```yaml case

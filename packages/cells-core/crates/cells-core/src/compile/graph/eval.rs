@@ -1547,7 +1547,11 @@ fn check_draw_indexes(
         if !k.is_constant(live) && at as f64 > least_count(k, live, 0) {
             let m = c.plans.refs[p.index()].node;
             // An index the author wrote, not an entry a planner splices.
-            if !m.is_none() && c.dast.is_macro(m) && c.dast.macro_has_index(m) {
+            if !m.is_none()
+                && c.dast.is_macro(m)
+                && c.dast.macro_has_index(m)
+                && c.dast.live_choice_macro(m).is_none()
+            {
                 let written = c.dast.macro_written(m);
                 let message = format!(
                     "'${written}' names nothing while what it indexes has fewer than {at}, and a reader can change how many it has: it shows a blank then"
@@ -1595,7 +1599,7 @@ fn check_draw_indexes(
     }
     for (p, at, of, has) in past {
         let node = c.plans.refs[p.index()].node;
-        if node.is_none() || of.is_none() {
+        if node.is_none() || of.is_none() || c.dast.live_choice_macro(node).is_some() {
             continue;
         }
         let written = c.dast.macro_written(node);

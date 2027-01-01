@@ -32,6 +32,7 @@ pub(crate) mod held_inputs;
 mod indexed_options;
 mod joined_refs;
 mod json;
+mod live_choices;
 mod math_cases;
 mod no_case;
 mod own_branch;

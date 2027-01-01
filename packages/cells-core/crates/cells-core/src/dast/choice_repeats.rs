@@ -210,6 +210,23 @@ impl Dast {
     /// nothing else is: no name that is read, by which an iteration could
     /// be, and nothing a copy could not hold.
     pub(super) fn unrolled(&self, n: NodeId, tag: &str) -> Option<Unrolled> {
+        let values = match self.str(n) == "repeatForSequence" {
+            true => self.numbers(n)?,
+            false => self.pieces(n)?,
+        };
+        self.unrolled_over(n, tag, values)
+    }
+
+    /// How many choices repeat `n` holds, where over the entries of the list
+    /// `m` names it could be written out.
+    pub(super) fn choices_over(&self, n: NodeId, m: NodeId) -> Option<usize> {
+        let over = self.unrolled_over(n, "choice", vec![Value::Entry(m, 1)])?;
+        Some(over.choices.len())
+    }
+
+    /// Repeat `n`'s choices over `values`, its others being as
+    /// [`Self::unrolled`] says.
+    fn unrolled_over(&self, n: NodeId, tag: &str, values: Vec<Value>) -> Option<Unrolled> {
         let sequence = self.str(n) == "repeatForSequence";
         let (mut value_name, mut index_name) = (None, None);
         for a in self.attrs(n) {
@@ -227,10 +244,6 @@ impl Dast {
                 _ => return None,
             }
         }
-        let values = match sequence {
-            true => self.numbers(n)?,
-            false => self.pieces(n)?,
-        };
         let mut choices = Vec::new();
         for &k in self.children(n) {
             match self.kind(k) {
@@ -299,6 +312,9 @@ impl Dast {
         };
         if self.macro_has_index(m) {
             return None;
+        }
+        if let Some(most) = self.live_choice_count(name) {
+            return Some(1..=most);
         }
         let name = self.strings.get(name).trim();
         let elements = || NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element);
@@ -571,6 +587,10 @@ impl Dast {
         if !lists.is_empty() {
             self.write_again(&mut |w| w.answer_lists(&lists));
         }
+        let live = self.live_choices();
+        if !live.is_empty() {
+            self.write_again(&mut |w| w.live_choices(&live));
+        }
         let found = self.choice_repeats();
         let maths = self.math_cases();
         let runs = self.answer_runs();
@@ -683,8 +703,19 @@ impl Copier<'_> {
                 index: r.index_name.map(|name| (name, (k + 1) as f64)),
                 within: Vec::new(),
             };
+            let live = match value {
+                Value::Entry(list, k) => {
+                    let name = self.d.macro_path(list)[0];
+                    (self.d.live_choice_count(name)).map(|_| (list, name, k))
+                }
+                _ => None,
+            };
             for &c in &r.choices {
-                written.push(self.node(c, &it, false));
+                let choice = self.node(c, &it, false);
+                written.push(match live {
+                    Some((list, name, k)) => self.choice_while(choice, list, name, k),
+                    None => choice,
+                });
             }
         }
     }

@@ -528,7 +528,7 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
 /// The base of the digits of `liveRanks`, one a choice, and the most
 /// choices whose digits a number holds exactly.
 pub(crate) const LIVE_RANK_BASE: f64 = 16.0;
-const MAX_LIVE_RANKS: usize = 13;
+pub(crate) const MAX_LIVE_RANKS: usize = 13;
 
 /// Whether a choice input of record `record` selects several and is
 /// bound to a value (choiceInput.bind): its choices read which are chosen

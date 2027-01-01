@@ -7312,17 +7312,6 @@ expectedFailures:
         fails:
             - 'no info at "to=\"$num-1\""'
             - 'no info at "credit=\"$m/($num-1)\""'
-    cells:
-        ref: "#3694, #3734"
-        reason: "a repeat among the choices is cells-unsupported; no info at load where a reader could cause it"
-        fails:
-            - 'after the load (variant 1): shows'
-            - 'after step 1 (choose) (variant 1): Error: "ci"'
-            - 'after the load (variant 2): shows'
-            - 'after step 1 (choose) (variant 2): Error: "ci"'
-            - 'no info at "to=\"$num-1\""'
-            - 'no info at "credit=\"$m/($num-1)\""'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <choiceInput name=\"ci\" shuffleOrder>\n    <repeatForSequence from=\"0\" to=\"$num-1\" valueName=\"m\">\n      <choice credit=\"$m/($num-1)\">Get <number displayDigits=\"3\">$m/($num-1)</number></choice>\n    </repeatForSequence>\n  </choiceInput>\n</answer>"'
 ```
 
 ```yaml case
