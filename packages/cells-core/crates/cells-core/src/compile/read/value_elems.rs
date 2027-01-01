@@ -446,7 +446,8 @@ impl SourceReader<'_> {
     /// name a `<function>` with none of the attributes that make one other
     /// than a plain formula, symbolic, its variables written out, none a
     /// module's attribute, and its formula reading no element that may hold
-    /// more than a number ([`Self::reads_numbers`]). Any other evaluation
+    /// more than a number ([`Self::reads_numbers`]); and is not all a
+    /// point or a vector holds. Any other evaluation
     /// in a value position is
     /// built as an `<evaluate>`, its value read as a leaf: right for any
     /// function, so a plain one judged otherwise costs only a component.
@@ -471,6 +472,15 @@ impl SourceReader<'_> {
         for k in NodeId::below(d.len()) {
             if d.kind(k) != NodeKind::Element {
                 continue;
+            }
+            // The whole content of a point or a vector is the pair the
+            // evaluation gives, read as a reference to it is (#5958).
+            if matches!(d.str(k), "point" | "vector")
+                && d.children(k).contains(&n)
+                && (d.children(k).iter())
+                    .all(|&c| c == n || self.is_blank(c) || self.is_not_content(c))
+            {
+                return false;
             }
             // One written in a curve that gives its functions a variable is
             // in that one, which its tag doesn't tell (#5263).

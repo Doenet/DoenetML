@@ -1691,12 +1691,18 @@ impl<'a> SourceReader<'a> {
                     None => GivenPoint::Ref(p),
                 })
             }
-            None => Ok(GivenPoint::Tuple(self.plan_tuple(
-                ar,
-                t,
-                scope,
-                self.dast.attr_children(a),
-            )?)),
+            None => {
+                let nodes = self.dast.attr_children(a);
+                // An evaluation alone (`center="$$f(3)"`): the pair it
+                // gives (#5958).
+                if nodes.iter().any(|&n| self.dast.is_from_function_macro(n))
+                    && let (toks, _) = self.math_tokens(ar, t, scope, nodes)?
+                    && let [Token::Cell(p)] = toks[..]
+                {
+                    return Ok(GivenPoint::Ref(p));
+                }
+                Ok(GivenPoint::Tuple(self.plan_tuple(ar, t, scope, nodes)?))
+            }
         }
     }
 
