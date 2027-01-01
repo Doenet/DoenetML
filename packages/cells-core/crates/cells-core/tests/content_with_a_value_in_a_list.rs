@@ -1,7 +1,7 @@
 //! What an item of a `<list>`, a `<sort>` or a `<shuffle>` is where it has
 //! a value of another kind to read too (LISTS-2.5): a `<latex>` is a text,
 //! a reference to an `<m>` or a `<label>` beside content is that content
-//! (#5594), and a function in a graph is its curve (#5639).
+//! (#5594).
 
 mod common;
 
@@ -42,20 +42,4 @@ fn a_reference_to_an_m_or_a_label_is_content_beside_content() {
     .unwrap();
     assert_eq!(text(&doc, "n"), "3 2");
     assert_eq!(text(&doc, "s"), "3, 4 7");
-}
-
-/// Each holds the function itself in a graph, and its formula elsewhere.
-#[test]
-fn a_function_in_a_graph_is_its_curve() {
-    let doc = load(
-        r#"<function name="f">x/10</function><function name="g">x</function>
-           <graph><list name="l">$f $g</list></graph><graph><shuffle name="s">$f</shuffle></graph>
-           <p name="p"><list name="v">$f $g</list>; <sum>$v</sum></p>"#,
-    )
-    .unwrap();
-    for at in ["l[1]", "l[2]", "s[1]"] {
-        let c = doc.resolve_path(at).unwrap();
-        assert_eq!(doc.component_type(c).tag(), "function", "{at}");
-    }
-    assert!(text(&doc, "p").contains(", x;"));
 }

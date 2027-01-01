@@ -365,7 +365,6 @@ fn component_operands(
         all
     };
     let vectors = vectors && ctx.keeps_item_whole(written[0], ComponentType::Vector);
-    let curves = ctx.draws_in_graph();
     let mut refs = Vec::with_capacity(written.len());
     // The tags of those with a value, and of content, where both are there.
     let mut values: Vec<&'static str> = Vec::new();
@@ -382,14 +381,8 @@ fn component_operands(
             // What a conditional holds is of the type its cases share.
             found => found?.or_else(|| ctx.ref_elem_type(*p)),
         };
-        use crate::components::values::list::{drawn_as_a_curve, is_a_text};
-        // A function shuffled in a graph is its curve (#5639).
-        if drawn && curves && ty.is_some_and(drawn_as_a_curve) {
-            refs.push(*p);
-            continue;
-        }
         // A `<latex>` is a text, its LaTeX (LISTS-2.5, #5594).
-        if ty.is_some_and(is_a_text) {
+        if ty.is_some_and(crate::components::values::list::is_a_text) {
             values.push("text");
             continue;
         }

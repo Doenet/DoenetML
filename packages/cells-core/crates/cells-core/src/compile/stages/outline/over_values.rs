@@ -2316,7 +2316,7 @@ impl Outlining<'_> {
     /// Whether the children of `owner` (the template's own when None) are
     /// drawn in a graph: a graph's, or those of a group, a repeat or a
     /// choice that is.
-    pub(super) fn drawn_in_graph(&self, mut t: TemplateId, mut owner: Option<ElemId>) -> bool {
+    fn drawn_in_graph(&self, mut t: TemplateId, mut owner: Option<ElemId>) -> bool {
         loop {
             let Some(e) = owner else {
                 let Some((pt, pe)) = self.outlined(t).parent else {

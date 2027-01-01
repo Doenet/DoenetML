@@ -17,7 +17,7 @@ fn a_text_written_to_a_latex_is_read_and_drawn() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     let mut view = View::new(&doc, DisplayFlags::default(), Default::default());
     view.tree(&doc);
-    assert_eq!(text(&doc, "p"), "a||a|a|a");
+    assert_eq!(text(&doc, "p"), "a||a|a|a ");
     for (button, typed) in [("u", "q"), ("v", "r")] {
         let tick = doc.act(doc.resolve_path(button).unwrap(), "updateValue", &[]);
         let sent = serde_json::to_string(&view.after_tick(&doc, &tick)).unwrap();

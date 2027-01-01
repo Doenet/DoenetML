@@ -811,13 +811,10 @@ impl Outlining<'_> {
         // rectangle, as its vertices) is one too (LISTS-2.5, #4719).
         let by_prop = self.sorts_by_prop(&self.outlined(t).elems[e.index()]);
         let vectors = self.orders_vectors(&self.outlined(t).elems[e.index()]);
-        // A function a shuffle in a graph holds is its curve (#5639).
-        let curves = drawn && self.is_drawn_at(t, e);
         let held = |ty: ComponentType| {
             is_component(ty)
                 || by_prop && crate::compile::read::read_as_entries(ty)
                 || vectors && is_drawn_with_a_tail(ty)
-                || curves && crate::components::values::list::drawn_as_a_curve(ty)
         };
         self.rd().elem_children(t, e).into_iter().all(|k| {
             held(self.outlined(t).elems[k.index()].component_type) || whole_group(self, t, k)
@@ -1479,9 +1476,7 @@ impl Outlining<'_> {
                 && let Some((rt, x)) = rd.static_target(&self.ar, t, p)
                 && let x = self.outlined(rt).elems[x.index()].component_type
                 && (itself && crate::components::values::list::content_with_a_value(x)
-                    || crate::components::values::list::is_a_text(x)
-                    || crate::components::values::list::drawn_as_a_curve(x)
-                        && self.is_drawn_at(t, e))
+                    || crate::components::values::list::is_a_text(x))
             {
                 items.push(x);
                 continue;
@@ -1921,8 +1916,7 @@ impl Outlining<'_> {
     /// What the sort or shuffle `el` of template `t`, its reference children
     /// `refs`, orders, where each operand is a component with no value or a
     /// list of them: the first one's type (LISTS-2.5).
-    fn component_ordered(&self, t: TemplateId, e: ElemId, refs: &[RefId]) -> Option<ComponentType> {
-        let el = &self.outlined(t).elems[e.index()];
+    fn component_ordered(&self, t: TemplateId, el: &Elem, refs: &[RefId]) -> Option<ComponentType> {
         let mut held = Vec::new();
         for c in &el.children {
             if let Child::Elem(k) = *c {
@@ -1944,8 +1938,6 @@ impl Outlining<'_> {
         {
             return held.first().map(type_of);
         }
-        // A function a shuffle in a graph holds is its curve (#5639).
-        let curves = el.component_type.orders_by_draw() && self.is_drawn_at(t, e);
         let mut first = None;
         for (at, x) in held {
             let ty = self.outlined(at).elems[x.index()].component_type;
@@ -1954,7 +1946,6 @@ impl Outlining<'_> {
             if !is_component(ty)
                 && !group
                 && !(by_prop && crate::compile::read::read_as_entries(ty))
-                && !(curves && crate::components::values::list::drawn_as_a_curve(ty))
             {
                 return None;
             }
@@ -1965,12 +1956,6 @@ impl Outlining<'_> {
             first = first.or(item);
         }
         first
-    }
-
-    /// Whether element `e` of template `t` is drawn in a graph.
-    fn is_drawn_at(&self, t: TemplateId, e: ElemId) -> bool {
-        let scope = self.outlined(t).elems[e.index()].name_scope;
-        self.drawn_in_graph(t, Some(scope).filter(|&s| s != ROOT_SCOPE))
     }
 
     /// The type of the entries of the sort or shuffle `e` of template `t`,
@@ -1992,7 +1977,7 @@ impl Outlining<'_> {
         {
             return None;
         }
-        if let Some(x) = self.component_ordered(t, e, refs) {
+        if let Some(x) = self.component_ordered(t, el, refs) {
             return Some(x);
         }
         let kind = |ty: ComponentType| {

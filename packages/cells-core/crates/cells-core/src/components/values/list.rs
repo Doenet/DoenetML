@@ -534,12 +534,6 @@ pub(crate) fn is_a_text(ty: ComponentType) -> bool {
     ty == ComponentType::Latex
 }
 
-/// Whether a component of type `ty` has a math to read and is a curve in a
-/// graph: a function (#5639).
-pub(crate) fn drawn_as_a_curve(ty: ComponentType) -> bool {
-    crate::components::types::is_a(ty, ComponentType::Function)
-}
-
 /// Whether an item of type `ty`, though its value is a math, is an object
 /// among a list's items (LISTS-2.5): a `<matrix>`, beside a number or a
 /// math a mix (#5151).
