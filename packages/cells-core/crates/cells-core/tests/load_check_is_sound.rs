@@ -196,6 +196,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         <graph name="g"><point name="A">($n,1)</point><repeatForSequence name="r" length="$n" indexName="i"><point name="Q">($i,2)</point></repeatForSequence></graph>
         <collect name="c" componentType="point" from="$g"/>
         <graph fixed="$b">$A $c[2] $r[1].Q <group fixLocation="$b">$A</group></graph>
+        <graph fixed="$n=2" fixLocation="$b">$A $c $r $r[2].Q</graph>
         <repeatForSequence length="$n" valueName="v"><graph fixed="$v=2">$A</graph></repeatForSequence>
         <graph fixed="$b">$c</graph>"#,
     ),

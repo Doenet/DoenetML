@@ -416,6 +416,9 @@ pub(crate) struct Made {
     /// The component it belongs to without being its child: a stand-in's
     /// choice.
     pub(crate) owner: Option<Comp>,
+    /// The element whose `$ref` child it is, in its template; none for one
+    /// that stands in the template itself.
+    pub(crate) placed_in: Option<ElemId>,
     /// The collect it copies, whose gathered items are its children, as
     /// the build gives a copy of a collect copies of them (CORE-REQUESTS
     /// row 97).
@@ -1598,6 +1601,7 @@ impl<'c> Stamp<'c> {
             kind,
             children: Vec::new(),
             owner: None,
+            placed_in: None,
             gathers_of: None,
         });
         m
@@ -1644,20 +1648,21 @@ impl<'c> Stamp<'c> {
                 {
                     self.point_lists.push((t, e))
                 }
-                Body::Plain => self.ref_children_of(t, &row.children),
+                Body::Plain => self.ref_children_of(t, Some(e), &row.children),
             }
         }
-        self.ref_children_of(t, &tpl.children);
+        self.ref_children_of(t, None, &tpl.children);
         // The reference sites that stand in the template, in no element's
         // children: placed as its `$ref` children are, so one that cannot
         // be built is boxed as one written there would be (ADR 0120).
         let sites: Vec<Child> = tpl.sites.iter().map(|s| s.child.clone()).collect();
-        self.ref_children_of(t, &sites);
+        self.ref_children_of(t, None, &sites);
     }
 
-    /// The `$ref` children among `children` of template `t`: each a
-    /// component placed once its reference resolves, or a box.
-    fn ref_children_of(&mut self, t: TemplateId, children: &[Child]) {
+    /// The `$ref` children among `children` of template `t`, those of its
+    /// element `of` or its own: each a component placed once its reference
+    /// resolves, or a box.
+    fn ref_children_of(&mut self, t: TemplateId, of: Option<ElemId>, children: &[Child]) {
         for child in children {
             let Child::Macro(id) = child else { continue };
             let tpl = &self.c.plans.templates[t.index()];
@@ -1668,6 +1673,7 @@ impl<'c> Stamp<'c> {
                 RefChildPlan::Boxed | RefChildPlan::Unplanned => (Role::Refused.ty(), true),
             };
             let m = self.make(component_type, t, 0, MadeKind::Alias);
+            self.g.made[m as usize].placed_in = of;
             self.ref_children.insert((t, *id), m);
             if let RefChildPlan::Ref(p) = tpl.tables.ref_child_plans[id.index()]
                 && self.c.plans.refs[p.index()].names_a_math(self.c.dast)

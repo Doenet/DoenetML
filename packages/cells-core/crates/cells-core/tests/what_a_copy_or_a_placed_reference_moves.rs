@@ -65,6 +65,8 @@ fn a_reference_is_held_while_a_value_holds_its_graph() {
         r#"<graph name="h" fixed="$b">$A $c[2]</graph>"#,
         r#"<graph name="h" fixLocation="$b">$A $c[2]</graph>"#,
         r#"<graph name="h" fixed="$b">$c</graph>"#,
+        r#"<graph name="h" fixed="$b" fixLocation="$b">$c</graph>"#,
+        r#"<graph name="h" fixLocation="$b"><group fixed="$b">$A $c[2]</group></graph>"#,
         r#"<graph name="h"><group fixed="$b">$A $l[1]</group></graph>"#,
     ] {
         let src = format!(
