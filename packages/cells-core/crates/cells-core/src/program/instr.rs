@@ -3460,7 +3460,7 @@ mod arity {
                 VecOp::RegularSizes => 87,
                 VecOp::RegularRadius { .. } => 88,
                 VecOp::BezierControl { .. } => 89,
-                VecOp::BezierCoordinate { .. } => 209,
+                VecOp::BezierCoordinate { .. } => 211,
                 VecOp::PolygonMeasures { .. } => 137,
             },
             OpSpec::Sym(k) => {
@@ -3641,7 +3641,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 211;
+    const N_TAGS: usize = 212;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
