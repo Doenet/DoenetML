@@ -1178,8 +1178,9 @@ pub(super) fn ordered_items<'d>(
         return None;
     }
     // A copied list of components among them is its items, each
-    // whole; a group of one is its component; a group of several is
-    // one operand, kept whole; a repeat's iteration is one (LISTS-2.5).
+    // whole; a group of one is its component; a group of several, text
+    // beside a component among them, is one operand, kept whole; a
+    // repeat's iteration is one (LISTS-2.5).
     fn flat<'d>(doc: &'d Document, kids: &[Child<'d>], out: &mut Vec<Vec<Child<'d>>>) {
         for &ch in kids {
             match ch {
@@ -1216,7 +1217,10 @@ pub(super) fn ordered_items<'d>(
                             .children(g)
                             .filter(|c| matches!(c, Child::Component(_)))
                             .count()
-                            <= 1 =>
+                            <= 1
+                        && !doc
+                            .children(g)
+                            .any(|c| matches!(c, Child::Text(t) if !t.trim().is_empty())) =>
                 {
                     let inner: Vec<Child<'d>> = doc.children(g).collect();
                     flat(doc, &inner, out)
