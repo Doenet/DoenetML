@@ -5813,15 +5813,17 @@ impl<'a> SourceReader<'a> {
         (word && collects).then_some(None)
     }
 
-    /// The reference written `k`-th in typed list row `el`, written in
-    /// place with nothing but references, each naming one component that
-    /// is no list or group: its plan, the `k`-th entry's source (#4378).
+    /// The reference that gives the `k`-th entry of typed list row `el`,
+    /// written in place with nothing but numbers and references, each naming
+    /// one component that is no list or group, or, with `props`, one number
+    /// or math of one: its plan, the entry's source (#4378).
     fn referenced_entry(
         &self,
         ar: &mut Arenas,
         rt: TemplateId,
         el: &Elem,
         k: i64,
+        props: bool,
     ) -> Option<RefId> {
         let d = self.dast;
         if !crate::components::values::list::holds_sources(el.component_type)
@@ -5835,16 +5837,43 @@ impl<'a> SourceReader<'a> {
         let mut macros = Vec::new();
         for &c in d.children(el.node) {
             match d.kind(c) {
-                NodeKind::Text if d.str(c).trim().is_empty() => {}
-                NodeKind::Macro => macros.push(c),
+                NodeKind::Text => {
+                    // Numbers apart from the references beside them.
+                    let text = d.str(c);
+                    let kids = d.children(el.node);
+                    let apart = (kids.first() == Some(&c) || text.starts_with(char::is_whitespace))
+                        && (kids.last() == Some(&c) || text.ends_with(char::is_whitespace));
+                    let words = text.split_whitespace();
+                    if !apart || !words.clone().all(|w| w.parse::<f64>().is_ok()) {
+                        return None;
+                    }
+                    macros.extend(words.map(|_| None));
+                }
+                NodeKind::Macro => macros.push(Some(c)),
                 _ => return None,
             }
         }
         let scope = el.name_scope;
         let mut plans = Vec::with_capacity(macros.len());
         for n in macros {
+            let Some(n) = n else {
+                plans.push(None);
+                continue;
+            };
             let p = self.plan_ref_naming(ar, rt, scope, n).ok()?;
             let plan = &ar.refs[p.index()];
+            if props
+                && plan.prop.is_some()
+                && plan.entries.is_empty()
+                && plan.then.is_none()
+                && matches!(
+                    self.ref_value_kind(ar, rt, p),
+                    Some(ValueKind::Math | ValueKind::Number)
+                )
+            {
+                plans.push(Some(p));
+                continue;
+            }
             if plan.prop.is_some()
                 || !plan.entries.is_empty()
                 || plan.then.is_some()
@@ -5869,10 +5898,55 @@ impl<'a> SourceReader<'a> {
             {
                 return None;
             }
-            plans.push(p);
+            plans.push(Some(p));
         }
         let k = usize::try_from(k).ok()?.checked_sub(1)?;
-        plans.get(k).copied()
+        plans.get(k).copied().flatten()
+    }
+
+    /// The text or LaTeX of the entry `r` names of a list that a reference
+    /// gives (`$l[1].text` of `<list name="l">$n 2</list>`), where the list
+    /// writes no display setting: what the reference names shows, by its own
+    /// (LISTS-1.5).
+    fn text_of_referenced_entry(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        r: RefId,
+        name: &str,
+    ) -> Option<RefId> {
+        let plan = &ar.refs[r.index()];
+        let ([only], Some(&Step::Elem(e))) = (&plan.entries[..], plan.steps.last()) else {
+            return None;
+        };
+        let (k, hops) = (only.index.constant_value()?, plan.hops);
+        if !matches!(plan.prop?.sel, PropSel::At(PropAt::List))
+            || !matches!(
+                self.ref_value_kind(ar, t, r),
+                Some(ValueKind::Math | ValueKind::Number)
+            )
+        {
+            return None;
+        }
+        let rt = self.template_up(t, hops);
+        let row = &self.outlined(rt).elems[e.index()];
+        if (crate::document::DISPLAY_SETTINGS.iter())
+            .any(|s| self.dast.attr_peek(row.node, s).is_some())
+        {
+            return None;
+        }
+        let of = self.referenced_entry(ar, rt, row, k, true)?;
+        if ar.refs[of.index()].prop.is_none() {
+            let ty = self.ref_type_of_plan(ar, rt, of)?;
+            ar.refs[of.index()].prop = Some(RefProp::named(ty, name)?);
+        } else {
+            ar.refs[of.index()].then = Some(ValueText {
+                latex: name == "latex",
+                ..ValueText::TEXT
+            });
+        }
+        ar.refs[of.index()].hops += hops;
+        Some(of)
     }
 
     /// The component type a whole-element plan `p` of template `t` names.
@@ -6282,7 +6356,7 @@ impl<'a> SourceReader<'a> {
                 return None;
             }
             let k = plan.entries[0].index.constant_value()?;
-            let target = self.referenced_entry(ar, rt, row, k)?;
+            let target = self.referenced_entry(ar, rt, row, k, false)?;
             let ty = self.ref_type_of_plan(ar, t, target)?;
             let prop = RefProp::named(ty, name)?;
             let plan = &mut ar.refs[target.index()];
@@ -6518,7 +6592,7 @@ impl<'a> SourceReader<'a> {
             Some(WrittenEntry::TextOf(_)) => None,
             // Planned where the list is: this reference's own template.
             None if plan.hops == 0 => {
-                let target = self.referenced_entry(ar, rt, row, k)?;
+                let target = self.referenced_entry(ar, rt, row, k, false)?;
                 let of = self.ref_type_of_plan(ar, t, target)?;
                 ar.refs[target.index()].prop = Some(RefProp::named(of, "hide")?);
                 Some(target)
@@ -7312,6 +7386,13 @@ impl<'a> SourceReader<'a> {
             }
             if bare && k != names.len() - 1 {
                 return None;
+            }
+            if let [name] = names[names.len() - k..]
+                && let name @ ("text" | "latex") = d.strings.get(name).trim()
+                && let Some(of) = self.text_of_referenced_entry(ar, t, r, name)
+            {
+                ar.refs[of.index()].node = m;
+                return Some(of);
             }
             let own = self.text_of_math_value(ar, r, &names[names.len() - k..]);
             if let Some((of, sel, as_is)) = own {
