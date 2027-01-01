@@ -12352,17 +12352,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#4378"
-        reason: "each is refused"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-path-too-deep at "$nl[1].anchor"'
-            - 'unexpected error cells-path-too-deep at "$nl[1].draggable"'
-            - 'unexpected error cells-path-too-deep at "$nl[2].anchor"'
-            - 'unexpected error cells-path-too-deep at "$nl[2].draggable"'
-            - 'unexpected error cells-path-too-deep at "$nl[2].fixed"'
-            - "after step 1 (drag): p shows"
 ```
 
 ### LISTS-2.9: a list in brackets is its items written there
