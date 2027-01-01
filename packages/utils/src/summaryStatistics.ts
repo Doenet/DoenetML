@@ -8,17 +8,13 @@
  * would eventually disagree on the page, and the reader would have no way to
  * tell which was wrong.
  *
- * The quartiles are math-expressions' `quantileSeq` — interpolated percentiles,
- * not Tukey's hinges, which differ on some sample sizes. The median is the 50th
- * percentile, arrived at here rather than asked for, for the reason its own
- * note gives. `SummaryStatistics.js` carries the note on why the term
+ * The quartiles are interpolated percentiles, as mathjs's `quantileSeq`
+ * interpolates them, not Tukey's hinges, which differ on some sample sizes. They
+ * and the median, the 50th percentile, are computed here rather than asked of
+ * math-expressions, for the reasons their own notes give. `SummaryStatistics.js` carries the note on why the term
  * "five-number summary" is used unattributed; nothing here needs to repeat it,
  * but nothing here may change the calculation either.
  */
-
-import me from "math-expressions";
-
-const { quantileSeq } = me.math;
 
 /**
  * How far past the quartiles an observation may lie and still be drawn as part
@@ -49,9 +45,31 @@ export function largest(column: number[]): number {
     return column.reduce((a, c) => (c > a ? c : a));
 }
 
+/**
+ * The `p` quantile of a column: interpolated linearly between the two
+ * observations around position `p * (n - 1)` in their order.
+ *
+ * What mathjs's `quantileSeq` computes, but choosing the observations by value.
+ * It compares with a tolerance, so on a column whose values are closer than that
+ * it picked the wrong ones and could answer with a first quartile above the
+ * third (#1895).
+ */
+function quantile(column: number[], p: number): number {
+    const sorted = [...column].sort((a, b) => a - b);
+    const position = p * (sorted.length - 1);
+    const below = Math.floor(position);
+    const fraction = position - below;
+    // Two equal observations are returned as they are: their weighted sum can be
+    // a rounding error away, which would leave both outside the fences.
+    if (fraction === 0 || sorted[below] === sorted[below + 1]) {
+        return sorted[below];
+    }
+    return sorted[below] * (1 - fraction) + sorted[below + 1] * fraction;
+}
+
 /** The 25th percentile, interpolated. */
 export function quartile1(column: number[]): number {
-    return quantileSeq(column, 0.25);
+    return quantile(column, 0.25);
 }
 
 /**
@@ -95,7 +113,7 @@ export function median(column: number[]): number {
 
 /** The 75th percentile, interpolated. */
 export function quartile3(column: number[]): number {
-    return quantileSeq(column, 0.75);
+    return quantile(column, 0.75);
 }
 
 /**
@@ -154,22 +172,13 @@ export function boxPlotSummary(column: number[]): BoxPlotSummary | null {
     // edge already, and moving the fence by a twelfth-digit rounding would
     // decide the question by accident rather than by the rule.
     //
-    // Taken in order, so that the lower fence is never the higher of the two.
-    // `quantileSeq` compares with a tolerance, and a column whose values all
-    // fall within it — three readings agreeing to twelve significant digits,
-    // say — can come back with a first quartile above its third. Ordering them
-    // costs nothing on a column that is already in order and keeps that one
-    // from having every observation of it declared an outlier.
-    //
     // A column spanning the whole double range has an infinite interquartile
     // range, which puts both fences at infinity and leaves every observation
     // inside them. That is the right answer as well as the drawable one: a
     // spread that large has no outliers to speak of.
-    const boxBottom = Math.min(lowerQuartile, upperQuartile);
-    const boxTop = Math.max(lowerQuartile, upperQuartile);
-    const interquartileRange = boxTop - boxBottom;
-    const lowerFence = boxBottom - OUTLIER_FENCE_IQRS * interquartileRange;
-    const upperFence = boxTop + OUTLIER_FENCE_IQRS * interquartileRange;
+    const interquartileRange = upperQuartile - lowerQuartile;
+    const lowerFence = lowerQuartile - OUTLIER_FENCE_IQRS * interquartileRange;
+    const upperFence = upperQuartile + OUTLIER_FENCE_IQRS * interquartileRange;
 
     const outliers: number[] = [];
     let lowerWhisker = Infinity;
@@ -183,11 +192,8 @@ export function boxPlotSummary(column: number[]): BoxPlotSummary | null {
         upperWhisker = Math.max(upperWhisker, observation);
     }
 
-    // Both quartiles lie between the fences by construction, so a column whose
-    // observations bracket its own quartiles has one inside them and the two
-    // whiskers are observations. The fallback is for the column that does not:
-    // a spread narrow enough that `quantileSeq`'s tolerance answers with
-    // quartiles the column has no observation near.
+    // The fallback is for a column with no observation inside the fences, which
+    // would draw a whisker to infinity.
     return {
         minimum: smallest(column),
         quartile1: lowerQuartile,

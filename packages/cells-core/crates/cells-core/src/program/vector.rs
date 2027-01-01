@@ -1586,7 +1586,8 @@ pub(crate) fn quantile(xs: &[f64], p: f64) -> f64 {
     let index = p * (xs.len() - 1) as f64;
     let frac = index.fract();
     let k = index.floor() as usize;
-    if frac == 0.0 {
+    // Two equal values are that value, not a rounding error away from it.
+    if frac == 0.0 || xs[k] == xs[k + 1] {
         xs[k]
     } else {
         xs[k] * (1.0 - frac) + xs[k + 1] * frac
