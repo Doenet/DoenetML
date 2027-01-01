@@ -691,6 +691,25 @@ fn hidden_by_its_own(r: &mut Reader<'_>, c: CompIdx) -> bool {
         return true;
     }
     let no_own = own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const));
+    // A tag written in a list whose `maxNumber` follows a value has no cell
+    // that says it is past it, as a row the list makes does (ATTRIBUTES-1.2,
+    // #5412). Only where each child is one item: a list among them may hold
+    // none or several.
+    if capped_row
+        && no_own
+        && let Some(list) = doc.parent(c)
+        && let Some(pi) = doc.component_type(list).live_len()
+        && let Some(n) = (doc.comp_cells(list).get(pi)).and_then(|&n| r.kept(n))
+        && component_children(doc, list)
+            .position(|k| k == c)
+            .is_some_and(|k| k as f64 >= n)
+        && component_children(doc, list).all(|k| {
+            let ty = doc.component_type(k);
+            ty.entry_row().is_none() && !is(ty, TRANSPARENT)
+        })
+    {
+        return true;
+    }
     // A copy of a module plans what it holds anew, with the attributes
     // the copy writes (COPIES-1.12): the `hide` of an element it copies
     // from the module is read with those, a constant where they make one
