@@ -21,6 +21,16 @@ mod variants;
 // Expansion state
 // ---------------------------------------------------------------------------
 
+/// What holds a seeded slot that takes its source's value as it is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(in crate::build) enum CopiedSeed {
+    /// A copy with state: what it captured is what it is written as.
+    WithState,
+    /// A copy of a value.
+    Value,
+    Other,
+}
+
 crate::index::index_type! {
     /// A position in the build's `op_inputs`, where an operator slot's
     /// input slots are listed: never a slot itself.
@@ -365,7 +375,7 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
     /// The seeded slots that are a copy with state's (ADR 0056): each takes
     /// its source's value as it is, of its own type.
-    pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    pub(in crate::build) copied_seeds: HashMap<SlotId, CopiedSeed>,
     /// Each seeded slot of a copy with state (ADR 0056): its component,
     /// the slot and its source slot.
     pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
@@ -511,7 +521,7 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) seed_entries: HashMap<SlotId, (u32, u32)>,
     /// The seeded slots that are a copy with state's (ADR 0056): each takes
     /// its source's value as it is, of its own type.
-    pub(in crate::build) copied_seeds: HashSet<SlotId>,
+    pub(in crate::build) copied_seeds: HashMap<SlotId, CopiedSeed>,
     /// Each seeded slot of a copy with state (ADR 0056): its component,
     /// the slot and its source slot.
     pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
@@ -1090,7 +1100,7 @@ impl<'c> Builder<'c> {
             holds: Vec::new(),
             seeds: Vec::new(),
             seed_entries: HashMap::default(),
-            copied_seeds: HashSet::default(),
+            copied_seeds: HashMap::default(),
             copy_makes: Vec::new(),
             arena: Arena::default(),
             root: CompIdx::new(0),
@@ -4182,10 +4192,17 @@ impl<'c> Builder<'c> {
                 Leaf::Scope(ScopeConst::SeedOf(arg)) => {
                     let from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
                     self.seeds.push((s, from));
-                    self.copied_seeds.insert(s);
                     // A copy with state is made again when it is first
                     // shown (ADR 0056, decision 5).
                     let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+                    let of = match row.copy {
+                        crate::dast::CopyKind::CopyWithState => CopiedSeed::WithState,
+                        crate::dast::CopyKind::Copy if !matches!(row.body, Body::Choice(_)) => {
+                            CopiedSeed::Value
+                        }
+                        _ => CopiedSeed::Other,
+                    };
+                    self.copied_seeds.insert(s, of);
                     // So is the case a copy of a conditional holds, where
                     // it is written in a case of another (COPIES-1.1), and
                     // the value a copy in a case holds (COPIES-1.5).

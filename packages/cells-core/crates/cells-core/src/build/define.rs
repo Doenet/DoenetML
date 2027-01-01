@@ -108,7 +108,7 @@ impl SlotCells {
                 x.sources[self.def(cell).index()],
                 BuiltSource::Op(..) | BuiltSource::VecOut(..)
             );
-            if computed && !self.counted_cell(x, cell) && !x.copied_seeds.contains(&s) {
+            if computed && !self.counted_cell(x, cell) && !x.copied_seeds.contains_key(&s) {
                 let node = x.components.dast_node[x.slot_comp[s.index()].index()];
                 let label = x.slots().slot_label(from);
                 let message = format!(

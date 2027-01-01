@@ -152,13 +152,14 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
 
 /// Whether `cells`, the coordinates of an entry of a list, are a point's: a
 /// point, or a vertex of a shape, whose coordinates may be blank. Those of an
-/// entry that names nothing are no other component's.
+/// entry that names nothing are no other component's but a reference's to it.
 fn names_a_point(doc: &Document, cells: &[CellIdx]) -> bool {
     let settled = |c| crate::components::values::list::is_settled_list(doc.component_type(c));
     // Both the one missing value: an entry known to name nothing.
     cells.windows(2).all(|two| two[0] != two[1])
         && CompIdx::below(doc.n_components()).any(|c| {
             !settled(c)
+                && doc.referent(c).is_none()
                 && !doc.parent(c).is_some_and(settled)
                 && doc.comp_cells(c).windows(cells.len()).any(|at| at == cells)
         })

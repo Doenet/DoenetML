@@ -3612,7 +3612,7 @@ impl Outlining<'_> {
                 {
                     self.rd()
                         .elem_author_type(rt_t, re)
-                        .filter(|&ty| is_one_value(ty) || ty == ComponentType::Point)
+                        .filter(|&ty| is_one_value(ty) || ty == Role::ListPoint.ty())
                         .unwrap_or(rt)
                 }
                 _ => rt,

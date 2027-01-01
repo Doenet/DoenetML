@@ -27,6 +27,7 @@ type HashMap<K, V> = std::collections::HashMap<K, V, BuildHasherDefault<IndexHas
 type HashSet<K> = std::collections::HashSet<K, BuildHasherDefault<IndexHasher>>;
 
 use crate::index::CellIdx;
+use crate::order::InOrder;
 use crate::program::Produced;
 use crate::program::{InstrIdx, Program, SymRun};
 use crate::program::{Op, RigidOpts, SymKind, TextRead, VecOp, shape_pivot};
@@ -761,9 +762,9 @@ impl RequestEngine<'_> {
             return;
         }
         if first_wins {
-            crate::order::InOrder::order_by_key(coords.as_mut_slice(), |&(cell, value)| {
-                self.cells.get(cell.index()) == Some(&value)
-            });
+            coords
+                .as_mut_slice()
+                .order_by_key(|&(cell, value)| self.cells.get(cell.index()) == Some(&value));
             self.make_ranks(coords.len() as u32);
         }
         for (cell, value) in coords {
@@ -1936,7 +1937,7 @@ impl RequestEngine<'_> {
                             (inputs[2 * n..].iter())
                                 .position(|&c| self.value_after(c) == (i + 1) as f64)
                         };
-                        crate::order::InOrder::order_by_key(named.as_mut_slice(), |&i| place(i));
+                        named.as_mut_slice().order_by_key(|&i| place(i));
                     }
                     for (i, &rank) in inputs[..n].iter().enumerate() {
                         let at = named.iter().position(|&k| k == i);
@@ -3420,6 +3421,13 @@ impl RequestEngine<'_> {
             // Each entry is a write of its own, the first one first.
             let by_entry = produced.writes.len() > 1 && self.writes_by_entry(ins.op);
             if by_entry {
+                // A place or a size that stays as it is gives way to one
+                // that changes, where both read one value (a vector's head
+                // given by its displacement).
+                if matches!(ins.op, Op::Vec(..)) {
+                    let stays = |&(c, v): &(CellIdx, f64)| self.cells.get(c.index()) == Some(&v);
+                    (produced.writes.as_mut_slice()).order_by_key(stays);
+                }
                 self.make_ranks(produced.writes.len() as u32);
             }
             self.builds_on = self.builds_on(ins.op);
@@ -3438,7 +3446,12 @@ impl RequestEngine<'_> {
                 self.program.vecs.get(v.index()),
                 Some(VecOp::Pair { .. } | VecOp::CirclePoints { .. })
             ));
-            let groups = std::mem::take(&mut produced.groups);
+            let mut groups = std::mem::take(&mut produced.groups);
+            if first_wins && groups.len() > 1 {
+                groups
+                    .as_mut_slice()
+                    .order_by_key(|g| g.iter().all(|p| at_rest(self.cells, p)));
+            }
             for g in groups {
                 self.push_group(g, origin, false, first_wins);
             }

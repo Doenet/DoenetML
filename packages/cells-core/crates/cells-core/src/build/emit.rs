@@ -366,18 +366,30 @@ impl Emit<'_> {
             dead_cell,
         );
 
+        // What a copy made for a reference is of.
+        let through_copy = |from: SlotId| match &self.x.sources[from.index()] {
+            BuiltSource::Op(op, start, 1) if matches!(**op, PlannedOp::Spec(OpSpec::Copy)) => {
+                self.x.op_inputs[start.index()]
+            }
+            _ => from,
+        };
+        let captured: HashSet<CellIdx> = (self.x.copied_seeds.iter())
+            .filter(|&(_, &of)| of == CopiedSeed::WithState)
+            .map(|(s, _)| slot_to_cell[s.index()])
+            .collect();
         let copy_seeds = self
             .x
             .copy_makes
             .iter()
             .filter(|&&(_, s, _)| Some(slot_to_cell[s.index()]) != dead_cell)
-            .map(|&(c, s, from)| {
-                (
-                    c,
-                    slot_to_cell[s.index()],
-                    slot_to_cell[slot_cells.seed_source(&self.x, from).index()],
-                )
+            .map(|&(c, s, from)| (c, s, slot_cells.seed_source(&self.x, from)))
+            // A copy of a copy with state holds what that captured, whatever
+            // is entered in it (COPIES-1.2): its seed from the load.
+            .filter(|&(_, s, from)| {
+                self.x.copied_seeds.get(&s) != Some(&CopiedSeed::Value)
+                    || !captured.contains(&slot_to_cell[through_copy(from).index()])
             })
+            .map(|(c, s, from)| (c, slot_to_cell[s.index()], slot_to_cell[from.index()]))
             .collect();
         drop((slot_cells, live_slot, read_constant));
 
@@ -1106,7 +1118,7 @@ impl Emit<'_> {
             // seed's matrix, else the second seed, which follows it.
             let seed = match self.x.seed_entries.get(&s) {
                 // A copy with state's (ADR 0056): its source's value as it is.
-                _ if self.x.copied_seeds.contains(&s) => cells[src.index()],
+                _ if self.x.copied_seeds.contains_key(&s) => cells[src.index()],
                 Some(_) if k > 0 && self.x.seeds[k - 1].0 == s => continue,
                 Some(&(row, col)) => {
                     let other = self.x.seeds[k + 1].1;
@@ -1142,7 +1154,7 @@ impl Emit<'_> {
             // A copy's seed takes its source's value again once the build
             // has computed it, which a computed source has only then (ADR
             // 0056, decision 4).
-            if self.x.copied_seeds.contains(&s) && (!carried || !essential) {
+            if self.x.copied_seeds.contains_key(&s) && (!carried || !essential) {
                 late.push((CellIdx::from_index(cell), src));
             }
         }
