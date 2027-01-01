@@ -99,3 +99,31 @@ fn words_that_are_no_math_equal_nothing() {
         assert_eq!(warned, 1, "{answer}");
     }
 }
+
+/// It was an error box in place of the answer. What can't be read is false
+/// in a boolean answer, as in a `<boolean>` (VALUES-1.4).
+#[test]
+fn words_beside_a_boolean_input_leave_the_answer() {
+    for (answer, credit) in [
+        (
+            r#"<answer name="a">Is it? <booleanInput prefill="true"/><award>true</award></answer>"#,
+            1.0,
+        ),
+        (
+            r#"<answer name="a" type="boolean">Is it: <booleanInput name="i" prefill="true"/><award><when>$i</when></award></answer>"#,
+            1.0,
+        ),
+        (
+            r#"<answer name="a"><booleanInput prefill="true"/><award>Is it?</award><award credit="0.5">true</award></answer>"#,
+            0.5,
+        ),
+        (r#"<answer name="a" type="boolean">Is it?</answer>"#, 1.0),
+    ] {
+        let (got, doc) = earned(answer, "");
+        assert_eq!(got, credit, "{answer}");
+        let warned = (doc.diagnostics().iter())
+            .filter(|d| d.code == "cells-bad-math")
+            .count();
+        assert_eq!(warned, 1, "{answer}");
+    }
+}

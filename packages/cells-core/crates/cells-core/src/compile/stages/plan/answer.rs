@@ -3876,7 +3876,18 @@ impl<'a> Planning<'a> {
             self.ar.type_mix(m, &message);
             return Ok(wiring.hidden(Source::constant(0.0)));
         }
-        self.plan_condition_content(t, scope, nodes, compare, wiring)
+        match self.plan_condition_content(t, scope, nodes, compare, wiring) {
+            // What can't be read (`Is it true?`) is false, with a warning,
+            // as in a `<boolean>` (VALUES-1.4, boolean.content).
+            Err(error @ Error::BadMath { .. }) => {
+                let at = nodes.iter().copied().find(|&n| !self.rd.is_blank(n));
+                let at = at.unwrap_or(nodes[0]);
+                self.ar
+                    .warn_with(at, error.code(), &error.to_string(), error.args());
+                Ok(wiring.hidden(Source::constant(0.0)))
+            }
+            read => read,
+        }
     }
 
     /// Whether `nodes` are one reference to a boolean.
