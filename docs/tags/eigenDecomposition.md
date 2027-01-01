@@ -127,11 +127,6 @@ expectedFailures:
         reason: "the eigenvector is another multiple of it"
         fails:
             - "after the load: x shows"
-    cells:
-        ref: "#4826"
-        reason: "the eigenvector is another multiple of it"
-        fails:
-            - "after the load: x shows"
 ```
 
 ```yaml case

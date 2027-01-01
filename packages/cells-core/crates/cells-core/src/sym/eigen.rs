@@ -348,28 +348,29 @@ fn null_space(n: usize, a: &[C], lambda: C, scale: f64) -> Vec<Vec<C>> {
                 v[p] = -m[r][free];
             }
             let norm = v.iter().map(|z| z.norm_sqr()).sum::<f64>().sqrt();
-            let sign = largest_sign(&v);
-            v.into_iter().map(|z| z * sign / norm).collect()
+            let turn = to_positive(&v);
+            v.into_iter().map(|z| z * turn / norm).collect()
         })
         .collect()
 }
 
-/// The sign that makes the largest entry of real `v`, the first of equal
-/// ones, positive: which of an eigenvector and its opposite is given. The
-/// current core gives this one of nearly every symmetric matrix; of others
-/// its choice follows no rule. 1 for a complex vector.
-fn largest_sign(v: &[C]) -> f64 {
-    if v.iter().any(|z| z.im.abs() > 1e-14) {
-        return 1.0;
-    }
-    let largest = v.iter().fold(0.0f64, |best, z| {
-        if z.re.abs() > best.abs() * (1.0 + 1e-9) {
-            z.re
+/// The factor of size 1 that makes the largest entry of `v`, the first of
+/// those equal up to rounding, real and positive: which multiple of an
+/// eigenvector is given (eigenDecomposition.sign, #4826).
+fn to_positive(v: &[C]) -> C {
+    let largest = v.iter().fold(C::new(0.0, 0.0), |best, &z| {
+        if z.norm() > best.norm() * (1.0 + 1e-9) {
+            z
         } else {
             best
         }
     });
-    if largest < 0.0 { -1.0 } else { 1.0 }
+    // A real one's exactly, with no roundoff.
+    match (largest.norm(), largest.im) {
+        (0.0, _) => C::new(1.0, 0.0),
+        (_, 0.0) => C::new(largest.re.signum(), 0.0),
+        (size, _) => largest.conj() / size,
+    }
 }
 
 /// `v` with roundoff cleared: an imaginary part negligible beside the
