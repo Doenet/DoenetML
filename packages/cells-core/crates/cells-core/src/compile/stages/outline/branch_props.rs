@@ -1181,6 +1181,11 @@ impl Outlining<'_> {
                         {
                             self.make_branch_item(cid, Box::new([]), scope, m, i, expr, &rest);
                         }
+                        // And one into an iteration that is a conditional
+                        // showing lists of points (#4584).
+                        if self.rd().shows_lists_of_points(cid) && self.is_an_iteration(at, id) {
+                            self.make_branch_item(cid, Box::new([]), scope, m, i, expr, &rest);
+                        }
                         continue;
                     }
                     let own = el.name != StrId::NONE
@@ -1235,6 +1240,18 @@ impl Outlining<'_> {
             }
         }
         out
+    }
+
+    /// Whether element `e` of template `t` is all that an iteration of the
+    /// repeat named `id` holds.
+    fn is_an_iteration(&self, (t, e): (TemplateId, ElemId), id: NameId) -> bool {
+        self.rd().only_elem(t) == Some(e)
+            && self.outlined(t).parent.is_some_and(|(rt, re)| {
+                let repeat = &self.outlined(rt).elems[re.index()];
+                matches!(repeat.body, Body::Repeat { .. })
+                    && repeat.name != StrId::NONE
+                    && self.settled.names.id_of(self.dast, repeat.name) == Some(id)
+            })
     }
 
     /// Make the clones of each copied group interface path `path` names in

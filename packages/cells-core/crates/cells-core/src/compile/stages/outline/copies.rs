@@ -3591,8 +3591,7 @@ impl Outlining<'_> {
         // math, a repeat's `$r[1]`): the list of it alone (LISTS-1.8,
         // #4579).
         // A group of one stands in as its component (ADR 0076 §5, #4747).
-        if blank
-            && tag == "list"
+        if tag == "list"
             && plan.prop.is_none()
             && plan.entries.is_empty()
             && let Ok((Some(rt), at)) = self.rd().ref_target(&self.ar, t, p)
@@ -3602,17 +3601,15 @@ impl Outlining<'_> {
                         self.outlined(rt_t).elems[one.index()].component_type
                     })
                 }
-                // A conditional that always shows one value of a type is that
-                // value. One with no `<else>` is refused: the list of it is
-                // empty while it shows none (#4457).
+                // A conditional that shows one component of a type is that
+                // component; while it shows none, the list has none of it
+                // (VALUES-1.2).
                 Some((rt_t, re))
-                    if matches!(self.outlined(rt_t).elems[re.index()].body,
-                        Body::Choice(c) if !self.rd().nothing_in_some(c)
-                            && self.settled.choices[c.index()].conditions.iter().any(Option::is_none)) =>
+                    if matches!(self.outlined(rt_t).elems[re.index()].body, Body::Choice(_)) =>
                 {
                     self.rd()
                         .elem_author_type(rt_t, re)
-                        .filter(|&ty| is_one_value(ty))
+                        .filter(|&ty| is_one_value(ty) || ty == ComponentType::Point)
                         .unwrap_or(rt)
                 }
                 _ => rt,

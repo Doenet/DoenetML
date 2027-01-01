@@ -5761,7 +5761,11 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn indexed_grid_line(&self) -> Option<(LiveCount, usize)> {
         let of = self.p.rd.grid_line_length(self.t, self.e)?;
         let n = self.p.rd.grid_point_list(self.t, self.e)?.len();
-        let count = LiveCount { of, by_index: true };
+        let count = LiveCount {
+            of,
+            by_index: true,
+            shown: false,
+        };
         Some((count, n))
     }
 
@@ -5769,11 +5773,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// [`Self::capped_items`]: its count, and one to each of the first
     /// `cap`, or as many as the DoenetML fixes. None for anything else, and
     /// for one whose count is written, whose points are read as they are.
+    /// Of a conditional that shows a point at times, that one.
     pub(crate) fn repeated_points(
         &mut self,
         p: RefId,
         cap: usize,
     ) -> Option<(LiveCount, Vec<RefId>)> {
+        if let Some(of) = self.p.shown_at_times(self.t, &[ListPiece::Reference(p)]) {
+            let count = LiveCount {
+                shown: true,
+                ..LiveCount::of(of)
+            };
+            return Some((count, vec![self.p.shown_item(self.t, p)?]));
+        }
         if !(self.p.rd).names_repeat_of_points(&self.p.ar, self.t, p)
             || self.p.repeat_point_refs(self.t, p).is_some()
         {
@@ -8204,6 +8216,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 LiveCount {
                     of: count,
                     by_index,
+                    shown: false,
                 },
                 items,
             ));

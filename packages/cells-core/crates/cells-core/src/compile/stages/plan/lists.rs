@@ -81,6 +81,9 @@ pub(crate) struct LiveCount {
     /// Whether it is the count of the one list an index names (`$c[$i]`):
     /// one, a blank item, while the index names none (LISTS-2.5).
     pub by_index: bool,
+    /// Whether it is the case a conditional shows, 0 for none: one item, or
+    /// none (CHOICES-1.8).
+    pub shown: bool,
 }
 
 impl LiveCount {
@@ -89,12 +92,16 @@ impl LiveCount {
         LiveCount {
             of,
             by_index: false,
+            shown: false,
         }
     }
 
     /// The port of `wiring` that holds it.
     pub(crate) fn port(self, wiring: &mut ElemWiring) -> crate::compile::ir::Port {
         let n = wiring.hidden(Source::reference(self.of));
+        if self.shown {
+            return wiring.hidden(Source::computed_k(OpSpec::Min, n, 1.0));
+        }
         if !self.by_index {
             return n;
         }
@@ -4356,6 +4363,18 @@ impl<'a> Planning<'a> {
                     // refused, not read as one point (#2989).
                     Splice::Value if self.names_maths(t, p) => {
                         return Err(crate::compile::read::points_in_a_math());
+                    }
+                    // One a conditional shows at times: a list of a live
+                    // length in the next compile (CHOICES-1.8).
+                    Splice::Value
+                        if self.rd.own_row(t, e).component_type == Role::PointValues.ty()
+                            && self.rd.own_row(t, e).node != NodeId::NONE
+                            && self.shows_none_at_times(t, p) =>
+                    {
+                        return Err(Error::NeedLiveLists {
+                            cap: vec![self.rd.own_row(t, e).node],
+                            otherwise: Box::new(crate::compile::read::live_points()),
+                        });
                     }
                     Splice::Value => match self.rd.array_items_of_plan(&self.ar, t, p)? {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),

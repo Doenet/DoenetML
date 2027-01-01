@@ -9637,6 +9637,31 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(x);
                     after_iface = true;
                 }
+                // `$a[1][2]`: an iteration that is a conditional whose cases
+                // hold lists of points: the point the element made in each
+                // case for it is (#4584).
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && prop.is_none()
+                    && entries.is_empty()
+                    && !steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                    && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    && self.shows_lists_of_points(cid)
+                    && let Some(rest) = self.names_after(m, first + i)
+                    && let index = self.plan_index(ar, t, scope, expr, display)?
+                    && let Some(id) = self.branch_item(ar, cid, &[], &index, &rest, hops, &steps)
+                {
+                    steps.push(Step::Iface(cid, Box::new([id])));
+                    return Ok(ar.push_ref(RefPlan {
+                        then: None,
+                        hops,
+                        steps,
+                        prop: None,
+                        entries: Vec::new(),
+                        display: RefDisplay::Written,
+                        node: m,
+                    }));
+                }
                 // `$cc[2]`, `$s[2]`: a conditional, or a select that picks
                 // one, whose every branch shows one component of types that
                 // join, stands for what it shows, and the index reads into
@@ -9657,13 +9682,8 @@ impl<'a> SourceReader<'a> {
                     && self.branches_alike(&def.branches).is_some()
                     // Lists of points are read case by case, below: each is
                     // a point of its own (#4584); not yet in an iteration.
-                    && !(def.reactive
-                        && steps.iter().all(|s| matches!(s, Step::Elem(_)))
-                        && def.branches.iter().all(|&b| {
-                            self.iface_member(b, &[]).is_some_and(|x| {
-                                self.elem(b, x).component_type.holds_list_points()
-                            })
-                        }))
+                    && !(steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                        && self.shows_lists_of_points(cid))
                 {
                     let b = def.branches[0];
                     // A group of one there stands for its component, as
@@ -15680,6 +15700,17 @@ impl<'a> SourceReader<'a> {
             steps.push(Step::Iface(cid, Box::new([])));
         }
         Some(cid)
+    }
+
+    /// Whether `cid` is a conditional each case of which shows a list of
+    /// points.
+    pub(in crate::compile) fn shows_lists_of_points(&self, cid: ChoiceId) -> bool {
+        let def = self.choice(cid);
+        def.reactive
+            && def.branches.iter().all(|&b| {
+                self.iface_member(b, &[])
+                    .is_some_and(|x| self.elem(b, x).component_type.holds_list_points())
+            })
     }
 
     /// Whether select `cid` picks several, of options that hold one
