@@ -101,6 +101,8 @@ const COLLECTIONS: &[&str] = &[
 
 /// The tags of one value.
 const VALUES: &[&str] = &["number", "math", "text", "boolean", "integer"];
+/// The tags of one that is a tuple where maths are computed over.
+const TUPLES: &[&str] = &["point", "vector"];
 /// The tags of a list of values, by a literal `type` or none for `list`.
 const LISTS: &[&str] = &["list", "numberList", "mathList", "textList", "booleanList"];
 
@@ -701,10 +703,16 @@ impl Dast {
                 if self.str(choice) != "conditionalContent" {
                     continue;
                 }
-                let (shows, held) = self.shows(choice, &named, self.typed_list(n).is_some());
+                let typed = self.typed_list(n);
+                // A list, a sort or a shuffle of points reads them itself.
+                let tuples = typed == Some("math")
+                    || typed.is_none() && !self.is_in(n, LISTS) && !self.is_in(n, COLLECTIONS);
+                let (shows, held) = self.shows(choice, &named, typed.is_some(), tuples);
                 if shows != Shows::Any {
                     continue;
                 }
+                // Points and vectors as the tuples they are there.
+                let tuple = held.iter().any(|&(_, x)| self.is_in(x, TUPLES));
                 // A case that is a reference to a value is an extend of it.
                 let values: Vec<_> = held
                     .iter()
@@ -761,7 +769,7 @@ impl Dast {
                     }
                 }
                 if !alone {
-                    out.push((n, k, k, Made::List(None)));
+                    out.push((n, k, k, Made::List(tuple.then_some("math"))));
                 }
             }
         }
@@ -921,12 +929,14 @@ impl Dast {
 
     /// What `<conditionalContent>` `n` shows, with what each of its cases
     /// that holds something holds, and that one's parent.
-    /// `typed` where text in a case is an entry of a list's type.
+    /// `typed` where text in a case is an entry of a list's type, and
+    /// `tuples` where a point there is one value, a tuple.
     fn shows(
         &self,
         n: NodeId,
         named: &[(&str, NodeId)],
         typed: bool,
+        tuples: bool,
     ) -> (Shows, Vec<(NodeId, NodeId)>) {
         let mut one = self.always(n);
         let cases = self.cases_hold(n);
@@ -934,8 +944,11 @@ impl Dast {
         for (case, held) in cases {
             match held[..] {
                 [] => one = false,
-                [k] if self.is_in(k, VALUES) || self.is_in(k, LISTS) => {
-                    one &= self.is_in(k, VALUES);
+                [k] if self.is_in(k, VALUES)
+                    || self.is_in(k, LISTS)
+                    || tuples && self.is_in(k, TUPLES) =>
+                {
+                    one &= !self.is_in(k, LISTS);
                     each.push((case, k));
                 }
                 [k] if self.kind(k) == NodeKind::Macro && self.may_be_values(k, named) => {

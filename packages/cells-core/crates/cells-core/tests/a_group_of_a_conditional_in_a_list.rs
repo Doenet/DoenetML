@@ -103,3 +103,59 @@ fn a_group_of_a_reference_to_a_boolean() {
     let mixes = doc.diagnostics();
     assert_eq!(mixes.iter().filter(|d| d.code == "doenet-w0203").count(), 2);
 }
+
+/// A point or a vector shown at times is no operand and no item of a list of
+/// maths while it isn't (CHOICES-1.8): it was a tuple of blanks.
+#[test]
+fn a_point_or_a_vector_shown_at_times() {
+    for tag in ["point", "vector"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><setup><conditionalContent name="k" condition="$b"><{tag}>(1,2)</{tag}></conditionalContent></setup>
+            <p name="p"><sum>$k (1,1)</sum>|<mean><group>$k</group> (1,1)</mean>|<list type="math">$k (3,4)</list>|<count>$k 1</count>|<product>$k 2</product></p>"#,
+        ))
+        .unwrap();
+        for (b, shown) in [
+            (0.0, "(1, 1)|(1, 1)/1|(3, 4)|1|2"),
+            (
+                1.0,
+                "(1, 2) + (1, 1)|((1, 2) + (1, 1))/2|(1, 2), (3, 4)|2|(1, 2) * 2",
+            ),
+            (0.0, "(1, 1)|(1, 1)/1|(3, 4)|1|2"),
+        ] {
+            set(&mut doc, "b", "value", b);
+            assert_eq!(text(&doc, "p"), shown, "{tag} {b}");
+        }
+    }
+}
+
+/// A group of a point shown at times in a list of points likewise: the list
+/// showed it always. So did a list of vectors one shown at times, which has no
+/// live length: an error.
+#[test]
+fn a_group_of_a_point_in_a_list_of_points() {
+    for group in [
+        "<group>$k</group>",
+        r#"<group><conditionalContent condition="$b"><point>(1,2)</point></conditionalContent></group>"#,
+        "$g",
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><setup><conditionalContent name="k" condition="$b"><point>(1,2)</point></conditionalContent><group name="g">$k</group></setup>
+            <p name="p"><list>{group} (3,4)</list></p>"#,
+        ))
+        .unwrap();
+        for (b, shown) in [(0.0, "(3, 4)"), (1.0, "(1, 2), (3, 4)"), (0.0, "(3, 4)")] {
+            set(&mut doc, "b", "value", b);
+            assert_eq!(text(&doc, "p"), shown, "{group} {b}");
+        }
+    }
+    let doc = load(
+        r#"<booleanInput name="b"/><p name="p"><list><conditionalContent condition="$b"><vector>(1,2)</vector></conditionalContent></list></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported")
+    );
+}

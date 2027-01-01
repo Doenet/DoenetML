@@ -5918,6 +5918,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 shown: true,
                 ..LiveCount::of(of)
             };
+            let p = self.p.conditional_in_groups(self.t, p).unwrap_or(p);
             return Some((count, vec![self.p.shown_item(self.t, p)?]));
         }
         if (self.p.rd).names_repeat_of_several_points(&mut self.p.ar, self.t, p) {

@@ -1399,7 +1399,7 @@ impl<'a> Planning<'a> {
 
     /// The conditional that reference `p` of template `t`, to a group, names
     /// through groups of one; None for any other reference.
-    fn conditional_in_groups(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+    pub(super) fn conditional_in_groups(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
         let q = self.through_one(t, p).unwrap_or(p);
         // Or refers to (`<group>$k</group>`).
         let q = self.rd.through_groups_of_a_ref(&mut self.ar, t, q);
@@ -4486,7 +4486,13 @@ impl<'a> Planning<'a> {
         max: f64,
     ) -> Result<Vec<GivenPoint>> {
         let mut out = Vec::with_capacity(pieces.len());
-        for piece in pieces {
+        for mut piece in pieces {
+            // A group of one conditional is it (LISTS-2.4, #4457).
+            if let ListPiece::Reference(p) | ListPiece::Element(p) = &mut piece
+                && let Some(q) = self.conditional_in_groups(t, *p)
+            {
+                *p = q;
+            }
             match piece {
                 ListPiece::Text(text) => {
                     let mut toks = Vec::new();
