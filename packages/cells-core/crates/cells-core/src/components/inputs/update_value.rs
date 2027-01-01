@@ -1424,11 +1424,13 @@ fn simplified(
     wiring: &mut ElemWiring,
     id: ExprId,
     (post, level): (Post, Option<RefId>),
-) -> Wire {
+) -> Result<Wire> {
     let expr = Source::Flow(Flow::MathHandle(id, post)).into();
     match level {
-        Some(p) => crate::components::values::math::simplified_by(ctx, wiring, expr, p, false),
-        None => expr,
+        Some(p) => {
+            crate::components::values::math::simplified_by(ctx, wiring, expr, p, false, None)
+        }
+        None => Ok(expr),
     }
 }
 
@@ -1492,7 +1494,7 @@ fn new_value(
             let value = Source::reference(*p);
             match ctx.operand_expr(&value) {
                 Some(id) => {
-                    let expr = simplified(ctx, wiring, id, post.unwrap_or((Post::None, None)));
+                    let expr = simplified(ctx, wiring, id, post.unwrap_or((Post::None, None)))?;
                     let by = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
                     let (expr, number) = (wiring.hidden_wire(expr), wiring.hidden(value));
                     Source::held_by(by, expr, number).into()
@@ -1529,7 +1531,7 @@ fn new_value(
                     true => (Post::Simplify, None),
                     false => post.unwrap_or((Post::None, None)),
                 };
-                simplified(ctx, wiring, id, post)
+                simplified(ctx, wiring, id, post)?
             }
             // Math text: the expression when the type pass reads it as one
             // (ADR 0043), `post` applied, else its number.
@@ -1537,7 +1539,7 @@ fn new_value(
                 // Held as the type pass types what is written, simplified
                 // or not.
                 let by = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
-                let expr = simplified(ctx, wiring, id, post);
+                let expr = simplified(ctx, wiring, id, post)?;
                 let expr = wiring.hidden_wire(expr);
                 let number = wiring.hidden(Source::math(id));
                 Source::held_by(by, expr, number).into()

@@ -1907,7 +1907,7 @@ impl<'a> Planning<'a> {
         };
         let mut ctx = PlanCtx::new(self, t, e, record, Vec::new(), math);
         let wiring = plan(&mut ctx)?;
-        let wiring = ctx.with_count_read(wiring);
+        let wiring = ctx.with_count_read(wiring)?;
         self.store_wiring(t, e, wiring);
         Ok(())
     }
@@ -3487,7 +3487,7 @@ impl<'a> Planning<'a> {
         let outer_given = self.given_here;
         self.given_here = inherited.given.or(outer_given);
         let mut ctx = PlanCtx::new(self, t, e, record, inherited.bases, inherited.math);
-        let wiring = plan(&mut ctx).map(|wiring| ctx.with_count_read(wiring));
+        let wiring = plan(&mut ctx).and_then(|wiring| ctx.with_count_read(wiring));
         self.ar.written_at = outer;
         self.given_here = outer_given;
         let mut wiring = wiring?;

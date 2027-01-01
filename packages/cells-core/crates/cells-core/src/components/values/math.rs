@@ -534,18 +534,61 @@ pub(crate) fn told_word(
 
 /// Math `expr` simplified as `level`, the reference its element's
 /// `simplify` is written as, says as the document runs (ATTRIBUTES-1.2,
-/// #5710, #5362).
+/// #5710, #5362), under its `assumptions` while that is fully.
 pub(crate) fn simplified_by(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     expr: Wire,
     level: RefId,
     expand: bool,
-) -> Wire {
+    assumptions: Option<&[crate::dast::NodeId]>,
+) -> Result<Wire> {
     let level = word_of(ctx, wiring, "simplify", level, SIMPLIFY);
-    let inputs = vec![wiring.hidden_wire(expr), wiring.hidden(level)];
+    let (expr, level) = (wiring.hidden_wire(expr), wiring.hidden(level));
+    let assumed = match assumptions {
+        Some(nodes) => Some(assumed(ctx, wiring, nodes)?),
+        None => None,
+    };
+    Ok(leveled(ctx, wiring, expr, level, expand, assumed).into())
+}
+
+/// What an `assumptions` written as `nodes` says, as a port.
+fn assumed(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+) -> Result<Port> {
+    let id = crate::components::operators::over_math::attr_math(ctx, nodes)?;
+    Ok(wiring.hidden(Source::sym_expr(id, Post::None)))
+}
+
+/// Math `made` simplified as the text `level` says as the document runs,
+/// expanded too if `expand`; under what `assumed` holds while it says to
+/// simplify fully, the only level that assumes (ADR 0102).
+fn leveled(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    made: Port,
+    level: Port,
+    expand: bool,
+    assumed: Option<Port>,
+) -> Source {
     let to = crate::program::NormalizeFor::Math;
-    Wire::computed(OpSpec::Sym(SymKind::NormalizeBy { expand, to }), inputs)
+    let by = OpSpec::Sym(SymKind::NormalizeBy { expand, to });
+    let plain = Source::computed(by, vec![made, level]);
+    let Some(assumed) = assumed else {
+        return plain;
+    };
+    let full = ctx.intern("full");
+    let full = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(full))));
+    let is_full = OpSpec::Sym(SymKind::TextPlace { n: 1 });
+    let is_full = wiring.hidden(Source::computed(is_full, vec![level, full]));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, is_full, 1.0));
+    let assuming = OpSpec::Sym(SymKind::SimplifyAssuming { expand });
+    let assuming = Source::computed(assuming, vec![made, assumed]);
+    let sides = [plain, assuming].map(|side| wiring.hidden(side));
+    let choose = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
+    Source::computed(choose, vec![pick, sides[0], sides[1]])
 }
 
 /// A value of another type in setting `attr` of words: an error at the
@@ -961,21 +1004,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
         if !own_level {
             wiring.replace(at.simplify, Source::own(level));
         }
-        let leveled = |expand: bool| {
-            let to = crate::program::NormalizeFor::Math;
-            let by = OpSpec::Sym(SymKind::NormalizeBy { expand, to });
-            Source::computed(by, vec![made, level])
+        let assumed = match &attrs.assumptions {
+            Some(nodes) => Some(assumed(ctx, &mut wiring, nodes)?),
+            None => None,
         };
         let expr = match live_expand {
             // Expanded while the value `expand` names is true (#5710).
             Some(on) => {
                 let on = wiring.hidden(on);
                 let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
-                let sides = [false, true].map(|expand| wiring.hidden(leveled(expand)));
+                let sides = [false, true].map(|expand| {
+                    let side = leveled(ctx, &mut wiring, made, level, expand, assumed);
+                    wiring.hidden(side)
+                });
                 let choose = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
                 Source::computed(choose, vec![pick, sides[0], sides[1]])
             }
-            None => leveled(expand),
+            None => leveled(ctx, &mut wiring, made, level, expand, assumed),
         };
         wiring.replace(at.expr, expr);
     }

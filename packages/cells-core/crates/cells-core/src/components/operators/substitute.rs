@@ -163,7 +163,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         vec![original, matched, replacement],
     );
     let expr = match level {
-        Some(p) => simplified_by(ctx, &mut wiring, expr, p, false),
+        Some(p) => simplified_by(ctx, &mut wiring, expr, p, false, None)?,
         None => expr,
     };
     let value = over_math::value(&mut wiring, at.expr, Wire::absent());

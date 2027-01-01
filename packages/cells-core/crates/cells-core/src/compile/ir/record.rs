@@ -2494,11 +2494,9 @@ impl Reader<'_> {
             };
         if literal_only && self.attr_text(a).is_none() {
             // Done to its value after its operator, as the document runs.
-            if ComponentType::from_tag(d.str(node))
-                .is_some_and(|ty| crate::components::operators::over_math::simplifies_after(ty, decl))
-                // A full one assumes as the document loads (ADR 0102).
-                && d.attr_peek(node, "assumptions").is_none()
-                && let Some(m) = self.single_macro(a)
+            if ComponentType::from_tag(d.str(node)).is_some_and(|ty| {
+                crate::components::operators::over_math::simplifies_after(ty, decl)
+            }) && let Some(m) = self.single_macro(a)
             {
                 return Ok(AttrValue::Ref(self.plan_ref(ar, t, scope, m)?));
             }

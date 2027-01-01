@@ -1623,7 +1623,7 @@ impl<'a> Planning<'a> {
         let record = self.parsed.record(t, e)?;
         let mut ctx = ctx::PlanCtx::new(self, t, e, record, Vec::new(), None);
         let wiring = plan(&mut ctx)?;
-        let wiring = ctx.with_count_read(wiring);
+        let wiring = ctx.with_count_read(wiring)?;
         self.store_wiring(t, e, wiring);
         Ok(())
     }
@@ -1664,7 +1664,7 @@ impl<'a> Planning<'a> {
         };
         let mut ctx = ctx::PlanCtx::new(self, t, e, record, bases, math);
         let wiring = plan(&mut ctx)?;
-        let wiring = ctx.with_count_read(wiring);
+        let wiring = ctx.with_count_read(wiring)?;
         self.store_wiring(t, e, wiring);
         Ok(())
     }

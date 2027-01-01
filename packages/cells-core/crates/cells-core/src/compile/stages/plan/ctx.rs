@@ -135,10 +135,10 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
     }
 
     /// `wiring` with the port [`Self::check_count`] asked for.
-    pub(super) fn with_count_read(&mut self, mut wiring: ElemWiring) -> ElemWiring {
+    pub(super) fn with_count_read(&mut self, mut wiring: ElemWiring) -> Result<ElemWiring> {
         wiring.count_read = self.count_read.take().map(|read| wiring.hidden(read));
-        self.done_while(&mut wiring);
-        wiring
+        self.done_while(&mut wiring)?;
+        Ok(wiring)
     }
 
     /// Where a reference gives the element's `expand`
@@ -147,7 +147,7 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
     /// the expression planned in `wiring` without them, simplified as the
     /// word named says and expanded while the boolean named is true
     /// (ATTRIBUTES-1.2, #3010).
-    fn done_while(&mut self, wiring: &mut ElemWiring) {
+    fn done_while(&mut self, wiring: &mut ElemWiring) -> Result<()> {
         use crate::components::AttrKind;
         use crate::components::operators::over_math::simplifies_after;
         use crate::components::values::math::simplified_by;
@@ -166,18 +166,20 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
             }
         });
         if on.is_none() && after.is_none() {
-            return;
+            return Ok(());
         }
         let Some(expr) = ty.expression_prop().map(Port::table) else {
-            return;
+            return Ok(());
         };
+        let assumptions = (attributes.iter().position(|a| a.name == "assumptions"))
+            .and_then(|i| self.record.math(declared(i)));
         let simplify = (attributes.iter().position(|a| a.name == "simplify"))
             .and_then(|i| self.record.text_or_ref(declared(i)));
         let planned = wiring.take(expr);
         if matches!(planned, Source::Leaf(Leaf::Const(v)) if v.to_bits() == crate::compile::NO_VALUE.to_bits())
         {
             wiring.replace(expr, planned);
-            return;
+            return Ok(());
         }
         // A number where what it is over is all numbers, as with the word
         // written, which none of them change.
@@ -190,13 +192,15 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
         };
         let plain = wiring.hidden(planned);
         let simplified = |ctx: &mut Self, wiring: &mut ElemWiring, p: RefId, expand: bool| {
-            let simplified = simplified_by(ctx, wiring, Wire::own(plain), p, expand);
-            wiring.hidden(simplified.source)
+            let assumptions = assumptions.as_deref();
+            let expr = Wire::own(plain);
+            let simplified = simplified_by(ctx, wiring, expr, p, expand, assumptions)?;
+            Ok::<Port, Error>(wiring.hidden(simplified.source))
         };
         let off = match after {
             Some(p) => {
                 let expand = on.is_none() && expand.is_some_and(|a| self.record.bool(a, false));
-                simplified(self, wiring, p, expand)
+                simplified(self, wiring, p, expand)?
             }
             None => plain,
         };
@@ -204,7 +208,7 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
             None => off,
             Some(on) => {
                 let expanded = match simplify {
-                    Some(crate::components::OrRef::Ref(p)) => simplified(self, wiring, p, true),
+                    Some(crate::components::OrRef::Ref(p)) => simplified(self, wiring, p, true)?,
                     written => {
                         let level = match written {
                             Some(crate::components::OrRef::Literal(text)) => simplify_level(&text),
@@ -227,6 +231,7 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
             None => Source::own(done),
         };
         wiring.replace(expr, source);
+        Ok(())
     }
 }
 
