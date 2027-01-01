@@ -337,12 +337,6 @@ doenetML: |
     <p name="p">$$z(0) $$q(0) $$k(0) $$s(0)</p><p name="r">$$z(2) $$q(2) $$k(2)</p>
 expect:
     showsOf: [{ name: p, shows: "NaN NaN NaN NaN" }, { name: r, shows: "1 2 0" }]
-expectedFailures:
-    cells:
-        ref: "#5288"
-        reason: "1, 0 and 0"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

@@ -4011,6 +4011,8 @@ impl Engine {
             return crate::program::MISSING;
         }
         match var {
+            // The engine cancels `x/x` before it reads `x`.
+            Some(at) if has_zero_over_zero(e, at) => f64::NAN,
             Some((name, x)) => {
                 let mut b = HashMap::with_capacity(1);
                 b.insert(name.to_string(), x);
@@ -4955,6 +4957,14 @@ fn or_f64(v: f64, e: &Expr, var: Option<(&str, f64)>) -> f64 {
     } else {
         v
     }
+}
+
+/// Whether a quotient in `e` is `0/0` at the value `at` gives its variable,
+/// which has no value (VALUES-2.3, #5288).
+fn has_zero_over_zero(e: &Expr, at: (&str, f64)) -> bool {
+    let zero = |e: &Expr| super::workarounds::evaluate_f64(e, Some(at)) == 0.0;
+    matches!(e, Expr::Div(a, b) if zero(b) && zero(a))
+        || e.children().into_iter().any(|e| has_zero_over_zero(e, at))
 }
 
 fn real(c: Option<num_complex::Complex64>) -> f64 {

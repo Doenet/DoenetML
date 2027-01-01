@@ -2608,12 +2608,6 @@ doenetML: |
     <setup><function name="f" minima="(-7,7)" maxima="(120,9)"/><function name="g" minima="(500,1)" maxima="(-300,7)"/></setup>
     <p name="p">$f.minima|$f.maxima|$g.minima|$g.maxima</p>
 expect: { showsOf: [{ name: p, shows: "( -7, 7 )|( 120, 9 )|( 500, 1 )|( -300, 7 )" }] }
-expectedFailures:
-    cells:
-        ref: "#5227"
-        reason: "missed"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
