@@ -1464,11 +1464,8 @@ fn answers_made_of_nothing<'d, I: Iterator<Item = &'d Diagnostic>>(
     out
 }
 
-/// [`plan_and_check_counting`], with what a wrapper holds that isn't counted
-/// told first ([`uncounted`]): what holds nothing, and, once a compile has
-/// found them, what is in error beside another component. Where that finds
-/// more, or less, the document is compiled again with it, and only the last
-/// compile's errors are given.
+/// [`plan_until_checked`], with what `check` found on the plan it returns.
+/// Only this is generic, so the compile's loop is built once.
 fn plan_and_check<T>(
     dast: &Dast,
     errors: &mut Vec<Diagnostic>,
@@ -1476,13 +1473,39 @@ fn plan_and_check<T>(
     host: HostSettings,
     mut check: impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
 ) -> Result<(Plans, T)> {
+    let mut found = None;
+    let plans = plan_until_checked(dast, errors, share, host, &mut |dast, plans| {
+        found = Some(check(dast, plans)?);
+        Ok(())
+    })?;
+    Ok((
+        plans,
+        found.expect("the plans returned are ones that checked"),
+    ))
+}
+
+/// What checks a plan, and fails on the element to box.
+type Check<'a> = &'a mut dyn FnMut(&Dast, &mut Plans) -> std::result::Result<(), Failure>;
+
+/// [`plan_and_check_counting`], with what a wrapper holds that isn't counted
+/// told first ([`uncounted`]): what holds nothing, and, once a compile has
+/// found them, what is in error beside another component. Where that finds
+/// more, or less, the document is compiled again with it, and only the last
+/// compile's errors are given.
+fn plan_until_checked(
+    dast: &Dast,
+    errors: &mut Vec<Diagnostic>,
+    share: bool,
+    host: HostSettings,
+    check: Check<'_>,
+) -> Result<Plans> {
     let given = errors.len();
     let mut found = uncounted::uncounted(dast, &HashSet::default(), &HashSet::default());
     let mut counted: HashSet<NodeId> = HashSet::default();
     // Each time finds what the one before hid, so a few do.
     for _ in 0..6 {
-        let (plans, checked, boxed) =
-            plan_and_check_counting(dast, errors, share, host.clone(), &found, &mut check)?;
+        let (plans, boxed) =
+            plan_and_check_counting(dast, errors, share, host.clone(), &found, check)?;
         let mut in_error = boxed;
         in_error.extend(
             (errors.iter())
@@ -1493,14 +1516,13 @@ fn plan_and_check<T>(
         counted.extend(found.not_in_error(dast, &in_error));
         let now = uncounted::uncounted(dast, &in_error, &counted);
         if now == found {
-            return Ok((plans, checked));
+            return Ok(plans);
         }
         errors.truncate(given);
         found = now;
     }
-    let (plans, checked, _) =
-        plan_and_check_counting(dast, errors, share, host, &found, &mut check)?;
-    Ok((plans, checked))
+    let (plans, _) = plan_and_check_counting(dast, errors, share, host, &found, check)?;
+    Ok(plans)
 }
 
 /// The compile's loop: plan `dast`, boxing every element that fails where
@@ -1513,14 +1535,14 @@ fn plan_and_check<T>(
 /// the author wrote) fails it, after its error joins `errors` too. `share` runs the
 /// sharing stage. Every stage and `check` borrow `dast`; the
 /// loop returns the plans that checked, made from it.
-fn plan_and_check_counting<T>(
+fn plan_and_check_counting(
     dast: &Dast,
     errors: &mut Vec<Diagnostic>,
     share: bool,
     mut host: HostSettings,
     uncounted: &uncounted::Uncounted,
-    check: &mut impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
-) -> Result<(Plans, T, HashSet<NodeId>)> {
+    check: Check<'_>,
+) -> Result<(Plans, HashSet<NodeId>)> {
     let mut boxed: HashSet<NodeId> = HashSet::default();
     // What a cycle boxed: a select there keeps its variants info beside
     // the error, as the current core gives both; any other box reports its
@@ -1791,7 +1813,7 @@ fn plan_and_check_counting<T>(
         });
         plans.unscored.extend(made_of_nothing);
         match check(dast, &mut plans) {
-            Ok(checked) => {
+            Ok(()) => {
                 crate::trace::count("boxed", boxed_here.len());
                 boxed.extend(boxed_here.iter().filter_map(|d| d.node));
                 errors.extend(boxed_here);
@@ -1814,7 +1836,7 @@ fn plan_and_check_counting<T>(
                         d.attribute = None;
                     }
                 }
-                return Ok((plans, checked, boxed));
+                return Ok((plans, boxed));
             }
             Err(f) => {
                 // Collections of more items than is read of them: compiled
