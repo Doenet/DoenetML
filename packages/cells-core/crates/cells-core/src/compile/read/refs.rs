@@ -6334,8 +6334,8 @@ impl<'a> SourceReader<'a> {
         let r = self
             .walk_ref_upto(ar, t, scope, m, Some(names.len() - 1))
             .ok()?;
-        let plan = ar.refs[r.index()].clone();
-        let ([only], None, Some(&Step::Elem(e))) =
+        let mut plan = ar.refs[r.index()].clone();
+        let ([only], None, Some(&Step::Elem(mut e))) =
             (&plan.entries[..], plan.then.as_ref(), plan.steps.last())
         else {
             return None;
@@ -6353,7 +6353,42 @@ impl<'a> SourceReader<'a> {
         let k = usize::try_from(only.index.constant_value()?)
             .ok()?
             .checked_sub(1)?;
-        let rt = self.template_up(t, plan.hops);
+        let mut rt = self.template_up(t, plan.hops);
+        // An extend with no content of its own, which does not write the property,
+        // has its source's entries (INHERITANCE-2.4, #4378).
+        for _ in 0..8 {
+            let row = &self.outlined(rt).elems[e.index()];
+            let bare = row.node != NodeId::NONE
+                && d.kind(row.node) == NodeKind::Element
+                && crate::components::values::list::holds_sources(row.component_type)
+                && d.attr_peek(row.node, name).is_none()
+                && (d.children(row.node).iter())
+                    .all(|&c| d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty());
+            // As written: read before the extends are planned too.
+            let from = (bare.then(|| d.attr_peek(row.node, "extend")).flatten())
+                .and_then(|a| <&[NodeId; 1]>::try_from(d.attr_children(a)).ok())
+                .filter(|[n]| d.kind(*n) == NodeKind::Macro)
+                .and_then(|&[n]| self.plan_ref_naming(ar, rt, row.name_scope, n).ok());
+            let Some(from) = from else {
+                break;
+            };
+            let from = &ar.refs[from.index()];
+            let (None, [], None, Some(&Step::Elem(x))) =
+                (from.prop, &from.entries[..], &from.then, from.steps.last())
+            else {
+                break;
+            };
+            let at = self.template_up(rt, from.hops);
+            if !from.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                || self.outlined(at).elems[x.index()].component_type != row.component_type
+            {
+                break;
+            }
+            plan.hops += from.hops;
+            plan.steps = from.steps.clone();
+            (rt, e) = (at, x);
+        }
+        (ar.refs[r.index()].hops, ar.refs[r.index()].steps) = (plan.hops, plan.steps.clone());
         let row = &self.outlined(rt).elems[e.index()];
         // A sort's or a shuffle's entry: its row, whose flags are the
         // operand's its order puts there (#4430, #2982).

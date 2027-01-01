@@ -72,3 +72,25 @@ fn a_name_an_entry_lacks_is_told_of_as_one() {
     let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(codes, ["doenet-e0106"]);
 }
+
+#[test]
+fn an_extend_of_a_list_has_its_entries_places() {
+    let mut doc = load(
+        r#"<graph><list name="l" type="math"><math anchor="(5,0)" draggable="false">x</math> y</list></graph><list name="k" extend="$l"/><list name="j" extend="$k"/><p name="p">$j[1].anchor $j[1].draggable $j[1].fixed|$j[2].anchor $j[2].draggable $j[2].fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(5, 0) false false|(0, 0) true false"
+    );
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a"))
+    );
+    drag(&mut doc, "l[2]", 1.0, 2.0);
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(5, 0) false false|(1, 2) true false"
+    );
+}
