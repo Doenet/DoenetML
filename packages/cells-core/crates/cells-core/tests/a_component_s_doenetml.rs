@@ -55,3 +55,22 @@ fn an_input_bound_to_it_is_told_and_changes_nothing() {
     let told = |d: &&cells_core::Diagnostic| d.code == landing;
     assert_eq!(doc.diagnostics().iter().filter(told).count(), 1);
 }
+
+// A saved state is known by the document's version, which the host's source
+// of it is no part of: else work saved without one would not come back.
+#[test]
+fn the_host_s_source_leaves_a_saved_state_s_document_as_it_was() {
+    let src = r#"<mathInput name="mi"/><p name="p">$mi</p>"#;
+    let sourced = || LoadOptions {
+        written: Some(HostSource(Arc::new(|_| Some("<p>x</p>".into())))),
+        ..LoadOptions::default()
+    };
+    let (mut without, _) =
+        Document::load(dast_json(src).as_bytes(), LoadOptions::default()).unwrap();
+    let (mut with, _) = Document::load(dast_json(src).as_bytes(), sourced()).unwrap();
+    assert_eq!(with.save_state(), without.save_state());
+    let cell = without.cell("mi", "value").unwrap();
+    without.request(&[Request { cell, value: 2.0 }]);
+    with.restore_state(&without.save_state()).unwrap();
+    assert_eq!(shown(&with, "p"), "2");
+}

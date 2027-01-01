@@ -263,6 +263,10 @@ pub struct Dast {
     sites: Vec<DastSite>,
     /// What of the tree is the document's, once sites are appended.
     document: Option<DocumentPart>,
+    /// The host's source of each element ([`Dast::written`]). No part of
+    /// the document, so none of its version hash, which a saved state is
+    /// known by: it stands here, as `rare` changes the hash by being there.
+    written: Option<Sources>,
 }
 
 /// The source of an element by its node, as the host has it: None for one
@@ -295,8 +299,6 @@ struct Rare {
     /// The DoenetML the content of an element that shows or edits it was
     /// written as ([`Dast::content_source`]), in node order.
     contents: Vec<(NodeId, StrId)>,
-    /// The host's source of each element ([`Dast::written`]).
-    written: Option<Sources>,
     /// The attributes written empty that are read as not written
     /// ([`Dast::hide_empty_values`]), each with its element, in node
     /// order: each stands just past its element's attributes.
@@ -917,12 +919,12 @@ impl Dast {
 
     /// Reads the source of each element from `written`, the host's.
     pub(crate) fn read_written_from(&mut self, written: std::sync::Arc<WrittenAs>) {
-        self.rare_mut().written = Some(Sources(written));
+        self.written = Some(Sources(written));
     }
 
     /// The source element `n` was written as, where the host has it.
     pub(crate) fn written(&self, n: NodeId) -> Option<String> {
-        let sources = self.rare.as_ref()?.written.as_ref()?;
+        let sources = self.written.as_ref()?;
         (sources.0)(n.index() as u32)
     }
 
