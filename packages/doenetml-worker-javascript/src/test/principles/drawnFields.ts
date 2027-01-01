@@ -172,12 +172,13 @@ function isClickable(
 /** Where a link leads: a web address as written; `#` and the id of the
  * element it scrolls to, its name; `doenet:` and another activity's id, with
  * what follows the id. The JavaScript core sends the id of the element
- * (`targetRendererId`), the cells core its index (`targetId`). */
+ * (`targetRendererId`), the cells core its index (`targetId`). Null where it
+ * leads nowhere: the core sends none of these. */
 function linkOf(
     props: Record<string, any>,
     _element: Drawn,
     flatDast: HeadlessFlatDast,
-): string | undefined {
+): string | null | undefined {
     if (props.targetRendererId) return `#${props.targetRendererId}`;
     if (typeof props.targetId === "number") {
         const target = (flatDast.elements as any)[props.targetId];
@@ -187,7 +188,7 @@ function linkOf(
     if (props.activityId) {
         return `doenet:${props.activityId}${props.activityUrlPostfix ?? ""}`;
     }
-    return typeof props.url === "string" ? props.url : undefined;
+    return props.url ? props.url : null;
 }
 
 /** Where the number of a list item is: `top`, at the top of the item, which
@@ -399,8 +400,8 @@ const FIELDS: Record<string, Field> = {
     },
     link: {
         kinds: new Set(["ref"]),
-        form: "an address, or # and the name of what it leads to",
-        isForm: isText,
+        form: "an address, or # and the name of what it leads to, or null where it leads nowhere",
+        isForm: (value) => value === null || isText(value),
         read: linkOf,
     },
     // How many inputs are drawn as boxes in the math.

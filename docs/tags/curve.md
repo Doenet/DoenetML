@@ -167,6 +167,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: in a graph with reversed bounds, the range not written still runs from the smaller bound to the larger
+principle: graph.crossed-bounds
+doenetML: <graph xMin="8" xMax="-6"><curve name="c"><function>x^2</function></curve></graph>
+expect:
+    references: [{ ref: $c.parMin, value: -6 }, { ref: $c.parMax, value: 8 }]
+    diagnostics: [{ level: info, marks: '<graph xMin="8" xMax="-6"><curve name="c"><function>x^2</function></curve></graph>' }]
+expectedFailures:
+    js:
+        ref: "#4778, #4079"
+        reason: "a tenth of the graph's width is added at each end, and no info"
+        fails:
+            - 'after the load: $c.parMin is'
+            - 'after the load: $c.parMax is'
+            - 'after the load: no info at "<graph xMin'
+    cells:
+        ref: "#5649"
+        reason: "the range runs from 8 to -6"
+        fails:
+            - 'after the load: $c.parMin is'
+            - 'after the load: $c.parMax is'
+```
+
+```yaml case
 name: a parMin or a parMax that isn't a number is an error at it, and the curve is drawn as if it weren't written
 principle: DIAGNOSTICS-2.8
 doenetML: |

@@ -656,12 +656,13 @@ an `n` that names no choice chooses none. A `<choice preSelect>` starts chosen i
 `preselectChoice`; of several, in an input that chooses one, the first as shown, and with
 `selectMultiple`, every one (#3725). What is ignored is a warning at the ignored attribute
 (DIAGNOSTICS-2.8): a `preselectChoice` a `preSelect` wins over, a `preSelect` after the first shown
-in an input that chooses one, and a `preselectChoice` or `preSelect` in an input with `bindValueTo`,
-whose binding decides what is chosen (choiceInput.bind). A `preselectChoice` written as an `n` that
-names no choice is an error at it (DIAGNOSTICS-2.8), and one whose value can change an info
-(DIAGNOSTICS-2.9). What starts chosen isn't an entry: `valueChanged` is `false` until the
-reader chooses (INTERACTION-1.8). The reader's choice replaces it, and a reload keeps the reader's
-choice (SAVING-2.1).
+in an input that chooses one (each of them where the input is shuffled, for which is shown first
+differs by variant, and the diagnostics don't: the warning says that only the first shown counts),
+and a `preselectChoice` or `preSelect` in an input with `bindValueTo`, whose binding decides what is
+chosen (choiceInput.bind). A `preselectChoice` written as an `n` that names no choice is an error at
+it (DIAGNOSTICS-2.8), and one whose value can change an info (DIAGNOSTICS-2.9). What starts chosen
+isn't an entry: `valueChanged` is `false` until the reader chooses (INTERACTION-1.8). The reader's
+choice replaces it, and a reload keeps the reader's choice (SAVING-2.1).
 
 ```yaml case
 name: preselectChoice and preSelect start a choice chosen, and the reader's choice replaces it
@@ -701,7 +702,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: in a shuffled input, preselectChoice counts places as shown, and of several preSelect choices the first shown starts chosen
+name: in a shuffled input, preselectChoice counts places as shown, and of several preSelect choices the first shown starts chosen, with a warning at each
 variants: [1, 2, 3]
 doenetML: |
     <choiceInput name="a" shuffleOrder preselectChoice="2"><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>
@@ -710,6 +711,7 @@ doenetML: |
 expect:
     shows: "[«a2»] [«b1»] «a1», «a2», «a3»|2|«b1», «b2»|1"
     diagnostics:
+        - { level: warning, marks: preSelect }
         - { level: warning, marks: preSelect }
 expectedFailures:
     js:
@@ -1484,11 +1486,12 @@ steps:
 
 **Statement.** A `<choice>` shows what is written in it, as inline content: text, maths, references
 and what they give, a `<conditionalContent>`. `$c.text` is that content's text, a math in it written
-as shown, and the choice input's `choiceTexts` are its choices' texts; a choice is chosen by that
-text (choiceInput.bind). A choice whose content is one math and nothing else, a `<math>`, a
-`<number>`, an `<m>`, an `<me>` or a `<men>` (TYPES-2.1, #3723), has that math as `$c.math`; another
-has a blank. `$c.selected` is
-whether it is chosen. Content of a choice may read the choice's own `selected`, and follows it.
+as shown, a `<p>`'s and a `<title>`'s text among it, but not a footnote's, which is a note on the
+choice that a reader opens, not part of it; and the choice input's `choiceTexts` are its choices'
+texts; a choice is chosen by that text (choiceInput.bind). A choice whose content is one math and
+nothing else, a `<math>`, a `<number>`, an `<m>`, an `<me>` or a `<men>` (TYPES-2.1, #3723), has
+that math as `$c.math`; another has a blank. `$c.selected` is whether it is chosen. Content of a
+choice may read the choice's own `selected`, and follows it.
 
 ```yaml case
 name: a choice's text, its math, and whether it is chosen
@@ -1512,6 +1515,25 @@ steps:
           shows: "[y] cat x²|y|＿|false true"
           references:
               - { ref: $ci.selectedValue, value: y }
+```
+
+```yaml case
+name: a paragraph and a title in a choice are part of its text, and a footnote isn't
+doenetML: |
+    <choiceInput name="ci"><choice name="a"><p>one</p> two<footnote>f</footnote></choice><choice name="b"><title>T</title> four</choice></choiceInput>
+    <p name="p">$a.text|$b.text|$ci.choiceTexts</p>
+expect: { showsOf: [{ name: p, shows: "one two|T four|one two, T four" }] }
+expectedFailures:
+    cells:
+        ref: "#5970"
+        reason: "the footnote's text is counted"
+        fails:
+            - 'after the load: p shows'
+    js:
+        ref: "#5970"
+        reason: "the footnote's text is counted"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ```yaml case

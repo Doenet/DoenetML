@@ -140,7 +140,7 @@ name: the values follow an exclude read from an input, and a blank one excludes 
 doenetML: |
     <mathInput name="ex" prefill="2" />
     <p><repeatForSequence from="1" to="3" exclude="$ex" valueName="v" indexName="i"><text>$i:$v</text></repeatForSequence></p>
-expect: { shows: "[2] 1:1, 2:3" }
+expect: { shows: "[2] 1:1, 2:3", diagnostics: [{ level: info, marks: 'exclude="$ex"' }] }
 steps:
     - do: typeMath
       name: ex
@@ -150,6 +150,17 @@ steps:
       name: ex
       value: ""
       expect: { shows: "[] 1:1, 2:2, 3:3" }
+expectedFailures:
+    cells:
+        ref: "#5973"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$ex\""'
+    js:
+        ref: "#3949"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$ex\""'
 ```
 
 ```yaml case
@@ -157,12 +168,23 @@ name: an exclude from an input, blank at the load or not a number, excludes noth
 doenetML: |
     <mathInput name="ex"/>
     <p><repeatForSequence from="1" to="3" exclude="$ex" valueName="v"><mathInput prefill="$v"/></repeatForSequence></p>
-expect: { shows: "[] [1], [2], [3]" }
+expect: { shows: "[] [1], [2], [3]", diagnostics: [{ level: info, marks: 'exclude="$ex"' }] }
 steps:
     - { do: typeMath, name: ex, value: "x", expect: { shows: "[x] [1], [2], [3]" } }
     - { do: typeMath, name: ex, value: "2", expect: { shows: "[2] [1], [3]" } }
     - { do: typeMath, name: ex, value: "3", expect: { shows: "[3] [1], [2]" } }
     - { do: typeMath, name: ex, value: "", expect: { shows: "[] [1], [2], [3]" } }
+expectedFailures:
+    cells:
+        ref: "#5973"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$ex\""'
+    js:
+        ref: "#3949"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$ex\""'
 ```
 
 ```yaml case

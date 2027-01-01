@@ -246,6 +246,7 @@ expect:
         - { ref: $a.mean, value: 5 }
         - { ref: $b.mean, value: 1 }
     diagnostics:
+        - { level: info, marks: 'exclude="$e"' }
         - { level: info, marks: '<sampleRandomNumbers name="a" type="normalMixture" means="0 $ni" standardDeviations="0" numSamples="3"/>' }
 steps:
     - do: typeMath
@@ -265,11 +266,17 @@ steps:
               - { ref: $b.mean, value: 2 }
               - { ref: $b.variance, value: 0 }
 expectedFailures:
+    cells:
+        ref: "#5973"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$e\""'
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<sampleRandomNumbers name=\"a\" type=\"normalMixture\" means=\"0 $ni\" standardDeviations=\"0\" numSamples=\"3\"/>"'
+            - 'no info at "exclude=\"$e\""'
 ```
 
 ```yaml case
@@ -701,6 +708,7 @@ expect:
     showsOf: [{ name: p, shows: "⟦⟧⟦⟧⟦⟧⟦⟧⟦⟧" }]
     diagnostics:
         - { level: info, marks: 'xMax="$mi"' }
+        - { level: info, marks: '<graph name="f" fixAxes xMax="$mi"/>' }
         - { level: error, marks: 'to="$g.xMax"', quotes: ["$g.xMax", "`<graph>`"] }
         - { level: error, marks: 'to="$f.xMax"', quotes: ["$f.xMax"] }
         - { level: error, marks: 'mean="$h.xMax"', quotes: ["$h.xMax"] }
@@ -712,13 +720,13 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "xMax=\"$mi\""'
+            - 'after the load: no info at "<graph name=\"f\" fixAxes xMax=\"$mi\"/>"'
     cells:
         ref: "#5345"
         reason: "the axis an extend pans is no error"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "mean=\"$h.xMax\""'
-            - 'after the load: unexpected info cells-graph-bounds-may-cross at "<graph name=\"f\" fixAxes xMax=\"$mi\"/>"'
 ```
 
 ```yaml case

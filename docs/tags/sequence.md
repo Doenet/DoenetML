@@ -378,7 +378,9 @@ are equal within the round-off of computing them (`exclude="0.3"` leaves out the
 0.1 + 0.1 + 0.1), letters without regard to case, and maths as maths. `exclude` is a list: of
 literals, read as the sequence's type, of expressions, each a value (`exclude="$a $b-$a"`), and of
 references to values, lists or other sequences, each of whose values is left out. It follows what it
-reads, such as an input, as it changes. Leaving every value out leaves none.
+reads, such as an input, as it changes. What isn't a value of the sequence, a blank included, leaves
+nothing out; where a reader could enter that, there is an info at `exclude`, at load
+(DIAGNOSTICS-2.9). Leaving every value out leaves none.
 
 ```yaml case
 name: values in exclude are left out, numbers within round-off
@@ -389,7 +391,7 @@ expect: { shows: "1, 3, 4, 5, 7, 8, 9, 10 0.1, 0.2, 0.4, 0.5, 0.8 -1.8, -1.2, -0
 ```yaml case
 name: exclude follows an input
 doenetML: <mathInput name="e" prefill="7"/><p><sequence from="1" to="10" exclude="$e 0 6"/></p>
-expect: { shows: "[7] 1, 2, 3, 4, 5, 8, 9, 10" }
+expect: { shows: "[7] 1, 2, 3, 4, 5, 8, 9, 10", diagnostics: [{ level: info, marks: 'exclude="$e 0 6"' }] }
 steps:
     - do: typeMath
       name: e
@@ -407,12 +409,23 @@ steps:
       name: e
       value: "6"
       expect: { shows: "[6] 1, 2, 3, 4, 5, 7, 8, 9, 10" }
+expectedFailures:
+    cells:
+        ref: "#5973"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$e 0 6\""'
+    js:
+        ref: "#3949"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$e 0 6\""'
 ```
 
 ```yaml case
 name: letters are left out without regard to case
 doenetML: <textInput name="t" prefill="C"/><p><sequence type="letters" from="a" to="f" exclude="$t E"/></p>
-expect: { shows: "[C] a, b, d, f" }
+expect: { shows: "[C] a, b, d, f", diagnostics: [{ level: info, marks: 'exclude="$t E"' }] }
 steps:
     - do: typeText
       name: t
@@ -434,12 +447,23 @@ steps:
       name: t
       value: e
       expect: { shows: "[e] a, b, c, d, f" }
+expectedFailures:
+    cells:
+        ref: "#5973"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$t E\""'
+    js:
+        ref: "#3949"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"$t E\""'
 ```
 
 ```yaml case
 name: maths are left out as maths
 doenetML: <mathInput name="e" prefill="x+x+x"/><p><sequence type="math" from="x" step="x" length="6" exclude="2x $e 6x"/></p><p><sequence type="math" from=".1" to=".8" step=".1" exclude=".3 .6 .7"/></p>
-expect: { shows: "[x + x + x] x, 4 x, 5 x 0.1, 0.2, 0.4, 0.5, 0.8" }
+expect: { shows: "[x + x + x] x, 4 x, 5 x 0.1, 0.2, 0.4, 0.5, 0.8", diagnostics: [{ level: info, marks: 'exclude="2x $e 6x"' }] }
 steps:
     - do: typeMath
       name: e
@@ -461,6 +485,17 @@ steps:
       name: e
       value: "6x"
       expect: { shows: "[6 x] x, 3 x, 4 x, 5 x 0.1, 0.2, 0.4, 0.5, 0.8" }
+expectedFailures:
+    cells:
+        ref: "#5973"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"2x $e 6x\""'
+    js:
+        ref: "#3949"
+        reason: "no info at load, where a reader could leave something missing or unusable"
+        fails:
+            - 'no info at "exclude=\"2x $e 6x\""'
 ```
 
 ```yaml case

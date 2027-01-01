@@ -5353,10 +5353,21 @@ expect:
         - { level: error, marks: <Award name="aw4" copyWithState="$aw"/>, code: doenet-e0002 }
 expectedFailures:
     cells:
-        ref: "ADR 0130"
-        reason: "an answer whose awards are all unknown tags draws as an answer with its button, where the JavaScript core draws only its input"
+        ref: "#5979"
+        reason: "an answer whose awards are all unknown tags has a button, which can't do anything"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: an answer of a bare `<when>` records what the `<when>` reads, as one in an award does
+principle: [ANSWERS-2.1, answer.when-condition]
+doenetML: |
+    <mathInput name="mi" forAnswer="$a"/><answer name="a"><when>$mi = x</when></answer><p name="p">$a.submittedResponse|$a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "＿|0" }] }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x|1" }] } }
 ```
 
 ```yaml case

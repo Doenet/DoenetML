@@ -154,15 +154,17 @@ steps:
 ### VALUES-1.5: what is written inside a value component is part of its value
 
 **Rule.** What is written inside a `<math>`, `<number>`, `<integer>`, `<text>` or `<boolean>`
-becomes part of its value and is not a component on the page, so a `<collect>` doesn't find it.
-The same holds for a display wrapper (`<m>`, `<me>`, `<label>`), whose content becomes what it
-shows, and for an object made from its content: in `<point>(<number>1</number>, 2)</point>` the
-number is a coordinate. A `<list>` doesn't absorb: its entries are what a collect finds. Nor does a
-list operator, but what a collect finds in one is its results, not what is written in it: the totals
-of a `<cumulativeSum>`, the positions of a `<sortIndices>`, not the `<math>`s it orders. The results
-of a `<sort>` or a `<shuffle>` are the components written in it, so those are found. Collecting from
-a value component finds nothing. A name written inside still works. A collect never looks into an
-attribute.
+becomes part of its value and is not a component on the page, so a `<collect>` doesn't find it. The
+same holds for a display wrapper (`<m>`, `<me>`, `<label>`), whose content becomes what it shows,
+and for an object made from its content: in `<point>(<number>1</number>, 2)</point>` the number is a
+coordinate. So it does for a tag that computes one value from its content, such as a `<sum>`: a
+collect finds the value, a number, and not what is added (`collect.component-type`). A `<list>`
+doesn't absorb: its entries are what a collect finds. Nor does a list operator, but what a collect
+finds in one is its results, not what is written in it: the totals of a `<cumulativeSum>`, the
+positions of a `<sortIndices>`, not the `<math>`s it orders. The results of a `<sort>` or a
+`<shuffle>` are the components written in it, so those are found. Collecting from a value component
+finds nothing. A name written inside still works. A collect never looks into an attribute. Which of
+the values found are maths, and which are numbers, is VALUES-1.8's.
 
 A reference follows the same rule, with nothing of its own: `$n` is `<number extend="$n"/>`
 (REFERENCES-1.2), so in a `<p>` it is a number on the page and is collected, and inside
@@ -171,8 +173,8 @@ A reference follows the same rule, with nothing of its own: `$n` is `<number ext
 **Examples.**
 | Written | Result |
 |---|---|
-| `<section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="number"/></p>` | shows `3 + 1 4 + 1 7 4, 7` |
-| `<section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="math"/></p>` | shows `3 + 1 4 + 1 7 3 + 1` |
+| `<section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="number"/></p>` | shows `3 + 1 4 + 1 7 3 + 1, 4, 7` |
+| `<section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="math"/></p>` | shows `3 + 1 4 + 1 7 3 + 1, 4, 7` |
 | `<number name="n">5</number><section name="s"><p>$n</p><math>$n + x</math></section><p><collect from="$s" componentType="number"/></p>` | shows `5 5 5 + x 5` |
 | `<number name="n">2</number><section name="s"><math displayDigits="$n">x</math></section><p><collect from="$s" componentType="number"/></p>` | shows `2 x` |
 | `<math name="m"><number>3</number>+1</math><p><collect from="$m" componentType="number"/></p>` | shows `3 + 1` |
@@ -187,7 +189,7 @@ collect finds is shown: LISTS-1.1.
 the page; what a collect finds then doesn't depend on the type it collects, and `$n`,
 `<number extend="$n"/>` and `<number>5</number>` act the same wherever they are written.
 
-**Related.** VALUES-1.1, REFERENCES-1.2, LISTS-1.1, PLACEMENT-1.1.
+**Related.** VALUES-1.1, VALUES-1.8, REFERENCES-1.2, LISTS-1.1, PLACEMENT-1.1.
 
 **Status.** Known violations: #3219 (a collect walks into a `<math>`, and into a `<number>` for a
 type other than number, and collecting from a `<math>` finds what is written inside it).
@@ -195,13 +197,18 @@ type other than number, and collecting from a `<math>` finds what is written ins
 **Cases.**
 
 ```yaml case
-name: numbers written inside a math or a number are part of its value; a collect finds only the numbers on the page
+name: numbers written inside a math or a number are part of its value; a collect finds only what is on the page
 doenetML: <section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="number"/></p>
-expect: { shows: "3 + 1 4 + 1 7 4, 7" }
+expect: { shows: "3 + 1 4 + 1 7 3 + 1, 4, 7" }
 expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: shows'
     js:
-        ref: "#3219"
-        reason: "the collect walks into the <math> and finds 3 4 7"
+        ref: "#3219, #5975"
+        reason: "the collect walks into the <math> and finds 3 4 7; a collect goes by the tag, a math or a number"
         fails:
             - "after the load: shows"
 ```
@@ -209,11 +216,16 @@ expectedFailures:
 ```yaml case
 name: a collect of maths finds the outer math, not one inside a number
 doenetML: <section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="math"/></p>
-expect: { shows: 3 + 1 4 + 1 7 3 + 1 }
+expect: { shows: "3 + 1 4 + 1 7 3 + 1, 4, 7" }
 expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: shows'
     js:
-        ref: "#3219"
-        reason: "the collect also finds a math inside the <number>, 6 + 1"
+        ref: "#3219, #5975"
+        reason: "the collect also finds a math inside the <number>, 6 + 1; a collect goes by the tag, a math or a number"
         fails:
             - "after the load: shows"
 ```
@@ -224,7 +236,18 @@ doenetML: |
     <number name="n">5</number>
     <section name="s"><p>$n</p><math>$n + x</math><text>$n</text><boolean>$n > 3</boolean></section>
     <p><collect from="$s" componentType="number"/>|<collect from="$s" componentType="math"/></p>
-expect: { shows: "5 5 5 + x 5 true 5|5 + x" }
+expect: { shows: "5 5 5 + x 5 true 5|5, 5 + x" }
+expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: shows'
+    js:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -276,7 +299,18 @@ doenetML: |
     <p>G <collect componentType="math" from="$cum"/>|H <collect componentType="number" from="$cum"/>|I <collect componentType="number" from="$si"/>|J <collect componentType="math" from="$st"/></p>
     <p>K <collect componentType="cumulativeSum" from="$cum"/>|L <collect componentType="sortIndices" from="$si"/>|M <collect componentType="sort" from="$st"/>|N <collect componentType="shuffle" from="$sh"/></p>
 expect:
-    shows: "3, 1, 2 3, 4, 6 9 2, 3, 1 10, 30 5 A 3, 4, 6|B 9|C |D 2, 3, 1|E 10, 30|F 5 G 3, 4, 6|H |I 2, 3, 1|J 10, 30 K |L |M |N"
+    shows: "3, 1, 2 3, 4, 6 9 2, 3, 1 10, 30 5 A 3, 4, 6, 9|B 3, 4, 6, 9|C 2, 3, 1|D 2, 3, 1|E 10, 30|F 5 G 3, 4, 6|H 3, 4, 6|I 2, 3, 1|J 10, 30 K |L |M |N"
+expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: shows'
+    js:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -307,6 +341,125 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "[8]" }, { name: q, shows: "[8]" }, { name: q2, shows: "8" }, { name: q3, shows: "1" }, { name: q4, shows: "1" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "[7]" }, { name: q, shows: "[7]" }] } }
+```
+
+### VALUES-1.8: every number is a math, and a math whose value is a number is a number
+
+**Rule.** To an author, `<math>`, `<number>` and `<integer>` aren't three kinds of value. Every number
+is a math, and a math is a number when its value is one: `2`, `1/3`, `3+1` and `π` are, and `x` isn't.
+Nobody has to know which of the tags, or which type of property, a value came from. So where values
+are asked for by type:
+
+- **maths** are every math and every number;
+- **numbers** are every number, and every math whose value is a number.
+
+- **A `<collect>`** of maths, and one of numbers, gathers these. Of `$P.x`, `$C.area` and `$L.slope` in
+  a paragraph, each gathers all three. It gathers components and converts none: an area of `π` is
+  shown, and read, as `π` in a collect of numbers too. An entry of a list is gathered by the same
+  rule, and so is the value a tag such as a `<sum>` computes. There is no collect of integers:
+  `componentType="integer"` is an error, which suggests `number`.
+- **A `<number>` is always one,** also while it has no value (`NaN`).
+- **Whether a math is a number follows its value.** A math a reader makes a number is gathered then,
+  in its place, and one that stops being a number is not, so an index may reach another entry. Where
+  a reader can cause that, there is an info at `componentType="number"`, at load (DIAGNOSTICS-2.9).
+
+Where a type is asked for and a value must be made of it, such as `type="number"` on a `<list>`, a
+math is converted, and `x` is `NaN` (LISTS-2.8). Where items must have one type, integer, number and
+math are one (LISTS-2.5).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p name="s"><math>x</math> <math>1/3</math> <number>3</number></p>`, `<collect componentType="math" from="$s"/>` | shows `x, 1/3, 3` |
+| the same, `<collect componentType="number" from="$s"/>` | shows `1/3, 3` |
+| `<mathInput name="mi"/><p name="s"><math>$mi</math></p>`, `<collect componentType="number" from="$s"/>` | shows nothing, and `5` once the reader enters 5; an info at `componentType="number"` |
+
+**Exceptions.** None. Whether infinity and a complex number are numbers is open (#3501).
+
+Left to the core: a math inside what a collect of numbers gathers from that reads that collect's count,
+such as `<math>$c.numItems+1</math>`. Whether it is a number doesn't depend on the count, so it isn't
+truly circular, and it is best gathered as a `<number>` there is. A core that would need extra work to
+see that may report a circular reference instead (DIAGNOSTICS-2.5). One that reads the values
+gathered, such as their sum, is circular, as a `<number>` is.
+
+**Why.** A point's `x` is a math and a line's slope a number, and both show as `5`. An author who
+gathers the numbers of a paragraph can't tell one from the other, and has no reason to.
+
+**Related.** VALUES-1.5, LISTS-2.5, LISTS-2.8, TYPES-1.1, DIAGNOSTICS-2.9.
+
+**Status.** Known violations: #5975 (a collect goes by the tag).
+
+**Cases.**
+
+```yaml case
+name: a collect of maths gathers the numbers too, and a collect of numbers the maths whose value is a number, as they are
+doenetML: |
+    <graph><point name="P">(1,2)</point><circle name="C"/><line name="L" slope="5"/></graph>
+    <p name="s">$P.x and $C.area and $L.slope</p>
+    <p name="t"><math>x</math> <math>2</math> <number>3</number> <integer>4</integer> <math>3+1</math></p>
+    <p name="p"><collect name="m" componentType="math" from="$s"/>|<collect name="n" componentType="number" from="$s"/>|<math>$n[2]</math></p>
+    <p name="q"><collect componentType="math" from="$t"/>|<collect componentType="number" from="$t"/></p>
+expect:
+    showsOf: [{ name: p, shows: "1, \\pi, 5|1, \\pi, 5|\\pi" }, { name: q, shows: "x, 2, 3, 4, 3 + 1|2, 3, 4, 3 + 1" }]
+expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+    js:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: an entry of a list of maths is gathered as a number when it is one, and a number with no value always is
+doenetML: |
+    <p name="s"><list type="math">x 2</list> <number>y</number></p><p name="p"><collect componentType="number" from="$s"/></p>
+expect:
+    showsOf: [{ name: p, shows: "2, NaN" }]
+expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: p shows'
+    js:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a math is gathered as a number once a reader makes it one, in its place, with an info at load
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="mi" prefill="x"/><p name="s"><number>1</number> <math>$mi+1</math> <number>3</number></p>
+    <p name="p"><collect name="c" componentType="number" from="$s"/>|$c.numItems|$c[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "1, 3|2|3" }]
+    diagnostics: [{ level: info, marks: 'componentType="number"' }]
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "1, 5 + 1, 3|3|5 + 1" }] } }
+    - { do: typeMath, name: mi, value: "y", expect: { showsOf: [{ name: p, shows: "1, 3|2|3" }] } }
+expectedFailures:
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number, and has no info"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+            - 'no info at "componentType=\"number\""'
+    js:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number, and has no info"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+            - 'no info at "componentType=\"number\""'
 ```
 
 ### VALUES-2.1: display settings follow a reference or a value component that is the whole content, not one inside an expression
@@ -1110,7 +1263,7 @@ as a list with entries is, so the count of responses doesn't change as the list 
 **Why.** Nothing has no place to keep. A blank stands for a value the author or a reader still has
 to give, so what comes after it must not move when it is given.
 
-**Related.** VALUES-1.2, LISTS-2.4, LISTS-2.5, REPEATS-2.1, PLACEMENT-1.2, ATTRIBUTES-1.4,
+**Related.** VALUES-1.2, LISTS-2.4, LISTS-2.5, REPEATS-2.1, PLACEMENT-1.2, ATTRIBUTES-1.4, INTERACTION-1.1,
 DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #5009 (both cores: what holds nothing, or is in error, is counted among

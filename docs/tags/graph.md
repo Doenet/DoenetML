@@ -2561,17 +2561,20 @@ expectedFailures:
 in a `<group>` in it (PLACEMENT-1.2), what it can place at an anchor, its axis labels and its
 legend. What it places at an anchor (`anchor`, with `positionFromAnchor`) is a `<text>`, a `<math>`,
 an `<m>`, an `<md>`, a `<number>`, an `<image>`, a `<label>`, a `<textInput>`, a `<mathInput>`, a
-`<booleanInput>`, and an `<updateValue>`, a `<callAction>` and a `<triggerSet>` (each a button). An
-input placed there takes typing as it does anywhere, and what follows it outside the graph follows
-it; a button placed there acts when clicked. Where each is drawn, and how a reader drags it, is
-graph.anchor. Other content (text, a `<p>`, a `<section>`) isn't drawn, with a warning at the tag,
-or at the graph for text: an exception, in DIAGNOSTICS-2.1, to its rule that a misplaced tag that
-means something on its own is still drawn. A graph written inside a graph is drawn in the outer
-graph, in the outer graph's region: its objects are drawn there, and navigating it, or changing its
-bounds or scales through an input bound to them, changes the outer graph's. Bounds written on the
-inner graph are ignored, since it is drawn on the outer graph's axes: its bounds are the outer
-graph's, and each bound written on it is a warning at that bound (DIAGNOSTICS-2.8), as decided on
-#3250.
+`<booleanInput>`, and an `<updateValue>`, a `<callAction>` and a `<triggerSet>` (each a button). So
+is a `<boolean>`, which takes no `anchor` and is drawn at the origin, and a tag whose value is one
+of these, such as an `<extractMathOperator>`, and each entry of a list of them. A property is a
+value, not the object it is of (PROPERTIES-1.1), so `$P.coords` is a math at its anchor, and draws
+no point. An input placed there takes typing as it does anywhere, and what follows it outside the
+graph follows it; a button placed there acts when clicked. Where each is drawn, and how a reader
+drags it, is graph.anchor. Other content (text, a `<p>`, a `<section>`) isn't drawn, with a warning
+at the tag, or at the graph for text: an exception, in DIAGNOSTICS-2.1, to its rule that a misplaced
+tag that means something on its own is still drawn. A graph written inside a graph is drawn in the
+outer graph, in the outer graph's region: its objects are drawn there, and navigating it, or
+changing its bounds or scales through an input bound to them, changes the outer graph's. Bounds
+written on the inner graph are ignored, since it is drawn on the outer graph's axes: its bounds are
+the outer graph's, and each bound written on it is a warning at that bound (DIAGNOSTICS-2.8), as
+decided on #3250.
 
 ```yaml case
 name: the objects in it, in a group, and what it places at an anchor
@@ -2586,6 +2589,24 @@ expect:
     renders:
         P: { coords: [1, 2] }
         Q: { coords: [3, 4] }
+```
+
+```yaml case
+name: a point's coords in a graph are a math at its anchor, not another point
+principle: PROPERTIES-1.1
+doenetML: |
+    <setup><point name="P">(1,2)</point></setup><graph>$P.coords</graph><graph name="g" renderer="prefigure">$P.coords</graph>
+expect:
+    shows: "[graph: math] [graph: math]"
+    renders: { g: { kind: prefigure, draws: [{ kind: text, at: [0, 0] }] } }
+expectedFailures:
+    cells:
+        ref: "#5979"
+        reason: "another point is drawn"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: renders g: draws[1].kind is'
+            - 'after the load: renders g: draws[1].at is'
 ```
 
 ```yaml case
@@ -5282,8 +5303,6 @@ expectedFailures:
 
 ```yaml case
 name: a grid between reversed bounds is drawn
-# This reads what PreFigure is given to draw. PreFigure 0.7.6 itself leaves out the lines across a reversed
-# x-axis, so giving it this grid isn't enough (#5649).
 principle: graph.crossed-bounds
 doenetML: <graph name="g" renderer="prefigure" grid="2 2" xMin="5" xMax="-5"/>
 expect:
@@ -5849,9 +5868,11 @@ its two `boundaryValues`. A curve stops at the ends of its function's domain (cu
 function's variable is called makes no difference.
 
 PreFigure draws functions from their formulas. One it has no function for (`sign`), a region whose
-functions aren't formulas or are flipped, and an object it has no way to draw at all (a `<parabola>`, a
-`<regularPolygon>`), isn't drawn, with a warning at it; the rest of the graph is. A label on a curve
-isn't drawn, with a warning at the label (DIAGNOSTICS-2.1).
+functions aren't formulas or are flipped, and an object it has no way to draw at all (a
+`<parabola>`, a `<regularPolygon>`), isn't drawn, with a warning at it; the rest of the graph is. A
+label on a curve isn't drawn, with a warning at the label (DIAGNOSTICS-2.1). A curve with too much
+to draw in the graph, such as one of two functions, `10sin(100000x)` and `x`, isn't drawn either;
+what an author hears of it is left to the core for now.
 
 ```yaml case
 name: a function and a curve of one go where their values say, in the curve's color and width
@@ -6428,12 +6449,12 @@ expect:
 ### graph.prefigure-text: PreFigure draws a text, a math, a number and a label at its anchor
 
 **Statement.** What a graph places at an anchor as words or math (a `<text>`, a `<number>`, a
-`<math>`, an `<m>`, an `<me>`, an `<md>`, a `<label>`, and each entry of a list of them) is drawn by
-PreFigure at its `anchor`, on the side `positionFromAnchor` says (graph.anchor), in its style's
-text color, and only once. An `<md>` keeps its rows and what it aligns, but a numbered row is drawn
-without its number. What shows nothing, such as an empty text, isn't drawn, and an empty `<math>` is
-its blank, `＿`. One whose anchor has a coordinate that isn't a number isn't drawn until it is one
-(graph.anchor).
+`<math>`, a `<boolean>`, an `<m>`, an `<me>`, an `<md>`, a `<label>`, a tag whose value is one of
+these, and each entry of a list of them) is drawn by PreFigure at its `anchor`, on the side
+`positionFromAnchor` says (graph.anchor), in its style's text color, and only once. An `<md>` keeps
+its rows and what it aligns, but a numbered row is drawn without its number. What shows nothing,
+such as an empty text, isn't drawn, and an empty `<math>` is its blank, `＿`. One whose anchor has a
+coordinate that isn't a number isn't drawn until it is one (graph.anchor).
 
 ```yaml case
 name: a text, a number, a math, an m and a label are drawn at their anchors, in the page's color
@@ -6457,6 +6478,32 @@ expect:
                 - { kind: text, at: [-3, -4], text: '\(\alpha x\)', side: center, color: black }
                 - { kind: text, at: [5, 6], text: 'L \(y\)', side: center, color: black }
                 - { kind: text, at: [0, 0], text: a < b & c, side: center }
+```
+
+```yaml case
+name: a boolean, a list of booleans and the operator of a math are drawn as a graph draws them
+principle: graph.children
+doenetML: |
+    <graph name="g" renderer="prefigure"><boolean>true</boolean></graph>
+    <graph name="h" renderer="prefigure"><list type="boolean">true false</list></graph>
+    <graph name="i" renderer="prefigure"><extractMathOperator anchor="(3,4)"><math>x+y</math></extractMathOperator></graph>
+expect:
+    renders:
+        g: { kind: prefigure, draws: [{ kind: text, at: [0, 0], text: "true" }] }
+        h: { kind: prefigure, draws: [{ kind: text, at: [0, 0], text: "true" }, { kind: text, at: [0, 0], text: "false" }] }
+        i: { kind: prefigure, draws: [{ kind: text, at: [3, 4], text: "+" }] }
+expectedFailures:
+    js:
+        ref: "#5979"
+        reason: "the entries of a list of booleans aren't drawn"
+        fails:
+            - 'after the load: renders h: draws: 0 drawn'
+    cells:
+        ref: "#5979"
+        reason: "a boolean isn't drawn"
+        fails:
+            - 'after the load: renders g: draws: 0 drawn'
+            - 'after the load: renders h: draws: 0 drawn'
 ```
 
 ```yaml case

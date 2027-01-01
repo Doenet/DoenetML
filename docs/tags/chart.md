@@ -2003,11 +2003,13 @@ expect:
 
 **Statement.** A reader with a screen reader can step through what a chart draws: each bar, slice,
 and point over a position by the position's name and its value (`North: 41`), and each point at an
-`x` by its two numbers (`1, 4`). A bar or a box plot's box wholly past a bound, or a point past one, isn't said. A chart that draws several series has them as a level of its own, each by
-its label, or by its place, as `series 2`, when it has none or one with no text in it
-(DIAGNOSTICS-1.3), with its marks in it. A line chart that draws no points has one stop for each
-line, its series' label or place. A box is said by its label, or its number with none, and its five-number
-summary, and an outlier by the same name and its value; a histogram's bar by its bin and its count.
+`x` by its two numbers (`1, 4`). A bar or a box plot's box wholly past a bound, or a point past one,
+isn't said. A box plot whose box is past a bound but with a whisker in view is said, whole. A chart
+that draws several series has them as a level of its own, each by its label, or by its place, as
+`series 2`, when it has none or one with no text in it (DIAGNOSTICS-1.3), with its marks in it. A
+line chart that draws no points has one stop for each line, its series' label or place. A box is
+said by its label, or its number with none, and its five-number summary, and an outlier by the same
+name and its value; a histogram's bar by its bin and its count.
 
 ```yaml case
 name: each mark is said by its name and its value, or by its two numbers
@@ -2091,6 +2093,25 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<chart name=\"c\" type=\"box\" yMin=\"0\" yMax=\"10\">44 55 58 60 62 65 66 70 72 96</chart>"'
+```
+
+```yaml case
+name: a box plot of which only a whisker is in view is said
+doenetML: <chart name="c" type="box" yMin="0" yMax="50">44 55 58 60 62 65 66 70 72 96</chart>
+expect:
+    renders: { c: { kind: chart, spoken: ["1: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96"] } }
+    diagnostics: [{ level: info, marks: '<chart name="c" type="box" yMin="0" yMax="50">44 55 58 60 62 65 66 70 72 96</chart>' }]
+expectedFailures:
+    cells:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<chart name'
+    js:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<chart name'
 ```
 
 ### chart.size: a chart is as wide as a graph of its `size`, and one and a half times as wide as tall
