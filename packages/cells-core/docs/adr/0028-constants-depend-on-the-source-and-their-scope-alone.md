@@ -474,6 +474,11 @@ Settled while implementing phase 5:
   golden document has a curve under `fixAxes`, so the golden values are
   the same; the dump lists the new `curve` prop, and the four documents
   with curves fingerprint differently by its constant cell.
+  (Amended 2027-01-01: a `Sample` and a `SampleFunction` are never folded,
+  the one exception of `folded_slots`. The view adds points to a curve
+  where it bends, from what computes its samples (`view::refine`), which
+  folding would drop. The `curve` prop and the rest stand; the test is now
+  `a_curve_over_constants_is_still_drawn`.)
 - The spec cost snapshots move only by instructions becoming constants:
   in every changed case, cells, essential cells and components are the
   same, and the constants grow by what the folded instructions wrote.
