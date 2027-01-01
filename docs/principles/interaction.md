@@ -32,9 +32,10 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
 - **An input whose binding holds nothing is bound to nothing** (VALUES-1.7): `bindValueTo=""`, and a
   child or a `bindValueTo` that refers to an empty `<group>` or to a `<conditionalContent>` with no case
   shown. It starts from its `prefill` and keeps what the reader enters. While a case is shown, the
-  input is bound to what it shows; when none is again, the input has its own entry back. There is a
-  warning at the attribute, or at the child, or an info where it may hold something later
-  (DIAGNOSTICS-2.8, DIAGNOSTICS-2.2). A binding to a blank, such as an entry a list doesn't have
+  input is bound to what it shows; when none is again, the input has its own entry back. A
+  child that holds nothing has no diagnostic, as an input written with no child has none. The attribute
+  is as if it were written empty, which is a warning at it, or an info where it may hold something
+  later (DIAGNOSTICS-2.8, DIAGNOSTICS-2.2). A binding to a blank, such as an entry a list doesn't have
   (`$l[$i]`), is still a binding: the input shows the blank, and takes no entry.
 - **A prefill is followed until the reader enters a value**, on every input bound to nothing
   (`<mathInput>`, `<textInput>`, `<booleanInput>`). If the prefill changes before the reader enters
@@ -238,7 +239,7 @@ steps:
 ```
 
 ```yaml case
-name: an input whose bindValueTo is empty, or which refers to an empty group, is bound to nothing, with a warning
+name: an input whose bindValueTo is empty, or which refers to an empty group, is bound to nothing, with a warning at the attribute and none at a child
 principle: [VALUES-1.7, DIAGNOSTICS-2.8]
 doenetML: |
     <setup><group name="e"/></setup>
@@ -255,9 +256,6 @@ expect:
         - { level: warning, marks: 'bindValueTo="$e"' }
         - { level: warning, marks: 'bindValueTo="$e"' }
         - { level: warning, marks: 'bindValueTo="$e"' }
-        - { level: warning, marks: "$e" }
-        - { level: warning, marks: "$e" }
-        - { level: warning, marks: "$e" }
 steps:
     - { do: typeMath, name: m1, value: "4", expect: {} }
     - { do: typeMath, name: m2, value: "5", expect: {} }
@@ -276,7 +274,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'no warning at "bindValueTo=\"\""'
             - 'no warning at "bindValueTo=\"$e\""'
-            - 'no warning at "$e"'
             - 'unexpected error cells-bad-attribute-value at "bindValueTo=\"\""'
             - 'unexpected error doenet-w0203 at "$e"'
             - 'unexpected error cells-no-default-prop at "<textInput name=\"t2\" prefill=\"a\" bindValueTo=\"$e\"/>"'
@@ -289,7 +286,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'no warning at "bindValueTo=\"\""'
             - 'no warning at "bindValueTo=\"$e\""'
-            - 'no warning at "$e"'
             - 'after step 3 (typeMath): p shows'
             - 'after step 6 (typeText): p shows'
 ```
@@ -302,7 +298,7 @@ doenetML: |
     <mathInput name="m1" prefill="7">$cc</mathInput><mathInput name="m2" prefill="7" bindValueTo="$cc"/><p name="p">$m1 $m2|$n</p>
 expect:
     showsOf: [{ name: p, shows: 7 7|1 }]
-    diagnostics: [{ level: info, marks: "$cc" }, { level: info, marks: 'bindValueTo="$cc"' }]
+    diagnostics: [{ level: info, marks: 'bindValueTo="$cc"' }]
 steps:
     - { do: typeMath, name: m1, value: "5", expect: { showsOf: [{ name: p, shows: 5 7|1 }] } }
     - { do: typeMath, name: m2, value: "6", expect: { showsOf: [{ name: p, shows: 5 6|1 }] } }
@@ -315,7 +311,6 @@ expectedFailures:
         reason: "bound to a blank while nothing is shown"
         fails:
             - 'after the load: p shows'
-            - 'no info at "$cc"'
             - 'no info at "bindValueTo=\"$cc\""'
             - 'after step 1 (typeMath): p shows'
             - 'after step 2 (typeMath): p shows'
@@ -325,7 +320,6 @@ expectedFailures:
         reason: "the prefill isn't used, and the entry is lost once the conditional has shown something; no info"
         fails:
             - 'after the load: p shows'
-            - 'no info at "$cc"'
             - 'no info at "bindValueTo=\"$cc\""'
             - 'after step 1 (typeMath): p shows'
             - 'after step 5 (setBoolean): p shows'
