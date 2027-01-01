@@ -325,7 +325,7 @@ pub(crate) mod control_vectors_tag {
         alternate_names { numVectors: numItems, numComponents: numItems, numValues: numItems }
         attributes {
             direction: ChoiceOrRef(&DIRECTIONS),
-            pointNumber: Literal(0.0),
+            pointNumber: Scalar,
             hide: Flag(false),
         }
         children: Math { vectors: [Vector] },
@@ -356,9 +356,10 @@ pub(crate) mod control_vectors_tag {
             given => {
                 // Its curve's at the point it is for, which a change to it
                 // writes and a reload keeps (#5266).
-                let point = (a.pointNumber.as_ref().ok().copied())
-                    .filter(|k| k.is_finite() && *k >= 1.0)
-                    .or_else(|| point_it_is_for(ctx));
+                let point = match &a.pointNumber {
+                    Some(k) => literal_of(k).filter(|k| k.is_finite() && *k >= 1.0),
+                    None => point_it_is_for(ctx),
+                };
                 let curve = |ty: ComponentType| {
                     matches!(
                         ty,
@@ -390,8 +391,12 @@ pub(crate) mod control_vectors_tag {
             direction,
             // As written; none where that is no number (#5336).
             pointNumber: match a.pointNumber {
-                Ok(k) if !k.is_nan() => Wire::constant(k),
-                _ => Wire::absent(),
+                Some(k) => match literal_of(&k) {
+                    Some(k) if !k.is_nan() => Wire::constant(k),
+                    Some(_) => Wire::absent(),
+                    None => Wire::from(k),
+                },
+                None => Wire::absent(),
             },
             numItems: Wire::constant((written + a.vectors.len()) as f64),
         });
@@ -417,28 +422,15 @@ fn point_it_is_for(ctx: &PlanCtx<'_, '_>) -> Option<f64> {
 /// from 0; none where it names none. One that isn't a positive whole
 /// number is an error at it, and names none, so the vector is for the
 /// point it would be with none written (DIAGNOSTICS-2.8, #3072). One a
-/// reader decides is refused: its curve's controls are placed at load
-/// (#5336).
-fn point_number(
-    ctx: &mut PlanCtx<'_, '_>,
-    node: NodeId,
-    read: &Result<f64>,
-) -> Result<Option<usize>> {
+/// reader decides is followed (#5336).
+fn point_number(ctx: &mut PlanCtx<'_, '_>, node: NodeId, read: Option<Source>) -> Result<Place> {
     const NAME: &str = "pointNumber";
     let Some((text, literal)) = ctx.attr_fixed_text_of(node, NAME) else {
-        // Not written, or written as what isn't fixed: the attribute
-        // reads its default only where it isn't written.
-        if read.is_ok() {
-            return Ok(None);
-        }
-        return Err(Error::Unsupported(
-            "a <controlVectors>'s pointNumber must be fixed in the DoenetML, as a number or a reference to one: its curve's controls are placed at load (#5336)"
-                .into(),
-        ));
+        return Ok(read.map_or(Place::Next, Place::Follows));
     };
     let text = text.trim();
     match crate::compile::constant_math(text) {
-        Some(k) if k.is_finite() && k >= 1.0 && k.fract() == 0.0 => Ok(Some(k as usize - 1)),
+        Some(k) if k.is_finite() && k >= 1.0 && k.fract() == 0.0 => Ok(Place::At(k as usize - 1)),
         _ => {
             let message = format!(
                 "`pointNumber` can't be `{text}`, so it is ignored. It takes a positive whole number."
@@ -454,7 +446,7 @@ fn point_number(
             } else {
                 ctx.warn_at_attribute_of(node, Some(NAME), code, &message, &args);
             }
-            Ok(None)
+            Ok(Place::Next)
         }
     }
 }
@@ -875,11 +867,32 @@ fn formula(
     Ok((shown, Some((applied.into(), no_spline()))))
 }
 
-/// Control vectors as written: the point they are for (when named), their
+/// Where what control vectors whose point a value gives is saved starts:
+/// past what every point's is.
+const FOLLOWING: u32 = 1 << 20;
+
+/// The number written as `source`, where it is one.
+fn literal_of(source: &Source) -> Option<f64> {
+    match source {
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
+        _ => None,
+    }
+}
+
+/// The point, from 0, control vectors are for.
+enum Place {
+    /// The one after the last, as they name none.
+    Next,
+    At(usize),
+    /// The one a value numbers, from 1, as the document runs (#5336).
+    Follows(Source),
+}
+
+/// Control vectors as written: the point they are for, their
 /// direction (when given), the vectors, and their `hide` (none for vectors
 /// not in a `<controlVectors>`).
 type Written = (
-    Option<usize>,
+    Place,
     Option<OrRef<&'static str>>,
     Vec<[Source; 2]>,
     Option<Source>,
@@ -959,7 +972,7 @@ fn given_controls(
     if controls_attrs.vectors.is_empty() && controls_attrs.entries.is_empty() {
         if let Some(nodes) = controls_attrs.children.as_deref() {
             for v in vectors_in(ctx, nodes)? {
-                written.push((None, None, vec![v], None));
+                written.push((Place::Next, None, vec![v], None));
             }
         }
     } else {
@@ -984,7 +997,7 @@ fn given_controls(
             }
             if !run.is_empty() {
                 for v in vectors_in(ctx, &run)? {
-                    written.push((None, None, vec![v], None));
+                    written.push((Place::Next, None, vec![v], None));
                 }
                 run.clear();
             }
@@ -1018,13 +1031,39 @@ fn given_controls(
                 let math = crate::components::values::math::Attrs::of(&m.record);
                 ctx.tuple(math.children.as_deref().unwrap_or_default())?
             };
-            written.push((None, None, vec![v], None));
+            written.push((Place::Next, None, vec![v], None));
         }
     }
+    // The point the next is for: from 0, or, after one a value places, the
+    // cell of its number, from 1.
     let mut next = 0;
-    for (k, direction, vs, hide) in written {
-        let k = k.unwrap_or(next);
-        next = k + 1;
+    let mut next_follows: Option<Port> = None;
+    for (at, (place, direction, vs, hide)) in written.into_iter().enumerate() {
+        let (k, number) = match place {
+            Place::At(k) => (k, None),
+            Place::Next => match next_follows {
+                None => (next, None),
+                Some(number) => (0, Some(number)),
+            },
+            // While it is no positive whole number, the one it would be for
+            // with none written.
+            Place::Follows(number) => {
+                let number = wiring.hidden(number);
+                let whole = wiring.hidden(Source::computed(OpSpec::IsInteger, vec![number]));
+                let above = Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(number)]);
+                let above = wiring.hidden(above);
+                let good = wiring.hidden(Source::computed(OpSpec::Mul, vec![whole, above]));
+                let other = next_follows
+                    .unwrap_or_else(|| wiring.hidden(Source::constant(next as f64 + 1.0)));
+                (0, Some(chosen(wiring, good, [other, number])))
+            }
+        };
+        match number {
+            None => (next, next_follows) = (k + 1, None),
+            Some(number) => {
+                next_follows = Some(wiring.hidden(Source::computed_k(OpSpec::Add, number, 1.0)));
+            }
+        }
         if k >= n {
             continue;
         }
@@ -1042,22 +1081,54 @@ fn given_controls(
             }
         };
         let alone = vs.iter().flatten().any(|c| ctx.reads_itself(c, false));
-        let point = &mut out[k];
-        point.alone = alone;
-        // What is written as a value is saved by its place.
-        let id = |j: u32| GivenId::ParamAt(param::WRITTEN, 6 * k as u32 + j);
-        point.dir = wiring.hidden_wire(Wire::scalar(dir, id(0)));
-        point.hide = hide.map(|hide| wiring.hidden_wire(Wire::scalar(hide, id(5))));
+        // What is written as a value is saved by its place: its point, or,
+        // where a value gives that, which of them it is.
+        let saved = match number {
+            None => 6 * k as u32,
+            Some(_) => FOLLOWING + 6 * at as u32,
+        };
+        let id = |j: u32| GivenId::ParamAt(param::WRITTEN, saved + j);
+        let dir = wiring.hidden_wire(Wire::scalar(dir, id(0)));
+        let hide = hide.map(|hide| wiring.hidden_wire(Wire::scalar(hide, id(5))));
         let mut vs = vs.into_iter();
         let vector = |wiring: &mut ElemWiring, [x, y]: [Source; 2], at: u32| {
             [(x, at), (y, at + 1)].map(|(c, j)| wiring.hidden_wire(Wire::scalar(c, id(j))))
         };
-        if let Some(v) = vs.next() {
-            let first = vector(wiring, v, 1);
-            (point.sym, point.prev, point.next) = (first, first, first);
-        }
-        if let Some(v) = vs.next() {
-            point.second = vector(wiring, v, 3);
+        let first = vs.next().map(|v| vector(wiring, v, 1));
+        let second = vs.next().map(|v| vector(wiring, v, 3));
+        let Some(number) = number else {
+            let point = &mut out[k];
+            (point.alone, point.dir, point.hide) = (alone, dir, hide);
+            if let Some(first) = first {
+                (point.sym, point.prev, point.next) = (first, first, first);
+            }
+            if let Some(second) = second {
+                point.second = second;
+            }
+            continue;
+        };
+        // Each point reads it while it is the one numbered, else what it
+        // had.
+        let shown = wiring.hidden(Source::constant(0.0));
+        for (k, point) in out.iter_mut().enumerate() {
+            let on = wiring.hidden(Source::computed_k(OpSpec::Eq, number, k as f64 + 1.0));
+            let mut pick = |was: Port, now: Port| chosen(wiring, on, [was, now]);
+            point.alone |= alone;
+            point.dir = pick(point.dir, dir);
+            point.hide = match (point.hide, hide) {
+                (None, None) => None,
+                (was, now) => Some(pick(was.unwrap_or(shown), now.unwrap_or(shown))),
+            };
+            for j in 0..2 {
+                if let Some(first) = first {
+                    point.sym[j] = pick(point.sym[j], first[j]);
+                    point.prev[j] = pick(point.prev[j], first[j]);
+                    point.next[j] = pick(point.next[j], first[j]);
+                }
+                if let Some(second) = second {
+                    point.second[j] = pick(point.second[j], second[j]);
+                }
+            }
         }
     }
     Ok(out)
@@ -1073,7 +1144,7 @@ fn control_vectors(ctx: &mut PlanCtx<'_, '_>, member: &Member) -> Result<Written
     for v in &cv.vectors {
         vs.push(vector_element(ctx, &v.record)?);
     }
-    let k = point_number(ctx, member.node, &cv.pointNumber)?;
+    let k = point_number(ctx, member.node, cv.pointNumber)?;
     Ok((k, cv.direction, vs, Some(cv.hide)))
 }
 

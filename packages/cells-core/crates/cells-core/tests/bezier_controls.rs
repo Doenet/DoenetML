@@ -264,3 +264,42 @@ fn coordinates_found_alone_are_the_whole_vectors() {
         }
     }
 }
+
+/// A `pointNumber` a reader decides names the point, and follows it
+/// (curve.controls, #5336): the vector goes with it, as dragged, and the
+/// points it leaves have the spline's again.
+#[test]
+fn a_point_number_from_an_input_names_the_point() {
+    let mut doc = load(
+        r#"<numberInput name="n" value="2"/>
+           <graph><curve name="c" through="(1,2) (3,4) (5,7)"><bezierControls>
+             <controlVectors name="cv" pointNumber="$n">(1,0)</controlVectors>
+             <controlVectors>(9,9)</controlVectors>
+           </bezierControls></curve><curve name="d" through="(1,2) (3,4) (5,7)"/></graph>
+           <p name="p">$cv.pointNumber</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !(doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let vectors = |doc: &Document| [1, 2, 3].map(|k| vector(doc, "c", k, 0));
+    let spline = [1, 2, 3].map(|k| vector(&doc, "d", k, 0));
+    assert_eq!(vectors(&doc), [spline[0], (1., 0.), (9., 9.)]);
+    set(&mut doc, "n", "value", 1.0);
+    assert_eq!(vectors(&doc), [(1., 0.), (9., 9.), spline[2]]);
+    assert_eq!(text(&doc, "p"), "1");
+    // Dragged at one point, it is so dragged at another.
+    assert!(drag(&mut doc, "c", 1, 0, (-2., 5.)));
+    set(&mut doc, "n", "value", 3.0);
+    assert_eq!(vectors(&doc), [spline[0], spline[1], (-2., 5.)]);
+    // No point of the curve has it.
+    set(&mut doc, "n", "value", 8.0);
+    assert_eq!(vectors(&doc), spline);
+    // No point's number: the one it is for with none written.
+    for no in [0.0, 1.5, -1.0] {
+        set(&mut doc, "n", "value", no);
+        assert_eq!(vectors(&doc), [(-2., 5.), (9., 9.), spline[2]], "{no}");
+    }
+}
