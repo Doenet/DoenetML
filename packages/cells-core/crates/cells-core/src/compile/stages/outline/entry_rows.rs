@@ -173,11 +173,11 @@ impl Outlining<'_> {
     }
 }
 
-impl Reader<'_> {
+impl crate::compile::read::SourceReader<'_> {
     /// The plan of reference `m`'s first `upto` names, where they name one
     /// entry of a list of values, and the type of the component the entry
     /// is.
-    fn entry_with_type(
+    pub(in crate::compile) fn entry_with_type(
         &self,
         ar: &mut Arenas,
         t: TemplateId,

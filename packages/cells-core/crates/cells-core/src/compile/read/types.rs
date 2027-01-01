@@ -384,15 +384,18 @@ impl SourceReader<'_> {
         }
         // A prop of a made row an index into a list names, of the row's
         // type (`$c[2].anchor`, #4176).
-        if let (Some(rp), Some(Step::Item(Collection::Items, _))) = (plan.prop, plan.steps.last())
+        if let (Some(rp), Some(Step::Item(Collection::Items | Collection::ListPoints, _))) =
+            (plan.prop, plan.steps.last())
             && plan.entries.is_empty()
             && let Some(ty) = rp.of.sel_type(rp.sel)
             && [
-                crate::components::Role::MathValue,
-                crate::components::Role::Value,
+                EntryKind::Math,
+                EntryKind::Number,
+                EntryKind::Text,
+                EntryKind::Boolean,
             ]
             .iter()
-            .any(|&r| rp.of.plays(r))
+            .any(|&k| rp.of == crate::components::entry_row_type(k))
         {
             return Typed::Is(ty);
         }

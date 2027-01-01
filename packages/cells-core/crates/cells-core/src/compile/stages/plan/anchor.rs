@@ -230,7 +230,11 @@ impl Planning<'_> {
             None => match extend {
                 Some(p) if copy.unlinked() => self.copied_anchor(t, e, p, at)?,
                 Some(p) => [Source::port_of(p, at[0]), Source::port_of(p, at[1])],
-                None => [Source::given(0.0), Source::given(0.0)],
+                // An extend of an entry is planned as its value alone.
+                None => (self.rd.own_row(t, e).extend)
+                    .filter(|_| !copy.unlinked())
+                    .and_then(|p| self.entry_anchor(t, p))
+                    .unwrap_or_else(|| [Source::given(0.0), Source::given(0.0)]),
             },
         };
         let props = &mut self.tables[t.index()].plans[e.index()].props;
@@ -238,6 +242,36 @@ impl Planning<'_> {
             props[pi] = source;
         }
         Ok(())
+    }
+
+    /// The anchor of the entry extend `p` of template `t` names at a
+    /// literal place of a list or a sort of values (`extend="$l[1]"`): its
+    /// row's, which a drag of either moves (LISTS-2.8, #4378). None for any
+    /// other.
+    fn entry_anchor(&mut self, t: TemplateId, p: RefId) -> Option<[Source; 2]> {
+        let plan = self.ar.refs[p.index()].clone();
+        let (rp, [entry]) = (plan.prop?, &plan.entries[..]) else {
+            return None;
+        };
+        if rp.sel != PropSel::At(PropAt::List) || entry.width != 1 || plan.then.is_some() {
+            return None;
+        }
+        let k = entry.index.constant_value().filter(|&k| k > 0)?;
+        rp.of.prop_index("rowAnchors")?;
+        let mut whole = plan.clone();
+        (whole.prop, whole.entries) = (None, Vec::new());
+        let whole = self.ar.push_ref(whole);
+        let (rt, list) = self.rd.static_target(&self.ar, t, whole)?;
+        let row = self.rd.sorted_rows_type(&mut self.ar, rt, list)?;
+        let of = |this: &mut Self, name: &str| {
+            let mut plan = plan.clone();
+            plan.entries.clear();
+            plan.steps
+                .push(Step::Item(Collection::Items, IndexPlan::constant(k)));
+            plan.prop = Some(RefProp::named(row, name)?);
+            Some(Source::reference(this.ar.push_ref(plan)))
+        };
+        Some([of(self, "anchorX")?, of(self, "anchorY")?])
     }
 
     /// The anchor of copy `e` (extend `p`), whose own attribute gives none:

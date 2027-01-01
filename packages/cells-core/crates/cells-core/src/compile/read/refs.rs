@@ -5108,6 +5108,37 @@ impl<'a> SourceReader<'a> {
         Some(self.collection_lacks(m, parts, rt, x, &spelled))
     }
 
+    /// The error of a name after an entry of a list of values
+    /// (`$l[2].bogus`) no component of the entry's type has; None for any
+    /// other reference (#4378).
+    fn entry_lacks(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<Error> {
+        let d = self.dast;
+        let [name, after] = d.macro_path(m) else {
+            return None;
+        };
+        let after = d.strings.get(*after).trim();
+        let mut parts = d.macro_parts(m);
+        let (head, last) = (parts.next()?, parts.next()?);
+        if d.part_indices(head).count() != 1 || d.part_indices(last).next().is_some() {
+            return None;
+        }
+        let (_, ty) = self.entry_with_type(ar, t, scope, m, 1)?;
+        if ty.resolve_prop(after).is_some() || ty.prop_type(after).is_some() {
+            return None;
+        }
+        Some(Error::UnknownProp {
+            name: d.strings.get(*name).trim().into(),
+            tag: ty.tag().into(),
+            prop: after.into(),
+        })
+    }
+
     fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
         if let Some(&(x, i)) = self.settled.entry_rows.get(&(t, scope, m)) {
             return self.plan_from(ar, t, x, m, i);
@@ -5124,6 +5155,7 @@ impl<'a> SourceReader<'a> {
                     Err(self
                         .item_named_after(ar, t, scope, m)
                         .or_else(|| self.items_prop_after(ar, t, scope, m))
+                        .or_else(|| self.entry_lacks(ar, t, scope, m))
                         .unwrap_or(e))
                 }),
             Err(e @ Error::CollectionHasNoProp { .. }) => {
@@ -6423,7 +6455,7 @@ impl<'a> SourceReader<'a> {
         enum Piece {
             Ref(NodeId),
             Text,
-            Written,
+            Written(NodeId),
         }
         let mut pieces = Vec::new();
         for &c in d.children(row.node) {
@@ -6447,14 +6479,48 @@ impl<'a> SourceReader<'a> {
                         .iter()
                         .any(|tag| d.str(c).eq_ignore_ascii_case(tag)) =>
                 {
-                    pieces.push(Piece::Written)
+                    pieces.push(Piece::Written(c))
                 }
                 _ => return None,
             }
         }
         match pieces.get(k)? {
-            Piece::Written => None,
+            // That component, where the list writes no hold of its own.
+            &Piece::Written(c) => {
+                if hold && list_writes? {
+                    return list_prop(ar);
+                }
+                let x = self.elem_children(rt, e).into_iter();
+                let mut x = x.filter(|x| self.outlined(rt).elems[x.index()].node == c);
+                let x = x.next()?;
+                let prop = RefProp::named(self.outlined(rt).elems[x.index()].component_type, name)?;
+                let mut plan = plan.clone();
+                plan.steps.push(Step::Elem(x));
+                plan.entries.clear();
+                plan.prop = Some(prop);
+                plan.node = m;
+                Some(ar.push_ref(plan))
+            }
             Piece::Text if hold => list_prop(ar),
+            // Of the row the list makes for it: where it is drawn, which
+            // the list keeps where none of it is a reference (#4378).
+            Piece::Text
+                if ["anchor", "anchorX", "anchorY", "draggable"]
+                    .iter()
+                    .any(|a| a.eq_ignore_ascii_case(name))
+                    && !pieces.iter().any(|p| matches!(p, Piece::Ref(_))) =>
+            {
+                let prop = RefProp::named(self.made_row_type(rt, e)?, name)?;
+                let mut plan = plan.clone();
+                plan.steps.push(Step::Item(
+                    Collection::Items,
+                    IndexPlan::constant(i64::try_from(k).ok()? + 1),
+                ));
+                plan.entries.clear();
+                plan.prop = Some(prop);
+                plan.node = m;
+                Some(ar.push_ref(plan))
+            }
             Piece::Text => None,
             Piece::Ref(_) if hold && list_writes? => list_prop(ar),
             &Piece::Ref(n) => {
@@ -10128,13 +10194,15 @@ impl<'a> SourceReader<'a> {
                         && self.made_row_type(cur_t, e).is_some()
                         && self.literal_operands(ar, cur_t, e)
                         && self.dast.part_indices(parts[i + 1]).next().is_none()
-                        && ["anchor", "anchorX", "anchorY"].iter().any(|a| {
-                            self.dast
-                                .strings
-                                .get(names[i + 1])
-                                .trim()
-                                .eq_ignore_ascii_case(a)
-                        })
+                        && ["anchor", "anchorX", "anchorY", "draggable"]
+                            .iter()
+                            .any(|a| {
+                                self.dast
+                                    .strings
+                                    .get(names[i + 1])
+                                    .trim()
+                                    .eq_ignore_ascii_case(a)
+                            })
                     {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         steps.push(Step::Item(Collection::ListPoints, ip));
@@ -12530,6 +12598,12 @@ impl<'a> SourceReader<'a> {
     fn made_row_type(&self, t: TemplateId, e: ElemId) -> Option<ComponentType> {
         let el = &self.outlined(t).elems[e.index()];
         el.component_type.prop_index("rowAnchors")?;
+        // A list of one type says which; a sort writes it.
+        if crate::components::values::list::is_typed_list(el.component_type) {
+            return Some(crate::components::entry_row_type(
+                el.component_type.list_entry()?,
+            ));
+        }
         let written = (el.node != NodeId::NONE)
             .then(|| self.dast.attr_peek(el.node, "type"))
             .flatten()
