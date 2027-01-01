@@ -255,6 +255,7 @@ pub(in crate::compile) fn plan<'a>(
     for (t, p) in literal {
         planning.error_past_fixed_end(t, p);
     }
+    planning.settings_held_around();
     // No element holds more ports than a port index reaches: one planned
     // past it (an answer's choice input with many choices, made or written
     // there) is refused, never left to read port 255 for every port past it.
@@ -1709,6 +1710,85 @@ impl<'a> Planning<'a> {
         crate::trace::tally("style").run(|| self.plan_style_number(t, e))?;
         self.plan_style_overrides(t, e)?;
         Ok(())
+    }
+
+    /// The ports a setting of a bare extend of an input is computed in
+    /// (`hide="$n=4"`), moved to its source, or to the element around it:
+    /// such a copy has its source's ports, and none past them
+    /// (`ListLen::AsReferent`, #4989). They read there what they read here,
+    /// as the two are of one template; where its template has neither, the
+    /// setting is refused.
+    fn settings_held_around(&mut self) {
+        for t in 0..self.tables.len() {
+            let t = TemplateId::from_index(t);
+            for e in 0..self.tables[t.index()].plans.len() {
+                let e = ElemId::from_index(e);
+                let ty = self.rd.own_row(t, e).component_type;
+                let n = ty.prop_defs().len();
+                let tb = &self.tables[t.index()];
+                let plan = &tb.plans[e.index()];
+                if !ty.def().flags.drawn_extend_is_bare
+                    || plan.list != ListLen::AsReferent
+                    || plan.props.len() <= n
+                    || tb.is_box(e)
+                    || plan.props[n..]
+                        .iter()
+                        .any(|s| matches!(s, Source::Leaf(Leaf::Given(..))))
+                {
+                    continue;
+                }
+                let holds = |this: &Self, h: ElemId| {
+                    let tb = &this.tables[t.index()];
+                    tb.plans[h.index()].list != ListLen::AsReferent && !tb.is_box(h)
+                };
+                // Its source, by which it stands or falls.
+                let mut holder = None;
+                let mut at = e;
+                for _ in 0..64 {
+                    let Some(p) = self.tables[t.index()].plans[at.index()].extend else {
+                        break;
+                    };
+                    let Some(crate::compile::Referent::Here(r)) = self.extend_referent(t, p) else {
+                        break;
+                    };
+                    if holds(self, r) {
+                        holder = Some(r);
+                        break;
+                    }
+                    at = r;
+                }
+                // Else what it sits in.
+                let mut around = self.rd.enclosing_row(t, e);
+                while let Some((at, h, _)) = around
+                    && at == t
+                    && holder.is_none()
+                {
+                    holder = holds(self, h).then_some(h);
+                    around = self.rd.enclosing_row(at, h);
+                }
+                let Some(h) = holder else {
+                    self.box_in_place(
+                        t,
+                        e,
+                        Error::Unsupported(format!(
+                            "an extend of a <{}> with an attribute that is computed: give the attribute a value, or a reference to a boolean that computes it",
+                            ty.tag()
+                        )),
+                    );
+                    continue;
+                };
+                let plans = &mut self.tables[t.index()].plans;
+                let mut made = plans[e.index()].props.split_off(n);
+                let first = plans[h.index()].props.len();
+                for source in &mut made {
+                    source.move_ports(n, first, e);
+                }
+                for source in &mut plans[e.index()].props {
+                    source.read_ports_of(n, first, h);
+                }
+                plans[h.index()].props.extend(made);
+            }
+        }
     }
 
     /// Every element planned with more ports than one holds

@@ -3053,8 +3053,19 @@ impl<'a> Planning<'a> {
             && !own_attrs.is_empty()
             && own_settings
         {
-            // Such a copy has no port of its own to compute one in.
-            if self.computes_a_setting(el, &own_attrs) {
+            // Such a copy has no port of its own to compute one in: one
+            // that is true or false is computed in another element
+            // (`settings_held_around`).
+            let computed: Vec<String> = own_attrs
+                .iter()
+                .filter(|o| {
+                    !["hide", "disabled", "fixed"]
+                        .iter()
+                        .any(|n| o.eq_ignore_ascii_case(n))
+                })
+                .cloned()
+                .collect();
+            if self.computes_a_setting(el, &computed) {
                 return Err(Error::Unsupported(format!(
                     "an extend of a <{}> with an attribute that is computed: give the attribute a value, or a reference to a boolean that computes it",
                     ty.tag()

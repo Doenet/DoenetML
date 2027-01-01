@@ -600,7 +600,8 @@ pub(crate) const PLACED_SETTINGS: [&str; 4] = [
 pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
     let of_its_own = |s: &Source| match s {
         Source::Leaf(Leaf::Const(v)) => !v.is_nan(),
-        Source::Flow(Flow::Alias(Arg::Ref(_, Sel::Whole))) => true,
+        // A computed one's is another element's (`settings_held_around`).
+        Source::Flow(Flow::Alias(Arg::Ref(_, Sel::Whole) | Arg::Elem(..))) => true,
         Source::Flow(Flow::Op(_, args)) => !args.iter().any(|a| matches!(a, Arg::Own(_))),
         _ => false,
     };

@@ -256,10 +256,25 @@ spec! {
         expect { "ci.selectedValue" = "b", "s.selectedValue" = "b", "i.selectedValue" = "b", "t.selectedValue" = "b" }
     }
 
-    // One computed has no place of its own in such a copy: refused, never a
+    // One computed is computed beside its source, or in what it sits in
+    // (#4989); directly in a repeat there is neither: refused, never a
     // choice input with a selection of its own.
-    case "an extend with a computed setting is refused" {
-        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" hide="$ci.selectedIndex=1"/>"#;
+    case "an extend with a computed setting has it, and its source's selection" {
+        doenet r#"<choiceInput name="ci" hide="false"><choice>a</choice><choice>b</choice></choiceInput>
+                  <choiceInput extend="$ci" name="h" hide="$ci.selectedIndex=1" fixed="$ci=b"/>
+                  <choiceInput extend="$h" name="d" hide="false" disabled="$h.selectedIndex=1 or $h=b"/>
+                  <repeat name="r" for="1 2" valueName="v"><p><choiceInput extend="$ci" name="e" disabled="$ci.selectedIndex=$v"/></p></repeat>"#;
+        expect { "h.hide" = 0, "h.fixed" = 0, "d.disabled" = 0, "ci.fixed" = 0 }
+        request { "h.selectedIndex" = 1 }
+        expect { "ci.selectedValue" = "a", "h.hide" = 1, "h.fixed" = 0, "ci.hide" = 0, "d.hide" = 0,
+                 "d.disabled" = 1, "ci.disabled" = 0, "r[1].e.disabled" = 1, "r[2].e.disabled" = 0 }
+        request { "ci.selectedIndex" = 2 }
+        expect { "h.selectedValue" = "b", "h.hide" = 0, "h.fixed" = 1, "ci.fixed" = 0,
+                 "d.disabled" = 1, "r[1].e.disabled" = 0, "r[2].e.disabled" = 1 }
+    }
+
+    case "an extend with a computed setting directly in a repeat is refused" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><repeat for="1 2" valueName="v"><choiceInput extend="$ci" hide="$ci.selectedIndex=$v"/></repeat>"#;
         diagnostics["cells-unsupported"]
         expect { "ci.selectedIndex" = M }
     }
