@@ -16,6 +16,10 @@ main {
 }
 
 .doenet-preview {
+    /* Makes the preview the containing block for absolutely positioned
+       descendants (such as a math input's visually-hidden short description),
+       so they cannot grow the page and let scrolling move the header away. */
+    position: relative;
     border: 2px solid #ccc;
     margin: 0.5em;
     flex-grow: 1;
