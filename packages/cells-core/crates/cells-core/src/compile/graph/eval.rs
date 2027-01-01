@@ -1187,7 +1187,7 @@ pub(crate) fn check_choices(
             node: super::cycles::written_around(c, g, super::Comp::Elem(t, e))
                 .filter(|&n| c.dast.str(n) != "document"),
         };
-        match check_sequence(g, k, c, t, e) {
+        let checked = match check_sequence(g, k, c, t, e) {
             // What it avoids, checked over every combination, where it
             // fails at one (#5394).
             Ok(()) => match sequence_combinations(g, k, c, t, e, true) {
@@ -1229,8 +1229,19 @@ pub(crate) fn check_choices(
             }
             Err(error) => Err(error),
         }
-        .and_then(|()| check_letters(g, k, c, t, e))
-        .map_err(fail)?;
+        .and_then(|()| check_letters(g, k, c, t, e));
+        // Whatever its values, one in no form a parameter takes is the
+        // error (CHOICES-2.6, #5397).
+        let checked = match checked {
+            Ok(()) | Err(Error::ChoiceDomain { .. } | Error::SelectTooFewValues { .. })
+                if !tpl.tables.is_box(e)
+                    && let Some(error) = changed_pick_read(c, row.node) =>
+            {
+                Err(error)
+            }
+            checked => checked,
+        };
+        checked.map_err(fail)?;
         let tag = match node {
             Some(n) if c.dast.kind(n) == crate::dast::NodeKind::Element => c.dast.str(n),
             _ => row.component_type.tag(),
@@ -1859,32 +1870,92 @@ fn unanalysable_in(
     }
     let macros = nodes.iter().filter(|&&n| d.kind(n) == NodeKind::Macro);
     macros.copied().find_map(|m| {
-        let [name] = d.macro_path(m) else { return None };
-        let name = d.strings.get(*name).trim();
-        let mut named = NodeId::below(d.len()).filter(|&n| {
-            d.kind(n) == NodeKind::Element
-                && (d.attr_peek(n, "name"))
-                    .is_some_and(|a| d.content_written(d.attr_children(a)) == name)
-        });
-        // The one component of that name: of several, which it reads is
-        // the scopes' to say.
-        let (Some(at), None) = (named.next(), named.next()) else {
-            return None;
-        };
+        let at = named_alone(c, m)?;
         let tag = d.str(at);
         if !matches!(tag, "number" | "integer" | "math") {
             return None;
         }
         let held = d.children(at);
-        // An attribute that changes its value takes it out of the forms.
-        let changed = ["valueOnNaN", "simplify"]
-            .iter()
-            .any(|a| d.attr_peek(at, a).is_some());
-        let (part, within) = unanalysable_in(c, held, depth + 1)
-            .or_else(|| (changed && reads(held)).then(|| (d.content_written(held), None)))?;
+        let (part, within) = unanalysable_in(c, held, depth + 1).or_else(|| {
+            (changes_its_value(c, at) && reads(held)).then(|| (d.content_written(held), None))
+        })?;
         let here = || (format!("${}", d.macro_written(m)), tag.to_string());
         Some((part, Some(within.unwrap_or_else(here))))
     })
+}
+
+/// The error of the first parameter of the selection at `node` that reads a
+/// `<number valueOnNaN>` or a `<math simplify>` of another selection's
+/// value, which is no form a parameter takes (CHOICES-2.6, #5397).
+fn changed_pick_read(c: CompiledRef<'_>, node: NodeId) -> Option<Error> {
+    let d = c.dast;
+    if node.is_none()
+        || d.kind(node) != crate::dast::NodeKind::Element
+        || !d.str(node).starts_with("select")
+    {
+        return None;
+    }
+    let params = ["numToSelect", "from", "to", "step", "length", "exclude"];
+    let attr = params.into_iter().find(|name| {
+        (d.attr_peek(node, name)).is_some_and(|a| reads_changed_pick(c, d.attr_children(a), 0))
+    })?;
+    Some(not_analysable(c, node, d.str(node), attr))
+}
+
+/// Whether a reference in `nodes` names a number or a math that changes a
+/// selection's value by an attribute of its own, or holds one that does.
+fn reads_changed_pick(c: CompiledRef<'_>, nodes: &[NodeId], depth: u32) -> bool {
+    let d = c.dast;
+    depth <= 16
+        && named_in(c, nodes).any(|at| {
+            matches!(d.str(at), "number" | "integer" | "math")
+                && (changes_its_value(c, at) && reads_pick_in(c, d.children(at), 0)
+                    || reads_changed_pick(c, d.children(at), depth + 1))
+        })
+}
+
+/// Whether a reference in `nodes` names a selection, alone or through the
+/// numbers and maths it is written in.
+fn reads_pick_in(c: CompiledRef<'_>, nodes: &[NodeId], depth: u32) -> bool {
+    let d = c.dast;
+    depth <= 16
+        && named_in(c, nodes).any(|at| {
+            let tag = d.str(at);
+            tag.starts_with("select")
+                || matches!(tag, "number" | "integer" | "math")
+                    && reads_pick_in(c, d.children(at), depth + 1)
+        })
+}
+
+/// The components the references directly in `nodes` name, each the one of
+/// its name: of several, which it reads is the scopes' to say.
+fn named_in<'a>(c: CompiledRef<'a>, nodes: &'a [NodeId]) -> impl Iterator<Item = NodeId> + 'a {
+    use crate::dast::NodeKind;
+    let d = c.dast;
+    let macros = nodes.iter().filter(move |&&n| d.kind(n) == NodeKind::Macro);
+    macros.filter_map(move |&m| named_alone(c, m))
+}
+
+/// The one component of the name reference `m` is, where it is a name only.
+fn named_alone(c: CompiledRef<'_>, m: NodeId) -> Option<NodeId> {
+    let d = c.dast;
+    let [name] = d.macro_path(m) else { return None };
+    let name = d.strings.get(*name).trim();
+    let mut named = NodeId::below(d.len()).filter(|&n| {
+        d.kind(n) == crate::dast::NodeKind::Element
+            && (d.attr_peek(n, "name"))
+                .is_some_and(|a| d.content_written(d.attr_children(a)) == name)
+    });
+    match (named.next(), named.next()) {
+        (Some(at), None) => Some(at),
+        _ => None,
+    }
+}
+
+/// Whether the number or math at `at` has an attribute that changes its
+/// value, which takes it out of the forms of a parameter.
+fn changes_its_value(c: CompiledRef<'_>, at: NodeId) -> bool {
+    (["valueOnNaN", "simplify"].iter()).any(|a| c.dast.attr_peek(at, a).is_some())
 }
 
 /// Whether what `node` draws from is written as letters or math (its

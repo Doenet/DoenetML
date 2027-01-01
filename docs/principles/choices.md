@@ -2433,13 +2433,6 @@ expect:
     diagnostics:
         - { level: error, marks: 'to="$m"', quotes: ["$m"] }
         - { level: error, marks: 'to="$s"', quotes: ["$s"] }
-expectedFailures:
-    cells:
-        ref: "#5397"
-        reason: "the number is read, and the error is at the whole tag"
-        fails:
-            - 'after the load: no error at "to=\"$m\"" quoting ["$m"]'
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"$m\"/>"'
 ```
 
 ```yaml case
