@@ -2910,12 +2910,6 @@ fn is_component(ty: ComponentType) -> bool {
                 .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content)))
 }
 
-/// Whether an object of type `ty` has a value its drawing says more than: a
-/// vector, whose displacement tells no tail.
-fn is_drawn_with_a_tail(ty: ComponentType) -> bool {
-    ty.resolve_prop("displacement").is_some() && ty.resolve_prop("tail").is_some()
-}
-
 /// Whether `el` is a `<list>` with no `type`, no `extend` and nothing
 /// written in it but others like it (LISTS-1.8): it adds no type to a list
 /// it is in.

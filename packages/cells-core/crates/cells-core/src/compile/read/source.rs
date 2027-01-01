@@ -496,12 +496,18 @@ impl SourceReader<'_> {
             .map(|&k| self.outlined(t).elems[k.index()].component_type)
             .collect();
         let by_prop = by_prop && crate::components::types::join(&types).is_some();
+        // So are vectors alone that a graph draws in its order (#5818).
+        let vectors = !by_prop
+            && !types.is_empty()
+            && types.iter().all(|&ty| is_drawn_with_a_tail(ty))
+            && d.shows_its_items(el.node);
         let object = |k: ElemId| read_as_entries(self.outlined(t).elems[k.index()].component_type);
         // A shuffle moves a repeat's iterations whole, each one (#3163).
         let drawn = el.component_type.orders_by_draw();
         let all = !el.children.is_empty()
             && kids.iter().all(|&k| {
                 self.kept_whole(t, k)
+                    || vectors
                     || (by_prop && object(k))
                     || (drawn && self.iterations_kept_whole(t, k))
             });
@@ -663,6 +669,12 @@ impl SourceReader<'_> {
             .filter(|&n| d.kind(n) != NodeKind::Element && !self.is_blank(n))
             .collect()
     }
+}
+
+/// Whether an object of type `ty` has a value its drawing says more than: a
+/// vector, whose displacement tells no tail.
+pub(in crate::compile) fn is_drawn_with_a_tail(ty: ComponentType) -> bool {
+    ty.resolve_prop("displacement").is_some() && ty.resolve_prop("tail").is_some()
 }
 
 /// Whether a component of type `ty` is an object read elsewhere as its
