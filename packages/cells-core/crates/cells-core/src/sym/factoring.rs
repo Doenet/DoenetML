@@ -43,7 +43,9 @@ pub struct FactoringOpts {
 pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts) -> bool {
     let eq = me::EqOptions::default();
     let within_error = CompareOpts {
-        allowed_error_bits: opts.allowed_error_bits,
+        allowed_error_bits: Some(f64::from_bits(opts.allowed_error_bits))
+            .filter(|&e| e > 0.0)
+            .and_then(super::compare::error_bits),
         error_is_absolute: opts.error_is_absolute,
         error_in_exponents: opts.error_in_exponents,
         sign_errors: opts.sign_errors,

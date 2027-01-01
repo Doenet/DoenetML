@@ -14,6 +14,8 @@ use math_expressions as me;
 use me::expr::SeqKind;
 use me::{EqOptions, Expr};
 
+use crate::program::EQ_TOL;
+
 /// A relation between a value and a set, or two sets (ANSWERS-1.6): `∈`, `∋`,
 /// `⊂` (and `⊆`), `⊃` (and `⊇`). A negated one is the negation of its
 /// relation, so it holds with a blank operand (VALUES-1.3).
@@ -106,8 +108,11 @@ pub struct CompareOpts {
     /// As written (`symbolicEquality`), not by value.
     pub syntactic: bool,
     /// How far two numbers may differ and still match
-    /// (`allowedErrorInNumbers`, ADR 0077): the error's bits, 0 for exact.
-    pub allowed_error_bits: u64,
+    /// (`allowedErrorInNumbers`, ADR 0077), as [`error_bits`] holds it: 0
+    /// for exact,
+    /// None where it isn't written, for roundoff alone, a relative `1e-12`
+    /// (`boolean.allowed-error`).
+    pub allowed_error_bits: Option<std::num::NonZeroU64>,
     /// The allowed error is absolute, not relative (`allowedErrorIsAbsolute`).
     pub error_is_absolute: bool,
     /// The allowed error applies in exponents too
@@ -142,10 +147,29 @@ pub struct CompareOpts {
     pub error_from_arg: bool,
 }
 
+/// The allowed error `e`, no less than 0, as
+/// [`CompareOpts::allowed_error_bits`] holds it: its bits flipped, which
+/// are never 0, so that none takes no room of its own.
+pub fn error_bits(e: f64) -> Option<std::num::NonZeroU64> {
+    std::num::NonZeroU64::new(!e.to_bits())
+}
+
 impl CompareOpts {
-    /// The allowed error in numbers, 0 for exact.
+    /// The allowed error written, where it isn't the default.
+    fn written_error(&self) -> Option<f64> {
+        self.allowed_error_bits
+            .map(|bits| f64::from_bits(!bits.get()))
+            .filter(|&e| e != EQ_TOL || self.error_is_absolute)
+    }
+
+    /// The allowed error the engine is asked to accept numbers within, 0
+    /// for none: one written that is more than roundoff. Given one, the
+    /// engine no longer tells `e^(10x)` from `e^(10x)+5`, so what is no
+    /// more than roundoff is [`within_roundoff`]'s.
     pub fn allowed_error(&self) -> f64 {
-        f64::from_bits(self.allowed_error_bits)
+        self.written_error()
+            .filter(|&e| e > EQ_TOL || self.error_is_absolute)
+            .unwrap_or(0.0)
     }
 }
 
@@ -321,17 +345,20 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
             me::equal_specified_sign_errors(y, x, eq, u32::from(opts.sign_errors))
         } else if opts.syntactic {
             me::equals_syntactic(x, y, &of_larger(eq))
-        } else if let Some(equal) = by_counterparts(x, y, eq) {
-            equal
         } else if past_exact_powers(x) || past_exact_powers(y) {
             // A power no cell can hold exactly is compared by its value:
             // the engine's exact equality multiplies it out, which takes
             // as long as an author's exponent makes it.
-            by_value(x, y, eq)
+            constants_within(x, y, eq).unwrap_or_else(|| me::equals_via_real(x, y, eq))
+        } else if eq.allowed_error_in_numbers > 0.0 {
+            // An expression with no variable is one number, whatever it is
+            // made of (`boolean.allowed-error`). The engine takes the error
+            // as a part of the first one's numbers: either order will do.
+            constants_within(x, y, eq)
+                .or_else(|| by_counterparts(x, y, eq))
+                .unwrap_or_else(|| me::equals(x, y, eq) || me::equals(y, x, eq))
         } else {
-            // With an allowed error the engine takes it as a part of the
-            // first one's numbers: either order will do.
-            me::equals(x, y, eq) || (eq.allowed_error_in_numbers > 0.0 && me::equals(y, x, eq))
+            within_roundoff(x, y, opts.written_error(), eq)
         };
         if equal { 1.0 } else { 0.0 }
     };
@@ -565,9 +592,6 @@ fn of_larger(eq: &EqOptions) -> std::borrow::Cow<'_, EqOptions> {
 /// `10x^2` within `0.0001`, #3744). None where there is no allowed error
 /// or the forms differ in more than their numbers.
 fn by_counterparts(x: &Expr, y: &Expr, eq: &EqOptions) -> Option<bool> {
-    if eq.allowed_error_in_numbers <= 0.0 {
-        return None;
-    }
     let (cx, cy) = (me::canonicalize(x), me::canonicalize(y));
     if shape(&cx) != shape(&cy) {
         return None;
@@ -635,30 +659,89 @@ fn shape(e: &Expr) -> String {
     out
 }
 
-/// `x` and `y`, one holding a power past exact folding
-/// ([`past_exact_powers`]), compared by value: two constants equal where
-/// their values agree, to the allowed error in numbers or to a relative
-/// `1e-12`, and never where either is past what a float holds (they agree
-/// on nothing then); an expression with a variable, by sampling.
-fn by_value(x: &Expr, y: &Expr, eq: &EqOptions) -> bool {
-    match (
-        super::engine::evaluate_to_constant(x),
-        super::engine::evaluate_to_constant(y),
-    ) {
-        (Some(a), Some(b)) => {
-            let finite = |z: f64| z.is_finite();
-            if !(finite(a.re) && finite(a.im) && finite(b.re) && finite(b.im)) {
-                return false;
-            }
-            let diff = crate::fmath::hypot(a.re - b.re, a.im - b.im);
-            let scale = if eq.allowed_error_is_absolute {
-                1.0
-            } else {
-                crate::fmath::hypot(a.re, a.im).max(crate::fmath::hypot(b.re, b.im))
-            };
-            let tol = eq.allowed_error_in_numbers.max(1e-12);
-            diff <= tol * scale
+/// Whether two constants agree by value, to the allowed error in numbers
+/// or to a relative `1e-12`; false where either is past what a float holds
+/// (they agree on nothing then), and None where either has no value.
+fn constants_within(x: &Expr, y: &Expr, eq: &EqOptions) -> Option<bool> {
+    let a = super::engine::evaluate_to_constant(x)?;
+    let b = super::engine::evaluate_to_constant(y)?;
+    let size = |re: f64, im: f64| crate::fmath::hypot(re, im);
+    let larger = size(a.re, a.im).max(size(b.re, b.im));
+    let absolute = eq.allowed_error_is_absolute && eq.allowed_error_in_numbers > 0.0;
+    let scale = if absolute { 1.0 } else { larger };
+    let error = match eq.allowed_error_in_numbers {
+        e if e > 0.0 => e,
+        _ => EQ_TOL,
+    };
+    // The difference has the roundoff of the two it is of.
+    let allowed = error * scale + f64::EPSILON * larger;
+    Some(larger.is_finite() && size(a.re - b.re, a.im - b.im) <= allowed)
+}
+
+/// Whether `x` and `y` are equal but for roundoff (`boolean.allowed-error`):
+/// of a relative `1e-12`, where `written` is None, or of the smaller error
+/// written, 0 for none at all. Two whole numbers have no roundoff by
+/// default, and a number a computation left as a float has its own.
+fn within_roundoff(x: &Expr, y: &Expr, written: Option<f64>, eq: &EqOptions) -> bool {
+    let error = written.unwrap_or(EQ_TOL);
+    let whole = |n: &me::Number| n.rational_parts().is_none();
+    let near = |a: &me::Number, b: &me::Number| {
+        let (v, w) = (a.to_f64(), b.to_f64());
+        let size = v.abs().max(w.abs());
+        if a == b {
+            true
+        } else if a.is_inexact() || b.is_inexact() {
+            (v - w).abs() <= (error + 2.0 * f64::EPSILON) * size
+        } else {
+            error > 0.0
+                && (v - w).abs() <= (error + f64::EPSILON) * size
+                && !(written.is_none() && whole(a) && whole(b))
         }
-        _ => me::equals_via_real(x, y, eq),
+    };
+    let equal = me::equals(x, y, eq);
+    if equal && written.is_none() {
+        return true;
+    }
+    if constants_within(x, y, eq).is_none() {
+        // Written alike but for their numbers, and each number beside its
+        // counterpart.
+        let (cx, cy) = (me::canonicalize(x), me::canonicalize(y));
+        let (mut nx, mut ny) = (Vec::new(), Vec::new());
+        let alike = shape(&cx) == shape(&cy)
+            && numbers(&cx, &mut nx)
+            && numbers(&cy, &mut ny)
+            && nx.len() == ny.len();
+        let all =
+            |f: &dyn Fn(&me::Number, &me::Number) -> bool| nx.iter().zip(&ny).all(|(a, b)| f(a, b));
+        // Numbers further apart than roundoff may be another way to write
+        // the same (`4^(2x)`, `2^(4x)`).
+        let by_roundoff = |a: &me::Number, b: &me::Number| {
+            (a.to_f64() - b.to_f64()).abs() <= EQ_TOL * a.to_f64().abs().max(b.to_f64().abs())
+        };
+        return match equal {
+            true => !alike || !all(&by_roundoff) || all(&near),
+            false => alike && all(&near),
+        };
+    }
+    let (sx, sy) = (me::simplify(x), me::simplify(y));
+    match (&sx, &sy) {
+        (Expr::Num(a), Expr::Num(b)) => near(a, b),
+        _ if !equal || sx == sy => equal,
+        // A root or a constant beside a number: proved equal, or apart by
+        // no more than the error. Neither a number, each has its roundoff.
+        (Expr::Num(n), _) | (_, Expr::Num(n)) => {
+            let proved = EqOptions {
+                relative_tolerance: 0.0,
+                ..eq.clone()
+            };
+            let with = EqOptions {
+                allowed_error_in_numbers: error,
+                ..eq.clone()
+            };
+            (error == 0.0 && n.is_inexact())
+                || me::equals(&sx, &sy, &proved)
+                || (error > 0.0 && constants_within(&sx, &sy, &with) == Some(true))
+        }
+        _ => true,
     }
 }

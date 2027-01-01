@@ -41,6 +41,22 @@ pub fn js_round(x: f64) -> f64 {
 /// Relative tolerance of `Eq`, so `0.1 + 0.2 = 0.3` holds in a condition.
 pub const EQ_TOL: f64 = 1e-12;
 
+/// Whether `a` and `b` are one number but for roundoff, a relative
+/// `EQ_TOL` (`boolean.allowed-error`). Two whole numbers have none, and are
+/// one only where they are the same, as far as a float tells whole numbers
+/// apart. An infinity is only itself: the error scaled by it would take in
+/// every number.
+#[inline(always)]
+pub fn same_number(a: f64, b: f64) -> bool {
+    const TOLD_APART: f64 = (1_u64 << 53) as f64;
+    a == b || {
+        let size = a.abs().max(b.abs());
+        size.is_finite()
+            && (a - b).abs() <= (EQ_TOL + f64::EPSILON) * size
+            && !(size < TOLD_APART && a.fract() == 0.0 && b.fract() == 0.0)
+    }
+}
+
 /// The missing value (ADR 0046): what a reference that names nothing
 /// holds, and what a value computed from one is. A NaN with a payload of
 /// its own, so it is not a number, never equals anything, and is told
@@ -645,12 +661,10 @@ scalar_ops! {
         drops,
         range: Range::UNIT,
     }
-    /// Equal within a relative error of `EQ_TOL`; an infinity equals only
-    /// itself (the error scaled by it would take in every number).
+    /// The same number but for roundoff ([`same_number`]).
     Eq(a, b) {
         missing: reads,
-        eval: bit(a == b
-            || (a.is_finite() && b.is_finite() && (a - b).abs() <= EQ_TOL * a.abs().max(b.abs()))),
+        eval: bit(same_number(a, b)),
         drops,
         range: Range::UNIT,
     }
@@ -659,9 +673,7 @@ scalar_ops! {
     /// row 39).
     Same(a, b) {
         missing: reads,
-        eval: bit((a.is_nan() && b.is_nan())
-            || a == b
-            || (a.is_finite() && b.is_finite() && (a - b).abs() <= EQ_TOL * a.abs().max(b.abs()))),
+        eval: bit((a.is_nan() && b.is_nan()) || same_number(a, b)),
         drops,
         range: Range::UNIT,
     }

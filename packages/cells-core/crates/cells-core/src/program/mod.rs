@@ -35,7 +35,7 @@ pub use range::Range;
 pub(crate) use scalar::math_pow;
 pub use scalar::{
     EQ_TOL, Inverse, MISSING, Op, OpSpec, WHOLE, is_blank_number, is_missing, is_whole, js_round,
-    symbolic, symbolic_handle, symbolic_with_blank, unsymbolic,
+    same_number, symbolic, symbolic_handle, symbolic_with_blank, unsymbolic,
 };
 pub(crate) use scalar::{ln, log10, modulo, nan_max, nan_min};
 pub(crate) use scalar::{round_to_decimals, snap_to_integer};
@@ -1786,12 +1786,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 h => h,
             };
             // An allowed error read from a value (#5580): one that is no
-            // number, or below 0, is read as not written, exact.
+            // number, or below 0, is read as not written, the default.
             let mut opts = opts;
             if opts.error_from_arg {
                 let e = v(2);
-                let e = if e.is_finite() && e >= 0.0 { e } else { 0.0 };
-                opts.allowed_error_bits = e.to_bits();
+                opts.allowed_error_bits = (e.is_finite() && e >= 0.0)
+                    .then(|| crate::sym::error_bits(e))
+                    .flatten();
                 opts.error_from_arg = false;
             }
             out[0] = match (side(engine, v(0)), side(engine, v(1))) {

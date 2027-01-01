@@ -8,7 +8,7 @@
 
 use super::Planning;
 use crate::compile::*;
-use crate::program::{NormalizeFor, TextMatch};
+use crate::program::{EQ_TOL, NormalizeFor, TextMatch};
 
 mod against_list;
 mod constant;
@@ -44,8 +44,9 @@ pub(super) struct Compare {
     pub(super) exact_at: Option<NodeId>,
     /// How far numbers may differ (`allowedErrorInNumbers`, ADR 0077),
     /// relative unless `error_is_absolute`, in exponents too with
-    /// `error_in_exponents`: 0 for exact.
-    pub(super) allowed_error: f64,
+    /// `error_in_exponents`: 0 for exact, None where it isn't written, or
+    /// says the default, roundoff alone.
+    pub(super) allowed_error: Option<f64>,
     /// The reference `allowedErrorInNumbers` is written as, alone
     /// (`"$tol"`), in place of `allowed_error` (#5580): the comparison
     /// takes it as a third operand ([`Planning::with_error_operand`]).
@@ -126,7 +127,7 @@ impl Default for Compare {
             exact_positions: false,
             ordered: false,
             exact_at: None,
-            allowed_error: 0.0,
+            allowed_error: None,
             error_ref: None,
             error_port: None,
             error_is_absolute: false,
@@ -208,7 +209,7 @@ impl Compare {
             partial: self.partial,
             exact_positions: self.exact_positions,
             syntactic: self.syntactic,
-            allowed_error_bits: self.allowed_error.to_bits(),
+            allowed_error_bits: self.allowed_error.and_then(crate::sym::error_bits),
             error_is_absolute: self.error_is_absolute,
             error_in_exponents: self.error_in_exponents,
             simplify: crate::program::Simplify::None,
@@ -305,7 +306,7 @@ impl Compare {
         if self.partial
             || self.unordered
             || self.exact_positions
-            || self.allowed_error > 0.0
+            || self.allowed_error.is_some()
             || self.error_ref.is_some()
             || self.match_blanks
             || self.case_insensitive
@@ -1915,7 +1916,7 @@ impl<'a> Planning<'a> {
             .iter()
             .find_map(|&el| self.rd.dast.attr(el, "allowedErrorInNumbers"))
         {
-            None => 0.0,
+            None => None,
             Some(a) => match self.rd.attr_text(a) {
                 // Written with a reference, which a reader's change could
                 // move: one reference alone is the comparison's third
@@ -1934,10 +1935,10 @@ impl<'a> Planning<'a> {
                             ));
                         }
                     }
-                    0.0
+                    None
                 }
                 Some(text) => match text.trim().parse::<f64>() {
-                    Ok(v) if v.is_finite() && v >= 0.0 => v,
+                    Ok(v) if v.is_finite() && v >= 0.0 => Some(v),
                     _ => {
                         return Err(Error::Unsupported(format!(
                             "allowedErrorInNumbers=\"{}\": only a literal number is modelled",
@@ -1994,7 +1995,7 @@ impl<'a> Planning<'a> {
         if !syntactic {
             live[1] = None;
         }
-        if allowed_error == 0.0 && error_ref.is_none() {
+        if allowed_error.is_none_or(|e| e == 0.0) && error_ref.is_none() {
             (live[5], live[6]) = (None, None);
         }
         Ok(Compare {
@@ -3208,6 +3209,18 @@ impl<'t> CondParser<'t> {
             && [&a, &b]
                 .iter()
                 .all(|o| self.boolean_ref(o).is_some() || !self.literal_not_boolean(o));
+        // A number written past the whole numbers a float tells apart is
+        // the engine's, which holds it exactly (`10^20+1`).
+        let whole_past_floats = |o: &Operand| {
+            let v = match &o.numeric {
+                Some(Source::Leaf(Leaf::Const(v))) => Some(*v),
+                Some(Source::Flow(Flow::Math(id))) => {
+                    super::display::constant_expr(&cp.ar.arena, *id)
+                }
+                _ => None,
+            };
+            v.is_some_and(|v| v.abs() >= (1_u64 << 53) as f64)
+        };
         let in_engine = equality
             && !truths
             && !self.counts(&a.span)
@@ -3216,7 +3229,9 @@ impl<'t> CondParser<'t> {
                 || subsets.0.is_some()
                 || subsets.1.is_some()
                 || b.numeric.is_none()
-                || self.compare.allowed_error > 0.0
+                || self.compare.allowed_error.is_some()
+                || whole_past_floats(&a)
+                || whole_past_floats(&b)
                 || self.compare.error_ref.is_some()
                 || self.compare.syntactic
                 || dollars(&a)
@@ -3513,7 +3528,51 @@ impl<'t> CondParser<'t> {
         } else {
             render_tokens(toks)
         };
+        // Within less than roundoff, a decimal written is what is written.
+        let strict = self.compare.error_ref.is_some()
+            || self.compare.allowed_error.is_some_and(|e| e < EQ_TOL);
+        if strict && !toks.iter().any(|t| matches!(t, Token::Cell(_))) {
+            let text = self.with_decimal_pi(a).unwrap_or(text);
+            let id = cp.ar.arena.push(Expr::Sym(text.clone()));
+            cp.ar.sym_text.insert(id, SymText::Exact(text));
+            return wiring.hidden(Source::sym_expr(id, post));
+        }
         cp.sym_operand(wiring, text, post)
+    }
+
+    /// Operand `a` spelled with each π its content writes in decimals
+    /// written so, where it writes one: one token says both.
+    fn with_decimal_pi(&self, a: &Operand) -> Option<String> {
+        const PI: f64 = std::f64::consts::PI;
+        let text = self.src.text(self.dast);
+        let written: Vec<bool> = text
+            .split(|c: char| !c.is_alphanumeric() && c != '.')
+            .filter_map(|w| match w.parse::<f64>() {
+                Ok(v) => (v == PI).then_some(true),
+                Err(_) => w.ends_with("pi").then_some(false),
+            })
+            .collect();
+        let is_pi = |t: &Token| *t == Token::Num(PI);
+        if !written.contains(&true)
+            || written.len() != self.toks.iter().filter(|t| is_pi(t)).count()
+        {
+            return None;
+        }
+        let mut k = self.toks[..a.span.start]
+            .iter()
+            .filter(|t| is_pi(t))
+            .count();
+        let toks: Vec<Token> = self.toks[a.span.clone()]
+            .iter()
+            .map(|t| {
+                k += usize::from(is_pi(t));
+                match is_pi(t) && written[k - 1] {
+                    true => Token::Ident(PI.to_string()),
+                    false => t.clone(),
+                }
+            })
+            .collect();
+        Some(render_tokens(&toks))
     }
 
     /// Whether operand `a`, standing alone where a boolean is read, is

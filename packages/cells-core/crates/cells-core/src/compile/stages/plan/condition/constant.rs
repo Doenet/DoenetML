@@ -8,7 +8,7 @@ use crate::compile::Arena;
 use crate::compile::ir::expr::{Token, tokenize};
 use crate::compile::ir::lower;
 use crate::compile::stages::plan::display::constant_expr;
-use crate::program::EQ_TOL;
+use crate::program::same_number;
 
 /// What a constant condition says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,8 +122,8 @@ impl Reader<'_> {
     fn relate(&mut self, a: Constant, rel: &str, b: Constant) -> Option<bool> {
         Some(match (a, b) {
             (Constant::Number(a), Constant::Number(b)) => match rel {
-                "=" => same(a, b),
-                "!=" => !same(a, b),
+                "=" => same_number(a, b),
+                "!=" => !same_number(a, b),
                 "<" => a < b,
                 "<=" => a <= b,
                 ">" => a > b,
@@ -177,11 +177,6 @@ impl Reader<'_> {
             }
         }
     }
-}
-
-/// Whether two numbers are one, as a condition compares them.
-fn same(a: f64, b: f64) -> bool {
-    a == b || (a - b).abs() <= EQ_TOL * a.abs().max(b.abs()) && a.is_finite() && b.is_finite()
 }
 
 /// Whether the parentheses around `inner` close each other: none in it

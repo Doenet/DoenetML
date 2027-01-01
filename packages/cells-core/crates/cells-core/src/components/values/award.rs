@@ -52,7 +52,7 @@ component! {
         simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
         unorderedCompare: echo("false"),
         matchByExactPositions: echo("false"),
-        allowedErrorInNumbers: echo("0"),
+        allowedErrorInNumbers: echo("1e-12"),
         includeErrorInNumberExponents: echo("false"),
         allowedErrorIsAbsolute: echo("false"),
         numSignErrorsMatched: echo("0"),
