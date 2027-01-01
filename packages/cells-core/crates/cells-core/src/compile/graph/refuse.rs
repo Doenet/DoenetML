@@ -664,7 +664,8 @@ pub(in crate::compile) fn refuse_warnings(
         // An action whose target can never take a write, as the DoenetML
         // alone shows: an error at load, boxing the action (#4120,
         // ACTIONS-1.2), where that is certain: an operator on the way has
-        // no inverse (a comparison), or a constant flag holds everything it
+        // no inverse (a comparison), or it is made of several pieces
+        // (`$w.latex` of `<m>y $k</m>`), or a constant flag holds everything it
         // reaches (`fixed`, a repeat's generated values). A target computed
         // with no inverse this core knows (a line's equation, #4102) is
         // the warning its press gives.
@@ -680,7 +681,11 @@ pub(in crate::compile) fn refuse_warnings(
                 let certain = matches!(
                     finding,
                     Finding::Unwritable { drops: true } | Finding::Nowhere
-                );
+                )
+                    // Made of several pieces, text or values beside each
+                    // other, which no value is split back into.
+                    || (cells.producer(cell))
+                        .is_some_and(|p| from_several(&cells, &g.defs[p.index()]));
                 if certain && node.is_some() {
                     return Err(Failure {
                         error: Error::ActionNeverActs {

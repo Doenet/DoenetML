@@ -199,6 +199,9 @@ impl<'a> PlanCtx<'_, 'a> {
         let d = self.p.rd.dast;
         match self.elem().children[..] {
             [Child::Text(s)] => Some(self.p.ar.intern_literal(d, d.strings.get(s).trim())),
+            // Nothing in it: what a change writes is its own too, and a
+            // reload restores it (#5859).
+            [] if self.elem().extend.is_none() => Some(self.p.ar.intern_literal(d, "")),
             _ => None,
         }
     }
