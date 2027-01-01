@@ -3202,7 +3202,14 @@ impl<'t> CondParser<'t> {
             true => (self.subset_variable(cp, &a), self.subset_variable(cp, &b)),
             false => (None, None),
         };
+        // Two truth values are 1 or 0 however a setting compares maths:
+        // the engine reads the word `true` as a symbol.
+        let truths = [&a, &b].iter().any(|o| self.boolean_ref(o).is_some())
+            && [&a, &b]
+                .iter()
+                .all(|o| self.boolean_ref(o).is_some() || !self.literal_not_boolean(o));
         let in_engine = equality
+            && !truths
             && !self.counts(&a.span)
             && !self.counts(&b.span)
             && (a.numeric.is_none()
