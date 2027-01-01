@@ -377,6 +377,7 @@ pub(super) fn plan_as(
         },
         _ => None,
     };
+    let lone = lone.map(|p| super::case_shown(ctx, p));
     let follows = match lone {
         Some(p)
             if any_dims

@@ -395,7 +395,7 @@ fn component_operands(
                 // An object read elsewhere as its entries (a polygon's
                 // vertices) is one component in a shuffle, which compares
                 // nothing (LISTS-2.5, #5769).
-                && (ty.list_entry().is_none() || drawn)
+                && (ty.list_entry().is_none() || drawn || ty.is_function())
         });
         // Compared by a prop (`sortByProp`), an object read elsewhere as
         // its entries (a rectangle's vertices) is one too: its prop is
@@ -419,7 +419,12 @@ fn component_operands(
         if kept
             || vectors
             || by_its_prop
-            || component && (is_content || ctx.entry_kind(&ListEntry::Ref(*p)).is_none())
+            || component
+                && (is_content
+                    // A function is an object too, whatever its formula
+                    // is read as (LISTS-2.5, #5639).
+                    || ty.is_some_and(ComponentType::is_function)
+                    || ctx.entry_kind(&ListEntry::Ref(*p)).is_none())
         {
             // An object beside content is two types (LISTS-2.5, #5764).
             if component

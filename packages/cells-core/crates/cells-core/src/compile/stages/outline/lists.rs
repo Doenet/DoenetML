@@ -1429,11 +1429,12 @@ impl Outlining<'_> {
                 }
             }
             // An object whose value is a math, named whole (`$M` of a
-            // `<matrix>`): of its tag (LISTS-2.5, #5151).
+            // `<matrix>`): of its tag (LISTS-2.5, #5151). So is a function,
+            // whose formula only a value read takes (LISTS-1.8, #5639).
             if self.ar.refs[p.index()].prop.is_none()
                 && self.ar.refs[p.index()].entries.is_empty()
                 && let Some(x) = rd.ref_target_type(&self.ar, t, p).ok().flatten()
-                && crate::components::values::list::listed_as_object(x)
+                && (crate::components::values::list::listed_as_object(x) || x.is_function())
             {
                 items.push(x);
                 continue;
@@ -2829,7 +2830,8 @@ fn is_component(ty: ComponentType) -> bool {
     use crate::components::types::TypeKind;
     ty.plays(Role::ItemList)
         || (ty.response().is_none()
-            && ty.list_entry().is_none()
+            // A function is one, not its list of extrema (LISTS-1.8, #5639).
+            && (ty.list_entry().is_none() || ty.is_function())
             // No value a sort compares (a point's coordinates).
             && PropType::Is(ty).value_kind().is_none()
             && ty.resolve_prop("displacement").is_none()

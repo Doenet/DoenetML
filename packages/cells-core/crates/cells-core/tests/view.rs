@@ -8552,3 +8552,32 @@ fn a_label_holding_an_input_shows_its_value() {
     }));
     assert_eq!(labels(&v.tree(&doc)), ["1, 2", "5"]);
 }
+
+/// A `<problems>` lists the problems a repeat, a select, a conditional or a
+/// group in it makes (#5633).
+#[test]
+fn problems_made_by_a_composite_are_items_of_the_list() {
+    let doc = load(
+        r#"<problems name="ps"><problem><p>one</p></problem><group><problem><p>two</p></problem>stray</group><repeat for="1 2"><problem><p>three</p></problem></repeat><conditionalContent condition="true"><problem><p>four</p></problem></conditionalContent></problems>"#,
+    )
+    .unwrap();
+    let shown = format!("{:?}", view(&doc, DisplayFlags::default()).0);
+    for p in ["one", "two", "three", "four"] {
+        assert!(shown.contains(p), "{p}: {shown}");
+    }
+    assert!(!shown.contains("stray"), "{shown}");
+}
+
+/// A function in a list or a shuffle in a graph is drawn as its curve, not
+/// as its formula (#5639).
+#[test]
+fn a_function_in_a_list_in_a_graph_is_a_curve() {
+    for tag in ["list", "shuffle"] {
+        let doc = load(&format!(
+            r#"<function name="f">x/10</function><graph name="g"><{tag}>$f</{tag}></graph>"#
+        ))
+        .unwrap();
+        let shown = format!("{:?}", view(&doc, DisplayFlags::default()).0);
+        assert!(shown.contains("\"polyline\""), "{tag}: {shown}");
+    }
+}

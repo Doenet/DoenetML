@@ -7766,19 +7766,6 @@ expectedFailures:
             - 'after step 1 (typeMath): p2 shows'
             - 'after step 2 (reload): p1 shows'
             - 'after step 2 (reload): p2 shows'
-    cells:
-        ref: "#4896"
-        reason: "a point extending a group that holds a conditional reads the group whole, not the case shown, and is refused"
-        fails:
-            - 'after the load: p2 shows'
-            - 'after the load: no info at "<point extend=\"$g\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
-            - 'after step 1 (typeMath): p2 shows'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
-            - 'after step 2 (reload): p2 shows'
-            - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -8056,20 +8043,6 @@ steps:
     - { do: setBoolean, name: b1, value: true, expect: { showsOf: [{ name: p, shows: "(7, 8)|(7, 8)|(7, 8)|(7, 8)" }] } }
     - { do: drag, name: C, to: [-3, 4], expect: { showsOf: [{ name: p, shows: "(-3, 4)|(-3, 4)|(-3, 4)|(-3, 4)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(-3, 4)|(-3, 4)|(-3, 4)|(-3, 4)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4896"
-        reason: "a point from a conditional whose cases hold references is refused, and so is all that is made from it, so nothing can be dragged (parked: a point extending a group that holds the conditional reads the group whole, not the case shown)"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\" name=\"C\"/>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 1 (click): unexpected error doenet-e0065 at "<point extend=\"$g\" name=\"C\"/>"'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<point extend=\"$g\" name=\"C\"/>"'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<point extend=\"$g\" name=\"C\"/>"'
-            - 'after step 4 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case

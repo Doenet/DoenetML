@@ -526,7 +526,7 @@ impl SourceReader<'_> {
             return true;
         }
         ty.response().is_none()
-            && ty.list_entry().is_none()
+            && (ty.list_entry().is_none() || ty.is_function())
             && crate::components::PropType::Is(ty).value_kind().is_none()
             && ty.resolve_prop("displacement").is_none()
             && ty
