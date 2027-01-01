@@ -5454,12 +5454,6 @@ doenetML: |
     <p name="p">$a.numResponses</p><graph name="g">$a.currentResponses</graph>
 expect:
     shows: "[graph: point, point, vector] [answer] 2 [graph: point, point, vector]"
-expectedFailures:
-    cells:
-        ref: "#5323"
-        reason: "the responses read whole in a graph are drawn as a text, not as their points and vectors"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

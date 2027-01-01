@@ -307,6 +307,7 @@ fn compile_once(
     dast.write_matrix_input_children();
     dast.write_fraction_input_extends();
     dast.write_curve_functions();
+    dast.write_drawn_responses();
     dast.write_joined_refs();
     write_named_refs(&mut dast);
     dast.append_case_lists();
@@ -1445,6 +1446,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || !dast.matrix_input_children().is_empty()
         || !dast.fraction_input_extends().is_empty()
         || !dast.curve_functions().is_empty()
+        || !dast.drawn_responses().is_empty()
         || !dast.joined_refs().is_empty()
         || ["shortDescription", "label"]
             .iter()
@@ -1457,6 +1459,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         made.write_matrix_input_children();
         made.write_fraction_input_extends();
         made.write_curve_functions();
+        made.write_drawn_responses();
         made.write_joined_refs();
         write_named_refs(&mut made);
         made.append_case_lists();

@@ -22,6 +22,7 @@ mod considered_lists;
 mod copied_answers;
 mod copied_awards;
 mod curve_functions;
+mod drawn_responses;
 mod fixed_settings;
 mod grouped_labels;
 pub(crate) use fixed_settings::written_literally;
