@@ -859,13 +859,6 @@ steps:
       expect:
           showsOf: [{ name: one, shows: good job! }, { name: all, shows: good job! }, { name: extended, shows: good job! }]
           renders: { one: { feedbacksDrawn: 1 }, all: { feedbacksDrawn: 1 }, extended: { feedbacksDrawn: 1 } }
-expectedFailures:
-    cells:
-        ref: "#5936"
-        reason: "a reference to a feedback shows its text with no box"
-        fails:
-            - 'after step 2 (submit): renders one: feedbacksDrawn'
-            - 'after step 2 (submit): renders all: feedbacksDrawn'
 ```
 
 ```yaml case
@@ -1031,12 +1024,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$ans.feedbacks[1]"'
-    cells:
-        ref: "#5936"
-        reason: "a reference to a feedback shows its text with no box"
-        fails:
-            - 'after step 2 (submit): renders all: feedbacksDrawn'
-            - 'after step 2 (submit): renders first: feedbacksDrawn'
 ```
 
 ### feedback.codes: `feedbackCodes` names texts given by `<feedbackDefinition>`s or built in
