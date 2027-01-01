@@ -21,7 +21,9 @@ pub(in crate::compile) type RefTarget = (Option<ComponentType>, Option<(Template
 /// A point sequence a reference reads (ADR 0091): its position among the
 /// list's sequences, and the indices left to name its point and
 /// coordinate.
-type PointSequence<'a> = (usize, Vec<&'a [NodeId]>);
+///
+/// Then, for a group whose second index a value gives, that index.
+type PointSequence<'a> = (usize, Vec<&'a [NodeId]>, Option<IndexPlan>);
 
 /// An entry of a value list written in the DoenetML
 /// (`Reader::authored_entries`).
@@ -8835,7 +8837,7 @@ impl<'a> SourceReader<'a> {
                             // the same, a group naming the sequence by its
                             // second index (ADR 0091). Any index of the point
                             // is an entry of the whole sequence (ADR 0041).
-                            if let Some((s, indices)) = self.point_sequence(
+                            if let Some((s, indices, side)) = self.point_sequence(
                                 ar,
                                 t,
                                 scope,
@@ -8868,6 +8870,27 @@ impl<'a> SourceReader<'a> {
                                 }
                                 let point = self.plan_entry_index(ar, t, scope, point, display)?;
                                 prop = Some(prop_of(PropSel::At(PropAt::Sequence(s))));
+                                // By a second index a value gives, inside the
+                                // group's sides at each point (#5265).
+                                if let Some(side) = side {
+                                    let sides = ["controlVectorSides", "controlPointSides"]
+                                        [usize::from(
+                                            d.strings.get(names[i]).trim() == "controlPoints",
+                                        )];
+                                    let sides = component_type
+                                        .prop_index(sides)
+                                        .expect("a type with a group holds its sides");
+                                    prop = Some(prop_of(PropSel::At(PropAt::Position(sides))));
+                                    entries.extend(
+                                        [Some(point), Some(side), coord].into_iter().flatten().map(
+                                            |index| EntryIndex {
+                                                index,
+                                                width: EntryIndex::INSIDE,
+                                            },
+                                        ),
+                                    );
+                                    break;
+                                }
                                 entries.push(EntryIndex {
                                     index: point,
                                     width: 2,
@@ -10992,9 +11015,9 @@ impl<'a> SourceReader<'a> {
     /// `component_type`) reads, by its position, and the indices of
     /// `part` that name its point and coordinate: the sequence's own, or,
     /// for a group of them (`controlVectors`, ADR 0091), those after the
-    /// second, which picks the group's sequence and must be a literal
-    /// (`$c.controlVectors[k][2]` is `$c.nextControls[k]`). None when
-    /// `name` is neither.
+    /// second, which picks the group's sequence where it is a literal
+    /// (`$c.controlVectors[k][2]` is `$c.nextControls[k]`), and otherwise
+    /// is given beside them (#5265). None when `name` is neither.
     #[allow(clippy::too_many_arguments)]
     fn point_sequence(
         &self,
@@ -11010,7 +11033,9 @@ impl<'a> SourceReader<'a> {
         let d: &'a Dast = self.dast;
         let shape = component_type.shape();
         if let Some(PropSel::At(PropAt::Sequence(s))) = sel {
-            return Ok((shape.sequence_width(s) == 2).then(|| (s, d.part_indices(part).collect())));
+            return Ok(
+                (shape.sequence_width(s) == 2).then(|| (s, d.part_indices(part).collect(), None))
+            );
         }
         let written = d.strings.get(name).trim();
         let Some(&(_, members)) = component_type
@@ -11035,14 +11060,18 @@ impl<'a> SourceReader<'a> {
             });
         }
         let side = self.plan_entry_index(ar, t, scope, indices[1], display)?;
-        let Some(j) = side.entry_in(members.len()) else {
-            return Err(Error::DynamicIndex(display.to_string()));
+        indices.remove(1);
+        let (member, side) = match side.entry_in(members.len()) {
+            Some(j) => (members[j - 1], None),
+            None if side.constant_value().is_some() => {
+                return Err(Error::DynamicIndex(display.to_string()));
+            }
+            None => (members[0], Some(side)),
         };
         let s = shape
-            .sequence_position(members[j - 1])
+            .sequence_position(member)
             .expect("a group names the list's sequences");
-        indices.remove(1);
-        Ok(Some((s, indices)))
+        Ok(Some((s, indices, side)))
     }
 
     /// The index `k` a tag between the brackets fixes, a `<number>` or an

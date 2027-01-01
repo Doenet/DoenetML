@@ -2067,30 +2067,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "$c.controlPoints[$m][$n]"'
             - 'after step 2 (typeMath): no info at "$c.controlVectors[$m][$n]"'
             - 'after step 2 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-    cells:
-        ref: "#5265"
-        reason: "a second index that follows a value is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "$c.controlVectors[$m][$n]"'
-            - 'after the load: no info at "$c.controlPoints[$m][$n]"'
-            - 'after the load: unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after the load: unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): no info at "$c.controlVectors[$m][$n]"'
-            - 'after step 1 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): no info at "$c.controlVectors[$m][$n]"'
-            - 'after step 2 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
-            - "after step 3 (typeMath): p shows"
-            - 'after step 3 (typeMath): no info at "$c.controlVectors[$m][$n]"'
-            - 'after step 3 (typeMath): no info at "$c.controlPoints[$m][$n]"'
-            - 'after step 3 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
-            - 'after step 3 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
 ```
 
 ```yaml case

@@ -2398,6 +2398,23 @@ fn read_names(
     if values_read && let Some(&name) = all.iter().find(|&&a| a == "values") {
         read.push(name);
     }
+    // A curve's controls by a second index that a value gives
+    // (`$c.controlVectors[2][$n]`) are entries of their pairs (#5265).
+    for (group, sides) in [
+        ("controlVectors", "controlVectorSides"),
+        ("controlPoints", "controlPointSides"),
+    ] {
+        let by_value = (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .filter(|&n| dast.kind(n) == crate::dast::NodeKind::Macro)
+            .flat_map(|n| dast.macro_path(n).iter().zip(dast.macro_parts(n)))
+            .filter(|(name, _)| dast.strings.get(**name).trim() == group)
+            .filter_map(|(_, part)| dast.part_indices(part).nth(1))
+            .any(|side| (side.iter()).any(|&k| dast.kind(k) != crate::dast::NodeKind::Text));
+        if by_value && let Some(&name) = all.iter().find(|&&a| a == sides) {
+            read.push(name);
+        }
+    }
     // What math reads of a repeat whose iterations each hold several
     // (ADR 0136): read as `values` is, where a collection writes more
     // than one element in its template.
