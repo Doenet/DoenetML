@@ -308,16 +308,7 @@ fn compile_once(
     dast.write_fraction_input_extends();
     dast.write_curve_functions();
     dast.write_joined_refs();
-    dast.write_refs_as(
-        "shortDescription",
-        &stages::outline::description_refs(&dast, "shortDescription"),
-        |d, n| stages::lint::short_description_acts(d.str(n)),
-    );
-    dast.write_refs_as(
-        "label",
-        &stages::outline::description_refs(&dast, "label"),
-        stages::lint::label_acts,
-    );
+    write_named_refs(&mut dast);
     dast.append_case_lists();
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
@@ -1411,6 +1402,21 @@ fn settle_styles(dast: &Dast, list: &mut Vec<Diagnostic>) -> crate::style::Style
     styles
 }
 
+/// Writes a reference to a `<shortDescription>` or a `<label>` that acts as
+/// one where it stands as that.
+fn write_named_refs(dast: &mut Dast) {
+    dast.write_refs_as(
+        "shortDescription",
+        &stages::outline::description_refs(dast, "shortDescription"),
+        |d, n| stages::lint::short_description_acts(d.str(n)),
+    );
+    dast.write_refs_as(
+        "label",
+        &stages::outline::description_refs(dast, "label"),
+        stages::lint::label_acts,
+    );
+}
+
 /// Every diagnostic of the document, from the DAST alone: the same list a
 /// load reports, at any seed, count or state.
 pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
@@ -1437,7 +1443,10 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || !dast.matrix_input_children().is_empty()
         || !dast.fraction_input_extends().is_empty()
         || !dast.curve_functions().is_empty()
-        || !dast.joined_refs().is_empty())
+        || !dast.joined_refs().is_empty()
+        || ["shortDescription", "label"]
+            .iter()
+            .any(|tag| !stages::outline::description_refs(dast, tag).is_empty()))
     .then(|| {
         let mut made = dast.clone();
         made.write_grouped_labels();
@@ -1447,6 +1456,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         made.write_fraction_input_extends();
         made.write_curve_functions();
         made.write_joined_refs();
+        write_named_refs(&mut made);
         made.append_case_lists();
         made
     });

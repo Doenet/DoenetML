@@ -56,3 +56,24 @@ fn what_reads_its_content_says_it_cannot_read_one() {
         );
     }
 }
+
+/// The diagnostics made from the source alone are those of a load.
+#[test]
+fn a_shape_with_one_is_told_of_alike() {
+    for source in [
+        r#"<setup><label name="l">A</label></setup><graph><circle>$l</circle></graph>"#,
+        r#"<setup><shortDescription name="d">A</shortDescription></setup><graph>$d</graph>"#,
+    ] {
+        let doc = load(source).unwrap();
+        let json = cells_core::testing::test_utils::dast_json(source);
+        let dast = cells_core::dast::load(json.as_bytes()).unwrap();
+        let codes = |list: &[cells_core::Diagnostic]| -> Vec<String> {
+            list.iter().map(|d| d.code.to_string()).collect()
+        };
+        assert_eq!(
+            codes(&cells_core::diagnose(&dast)),
+            codes(doc.diagnostics()),
+            "{source}"
+        );
+    }
+}
