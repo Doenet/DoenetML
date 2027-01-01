@@ -3436,7 +3436,7 @@ mod arity {
                     SymKind::SampleQuadratic => 10,
                     SymKind::InstantiateBlank { .. } => 11,
                     SymKind::EvalFunction => 12,
-                    SymKind::EvalIterate => 180,
+                    SymKind::EvalIterate => 181,
                     SymKind::SampleFunction => 13,
                     SymKind::DerivativeBy => 14,
                     SymKind::SampleBezier { .. } => 15,
@@ -3599,7 +3599,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 209;
+    const N_TAGS: usize = 210;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
