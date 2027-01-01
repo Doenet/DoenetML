@@ -598,6 +598,18 @@ impl<'a> Planning<'a> {
                 },
             }
         }
+        // A group or a repeat of values alone is what an answer compares;
+        // one it doesn't read as that would be shown, with nothing to type
+        // in: the answer given away (ANSWERS-1.3).
+        if inputs.is_empty()
+            && awards.is_empty()
+            && !boxed_awards
+            && let Some(tag) = self.values_it_would_show(t, e)
+        {
+            return Err(Error::Unsupported(format!(
+                "a <{tag}> of this content as what an <answer> compares: write a <math>, <text> or <list>"
+            )));
+        }
         self.warn_answer_label(t, e, el, &inputs);
         let text_nodes = self.rd.answer_content(t, e, el);
         // One left with nothing to check can earn nothing for what the
@@ -2821,6 +2833,29 @@ impl<'a> Planning<'a> {
             never.extend(award);
         }
         never
+    }
+
+    /// The tag of a group or repeat answer `e` holds that holds values, no
+    /// input, and isn't read as the answer's content.
+    fn values_it_would_show(&self, t: TemplateId, e: ElemId) -> Option<&'static str> {
+        let d = self.rd.dast;
+        let holds_value = |n: NodeId| {
+            (d.children(n).iter()).any(|&k| match d.kind(k) {
+                NodeKind::Macro => true,
+                NodeKind::Element => ComponentType::from_tag(d.str(k))
+                    .is_some_and(|ty| !ty.is_input() && ty.text_kind().is_some()),
+                _ => false,
+            })
+        };
+        self.rd.elem_children(t, e).into_iter().find_map(|k| {
+            let node = self.rd.owned_row(t, e, k).written();
+            (node != NodeId::NONE
+                && matches!(d.str(node), "group" | "repeat" | "repeatForSequence")
+                && !self.rd.is_answer_value_child(t, k)
+                && self.rd.inputs_inside(t, k).is_some_and(|i| i.is_empty())
+                && holds_value(node))
+            .then(|| self.rd.owned_row(t, e, k).component_type.tag())
+        })
     }
 
     /// How many responses answer `e` records at a submission: a response

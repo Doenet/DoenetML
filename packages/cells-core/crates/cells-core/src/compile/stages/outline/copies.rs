@@ -15,10 +15,10 @@ const MAX_INDEXED_ITERATIONS: usize = 64;
 /// container copies' clones, made once every name is in the table. Plans
 /// nothing else (ADR 0030).
 impl Outlining<'_> {
-    /// Plan every other element's `extend`, once the container copies
-    /// have their clones. One that cannot be planned boxes its element.
-    pub(super) fn plan_extends(&mut self) {
-        let made = self.work.to_plan.clone();
+    /// Plan every other element's `extend`, of those made from `from` on,
+    /// once the container copies have their clones. One that cannot be planned boxes its element.
+    pub(super) fn plan_extends(&mut self, from: usize) {
+        let made = self.work.to_plan[from..].to_vec();
         for (t, e) in made {
             let el = &self.outlined(t).elems[e.index()];
             if el.node == NodeId::NONE

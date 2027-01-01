@@ -555,7 +555,7 @@ impl<'a> Outlining<'a> {
         self.settle_lists_of_copies();
         self.make_grid_refs();
         crate::trace::span("entry rows").run(|| self.add_entry_rows());
-        crate::trace::span("extends").run(|| self.plan_extends());
+        crate::trace::span("extends").run(|| self.plan_extends(0));
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("drawn refs").run(|| self.make_drawn_refs());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
@@ -588,6 +588,7 @@ impl<'a> Outlining<'a> {
             }
         }
         let of_cases = self.settled.choices.len();
+        let made = self.work.to_plan.len();
         for (t, e) in std::mem::take(&mut self.answer_extends) {
             self.settle_answer_extend_clone(t, e);
             // Made already, for what reads inside it: before its referent
@@ -620,6 +621,8 @@ impl<'a> Outlining<'a> {
         if !self.repeat_items.is_empty() {
             self.settle_repeat_items();
         }
+        // So are the extends in their cases and iterations.
+        self.plan_extends(made);
         self.settle_lists_of_copies();
         // What is read of one made case by case (`$e.creditAchieved`).
         self.make_branch_props(of_cases);

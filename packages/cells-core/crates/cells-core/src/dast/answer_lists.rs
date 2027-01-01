@@ -16,7 +16,9 @@
 //! The words of a text answer's cases or options
 //! (`<answer type="text"><conditionalContent condition="$b">cat…`) are a
 //! text: each case's content is written in a `<text>`, as is the whole where
-//! more is beside it.
+//! more is beside it. In an answer of maths a case's or an option's collection
+//! (`<case condition="$b"><sort>3 1</sort></case>`, `$list`) is written in a
+//! `<list>`, and the text of an option in a `<math>`.
 
 use super::choice_repeats::Copier;
 use super::{Dast, NodeId, NodeKind};
@@ -78,8 +80,9 @@ pub(super) struct AnswerWords {
     holder: NodeId,
     /// Its content, where that is more than the one that holds them.
     whole: Option<Vec<NodeId>>,
-    /// What holds each case's words.
-    bodies: Vec<NodeId>,
+    /// What holds each case's words, or its collection, with the tag of what
+    /// that is written in.
+    bodies: Vec<(NodeId, &'static str)>,
 }
 
 impl Dast {
@@ -177,7 +180,18 @@ impl Dast {
     pub(super) fn answers_of_words(&self) -> Vec<AnswerWords> {
         let mut out = Vec::new();
         for n in self.elements() {
-            if !matches!(self.str(n), "answer" | "award") || !self.is_of_texts(n) {
+            if !matches!(self.str(n), "answer" | "award") {
+                continue;
+            }
+            if !self.is_of_texts(n) {
+                let bodies = self.maths_in_cases(n);
+                if !bodies.is_empty() {
+                    out.push(AnswerWords {
+                        holder: n,
+                        whole: None,
+                        bodies,
+                    });
+                }
                 continue;
             }
             let content: Vec<NodeId> = (self.children(n).iter().copied())
@@ -190,9 +204,10 @@ impl Dast {
                             ))
                 })
                 .collect();
-            let bodies: Vec<NodeId> = (content.iter())
+            let bodies: Vec<(NodeId, &str)> = (content.iter())
                 .filter_map(|&k| self.words_in_cases(k))
                 .flatten()
+                .map(|body| (body, "text"))
                 .collect();
             let held = content.iter().filter(|&&k| !self.is_space(k));
             let plain = |&k: &NodeId| match self.kind(k) {
@@ -214,10 +229,82 @@ impl Dast {
         out
     }
 
-    /// What holds the words of each case or option of `n`, a conditional or
-    /// a select with no attribute of its own, where each holds but words,
-    /// references and texts; None for another, and where none holds words.
+    /// What holds the collection of maths of each case or option of the one
+    /// conditional or select answer or award `n` of maths holds, and the text
+    /// of each option, with the tag each is written in.
+    fn maths_in_cases(&self, n: NodeId) -> Vec<(NodeId, &'static str)> {
+        let mut content = (self.children(n).iter().copied()).filter(|&k| {
+            !self.is_space(k)
+                && !(self.kind(k) == NodeKind::Element
+                    && matches!(
+                        self.str(k),
+                        "setup" | "label" | "shortDescription" | "description"
+                    ))
+        });
+        let (Some(of), None) = (content.next(), content.next()) else {
+            return Vec::new();
+        };
+        let Some(bodies) = self.case_contents(of) else {
+            return Vec::new();
+        };
+        if self.compared_as(n, Values::Maths) != Some(Values::Maths) {
+            return Vec::new();
+        }
+        let named = self.named_elements();
+        let several = |x: NodeId| match self.str(x) {
+            "list" | "sequence" => {
+                Values::typed(self.word(x, "type")) == Some(Values::Maths)
+                    && (self.attr_peek(x, "type").is_none() || self.word(x, "type").is_some())
+            }
+            "repeat" | "repeatForSequence" => self.gives_values(x, &named) == Some(Values::Maths),
+            _ => self.is_answer_list(x, &mut None) == Some(Values::Maths),
+        };
+        (bodies.into_iter())
+            .filter_map(|body| {
+                let held: Vec<NodeId> = (self.children(body).iter().copied())
+                    .filter(|&k| !self.is_space(k))
+                    .collect();
+                let math = |k: &NodeId| match self.kind(*k) {
+                    NodeKind::Text => !self.str(*k).contains([',', ';']),
+                    NodeKind::Macro => true,
+                    NodeKind::Element => Values::of(self.str(*k)) == Some(Values::Maths),
+                    NodeKind::Other => false,
+                };
+                match held[..] {
+                    [k] if self.kind(k) == NodeKind::Element && self.str(k) != "list" => {
+                        several(k).then_some((body, "list"))
+                    }
+                    [k] if self.kind(k) == NodeKind::Macro && !self.is_function_macro(k) => {
+                        (self.one_named(k, &named).is_some_and(several)).then_some((body, "list"))
+                    }
+                    _ => (self.str(of) == "select"
+                        && held.iter().any(|&k| self.kind(k) == NodeKind::Text)
+                        && held.iter().all(math))
+                    .then_some((body, "math")),
+                }
+            })
+            .collect()
+    }
+
+    /// What holds the words of each case or option of `n`, where each holds
+    /// but words, references and texts; None for what has no cases, and where
+    /// each holds texts alone.
     fn words_in_cases(&self, n: NodeId) -> Option<Vec<NodeId>> {
+        let bodies = self.case_contents(n)?;
+        let held = |c: NodeId| (self.children(c).iter().copied()).filter(|&k| !self.is_space(k));
+        let words = |k: NodeId| self.kind(k) != NodeKind::Element || self.str(k) == "text";
+        if !bodies.iter().all(|&body| held(body).all(words)) {
+            return None;
+        }
+        let found: Vec<NodeId> = (bodies.into_iter())
+            .filter(|&body| held(body).any(|k| self.kind(k) != NodeKind::Element))
+            .collect();
+        (!found.is_empty()).then_some(found)
+    }
+
+    /// What holds the content of each case or option of `n`, a conditional
+    /// or a select of one with no attribute of its own; None for another.
+    fn case_contents(&self, n: NodeId) -> Option<Vec<NodeId>> {
         let case = |k: &NodeId| {
             self.kind(*k) == NodeKind::Element && matches!(self.str(*k), "case" | "else" | "option")
         };
@@ -225,7 +312,10 @@ impl Dast {
             || !matches!(self.str(n), "conditionalContent" | "select")
             || self.attrs(n).any(|a| {
                 let name = self.attr_name(a);
-                !(name.eq_ignore_ascii_case("name") || name.eq_ignore_ascii_case("condition"))
+                !(name.eq_ignore_ascii_case("name")
+                    || name.eq_ignore_ascii_case("condition")
+                    || name.eq_ignore_ascii_case("numToSelect")
+                        && self.word(n, "numToSelect") == Some("1"))
             })
         {
             return None;
@@ -252,14 +342,9 @@ impl Dast {
                 }
                 _ => c,
             };
-            if !held(body).all(|k| self.kind(k) != NodeKind::Element || self.str(k) == "text") {
-                return None;
-            }
-            if held(body).any(|k| self.kind(k) == NodeKind::Text) {
-                found.push(body);
-            }
+            found.push(body);
         }
-        (!found.is_empty()).then_some(found)
+        Some(found)
     }
 
     /// Whether `n` is an answer whose `type` is text, or an award of one.
@@ -291,12 +376,14 @@ impl Dast {
         {
             return self.grouped_values(one);
         }
+        let alone = (kids.iter()).filter(|&&k| !self.is_space(k)).count() == 1;
         let values = kids.iter().all(|&k| match self.kind(k) {
             NodeKind::Element => {
                 matches!(
                     self.str(k),
-                    "math" | "number" | "integer" | "text" | "boolean"
-                ) || self.is_answer_list(k, &mut None) == Some(Values::Maths)
+                    "math" | "number" | "integer" | "text" | "boolean" | "evaluate"
+                ) || alone && matches!(self.str(k), "list" | "sequence")
+                    || self.is_answer_list(k, &mut None) == Some(Values::Maths)
             }
             NodeKind::Text | NodeKind::Macro => true,
             NodeKind::Other => false,
@@ -402,6 +489,19 @@ impl Dast {
         })
     }
 
+    /// The values component `n` gives: one, or those of a collection.
+    fn given_by(&self, n: NodeId) -> Option<Values> {
+        match self.str(n) {
+            "evaluate" => Some(Values::Maths),
+            "list" | "sequence" => match self.attr_peek(n, "type") {
+                None => Some(Values::Maths),
+                Some(_) => Values::typed(Some(self.word(n, "type")?)),
+            },
+            "sort" | "shuffle" => self.is_answer_list(n, &mut None),
+            tag => Values::of(tag),
+        }
+    }
+
     /// The values of `n`, a `<functionIterates>`, or a repeat of components
     /// of one kind of value or references to them, each iteration giving one
     /// or more.
@@ -417,7 +517,7 @@ impl Dast {
                         continue;
                     }
                     let given = match self.kind(k) {
-                        NodeKind::Element => Values::of(self.str(k))?,
+                        NodeKind::Element => self.given_by(k)?,
                         // A name of the repeat's own, or of a value.
                         NodeKind::Macro => {
                             let &[name] = self.macro_path(k) else {
@@ -432,7 +532,7 @@ impl Dast {
                             } else if self.word(n, "valueName") == Some(name) {
                                 Values::typed(self.word(n, "type"))?
                             } else {
-                                Values::of(self.str(self.one_named(k, named)?))?
+                                self.given_by(self.one_named(k, named)?)?
                             }
                         }
                         NodeKind::Text | NodeKind::Other => return None,
@@ -495,8 +595,9 @@ impl Copier<'_> {
                 self.b.set_children(a.holder, &kids);
                 continue;
             }
-            for &body in &a.bodies {
-                let made = self.b.element(text, Vec::new(), self.d.children(body));
+            for &(body, tag) in &a.bodies {
+                let tag = self.b.intern(tag);
+                let made = self.b.element(tag, Vec::new(), self.d.children(body));
                 let made = self.wrote(made, body);
                 self.b.set_children(body, &[made]);
             }
