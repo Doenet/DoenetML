@@ -34,7 +34,7 @@
             "known": [
                 {
                     "diff": "dom:slider",
-                    "issue": 2995,
+                    "issue": 2997,
                     "note": "accepted: the new viewer's slider says its value as shown (aria-valuetext) and isn't called invalid where the browser rounds its first value below `from` (aria-invalid=false)"
                 }
             ]
@@ -189,7 +189,7 @@
             "known": [
                 {
                     "diff": "dom:slider",
-                    "issue": 2995,
+                    "issue": 2997,
                     "note": "accepted: the new viewer's slider says its value as shown (aria-valuetext) and isn't called invalid where the browser rounds its first value below `from` (aria-invalid=false)"
                 }
             ]
