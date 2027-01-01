@@ -199,12 +199,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
             );
             no_function()
         }
-        [member] => plan_function(ctx, &mut wiring, field, ty, member)?,
-        _ => {
-            return Err(Error::Unsupported(format!(
-                "<{}> with several <function>s",
-                ty.tag()
-            )));
+        // Of several the last is used (REFERENCES-1.7), with an info at
+        // each before it (slopeField.not-its-function, #5466).
+        [replaced @ .., member] => {
+            for other in replaced {
+                ctx.info_at_attribute_of(
+                    other.node,
+                    None,
+                    "cells-replaced-by-a-later-one",
+                    "This `<function>` isn't used: a later one written beside it replaces it.",
+                    &[("componentType", "function".to_string())],
+                );
+            }
+            plan_function(ctx, &mut wiring, field, ty, member)?
         }
     };
     prefigure_warnings(ctx, attrs.functions.as_slice(), attrs.markLength.is_some());
@@ -567,7 +574,7 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, functions: &[Member], mark_leng
         Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
         None => format!("<{}>", ty.tag()),
     };
-    let kind = functions.first().and_then(|member| {
+    let kind = functions.last().and_then(|member| {
         let f = function::Attrs::of(&member.record);
         if f.through.is_some() || f.minima.is_some() || f.maxima.is_some() || f.extrema.is_some() {
             return Some("interpolated");

@@ -273,10 +273,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A measure written on a copy replaces its source's, whichever way
     // each is written: radians, degrees or content are one measure
     // (COPIES-1.9, COPIES-2.3, #5636).
+    // Its own content is what gives a measure, not a `<label>`.
+    let content = ctx.content_nodes_of(None);
     let own = [
         ctx.written_attr_nodes("radians").is_some(),
         ctx.written_attr_nodes("degrees").is_some(),
-        !ctx.content_nodes_of(None).is_empty(),
+        (attrs.children.iter().flatten()).any(|n| content.contains(n)),
     ];
     if own.contains(&true) {
         if !own[0] {

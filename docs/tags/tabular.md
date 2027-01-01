@@ -702,11 +702,6 @@ expectedFailures:
         fails:
             - 'after step 1 (setBoolean): unexpected warning doenet-w0266 at "<column><conditionalContent'
             - 'no info at "<column><conditionalContent condition=\"$b\"><cell>X</cell></conditionalContent></column>"'
-    cells:
-        ref: "#4024"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<column><conditionalContent condition=\"$b\"><cell>X</cell></conditionalContent></column>"'
 ```
 
 ```yaml case

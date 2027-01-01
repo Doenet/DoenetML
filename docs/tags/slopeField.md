@@ -285,13 +285,6 @@ expectedFailures:
         fails:
             - "after the load: renders a: marks: at (3, 5) it draws 3, expected 6"
             - 'after the load: no info at "<function>x</function>"'
-    cells:
-        ref: "#5466"
-        reason: "an error, and no field"
-        fails:
-            - "after the load: renders a: it is not drawn"
-            - 'after the load: no info at "<function>x</function>"'
-            - 'after the load: unexpected error cells-unsupported at "<slopeField name=\"a\"><function>x</function><function>2x</function></slopeField>"'
 ```
 
 ```yaml case

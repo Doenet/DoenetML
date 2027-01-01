@@ -2030,6 +2030,28 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
     found
 }
 
+/// Whether what is written at `nodes` reads an input, by a bounded chain of
+/// references.
+fn reads_input(d: &Dast, names: &Names, nodes: &[NodeId], depth: u32) -> bool {
+    depth < 8
+        && nodes.iter().any(|&n| match d.kind(n) {
+            NodeKind::Macro => {
+                let &[name] = d.macro_path(n) else {
+                    return false;
+                };
+                names
+                    .only(d, d.strings.get(name))
+                    .is_some_and(|of| reads_input(d, names, &[of], depth + 1))
+            }
+            NodeKind::Element => {
+                ComponentType::from_tag(d.str(n)).is_some_and(|ty| ty.is_input())
+                    || reads_input(d, names, d.children(n), depth + 1)
+                    || (d.attrs(n)).any(|a| reads_input(d, names, d.attr_children(a), depth + 1))
+            }
+            _ => false,
+        })
+}
+
 /// What a graph draws, for its legend's labels ([`unpaired_legend_labels`]),
 /// found from the DoenetML alone.
 struct Drawn<'d> {
@@ -2079,27 +2101,8 @@ impl Drawn<'_> {
         })
     }
 
-    /// Whether what is written at `nodes` reads an input, by a bounded
-    /// chain of references.
     fn reads_input(&self, nodes: &[NodeId], depth: u32) -> bool {
-        let d = self.d;
-        depth < 8
-            && nodes.iter().any(|&n| match d.kind(n) {
-                NodeKind::Macro => {
-                    let &[name] = d.macro_path(n) else {
-                        return false;
-                    };
-                    self.names
-                        .only(d, d.strings.get(name))
-                        .is_some_and(|of| self.reads_input(&[of], depth + 1))
-                }
-                NodeKind::Element => {
-                    ComponentType::from_tag(d.str(n)).is_some_and(|ty| ty.is_input())
-                        || self.reads_input(d.children(n), depth + 1)
-                        || (d.attrs(n)).any(|a| self.reads_input(d.attr_children(a), depth + 1))
-                }
-                _ => false,
-            })
+        reads_input(self.d, self.names, nodes, depth)
     }
 
     /// Walk `n`, drawn where the style is `around`. None where the DoenetML
@@ -3605,10 +3608,21 @@ fn misplaced_tables_and_descriptions(
                     others.push(Diagnostic::warning(
                         "doenet-w0266",
                         Some(c),
-                        "The `<cell>`s of a `<column>` in a `<tabular>` are ignored, because a `<tabular>` is built row by row. Put the cells in `<row>`s, and use the `<column>` only for its width, alignment and borders."
-                            .to_string(),
+                        COLUMN_CELLS.to_string(),
                     ));
                 }
+            }
+            // Cells a reader can have there, by a condition or a count that
+            // reads what they enter: an info at the column, at load
+            // (DIAGNOSTICS-2.9, #4024).
+            "column"
+                if o_tag == Some("tabular") && holds_cells_a_reader_makes(d, &names, n, false) =>
+            {
+                others.push(Diagnostic::info(
+                    "doenet-w0266",
+                    Some(n),
+                    COLUMN_CELLS.to_string(),
+                ));
             }
             "label"
                 if matches!(o_tag, Some("p" | "div"))
@@ -3632,6 +3646,22 @@ fn misplaced_tables_and_descriptions(
     }
     found.extend(others);
     found
+}
+
+const COLUMN_CELLS: &str = "The `<cell>`s of a `<column>` in a `<tabular>` are ignored, because a `<tabular>` is built row by row. Put the cells in `<row>`s, and use the `<column>` only for its width, alignment and borders.";
+
+/// Whether `n` holds a `<cell>` in a conditional or a repeat whose condition
+/// or count reads an input, as `decided` says what `n` is in does.
+fn holds_cells_a_reader_makes(d: &Dast, names: &Names, n: NodeId, decided: bool) -> bool {
+    d.children(n).iter().any(|&c| {
+        if d.kind(c) != NodeKind::Element {
+            return false;
+        }
+        let tag = d.str(c);
+        let now = || decided || (d.attrs(c)).any(|a| reads_input(d, names, d.attr_children(a), 0));
+        tag == "cell" && decided
+            || LOOKED_THROUGH.contains(&tag) && holds_cells_a_reader_makes(d, names, c, now())
+    })
 }
 
 /// What is drawn only in a graph, written where it does nothing, a
