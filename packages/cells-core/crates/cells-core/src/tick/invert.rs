@@ -453,8 +453,21 @@ impl RequestEngine<'_> {
             return;
         }
         // Of two writes of one change, the first is kept (INTERACTION-2.4).
-        if !self.builds_on && self.outranked(cell) {
-            return;
+        if !self.builds_on {
+            // They disagree here as they would at a value of its own.
+            if let Some(&other) = self.pending.get(&cell)
+                && self
+                    .pending_rank
+                    .get(&cell)
+                    .is_some_and(|&r| r != self.rank)
+                && !same_write(other, value)
+                && !self.same_math(cell, other, value)
+            {
+                self.inversion.conflicting = true;
+            }
+            if self.outranked(cell) {
+                return;
+            }
         }
         self.pending.insert(cell, value);
         self.origin.insert(cell, origin);
@@ -671,16 +684,7 @@ impl RequestEngine<'_> {
                     self.inversion.dropped.push(origin);
                     return;
                 }
-                for p in pts {
-                    for (cell, value) in p.cells.into_iter().zip(p.values) {
-                        if top {
-                            self.asked();
-                            self.push_asked(cell, value, origin);
-                        } else {
-                            self.push(cell, value, origin);
-                        }
-                    }
-                }
+                self.push_coordinates(pts, origin, top, first_wins);
                 return;
             }
             let mut shift: Option<(f64, f64)> = None;
@@ -688,6 +692,12 @@ impl RequestEngine<'_> {
             let mut consistent = true;
             // `realize` gives one value per requested cell: two per point.
             for (p, &[rx, ry]) in pts.iter().zip(realized.as_chunks::<2>().0) {
+                // One asked where it is, that what the others write moves
+                // (the opposite corner of a rectangle whose corners read one
+                // value), is held back by nothing: no shift of them.
+                if at_rest(self.cells, p) {
+                    continue;
+                }
                 let (sx, sy) = (rx - p.values[0], ry - p.values[1]);
                 if sx.abs() > REALIZED_TOL || sy.abs() > REALIZED_TOL {
                     n_held += 1;
@@ -725,15 +735,38 @@ impl RequestEngine<'_> {
         }
         // A point's coordinates asked at the top rank as requests of their
         // own, its x before its y; from an inverse, at the inverse's rank.
-        for p in pts {
-            for (cell, value) in p.cells.into_iter().zip(p.values) {
-                if top {
-                    self.asked();
-                    self.push_asked(cell, value, origin);
-                } else {
-                    self.push(cell, value, origin);
-                }
+        self.push_coordinates(pts, origin, top, first_wins);
+    }
+
+    /// The coordinates of `pts` pushed, in their order; where `first_wins`,
+    /// each a write of its own, those that stay as they are after those
+    /// that change: a corner that moves writes the value both corners read,
+    /// not the one that stays (INTERACTION-2.4).
+    fn push_coordinates(
+        &mut self,
+        pts: Vec<PointRequest>,
+        origin: Request,
+        top: bool,
+        first_wins: bool,
+    ) {
+        let mut coords: Vec<(CellIdx, f64)> = pts
+            .into_iter()
+            .flat_map(|p| p.cells.into_iter().zip(p.values))
+            .collect();
+        if top {
+            for (cell, value) in coords {
+                self.asked();
+                self.push_asked(cell, value, origin);
             }
+            return;
+        }
+        if first_wins {
+            coords.sort_by_key(|&(cell, value)| self.cells.get(cell.index()) == Some(&value));
+            self.make_ranks(coords.len() as u32);
+        }
+        for (cell, value) in coords {
+            self.push(cell, value, origin);
+            self.rank += u32::from(first_wins);
         }
     }
 
@@ -1484,6 +1517,11 @@ impl RequestEngine<'_> {
     /// Whether the inverse of `op` writes a value's entries, each on its
     /// own, in their order.
     fn writes_by_entry(&self, op: Op) -> bool {
+        // A place, then a size or another place (a rectangle's): the first
+        // wins where both write one value (INTERACTION-2.4).
+        if let Op::Vec(_, _, v, _) = op {
+            return matches!(self.program.vecs.get(v.index()), Some(VecOp::Pair { .. }));
+        }
         match self.sym_kind(op) {
             Some(
                 SymKind::Tuple { .. }
@@ -1503,7 +1541,8 @@ impl RequestEngine<'_> {
     /// so far leave in its inputs ([`Self::value_after`]).
     fn builds_on(&self, op: Op) -> bool {
         match op {
-            Op::Vec(..) => true,
+            // A place and a size are writes of their own: the first wins.
+            Op::Vec(..) => !self.writes_by_entry(op),
             Op::Sym(..) => matches!(
                 self.sym_kind(op),
                 Some(
