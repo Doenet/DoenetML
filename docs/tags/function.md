@@ -811,6 +811,48 @@ expectedFailures:
             - "after the load: p shows"
 ```
 
+```yaml case
+name: a numerical function evaluating a function of several outputs has those outputs
+principle: evaluate.symbolic
+doenetML: |
+    <setup><function name="v">(2x, x^2)</function><function name="g" symbolic="false"><evaluate function="$v" input="x"/></function></setup>
+    <p name="p">$$g(3)</p>
+expect:
+    showsOf: [{ name: p, shows: "(6, 9)" }]
+expectedFailures:
+    cells:
+        ref: "#2851"
+        reason: "it is NaN, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+principle: [ATTRIBUTES-1.2, DIAGNOSTICS-2.9]
+name: numOutputs from a math input is an info at load, and read as not written while it isn't the formula's count
+doenetML: |
+    <mathInput name="n" prefill="2"/><setup><function name="f" numOutputs="$n">(x, x+1)</function></setup>
+    <p name="p">$f.numOutputs|$$f(3)</p>
+expect: { showsOf: [{ name: p, shows: "2|( 3, 4 )" }], diagnostics: [{ level: info, marks: 'numOutputs="$n"' }] }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "2|( 3, 4 )" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #5422"
+        reason: "no info at load, and the count is taken as it is"
+        fails:
+            - 'no info at "numOutputs=\"$n\""'
+            - "after step 1 (typeMath): p shows"
+    cells:
+        ref: "#5422"
+        reason: "the function is refused"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "numOutputs=\"$n\""'
+            - 'unexpected error cells-banned at "<function'
+            - "after step 1 (typeMath): p shows"
+```
+
 ### function.formula-follows: a formula written from a value follows it, and a reload keeps it
 
 **Statement.** A formula that holds a reference (to a number, a math, a math input) is computed
@@ -1214,7 +1256,7 @@ expect:
     showsOf:
         - { name: p, shows: "1 ＿ ＿|1 ＿ ＿|1 ＿ ＿|0.25 ＿" }
         - { name: q, shows: "＿ ＿ ＿ + 1" }
-        - { name: r, shows: "2 ＿|y + ＿" }
+        - { name: r, shows: "2 ＿|＿ + y" }
 expectedFailures:
     js:
         ref: "#5268"
@@ -1531,13 +1573,22 @@ expect:
 ```
 
 ```yaml case
-name: a styleNumber on a function drawn in text does nothing, with an info at it
+name: a styleNumber on a function drawn in text does nothing there, with no diagnostic
 doenetML: <p name="p"><m>f(x) = <function styleNumber="2">x^2+1</function></m></p>
 expect:
     showsOf:
         - { name: p, shows: "f(x) = x^{2} + 1" }
-    diagnostics:
-        - { level: info, marks: 'styleNumber="2"' }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case

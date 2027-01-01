@@ -231,6 +231,32 @@ steps:
               g1.v6: { endpoint: [2, 4], through: [7, 3] }
 ```
 
+```yaml case
+name: a ray through an entry of a list of a math input's list goes through it, and follows what is typed
+doenetML: |
+    <mathInput name="i" list prefill="(1,2),(3,4)"/><setup><list name="k" type="math">$i</list></setup>
+    <graph><ray name="r" through="$k[2]"/></graph>
+expect:
+    renders: { r: { endpoint: [0, 0], through: [3, 4] } }
+    diagnostics:
+        - { level: info, marks: "$k[2]" }
+        - { level: info, marks: 'through="$k[2]"' }
+steps:
+    - { do: typeMath, name: i, value: "(0,1),(2,5)", expect: { renders: { r: { endpoint: [0, 0], through: [2, 5] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$k[2]"'
+            - 'no info at "through=\"$k[2]\""'
+    cells:
+        ref: "#5779"
+        reason: "the document does not load: the ray's coordinates are refused after the load"
+        fails:
+            - 'does not load: Error: a build after the load found an error'
+```
+
 ### ray.dimensions: a ray's parts have the same number of coordinates
 
 **Statement.** A ray whose parts have three coordinates is three-dimensional: its `numDimensions` is 3.

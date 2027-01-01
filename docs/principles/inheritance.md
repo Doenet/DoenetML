@@ -2216,9 +2216,11 @@ What follows from the rule for each attribute:
   would be; its own `styleNumber`, written or default, doesn't color that text. Its `styleNumber`,
   `textColor`, `textStyleDescription` and other style properties report its own style wherever it is
   drawn: `<p><point name="P"/></p>` is drawn in the page's text color and `$P.textColor` is style
-  1's. A `styleNumber` written on the object where it is drawn as text is an info, which says to
-  wrap the object in `<text styleNumber="…">` to color it; a reference such as `$P` that carries its
-  source's `styleNumber` is not.
+  1's. A `styleNumber` written on the object there has no diagnostic: it is the style a graph that
+  shows the object draws it in, and `<text styleNumber="…">` around the object colors its text. Nor
+  has one written on a container where nothing takes it: it is a default for what is put there. A
+  list acts as a container does, so `<list type="point" styleNumber="3">` in text is in style 3's
+  text color.
 - Through a reference, attribute by attribute: INHERITANCE-2.4.
 
 A list's own attributes act on its entries as a container's do: they fill in what an entry's source
@@ -2457,12 +2459,38 @@ expect: { shows: "(0, 0) (1, 0) 0 = -y 1 1 1" }
 ```
 
 ```yaml case
-name: a styleNumber written on an object drawn as text doesn't color it, and says so
+name: a styleNumber written on an object drawn as text doesn't color it, with no diagnostic
 doenetML: <p><point name="P" styleNumber="3">(1,2)</point></p><p>$P.styleNumber</p>
 expect:
     shows: "(1, 2) 3"
-    diagnostics:
-        - { level: info, marks: styleNumber="3", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
+```
+
+```yaml case
+name: a styleNumber on a list of points, or on a paragraph or a group with nothing to color, has no diagnostic, and the list's points are in its text color
+doenetML: |
+    <p name="p"><list name="l" type="point" styleNumber="3"><point>(1,2)</point><point>(3,4)</point></list></p>
+    <p name="q" styleNumber="2"></p><group styleNumber="4"></group><graph><shortDescription>g</shortDescription>$l</graph>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2), (3, 4)" }]
+    renders:
+        p: { values: [{ textColor: "#BE5A0E" }, { textColor: "#BE5A0E" }] }
+expectedFailures:
+    js:
+        ref: "#3314"
+        reason: "the points are in the page's text color"
+        fails:
+            - "after the load: renders p: values"
 ```
 
 ```yaml case
@@ -2616,8 +2644,17 @@ expect:
         - { ref: $R.styleNumber, value: 1 }
         - { ref: $R.textColor, value: blue }
         - { ref: $R.textStyleDescription, value: blue }
-    diagnostics:
-        - { level: info, marks: styleNumber="2" }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -2642,8 +2679,17 @@ expect:
     references:
         - { ref: $f.styleNumber, value: 1 }
         - { ref: $g.styleNumber, value: 3 }
-    diagnostics:
-        - { level: info, marks: styleNumber="2" }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -2830,7 +2876,6 @@ expect:
         - { ref: $c.backgroundColor, value: none }
         - { ref: $c.textStyleDescription, value: blue }
     diagnostics:
-        - { level: info, marks: 'styleNumber="2"' }
         - { level: info, marks: 'styleNumber="$sn"' }
 steps:
     - do: typeMath
@@ -2842,8 +2887,7 @@ steps:
               - { ref: $c.backgroundColor, value: none }
               - { ref: $c.textStyleDescription, value: green }
           diagnostics:
-              - { level: info, marks: 'styleNumber="2"' }
-              - { level: info, marks: 'styleNumber="$sn"' }
+                    - { level: info, marks: 'styleNumber="$sn"' }
     - do: typeMath
       name: sn
       value: "3"
@@ -2853,8 +2897,18 @@ steps:
               - { ref: $c.backgroundColor, value: blue }
               - { ref: $c.textStyleDescription, value: red with a blue background }
           diagnostics:
-              - { level: info, marks: 'styleNumber="2"' }
-              - { level: info, marks: 'styleNumber="$sn"' }
+                    - { level: info, marks: 'styleNumber="$sn"' }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -3994,11 +4048,17 @@ expect:
         F: { textColor: "#BE5A0E" }
         D: { textColor: "#644CD6" }
         q: { values: [{ textColor: "#644CD6" }, { textColor: "#644CD6" }, { textColor: "#644CD6" }] }
-    diagnostics:
-        - { level: info, marks: styleNumber="2" }
-        - { level: info, marks: styleNumber="2" }
-        - { level: info, marks: styleNumber="2" }
-        - { level: info, marks: styleNumber="2" }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -4013,7 +4073,6 @@ expect:
         f: { textColor: "#D4042D" }
         P: { textColor: "#D4042D" }
     diagnostics:
-        - { level: info, marks: styleNumber="5" }
         - { level: info, marks: 'styleNumber="$sn"' }
         - { level: info, marks: 'styleNumber="$sn"' }
         - { level: info, marks: 'styleNumber="$sn"' }
@@ -4028,10 +4087,16 @@ steps:
             P: { textColor: "#BE5A0E" }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#3949, #5961"
+        reason: "an info that the style colors it only in a graph; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "styleNumber=\"$sn\""'
+            - 'unexpected info doenet-i0067 at "styleNumber=\"5\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"5\""'
 ```
 
 ```yaml case
@@ -5895,6 +5960,64 @@ steps:
     - { do: drag, name: C3, to: [9, 9], expect: { showsOf: [{ name: p, shows: "true false true false|(2,2) (9,9)|x true" }] } }
 ```
 
+```yaml case
+principle: INHERITANCE-1.5
+name: a whole collect drawn in a fixed graph, or one with fixLocation, is held
+doenetML: |
+    <graph name="g"><point name="A">(3,1)</point><point name="B">(1,2)</point></graph>
+    <collect name="c" componentType="point" from="$g"/>
+    <graph name="f" fixed>$c</graph><graph name="h" fixLocation>$c</graph>
+expect:
+    renders:
+        "f/point[1]": { coords: [3, 1], movable: false }
+        "h/point[2]": { coords: [1, 2], movable: false }
+steps:
+    - { do: drag, name: "f/point[1]", to: [5, 5], expect: { renders: { A: { coords: [3, 1] } } } }
+    - { do: drag, name: "h/point[2]", to: [6, 6], expect: { renders: { B: { coords: [1, 2] } } } }
+    - { do: drag, name: A, to: [7, 7], expect: { renders: { A: { coords: [7, 7] }, "f/point[1]": { coords: [7, 7] } } } }
+expectedFailures:
+    js:
+        ref: "#5802"
+        reason: "an entry drawn in the graph with fixLocation is sent as movable"
+        fails:
+            - 'after the load: renders h/point[2]: movable'
+    cells:
+        ref: "#5802"
+        reason: "both graphs let the points be dragged, and the drag moves the source"
+        fails:
+            - 'after the load: renders f/point[1]: movable'
+            - 'after the load: renders h/point[2]: movable'
+            - 'after step 1 (drag): renders A: coords'
+            - 'after step 2 (drag): renders B: coords'
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: a reference in a graph whose fixed is read from a boolean input is held while it is checked
+doenetML: |
+    <graph name="g"><point name="A">(3,1)</point><point name="B">(1,2)</point></graph>
+    <collect name="c" componentType="point" from="$g"/>
+    <booleanInput name="b" prefill="true"/><graph name="f" fixed="$b">$A $c[2]</graph>
+expect:
+    renders:
+        "f/point[1]": { coords: [3, 1], movable: false }
+        "f/point[2]": { coords: [1, 2], movable: false }
+steps:
+    - { do: drag, name: "f/point[1]", to: [5, 5], expect: { renders: { A: { coords: [3, 1] } } } }
+    - { do: drag, name: "f/point[2]", to: [6, 6], expect: { renders: { B: { coords: [1, 2] } } } }
+    - { do: setBoolean, name: b, value: false, expect: { renders: { "f/point[1]": { movable: true }, "f/point[2]": { movable: true } } } }
+    - { do: drag, name: "f/point[1]", to: [7, 7], expect: { renders: { A: { coords: [7, 7] } } } }
+expectedFailures:
+    cells:
+        ref: "#5802"
+        reason: "the references can be dragged, and move their sources"
+        fails:
+            - 'after the load: renders f/point[1]: movable'
+            - 'after the load: renders f/point[2]: movable'
+            - 'after step 1 (drag): renders A: coords'
+            - 'after step 2 (drag): renders B: coords'
+```
+
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
 
 **Rule.** This follows from INHERITANCE-1.5. A reference takes its source's *own* `hide`,
@@ -7662,6 +7785,32 @@ expect: { renders: { "r[1].T": { label: T }, "r[2].S": { label: S }, "r[1].L": {
 name: an underscore and a caret in a point's label drawn in a graph are as written, beside math that is typeset
 doenetML: <graph><point name="A"><label>x_1</label></point><point name="B"><label><m>x_1</m></label></point><point name="C"><label>x^1 or <m>x^2</m> or x_3</label></point></graph>
 expect: { renders: { A: { label: x_1, labelHasLatex: false }, B: { label: '\(x_1\)', labelHasLatex: true }, C: { label: 'x^1 or \(x^2\) or x_3' } } }
+```
+
+```yaml case
+principle: [COPIES-1.1, label.value]
+name: a text copied from a label with math is its text, the math written as text
+doenetML: <textInput><label name="l">Area <m>x^2</m></label></textInput><p name="p"><text copy="$l"/></p>
+expect: { showsOf: [{ name: p, shows: "Area x²" }] }
+expectedFailures:
+    cells:
+        ref: "#5790"
+        reason: "the math is LaTeX with its delimiters"
+        fails:
+            - 'after the load: p shows'
+```
+
+```yaml case
+principle: label.value
+name: a label of text and math that holds a reference is its text in a text
+doenetML: <number name="n">3</number><textInput><label name="l">A <m>x^$n</m></label></textInput><p name="p"><text>$l</text></p>
+expect: { showsOf: [{ name: p, shows: "A x³" }] }
+expectedFailures:
+    cells:
+        ref: "#5790"
+        reason: "the text is empty"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

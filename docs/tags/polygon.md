@@ -233,13 +233,39 @@ expect:
 
 **Statement.** A vertex is a point. One written as a number (`vertices="(1,2) 3 (5,6)"`) is an error
 at `vertices`; the polygon is still made, with that vertex blank: counted in `numVertices` and in
-its place, and not drawn (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5). One written as a symbol or another
+its place, and not drawn (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5). One read from what a reader enters, who
+types a number, is blank in the same way until they enter a point; there the diagnostic is the info
+at load. One written as a symbol or another
 math that isn't a point (`vertices="(1,2) A (5,6)"`) keeps its math as the vertex, isn't drawn,
 and has no diagnostic, as a vector's part that isn't numbers (vector.not-numbers). A vertex with a
 coordinate that is blank or isn't a number (`(a,4)`) isn't drawn, and is given to the renderer with
 `null` for that coordinate and the other kept (`[null, 4]`); its value is checked with a reference. One
 written with a blank coordinate (`( , )`, `(,4)`) keeps its place too, with a warning at `vertices`
 (DIAGNOSTICS-2.1), also in a `<triangle>`, a `<rectangle>`, a `<regularPolygon>` and a `<polyline>`.
+
+```yaml case
+name: a vertex from an input is blank while a reader's number is there, not a point with a 0
+doenetML: <mathInput name="i" prefill="(0,1)"/><graph><polygon name="pg" vertices="$i (1,2) (3,4)"/></graph><p name="p">$pg.numVertices</p>
+expect:
+    showsOf: [{ name: p, shows: "3" }]
+    renders: { pg: { vertices: [[0, 1], [1, 2], [3, 4]] } }
+    diagnostics: [{ level: info, marks: 'vertices="$i (1,2) (3,4)"' }]
+steps:
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "3" }], renders: { pg: { vertices: [[null, null], [1, 2], [3, 4]] } } } }
+    - { do: typeMath, name: i, value: "(5,1)", expect: { renders: { pg: { vertices: [[5, 1], [1, 2], [3, 4]] } } } }
+expectedFailures:
+    js:
+        ref: "#5965, #3949"
+        reason: "the number is read as the vertex (5, 0), and no info says at load that a reader could do this"
+        fails:
+            - 'no info at "vertices='
+            - "after step 1 (typeMath): renders pg: vertices"
+    cells:
+        ref: "#5965"
+        reason: "the number is the vertex's first coordinate"
+        fails:
+            - "after step 1 (typeMath): renders pg: vertices"
+```
 
 ```yaml case
 name: a vertex written as a number is an error at vertices, and the vertex is blank

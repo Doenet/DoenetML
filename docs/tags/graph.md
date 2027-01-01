@@ -2129,6 +2129,26 @@ expectedFailures:
             - 'after step 1 (typeMath): renders h: aspectRatio'
 ```
 
+```yaml case
+name: a width in em is a multiple of the font size, drawn at the size nearest it
+doenetML: <graph name="g" width="0.5em"/>
+expect:
+    renders:
+        g: { width: 70px }
+expectedFailures:
+    js:
+        ref: "#4020"
+        reason: "em is read as a percentage, with a warning"
+        fails:
+            - 'after the load: renders g: width'
+            - 'after the load: unexpected warning doenet-w0219 at "width=\"0.5em\""'
+    cells:
+        ref: "#4020"
+        reason: "it is drawn at the default width"
+        fails:
+            - 'after the load: renders g: width'
+```
+
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up
 
 **Statement.** With `identicalAxisScales`, a unit across is drawn as long as a unit up: the
@@ -6126,13 +6146,12 @@ whose formula has a function PreFigure doesn't have (`sign`). A field or a curve
 with a symbol in its formula that isn't its variable, isn't drawn either, with no diagnostic, as without PreFigure.
 
 ```yaml case
-name: a slope field's marks have its function's slope, of x and y, of one variable, by its own variables, or one part of a pair
+name: a slope field's marks have its function's slope, of x and y, of one variable, or by its own variables
 doenetML: |
     <graph name="g" renderer="prefigure">
         <slopeField>y - x</slopeField><slopeField><function>x^2</function></slopeField>
         <slopeField><function variables="s t">t - s</function></slopeField>
         <slopeField><function variables="y x">x - 2y</function></slopeField>
-        <slopeField><function numOutputs="1">(x, y)</function></slopeField>
         <slopeField>4cos(pi x) + |y|</slopeField>
     </graph>
 expect:
@@ -6144,7 +6163,6 @@ expect:
                 - { kind: slopeField, marks: [[3, 5, 9], [3, -1, 9]] }
                 - { kind: slopeField, marks: [[3, 5, 2]] }
                 - { kind: slopeField, marks: [[3, 5, -1]] }
-                - { kind: slopeField, marks: [[3, 5, 3]] }
                 - { kind: slopeField, marks: [[1, -2, -2]] }
 ```
 

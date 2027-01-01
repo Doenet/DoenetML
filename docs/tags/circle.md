@@ -353,6 +353,33 @@ expectedFailures:
             - 'after step 2 (drag): unexpected info doenet-w0031 at "<circle name=\"a\" radius=\"abs($a.throughPoints[1].x-$a.throughPoints[2].x)\" through=\"$A $B\"/>"'
 ```
 
+```yaml case
+principle: [LISTS-2.2, DIAGNOSTICS-2.9]
+name: through a list of a math input's list, a circle passes through its points
+doenetML: |
+    <mathInput name="i" list prefill="(0,0),(4,0)"/><setup><list name="k" type="math">$i</list></setup>
+    <graph><circle name="c" through="$k"/></graph>
+expect:
+    renders: { c: { center: [2, 0], radius: 2 } }
+    diagnostics: [{ level: info, marks: 'through="$k"' }]
+steps:
+    - { do: typeMath, name: i, value: "(0,1),(0,7)", expect: { renders: { c: { center: [0, 4], radius: 3 } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$k\""'
+    cells:
+        ref: "#5779"
+        reason: "the default circle"
+        fails:
+            - 'after the load: renders c: center'
+            - 'after the load: renders c: radius'
+            - 'after step 1 (typeMath): renders c: center'
+            - 'after step 1 (typeMath): renders c: radius'
+```
+
 ### circle.overspecified: what a circle can't use is ignored, with a warning at `through`
 
 **Statement.** A written `center` and `radius` are used first; `through` supplies only what they

@@ -801,6 +801,30 @@ expectedFailures:
             - 'no info at "<matrixInput name=\"mi\">$M</matrixInput>"'
 ```
 
+```yaml case
+principle: INTERACTION-1.1
+name: a number written in a matrix input is the value it is bound to
+doenetML: |
+    <matrixInput name="m" showSizeControls="false"><number name="n">5</number></matrixInput><p name="p">$m|$n</p>
+expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 5 \end{bmatrix}|5' }] }
+steps:
+    - { do: typeMath, name: m, box: [1, 1], value: "7", expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 7 \end{bmatrix}|7' }] } }
+expectedFailures:
+    js:
+        ref: "#4937"
+        reason: "a value typed in the box leaves NaN"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+    cells:
+        ref: "#4937"
+        reason: "refused with cells-unsupported"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "<matrixInput name=\"m\"'
+            - 'after the load: unexpected error doenet-e0104 at "$n"'
+            - 'after step 1 (typeMath): Error: can''t type into'
+```
+
 ### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
 
 **Statement.** A `<vector>` keeps its dimension (INTERACTION-1.6) and a `<matrix>` its size, and
@@ -854,6 +878,24 @@ expectedFailures:
             - 'after the load: renders b: sizeControls'
             - 'after the load: no info at "<matrixInput name=\"a\">$v</matrixInput>"'
             - 'after the load: no info at "<matrixInput name=\"b\" bindValueTo=\"$M\"/>"'
+```
+
+```yaml case
+principle: INTERACTION-1.1
+name: a matrix written in a matrix input is the value it is bound to
+doenetML: |
+    <matrixInput name="m" showSizeControls="false"><matrix><row>1 2</row></matrix></matrixInput><p name="p">$m</p>
+expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & 2 \end{bmatrix}' }] }
+steps:
+    - { do: typeMath, name: m, box: [1, 2], value: "7", expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & 7 \end{bmatrix}' }] } }
+expectedFailures:
+    cells:
+        ref: "#4937"
+        reason: "refused with cells-unsupported"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "<matrixInput name=\"m\"'
+            - 'after step 1 (typeMath): Error: can''t type into'
 ```
 
 ## Reading what is typed

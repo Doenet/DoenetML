@@ -375,8 +375,8 @@ not one that writes the attribute itself (ATTRIBUTES-2.4).
 **Exceptions.**
 - A component that is fixed refuses the change: INHERITANCE-1.1.
 - A component's layout isn't written by a reader: a change to a graph's `size`, `width` or
-  `aspectRatio` through a bound input is refused, and the input shows the value again (as decided
-  on #3250; `graph.bound-input`).
+  `aspectRatio`, or to an image's `size` or `width`, through a bound input is refused, and the input
+  shows the value again (as decided on #3250; `graph.bound-input`, `image.size`).
 
 **Related.** ATTRIBUTES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.7, SAVING-2.1.
 
@@ -1279,6 +1279,33 @@ expectedFailures:
             - 'no info at "draggable=\"$c\""'
             - 'no info at "addControls=\"$w\""'
             - 'unexpected info doenet-i0048 at "<point name=\"P\" draggable=\"$c\" addControls=\"$w\">(1,2)</point>"'
+```
+
+```yaml case
+name: a fixed text in a group, which is none of the words of an attribute, is a warning at it, not an info
+principle: DIAGNOSTICS-2.2
+doenetML: <group name="G"><text>foo</text></group><graph name="g" displayXAxis="$G"/><graph name="h" grid="$G"/>
+expect:
+    renders: { g: { xAxis: true }, h: { grid: none } }
+    diagnostics:
+        - { level: warning, marks: 'displayXAxis="$G"' }
+        - { level: warning, marks: 'grid="$G"' }
+expectedFailures:
+    js:
+        ref: "#5676"
+        reason: "an info at each, as though the text could change"
+        fails:
+            - 'after the load: no warning at "displayXAxis=\"$G\""'
+            - 'after the load: no warning at "grid=\"$G\""'
+            - 'after the load: unexpected info doenet-w0279 at "displayXAxis=\"$G\""'
+            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$G\"/>"'
+    cells:
+        ref: "#5676"
+        reason: "an info at displayXAxis, and nothing at grid"
+        fails:
+            - 'after the load: no warning at "displayXAxis=\"$G\""'
+            - 'after the load: no warning at "grid=\"$G\""'
+            - 'after the load: unexpected info doenet-w0279 at "displayXAxis=\"$G\""'
 ```
 
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references

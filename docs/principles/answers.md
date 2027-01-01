@@ -983,11 +983,15 @@ another case is read as the type it names, with a warning at `type`.
 - A written `type` that disagrees with the input is an error at load, at `type`, and is ignored.
   So is a
   `type` that names no type (DIAGNOSTICS-2.8).
+- A `type` on an answer whose only response is a `<parsons>`, which takes no type, is ignored, with a
+  warning at `type` (DIAGNOSTICS-2.8).
 - Award content of another type than the input can never earn credit: an error at load at the
   content, with an error box after the answer (VALUES-1.4). So is a collection whose entries are all
   of such a type, as a `<collect>` of texts beside a math input. Where the content itself holds a
   type mismatch, as a boolean read in a `<number>` is, that error is the one diagnostic
   (VALUES-1.4). The message about a reference names its value ("`$t` gives a text").
+- Words that can't be read as the answer's type, as prose beside a boolean input, are such an error
+  too, and equal no response: in `<answer>Is it <booleanInput/></answer>` they are not `false`.
 - With several inputs, or with none, as when `<considerAsResponses>` records a `forAnswer` input, an
   award with content and no `<when>` is compared with nothing, so it can never earn credit either: an
   error at load at the award, suggesting a `<when>`.
@@ -1941,6 +1945,34 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$n"'
             - 'unexpected warning doenet-w0203 at "$n"'
+```
+
+```yaml case
+name: words beside a boolean input that are no boolean earn nothing, whatever the input is
+doenetML: |
+    <answer name="a">Is it <booleanInput name="bi"/></answer>
+    <p name="p">$a.creditAchieved</p>
+expect:
+    shows: "[answer] ⟦⟧ 0"
+    diagnostics: &w [{ level: error, marks: <answer name="a">Is it <booleanInput name="bi"/></answer> }]
+steps:
+    - { do: submit, name: a, expect: { shows: "[answer] ⟦⟧ 0", diagnostics: *w } }
+    - { do: setBoolean, name: bi, value: true, expect: { diagnostics: *w } }
+    - { do: submit, name: a, expect: { shows: "[answer] ⟦⟧ 0", diagnostics: *w } }
+expectedFailures:
+    js:
+        ref: "#5964, #3311"
+        reason: "the words are false, so an input left alone earns the credit, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'no error at "<answer name=\"a\">Is it <booleanInput name=\"bi\"/></answer>"'
+            - "after step 1 (submit): shows"
+            - "after step 3 (submit): shows"
+    cells:
+        ref: "#5964"
+        reason: "the words are false, so an input left alone earns the credit"
+        fails:
+            - "after step 1 (submit): shows"
 ```
 
 ```yaml case
@@ -5505,6 +5537,26 @@ expect: { showsOf: [{ name: p, shows: "0" }] }
 steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
+```
+
+```yaml case
+name: a copy of an award in a repeat, with content of its own, is an award of the answer it is in
+doenetML: |
+    <answer name="a"><mathInput name="mi"/><award copy="$r[1].aw"><when>$mi = y</when></award></answer>
+    <repeat name="r" for="1" valueName="v"><award name="aw" credit="0.5"/></repeat>
+    <p name="p">$a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: typeMath, name: mi, value: "y", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
+expectedFailures:
+    cells:
+        ref: "#5078"
+        reason: "the whole answer is refused with cells-unsupported"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'after step 1 (typeMath): Error: "mi" does not resolve'
 ```
 
 ---

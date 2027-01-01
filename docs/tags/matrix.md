@@ -22,12 +22,38 @@ with `defaultEntry`, `0` unless written. With no row and no column, its content 
 value is a matrix is that matrix, and any other is its one entry, `<matrix>2x</matrix>`. Of
 several `<math>`s with nothing around them the last is used, with an info at each other
 (REFERENCES-1.7). A `<math>` beside rows or columns is ignored, with a warning at it
-(DIAGNOSTICS-2.1). A matrix with nothing in it and no size has no rows and no columns. Rows or
+(DIAGNOSTICS-2.1). A matrix with nothing in it and no size has no rows and no columns. A label among
+the entries of a row or a column is an error at that row or column, as one is at a list of maths
+(LISTS-2.8). Rows or
 columns in a `<group>`, or that a selection or a conditional shows, are the matrix's as if written
 in its place (PLACEMENT-1.1), and one in a `<setup>` isn't (PLACEMENT-1.4). A reference to a row in the matrix's
 own `<setup>` is that row (REFERENCES-1.2). A `<row>` in a `<setup>` outside a matrix is a `<tabular>`'s row, by where it is
 written, so a reference to one in a matrix is ignored, with a warning at the reference (DIAGNOSTICS-2.1); a row
 of a matrix is written in a `<matrix>` there.
+
+```yaml case
+name: a label in a row or a column is an error at it, as in a list of maths
+principle: LISTS-2.8
+doenetML: |
+    <setup><label name="k">3</label></setup>
+    <p><matrix><row>$k 1</row></matrix> <matrix><column>$k 1</column></matrix></p>
+expect:
+    diagnostics: [{ level: error, marks: <row>$k 1</row> }, { level: error, marks: <column>$k 1</column> }]
+expectedFailures:
+    js:
+        ref: "#4976"
+        reason: "a warning, and the label is left out"
+        fails:
+            - 'after the load: no error at "<row>$k 1</row>"'
+            - 'after the load: no error at "<column>$k 1</column>"'
+            - "after the load: unexpected warning doenet-w0107"
+    cells:
+        ref: "#4976"
+        reason: "the label's text is read as the number 3, with no diagnostic"
+        fails:
+            - 'after the load: no error at "<row>$k 1</row>"'
+            - 'after the load: no error at "<column>$k 1</column>"'
+```
 
 ```yaml case
 name: by rows, by columns, one entry, and nothing

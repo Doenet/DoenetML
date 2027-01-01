@@ -6466,7 +6466,9 @@ doenetML: |
     <p><math name="c">($l, $m)</math> <mathInput name="ci" bindValueTo="$c"/> $m</p>
     <p><math name="e">{$l}</math> <mathInput name="ei" bindValueTo="$e"/></p>
     <p><math name="w">(<sequence length="0"/>, $l, x)</math> <mathInput name="wi" bindValueTo="$w"/></p>
-expect: { shows: "x [x] (a, b) [(a, b)] a, b \\{\\} [\\{\\}] x [x]" }
+expect:
+    shows: "x [x] (a, b) [(a, b)] a, b \\{\\} [\\{\\}] x [x]"
+    diagnostics: [{ level: warning, marks: <mathInput name="ei" bindValueTo="$e"/> }]
 steps:
     - { do: typeMath, name: bi, value: "y", expect: { shows: "y [y] (a, b) [(a, b)] a, b \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: ci, value: "(c, d)", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
@@ -6474,16 +6476,11 @@ steps:
     - { do: typeMath, name: ei, value: "\\{5\\}", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: wi, value: "y", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] y [y]" } }
 expectedFailures:
-    cells:
+    js:
         ref: "#3178"
-        reason: "`{$l}` of a list with no items has nothing in it that can change, so the input bound to it has the warning of INTERACTION-1.1 (\"a formula with nothing in it that can change, one of a list with no items, takes no entry, with a warning at the binding\")"
+        reason: "no warning at the binding of a formula with nothing to write"
         fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
-            - 'after step 3 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
-            - 'after step 4 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
-            - 'after step 5 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ei\" bindValueTo=\"$e\"/>"'
+            - 'no warning at "<mathInput name=\"ei\"'
 ```
 
 ```yaml case
@@ -7226,6 +7223,71 @@ expectedFailures:
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+```
+
+```yaml case
+name: a boolean equal to false, or unequal to true, runs backward as its not
+doenetML: |
+    <boolean name="a">false</boolean><boolean name="x">$a = false</boolean><booleanInput name="ai">$x</booleanInput>
+    <boolean name="b">false</boolean><boolean name="y">$b != true</boolean><booleanInput name="bi">$y</booleanInput>
+expect: { shows: "false true [true] false true [true]" }
+steps:
+    - { do: setBoolean, name: ai, value: false, expect: { shows: "true false [false] false true [true]" } }
+    - { do: setBoolean, name: bi, value: false, expect: { shows: "true false [false] true false [false]" } }
+expectedFailures:
+    js:
+        ref: "#3208"
+        reason: "neither runs backward: the input snaps back"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (setBoolean): shows"
+    cells:
+        ref: "#3208"
+        reason: "neither runs backward: the input snaps back, with a warning"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (setBoolean): shows"
+            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"ai\">$x</booleanInput>"'
+            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$y</booleanInput>"'
+```
+
+```yaml case
+name: a boolean or false runs backward as the boolean
+doenetML: <boolean name="b">false</boolean><boolean name="x">$b or false</boolean><booleanInput name="bi">$x</booleanInput>
+expect: { shows: "false false [false]" }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "true true [true]" } }
+expectedFailures:
+    js:
+        ref: "#3208"
+        reason: "the input snaps back"
+        fails:
+            - "after step 1 (setBoolean): shows"
+    cells:
+        ref: "#3208"
+        reason: "the input snaps back, with a warning"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$x</booleanInput>"'
+```
+
+```yaml case
+name: an implies whose first operand is true runs backward as its second
+doenetML: <boolean name="b">false</boolean><boolean name="x"><implies>true $b</implies></boolean><booleanInput name="bi">$x</booleanInput>
+expect: { shows: "false false [false]" }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "true true [true]" } }
+expectedFailures:
+    js:
+        ref: "#3208"
+        reason: "the input snaps back"
+        fails:
+            - "after step 1 (setBoolean): shows"
+    cells:
+        ref: "#3208"
+        reason: "the input snaps back"
+        fails:
+            - "after step 1 (setBoolean): shows"
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins
@@ -11188,13 +11250,13 @@ expectedFailures:
 ```yaml case
 name: a negative threshold reads as the default through its property
 doenetML: |
-    <graph>
+    <setup><function name="f">x/2+1</function></setup><graph>
       <line name="l" through="(0,0) (1,0)"/>
       <point>(1,5)<attractTo name="a" threshold="-0.25">$l</attractTo></point><point>(1,5)<attractTo name="b" threshold="-0.25" relativeToGraphScales>$l</attractTo></point>
       <point>(1,5)<attractToConstraint name="c" threshold="-0.25"><constrainTo>$l</constrainTo></attractToConstraint></point>
       <point>(1,5)<attractToGrid name="d" xThreshold="-0.25"/></point>
       <stickyGroup name="s" threshold="-0.25" angleThreshold="-0.7"><point>(1,7)</point></stickyGroup>
-      <cobwebPolyline name="w" attractThreshold="-0.25"/>
+      <cobwebPolyline name="w" function="$f" attractThreshold="-0.25"/>
     </graph>
     <p name="p">$a.threshold $b.threshold $c.threshold | $d.xThreshold | $s.threshold $s.angleThreshold | $w.attractThreshold</p>
 expect:

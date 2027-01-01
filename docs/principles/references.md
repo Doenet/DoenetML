@@ -474,6 +474,64 @@ expectedFailures:
             - 'after step 3 (typeMath): no info at "<number name=\"n\" extend=\"$s[2]\"/>"'
 ```
 
+```yaml case
+name: a sequence made from an iteration an input picks shows it again after the index has been past the end
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <setup><repeat name="rs" for="1 2" valueName="v"><sequence from="$v" to="3"/></repeat></setup>
+    <p name="p"><sequence extend="$rs[$n]"/>|$rs[$n]</p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2, 3|1, 2, 3" }]
+    diagnostics: &d [{ level: info, marks: '<sequence extend="$rs[$n]"/>' }, { level: info, marks: "$rs[$n]" }]
+steps:
+    - { do: typeMath, name: n, value: "5", expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: *d } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "1, 2, 3|1, 2, 3" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4993, #3949"
+        reason: "no info at load, and the extend stays empty once the index is back in range"
+        fails:
+            - 'after the load: no info at "<sequence extend=\"$rs[$n]\"/>"'
+            - 'after the load: no info at "$rs[$n]"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): no info at "<sequence extend=\"$rs[$n]\"/>"'
+            - 'after step 2 (typeMath): no info at "$rs[$n]"'
+    cells:
+        ref: "#3811, #3794"
+        reason: "an iteration picked by a value is refused"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - 'no info at "<sequence extend=\"$rs[$n]\"/>"'
+            - 'no info at "$rs[$n]"'
+            - 'unexpected error doenet-e0065 at "<sequence extend=\"$rs[$n]\"/>"'
+```
+
+```yaml case
+name: a math made from a conditional whose case written empty is shown is missing, with an info
+doenetML: <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"></case><else><math>1</math></else></conditionalContent></setup><p name="p"><math extend="$cc"/></p>
+expect:
+    showsOf: [{ name: p, shows: "1" }]
+    diagnostics: &d [{ level: info, marks: '<math extend="$cc"/>' }]
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3235, #3949"
+        reason: "no info at the math"
+        fails:
+            - 'no info at "<math extend=\"$cc\"/>"'
+    cells:
+        ref: "#3235"
+        reason: "an error: this core cannot make it"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+            - 'no info at "<math extend=\"$cc\"/>"'
+            - 'unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
+```
+
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
 
 **Rule.** `$x` means `<T extend="$x"/>`, where T is the tag `$x` stands for: x's own tag, or an
@@ -1763,7 +1821,7 @@ expect: { showsOf: [{ name: p, shows: "(7, 7) 7 7 8" }, { name: q, shows: "[7] a
 name: a tag that shows its children shows the inputs in it, in containers, cells, descriptions, captions, feedback and solutions, with no error
 doenetML: |
     <div><mathInput prefill="1"/></div><section><mathInput prefill="2"/></section><ol><li><mathInput prefill="3"/></li></ol><p name="p1"><span><mathInput prefill="4"/></span> <em><mathInput prefill="5"/></em> <group><mathInput prefill="6"/></group> <select><option><mathInput prefill="7"/></option></select> <module><mathInput prefill="8"/></module></p><p name="p2"><repeat for="1 2" valueName="v"><mathInput prefill="$v"/></repeat></p>
-    <figure><caption>Enter <mathInput/></caption><p>a</p></figure><graph><shortDescription>a graph</shortDescription><description><mathInput/></description></graph><tabular><row><cell><mathInput/></cell></row></tabular><feedback condition="true"><mathInput/></feedback><solution><mathInput/></solution><aside postponeRendering><title>A</title><mathInput/></aside><proof postponeRendering><mathInput/></proof>
+    <figure><caption>Enter <mathInput/></caption><p>a</p></figure><graph><shortDescription>a graph</shortDescription><description><mathInput/></description></graph><tabular><row><cell><mathInput/></cell></row></tabular><feedback condition="true"><mathInput/></feedback><solution><mathInput/></solution><aside><title>A</title><mathInput/></aside><proof><mathInput/></proof>
     <p name="p3"><group><mathInput prefill="7"/> <math>4</math></group></p><graph><mathInput name="a" prefill="1"/><point>(1,2)</point></graph><p><m>x+<mathInput name="b" prefill="2"/></m></p><pretzel><problem><statement>s</statement><answer><mathInput name="c" prefill="3"/></answer></problem><problem><statement>t</statement><answer>t</answer></problem></pretzel><p name="p4">$a $b $c</p>
 expect:
     showsOf: [{ name: p1, shows: "[4] [5] [6] [7] [8]" }, { name: p2, shows: "[1], [2]" }, { name: p3, shows: "[7] 4" }, { name: p4, shows: "1 2 3" }]
@@ -3492,7 +3550,7 @@ expectedFailures:
 **Rule.** An `extend` shares its source's content and state, but for being open (a container's
 bullet below). It can have its own name and look
 different, but it can't change what the component makes or what its state can hold. Trying to is an
-error at load at the extend, which shows the error box in place of its content; the rest renders, and a
+error at load at the extend, which shows an error box for each in place of its content; the rest renders, and a
 reference to the extend in error is a blank (DIAGNOSTICS-2.5). The message names the tag, what it
 makes, why an extend can't change it, and what to write instead.
 - **Allowed on any extend:** a name, the attributes that change only how it looks (`hide`,
@@ -4405,32 +4463,54 @@ expect:
 ```
 
 ```yaml case
-name: each attribute and the children written in one extend of a repeat or a sampler are an error of their own, with one error box
+name: each attribute and the children written in one extend of a repeat or a sampler are an error of their own, each with its error box
 doenetML: |
     <setup><sampleRandomNumbers name="s" type="gaussian" numSamples="2" mean="0"/></setup>
     <p name="p"><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat>|<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>|<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>|after</p>
 expect:
-    showsOf: [{ name: p, shows: "a1, a2|⟦⟧|⟦⟧|after" }]
+    showsOf: [{ name: p, shows: "a1, a2|⟦⟧⟦⟧⟦⟧|⟦⟧⟦⟧|after" }]
     diagnostics:
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>', quotes: [for, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>', quotes: [valueName, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>', quotes: ["$r"], code: doenet-e0057 }
         - { level: error, marks: '<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>', quotes: [numSamples, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>', quotes: [mean, "$s"], code: doenet-e0056 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5968"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
-name: a name an extend of a repeat tries to give its value names nothing in what is written there, one more error, with one error box
+name: a name an extend of a repeat tries to give its value names nothing in what is written there, one more error, each with its error box
 principle: DIAGNOSTICS-2.7
 doenetML: |
     <p name="p"><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat>|<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat></p>
 expect:
-    showsOf: [{ name: p, shows: "a1, a2|⟦⟧" }]
+    showsOf: [{ name: p, shows: "a1, a2|⟦⟧⟦⟧⟦⟧⟦⟧" }]
     diagnostics:
         - { level: error, marks: $w, code: doenet-e0104 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: [for, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: [valueName, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: ["$r"], code: doenet-e0057 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5968"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -4489,17 +4569,28 @@ steps:
 ```
 
 ```yaml case
-name: an attribute written as a reference on an extend of a select or a conditional is one error, and nothing is said of its value
+name: an attribute written as a reference on an extend of a select or a conditional is one error, with its error box, and nothing is said of its value
 doenetML: |
     <booleanInput name="b"/><mathInput name="n" prefill="2"/>
     <p name="p"><select name="s"><option><text>a</text></option></select>|<select extend="$s" withReplacement="$b" numToSelect="$n"/></p>
     <p name="q"><conditionalContent name="c"><case condition="false"><text>b</text></case><else><text>a</text></else></conditionalContent>|<conditionalContent extend="$c" condition="$b"/></p>
 expect:
-    showsOf: [{ name: p, shows: "a|⟦⟧" }, { name: q, shows: "a|⟦⟧" }]
+    showsOf: [{ name: p, shows: "a|⟦⟧⟦⟧" }, { name: q, shows: "a|⟦⟧" }]
     diagnostics:
         - { level: error, marks: '<select extend="$s" withReplacement="$b" numToSelect="$n"/>', quotes: [withReplacement, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<select extend="$s" withReplacement="$b" numToSelect="$n"/>', quotes: [numToSelect, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<conditionalContent extend="$c" condition="$b"/>', quotes: [condition, "$c"], code: doenet-e0056 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5968"
+        reason: "one error box for the extend, not one for each error"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -4737,11 +4828,21 @@ principle: INHERITANCE-1.5
 doenetML: |
     <math name="m">x</math><updateValue name="u" target="$m" newValue="1.2345"/><point name="P">(1,2)</point>
     <p name="p"><math extend="$m"/>|<point name="P2" extend="$P" styleNumber="2"/>|$P2.styleNumber|$P.styleNumber</p><p name="q"><math name="m2" extend="$m" displayDigits="2"/></p>
-expect: &a
+expect:
     showsOf: [{ name: p, shows: "x|(1, 2)|2|1" }, { name: q, shows: "x" }]
-    diagnostics: &d [{ level: info, marks: 'styleNumber="2"' }]
 steps:
-    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1.23|(1, 2)|2|1" }, { name: q, shows: "1.2" }], diagnostics: *d } }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1.23|(1, 2)|2|1" }, { name: q, shows: "1.2" }] } }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -8253,6 +8354,29 @@ expect:
         - { level: error, marks: '<selectFromSequence extend="$b"/>' }
         - { level: error, marks: '<selectFromSequence extend="$c"/>' }
         - { level: error, marks: '<selectFromSequence extend="$d"/>' }
+```
+
+```yaml case
+name: a number from the latex of a point's coordinate that isn't a number is missing, with an info
+principle: [DIAGNOSTICS-2.9, PROPERTIES-1.3]
+doenetML: <mathInput name="mi" prefill="x/2"/><setup><point name="v">($mi, 2)</point></setup><p name="p"><number extend="$v.x.latex"/></p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    diagnostics:
+        - { level: info, marks: '<point name="v">($mi, 2)</point>' }
+        - { level: info, marks: '<number extend="$v.x.latex"/>' }
+expectedFailures:
+    js:
+        ref: "#3235, #3949"
+        reason: "NaN is shown for the missing number, and no info at the point"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "<point name=\"v\">($mi, 2)</point>"'
+    cells:
+        ref: "#2852"
+        reason: "no info at the number"
+        fails:
+            - 'no info at "<number extend=\"$v.x.latex\"/>"'
 ```
 
 ## References inside an extend

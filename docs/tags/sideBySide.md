@@ -283,6 +283,39 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"u3\"><p>g</p><math>x+1</math><text>hi</text><p>h</p></sideBySide>"'
 ```
 
+```yaml case
+name: a title or an updateValue written directly in a side by side is a warning at it, and is drawn in a panel of its own
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <number name="n">1</number>
+    <sideBySide name="s"><title>T</title><p>a</p><p>b</p></sideBySide>
+    <sideBySide name="t"><p>c</p><updateValue target="$n" newValue="2"/><p>d</p></sideBySide>
+expect:
+    renders:
+        s: { widths: [33.333333333333336, 33.333333333333336, 33.333333333333336] }
+        t: { widths: [33.333333333333336, 33.333333333333336, 33.333333333333336] }
+    diagnostics:
+        - { level: warning, marks: <title>T</title> }
+        - { level: warning, marks: '<updateValue target="$n" newValue="2"/>' }
+expectedFailures:
+    js:
+        ref: "#4384, #5232"
+        reason: "neither gets a panel, and the warning is at the side by side"
+        fails:
+            - "after the load: renders s: widths"
+            - "after the load: renders t: widths"
+            - 'after the load: no warning at "<title>T</title>"'
+            - 'after the load: no warning at "<updateValue target=\"$n\" newValue=\"2\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s\">'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"t\">'
+    cells:
+        ref: "#4384"
+        reason: "each gets its panel, with no warning"
+        fails:
+            - 'after the load: no warning at "<title>T</title>"'
+            - 'after the load: no warning at "<updateValue target=\"$n\" newValue=\"2\"/>"'
+```
+
 ### sideBySide.widths: the panels share the width equally, unless widths, margins and vAligns say otherwise
 
 **Statement.** A `<sideBySide>` draws the panels `sideBySide.panels` gives it. With no attributes,

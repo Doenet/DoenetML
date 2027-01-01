@@ -241,6 +241,26 @@ expectedFailures:
             - 'after the load: no error at "$ce.height"'
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a height that can't be read is an error at it
+doenetML: <codeEditor height="abc"/>
+expect:
+    diagnostics: [{ level: error, marks: 'height="abc"' }]
+expectedFailures:
+    js:
+        ref: "#4020"
+        reason: "a warning, not an error"
+        fails:
+            - 'after the load: no error at "height=\"abc\""'
+            - 'after the load: unexpected warning doenet-w0218 at "height=\"abc\""'
+    cells:
+        ref: "#4020"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "height=\"abc\""'
+```
+
 ### codeEditor.initial-open-tab: `initialOpenTab` names the tab first shown, `first` by default, in any letter case
 
 **Statement.** `initialOpenTab` is one of `first` (the default), `none`, `errors`, `warnings`,

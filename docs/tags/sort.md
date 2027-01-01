@@ -338,6 +338,22 @@ doenetML: <p><sort sortByProp="unordered"><math>4</math><number>3</number></sort
 expect: { shows: "4, 3|4, 3", diagnostics: [{ level: warning, marks: sortByProp="unordered" }, { level: warning, marks: sortByProp="UNORDERED" }] }
 ```
 
+```yaml case
+name: shapes of two kinds sort by a property both have
+doenetML: |
+    <setup><triangle name="t" vertices="(0,0) (4,0) (0,4)"/><rectangle name="r" vertices="(0,0) (1,1)"/></setup>
+    <graph><sort name="s" sortByProp="area">$t $r</sort></graph>
+    <p name="p">$s[1].area $s[2].area</p>
+expect: { showsOf: [{ name: p, shows: "1 8" }] }
+expectedFailures:
+    cells:
+        ref: "#5954"
+        reason: "the sort is refused with cells-no-default-prop"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
+```
+
 ## As the document runs
 
 ### sort.follows: a sort sorts again when an item changes, and when it has more or fewer items

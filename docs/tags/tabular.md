@@ -801,6 +801,47 @@ expect:
         v: { width: "50%", height: null }
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a negative height is an error at it, and is read as not written
+doenetML: <tabular name="t" height="-50px"><row><cell>A</cell></row></tabular>
+expect:
+    renders: { t: { height: null } }
+    diagnostics: [{ level: error, marks: 'height="-50px"' }]
+expectedFailures:
+    js:
+        ref: "#4020"
+        reason: "a warning, not an error"
+        fails:
+            - 'after the load: no error at "height=\"-50px\""'
+            - 'after the load: unexpected warning doenet-w0218 at "height=\"-50px\""'
+    cells:
+        ref: "#4020"
+        reason: "the height is kept, with no diagnostic"
+        fails:
+            - 'after the load: renders t: height'
+            - 'after the load: no error at "height=\"-50px\""'
+```
+
+```yaml case
+name: a width in em is a multiple of the font size, with no diagnostic
+doenetML: <tabular name="t" width="2em"><row><cell>A</cell></row></tabular>
+expect:
+    renders: { t: { width: 2em } }
+expectedFailures:
+    js:
+        ref: "#4020"
+        reason: "em is a percentage, capped at 100% with a warning"
+        fails:
+            - 'after the load: renders t: width'
+            - 'after the load: unexpected warning doenet-w0220 at "width=\"2em\""'
+    cells:
+        ref: "#4020"
+        reason: "2em is drawn 200% wide"
+        fails:
+            - 'after the load: renders t: width'
+```
+
 ## Headers
 
 ### tabular.header: the cells of a `<row header>` are header cells, and `inHeader` says so

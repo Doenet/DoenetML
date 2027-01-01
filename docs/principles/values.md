@@ -716,6 +716,21 @@ doenetML: <setup><text name="t">two words</text></setup><p><m>\text{$t}</m></p>
 expect: { shows: "\\text{two words}" }
 ```
 
+```yaml case
+principle: REFERENCES-1.5
+name: a math from an extend or a copy of a text with isLatex reads it as LaTeX
+doenetML: |
+    <setup><text name="t" isLatex>\frac{1}{2}</text></setup>
+    <p name="p"><math><text extend="$t"/></math>|<math><text copy="$t"/></math></p>
+expect: { showsOf: [{ name: p, shows: '\frac{1}{2}|\frac{1}{2}' }] }
+expectedFailures:
+    cells:
+        ref: "#4336"
+        reason: "both are blank"
+        fails:
+            - 'after the load: p shows'
+```
+
 ---
 
 ## Blanks
@@ -1125,9 +1140,9 @@ expect:
 ```yaml case
 name: what holds nothing isn't counted among what a group holds, so a tag is made from the one component beside it, and is a blank with an info when there is none
 doenetML: |
-    <setup><group name="g"><group/><math>7</math></group><group name="h"><group/><group/></group><group name="k"><list/><math>8</math></group><list name="l0" type="math"/><group name="r"><repeat for="$l0" valueName="v"><math>$v</math></repeat><math>9</math></group><group name="c"><conditionalContent><case condition="false"><text>a</text></case></conditionalContent><math>6</math></group></setup>
-    <p name="p"><math extend="$g"/>|<math extend="$h"/>|<math extend="$k"/>|<math extend="$r"/>|<math extend="$c"/></p>
-expect: { showsOf: [{ name: p, shows: "7|＿|8|9|6" }], diagnostics: [{ level: info, marks: '<math extend="$h"/>' }] }
+    <setup><group name="g"><group/><math>7</math></group><group name="h"><group/><group/></group><group name="k"><list/><math>8</math></group><list name="l0" type="math"/><group name="r"><repeat for="$l0" valueName="v"><math>$v</math></repeat><math>9</math></group></setup>
+    <p name="p"><math extend="$g"/>|<math extend="$h"/>|<math extend="$k"/>|<math extend="$r"/></p>
+expect: { showsOf: [{ name: p, shows: "7|＿|8|9" }], diagnostics: [{ level: info, marks: '<math extend="$h"/>' }] }
 expectedFailures:
     js:
         ref: "#5009"
@@ -1135,7 +1150,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$r\"/>"'
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$c\"/>"'
     cells:
         ref: "#5009"
         reason: "a conditional that never shows a case is counted, as a case of references.md has it"
@@ -1150,6 +1164,20 @@ doenetML: |
     <booleanInput name="b"/><setup><group name="g"><conditionalContent><case condition="$b"><math>5</math></case></conditionalContent><math>7</math></group></setup>
     <p name="p"><math extend="$g"/></p>
 expect: { showsOf: [{ name: p, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<math extend="$g"/>' }] }
+```
+
+```yaml case
+principle: sum.value
+name: a sum over a repeat of conditionals adds only what is shown
+doenetML: <p><sum><repeat for="1 2 3" valueName="v"><conditionalContent><case condition="$v>1"><number>$v</number></case></conditionalContent></repeat></sum></p>
+expect: { shows: "5" }
+expectedFailures:
+    cells:
+        ref: "#5955"
+        reason: "refused with cells-unsupported"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<sum>'
 ```
 
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
@@ -2203,7 +2231,7 @@ principle: DIAGNOSTICS-2.7
 doenetML: |
     <point name="P">(1,2)</point><p name="p">[$P.z] [$P[3]] [$P.xs[3]] [<number extend="$P.z"/>]</p>
 expect:
-    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }]
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [＿⟦⟧]" }]
     diagnostics:
         - { level: error, marks: $P.z }
         - { level: error, marks: "$P[3]" }
@@ -4707,6 +4735,81 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<xor>1 $t</xor>"'
             - 'unexpected warning doenet-w0203 at "<iff>1 $t</iff>"'
             - 'unexpected warning doenet-w0203 at "<implies>$t 1</implies>"'
+```
+
+```yaml case
+name: a boolean asked whether it is in a set of numbers is a type mismatch, and the membership is false
+doenetML: <setup><boolean name="b">true</boolean></setup><p name="p"><boolean>$b elementof {1,2}</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false ⟦⟧" }]
+    diagnostics: [{ level: error, marks: $b }]
+expectedFailures:
+    js:
+        ref: "#3311, #2854"
+        reason: "false, with no error and no error box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$b"'
+    cells:
+        ref: "#2854"
+        reason: "it is true, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$b"'
+```
+
+```yaml case
+name: a group holding a boolean, read in a math by reference, is a type mismatch, with a blank in the boolean's place
+doenetML: <setup><group name="gr"><boolean>true</boolean><math>x</math></group></setup><p name="p"><math>$gr</math></p>
+expect:
+    showsOf: [{ name: p, shows: "＿ x ⟦⟧" }]
+    diagnostics: [{ level: error, marks: $gr }]
+expectedFailures:
+    js:
+        ref: "#3311, #2854"
+        reason: "the boolean is left out, with a warning at the math"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$gr"'
+            - 'after the load: unexpected warning doenet-w0107 at "<math>$gr</math>"'
+    cells:
+        ref: "#2854"
+        reason: "the boolean is read as 1, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$gr"'
+```
+
+```yaml case
+principle: REFERENCES-2.2
+name: a label read as a number in an attribute or in a point's xs is an error at the reference
+doenetML: |
+    <setup><label name="k">3</label></setup>
+    <p name="s"><sequence to="$k"/></p>
+    <p name="p"><point xs="$k 1"/></p>
+expect:
+    showsOf:
+        - { name: s, shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10 ⟦⟧" }
+        - { name: p, shows: "(＿, 1) ⟦⟧" }
+    diagnostics: [{ level: error, marks: $k }, { level: error, marks: $k }]
+expectedFailures:
+    js:
+        ref: "#4976"
+        reason: "the label is a warning each time, with no error box"
+        fails:
+            - "after the load: s shows"
+            - "after the load: p shows"
+            - 'after the load: no error at "$k"'
+            - 'unexpected warning doenet-w0203 at "$k"'
+            - 'unexpected info doenet-i0014 at "<sequence'
+            - 'unexpected warning doenet-w0106 at "xs='
+    cells:
+        ref: "#4976"
+        reason: "the label's text is read as the number 3, with no diagnostic"
+        fails:
+            - "after the load: s shows"
+            - "after the load: p shows"
+            - 'after the load: no error at "$k"'
 ```
 
 ---

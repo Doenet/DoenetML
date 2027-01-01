@@ -185,7 +185,9 @@ expectedFailures:
 **Statement.** A field with nothing in it draws no marks, with a warning at the tag, since it lacks
 content it needs (DIAGNOSTICS-2.1). One whose function has more than one output draws none either, with
 a warning at the tag that names `<vectorField>` where that is the tag for it, also when the function is
-a reference that nothing can change (DIAGNOSTICS-2.2). With two functions the last is used, with an
+a reference that nothing can change (DIAGNOSTICS-2.2). `numOutputs="1"` on a function whose formula is a
+pair doesn't take one of the two: it is an error at the attribute, read as not written, as on any
+function (function.outputs). With two functions the last is used, with an
 info at the first (REFERENCES-1.7). Anything else in it, a `<label>` included, does nothing, with a warning at it.
 
 ```yaml case
@@ -206,6 +208,32 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<slopeField name=\"a\"/>"'
             - 'after the load: no warning at "<slopeField name=\"b\">   </slopeField>"'
+```
+
+```yaml case
+name: numOutputs="1" on a function of a pair is an error at it, and the field draws no marks
+principle: function.outputs
+doenetML: <graph><slopeField name="a"><function numOutputs="1">(x, y)</function></slopeField></graph>
+expect:
+    renders: { a: { marks: [[1, 1, null]] } }
+    diagnostics:
+        - { level: error, marks: 'numOutputs="1"' }
+        - { level: warning, marks: '<slopeField name="a"><function numOutputs="1">(x, y)</function></slopeField>' }
+expectedFailures:
+    js:
+        ref: "#5968"
+        reason: "the field draws the first entry of the pair, with no diagnostic"
+        fails:
+            - 'no error at "numOutputs=\"1\""'
+            - 'no warning at "<slopeField name='
+            - "after the load: renders a: marks"
+    cells:
+        ref: "#5968"
+        reason: "the field draws the first entry of the pair, with no diagnostic"
+        fails:
+            - 'no error at "numOutputs=\"1\""'
+            - 'no warning at "<slopeField name='
+            - "after the load: renders a: marks"
 ```
 
 ```yaml case

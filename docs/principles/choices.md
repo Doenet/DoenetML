@@ -1990,6 +1990,7 @@ expect:
         - { level: error, marks: '<selectFromSequence from="$i5" to="1000000"/>' }
         - { level: error, marks: '<select numToSelect="$i6">a b c</select>' }
         - { level: error, marks: '<selectFromSequence type="math" from="x" length="$i8" numToSelect="2"/>' }
+        - { level: error, marks: '<selectFromSequence type="letters" from="a" to="z" length="$i10+1" numToSelect="$i10+1"/>' } # no 27 letters from a to z
         - { level: info, marks: 'to="$n"' }
         - { level: info, marks: 'to="$n"' }
         - { level: info, marks: 'to="$n"' }
@@ -2003,15 +2004,11 @@ expect:
         - { level: info, marks: 'to="$n"' }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info at load where a reader could cause it"
+        ref: "#3949, #5968"
+        reason: "no info at load where a reader could cause it, and no error for letters past z"
         fails:
             - 'after the load: no info at "to=\"$n\""'
-    cells:
-        ref: "#5395"
-        reason: "errors on selections that can always be made"
-        fails:
-            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" length=\"$i10+1\" numToSelect=\"$i10+1\"/>"'
+            - 'after the load: no error at "<selectFromSequence type=\"letters\"'
 ```
 
 ```yaml case
@@ -7758,6 +7755,61 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0193 at "<repeat extend=\"$su[1].r\"/>"'
 ```
 
+```yaml case
+principle: REFERENCES-1.6
+name: an extend with content of its own of a section, figure or graph every option names is one, the picked and then its own
+doenetML: |
+    <select name="a"><option><section name="s"><title>one</title><p>x</p></section></option><option><section name="s"><title>one</title><p>x</p></section></option></select><section name="u" extend="$a.s"><p>more</p></section>
+    <select name="b"><option><figure name="f"><caption>two</caption></figure></option><option><figure name="f"><caption>two</caption></figure></option></select><figure name="g" extend="$b.f"><p>more</p></figure><figure name="z"/>
+    <select name="d"><option><graph name="h"><point>(1,2)</point></graph></option><option><graph name="h"><point>(1,2)</point></graph></option></select><graph name="k" extend="$d.h"><point>(3,4)</point></graph>
+    <p name="q">$u.title, $g.caption, $z.figureEnumeration</p>
+expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one, two, 3" }, { name: k, shows: "[graph: point, point]" }] }
+expectedFailures:
+    cells:
+        ref: "#5918"
+        reason: "each is nested around the picked one"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: k shows'
+```
+
+```yaml case
+principle: COPIES-1.10
+name: a copy with content of its own of a section or graph every option names is one, the picked and then its own
+doenetML: |
+    <select name="a"><option><section name="s"><title>one</title><p>x</p></section></option><option><section name="s"><title>one</title><p>x</p></section></option></select><section name="u" copy="$a.s"><p>more</p></section>
+    <select name="d"><option><graph name="h"><point>(1,2)</point></graph></option><option><graph name="h"><point>(1,2)</point></graph></option></select><graph name="k" copy="$d.h"><point>(3,4)</point></graph>
+    <p name="q">$u.title</p>
+expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one" }, { name: k, shows: "[graph: point, point]" }] }
+expectedFailures:
+    cells:
+        ref: "#5918"
+        reason: "each is nested around the picked one"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: k shows'
+```
+
+```yaml case
+principle: REFERENCES-1.6
+name: an extend with content of its own of a section every case names holds the case's content and then its own
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="s"><title>one</title><p>x</p></section></case><else><section name="s"><title>two</title><p>y</p></section></else></conditionalContent><section name="u" extend="$cc.s"><p>more</p></section><p name="q">$u.title</p>
+expect: { showsOf: [{ name: u, shows: "two y more" }, { name: q, shows: "two" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one" }] } }
+expectedFailures:
+    cells:
+        ref: "#5918"
+        reason: "content written in an extend of what the cases hold is refused"
+        fails:
+            - 'after the load: u shows'
+            - 'after the load: q shows'
+            - 'after step 1 (setBoolean): u shows'
+            - 'after step 1 (setBoolean): q shows'
+            - 'unexpected error cells-unsupported at "<section name=\"u\" extend=\"$cc.s\">'
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with
@@ -8996,6 +9048,77 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "3, 4" }] } }
 ```
 
+```yaml case
+name: a conditional that shows a boolean is read in a condition as that boolean
+doenetML: |
+    <booleanInput name="b" prefill="true"/><booleanInput name="z" prefill="true"/><booleanInput name="w"/>
+    <p name="p"><boolean><conditionalContent><case condition="$b">$z</case><else>$w</else></conditionalContent> and true</boolean></p>
+expect: { showsOf: [{ name: p, shows: "true" }] }
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: setBoolean, name: w, value: true, expect: { showsOf: [{ name: p, shows: "true" }] } }
+expectedFailures:
+    cells:
+        ref: "#5217"
+        reason: "refused with cells-unsupported"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): p shows'
+            - 'unexpected error cells-unsupported at "<boolean>'
+```
+
+```yaml case
+name: a condition beside a conditional that shows nothing is read as if nothing were written there, so and true is false, with an info at load
+principle: [VALUES-1.7, boolean.content, DIAGNOSTICS-2.9]
+doenetML: |
+    <booleanInput name="b" prefill="true"/><booleanInput name="z" prefill="true"/>
+    <p name="p"><boolean><conditionalContent condition="$b">$z</conditionalContent> and true</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "true" }]
+    diagnostics: [{ level: info, marks: '<boolean><conditionalContent condition="$b">$z</conditionalContent> and true</boolean>' }]
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "true" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<boolean>'
+    cells:
+        ref: "#5217"
+        reason: "refused with cells-unsupported"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): p shows'
+            - 'no info at "<boolean>'
+            - 'unexpected error cells-unsupported at "<boolean>'
+```
+
+```yaml case
+name: a property after a select, an option of which holds nothing, has an info in every variant
+principle: [NAMES-1.3, DIAGNOSTICS-1.1, DIAGNOSTICS-2.2]
+variants: [1, 2]
+doenetML: <select name="s"><option><group/></option><option><point>(1,2)</point></option></select><p>[$s.x]</p>
+expect:
+    diagnostics: [{ level: info, marks: $s.x }]
+expectedFailures:
+    js:
+        ref: "#2854"
+        reason: "no info at the reference"
+        fails:
+            - 'after the load (variant 1): no info at "$s.x"'
+            - 'after the load (variant 2): no info at "$s.x"'
+    cells:
+        ref: "#2854"
+        reason: "no info at the reference"
+        fails:
+            - 'after the load (variant 1): no info at "$s.x"'
+            - 'after the load (variant 2): no info at "$s.x"'
+```
+
 ## Variants
 
 ### CHOICES-1.6: the same variant gives the same selections
@@ -10167,6 +10290,20 @@ steps:
     - { do: click, name: s.problem.fill, expect: {} }
     - { do: submit, name: s.problem.ans, expect: { showsOf: [{ name: c, shows: "«d» 1 «d»" }] } }
     - { do: load, variant: 5, expect: { variant: 1, showsOf: [{ name: e, shows: "Enter «a»: [answer]" }, { name: q, shows: "«ta»" }] } }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: a select extending what names nothing adds no variants, and is one error at the reference
+doenetML: <select extend="$nothing"/><p name="p"><select>u v w</select></p>
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: $nothing }] }
+expectedFailures:
+    cells:
+        ref: "#5060"
+        reason: "the select is also refused, and there are 100 variants"
+        fails:
+            - "after the load: the variants are named"
+            - 'after the load: unexpected error cells-banned at "<select extend='
 ```
 
 ### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them

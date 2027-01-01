@@ -69,6 +69,31 @@ expect:
     shows: "5"
 ```
 
+```yaml case
+principle: [LISTS-2.2, DIAGNOSTICS-2.9]
+name: a segment's endpoints from a list of a math input's list are its points
+doenetML: |
+    <mathInput name="i" list prefill="(1,2),(3,4)"/><setup><list name="k" type="math">$i</list></setup>
+    <graph><lineSegment name="s" endpoints="$k"/></graph>
+expect:
+    renders: { s: { endpoints: [[1, 2], [3, 4]] } }
+    diagnostics: [{ level: info, marks: 'endpoints="$k"' }]
+steps:
+    - { do: typeMath, name: i, value: "(0,1),(2,5)", expect: { renders: { s: { endpoints: [[0, 1], [2, 5]] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "endpoints=\"$k\""'
+    cells:
+        ref: "#5779"
+        reason: "the default segment"
+        fails:
+            - 'after the load: renders s: endpoints'
+            - 'after step 1 (typeMath): renders s: endpoints'
+```
+
 ### lineSegment.defaults: an endpoint not written is worked out, or is the origin
 
 **Statement.** A segment always has two endpoints. With no `endpoints`, `midpoint`, `slope` or

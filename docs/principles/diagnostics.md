@@ -3806,6 +3806,26 @@ doenetML: |
 expect: { diagnostics: [{ level: warning, marks: <constrainToAngles>45 deg</constrainToAngles> }] }
 ```
 
+```yaml case
+name: an unknown tag in a legend is one error at it, and the rest of the legend is drawn
+principle: DIAGNOSTICS-2.5
+doenetML: <graph><point name="P">(1,2)</point><legend name="lg"><label forObject="$P">a</label><bogus/></legend></graph><p>c</p>
+expect:
+    renders: { lg: { entries: [{ swatch: marker, label: a }] } }
+    diagnostics: [{ level: error, marks: <bogus/> }]
+expectedFailures:
+    js:
+        ref: "#2857"
+        reason: "the legend is the error"
+        fails:
+            - "after the load: renders lg:"
+    cells:
+        ref: "#2857"
+        reason: "the legend also warns at the unknown tag"
+        fails:
+            - 'after the load: unexpected warning doenet-w0107 at "<bogus/>"'
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
 **Rule.** The component in error shows its error box in its place, or beside what it can still show
@@ -6009,17 +6029,21 @@ doenetML: |
     <math name="a">$b</math><math name="b">$a</math><p>$a.bogus</p>
     <math name="c" extend="$d"/><math name="d" extend="$c"/><p>$c.bogus</p>
 expect:
-    diagnostics: [{ level: error, marks: $b }, { level: error, marks: $a }, { level: error, marks: $a.bogus }, { level: error, marks: '<math name="c" extend="$d"/>' }, { level: error, marks: '<math name="d" extend="$c"/>' }]
+    diagnostics: [{ level: error, marks: $b }, { level: error, marks: $a }, { level: error, marks: $a.bogus }, { level: error, marks: $d }, { level: error, marks: $c }]
 expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error of a cycle is at the tag, not at the reference"
+        fails:
+            - 'no error at "$d"'
+            - 'no error at "$c"'
+            - 'unexpected error doenet-e0005 at "<math name=\"c\"'
+            - 'unexpected error doenet-e0005 at "<math name=\"d\"'
     cells:
         ref: "#5867"
         reason: "no error at the property"
         fails:
             - 'after the load: no error at "$a.bogus"'
-            - 'after the load: no error at "<math name=\"c\" extend=\"$d\"/>"'
-            - 'after the load: no error at "<math name=\"d\" extend=\"$c\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "$d"'
-            - 'after the load: unexpected error doenet-e0005 at "$c"'
 ```
 
 ```yaml case
@@ -7409,6 +7433,9 @@ an iteration not made yet.
   polyline, a vector's `head`, `tail` or `displacement`, and a point, a vector or a line with such a
   value in its content, also where a list, a number, a point or a function between them passes it
   on. While the input is empty, or holds what isn't coordinates, the object isn't drawn.
+- **An attribute a module declares has one where a reader can clear what it is given,** from an
+  input (`n="$mi"`) or from a value an input is bound to (`n="$m"`): the module reads a blank then,
+  whatever it does with it.
 - **A setting a reader can clear has one, also where a blank has a meaning of its own.** With
   `<constrainToGrid dx="$dx"/>`, clearing `dx` leaves `x` unconstrained (point.constraints): the blank
   keeps that meaning, and there is an info at `dx="$dx"`, at load.
@@ -7600,6 +7627,71 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$cc[1]"'
             - 'no info at "$e[1]"'
+```
+
+```yaml case
+name: an index after a one-pick select of a list no case may show has an info at load, which stays
+principle: [CHOICES-1.5, CHOICES-1.8]
+doenetML: |
+    <mathInput name="k" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$k=1"><list name="x" type="math">a b</list></case><case condition="$k=3"><list name="x" type="math">c d e</list></case></conditionalContent>
+    <select name="s"><option>$cc.x</option></select>
+    <p name="p">[$s[2]] [$s[3]]</p>
+expect:
+    showsOf: [{ name: p, shows: "[b] [＿]" }]
+    diagnostics: &d
+        - { level: info, marks: $cc.x }
+        - { level: info, marks: "$s[2]" }
+        - { level: info, marks: "$s[3]" }
+steps:
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "[＿] [＿]" }], diagnostics: *d } }
+    - { do: typeMath, name: k, value: "3", expect: { showsOf: [{ name: p, shows: "[d] [e]" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4674, #3949"
+        reason: "no info at $cc.x or $s[2]; once no case is shown, none at $s[3] either, and a warning about a missing component at each index"
+        fails:
+            - 'no info at "$cc.x"'
+            - 'no info at "$s[2]"'
+            - 'after step 1 (typeMath): no info at "$s[3]"'
+            - 'after step 2 (typeMath): no info at "$s[3]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0180 at "$s[2]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0180 at "$s[2]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0180 at "$s[3]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0180 at "$s[3]"'
+    cells:
+        ref: "#4674"
+        reason: "no info at an index after the select"
+        fails:
+            - 'no info at "$s[2]"'
+            - 'no info at "$s[3]"'
+```
+
+```yaml case
+principle: REPEATS-1.3
+name: a reference past what a repeat makes, now or after it shrinks, has an info from the load
+doenetML: |
+    <mathInput name="n" prefill="3"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><p name="q">$v</p></repeatForSequence>
+    <div name="p">[$r[2].q|$r[5].q]</div>
+expect:
+    showsOf: [{ name: p, shows: "[2|＿]" }]
+    diagnostics: [{ level: info, marks: 'to="$n"' }, { level: info, marks: "$r[2].q" }, { level: info, marks: "$r[5].q" }]
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "[＿|＿]" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "[2|＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#3395, #3949"
+        reason: "no info at load at to or at $r[2].q, and none at $r[2].q once the repeat shrinks"
+        fails:
+            - 'no info at "to=\"$n\""'
+            - 'no info at "$r[2].q"'
+    cells:
+        ref: "#3395, #5180"
+        reason: "no info at load at either reference to a paragraph of an iteration"
+        fails:
+            - 'no info at "$r[2].q"'
+            - 'no info at "$r[5].q"'
 ```
 
 ---

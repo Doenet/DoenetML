@@ -1013,3 +1013,38 @@ expectedFailures:
             - 'no info at "maxNumber=\"$m\""'
             - 'no info at "maxNumber=\"$k\""'
 ```
+
+```yaml case
+principle: ATTRIBUTES-1.2
+name: a list of tags follows a maxNumber that a reader changes
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <p name="p"><list maxNumber="$n"><number>1</number><number>2</number><number>3</number></list>|<list maxNumber="$n"><text>a</text><text>b</text><text>c</text></list></p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2|a, b" }]
+    diagnostics:
+        - { level: info, marks: 'maxNumber="$n"' }
+        - { level: info, marks: 'maxNumber="$n"' }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { showsOf: [{ name: p, shows: "1, 2, 3|a, b, c" }] }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { showsOf: [{ name: p, shows: "1|a" }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "maxNumber=\"$n\""'
+    cells:
+        ref: "#5412"
+        reason: "the tags are all kept whatever n is, and there is no info at load (#5180)"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 2 (typeMath): p shows'
+            - 'no info at "maxNumber=\"$n\""'
+```

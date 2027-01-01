@@ -221,7 +221,31 @@ the solution column holds fewer or more blocks than `numBlocksNeeded`.
 
 An `<answer>` awarding credit when `$p.correct` is true grades the problem; its credit is that of
 its last submission (ANSWERS-1.1), and a reload keeps it (SAVING-2.1). Its `submittedResponses` for an
-empty solution column is a blank.
+empty solution column is a blank. A `type` written on an answer whose only response is a problem
+decides nothing, since no input and no award's content is of it: it is ignored, with a warning at
+`type` (DIAGNOSTICS-2.8).
+
+```yaml case
+name: a type on an answer that holds only a problem is ignored, with a warning at it
+principle: [DIAGNOSTICS-2.8, ANSWERS-1.3]
+doenetML: <answer name="a" type="text"><parsons><label>L</label><block>o</block><block>q</block></parsons></answer><p name="p">$a.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    diagnostics: [{ level: warning, marks: 'type="text"' }]
+expectedFailures:
+    js:
+        ref: "#5244"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "type=\"text\""'
+    cells:
+        ref: "#5244"
+        reason: "the answer is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "type=\"text\""'
+            - "after the load: unexpected error cells-unsupported"
+```
 
 ```yaml case
 name: an answer submitted with an empty solution earns no credit, and keeps it at a reload
@@ -259,20 +283,40 @@ Beyond an empty solution, no case checks this yet (`a step for <parsons>`).
 name: an answer's submittedResponses for an empty solution column is a blank
 doenetML: |
     <answer name="ans"><parsons name="a"><label>a</label><block>o</block><block>q</block></parsons><award><when>$a.correct</when></award></answer><p name="p">[$ans.submittedResponses] $ans.numSubmissions</p>
-expect: { showsOf: [{ name: p, shows: "[] 0" }] }
+expect: { showsOf: [{ name: p, shows: "[＿] 0" }] }
 steps:
     - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "[＿] 1" }] } }
 expectedFailures:
     js:
-        ref: "#5244"
+        ref: "#4330, #5244"
         reason: "nothing, not a blank"
         fails:
+            - "after the load: p shows"
             - "after step 1 (submit): p shows"
+```
+
+```yaml case
+principle: ANSWERS-1.2
+name: an answer holding a problem and no award takes a submission, its response a blank and its credit 0
+doenetML: |
+    <answer name="ans"><parsons name="a"><label>a</label><block>o</block><block>q</block></parsons></answer>
+    <p name="p">$ans.numSubmissions $ans.creditAchieved</p><p name="q">[$ans.submittedResponses]</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "1 0" }, { name: q, shows: "[＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#5244"
+        reason: "the response is nothing, not a blank"
+        fails:
+            - "after step 1 (submit): q shows"
     cells:
-        ref: "#4330"
-        reason: "before the first submission, a blank, as ANSWERS-1.2 says of every response"
+        ref: "#5244"
+        reason: "the answer is refused"
         fails:
             - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer'
+            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### parsons.partial-credit: the longest run of blocks in a right order, over the blocks needed

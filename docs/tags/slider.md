@@ -886,6 +886,27 @@ expect:
         c: { valueShown: "0.33", width: 50% }
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a width that can't be read is an error at it, and the slider is drawn 300 pixels wide
+doenetML: <slider name="s" width="abc"/>
+expect:
+    renders: { s: { width: 300px } }
+    diagnostics: [{ level: error, marks: 'width="abc"' }]
+expectedFailures:
+    js:
+        ref: "#4020"
+        reason: "a warning, not an error"
+        fails:
+            - 'after the load: no error at "width=\"abc\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"abc\""'
+    cells:
+        ref: "#4020"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "width=\"abc\""'
+```
+
 ### slider.held: a disabled or fixed slider doesn't move
 
 **Statement.** A slider with `disabled` or `fixed`, or in a container with either, stays where it is

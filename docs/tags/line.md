@@ -168,6 +168,87 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "$b.points[1].x"'
 ```
 
+```yaml case
+name: a line through two entries of a list of a math input's list is drawn through them, and follows what is typed
+doenetML: |
+    <mathInput name="i" list prefill="(1,2),(3,4)"/><setup><list name="k" type="math">$i</list></setup>
+    <graph><line name="l" through="$k[1] $k[2]"/></graph>
+expect:
+    renders: { l: { points: [[1, 2], [3, 4]] } }
+    diagnostics:
+        - { level: info, marks: "$k[1]" }
+        - { level: info, marks: "$k[2]" }
+        - { level: info, marks: 'through="$k[1] $k[2]"' }
+steps:
+    - { do: typeMath, name: i, value: "(0,1),(2,5)", expect: { renders: { l: { points: [[0, 1], [2, 5]] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$k[1]"'
+            - 'no info at "$k[2]"'
+            - 'no info at "through=\"$k[1] $k[2]\""'
+    cells:
+        ref: "#5779"
+        reason: "the document does not load: the line's coordinates are refused after the load"
+        fails:
+            - 'does not load: Error: a build after the load found an error'
+```
+
+```yaml case
+principle: [LISTS-2.2, DIAGNOSTICS-2.9]
+name: through a list of a math input's list, a line is through its points
+doenetML: |
+    <mathInput name="i" list prefill="(1,2),(3,4)"/><setup><list name="k" type="math">$i</list></setup>
+    <graph><line name="l" through="$k"/></graph>
+expect:
+    renders: { l: { points: [[1, 2], [3, 4]] } }
+    diagnostics: [{ level: info, marks: 'through="$k"' }]
+steps:
+    - { do: typeMath, name: i, value: "(0,1),(2,5)", expect: { renders: { l: { points: [[0, 1], [2, 5]] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$k\""'
+    cells:
+        ref: "#5779"
+        reason: "the default line, with no diagnostic"
+        fails:
+            - 'after the load: renders l: points'
+            - 'after step 1 (typeMath): renders l: points'
+```
+
+```yaml case
+principle: [LISTS-2.2, DIAGNOSTICS-2.9]
+name: through a math input that holds a list of points, a line is through them
+doenetML: |
+    <mathInput name="i" list prefill="(1,2),(3,4)"/>
+    <graph><line name="l" through="$i"/></graph>
+expect:
+    renders: { l: { points: [[1, 2], [3, 4]] } }
+    diagnostics: [{ level: info, marks: 'through="$i"' }]
+steps:
+    - { do: typeMath, name: i, value: "(0,1),(2,5)", expect: { renders: { l: { points: [[0, 1], [2, 5]] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$i\""'
+    cells:
+        ref: "#5779"
+        reason: "refused with cells-unsupported"
+        fails:
+            - 'after the load: renders l: it is not drawn'
+            - 'no info at "through=\"$i\""'
+            - 'after the load: unexpected error cells-unsupported at "<line name=\"l\" through=\"$i\"/>"'
+            - 'after step 1 (typeMath): renders l: it is not drawn'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<line name=\"l\" through=\"$i\"/>"'
+```
+
 ### line.defaults: with fewer than two points, a slope or the origin fills in the rest
 
 **Statement.** A line always has two points to be drawn through. With nothing written, it is the
@@ -1177,7 +1258,6 @@ expect:
         - { ref: $c.backgroundColor, value: none }
         - { ref: $c.textStyleDescription, value: blue }
     diagnostics:
-        - { level: info, marks: 'styleNumber="2"' }
         - { level: info, marks: 'styleNumber="$sn"' }
 steps:
     - do: typeMath
@@ -1195,8 +1275,7 @@ steps:
               - { ref: $c.backgroundColor, value: none }
               - { ref: $c.textStyleDescription, value: green }
           diagnostics:
-              - { level: info, marks: 'styleNumber="2"' }
-              - { level: info, marks: 'styleNumber="$sn"' }
+                    - { level: info, marks: 'styleNumber="$sn"' }
     - do: typeMath
       name: sn
       value: "3"
@@ -1212,8 +1291,18 @@ steps:
               - { ref: $c.backgroundColor, value: blue }
               - { ref: $c.textStyleDescription, value: red with a blue background }
           diagnostics:
-              - { level: info, marks: 'styleNumber="2"' }
-              - { level: info, marks: 'styleNumber="$sn"' }
+                    - { level: info, marks: 'styleNumber="$sn"' }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ## Outside a graph

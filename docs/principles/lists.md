@@ -2270,6 +2270,25 @@ expect:
         - { name: t, shows: "13 13 13 13 31 13 13 13" }
 ```
 
+```yaml case
+name: .z of a vector of two coordinates names nothing
+doenetML: <setup><vector name="v">(1,2)</vector></setup><p>[$v.z]</p>
+expect: { shows: "[⟦⟧]", diagnostics: [{ level: error, marks: $v.z }] }
+expectedFailures:
+    js:
+        ref: "#3241"
+        reason: "a blank with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$v.z"'
+    cells:
+        ref: "#2674"
+        reason: "a blank with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$v.z"'
+```
+
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
 
 **Rule.**
@@ -3631,8 +3650,10 @@ wrapper of what it holds.
   `<math>$g</math>`). Where content is shown (`<p>$g</p>`), a bare reference shows the wrapper's
   content again. "One component" ignores blank text, comments, a `<setup>`, what holds nothing
   (VALUES-1.7), and, beside another component, one in error, whose error is the only one reported
-  (DIAGNOSTICS-2.4). It is decided at load, so a `<conditionalContent>` that could show something is
-  a component also while it shows nothing.
+  (DIAGNOSTICS-2.4). It is decided at load, whatever the
+  conditions are: a `<conditionalContent>` with something to show is a component also while it shows
+  nothing, or never will (`condition="false"`), so that no variant or setting decides whether a tag
+  can be made from the wrapper.
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
   nothing: an error, which says to name the component. What a bare reference gives where a value is
   read: REFERENCES-1.3. Among the items of a list, or of a tag that computes over
@@ -5787,6 +5808,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a label among a sum's items is an error at the sum, as in a list of numbers
+principle: LISTS-2.8
+doenetML: <setup><label name="k">3</label></setup><p name="p"><sum>$k 1</sum></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧" }]
+    diagnostics: [{ level: error, marks: <sum>$k 1</sum> }]
+expectedFailures:
+    js:
+        ref: "#4976"
+        reason: "a warning at the label, and a blank in its place"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<sum>$k 1</sum>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$k"'
+    cells:
+        ref: "#4976"
+        reason: "the label's text is read as the number 3, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<sum>$k 1</sum>"'
+```
+
+```yaml case
 name: a point among the items of a sum, a mean and a max is a tuple, as in a list of maths
 doenetML: <p><sum>1 <point>(1,2)</point></sum> | <mean>1 <point>(1,2)</point></mean> | <max>1 <point>(1,2)</point></max></p>
 expect:
@@ -5965,6 +6009,28 @@ expectedFailures:
         reason: "no commas between the groups: `1x1x`"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a repeat whose iterations each make a point and a repeat, in a list with no type, is one item for each iteration
+principle: LISTS-2.11
+doenetML: |
+    <graph><repeat name="r" for="1 2" valueName="i"><point>($i,2)</point><repeat for="1" valueName="j"><point>(3,4)</point></repeat></repeat></graph>
+    <p name="p"><list name="l">$r</list></p><p name="q">$l.numItems</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2)(3, 4), (2, 2)(3, 4)" }, { name: q, shows: "2" }] }
+expectedFailures:
+    js:
+        ref: "#3312"
+        reason: "no comma between the two items"
+        fails:
+            - 'after the load: p shows'
+    cells:
+        ref: "#3732"
+        reason: "the reference is refused as a list of lists"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-list-of-lists at "$r"'
 ```
 
 ```yaml case
@@ -6630,7 +6696,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, polygon] ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, polygon] ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -6657,7 +6723,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, triangle] 2 3 4, 3 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, triangle] 2 3 4, 3 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -6903,8 +6969,9 @@ several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`,
   split one expression and suggests writing it without spaces (`3/4`), with commas, or as a
   `<math>` child. The entry stays as it is. In an attribute, which takes no child, the warning is at
   the attribute: `xs="$a - $b"` is three coordinates with a warning at `xs="$a - $b"`, since a
-  subtraction was probably meant (in one that takes only numbers, an entry that is no number is an
-  error, DIAGNOSTICS-2.8). A list of texts is exempt, as a lone `+` is valid text.
+  subtraction was probably meant. In a list attribute that takes only numbers, such as a sequence's
+  `exclude`, the lone `-` is an entry that is no number, so it is an error there (DIAGNOSTICS-2.8).
+  A list of texts is exempt, as a lone `+` is valid text.
 
 Several angles in `<constrainToAngles>` or `<attractToAngles>` are such a list: `$a $b` is two
 angles, not their product. An entry that is no angle is dropped, with a warning (an info when the
@@ -6950,9 +7017,10 @@ a sort or a shuffle, and in an operator), #5717 (the JavaScript core takes each 
 or boolean operator as an operand of its own), #1980 and #5725 (the JavaScript core: in a tag that
 orders, finds or counts, such as a `<sort>` or an `<indexOf>`, `$a $b` with text beside them is one
 item, and `$a$b` with a tag beside them and no text two), #5723 (both cores: a tag inside brackets
-breaks them up, or is refused, and on the JavaScript core so does a reference in an operator),
-#5724 (the cells core: an operand that is half an expression is an error), #5906 (the same in a list attribute: no warning on either core, and the cells core reads one
-entry, the difference), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
+breaks them up, or is refused, and on the JavaScript core so does a reference in an operator), #5724
+(the cells core: an operand that is half an expression is an error), #5906 (the same in a list attribute: no warning on either core, and the cells core reads one
+entry, the difference), #5957 (both cores: an entry of a sequence's `exclude` that is no number, such
+as a lone `-`, is ignored with no error), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
 cells core: a point's `xs` with an operator and commas is refused). Open:
 what references to objects with nothing between them are (`<sort>$P$Q</sort>` of points,
 `<intersection>$l$m</intersection>` of lines),
@@ -7591,6 +7659,83 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$l"'
             - 'after the load: unexpected warning doenet-w0203 at "$l"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: an exclude entry that is no number, a lone - or a word, is an error at the exclude of a sequence
+doenetML: |
+    <number name="a">3</number><number name="b">4</number>
+    <p><sequence from="-2" to="5" exclude="$a - $b"/></p>
+    <p><sequence from="-2" to="5" exclude="3 abc"/></p>
+expect:
+    diagnostics:
+        - { level: error, marks: 'exclude="$a - $b"' }
+        - { level: error, marks: 'exclude="3 abc"' }
+expectedFailures:
+    js:
+        ref: "#5957"
+        reason: "the entry is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
+            - 'after the load: no error at "exclude=\"3 abc\""'
+    cells:
+        ref: "#5957"
+        reason: "the entry is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
+            - 'after the load: no error at "exclude=\"3 abc\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: an exclude entry that is no number, a lone - or a word, is an error at the exclude of a repeatForSequence
+doenetML: |
+    <number name="a">3</number><number name="b">4</number>
+    <p><repeatForSequence from="1" to="5" exclude="$a - $b" valueName="v">$v </repeatForSequence></p>
+    <p><repeatForSequence from="1" to="5" exclude="3 abc" valueName="v">$v </repeatForSequence></p>
+expect:
+    diagnostics:
+        - { level: error, marks: 'exclude="$a - $b"' }
+        - { level: error, marks: 'exclude="3 abc"' }
+expectedFailures:
+    js:
+        ref: "#5957"
+        reason: "the entry is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
+            - 'after the load: no error at "exclude=\"3 abc\""'
+    cells:
+        ref: "#5957"
+        reason: "the entry is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
+            - 'after the load: no error at "exclude=\"3 abc\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: an exclude entry that is no number, a lone - or a word, is an error at the exclude of a selectRandomNumbers
+doenetML: |
+    <number name="a">3</number><number name="b">4</number>
+    <p><selectRandomNumbers type="discreteUniform" from="3" to="5" exclude="$a - $b"/></p>
+    <p><selectRandomNumbers type="discreteUniform" from="3" to="5" exclude="3 abc"/></p>
+expect:
+    diagnostics:
+        - { level: error, marks: 'exclude="$a - $b"' }
+        - { level: error, marks: 'exclude="3 abc"' }
+expectedFailures:
+    js:
+        ref: "#5957"
+        reason: "the entry is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
+            - 'after the load: no error at "exclude=\"3 abc\""'
+    cells:
+        ref: "#5957"
+        reason: "a lone - is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
 ```
 
 ### LISTS-1.7: a math is one value; several values are a `<list>`
@@ -9206,6 +9351,69 @@ expectedFailures:
             - "after the load: p shows"
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.5
+name: a list of the wrong length given to a function in a point's coordinate is a blank there, with a warning
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><list name="l">1 2 3</list></setup>
+    <graph><point name="Q">($$f($l), 2)</point></graph><p name="p">$Q</p>
+expect:
+    showsOf: [{ name: p, shows: "(＿, 2)" }]
+    diagnostics: [{ level: warning, marks: "$$f($l)", code: doenet-w0249 }]
+expectedFailures:
+    js:
+        ref: "#5353"
+        reason: "an info in place of the warning"
+        fails:
+            - 'no warning at "$$f($l)"'
+            - 'unexpected info doenet-w0249 at "$$f($l)"'
+    cells:
+        ref: "#5353"
+        reason: "evaluated at the first two entries, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'no warning at "$$f($l)"'
+```
+
+```yaml case
+name: a list of the wrong length given to a function in a number makes it a blank, with a warning
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><list name="l">1 2 3</list></setup>
+    <p name="p"><number>$$f($l)</number></p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    diagnostics: [{ level: warning, marks: "$$f($l)", code: doenet-w0249 }]
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "NaN, not a blank"
+        fails:
+            - 'after the load: p shows'
+    cells:
+        ref: "#5353"
+        reason: "evaluated at the first two entries, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'no warning at "$$f($l)"'
+```
+
+```yaml case
+name: a list of the wrong length given to a function in another function's formula is a blank there, with a warning
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><list name="l">1 2 3</list><function name="g">$$f(x,$l)</function></setup>
+    <p name="p">$$g(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    diagnostics: [{ level: warning, marks: "$$f(x,$l)", code: doenet-w0249 }]
+expectedFailures:
+    cells:
+        ref: "#5353"
+        reason: "the list is added in the formula, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'no warning at "$$f(x,$l)"'
+```
+
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
 
 **Rule.** `<list>` is the one tag for a list of values, of objects, or of content. It is a
@@ -10177,8 +10385,17 @@ name: a point in a list of points keeps its properties
 doenetML: <point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>
 expect:
     shows: "(1, 2) (1, 2) 2"
-    diagnostics:
-        - { level: info, marks: styleNumber="2", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -10720,7 +10937,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, rectangle] 4, 4 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, rectangle] 4, 4 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -13633,8 +13850,17 @@ name: an entry has its source's style and value
 doenetML: <list name="l" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[1].x</p>
 expect:
     shows: "(1, 2), (3, 4) 3 1"
-    diagnostics:
-        - { level: info, marks: styleNumber="3", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -14552,6 +14778,38 @@ expectedFailures:
             - 'after step 1 (click): Error: "pl[2]" does not resolve: notFound'
 ```
 
+```yaml case
+principle: ACTIONS-1.1
+name: a text entry named by an index is the one drawn to click, and still is when the index changes
+doenetML: |
+    <graph name="g"><list name="l" type="text"><text>a</text> <text>b</text></list></graph><number name="i">2</number><number name="n">0</number>
+    <updateValue triggerWhenObjectsClicked="$l[$i]" target="$n" newValue="$n+1"/><updateValue name="u" target="$i" newValue="1"/><p name="p">$n</p>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    renders:
+        "g/text[1]": { clickable: false }
+        "g/text[2]": { clickable: true }
+steps:
+    - { do: click, name: "g/text[2]", expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: click, name: u, expect: { renders: { "g/text[1]": { clickable: true }, "g/text[2]": { clickable: false } } } }
+    - { do: click, name: "g/text[1]", expect: { showsOf: [{ name: p, shows: "2" }] } }
+expectedFailures:
+    js:
+        ref: "#5801"
+        reason: "a text entry of a list is drawn as plain text"
+        fails:
+            - 'after the load: renders g/text[2]: clickable'
+            - 'after step 2 (click): renders g/text[1]: clickable'
+    cells:
+        ref: "#5801"
+        reason: "with text entries and an index that is a reference, neither is a click target"
+        fails:
+            - 'after the load: renders g/text[2]: clickable'
+            - 'after step 1 (click): p shows'
+            - 'after step 2 (click): renders g/text[1]: clickable'
+            - 'after step 3 (click): p shows'
+```
+
 ### LISTS-1.5: a hidden entry is not drawn but still counts; a list's own attributes act on its entries
 
 **Rule.** For every list:
@@ -14645,8 +14903,17 @@ name: an entry's own style wins; the list's fills in
 doenetML: <list name="l" styleNumber="2"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[2].styleNumber</p>
 expect:
     shows: "(1, 2), (3, 4) 3 2"
-    diagnostics:
-        - { level: info, marks: styleNumber="3", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"3\""'
 ```
 
 ```yaml case
