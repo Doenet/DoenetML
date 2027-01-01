@@ -12,6 +12,7 @@ use super::display::constant_math;
 use super::rows::Rows;
 use crate::compile::*;
 use crate::dast::{Dast, StrId};
+use crate::order::InOrder;
 
 /// Whether conditions hold all at once ([`hold_together`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -519,7 +520,7 @@ fn numbers_in(conditions: &[Vec<Piece>]) -> Vec<f64> {
 /// between each two next to each other, and one past each end.
 fn around(marks: &[f64]) -> Vec<f64> {
     let mut at = marks.to_vec();
-    at.sort_by(f64::total_cmp);
+    at.order_by(f64::total_cmp);
     at.dedup();
     let (first, last) = (at[0], at[at.len() - 1]);
     let mut out = vec![first - 1.0];
