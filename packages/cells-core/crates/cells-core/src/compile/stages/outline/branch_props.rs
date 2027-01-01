@@ -174,11 +174,11 @@ impl Outlining<'_> {
             return;
         }
         let d = self.dast;
-        // The names read bare in a math, with where each is first.
+        // The names read bare in a math or a number, with where each is first.
         let mut bare: Vec<(Box<str>, NodeId)> = Vec::new();
         for k in 0..d.len() {
             let n = NodeId::from_index(k);
-            if d.kind(n) != NodeKind::Element || d.str(n) != "math" {
+            if d.kind(n) != NodeKind::Element || !matches!(d.str(n), "math" | "number") {
                 continue;
             }
             for &c in d.children(n) {
@@ -197,10 +197,9 @@ impl Outlining<'_> {
         if bare.is_empty() && self.settled.word_cases.is_empty() {
             return;
         }
-        let (Some(math), Some(text)) = (
-            ComponentType::from_tag("math"),
-            ComponentType::from_tag("text"),
-        ) else {
+        let [Some(math), Some(text), Some(latex)] =
+            ["math", "text", "latex"].map(ComponentType::from_tag)
+        else {
             return;
         };
         for c in from..self.settled.choices.len() {
@@ -230,11 +229,19 @@ impl Outlining<'_> {
                 .map(|&b| {
                     let x = self.rd().one_elem(b)?;
                     let ty = self.outlined(b).elems[x.index()].component_type;
-                    (ty == math || ty == text).then_some(x)
+                    (ty == math || ty == text || ty == latex).then_some(x)
                 })
                 .collect();
             let Some(xs) = xs else { continue };
-            if !words && self.rd().branches_type(&branches).is_some() {
+            // A latex and a text are one type, a text, which isn't read as
+            // the math the latex is (#5615).
+            let types: Vec<_> = (branches.iter().zip(&xs))
+                .map(|(&b, x)| self.outlined(b).elems[x.index()].component_type)
+                .collect();
+            if !words
+                && !crate::components::types::latex_among_texts(&types)
+                && self.rd().branches_type(&branches).is_some()
+            {
                 continue;
             }
             let given: Vec<Given> = xs
@@ -245,7 +252,8 @@ impl Outlining<'_> {
                     let ty = self.outlined(b).elems[x.index()].component_type;
                     let prop = (ty == text)
                         .then(|| ty.default_sel().map(|sel| RefProp::of(ty, sel)))
-                        .flatten();
+                        .flatten()
+                        .or_else(|| (ty == latex).then(|| RefProp::named(ty, "math")).flatten());
                     let p = self.ar.push_ref(RefPlan {
                         then: None,
                         hops: 0,

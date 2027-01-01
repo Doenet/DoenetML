@@ -695,6 +695,13 @@ impl SourceReader<'_> {
                 false => None,
             };
             let words = words.or_else(|| self.function_cases_in_math(ar, t, p));
+            // One of a latex or a text in each case: the math each is
+            // (#5615), not the text they are together.
+            let words = words.or_else(|| {
+                let q = self.stand_in_plan(ar, t, p)?;
+                crate::components::types::latex_among_texts(&self.chosen_types(ar, t, q))
+                    .then(|| self.cases_in_math(ar, t, p))?
+            });
             let p = match words.or_else(|| self.stand_in_plan(ar, t, p)) {
                 Some(q)
                     if !self.static_target(ar, t, q).is_some_and(|(qt, qe)| {
@@ -711,6 +718,9 @@ impl SourceReader<'_> {
             // A conditional whose cases each hold one, with no else: the
             // shown case's value, the missing value while none is (#3668).
             let p = self.cases_in_math(ar, t, p).unwrap_or(p);
+            if let Some(error) = self.latex_beside_text(ar, t, p) {
+                return Err(error);
+            }
             // A repeat whose iterations each hold several is, in math, the
             // list of their products (ADR 0136).
             let products = self.read_products(ar, t, p);
@@ -2282,7 +2292,12 @@ impl SourceReader<'_> {
     /// no else and every case holding one element of types that join:
     /// the shown case's value, read through its interface by its default
     /// prop (no whole component, ADR 0076 §5, amended).
-    pub(super) fn cases_in_math(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> Option<RefId> {
+    pub(in crate::compile) fn cases_in_math(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;

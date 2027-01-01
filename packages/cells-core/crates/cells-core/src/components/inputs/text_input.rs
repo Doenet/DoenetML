@@ -616,7 +616,9 @@ use crate::program::text_ops::size_number_text as number_text;
 /// input would alias a value its type doesn't have. Any other is bound as
 /// it is, which linking refuses as a value that doesn't fit.
 fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<RefId> {
+    // The text of a name that is a latex in one branch (#5615).
     let Some(ty) = ctx.reference_type(p).ok().flatten() else {
+        ctx.read_as_its_equation(p);
         return Ok(p);
     };
     // A `<latex>` is its LaTeX, a text, though math reads its math
@@ -625,10 +627,14 @@ fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<RefId> {
         return Ok(q);
     }
     if ty.default_prop().is_some() {
+        ctx.read_as_its_equation(p);
         return Ok(p);
     }
     match ctx.stand_in(p) {
-        Some(q) => Ok(q),
+        Some(q) => {
+            ctx.read_as_its_equation(q);
+            Ok(q)
+        }
         None if ty.plays(crate::components::Role::Group) => {
             Err(Error::NoDefaultProp(ctx.ref_shown(p)))
         }

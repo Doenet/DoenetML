@@ -14709,10 +14709,51 @@ impl<'a> SourceReader<'a> {
                 args: Box::new(args),
             });
         }
-        let (def, type0) = (self.choice(cid), *types.first()?);
         if crate::components::types::join(&types).is_none()
-            && let Some(ty) = types.iter().find(|&&ty| ty != type0)
+            && let Some(error) = self.name_type_changes(cid, &path, &types, m)
         {
+            return Some(error);
+        }
+        Some(Error::Unsupported(format!(
+            "'{written}': a name inside a choice in another choice"
+        )))
+    }
+
+    /// The error of reference `p`, to a name that is a `<latex>` in one
+    /// branch and a text in another, read where a math is: a text there
+    /// (#5615), which isn't read as the math the latex is.
+    pub(in crate::compile) fn latex_beside_text(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<Error> {
+        let plan = &ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        if path.is_empty() || plan.node == NodeId::NONE || plan.prop.is_some() {
+            return None;
+        }
+        let types = self.chosen_types(ar, t, p);
+        crate::components::types::latex_among_texts(&types)
+            .then(|| self.name_type_changes(*cid, path, &types, plan.node))
+            .flatten()
+    }
+
+    /// The error of reference `m`, to the name `path` of choice `cid`, of
+    /// these types in its branches; None where they are one.
+    fn name_type_changes(
+        &self,
+        cid: ChoiceId,
+        path: &[NameId],
+        types: &[ComponentType],
+        m: NodeId,
+    ) -> Option<Error> {
+        let written = format!("${}", self.dast.macro_written(m));
+        let name = self.names().path_text(path);
+        let (def, type0) = (self.choice(cid), *types.first()?);
+        if let Some(ty) = types.iter().find(|&&ty| ty != type0) {
             let choice = self.elem_label(def.at.0, def.at.1);
             let what = if def.reactive { "case" } else { "option" };
             let args = Box::new(crate::diagnostics::type_change_args(
@@ -14735,9 +14776,7 @@ impl<'a> SourceReader<'a> {
                 args,
             });
         }
-        Some(Error::Unsupported(format!(
-            "'{written}': a name inside a choice in another choice"
-        )))
+        None
     }
 
     /// The element made in the first branch of the choice `e` of template

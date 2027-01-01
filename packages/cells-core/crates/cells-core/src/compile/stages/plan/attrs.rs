@@ -468,7 +468,7 @@ impl<'a> Planning<'a> {
     /// Math text of the imaginary unit (`i^2`) is evaluated by the engine:
     /// its number where that is real, NaN where it is complex.
     pub(super) fn read_as_number(
-        &self,
+        &mut self,
         t: TemplateId,
         component_type: ComponentType,
         pi: usize,
@@ -506,6 +506,12 @@ impl<'a> Planning<'a> {
         let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
             return source;
         };
+        // A latex in one branch and a text in another: the math each is,
+        // or an error where they are read by a name (#5615).
+        let (p, source) = match self.latex_case_as_math(t, p) {
+            Some(q) if shows_number || declared_number => (q, Source::reference(q)),
+            _ => (p, source),
+        };
         let kind = self.rd.ref_value_kind(&self.ar, t, p);
         let held = Port::table(component_type.prop_defs().len() + hidden.len());
         match kind {
@@ -530,6 +536,24 @@ impl<'a> Planning<'a> {
             }
             _ => source,
         }
+    }
+
+    /// What reads, as a math, the one component reference `p` names in
+    /// each branch, a latex in one and a text in another: the math made in
+    /// each, or, by a name, nothing, with an error at it. None for any other.
+    fn latex_case_as_math(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        if let Some(error) = self.rd.latex_beside_text(&self.ar, t, p) {
+            self.ar.error_at(self.ar.refs[p.index()].node, &error);
+            return Some(self.nothing_ref(p));
+        }
+        let types = self.rd.chosen_types(&self.ar, t, p);
+        if !crate::components::types::latex_among_texts(&types) {
+            return None;
+        }
+        let mut whole = self.ar.refs[p.index()].clone();
+        whole.steps.pop();
+        let whole = self.ar.push_ref(whole);
+        self.rd.cases_in_math(&mut self.ar, t, whole)
     }
 
     /// `source`, a value read where a number is: one reference to a math

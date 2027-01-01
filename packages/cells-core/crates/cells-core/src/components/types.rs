@@ -877,10 +877,15 @@ pub fn join(types: &[ComponentType]) -> Option<ComponentType> {
         .into_iter()
         .find(|&s| rest.iter().all(|&t| is_a(t, s)))
         .or_else(|| {
-            let text = |&t: &C| is_a(t, C::Text);
-            (types.iter().all(|t| *t == C::Latex || text(t)) && types.iter().any(text))
-                .then_some(C::Text)
+            let all = types.iter().all(|&t| t == C::Latex || is_a(t, C::Text));
+            (all && latex_among_texts(types)).then_some(C::Text)
         })
+}
+
+/// Whether some of `types` are a latex and some a text: one type, a text,
+/// where the latex is its LaTeX and no math (CHOICES-1.5, #5615).
+pub fn latex_among_texts(types: &[ComponentType]) -> bool {
+    types.contains(&ComponentType::Latex) && types.iter().any(|&t| is_a(t, ComponentType::Text))
 }
 
 /// The type lists of these types join at by their items, where it is no

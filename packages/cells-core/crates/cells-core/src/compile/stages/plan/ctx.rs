@@ -10245,8 +10245,14 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whether reference `p`, read where a number or math is, names a label
     /// or a `<title>`, whose text is a text's where a text is read and
     /// nowhere else (REFERENCES-2.2, #4976): a type mix at it, and it names
-    /// nothing from here on.
+    /// nothing from here on. One that is a latex in one branch and a text
+    /// in another is an error there (#5615).
     pub(crate) fn blank_label(&mut self, p: RefId) -> bool {
+        if let Some(error) = self.p.rd.latex_beside_text(&self.p.ar, self.t, p) {
+            self.p.ar.error_at(self.p.ar.refs[p.index()].node, &error);
+            self.names_nothing(p);
+            return true;
+        }
         let rd = &self.p.rd;
         let Some(ty) = rd.names_what_shows_its_text(&self.p.ar, self.t, p) else {
             return false;
@@ -10269,10 +10275,20 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Whether reference `p` names a `<line>` whole, which is its equation
     /// where a math or a text reads it (REFERENCES-2.2, #4166, #5187): it
-    /// names that prop from here on.
+    /// names that prop from here on. And a name that is a `<latex>` in one
+    /// branch and a text in another is read as the text, its value (#5615).
     pub(crate) fn read_as_its_equation(&mut self, p: RefId) -> bool {
         let plan = &self.p.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        if matches!(plan.steps.last(), Some(Step::Iface(..))) {
+            let types = self.p.rd.chosen_types(&self.p.ar, self.t, p);
+            if crate::components::types::latex_among_texts(&types)
+                && let Some(text) = crate::components::types::join(&types)
+            {
+                self.p.ar.ref_mut(p).prop = text.default_sel().map(|sel| RefProp::of(text, sel));
+            }
             return false;
         }
         let ty = self.p.rd.ref_target_type(&self.p.ar, self.t, p);

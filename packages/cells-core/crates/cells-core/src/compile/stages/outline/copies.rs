@@ -4411,6 +4411,29 @@ impl Outlining<'_> {
                 });
             }
         }
+        // A math of a name that is a latex in one branch and a text in
+        // another: a text, which isn't the math the latex is (#5615).
+        if matches!(
+            crate::components::PropType::Is(component_type).value_kind(),
+            Some(ValueKind::Math | ValueKind::Number)
+        ) {
+            if let Some(error) = self.rd().latex_beside_text(&self.ar, t, p) {
+                return Err(error);
+            }
+            let rd = Reader::new(self.dast, &self.settled);
+            let q = rd.stand_in_plan(&mut self.ar, t, p).unwrap_or(p);
+            if self.ar.refs[q.index()].prop.is_none()
+                && crate::components::types::latex_among_texts(&rd.chosen_types(&self.ar, t, q))
+            {
+                let of = rd.ref_target_type(&self.ar, t, p).ok().flatten();
+                return Err(Error::ExtendNotA {
+                    referent: self.dast.macro_written(m),
+                    referent_type: of.map_or("", ComponentType::tag).into(),
+                    component_type: component_type.tag().into(),
+                    hint: String::new(),
+                });
+            }
+        }
         // That label of a component's own is a label to any other tag too,
         // which only a text is made from (REFERENCES-2.2).
         if !component_type.container()
