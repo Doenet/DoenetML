@@ -12,9 +12,14 @@ use super::kinds::{OMITTED, TRANSPARENT, is};
 use super::read::{Reader, children_of_type, is_tag, kept_child, prop_cell};
 
 /// A size as the renderer reads it.
-/// A size as its renderer draws it (`sizeToCSS`).
+/// A size as its renderer draws it (`sizeToCSS`): a number of pixels, a
+/// percentage, or a multiple of the font size, sent with its unit (`em`),
+/// which is no share of the space available.
 pub(super) fn size_json(s: Size) -> Value {
-    json!({ "size": s.size, "isAbsolute": s.is_absolute })
+    match s.em {
+        Some(em) => json!({ "size": em, "isAbsolute": true, "unit": "em" }),
+        None => json!({ "size": s.size, "isAbsolute": s.is_absolute }),
+    }
 }
 
 /// The component children of `c`, looked through those that stand as
@@ -335,10 +340,7 @@ fn column_specs(r: &mut Reader<'_>, t: CompIdx) -> Vec<ColumnSpec> {
 pub(crate) fn tabular_props(r: &mut Reader<'_>, t: CompIdx) -> Vec<(&'static str, Value)> {
     let width = layout_text(r, t, "width")
         .and_then(|w| parse_size(&w))
-        .unwrap_or(Size {
-            size: 100.0,
-            is_absolute: false,
-        });
+        .unwrap_or(Size::percent(100.0));
     let height = layout_text(r, t, "height").and_then(|h| parse_size(&h));
     vec![
         ("width", size_json(width)),
@@ -591,14 +593,9 @@ mod tests {
 
     #[test]
     fn sizes_are_read_as_written() {
-        assert_eq!(
-            parse_size("40%"),
-            Some(Size {
-                size: 40.0,
-                is_absolute: false
-            })
-        );
-        assert_eq!(parse_size(" 2 em").map(|s| s.size), Some(32.0));
+        assert_eq!(parse_size("40%"), Some(Size::percent(40.0)));
+        let em = parse_size(" 2 em").map(|s| (s.size, s.em));
+        assert_eq!(em, Some((32.0, Some(2.0))));
         assert_eq!(
             parse_size("1in").map(|s| (s.size, s.is_absolute)),
             Some((96.0, true))
@@ -853,7 +850,9 @@ pub(crate) fn spreadsheet_props(r: &mut Reader<'_>, s: CompIdx) -> Vec<(&'static
             .and_then(|w| parse_size(&w))
             .filter(|w| w.size > 0.0)
         {
-            widths[col] = size_json(size);
+            // Its grid takes a number of pixels, an em's at the font size a
+            // page starts with.
+            widths[col] = size_json(Size { em: None, ..size });
         }
     }
     // Its size and each place's text are the core's (ADR 0134): a place
@@ -911,10 +910,7 @@ pub(crate) fn spreadsheet_props(r: &mut Reader<'_>, s: CompIdx) -> Vec<(&'static
     let height = doc
         .attr_through(s, "height")
         .and_then(|h| parse_size(&h))
-        .unwrap_or(Size {
-            size: 40.0 + 23.0 * num_rows as f64,
-            is_absolute: true,
-        });
+        .unwrap_or(Size::pixels(40.0 + 23.0 * num_rows as f64));
     vec![
         (
             "cells",
@@ -945,10 +941,7 @@ pub(crate) fn spreadsheet_props(r: &mut Reader<'_>, s: CompIdx) -> Vec<(&'static
             size_json(
                 doc.attr_through(s, "width")
                     .and_then(|w| parse_size(&w))
-                    .unwrap_or(Size {
-                        size: 100.0,
-                        is_absolute: false,
-                    }),
+                    .unwrap_or(Size::percent(100.0)),
             ),
         ),
         ("height", size_json(height)),

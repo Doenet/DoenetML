@@ -9,7 +9,11 @@ import { DrawnIn, inCells, useTableChildren } from "./_table-strays";
 
 export type BorderStyle = "none" | "minor" | "medium" | "major";
 
-type Size = { size: string; isAbsolute: boolean };
+type Size = { size: string; isAbsolute: boolean; unit?: string };
+
+/** The font size a page starts with, in pixels, which the columns' share of
+ * the table is worked out at where a width is in `em`. */
+const FONT_SIZE = 16;
 
 /**
  * A border's weight as a CSS `border-*-width`, as the JavaScript viewer
@@ -96,7 +100,9 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
             columnWidths: columnSpecs.map((spec) =>
                 spec.width
                     ? {
-                          size: Number(spec.width.size),
+                          size:
+                              Number(spec.width.size) *
+                              (spec.width.unit === "em" ? FONT_SIZE : 1),
                           isAbsolute: spec.width.isAbsolute,
                       }
                     : null,

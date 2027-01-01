@@ -130,13 +130,17 @@ function propsOf(element: Element): Record<string, any> {
     return (element.data?.props as Record<string, any> | undefined) ?? {};
 }
 
-/** A size as CSS draws it (`sizeToCSS`): `px` when absolute, `%` when
- * not; `null` when unset. */
+/** A size as CSS draws it (`sizeToCSS`): in its `unit` (`em`) where one is
+ * sent, else `px` when absolute, `%` when not; `null` when unset. */
 function sizeOf(sent: unknown): string | null {
     if (sent === null || typeof sent !== "object") return null;
-    const { size, isAbsolute } = sent as { size: unknown; isAbsolute: unknown };
+    const { size, isAbsolute, unit } = sent as {
+        size: unknown;
+        isAbsolute: unknown;
+        unit?: unknown;
+    };
     if (size === undefined || size === null) return null;
-    return `${size}${isAbsolute ? "px" : "%"}`;
+    return `${size}${unit ?? (isAbsolute ? "px" : "%")}`;
 }
 
 /** Text as drawn, spaces collapsed. */

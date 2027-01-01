@@ -13,7 +13,10 @@ import "handsontable/styles/ht-theme-classic.min.css";
 import "./spreadsheet.css";
 import { sizeToCSS } from "../../utils/size-to-css";
 
-type Size = { size: string; isAbsolute: boolean } | null | undefined;
+type Size =
+    | { size: string; isAbsolute: boolean; unit?: string }
+    | null
+    | undefined;
 
 /** The props the core sends a spreadsheet, as the current core's state
  * variables. */

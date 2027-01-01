@@ -10,8 +10,9 @@ import { sliderLabels, textSliderLabels } from "./_slider-labels";
 import { suffixedId } from "../utils";
 import { sizeToCSS } from "../../utils/size-to-css";
 
-/** A size as the core sends it: pixels, or a percentage. */
-type Size = { size: number; isAbsolute: boolean };
+/** A size as the core sends it: pixels, a multiple of the font size (`unit`
+ * "em"), or a percentage. */
+type Size = { size: number; isAbsolute: boolean; unit?: string };
 import { useT } from "../../i18n";
 import { useCoreAction } from "./_core-action";
 import { asText } from "./_view-values";

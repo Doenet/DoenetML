@@ -829,11 +829,6 @@ expectedFailures:
         fails:
             - 'after the load: renders t: width'
             - 'after the load: unexpected warning doenet-w0220 at "width=\"2em\""'
-    cells:
-        ref: "#4020"
-        reason: "2em is drawn 200% wide"
-        fails:
-            - 'after the load: renders t: width'
 ```
 
 ## Headers

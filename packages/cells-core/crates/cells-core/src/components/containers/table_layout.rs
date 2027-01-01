@@ -18,6 +18,29 @@ pub(crate) const BORDERS: &[&str] = &["none", "minor", "medium", "major"];
 pub(crate) struct Size {
     pub(crate) size: f64,
     pub(crate) is_absolute: bool,
+    /// The multiple of the font size it is written as, `size` then the
+    /// pixels that is at the font size a page starts with.
+    pub(crate) em: Option<f64>,
+}
+
+impl Size {
+    /// A size in pixels.
+    pub(crate) fn pixels(size: f64) -> Self {
+        Size {
+            size,
+            is_absolute: true,
+            em: None,
+        }
+    }
+
+    /// A share of the space, in percent.
+    pub(crate) fn percent(size: f64) -> Self {
+        Size {
+            size,
+            is_absolute: false,
+            em: None,
+        }
+    }
 }
 
 /// A size as written (`40%`, `2em`, `100px`, `100`), or none, as every
@@ -25,9 +48,11 @@ pub(crate) struct Size {
 /// is absolute.
 pub(crate) fn parse_size(text: &str) -> Option<Size> {
     let length = crate::components::Length::parse(text)?;
+    let written = crate::program::text_ops::read_size(text)?;
     Some(Size {
         size: length.size,
         is_absolute: length.absolute,
+        em: (written.1 == "em").then_some(written.0),
     })
 }
 
