@@ -26,6 +26,9 @@ fn an_info_where_something_writes_the_math() {
         r#"<graph><point>($a, 1)</point></graph>"#,
         r#"<setup><math name="m">$a+1</math></setup><mathInput bindValueTo="$m"/>"#,
         r#"<point name="P">($a, 1)</point><callAction target="$P" actionName="movePoint"/>"#,
+        // Typed in a spreadsheet's cell.
+        r#"<spreadsheet><cell>$a</cell></spreadsheet>"#,
+        r#"<spreadsheet><row fixed><cell fixed="false">$a</cell></row></spreadsheet>"#,
         // In a case not shown yet.
         r#"<booleanInput name="b"/><conditionalContent condition="$b"><mathInput bindValueTo="$a"/></conditionalContent>"#,
     ] {
@@ -42,6 +45,10 @@ fn an_error_where_nothing_does() {
         // Outside a graph, so not dragged.
         r#"<point>($a, 1)</point>"#,
         r#"<graph><point fixed>($a, 1)</point></graph>"#,
+        r#"<spreadsheet><cell fixed>$a</cell></spreadsheet>"#,
+        r#"<spreadsheet fixed><cell fixed="false">$a</cell></spreadsheet>"#,
+        r#"<spreadsheet disabled><cell>$a</cell></spreadsheet>"#,
+        r#"<setup><spreadsheet><cell>$a</cell></spreadsheet></setup>"#,
         r#"<setup><point name="Q">($a, 1)</point></setup><graph><point copy="$Q" fixed/></graph>"#,
     ] {
         assert_eq!(codes(rest), ["cells-no-entry"], "{rest}");

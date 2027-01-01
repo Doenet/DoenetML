@@ -2407,14 +2407,6 @@ expect:
         - { level: info, marks: '$h[2]' }
         - { level: info, marks: '$i[2]' }
         - { level: info, marks: '$l[2]' }
-expectedFailures:
-    cells:
-        ref: "#5341"
-        reason: "what is typed in a spreadsheet's cell doesn't go to the math it reads"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "$h[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$h[2]"'
 ```
 
 ```yaml case
@@ -2532,17 +2524,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$g[2]"'
-    cells:
-        ref: "#5341"
-        reason: "what is typed in a cell doesn't go to the math it reads, so the index is an error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "$d[2]"'
-            - 'after the load: no info at "$h[2]"'
-            - 'after the load: no info at "$i[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$d[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$h[2]"'
-            - 'after the load: unexpected error cells-no-entry at "$i[2]"'
 ```
 
 ```yaml case

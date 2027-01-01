@@ -12,6 +12,7 @@
 
 use super::*;
 use crate::compile::FxMap;
+use crate::components::containers::spreadsheet::placement;
 use crate::error::Error;
 
 /// What define made of the graph: the cells, and each node's class.
@@ -138,6 +139,28 @@ fn never_defined(g: &TemplateGraph, c: CompiledRef<'_>, s: usize) -> Failure {
     Failure {
         error: Error::Internal(format!("{what} was given no value")),
         node: written,
+    }
+}
+
+/// The nearest element around element `at` whose type `is` one.
+fn holder(
+    c: CompiledRef<'_>,
+    at: (TemplateId, ElemId),
+    is: impl Fn(crate::components::ComponentType) -> bool,
+) -> Option<(TemplateId, ElemId)> {
+    let (mut t, mut e) = at;
+    loop {
+        let tpl = &c.plans.templates[t.index()];
+        let holds = |x: &ElemId| {
+            (tpl.row(*x).children.iter()).any(|k| matches!(k, Child::Elem(k) if *k == e))
+        };
+        (t, e) = match ElemId::below(tpl.elems.len()).find(holds) {
+            Some(x) => (t, x),
+            None => tpl.parent?,
+        };
+        if is(c.plans.templates[t.index()].row(e).component_type) {
+            return Some((t, e));
+        }
     }
 }
 
@@ -362,10 +385,34 @@ impl Defined {
     /// carried (DIAGNOSTICS-2.7, #5341).
     pub(super) fn reached(&self, g: &TemplateGraph, c: CompiledRef<'_>) -> Vec<bool> {
         let called = &c.plans.called;
+        // A reader types in a place of a spreadsheet shown, which writes what
+        // the cell placed there reads: one always fixed or disabled takes
+        // nothing typed.
+        let always = |comp: &crate::compile::graph::GraphComp, k: usize| {
+            comp.component_type.hold_prop(k).is_some_and(|pi| {
+                let cell = self.cell_of(comp.base.offset(pi));
+                matches!(g.defs[self.def(cell).index()],
+                    Def::Const(v) if v.get().is_none_or(|v| v != 0.0))
+            })
+        };
+        let is_sheet = |ty| placement::Sheet::of(ty).is_some();
+        let shown: Vec<_> = (g.comps.iter())
+            .filter(|comp| comp.rendered && is_sheet(comp.component_type))
+            .filter(|comp| {
+                ![0, crate::components::DISABLED]
+                    .map(|k| always(comp, k))
+                    .contains(&true)
+            })
+            .map(|comp| comp.elem)
+            .collect();
         self.writable(g, |comp, np, pi| {
             let ty = comp.component_type;
             (comp.rendered && (comp.in_graph || !ty.is_graphical()))
                 || ty.is_action_prop(np, pi)
+                || placement::is_place(ty)
+                    && comp
+                        .elem
+                        .is_some_and(|at| shown.contains(&holder(c, at, is_sheet)))
                 || called.contains(&crate::dast::NodeId::NONE)
                 || !called.is_empty()
                     && comp.elem.is_some_and(|(t, e)| {
