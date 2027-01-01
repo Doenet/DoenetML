@@ -5,6 +5,7 @@
  * one SVG path however many marks there are. Pure: no JSXGraph, no React.
  */
 import me from "math-expressions";
+import { createFunctionFromDefinition } from "@doenet/utils";
 
 /** A function definition as the cells bridge sends a field's (ADR 0092):
  * its formula and variables as math-expressions trees, and the output it
@@ -23,11 +24,30 @@ export type FieldDefinition = {
 
 const VECTOR_OPERATORS = ["vector", "altvector", "tuple"];
 
+/** A function of one input that is no formula: its pieces, or the spline
+ * through its points, as the view sends them. */
+export type EvaluatedDefinition =
+    | {
+          functionType: "piecewise";
+          fDefinitionsOfChildren: unknown[];
+          /** Each piece's ends, and whether it holds them. */
+          numericalDomainsOfChildren: [[number, number], [boolean, boolean]][];
+      }
+    | {
+          functionType: "interpolated";
+          xs: number[];
+          coeffs: number[][];
+          domain: unknown[] | null;
+      };
+
 /** Definition `def` as `f(x, y)`, `NaN` where it has no value. A function
  * of one input ignores `y`, as a field of `f(x)` means. */
 export function fieldFunction(
-    def: FieldDefinition | undefined,
+    def: FieldDefinition | EvaluatedDefinition | undefined,
 ): (x: number, y: number) => number {
+    if (isEvaluated(def)) {
+        return evaluatedFunction(def);
+    }
     if (!def || def.functionType !== "formula") {
         return () => NaN;
     }
@@ -65,6 +85,31 @@ export function fieldFunction(
         return (x) => (inDomain(x) ? call({ [name]: x }) : NaN);
     }
     return (x, y) => call({ [names[0]]: x, [names[1]]: y });
+}
+
+function isEvaluated(
+    def: FieldDefinition | EvaluatedDefinition | undefined,
+): def is EvaluatedDefinition {
+    return (
+        def?.functionType === "piecewise" ||
+        def?.functionType === "interpolated"
+    );
+}
+
+/** A piecewise or an interpolated function (#5467). */
+function evaluatedFunction(def: EvaluatedDefinition): (x: number) => number {
+    try {
+        const f = createFunctionFromDefinition(def);
+        return (x) => {
+            try {
+                return Number(f(x));
+            } catch {
+                return NaN;
+            }
+        };
+    } catch {
+        return () => NaN;
+    }
 }
 
 /** Whether `x` lies in a one-input definition's domain. */
