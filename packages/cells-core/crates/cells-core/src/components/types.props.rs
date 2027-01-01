@@ -389,6 +389,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("createSubmitAllButton", Is(C::Boolean)),
     ("justSubmitted", Is(C::Boolean)),
     ("disabled", Is(C::Boolean)),
+    ("hidden", Is(C::Boolean)),
     // Whether it takes no more input: an answer out of submissions, a
     // circuit's first box (ADR 0122).
     ("closed", Is(C::Boolean)),
@@ -1456,7 +1457,6 @@ impl ComponentType {
                 ("updatesWith", Is(Boolean)),
                 ("notChosen", Is(Boolean)),
                 ("hideWritten", Is(Boolean)),
-                ("hidden", Is(Boolean)),
             ],
             Collect => &[("values", Is(Math))],
             RepeatFor => &[("values", Is(Math)), ("products", Is(Math))],

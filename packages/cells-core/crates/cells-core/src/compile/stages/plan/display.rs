@@ -1768,7 +1768,7 @@ impl Planning<'_> {
                     _ => WrittenHide::Reference,
                 });
             }
-            match row.extend {
+            match row.extend.or_else(|| self.rd.content_extend(rt, re)) {
                 None => return Some(WrittenHide::Literal(0.0)),
                 Some(p) => (t, q) = (rt, p),
             }

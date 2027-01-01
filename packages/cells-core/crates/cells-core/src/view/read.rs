@@ -442,7 +442,7 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
         Some(_) => operand_shown(r, row, 0),
         None => giver(r, row, 0),
     }) {
-        return hidden_by_hide(r, of);
+        return hidden_by_its_own(r, of);
     }
     slot.and_then(|slot| cells.get(slot).copied())
         // One the load doesn't keep hides nothing.
@@ -602,7 +602,11 @@ fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, boo
         *j = j.checked_sub(n).unwrap_or(u32::MAX);
         return None;
     }
-    if ty.entry_row().is_some() || ty.plays(crate::components::Role::Group) || ty.lists_items() {
+    if ty.entry_row().is_some()
+        || ty.plays(crate::components::Role::Group)
+        || ty.lists_items()
+        || ty.gathers_components()
+    {
         let live = ty
             .live_len()
             .and_then(|pi| doc.comp_cells(c).get(pi).copied())
@@ -659,6 +663,14 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
             return true;
         }
     }
+    hidden_by_its_own(r, c)
+}
+
+/// [`hidden_by_hide`], but for the `hide` of a collect `c` is a copy of,
+/// which is around it: a reference to the entry it is shows it
+/// (INHERITANCE-2.4).
+fn hidden_by_its_own(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    let doc = r.doc;
     // A row a copy of a list made, with no `hide` of its own, is hidden as
     // the copied list's row at its place is (LISTS-1.5): a reference to
     // the list keeps a hidden entry hidden. A made row writes nothing, so

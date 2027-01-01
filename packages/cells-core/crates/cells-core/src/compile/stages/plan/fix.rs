@@ -888,7 +888,10 @@ impl<'a> Planning<'a> {
             // (INHERITANCE-1.5), which a copy of it takes as written, not
             // a change to it (COPIES-1.4, #5000).
             let writes = self.rd.dast.attr_peek(row.node, name).is_some();
-            if writes || row.cloned || row.copy.unlinked() || depth >= 16 {
+            // So does a copy of a component, which writes its source again
+            // (INHERITANCE-1.7).
+            let whole = !row.copy.unlinked() || self.copies_whole(q);
+            if writes || row.cloned || !whole || depth >= 16 {
                 return Ok(None);
             }
             return self.written_flag_at(rt, q, name, depth + 1);
@@ -1744,7 +1747,9 @@ impl<'a> Planning<'a> {
     }
 
     /// [`Self::referent_writes`], `depth` extends deep: what a linked
-    /// extend writes nothing of is written where it extends (#3844).
+    /// extend writes nothing of is written where it extends (#3844), and
+    /// what a copy of a component writes nothing of, on its source
+    /// (INHERITANCE-1.7).
     fn referent_writes_at(&self, t: TemplateId, p: RefId, name: &str, depth: u32) -> bool {
         let plan = &self.ar.refs[p.index()];
         if !plan.entries.is_empty() || plan.steps.iter().any(|s| matches!(s, Step::Item(..))) {
@@ -1758,11 +1763,23 @@ impl<'a> Planning<'a> {
             return true;
         }
         match row.extend {
-            Some(q) if row.copy == CopyKind::Extend && depth < 16 => {
+            Some(q)
+                if depth < 16
+                    && (row.copy == CopyKind::Extend
+                        || (row.copy.unlinked() && !row.cloned && self.copies_whole(q))) =>
+            {
                 self.referent_writes_at(rt, q, name, depth + 1)
             }
             _ => false,
         }
+    }
+
+    /// Whether `p` names a component whole: no prop, entry, item or pick.
+    fn copies_whole(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.entries.is_empty()
+            && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
+            && !self.names_a_prop(p)
     }
 
     /// Flag `k` of element `e` of template `t` when the source decides it
