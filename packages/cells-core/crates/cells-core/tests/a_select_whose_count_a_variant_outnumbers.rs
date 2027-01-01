@@ -25,8 +25,8 @@ fn fewer_picks_than_options_is_an_error() {
         r#"<option selectForVariants="a b">u</option><option selectForVariants="a b">v</option>"#;
     let each =
         r#"<option selectForVariants="a">x</option><option selectForVariants="b">y</option>"#;
-    assert_eq!(errors(1, 2, both), ["doenet-e0032"]);
-    assert_eq!(errors(0, 1, each), ["doenet-e0032"]);
+    assert_eq!(errors(1, 2, both), ["doenet-e0073"]);
+    assert_eq!(errors(0, 1, each), ["doenet-e0073"]);
     assert!(errors(2, 2, both).is_empty());
     assert!(errors(1, 1, each).is_empty());
     assert!(errors(1, 2, "<option>x</option><option>y</option>").is_empty());
