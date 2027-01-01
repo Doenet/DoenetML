@@ -15,6 +15,11 @@ For someone fixing a spec case. All paths are under `packages/cells-core/crates/
 | Text, latex or number formatting | `compile/stages/plan/display.rs` | the `*_text` and `*_latex` methods of `plan/ctx.rs` |
 | A drag or a typed value goes to the wrong place | `tick/invert.rs` | the operator's inverse in `program/` |
 | Right value, wrong in the renderer | `view/graph.rs`, `view/elements.rs`, `view/rest.rs` | `packages/doenetml-core/src/cells/bridge/` (stream P1's) |
+| A selection's or a sequence's parameters, checked at load | `compile/graph/eval.rs` (`check_choices`, `check_sequence`), `compile/graph/eval/combos.rs` | `compile/graph/define.rs` (what a reader can change) |
+| A request refused, or reaching its source twice | `compile/graph/refuse.rs`, `program/refuse.rs` | `tick/invert.rs` |
+| A property after a select or a conditional (`$s.x`) | `compile/stages/outline/branch_props.rs`, `repeat_copies.rs` (`wrap_indexed_refs`) | the choice part of `compile/read/refs.rs` |
+| A tag made from what each case or option holds | `compile/stages/outline/copies.rs` (`hold_what_each_holds`) | |
+| An attribute read back as a property or by the view (`boxed`, `hide`) | `components/derived.rs`, `compile/stages/plan/display.rs` | `document/request.rs` (`attr_through`) |
 | A missing or wrong diagnostic | `compile/stages/lint.rs` (source alone), else the planner that refuses | `compile/diagnostics.rs`, `error.rs` |
 | An error box where there should be none | `compile/stages/link/`, `compile/stages/check.rs` | `docs/guide/compile.md`, "Error boxes" |
 
