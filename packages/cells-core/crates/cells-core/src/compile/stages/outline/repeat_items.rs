@@ -86,7 +86,7 @@ impl Outlining<'_> {
                 if !self.tables[t.index()].is_box(e)
                     && let Some(items) = self.content_items(t, e, name_scope, &macros)
                 {
-                    if let Err(error) = self.item_cases(sub, &items, None) {
+                    if let Err(error) = self.item_cases(sub, &items, None, None) {
                         self.boxes.box_in_place(
                             &self.settled.templates,
                             &mut self.tables,
@@ -115,7 +115,7 @@ impl Outlining<'_> {
                     && let Some((refs, types, ty)) = self.object_items(t, e, name_scope, &macros)
                 {
                     if Self::shown_as_cases(&types) {
-                        if let Err(error) = self.item_cases(sub, &refs, None) {
+                        if let Err(error) = self.item_cases(sub, &refs, None, Some(ty)) {
                             self.boxes.box_in_place(
                                 &self.settled.templates,
                                 &mut self.tables,
@@ -316,6 +316,7 @@ impl Outlining<'_> {
                 continue;
             };
             // A list holding a sort or a shuffle alone: each of its items.
+            let list = (rt, re);
             let (p, rt, re) = self.sort_listed(p, rt, re).unwrap_or((p, rt, re));
             // What is in error has no items to read, and the type written
             // types them all the same (REPEATS-2.1, #3311).
@@ -367,7 +368,7 @@ impl Outlining<'_> {
                 .then(|| self.content_list_items(t, e, p, rt, re))
                 .flatten();
             if let Some(items) = list_items.filter(|_| !self.tables[t.index()].is_box(e)) {
-                if let Err(error) = self.item_cases(sub, &items, None) {
+                if let Err(error) = self.item_cases(sub, &items, None, None) {
                     self.boxes
                         .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
                 }
@@ -378,7 +379,7 @@ impl Outlining<'_> {
                 && !self.tables[t.index()].is_box(e)
                 && let Some(items) = self.content_items(t, e, name_scope, &[m])
             {
-                if let Err(error) = self.item_cases(sub, &items, None) {
+                if let Err(error) = self.item_cases(sub, &items, None, None) {
                     self.boxes
                         .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
                 }
@@ -445,7 +446,9 @@ impl Outlining<'_> {
                         && Self::shown_as_cases(types)
                     {
                         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
-                        if let Err(error) = self.item_cases(sub, refs, None) {
+                        let held =
+                            Reader::new(self.dast, &self.settled).items_type(&mut self.ar, rt, re);
+                        if let Err(error) = self.item_cases(sub, refs, None, held) {
                             self.boxes.box_in_place(
                                 &self.settled.templates,
                                 &mut self.tables,
@@ -486,13 +489,17 @@ impl Outlining<'_> {
             if whole
                 && self.rd().orders_components(rt, re).is_some()
                 && let kids = self.outlined(rt).elems[re.index()].children.clone()
-                && let Some((items, _)) = self.whole_items(rt, re, p, &kids)
+                && let Some((items, types)) = self.whole_items(rt, re, p, &kids)
             {
                 crate::compile::read::record_read(&mut self.work.reads, t, e, p);
                 let rd = Reader::new(self.dast, &self.settled);
+                // As the list holding it holds them, else of the nearest
+                // type they all are.
+                let held = (rd.written_items_type(list.0, list.1))
+                    .or_else(|| crate::components::types::join(&types));
                 let made = rd
                     .plan_with_prop(&mut self.ar, t, p, "componentOrder")
-                    .and_then(|order| self.item_cases(sub, &items, Some(order)));
+                    .and_then(|order| self.item_cases(sub, &items, Some(order), held));
                 if let Err(error) = made {
                     self.boxes
                         .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
@@ -1124,7 +1131,15 @@ impl Outlining<'_> {
     /// the branch's, as a copied case's are.
     /// One of a sort's (`order`, its `componentOrder` as the repeat names
     /// it) is the one its order has at the iteration.
-    fn item_cases(&mut self, sub: TemplateId, items: &[RefId], order: Option<RefId>) -> Result<()> {
+    /// Each has the props of `held` only, the type the list gone over
+    /// holds them as, where that is another than its own (TYPES-2.1).
+    fn item_cases(
+        &mut self,
+        sub: TemplateId,
+        items: &[RefId],
+        order: Option<RefId>,
+        held: Option<ComponentType>,
+    ) -> Result<()> {
         let in_order = order.map(|order| {
             let order = self.ar.refs[order.index()].clone();
             let mut order = self.ar.plan_down(&order, 1);
@@ -1166,6 +1181,11 @@ impl Outlining<'_> {
             self.rd()
                 .read_referent(&self.ar, self.boxes.visible(&self.tables), bt, rp)?;
             let r = self.add_synthetic(bt, ty, StrId::NONE);
+            if let Some(held) =
+                held.filter(|&held| held != ty && crate::components::types::is_a(ty, held))
+            {
+                self.settled.item_held_as.insert((bt, r), held);
+            }
             self.outlined_mut(bt).elems[r.index()].extend = Some(rp);
             self.expand_container_copy(bt, r)?;
             self.work.to_plan.push((bt, r));

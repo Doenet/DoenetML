@@ -5128,12 +5128,25 @@ impl<'a> SourceReader<'a> {
         if d.part_indices(head).count() != 1 || d.part_indices(last).next().is_some() {
             return None;
         }
+        // A list made from a component (`<list extend="$a[2]"/>` of an atom)
+        // holds that, not an entry of its own type (#5320).
+        let (hops, le) = self.lookup_in_doc(t, scope, *name, 0, m).ok().flatten()?;
+        let list = self.outlined(self.template_up(t, hops)).elems[le.index()].written();
+        let of_an_item = |a: &str| {
+            (d.attr_peek(list, a)).is_some_and(|a| {
+                (d.attr_children(a).iter())
+                    .any(|&n| d.kind(n) == NodeKind::Macro && d.macro_has_index(n))
+            })
+        };
+        if list == NodeId::NONE || ["extend", "copy"].into_iter().any(of_an_item) {
+            return None;
+        }
         let (_, ty) = self.entry_with_type(ar, t, scope, m, 1)?;
         if ty.resolve_prop(after).is_some() || ty.prop_type(after).is_some() {
             return None;
         }
         Some(Error::UnknownProp {
-            name: d.strings.get(*name).trim().into(),
+            name: d.macro_written(m).split('.').next()?.into(),
             tag: ty.tag().into(),
             prop: after.into(),
         })
@@ -8630,16 +8643,16 @@ impl<'a> SourceReader<'a> {
                                 }
                                 _ => None,
                             };
-                            let sel = match (sel, list) {
-                                (Some(_), Some((lt, le)))
-                                    if self.items_type(ar, lt, le).is_some_and(|ty| {
-                                        ty != component_type && ty.named_prop(name).is_none()
-                                    }) =>
-                                {
-                                    None
-                                }
-                                (sel, _) => sel,
+                            let held = match list {
+                                Some((lt, le)) => self.items_type(ar, lt, le),
+                                // So has the item of an iteration.
+                                None => self.settled.item_held_as.get(&(cur_t, e)).copied(),
                             };
+                            let sel = sel.filter(|_| {
+                                held.is_none_or(|ty| {
+                                    ty == component_type || ty.named_prop(name).is_some()
+                                })
+                            });
                             // A name made for an entry by rule is still read,
                             // with a warning that suggests the index form
                             // (PROPERTIES-1.5, #3448).

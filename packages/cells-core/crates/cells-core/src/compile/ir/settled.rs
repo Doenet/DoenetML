@@ -377,6 +377,10 @@ pub(in crate::compile) struct Settled {
     /// The references in whens that stand for a value's response (ADR
     /// 0098): the response's own value, whatever prop they name.
     pub(in crate::compile) value_reads: HashSet<WhenRef>,
+    /// The type an iteration's item is held as, where the list its repeat
+    /// goes over holds it as another than its own (a rectangle as a
+    /// polygon, TYPES-2.1, #4719): it has that type's props only.
+    pub(in crate::compile) item_held_as: HashMap<(TemplateId, ElemId), ComponentType>,
     /// The name of a component marked `isResponse` that is made from one
     /// reference, by that reference (`<math isResponse name="k"
     /// extend="$m"/>`): what a host is told it recorded.
