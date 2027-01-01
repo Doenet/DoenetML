@@ -639,7 +639,12 @@ fn cobweb_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .collect();
     props([
         ("numericalVertices", json!(vertices)),
-        ("draggable", r.bool(c, "draggable").into()),
+        // All a drag of it moves is its last vertex, which
+        // `verticesDraggable` holds too: no handle then (#5559).
+        (
+            "draggable",
+            (r.bool(c, "draggable") && r.bool(c, "verticesDraggable")).into(),
+        ),
         ("numericalCurve", curve),
         ("vertexLabels", labels.into()),
         // Its style (#2922): its polyline's color, width and dash.
