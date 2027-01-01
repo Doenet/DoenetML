@@ -60,6 +60,108 @@ fn hidden_by_what_can_change_is_an_info() {
     }
 }
 
+/// The matching's info or warning for premises of these `hide`s.
+fn hides(before: &str, hides: &[&str]) -> Vec<&'static str> {
+    let premises: String = (hides.iter())
+        .map(|h| format!(r#"<premise hide="{h}">a</premise>"#))
+        .collect();
+    said(before, &premises)
+}
+
+const NUMBER: &str = r#"<numberInput name="n"/>"#;
+const TRUTH: &str = r#"<booleanInput name="b"/>"#;
+const SLIDER: &str = r#"<slider name="s" from="1" to="3"/>"#;
+const POINT: &str = r#"<graph><point name="P">(0,0)</point></graph>"#;
+const ANSWER: &str = r#"<p><answer name="a">5</answer></p>"#;
+const BUTTON: &str =
+    r#"<boolean name="b">false</boolean><updateValue target="$b" newValue="not $b"/>"#;
+const COUNT: &str = r#"<number name="n">0</number><updateValue target="$n" newValue="$n+1"/>"#;
+
+/// A reader can reach a state with all of them hidden.
+#[test]
+fn what_a_reader_can_reach_is_an_info() {
+    for (before, of) in [
+        (SLIDER, &["$s>2"][..]),
+        (SLIDER, &["$s>1", "$s<3"]),
+        (NUMBER, &["$n>2"]),
+        (NUMBER, &["$n>2", "$n<2.5"]),
+        (NUMBER, &["$n.value = 7.25"]),
+        (r#"<mathInput name="n"/>"#, &["$n>=2 and $n<=2"]),
+        (POINT, &["$P.x>1"]),
+        (POINT, &["$P.x>1", "$P.y<-3"]),
+        (ANSWER, &["$a.creditAchieved=1"]),
+        (ANSWER, &["$a.creditAchieved<1"]),
+        (BUTTON, &["$b"]),
+        (COUNT, &["$n>2"]),
+        (TRUTH, &["$b", "$b or not $b"]),
+    ] {
+        assert_eq!(hides(before, of), [MAY_HIDE], "{before} {of:?}");
+    }
+}
+
+/// None can: no info, rather than one that isn't so.
+#[test]
+fn what_no_reader_can_reach_says_nothing() {
+    for (before, of) in [
+        (SLIDER, &["$s>5"][..]),
+        (SLIDER, &["$s=1.5"]),
+        (NUMBER, &["$n>2", "$n<=2"]),
+        (NUMBER, &["$n>2 and $n<1"]),
+        (POINT, &["$P.x>20"]),
+        (POINT, &["$P.x>1", "$P.x<0"]),
+        (TRUTH, &["$b", "not $b"]),
+        (TRUTH, &["$b", "!$b"]),
+        (TRUTH, &["$b", "$b=false"]),
+        (
+            r#"<booleanInput name="b"/><boolean name="nb">not $b</boolean>"#,
+            &["$b", "$nb"],
+        ),
+        (
+            r#"<boolean name="b">false</boolean><updateValue target="$b" newValue="false"/>"#,
+            &["$b"],
+        ),
+        (r#"<number name="n">1</number>"#, &["$n>2"]),
+        // Out of a reader's reach.
+        (r#"<booleanInput name="b" fixed/>"#, &["$b"]),
+        (r#"<booleanInput name="b" hide/>"#, &["$b"]),
+        (r#"<setup><booleanInput name="b"/></setup>"#, &["$b"]),
+        (
+            r#"<section disabled><booleanInput name="b"/></section>"#,
+            &["$b"],
+        ),
+        (
+            r#"<graph><point name="P" draggable="false">(0,0)</point></graph>"#,
+            &["$P.x>1"],
+        ),
+        (
+            r#"<graph fixed><point name="P">(0,0)</point></graph>"#,
+            &["$P.x>1"],
+        ),
+    ] {
+        assert!(hides(before, of).is_empty(), "{before} {of:?}");
+    }
+}
+
+#[test]
+fn what_holds_whatever_a_reader_does_is_a_warning() {
+    for (before, of) in [
+        (r#"<number name="n">3</number>"#, "$n>2"),
+        (
+            r#"<number name="k">2</number><number name="n">3</number>"#,
+            "$n>$k",
+        ),
+        (SLIDER, "$s>0"),
+        (TRUTH, "$b or not $b"),
+    ] {
+        assert_eq!(hides(before, &[of]), [HIDDEN], "{before} {of}");
+    }
+    // A drag writes the number.
+    let dragged = r#"<number name="n">3</number><graph><point>($n,1)</point></graph>"#;
+    assert!(hides(dragged, &["$n>2"]).is_empty());
+    let bound = r#"<boolean name="t">true</boolean><booleanInput bindValueTo="$t"/>"#;
+    assert!(hides(bound, &["$t"]).is_empty());
+}
+
 #[test]
 fn nothing_where_one_always_shows() {
     let input = r#"<booleanInput name="b"/>"#;

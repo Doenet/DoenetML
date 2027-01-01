@@ -649,11 +649,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// Says where every premise is hidden, so there is nothing to match: a
-/// warning at the matching where that is so for good, and an info at load where a
-/// value a reader can change decides it (matching.diagnostics,
-/// DIAGNOSTICS-2.1, DIAGNOSTICS-2.9, #5869). Nothing where one always
-/// shows, two are never hidden together (`$b` and `not $b`), or how many
-/// premises there are isn't written (a repeat's).
+/// warning at the matching where that is so for good, and an info at load
+/// where a reader can make it so (matching.diagnostics, DIAGNOSTICS-2.1,
+/// DIAGNOSTICS-2.9, #5869). Nothing where that isn't shown by the DoenetML, or
+/// how many premises there are isn't written (a repeat's).
 fn say_premises_hidden(ctx: &mut PlanCtx<'_, '_>, premises: &[Item], reached: &[Reached]) {
     let holds_no_other = |ty| {
         matches!(
@@ -668,49 +667,23 @@ fn say_premises_hidden(ctx: &mut PlanCtx<'_, '_>, premises: &[Item], reached: &[
     {
         return;
     }
-    let mut varies: Vec<String> = Vec::new();
-    for premise in premises {
-        match ctx.child_hiding(&premise.inner) {
-            Hiding::Hidden => {}
-            Hiding::Varies(written) => varies.push(written),
-            Hiding::Shown | Hiding::Unknown => return,
+    let inner: Vec<Inner> = premises.iter().map(|p| p.inner).collect();
+    match ctx.hidden_together(&inner) {
+        Together::Always => {
+            ctx.warn_with(
+                "doenet-w0241",
+                "Every `<premise>` in the `<matching>` is hidden, so the reader has nothing to match and can earn no credit.",
+                &[("component", "matching".to_string())],
+            );
         }
-    }
-    if varies.is_empty() {
-        ctx.warn_with(
-            "doenet-w0241",
-            "Every `<premise>` in the `<matching>` is hidden, so the reader has nothing to match and can earn no credit.",
-            &[("component", "matching".to_string())],
-        );
-    } else if !varies.iter().any(|a| varies.iter().any(|b| denies(a, b))) {
-        ctx.info_at_attribute(
+        Together::Sometimes => ctx.info_at_attribute(
             None,
             "cells-matching-premises-may-hide",
             "Values that can change can hide every `<premise>` in this `<matching>`: while they are all hidden, the reader has nothing to match and can earn no credit.",
             &[],
-        );
+        ),
+        Together::Unknown => {}
     }
-}
-
-/// Whether condition `a`, as written, is `b` denied (`not $b`, `!($b)`).
-fn denies(a: &str, b: &str) -> bool {
-    fn bare(text: &str) -> &str {
-        let text = text.trim();
-        match text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
-            Some(inner) if !inner.contains(['(', ')']) => inner.trim(),
-            _ => text,
-        }
-    }
-    let a = a.trim();
-    let denied = a.strip_prefix('!').or_else(|| {
-        let rest = a.strip_prefix("not")?;
-        rest.starts_with([' ', '(']).then_some(rest)
-    });
-    // `not $a or $b` denies `$a` alone.
-    denied.is_some_and(|d| {
-        let one = bare(d);
-        one == bare(b) && (one != d.trim() || !one.contains(char::is_whitespace))
-    })
 }
 
 /// Whether a matching, a card sort or a pretzel takes no more
