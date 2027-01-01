@@ -370,14 +370,16 @@ impl Outlining<'_> {
             let el = &self.outlined(t).elems[e.index()];
             (el.node, el.component_type, el.copy)
         };
-        // A copy has values of its own, which start at the source's: those
-        // of a select's pick, which never changes. A conditional's would
-        // follow the case shown, and so be no copy's own.
-        let picked = matches!(whole.steps[..], [.., Step::Item(Collection::Picks, _), _]);
-        if copy.unlinked() && !picked || own == NodeId::NONE {
+        if own == NodeId::NONE {
             return false;
         }
-        let mut read: Vec<(String, RefProp)> = Vec::new();
+        // A copy has values of its own, which start at those of the one
+        // shown at load, whose case or option it holds (COPIES-1.1). One
+        // that a reference gives stays live (COPIES-1.6): told where each
+        // option gives it by one, as a pick never changes.
+        let picked = matches!(whole.steps[..], [.., Step::Item(Collection::Picks, _), _]);
+        // Each, its prop, and how many give it by a reference.
+        let mut read: Vec<(String, RefProp, usize)> = Vec::new();
         for &(b, x) in named {
             let node = self.outlined(b).elems[x.index()].node;
             if node == NodeId::NONE {
@@ -388,52 +390,61 @@ impl Outlining<'_> {
                 if written == "name" || d.attr_peek(own, written).is_some() {
                     continue;
                 }
-                // A copy of one a reference gives stays live (COPIES-1.6).
-                let literal = d
+                let by_reference = d
                     .attr_peek(node, written)
-                    .is_some_and(|a| self.rd().attr_text(a).is_some());
-                if copy.unlinked() && !literal {
-                    return false;
-                }
+                    .is_some_and(|a| self.rd().attr_text(a).is_none());
                 // One made from another has that one's attributes too.
                 if crate::dast::is_extend_attr(written) {
                     return false;
                 }
                 let decl = (ty.def().attributes.iter()).find(|a| {
                     a.name.eq_ignore_ascii_case(written)
-                        && match a.kind {
-                            AttrKind::Scalar | AttrKind::Value | AttrKind::Flag { .. } => true,
-                            // The prop says whether one is drawn, not by
-                            // which word.
-                            AttrKind::FlagOrWords(_) => {
-                                let text = d.attr_peek(node, written);
-                                let text = text.and_then(|a| self.rd().attr_text(a));
-                                text.is_some_and(|text| {
-                                    ["", "true", "false"]
-                                        .iter()
-                                        .any(|w| text.trim().eq_ignore_ascii_case(w))
-                                })
-                            }
-                            _ => false,
-                        }
+                        && matches!(
+                            a.kind,
+                            AttrKind::Scalar
+                                | AttrKind::Value
+                                | AttrKind::Flag { .. }
+                                | AttrKind::FlagOrWords(_)
+                        )
                 });
                 let name = decl.map(|a| a.name);
                 let name = name.or_else(|| crate::components::derived::setting_read(ty, written));
-                let Some((name, prop)) = name.and_then(|n| Some((n, RefProp::named(ty, n)?)))
-                else {
+                // An axis is the portion of it drawn, which a word gives.
+                let prop = name.and_then(|n| {
+                    // Private, so reached by its place.
+                    match crate::components::containers::graph::portion_prop(n) {
+                        Some(portion) => Some(RefProp {
+                            of: ty,
+                            sel: crate::components::PropSel::At(ty.prop_at(portion)?),
+                        }),
+                        None => RefProp::named(ty, n),
+                    }
+                });
+                let (Some(name), Some(prop)) = (name, prop) else {
                     return false;
                 };
-                if !read.iter().any(|(n, _)| n == name) {
-                    read.push((name.to_string(), prop));
-                }
+                let found = read.iter().position(|(n, ..)| n == name);
+                let at = found.unwrap_or_else(|| {
+                    read.push((name.to_string(), prop, 0));
+                    read.len() - 1
+                });
+                read[at].2 += usize::from(by_reference);
             }
         }
+        if copy.unlinked()
+            && (read.iter()).any(|&(_, _, live)| live > 0 && !(picked && live == named.len()))
+        {
+            return false;
+        }
         let attrs = (read.into_iter())
-            .map(|(name, prop)| {
+            .map(|(name, prop, live)| {
                 let mut plan = whole.clone();
                 plan.prop = Some(prop);
                 let q = self.ar.push_ref(plan);
                 record_read(&mut self.work.reads, t, e, q);
+                if live > 0 {
+                    self.settled.attrs_by_reference.insert(q);
+                }
                 (name, q)
             })
             .collect();

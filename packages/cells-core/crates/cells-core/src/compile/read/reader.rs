@@ -369,9 +369,11 @@ impl<'a> Reader<'a> {
 
     /// The attribute of the component shown that `p` names
     /// ([`Self::attrs_of_cases`]), as `e` has it: a copy's own value, which
-    /// starts there.
+    /// starts there, where no reference gives it.
     pub(in crate::compile) fn shown_attr(&self, t: TemplateId, e: ElemId, p: RefId) -> Source {
-        match self.outlined(t).elems[e.index()].copy.unlinked() {
+        let own = self.outlined(t).elems[e.index()].copy.unlinked()
+            && !self.settled.attrs_by_reference.contains(&p);
+        match own {
             true => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, Sel::Whole)))),
             false => Source::reference(p),
         }

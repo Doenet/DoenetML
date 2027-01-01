@@ -483,6 +483,9 @@ pub(in crate::compile) struct Settled {
     /// the one shown (#5918).
     pub(in crate::compile) attrs_of_cases:
         crate::fx::HashMap<(TemplateId, ElemId), Vec<(String, RefId)>>,
+    /// The references of [`Self::attrs_of_cases`] to an attribute that a
+    /// case or an option gives by a reference.
+    pub(in crate::compile) attrs_by_reference: crate::fx::HashSet<RefId>,
     /// The tags made of a container a conditional's cases or a select's
     /// options each hold (`<table extend="$s.t"/>`), each a group around
     /// the choice that stands for it, by that choice (#5918).
