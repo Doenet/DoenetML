@@ -268,3 +268,20 @@ fn a_list_input_a_case_holds_is_recorded_as_its_list() {
         }
     }
 }
+
+/// Two inputs in one case that nothing reads are refused, where neither
+/// could be told as the response; an input in no case is the response.
+#[test]
+fn inputs_in_cases_that_nothing_reads_are_refused_and_no_others() {
+    let two = r#"<conditionalContent><case condition="$b"><mathInput name="i"/><mathInput name="j"/></case></conditionalContent>"#;
+    assert!(codes(&answer(two)).contains(&"cells-unsupported"));
+    for one in [
+        r#"<mathInput name="mi"/>"#,
+        r#"<p><mathInput name="mi"/></p>"#,
+        r#"<label>x</label><mathInput name="mi"/>"#,
+        r#"<matrixInput name="mi" numRows="2" numColumns="2"/>"#,
+    ] {
+        let doc = answer(one);
+        assert!(!codes(&doc).contains(&"cells-unsupported"), "{one}");
+    }
+}

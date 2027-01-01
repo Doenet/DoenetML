@@ -683,7 +683,7 @@ impl<'a> Planning<'a> {
         // where the cases hold one input alike.
         if awards.is_empty()
             && !boxed_awards
-            && self.rd.dast.holds_input(el)
+            && self.rd.dast.a_case_holds_input(el)
             && self.rd.responses_in_order(&self.ar, t, e).is_empty()
             && self.rd.iteration_responses_of(t, e).next().is_none()
             && (self.rd.answer_content(t, e, el).iter()).all(|&n| self.rd.is_blank(n))

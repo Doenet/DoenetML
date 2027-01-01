@@ -283,6 +283,19 @@ impl Dast {
         })
     }
 
+    /// Whether a case of a conditional or an option of a select in element
+    /// `n` holds an input.
+    pub(crate) fn a_case_holds_input(&self, n: NodeId) -> bool {
+        self.children(n).iter().any(|&k| {
+            self.kind(k) == NodeKind::Element
+                && match self.str(k) {
+                    "answer" => false,
+                    "conditionalContent" | "select" => self.holds_input(k),
+                    _ => self.a_case_holds_input(k),
+                }
+        })
+    }
+
     /// The tags of what composite `n` shows, through the composites in it.
     pub(super) fn shown_in<'d>(&'d self, n: NodeId, out: &mut Vec<&'d str>) {
         for &k in self.children(n) {
