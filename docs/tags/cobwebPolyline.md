@@ -113,11 +113,6 @@ expectedFailures:
         reason: "no error at a cobweb with no function"
         fails:
             - 'after the load: no error at "<cobwebPolyline name=\"a\"/>"'
-    cells:
-        ref: "#5533"
-        reason: "no error at a cobweb with no function"
-        fails:
-            - 'after the load: no error at "<cobwebPolyline name=\"a\"/>"'
 ```
 
 ```yaml case
@@ -134,11 +129,6 @@ expectedFailures:
         reason: "the document stops loading"
         fails:
             - "does not load: Error: globalDependencyValues.f is not a function"
-    cells:
-        ref: "#5533"
-        reason: "no error at a cobweb with no function"
-        fails:
-            - 'after the load: no error at "<cobwebPolyline name=\"a\" numPoints=\"3\"/>"'
 ```
 
 ## Vertices

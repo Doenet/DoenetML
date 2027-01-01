@@ -13,7 +13,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::diagnostics::{LIMIT, limit_args};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::limits::two_bytes;
 use crate::program::{Reduction, SymKind, VecOp};
 
@@ -386,6 +386,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Wire::absent(),
         Wire::absent(),
     ];
+    // None written: an attribute it can't work without
+    // (cobwebPolyline.function-missing, #5533).
+    if attrs.function.is_none() && ctx.written_attr_nodes("function").is_none() {
+        return Err(Error::MissingAttribute {
+            tag: "cobwebPolyline".into(),
+            attr: "function".into(),
+            why: "with no function, there is nothing to iterate".into(),
+        });
+    }
     let f: Option<Vec<Port>> = match attrs.function {
         Some(p) => {
             let (props, _) = function_props(ctx, &mut wiring, p)?;
