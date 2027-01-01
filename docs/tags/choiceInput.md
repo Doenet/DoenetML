@@ -656,12 +656,13 @@ an `n` that names no choice chooses none. A `<choice preSelect>` starts chosen i
 `preselectChoice`; of several, in an input that chooses one, the first as shown, and with
 `selectMultiple`, every one (#3725). What is ignored is a warning at the ignored attribute
 (DIAGNOSTICS-2.8): a `preselectChoice` a `preSelect` wins over, a `preSelect` after the first shown
-in an input that chooses one, and a `preselectChoice` or `preSelect` in an input with `bindValueTo`,
-whose binding decides what is chosen (choiceInput.bind). A `preselectChoice` written as an `n` that
-names no choice is an error at it (DIAGNOSTICS-2.8), and one whose value can change an info
-(DIAGNOSTICS-2.9). What starts chosen isn't an entry: `valueChanged` is `false` until the
-reader chooses (INTERACTION-1.8). The reader's choice replaces it, and a reload keeps the reader's
-choice (SAVING-2.1).
+in an input that chooses one (each of them where the input is shuffled, for which is shown first
+differs by variant, and the diagnostics don't: the warning says that only the first shown counts),
+and a `preselectChoice` or `preSelect` in an input with `bindValueTo`, whose binding decides what is
+chosen (choiceInput.bind). A `preselectChoice` written as an `n` that names no choice is an error at
+it (DIAGNOSTICS-2.8), and one whose value can change an info (DIAGNOSTICS-2.9). What starts chosen
+isn't an entry: `valueChanged` is `false` until the reader chooses (INTERACTION-1.8). The reader's
+choice replaces it, and a reload keeps the reader's choice (SAVING-2.1).
 
 ```yaml case
 name: preselectChoice and preSelect start a choice chosen, and the reader's choice replaces it
@@ -701,7 +702,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: in a shuffled input, preselectChoice counts places as shown, and of several preSelect choices the first shown starts chosen
+name: in a shuffled input, preselectChoice counts places as shown, and of several preSelect choices the first shown starts chosen, with a warning at each
 variants: [1, 2, 3]
 doenetML: |
     <choiceInput name="a" shuffleOrder preselectChoice="2"><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>
@@ -710,6 +711,7 @@ doenetML: |
 expect:
     shows: "[«a2»] [«b1»] «a1», «a2», «a3»|2|«b1», «b2»|1"
     diagnostics:
+        - { level: warning, marks: preSelect }
         - { level: warning, marks: preSelect }
 expectedFailures:
     js:
