@@ -1459,7 +1459,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             }
         }
         SymKind::SlopeIntercept => {
-            let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
+            let name = |k: usize| handle(v(k)).and_then(|h| engine.variable_name(h));
             let (vx, vy) = (
                 name(2).unwrap_or_else(|| "x".into()),
                 name(3).unwrap_or_else(|| "y".into()),
@@ -2118,6 +2118,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 eval_function(engine, &vals[1..], &[vals[0]], out);
             }
         }
+        SymKind::EvalIterate => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let (x, f) = (vals[0], &vals[1..]);
+            // After a blank, or at a number where it isn't defined, a blank;
+            // after a NaN or a symbol, no number.
+            if is_blank_number(x) || !x.is_nan() && !defined_at(engine, f, x) {
+                out.fill(MISSING);
+            } else {
+                eval_function(engine, f, &[x], out);
+            }
+        }
         SymKind::NearestAlong { flipped } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = nearest_along(engine, &vals, flipped);
@@ -2256,7 +2267,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 }
             }
             let next = substitute_function(engine, &vals);
-            if next != too_long() && !engine.is_blank(next) && size(engine, next) != held {
+            // Read as numbers, one outside the domain is NaN and no tuple:
+            // every entry is a blank (VALUES-1.2).
+            let outside = n > 0
+                && vals[0] == 0.0
+                && engine.entry(next, 2.0).is_none()
+                && engine.evaluate(next, None).is_nan();
+            if !outside
+                && next != too_long()
+                && !engine.is_blank(next)
+                && size(engine, next) != held
+            {
                 out.fill(MISSING);
                 return;
             }
@@ -2264,7 +2285,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 out[0] = next.to_value();
                 return;
             }
-            let next = Some(next);
+            let next = (!outside).then_some(next);
             let blank = engine.blank();
             let entries: Vec<Handle> = (1..=n as usize)
                 .map(|k| {
@@ -3654,6 +3675,34 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
         for (&i, y) in taken.iter().zip(ys) {
             out[i] = y;
         }
+    }
+}
+
+/// Whether the function `f`, given as [`eval_function`] reads it, is
+/// defined at the number `x`: its domain holds `x`, and so does a piece's
+/// that has a formula there, down to the pieces of one that is pieces.
+fn defined_at(engine: &mut Engine, f: &[f64], x: f64) -> bool {
+    let (domain, pieces) = f.split_at(DOMAIN_CELLS);
+    if !in_domain(x, domain, false) {
+        return false;
+    }
+    let pieces = pieces.as_chunks::<PIECE_CELLS>().0;
+    let Some(piece) = pieces.iter().find(|p| in_domain(x, &p[2..], true)) else {
+        return false;
+    };
+    let (Some(h), Some(_)) = (
+        handle(piece[0]),
+        handle(piece[1]).and_then(|v| engine.variable_name(v)),
+    ) else {
+        return false;
+    };
+    match spline_pieces(engine, h, piece[1]) {
+        Some(spline) => {
+            let mut g = vec![f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
+            g.extend(spline);
+            defined_at(engine, &g, x)
+        }
+        None => true,
     }
 }
 

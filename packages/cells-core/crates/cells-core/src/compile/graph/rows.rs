@@ -929,7 +929,7 @@ impl<'c> Stamp<'c> {
                     let (two, none) = (self.constant(2.0), self.missing());
                     let magnitude = OpSpec::Vec(crate::program::VecOp::Magnitude);
                     Def::op(GraphOp::Spec(magnitude), vec![two, x, y, none, none])
-                } else if let Some(v) = row.point_row_default(pi) {
+                } else if let Some(v) = row.point_row_default(list_ty, pi) {
                     Def::Const(Known::of(v))
                 } else if self.graphs && row.anchor_props().is_some_and(|at| at.contains(&pi)) {
                     // Of no component: at the origin, as the build's.

@@ -16,6 +16,7 @@ mod items;
 mod iterates;
 mod label;
 mod lists;
+mod may_hold;
 mod over_iterations;
 mod planner;
 mod reader_settings;
@@ -45,6 +46,7 @@ pub(crate) use items::ItemCtx;
 use lists::Splice;
 pub(in crate::compile) use lists::is_value_list;
 pub(crate) use lists::{ListEntry, LiveCount, Placed, Setting, ShownBy, WrittenText};
+pub(crate) use may_hold::Together;
 pub(crate) use planner::Planner;
 pub(in crate::compile) use repeat_literal::{
     for_brackets_unmatched, item_type, literal_for, one_value_kind, refs_of_for,

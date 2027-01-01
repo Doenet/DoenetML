@@ -560,6 +560,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-list-never-equal": "list-compared-never-equal",
     "cells-list-of-lists": "list-of-lists-unsupported",
     "cells-list-part-of-the-credit": "list-compared-part-of-the-credit",
+    "cells-matching-premises-may-hide": "matching-premises-may-hide",
     "cells-misplaced-cascade-message": "cascade-message-not-shown",
     "cells-missing-attribute": "attribute-needed-missing",
     "cells-missing-operand": "math-operand-missing",
@@ -596,6 +597,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-region-needs-two-functions":
         "region-between-curves-needs-two-functions",
     "cells-fit-data-from-input": "fit-data-from-input",
+    "cells-fit-variables-from-input": "fit-variables-from-input",
     "cells-input-may-be-held": "input-may-be-held",
     "cells-intersection-objects-vary": "intersection-objects-vary",
     "cells-renamed-prop": "reference-renamed-property",

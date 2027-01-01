@@ -109,11 +109,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'no info at "function=\"$f\""'
-    cells:
-        ref: "#5841, #5180"
-        reason: "blanks, not NaN; no info at load where a reader could cause it"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -145,12 +140,6 @@ doenetML: |
     <setup><function name="f" symbolic="false">2x^2</function><function name="g" symbolic="false" variables="y">2x^2</function><functionIterates name="a" function="$f" initialValue="1/4" numIterates="3"/><functionIterates name="b" function="$g" initialValue="1/4" numIterates="3"/></setup>
     <p name="p">$a.iterates|$b.iterates|$$g(1)</p>
 expect: { showsOf: [{ name: p, shows: "0.125, 0.0313, 0.00195|NaN, NaN, NaN|NaN" }] }
-expectedFailures:
-    cells:
-        ref: "#5841"
-        reason: "blanks, not NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### functionIterates.collection: it is the list of its iterates

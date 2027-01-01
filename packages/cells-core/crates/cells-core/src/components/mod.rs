@@ -2390,10 +2390,15 @@ impl ComponentType {
         self.entry_ports().len() == 2 && self.prop_index("headX").is_none()
     }
 
-    /// What a row made for a point written as coordinates has for prop
-    /// `pi`, a setting; none for any other prop or type.
-    pub(crate) fn point_row_default(self, pi: usize) -> Option<f64> {
+    /// What a row made for a point of list `list` written as coordinates
+    /// has for prop `pi`, a setting; none for any other prop or type. One of
+    /// a list that computes its points can't be dragged
+    /// (intersection.not-draggable, #5459).
+    pub(crate) fn point_row_default(self, list: ComponentType, pi: usize) -> Option<f64> {
         let name = self.prop_defs()[pi].name;
+        if name == "draggable" && self.is_point_row() && list.computes_points() {
+            return Some(0.0);
+        }
         let of = POINT_ROW_SETTINGS.iter().find(|(n, _)| *n == name);
         of.filter(|_| self.is_point_row())?.1
     }
@@ -2428,6 +2433,22 @@ impl ComponentType {
             PropFrom::Hold | PropFrom::Anchor { .. } => Some(MadeRowProp::Const(def.default)),
             _ => None,
         }
+    }
+
+    /// Whether its list is of points it computes from others, which no
+    /// reader moves (an `<intersection>`'s).
+    fn computes_points(self) -> bool {
+        self.list().is_some_and(|list| {
+            !list.interactive
+                && matches!(
+                    list.points,
+                    ListPoints::Given {
+                        attribute: None,
+                        entry: EntryKind::Point,
+                        ..
+                    }
+                )
+        })
     }
 
     /// Whether the entries of a list of this type are an operator's

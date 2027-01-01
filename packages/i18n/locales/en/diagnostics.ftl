@@ -4335,9 +4335,17 @@ input-may-be-held = This input changes nothing while the graph's `fixAxes` holds
 # A <bestFitLine>'s data read a point a coordinate of which a reader enters.
 fit-data-from-input = `data` is read from what a reader enters. While a point there has a coordinate that is no number, it is left out of the fit.
 
+# A best-fit line's `variables` names an input. $reference is the input's
+# reference, DoenetML, which stays in English.
+fit-variables-from-input = `variables` is read from `{ $reference }`, which a reader enters: while what they enter is not a symbol, the line's equation has its usual variable, `x` or `y`, in its place
+
 # An <intersection> of the objects of a repeat or a collect, whose number
 # a value a reader sets decides: it has points only while there are two.
 intersection-objects-vary = How many objects this intersection holds can change: while it is not two, it has no points.
+
+# A <matching> each of whose premises has a `hide` that a value a reader can
+# change decides, or is hidden already.
+matching-premises-may-hide = Values that can change can hide every `<premise>` in this `<matching>`: while they are all hidden, the reader has nothing to match and can earn no credit.
 
 # A circle's radius reads its own center or through points, which a reader
 # can drag; $through is `true` where it has points to go through.
