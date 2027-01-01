@@ -128,7 +128,8 @@ fn points_written_at_one_place_give_a_blank_and_a_warning() {
 
 /// A coordinate a reader sets, through an input it names or one bound to the
 /// value it names, is one info at the attribute (DIAGNOSTICS-2.9, #5180;
-/// principles/interaction.md, "a drag of a rigid shape that is refused").
+/// principles/interaction.md, "a drag of a rigid shape that is refused" and
+/// "a point following a math changes dimension with it").
 #[test]
 fn a_shape_with_a_coordinate_a_reader_enters_has_one_info() {
     let codes = |src: &str| -> Vec<String> {
@@ -146,6 +147,9 @@ fn a_shape_with_a_coordinate_a_reader_enters_has_one_info() {
             format!(r#"<polygon vertices="({x},1) (0,0) (1,0)"/>"#),
             format!(r#"<polyline vertices="({x},1) (0,0) (1,0)"/>"#),
             format!(r#"<circle center="({x},1)"/>"#),
+            format!(r#"<point>({x},1)</point>"#),
+            format!(r#"<point x="{x}"/>"#),
+            format!(r#"<point>(<math>{x}</math>,1)</point>"#),
         ]
     };
     for shape in shapes("$x") {

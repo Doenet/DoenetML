@@ -10491,38 +10491,20 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let reads = |n: NodeId| match d.kind(n) {
             NodeKind::Macro => true,
-            NodeKind::Element => attr.is_some() || d.is_from_function_macro(n),
+            NodeKind::Element => {
+                attr.is_some()
+                    || d.is_from_function_macro(n)
+                    || matches!(d.str(n), "math" | "number") && d.copy_kind(n).is_none()
+            }
             _ => false,
         };
         let scope = rd.own_row(self.t, self.e).name_scope;
-        // All a point's coordinates, one reference to a value an input is
-        // bound to (`coords="$m"`, `<point><math>$m</math></point>`): what a
-        // reader enters there may be none (#3444).
-        let alone = |nodes: &[NodeId]| {
-            let mut said = (nodes.iter().copied())
-                .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
-            said.next().filter(|_| said.next().is_none())
-        };
-        if matches!(attr, Some("coords") | None)
-            && self.component_type().tag() == "point"
-            && let Some(one) = alone(written)
-            && let Some(m) = match d.kind(one) {
-                NodeKind::Element if d.str(one) == "math" => alone(d.children(one)),
-                _ => Some(one),
-            }
-            && rd.names_a_value_an_input_sets(self.t, scope, &[m])
-        {
-            return true;
-        }
         if !written.iter().any(|&n| reads(n)) {
             return false;
         }
         let nodes: Vec<NodeId> = written.iter().copied().filter(|&n| reads(n)).collect();
         rd.values_read_an_input(self.t, scope, &nodes)
-            // The cases of a `<point>` whose coordinate an input is bound to
-            // give no info (tags/module.md, principles/lists.md).
-            || self.component_type().tag() != "point"
-                && rd.names_a_value_an_input_sets(self.t, scope, &nodes)
+            || rd.names_a_value_an_input_sets(self.t, scope, &nodes)
     }
 
     /// [`Self::info_at_attribute`] at attribute `name` where what a reader

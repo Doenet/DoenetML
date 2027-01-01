@@ -201,6 +201,11 @@ expectedFailures:
         fails:
             - 'no info at "x=\"$px\""'
             - 'no info at "y=\"$py\""'
+    cells:
+        ref: "#5180"
+        reason: "an info at a coordinate an input is bound to, which DIAGNOSTICS-2.9 asks for and the case doesn't list"
+        fails:
+            - 'unexpected info cells-position-from-input at "x=\"$x\""'
 ```
 
 ```yaml case

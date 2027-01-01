@@ -3702,7 +3702,8 @@ impl<'a> SourceReader<'a> {
     /// Whether one of `nodes`, in the scope of element `scope` of template
     /// `t`, is a reference to a value an input is bound to, which a reader
     /// sets through the input (`vertices="($x,1) (0,0)"` beside
-    /// `<mathInput bindValueTo="$x"/>`, DIAGNOSTICS-2.9).
+    /// `<mathInput bindValueTo="$x"/>`, DIAGNOSTICS-2.9), or a `<math>` or
+    /// `<number>` whose content has one.
     pub(in crate::compile) fn names_a_value_an_input_sets(
         &self,
         t: TemplateId,
@@ -3710,11 +3711,16 @@ impl<'a> SourceReader<'a> {
         nodes: &[NodeId],
     ) -> bool {
         let d = self.dast;
-        nodes.iter().any(|&n| {
-            d.kind(n) == NodeKind::Macro
-                && matches!(d.macro_path(n), &[name]
-                    if matches!(self.lookup_in_doc(t, scope, name, 0, n), Ok(Some((hops, e)))
-                        if self.bound_by_input(self.elem(self.template_up(t, hops), e))))
+        nodes.iter().any(|&n| match d.kind(n) {
+            NodeKind::Macro => matches!(d.macro_path(n), &[name]
+                if matches!(self.lookup_in_doc(t, scope, name, 0, n), Ok(Some((hops, e)))
+                    if self.bound_by_input(self.elem(self.template_up(t, hops), e)))),
+            NodeKind::Element => {
+                matches!(d.str(n), "math" | "number")
+                    && d.copy_kind(n).is_none()
+                    && self.names_a_value_an_input_sets(t, scope, d.children(n))
+            }
+            _ => false,
         })
     }
 

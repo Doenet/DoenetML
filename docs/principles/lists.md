@@ -1884,6 +1884,13 @@ expect: { renders: { pl: { vertices: [[1, 1], [2, 2], [3, 3]] } }, showsOf: [{ n
 steps:
     - { do: drag, name: A, to: [0, 3], expect: { renders: { pl: { vertices: [[1, 3], [2, 6], [3, 9]] } }, showsOf: [{ name: p, shows: 3 4 6 }] } }
     - { do: typeMath, name: ai, value: "-2", expect: { renders: { pl: { vertices: [[1, -2], [2, -4], [3, -6]] } }, showsOf: [{ name: p, shows: -2 -1 -4 }] } }
+expectedFailures:
+    cells:
+        ref: "#5180"
+        reason: "infos at coordinates an input is bound to, which DIAGNOSTICS-2.9 asks for and the case doesn't list"
+        fails:
+            - 'unexpected info cells-position-from-input at "<point>($i, $a $i)</point>"'
+            - 'unexpected info cells-position-from-input at "y=\"$a\""'
 ```
 
 ```yaml case
