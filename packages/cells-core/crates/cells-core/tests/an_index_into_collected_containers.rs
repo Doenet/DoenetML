@@ -71,3 +71,23 @@ fn from_a_copy_of_a_section() {
         assert_eq!(common::text(&doc, "e"), shown[2], "{w2}");
     }
 }
+
+/// By an index a value or an iteration gives: the one it names, or nothing
+/// while it names none (#5547). It was refused.
+#[test]
+fn by_an_index_that_changes() {
+    let mut doc = load(
+        r#"<section name="w"><p>a <mathInput name="mi" prefill="1"/></p><repeat for="1 2" valueName="v"><p>b$v</p></repeat><div>d</div></section>
+        <setup><collect name="c" from="$w" componentType="p"/></setup><mathInput name="n" prefill="2"/>
+        <div name="r">$c[$n]</div><p name="e" extend="$c[$n]">!</p>
+        <div name="i"><repeat for="1 3" valueName="k">$c[$k]</repeat></div><div name="j"><repeat for="1 2" indexName="k">$c[$k]</repeat></div>"#,
+    )
+    .unwrap();
+    let all = |doc: &cells_core::Document| ["r", "e", "i", "j"].map(|n| text(doc, n));
+    assert_eq!(all(&doc), ["b1", "b1!", "a 1b2", "a 1b1"]);
+    type_into(&mut doc, "n", "1");
+    type_into(&mut doc, "mi", "5");
+    assert_eq!(all(&doc), ["a 5", "a 5!", "a 5b2", "a 5b1"]);
+    type_into(&mut doc, "n", "7");
+    assert_eq!(text(&doc, "r"), "");
+}

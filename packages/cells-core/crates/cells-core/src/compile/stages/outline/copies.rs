@@ -1630,6 +1630,11 @@ impl Outlining<'_> {
         {
             return None;
         }
+        if let Some(cases) = self.gathered_cases(t, p)
+            && let Some(Step::Item(_, ip)) = self.ar.refs[p.index()].steps.last()
+        {
+            return Some((cases, ip.clone()));
+        }
         let plan = self.ar.refs[p.index()].clone();
         let (Some(Step::Iter(ip) | Step::Item(Collection::Items, ip)), before) = (
             plan.steps.last(),
@@ -1732,6 +1737,26 @@ impl Outlining<'_> {
                 .is_some()
     }
 
+    /// The element `case`, a path one template down from `t`, names, also
+    /// one in an iteration, as a collect may gather.
+    fn case_target(&self, t: TemplateId, case: &RefPlan) -> Option<(TemplateId, ElemId)> {
+        let mut st = self.rd().template_up(t, case.hops - 1);
+        let mut at = None;
+        for step in &case.steps {
+            match (step, at) {
+                (&Step::Elem(x), _) => at = Some(x),
+                (Step::Iter(_), Some(x)) => {
+                    let Body::Repeat { template } = self.outlined(st).elems[x.index()].body else {
+                        return None;
+                    };
+                    (st, at) = (template, None);
+                }
+                _ => return None,
+            }
+        }
+        at.map(|x| (st, x))
+    }
+
     /// Make container `e` of template `t`, extending what an index a
     /// value gives names through reference `p`, one holding a conditional
     /// whose case `k` is a copy of what `cases[k]` reads with what `e`
@@ -1757,30 +1782,28 @@ impl Outlining<'_> {
             true => std::mem::take(&mut own),
             false => Vec::new(),
         };
-        let shuffled = self.outlined(t).elems[e.index()].node == NodeId::NONE
-            && matches!(plan.steps.last(), Some(Step::Item(Collection::Items, _)));
+        let item = matches!(
+            plan.steps.last(),
+            Some(Step::Item(Collection::Items | Collection::Gathered, _))
+        );
+        let shuffled = self.outlined(t).elems[e.index()].node == NodeId::NONE && item;
         // The components of its own type that the cases name, items of a
         // shuffle or a sort: it holds what each holds (`<p
         // extend="$sh[2]">`, LISTS-2.5).
         let of: Option<Vec<(TemplateId, ElemId)>> = {
             let el = &self.outlined(t).elems[e.index()];
             let ty = el.component_type;
-            (el.node != NodeId::NONE
-                && !ty.plays(Role::Group)
-                && matches!(plan.steps.last(), Some(Step::Item(Collection::Items, _))))
-            .then(|| {
-                (cases.iter())
-                    .map(|case| {
-                        let Some(&Step::Elem(x)) = case.steps.last() else {
-                            return None;
-                        };
-                        // From within a case, one template down.
-                        let st = self.rd().template_up(t, case.hops - 1);
-                        (self.outlined(st).elems[x.index()].component_type == ty).then_some((st, x))
-                    })
-                    .collect()
-            })
-            .flatten()
+            (el.node != NodeId::NONE && !ty.plays(Role::Group) && item)
+                .then(|| {
+                    (cases.iter())
+                        .map(|case| {
+                            let (st, x) = self.case_target(t, case)?;
+                            (self.outlined(st).elems[x.index()].component_type == ty)
+                                .then_some((st, x))
+                        })
+                        .collect()
+                })
+                .flatten()
         };
         if let Some(of) = &of {
             self.hold_what_each_holds(t, e, of, plan.clone())?;
@@ -1809,10 +1832,11 @@ impl Outlining<'_> {
         let mut branches = Vec::with_capacity(n);
         for (i, through) in cases.into_iter().enumerate() {
             let bt = self.push_template(Some((t, ne)));
+            let gathered = (shuffled.then(|| self.case_target(t, &through))).flatten();
             let rp = self.ar.push_ref(through);
             // `$sh[1]` of an item that is no group is one as it is. (A
             // written `<group extend="$sh[1]"/>` of one is an error.)
-            let target = self.rd().static_target(&self.ar, bt, rp);
+            let target = (self.rd().static_target(&self.ar, bt, rp)).or(gathered);
             let named = target.map(|(rt, x)| &self.outlined(rt).elems[x.index()]);
             // A conditional (a `<feedback>`, #3767) is shown again whole,
             // as `$f` shows it, before what `e` writes.
@@ -5810,7 +5834,7 @@ impl Outlining<'_> {
         else {
             return Ok(());
         };
-        let Some(k) = ip.constant_value().and_then(|k| usize::try_from(k).ok()) else {
+        let Some(mut k) = ip.constant_value().and_then(|k| usize::try_from(k).ok()) else {
             return Ok(());
         };
         if plan.prop.is_some()
@@ -5821,7 +5845,7 @@ impl Outlining<'_> {
         }
         let (c, at) = (*c, self.rd().template_up(t, plan.hops));
         let rd = Reader::new(self.dast, &self.settled);
-        let Some((mt, steps)) = rd.gathered_container(&mut self.ar, at, c, k)? else {
+        let Some((mt, steps)) = rd.gathered_container(&mut self.ar, at, c, &mut k)? else {
             return Ok(());
         };
         let Some(hops) = self.rd().hops_to(t, mt) else {
@@ -5830,6 +5854,48 @@ impl Outlining<'_> {
         let r = self.ar.ref_mut(p);
         (r.steps, r.hops) = (steps, hops);
         Ok(())
+    }
+
+    /// The paths, one template down from `t`, to the containers a collect
+    /// gathers, in order, where reference `p` of template `t` names one by
+    /// an index that isn't written (`$c[$n]`, a `<p>`, #5547); None where a
+    /// build decides what it gathers.
+    fn gathered_cases(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefPlan>> {
+        let plan = self.ar.refs[p.index()].clone();
+        let [
+            names @ ..,
+            Step::Elem(c),
+            Step::Item(Collection::Gathered, ip),
+        ] = &plan.steps[..]
+        else {
+            return None;
+        };
+        if ip.constant_value().is_some()
+            || plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !names.iter().all(|s| matches!(s, Step::Elem(_)))
+            // A position further out than the iteration it stands in.
+            || (ip.terms.iter()).any(|term| {
+                matches!(term, IndexTerm::Iter(1..) | IndexTerm::Holding(_))
+            })
+        {
+            return None;
+        }
+        let at = self.rd().template_up(t, plan.hops);
+        let mut cases = Vec::new();
+        while cases.len() < MAX_INDEXED_ITERATIONS {
+            let mut left = cases.len() + 1;
+            let rd = Reader::new(self.dast, &self.settled);
+            let found = rd.gathered_container(&mut self.ar, at, *c, &mut left);
+            let Some((mt, steps)) = found.ok()? else {
+                return (left > 0 && !cases.is_empty()).then_some(cases);
+            };
+            let hops = self.rd().hops_to(t, mt)?;
+            let mut through = self.ar.plan_down(&plan, 1);
+            (through.steps, through.hops) = (steps, hops + 1);
+            cases.push(through);
+        }
+        None
     }
 
     /// The container copy made for `$ref` child `id`, if it names a
@@ -5877,6 +5943,7 @@ impl Outlining<'_> {
         };
         let target = p.and_then(|p| {
             let shuffled = self.names_an_item_shuffled(t, p);
+            let gathered = self.gathered_cases(t, p).is_some();
             let plan = &self.ar.refs[p.index()];
             // An index into collections every case declares: read in each
             // case (ADR 0143, decision 3).
@@ -5916,6 +5983,15 @@ impl Outlining<'_> {
                 && let Body::Repeat { template: it } = self.outlined(st).elems[x.index()].body
                 && !self.holds_one_value(it)
                 && self.rd().iterations_at_load(st, x).is_some()
+            {
+                return Some((p, Role::Group.ty()));
+            }
+            // So is a container a collect gathers, by an index that isn't
+            // written (`$c[$n]`, #5547).
+            if owner.is_none_or(|o| {
+                let ty = self.outlined(t).elems[o.index()].component_type;
+                ty.container() || ty.plays(Role::Root)
+            }) && gathered
             {
                 return Some((p, Role::Group.ty()));
             }

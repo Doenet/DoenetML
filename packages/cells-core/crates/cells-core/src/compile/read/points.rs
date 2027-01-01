@@ -1473,19 +1473,20 @@ impl<'a> SourceReader<'a> {
         )
     }
 
-    /// The path to the `k`th container, counting from 1, that collect `e` of
+    /// The path to the `left`th container, counting from 1, that collect `e` of
     /// template `t` gathers, from the template it starts in: one written
     /// under its source, in an iteration of a repeat of a written count, or
     /// in a container a `$ref` there copies (#5547). None where a build
-    /// decides it. An error where the clones of a container on the way
-    /// aren't made yet.
+    /// decides it, `left` then none, or where it gathers fewer. An error
+    /// where the clones of a container on the way aren't made yet.
     pub(in crate::compile) fn gathered_container(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         e: ElemId,
-        k: usize,
+        left: &mut usize,
     ) -> Result<Option<(TemplateId, Vec<Step>)>> {
+        let k = std::mem::take(left);
         let el = &self.outlined(t).elems[e.index()];
         let Body::Collect { component_type } = el.body else {
             return Ok(None);
@@ -1512,8 +1513,8 @@ impl<'a> SourceReader<'a> {
             let Some((ft, fe)) = self.static_target(ar, t, from) else {
                 return Ok(None);
             };
-            let mut left = k;
-            self.container_under(ar, (ft, &[]), ft, fe, component_type, &mut left)
+            *left = k;
+            self.container_under(ar, (ft, &[]), ft, fe, component_type, left)
         })
     }
 
