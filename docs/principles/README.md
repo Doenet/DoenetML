@@ -1033,6 +1033,8 @@ An `expect` has any of:
   | `link` | a `<ref>` | where it leads: a web address; `#` and the name of a component (`#pl:2` for the second entry of the list `pl`); `doenet:`, another activity's id and what follows it |
   | `markerAt` | an `<li>`, a section or a problem drawn as a list's item | where its number or bullet is: `firstLine`, on its first line of text, or `top`, at the top of the block it starts with |
   | `inputsDrawn` | an `<m>`, `<me>`, `<men>`, `<md>`, `<mdn>` | how many inputs are drawn as boxes in the math |
+  | `feedbacksDrawn` | anything drawn | how many feedbacks are drawn in it, each in its box with its heading, whatever shows them (a `<feedback>`, a reference): `shows` has a feedback's words, but not that they are in one |
+  | `functionNames` | a `<mathInput>` | whether its editor turns each name a check writes into a function name as it is typed: `{ sin: true, erf: false }` |
   | `columnWidths` | a spreadsheet (with `kind: spreadsheet` or not) | the width written for each column, `200px` or `30%`, `null` for none, to the last that has one |
   | `controls` | a graph | the controls beside it that `addControls` asks for, in the order drawn, each its object's kind and the parts it moves, in lowercase: `point both`, `circle centerandradius` |
   | `page` | a `<paginatorControls>` | the page it says it is on and of how many: `[1, 3]` |

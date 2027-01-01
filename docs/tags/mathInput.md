@@ -279,6 +279,33 @@ steps:
     - { do: typeMath, name: mi, value: "(A)or B and(C)", expect: { references: [{ ref: $mi, value: "A or (B and C)" }] } }
 ```
 
+```yaml case
+name: max and min typed are the functions, and an answer whose key has one gives a right entry credit
+principle: [math.functions, mathInput.function-names]
+doenetML: |
+    <mathInput name="a"/><p name="p">$a</p>
+    <mathInput name="b"/><answer name="ans"><award><when>$b=max(x,3)</when></award></answer>
+    <mathInput name="c"/><answer name="ans2"><award><when>$c=min(x,3)</when></award></answer>
+    <p name="q">$ans.creditAchieved $ans2.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "0 0" }] }
+steps:
+    - { do: typeMath, name: a, value: '\max\left(x,3\right)', expect: { showsOf: [{ name: p, shows: '\operatorname{max}(x, 3)' }] } }
+    - { do: typeMath, name: a, value: '\min\left(x,3\right)', expect: { showsOf: [{ name: p, shows: '\operatorname{min}(x, 3)' }] } }
+    - { do: typeMath, name: b, value: '\max\left(x,3\right)', expect: {} }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: q, shows: "1 0" }] } }
+    - { do: typeMath, name: c, value: '\min\left(x,3\right)', expect: {} }
+    - { do: submit, name: ans2, expect: { showsOf: [{ name: q, shows: "1 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5950"
+        reason: "both are blanks"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 4 (submit): q shows'
+            - 'after step 6 (submit): q shows'
+```
+
 ### mathInput.invalid: an entry that can't be read is a blank, and the box keeps it
 
 **Statement.** An entry that can't be read as a math (`a@`, `x~`, an unknown command such as
@@ -1988,8 +2015,13 @@ isn't one is left out, with an error at the attribute that quotes it, as one bad
 list attribute is (ATTRIBUTES-1.1), and an error box after the input; an attribute that isn't used
 gives none. The three are written literally (TYPES-2.5): a reference in one, alone or among other
 names, is an error at the attribute, which is read as not written. They change how the editor formats what is typed, not how an entry is read: `erf(x)`
-is read the same with or without `erf` as a name. How the editor formats it isn't checked here: the
-input sends the names to its editor, which a case doesn't read.
+is read the same with or without `erf` as a name.
+
+`Pr`, `deg`, `dim`, `hom`, `ker`, `lg` and `lim` aren't built-in names, since a math has no function
+of that name to read: each typed is its letters, so their product, as letters in any other word are
+(`Prt` is `P r t`, and `Pr(A)` is `P r A`). Any of them written in `additionalFunctionNames` is one
+the editor formats. `nPr`, `nCr`, `max` and `min` are names, read as functions, and `gcd` is a name too. A
+case checks the names an input gives its editor (`functionNames`), not how the editor draws them.
 
 ```yaml case
 name: an entry that isn't a function name is an error at its attribute
@@ -2046,6 +2078,47 @@ expectedFailures:
         reason: "the errors are there, but the input isn't made"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: Pr, deg, dim, hom, ker, lg and lim are no function names of the editor unless the author adds them, and nPr, nCr, max, min and gcd are
+doenetML: |
+    <mathInput name="a"/> <mathInput name="b" additionalFunctionNames="Pr deg dim hom ker lg lim"/> <mathInput name="c" additionalFunctionNames="erf" removedFunctionNames="min"/> <mathInput name="d" resetFunctionNames="abc"/>
+expect:
+    renders:
+        a: { functionNames: { Pr: false, deg: false, dim: false, hom: false, ker: false, lg: false, lim: false, nPr: true, nCr: true, max: true, min: true, gcd: true, sin: true, erf: false } }
+        b: { functionNames: { Pr: true, deg: true, dim: true, hom: true, ker: true, lg: true, lim: true, nPr: true, nCr: true, sin: true } }
+        c: { functionNames: { Pr: false, deg: false, dim: false, hom: false, ker: false, lg: false, lim: false, nPr: true, erf: true, min: false, max: true } }
+        d: { functionNames: { Pr: false, nPr: false, abc: true, sin: false } }
+expectedFailures:
+    js:
+        ref: "#5945"
+        reason: "the seven are built-in names"
+        fails:
+            - 'after the load: renders a: functionNames'
+            - 'after the load: renders c: functionNames'
+    cells:
+        ref: "#5945"
+        reason: "the seven are built-in names"
+        fails:
+            - 'after the load: renders a: functionNames'
+            - 'after the load: renders c: functionNames'
+```
+
+```yaml case
+name: the letters of Prt, Pr(A), deg, dim, hom, ker, lg and lim are a product, and nPr before its arguments is a function
+doenetML: <mathInput name="a"/><p name="p">$a</p>
+expect: { showsOf: [{ name: p, shows: "＿" }] }
+steps:
+    - { do: typeMath, name: a, value: "Prt", expect: { showsOf: [{ name: p, shows: P r t }] } }
+    - { do: typeMath, name: a, value: "Pr(A)", expect: { showsOf: [{ name: p, shows: P r A }] } }
+    - { do: typeMath, name: a, value: "deg", expect: { showsOf: [{ name: p, shows: d e g }] } }
+    - { do: typeMath, name: a, value: "dim", expect: { showsOf: [{ name: p, shows: d i m }] } }
+    - { do: typeMath, name: a, value: "hom", expect: { showsOf: [{ name: p, shows: h o m }] } }
+    - { do: typeMath, name: a, value: "ker", expect: { showsOf: [{ name: p, shows: k e r }] } }
+    - { do: typeMath, name: a, value: "lg", expect: { showsOf: [{ name: p, shows: l g }] } }
+    - { do: typeMath, name: a, value: "lim", expect: { showsOf: [{ name: p, shows: l i m }] } }
+    - { do: typeMath, name: a, value: '\operatorname{nPr}(5,2)', expect: { showsOf: [{ name: p, shows: '\operatorname{nPr}(5, 2)' }] } }
 ```
 
 ```yaml case
