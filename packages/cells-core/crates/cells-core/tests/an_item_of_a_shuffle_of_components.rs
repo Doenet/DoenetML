@@ -85,3 +85,28 @@ fn a_group_written_of_an_item_that_is_none_is_an_error() {
     .unwrap();
     assert!((doc.diagnostics().iter()).any(|d| d.code == "doenet-e0063"));
 }
+
+/// A paragraph or a section made from one of its type, by its place, is
+/// that one: what it holds, its names and its `hide`.
+#[test]
+fn a_tag_of_its_type_extends_an_item_by_its_place() {
+    let doc = load(
+        r#"<setup><p name="a">A<math name="m">x</math></p><p name="b">B<math name="m">y</math></p></setup>
+<shuffle name="sh">$a $b</shuffle><shuffle name="t"><p hide="true">C</p><p hide="true">D</p></shuffle>
+<p name="p" extend="$sh[1]">!</p><p name="q" extend="$sh[2]"/><p name="r">$p.m$q.m</p><p name="u" extend="$t[1]"/><p name="v" extend="$t[1]" hide="false"/>"#,
+    )
+    .unwrap();
+    assert!(
+        (doc.diagnostics().iter()).all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let shown = |name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    let (p, q, r) = (shown("p"), shown("q"), shown("r"));
+    assert!(
+        (p == "Ax!" && q == "By" && r == "xy") || (p == "By!" && q == "Ax" && r == "yx"),
+        "{p} {q} {r}"
+    );
+    assert!(doc.hidden_value(doc.resolve_path("u").unwrap()));
+    assert!(!doc.hidden_value(doc.resolve_path("v").unwrap()));
+}

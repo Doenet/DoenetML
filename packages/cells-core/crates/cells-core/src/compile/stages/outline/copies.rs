@@ -1712,6 +1712,41 @@ impl Outlining<'_> {
         };
         let shuffled = self.outlined(t).elems[e.index()].node == NodeId::NONE
             && matches!(plan.steps.last(), Some(Step::Item(Collection::Items, _)));
+        // The components of its own type that the cases name, items of a
+        // shuffle or a sort: it holds what each holds (`<p
+        // extend="$sh[2]">`, LISTS-2.5).
+        let of: Option<Vec<(TemplateId, ElemId)>> = {
+            let el = &self.outlined(t).elems[e.index()];
+            let ty = el.component_type;
+            (el.node != NodeId::NONE
+                && !ty.plays(Role::Group)
+                && matches!(plan.steps.last(), Some(Step::Item(Collection::Items, _))))
+            .then(|| {
+                (cases.iter())
+                    .map(|case| {
+                        let Some(&Step::Elem(x)) = case.steps.last() else {
+                            return None;
+                        };
+                        // From within a case, one template down.
+                        let st = self.rd().template_up(t, case.hops - 1);
+                        (self.outlined(st).elems[x.index()].component_type == ty).then_some((st, x))
+                    })
+                    .collect()
+            })
+            .flatten()
+        };
+        if let Some(of) = &of {
+            self.hold_what_each_holds(t, e, of, plan.clone())?;
+            // Attributes that differ are each item's (a `hide` of one).
+            if !self.settled.holds_contents.contains(&(t, e))
+                && !self.reads_attrs_of_each(t, e, of, &plan)
+            {
+                return Err(Error::Unsupported(
+                    "a tag made from an item of a shuffle whose items write different attributes"
+                        .into(),
+                ));
+            }
+        }
         // Each case a group of what it copies and what `e` writes, shown
         // in `e` as `<p extend="$r[2]">!</p>` shows them.
         let ty = Role::Group.ty();
@@ -1725,7 +1760,7 @@ impl Outlining<'_> {
             e,
         )?;
         let mut branches = Vec::with_capacity(n);
-        for through in cases {
+        for (i, through) in cases.into_iter().enumerate() {
             let bt = self.push_template(Some((t, ne)));
             let rp = self.ar.push_ref(through);
             // `$sh[1]` of an item that is no group is one as it is. (A
@@ -1738,7 +1773,10 @@ impl Outlining<'_> {
             let el = &mut self.outlined_mut(bt).elems[r.index()];
             el.extend = Some(rp);
             el.copy = copy;
-            self.expand_container_copy(bt, r)?;
+            match &of {
+                Some(of) => self.clone_contents((bt, r), rp, of[i])?,
+                None => self.expand_container_copy(bt, r)?,
+            }
             self.outlined_mut(bt).elems[r.index()]
                 .children
                 .extend(own.iter().cloned());
