@@ -162,3 +162,63 @@ fn a_branch_of_an_error_or_of_nothing_is_a_blank_while_it_is_shown() {
         assert_eq!(text(&doc, "o"), "3");
     }
 }
+
+/// An input in a case is its value for a tag made from the conditional
+/// (REFERENCES-2.2), beside a value or a case in error, and so for a point
+/// or a copy made from it.
+#[test]
+fn an_input_in_a_case_is_its_value_beside_another_case() {
+    const PAIR: &str = r#"<mathInput prefill="(3,4)"/>"#;
+    for (case, other, made, shown, then) in [
+        (
+            PAIR,
+            "<math>(5,6)</math>",
+            "math extend",
+            "(3, 4)",
+            "(5, 6)",
+        ),
+        (
+            PAIR,
+            "<math>(5,6)</math>",
+            "point extend",
+            "(3, 4)",
+            "(5, 6)",
+        ),
+        (PAIR, "<math>(5,6)</math>", "math copy", "(3, 4)", "(3, 4)"),
+        (PAIR, "$nothing", "math extend", "(3, 4)", "＿"),
+        (PAIR, "$nothing", "point extend", "(3, 4)", "＿"),
+        (PAIR, "$nothing", "math copy", "(3, 4)", "(3, 4)"),
+        (
+            "<math>(3,4)</math>",
+            "$nothing",
+            "point extend",
+            "(3, 4)",
+            "＿",
+        ),
+        ("<math>3</math>", "$nothing", "math copy", "3", "3"),
+        (
+            r#"<textInput prefill="a"/>"#,
+            "<text>b</text>",
+            "text extend",
+            "a",
+            "b",
+        ),
+    ] {
+        let body = format!(
+            r#"<booleanInput name="b" prefill="true"/><conditionalContent name="c"><case condition="$b">{case}</case><else>{other}</else></conditionalContent><{made}="$c" name="m"/><p name="p">$m</p>"#
+        );
+        let mut doc = load(&body).unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .map(|d| d.code)
+            .collect();
+        let expected: &[&str] = match other {
+            "$nothing" => &["doenet-e0104"],
+            _ => &[],
+        };
+        assert_eq!(errors, expected, "{body}");
+        assert_eq!(common::text(&doc, "p"), shown, "{body}");
+        common::set(&mut doc, "b", "value", 0.0);
+        assert_eq!(common::text(&doc, "p"), then, "{body}, the other case");
+    }
+}

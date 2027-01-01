@@ -268,32 +268,17 @@ impl Outlining<'_> {
     /// and that hold nothing in a case, or only what is in error, while the
     /// others each hold one component, of types that join: in each of those
     /// an element extending it, and in that one a blank, which the tag
-    /// extends through the case shown (LISTS-2.4, #5009).
+    /// extends through the case shown (LISTS-2.4, #5009). An input is of
+    /// its value's type beside another case's math, or a case in error, for
+    /// a tag that is no input (REFERENCES-2.2).
     pub(super) fn make_case_ones(&mut self, from: usize) {
         let d = self.dast;
         for c in from..self.settled.choices.len() {
             let cid = ChoiceId::from_index(c);
-            let def = &self.settled.choices[c];
-            let (at, branches) = (def.at, def.branches.clone());
-            if !def.reactive || self.tables[at.0.index()].is_box(at.1) {
+            let at = self.settled.choices[c].at;
+            if self.tables[at.0.index()].is_box(at.1) || self.case_ones_of(cid).is_none() {
                 continue;
             }
-            let rd = self.rd();
-            let decides = |&b: &TemplateId| !rd.shows_nothing(b) && !rd.holds_only_an_error(b);
-            let deciding: Vec<TemplateId> = branches.iter().copied().filter(decides).collect();
-            if deciding.is_empty() || deciding.len() == branches.len() {
-                continue;
-            }
-            let Some(ty) = rd.branches_type(&deciding).filter(|ty| !ty.container()) else {
-                continue;
-            };
-            let xs: Vec<Option<(ElemId, ComponentType)>> = (branches.iter())
-                .map(|b| {
-                    let x = rd.one_elem(*b).filter(|_| deciding.contains(b))?;
-                    let x = rd.stands_in_element(*b, x).unwrap_or(x);
-                    Some((x, rd.elem_author_type(*b, x)?))
-                })
-                .collect();
             // Where a tag is made from it, the first such reference.
             let name = self.settled.templates[at.0.index()].elems[at.1.index()].name;
             let made_from = |m: &NodeId| {
@@ -303,35 +288,103 @@ impl Outlining<'_> {
                     && (d.macro_path(*m).last())
                         .is_some_and(|&n| d.strings.get(n).trim() == d.strings.get(name).trim())
             };
-            let made = (NodeId::below(d.len()))
+            let made: Vec<(NodeId, NodeId)> = (NodeId::below(d.len()))
                 .filter(|&n| d.kind(n) == NodeKind::Element && d.copy_kind(n).is_some())
-                .find_map(|n| {
+                .filter_map(|n| {
                     (d.attrs(n)
                         .filter(|&a| crate::dast::is_extend_attr(d.attr_name(a))))
                     .find_map(|a| d.attr_children(a).iter().copied().find(made_from))
-                });
-            let Some(m) = made else { continue };
-            let given: Vec<Given> = (xs.into_iter())
-                .map(|x| {
-                    let Some((x, ty)) = x else {
-                        return Given::Nothing;
-                    };
-                    let p = self.ar.push_ref(RefPlan {
-                        then: None,
-                        hops: 0,
-                        steps: vec![Step::Elem(x)],
-                        prop: None,
-                        entries: Vec::new(),
-                        display: RefDisplay::Written,
-                        node: m,
-                    });
-                    Given::Is(p, ty)
+                    .map(|m| (n, m))
                 })
                 .collect();
-            let id = self.made_name(".=one".into());
-            self.make_in_branches(&branches, &given, ty, id, m);
-            self.settled.case_ones.insert(cid, id);
+            let Some(&(_, m)) = made.first() else {
+                continue;
+            };
+            let an_input = |&(n, _): &(NodeId, NodeId)| {
+                ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
+            };
+            self.make_case_one(cid, m, !made.iter().any(an_input));
         }
+    }
+
+    /// The one component of each case of conditional `cid` and its type,
+    /// None for a case that holds nothing or only what is in error; None
+    /// where no case is either, and the cases' components are of types that
+    /// join, or none is an input: what [`Self::make_case_ones`] makes
+    /// nothing for.
+    fn case_ones_of(&self, cid: ChoiceId) -> Option<Vec<Option<(ElemId, ComponentType)>>> {
+        let (rd, def) = (self.rd(), &self.settled.choices[cid.index()]);
+        if !def.reactive {
+            return None;
+        }
+        let decides = |b: TemplateId| !rd.shows_nothing(b) && !rd.holds_only_an_error(b);
+        let deciding: Vec<TemplateId> = (def.branches.iter().copied())
+            .filter(|&b| decides(b))
+            .collect();
+        let joined = rd.branches_type(&deciding).is_some();
+        let all = deciding.len() == def.branches.len();
+        if deciding.is_empty() || all && joined {
+            return None;
+        }
+        let ones: Vec<Option<(ElemId, ComponentType)>> = (def.branches.iter())
+            .map(|b| {
+                if !deciding.contains(b) {
+                    return Some(None);
+                }
+                let x = rd.one_elem(*b)?;
+                let x = rd.stands_in_element(*b, x).unwrap_or(x);
+                Some(Some((x, rd.elem_author_type(*b, x)?)))
+            })
+            .collect::<Option<_>>()?;
+        let an_input = ones.iter().flatten().any(|(_, ty)| ty.is_input());
+        (an_input || joined && !all).then_some(ones)
+    }
+
+    /// Make the component a tag is made from in each case of conditional
+    /// `cid`, for reference `m` ([`Self::make_case_ones`]), an input's its
+    /// value where `by_value`.
+    pub(super) fn make_case_one(&mut self, cid: ChoiceId, m: NodeId, by_value: bool) {
+        let Some(ones) = self.case_ones_of(cid) else {
+            return;
+        };
+        let read = |ty: ComponentType| -> Option<(ComponentType, Option<RefProp>)> {
+            if !by_value || !ty.is_input() {
+                return Some((ty, None));
+            }
+            let value = RefProp::named(ty, ty.default_prop()?)?;
+            match ty.sel_type(value.sel)? {
+                PropType::Is(of) => Some((of, Some(value))),
+                _ => None,
+            }
+        };
+        let types: Option<Vec<ComponentType>> = (ones.iter().flatten())
+            .map(|&(_, ty)| Some(read(ty)?.0))
+            .collect();
+        let joined = types.and_then(|types| crate::components::types::join(&types));
+        let Some(ty) = joined.filter(|ty| !ty.container()) else {
+            return;
+        };
+        let given: Vec<Given> = (ones.into_iter())
+            .map(|one| {
+                let Some((x, (ty, prop))) = one.and_then(|(x, ty)| Some((x, read(ty)?))) else {
+                    return Given::Nothing;
+                };
+                let p = self.ar.push_ref(RefPlan {
+                    then: None,
+                    hops: 0,
+                    steps: vec![Step::Elem(x)],
+                    prop,
+                    entries: Vec::new(),
+                    display: RefDisplay::Written,
+                    node: m,
+                });
+                Given::Is(p, ty)
+            })
+            .collect();
+        let branches = self.settled.choices[cid.index()].branches.clone();
+        let id = self.made_name(".=one".into());
+        self.make_in_branches(&branches, &given, ty, id, m);
+        self.settled.case_ones.insert(cid, id);
     }
 
     /// Name, in each case or option of the choices from `from` on, the title,

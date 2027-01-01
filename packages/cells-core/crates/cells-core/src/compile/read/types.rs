@@ -171,7 +171,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<RefId> {
-        self.stand_in_plan_of(ar, t, p, Self::one_component_cases)
+        self.stand_in_plan_of(ar, t, p, false)
     }
 
     /// [`stand_in_plan`](Self::stand_in_plan), of a conditional with no
@@ -182,7 +182,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<RefId> {
-        self.stand_in_plan_of(ar, t, p, Self::one_component_each_case)
+        self.stand_in_plan_of(ar, t, p, true)
     }
 
     /// The component types reference `p`, planned from template `t`, may
@@ -240,7 +240,7 @@ impl SourceReader<'_> {
         ar: &mut Arenas,
         t: TemplateId,
         p: RefId,
-        cases: impl Fn(&Self, ChoiceId) -> bool,
+        with_no_else: bool,
     ) -> Option<RefId> {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
@@ -256,9 +256,14 @@ impl SourceReader<'_> {
         if let Some(one) = self.stands_in_element(rt, re) {
             *stand_in.steps.last_mut().expect("a last step") = Step::Elem(one);
         } else if let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body
-            && cases(self, cid)
+            && let one = self.settled.case_ones.get(&cid).copied()
+            && match one {
+                Some(_) => with_no_else || self.choice(cid).conditions.ends_with(&[None]),
+                None if with_no_else => self.one_component_each_case(cid),
+                None => self.one_component_cases(cid),
+            }
         {
-            stand_in.steps.push(Step::Iface(cid, Box::new([])));
+            (stand_in.steps).push(Step::Iface(cid, one.into_iter().collect()));
         } else {
             return None;
         }
