@@ -101,6 +101,7 @@ impl Outlining<'_> {
     /// type's (ADR 0041, step 4). The read of the referent's type is
     /// recorded, so a box it names boxes the list (ADR 0032).
     pub(super) fn settle_over_values(&mut self) {
+        self.settle_written_maths();
         let mut settled = self.settle_written_lists();
         // One may extend another written after it, and one of a shape's
         // points take its dimension from one, so until none settles.
@@ -925,35 +926,89 @@ impl Outlining<'_> {
     /// ([`Self::settle_written_lists`]), a list as often as it is written.
     pub(super) fn lists_written_whole(&mut self) -> Vec<(TemplateId, ElemId)> {
         let d = self.dast;
+        let mut lists = Vec::new();
+        for (t, x) in self.written_whole(|rd, el| {
+            // An action's `target` is what it writes; an operator's
+            // (`<indexOf target>`) is what it reads.
+            let acts = el.component_type.def().triggers.is_some();
+            let attr = match d.attr_peek(el.node, "target") {
+                Some(a) if acts => Some(a),
+                Some(_) => None,
+                None if d.attr_peek(el.node, "list").is_some() => {
+                    d.attr_peek(el.node, "bindValueTo")
+                }
+                None => None,
+            };
+            attr.and_then(|a| rd.single_macro(a)).or_else(|| {
+                // A list input bound by its content, one reference
+                // (`<mathInput list>$l</mathInput>`), writes it as by
+                // `bindValueTo` (INTERACTION-1.7, #3610).
+                (acts_on_content(d, el.node)).then(|| one_content_macro(d, el.node))?
+            })
+        }) {
+            // A bare extend of a list passes the write to the list it
+            // extends (#4106): that list is the one written, and the
+            // extend is settled over the same value.
+            // A wrapper of one written is its component (LISTS-2.4).
+            self.lists_written(t, x, 0, &mut lists);
+        }
+        lists
+    }
+
+    /// The maths written as a pair that something writes whole, so that one
+    /// may come to have another number of entries (INTERACTION-1.6, #3444):
+    /// what an input is bound to, by `bindValueTo` or its content, or what
+    /// an update names, but one whose new value is written as a pair.
+    fn settle_written_maths(&mut self) {
+        let d = self.dast;
+        let pair = |nodes: &[NodeId]| {
+            let text = |&n: &NodeId| (d.kind(n) == NodeKind::Text).then(|| d.str(n));
+            let text: Option<String> = nodes.iter().map(text).collect();
+            text.is_some_and(|t| crate::compile::tuple_dims(&t) == Some(2))
+        };
+        let written = self.written_whole(|rd, el| {
+            let def = el.component_type.def();
+            if def.triggers.is_some() {
+                let new = d.attr_peek(el.node, "newValue")?;
+                return (!pair(d.attr_children(new)))
+                    .then(|| rd.single_macro(d.attr_peek(el.node, "target")?))?;
+            }
+            if !def.attributes.iter().any(|a| a.name == "bindValueTo") {
+                return None;
+            }
+            match d.attr_peek(el.node, "bindValueTo") {
+                Some(a) => rd.single_macro(a),
+                None if d.attr_peek(el.node, "prefill").is_some() => None,
+                None => one_content_macro(d, el.node),
+            }
+        });
+        for (t, x) in written {
+            let node = self.outlined(t).elems[x.index()].node;
+            if node != NodeId::NONE && d.str(node) == "math" && pair(d.children(node)) {
+                self.settled.rewritten_maths.insert((t, x));
+            }
+        }
+    }
+
+    /// The elements named whole by the reference `writes` finds in each
+    /// element, one as often as it is named.
+    fn written_whole(
+        &mut self,
+        writes: impl Fn(&Reader<'_>, &Elem) -> Option<NodeId>,
+    ) -> Vec<(TemplateId, ElemId)> {
+        let d = self.dast;
         let mut writers: Vec<(TemplateId, ElemId, NodeId)> = Vec::new();
         for (ti, tpl) in self.settled.templates.iter().enumerate() {
             for (ei, el) in tpl.elems.iter().enumerate() {
                 if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
                     continue;
                 }
-                // An action's `target` is what it writes; an operator's
-                // (`<indexOf target>`) is what it reads.
-                let acts = el.component_type.def().triggers.is_some();
-                let attr = match d.attr_peek(el.node, "target") {
-                    Some(a) if acts => Some(a),
-                    Some(_) => None,
-                    None if d.attr_peek(el.node, "list").is_some() => {
-                        d.attr_peek(el.node, "bindValueTo")
-                    }
-                    None => None,
-                };
-                let m = attr.and_then(|a| self.rd().single_macro(a)).or_else(|| {
-                    // A list input bound by its content, one reference
-                    // (`<mathInput list>$l</mathInput>`), writes it as by
-                    // `bindValueTo` (INTERACTION-1.7, #3610).
-                    (acts_on_content(d, el.node)).then(|| one_content_macro(d, el.node))?
-                });
-                if let Some(m) = m {
+                if let Some(m) = writes(&self.rd(), el) {
                     writers.push((TemplateId::from_index(ti), ElemId::from_index(ei), m));
                 }
             }
         }
-        let mut lists = Vec::new();
+        let mut found = Vec::new();
         for (t, e, m) in writers {
             let scope = self.outlined(t).elems[e.index()].name_scope;
             let rd = Reader::new(self.dast, &self.settled);
@@ -978,13 +1033,9 @@ impl Outlining<'_> {
             if !path.iter().all(|s| matches!(s, Step::Elem(_))) {
                 continue;
             }
-            // A bare extend of a list passes the write to the list it
-            // extends (#4106): that list is the one written, and the
-            // extend is settled over the same value.
-            // A wrapper of one written is its component (LISTS-2.4).
-            self.lists_written(t, x, 0, &mut lists);
+            found.push((t, x));
         }
-        lists
+        found
     }
 
     /// Whether list `x` of template `t` can be one over a value of its own:

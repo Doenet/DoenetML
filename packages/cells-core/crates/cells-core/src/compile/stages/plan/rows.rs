@@ -124,6 +124,12 @@ impl<'a> Rows<'a> {
         self.whole.settled().point_orders.contains(&(t, e))
     }
 
+    /// Whether math `e`, written as a pair, may come to have another number
+    /// of entries, as outlining settled it (#3444).
+    pub(super) fn may_change_its_entries(&self, t: TemplateId, e: ElemId) -> bool {
+        self.whole.settled().rewritten_maths.contains(&(t, e))
+    }
+
     /// The items of the repeat whose body is `sub` when they are several
     /// references' records (CHOICES-1.5), as outlining settled them.
     pub(super) fn record_set(&self, sub: TemplateId) -> Option<&'a RecordSet> {

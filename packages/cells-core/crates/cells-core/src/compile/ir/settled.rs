@@ -406,6 +406,9 @@ pub(in crate::compile) struct Settled {
     /// entry whose property the reference reads (`$l[2].matrixSize`,
     /// #4378), and the place of the indexed name in its path.
     pub(in crate::compile) entry_rows: HashMap<(TemplateId, ElemId, NodeId), (ElemId, usize)>,
+    /// The maths written as a pair that an input or an update may make a
+    /// tuple of another number of entries (#3444).
+    pub(in crate::compile) rewritten_maths: crate::fx::HashSet<(TemplateId, ElemId)>,
     /// By an unlinked container copy: the element written in the source
     /// whose DoenetML its content is read from, through the extends and
     /// copies its referent is made by. A name that DoenetML writes and

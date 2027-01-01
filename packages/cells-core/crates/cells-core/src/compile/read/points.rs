@@ -654,7 +654,8 @@ impl<'a> SourceReader<'a> {
             .collect();
         // Two fixed coordinates, or more than a point has.
         let fixed = crate::compile::tuple_dims(&text).is_some_and(|n| n != 3)
-            && !self.holds_a_listed_tuple(mt, me);
+            && !self.holds_a_listed_tuple(mt, me)
+            && !self.settled.rewritten_maths.contains(&(mt, me));
         !listed && !fixed
     }
 

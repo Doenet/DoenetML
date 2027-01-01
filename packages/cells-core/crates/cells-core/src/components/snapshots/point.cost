@@ -64,6 +64,6 @@ a point's coordinates from a text are the math it writes: cells 84 · essential 
 a point extended from a text-valued prop is refused: cells 35 · essential 5 · constant 24 · instrs 6 · components 7
 coordinates that are entries of lists of numbers and maths: cells 24 · essential 4 · constant 15 · instrs 5 · components 10
 a list in place of coordinates is a blank, with a warning; in xs, its items: cells 86 · essential 24 · constant 32 · instrs 23 · components 32
-an input that starts with an array gives a blank coordinate, with an info (#3371): cells 44 · essential 7 · constant 16 · instrs 21 · components 5
+an input that starts with an array gives a blank coordinate, with an info (#3371): cells 45 · essential 7 · constant 17 · instrs 21 · components 5
 a complex coordinate, and symbols in arithmetic over points, keep their math: cells 108 · essential 12 · constant 22 · instrs 69 · components 10
 refused: a list in xs whose count follows a value: cells 31 · essential 7 · constant 14 · instrs 8 · components 7

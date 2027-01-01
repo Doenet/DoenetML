@@ -693,7 +693,11 @@ pub(super) fn plan_as(
                     let kept = wiring.hidden(Source::computed(OpSpec::Mul, vec![shown, dims]));
                     let every = last_given.max(2);
                     let given = (0..every).all(|j| overrides_given[j]);
-                    let fallback = if given { every as f64 } else { NO_VALUE };
+                    let fallback = if given {
+                        every as f64
+                    } else {
+                        crate::program::MISSING
+                    };
                     Source::op(OpSpec::ZeroTo, vec![Arg::Own(kept), Arg::Const(fallback)]).into()
                 }
                 None => Wire::own(dims),
