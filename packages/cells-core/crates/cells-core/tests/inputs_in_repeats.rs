@@ -408,13 +408,13 @@ fn an_answer_grades_the_input_of_the_case_shown() {
     for rest in ["<award>4</award>", "4"] {
         for held in [shown.clone(), format!("<p>{shown}</p>")] {
             let mut doc = load(&format!(
-                r#"<booleanInput name="b"/><answer name="a">{held}{rest}</answer><p name="p">$a.creditAchieved $a.submittedResponses</p>"#
+                r#"<booleanInput name="b"/><answer name="a">{held}{rest}</answer><p name="p">$a.creditAchieved $a.submittedResponses $cc.i</p>"#
             ))
             .unwrap();
             common::type_into(&mut doc, "cc.i", "4");
             let a = doc.resolve_path("a").unwrap();
             doc.act(a, "submitAnswer", &[]);
-            assert_eq!(common::text(&doc, "p"), "1 4", "{held}{rest}");
+            assert_eq!(common::text(&doc, "p"), "1 4 4", "{held}{rest}");
         }
     }
     // With nothing to compare with it, or a value of another type, it is

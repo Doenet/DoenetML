@@ -178,9 +178,17 @@ impl Dast {
                         || ty.shows_equation()
                         || tag == "answer"
                         || ty.records_on_submit()
-                        || self.holds_input(k)
                     {
                         return None;
+                    } else if self.holds_input(k) {
+                        // Around an input, as a paragraph, unless it holds
+                        // an award too.
+                        let mut within = Vec::new();
+                        self.shown_in(k, &mut within);
+                        if within.contains(&"award") {
+                            return None;
+                        }
+                        Part::Input
                     } else {
                         Part::Stray
                     }
