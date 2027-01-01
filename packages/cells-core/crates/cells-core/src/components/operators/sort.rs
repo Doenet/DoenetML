@@ -360,7 +360,7 @@ fn component_operands(
     let vectors = !by_prop && !text && !written.is_empty() && {
         let mut all = true;
         for &p in &written {
-            all = all && ctx.reference_type(p)? == Some(ComponentType::Vector);
+            all = all && operand_type(ctx, p)? == Some(ComponentType::Vector);
         }
         all
     };
