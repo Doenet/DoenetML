@@ -380,6 +380,13 @@ fn is_one_argument(e: &Expr) -> bool {
     matches!(e, Expr::Seq(k, _) if !matches!(k, K::List | K::Set))
 }
 
+/// `e` with what a full simplify works out and the engine leaves
+/// ([`snapped`], [`super::matrices::multiplied`]); None where it has none.
+fn to_simplify(e: &Expr) -> Option<Expr> {
+    let snapped = snapped(e, &HashMap::new(), true);
+    super::matrices::multiplied(snapped.as_ref().unwrap_or(e)).or(snapped)
+}
+
 /// `e` with what the engine leaves of a value worked out ([`snapped`]).
 pub(super) fn worked_out(e: &Expr) -> Option<Expr> {
     snapped(e, &HashMap::new(), false)
@@ -1642,7 +1649,7 @@ impl Engine {
         use crate::program::SimplifyLevel as L;
         let e = &self.exprs[h.index()];
         let e = match level {
-            L::Numbers => me::evaluate_numbers(e),
+            L::Numbers => super::matrices::left_whole(e, me::evaluate_numbers),
             L::NumbersPreserveOrder => me::evaluate_numbers_preserve_order(e),
             L::NormalizeOrder => me::default_order(e),
         };
@@ -3210,7 +3217,7 @@ impl Engine {
     /// `h` simplified.
     pub fn simplify(&mut self, h: Handle) -> Handle {
         let e = &self.exprs[h.index()];
-        let e = me::simplify(snapped(e, &HashMap::new(), true).as_ref().unwrap_or(e));
+        let e = me::simplify(to_simplify(e).as_ref().unwrap_or(e));
         self.push(e)
     }
 
@@ -3233,7 +3240,7 @@ impl Engine {
             }
         }
         let e = &self.exprs[h.index()];
-        let e = snapped(e, &HashMap::new(), true).unwrap_or_else(|| e.clone());
+        let e = to_simplify(e).unwrap_or_else(|| e.clone());
         let e = if expand { me::expand(&e) } else { e };
         let e = me::simplify_with(&e, &set);
         self.push(e)
@@ -3241,7 +3248,8 @@ impl Engine {
 
     /// `h` expanded; it does not simplify first.
     pub fn expand(&mut self, h: Handle) -> Handle {
-        let e = me::expand(&self.exprs[h.index()]);
+        let e = &self.exprs[h.index()];
+        let e = me::expand(super::matrices::multiplied(e).as_ref().unwrap_or(e));
         self.push(e)
     }
 

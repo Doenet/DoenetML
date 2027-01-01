@@ -14,6 +14,7 @@ pub(crate) mod extrema;
 pub(crate) mod interpolate;
 pub(crate) mod latex_input;
 pub(crate) mod linear;
+pub(crate) mod matrices;
 pub(crate) mod ode;
 pub(crate) mod parse_opts;
 pub(crate) mod piecewise;

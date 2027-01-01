@@ -1329,11 +1329,6 @@ expectedFailures:
         reason: "the product is left"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4327"
-        reason: "the product is left"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1355,11 +1350,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4328"
-        reason: "sums, multiples, quotients and products of matrices are worked out"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4327"
         reason: "sums, multiples, quotients and products of matrices are worked out"
         fails:
             - "after the load: shows"
@@ -1467,11 +1457,6 @@ expect: { shows: '\begin{bmatrix} \frac{1}{2} & 1 \ \frac{3}{2} & 2 \end{bmatrix
 expectedFailures:
     js:
         ref: "#4328"
-        reason: "a tuple or a vector divided by a number is left, though a matrix is divided"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4327"
         reason: "a tuple or a vector divided by a number is left, though a matrix is divided"
         fails:
             - "after the load: shows"
