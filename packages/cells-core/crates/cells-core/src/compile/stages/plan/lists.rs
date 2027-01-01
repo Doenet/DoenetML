@@ -1306,7 +1306,7 @@ impl<'a> Planning<'a> {
     /// Whether reference `p` of template `t` names bare a conditional with no
     /// else, one [`Self::shown_item`] reads: it shows nothing at times.
     fn shows_none_at_times(&self, t: TemplateId, p: RefId) -> bool {
-        self.choice_shown(t, p)
+        self.choice_in_groups(t, p)
             .is_some_and(|cid| !self.rd.choice(cid).conditions.iter().any(Option::is_none))
     }
 
@@ -1324,7 +1324,7 @@ impl<'a> Planning<'a> {
     /// Whether reference `p` of template `t` names bare a conditional one of
     /// whose cases holds a list of a live length.
     fn shows_live_list(&self, t: TemplateId, p: RefId) -> bool {
-        self.choice_shown(t, p).is_some_and(|cid| {
+        self.choice_in_groups(t, p).is_some_and(|cid| {
             self.rd.choice(cid).branches.iter().any(|&b| {
                 self.rd.one_elem(b).is_some_and(|x| {
                     let ty = self.rd.referent_row(b, x).component_type;
@@ -1345,6 +1345,31 @@ impl<'a> Planning<'a> {
             return None;
         }
         let (rt, x) = self.choice_named(t, p)?;
+        self.choice_of(rt, x)
+    }
+
+    /// [`Self::choice_shown`], or that of the conditional a group of one
+    /// that `p` names holds (LISTS-2.4).
+    fn choice_in_groups(&self, t: TemplateId, p: RefId) -> Option<ChoiceId> {
+        self.choice_shown(t, p).or_else(|| {
+            let plan = &self.ar.refs[p.index()];
+            let &Step::Elem(mut x) = plan.steps.last()? else {
+                return None;
+            };
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return None;
+            }
+            let rt = self.last_step_in(t, p)?;
+            while let Some(k) = self.rd.one_held(rt, x) {
+                x = k;
+            }
+            self.choice_of(rt, x)
+        })
+    }
+
+    /// The conditional element `x` of template `rt` is, each case of which
+    /// holds one component of types that join.
+    fn choice_of(&self, rt: TemplateId, x: ElemId) -> Option<ChoiceId> {
         let row = self.rd.referent_row(rt, x);
         // A `<feedback>` shows by a choice too, and is itself.
         let written = self.rd.own_row(rt, x).node;
@@ -1367,12 +1392,20 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The conditional that reference `p` of template `t`, to a group, names
+    /// through groups of one; None for any other reference.
+    fn conditional_in_groups(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        self.through_one(t, p)
+            .filter(|&q| self.choice_shown(t, q).is_some())
+    }
+
     /// The conditional with no else that `pieces`, a list's children, are
     /// alone: a reference to its `choice`, 0 while it shows nothing.
     pub(super) fn shown_at_times(&mut self, t: TemplateId, pieces: &[ListPiece]) -> Option<RefId> {
         let [ListPiece::Reference(p) | ListPiece::Element(p)] = *pieces else {
             return None;
         };
+        let p = self.conditional_in_groups(t, p).unwrap_or(p);
         let mut plan = self.ar.refs[p.index()].clone();
         // The list made in each case of what it holds, where they hold
         // different numbers of values (#4581).
@@ -2462,6 +2495,13 @@ impl<'a> Planning<'a> {
             }
         }
         for piece in pieces.iter_mut() {
+            // A group of one conditional is it, and nothing while it shows
+            // nothing (LISTS-2.4, #4457).
+            if let ListPiece::Reference(p) | ListPiece::Element(p) = piece
+                && let Some(q) = self.conditional_in_groups(t, *p)
+            {
+                *p = q;
+            }
             if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece {
                 if matches!(piece, ListPiece::Reference(_)) {
                     self.rd.name_chosen(&mut self.ar, t, p);

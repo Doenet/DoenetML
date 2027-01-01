@@ -685,6 +685,7 @@ impl Dast {
                     }
                     _ => continue,
                 };
+                let choice = self.held_by_groups(choice, &named);
                 if self.str(choice) != "conditionalContent" {
                     continue;
                 }
@@ -753,6 +754,28 @@ impl Dast {
             }
         }
         out
+    }
+
+    /// What element `n` stands for where it is a group of one component or
+    /// one reference by name, and so on through those it holds (LISTS-2.4).
+    fn held_by_groups(&self, mut n: NodeId, named: &[(&str, NodeId)]) -> NodeId {
+        for _ in 0..64 {
+            if !self.is_in(n, &["group"]) || self.copy_kind(n).is_some() {
+                break;
+            }
+            let mut held = (self.children(n).iter()).filter(|&&k| !self.is_space(k));
+            let (Some(&k), None) = (held.next(), held.next()) else {
+                break;
+            };
+            let at = match self.kind(k) {
+                NodeKind::Element => Some(k),
+                NodeKind::Macro if !self.is_function_macro(k) => self.one_named(k, named),
+                _ => None,
+            };
+            let Some(at) = at else { break };
+            n = at;
+        }
+        n
     }
 
     /// Whether what a conditional's cases hold, `held`, is read alike only as

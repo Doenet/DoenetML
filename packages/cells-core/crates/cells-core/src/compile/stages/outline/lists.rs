@@ -597,7 +597,11 @@ impl Outlining<'_> {
     /// Whether element `x` of template `t` is a conditional with no else,
     /// each case of which holds one component: a list of it alone has no
     /// items while it shows nothing (#4273).
-    fn shows_none_at_times(&self, t: TemplateId, x: ElemId) -> bool {
+    fn shows_none_at_times(&self, t: TemplateId, mut x: ElemId) -> bool {
+        // A group of one stands for it (LISTS-2.4).
+        while let Some(k) = self.rd().one_held(t, x) {
+            x = k;
+        }
         matches!(self.outlined(t).elems[x.index()].body, Body::Choice(cid)
             if self.rd().one_component_each_case(cid) && !self.rd().one_component_cases(cid))
     }
