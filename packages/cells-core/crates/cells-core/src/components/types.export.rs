@@ -435,6 +435,9 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     }
     for p in t.prop_defs() {
         match p.from {
+            // What an action keeps is no attribute of its own (an answer's
+            // `numSubmissions`).
+            PropFrom::Attribute if p.written_by_action && p.attr.is_none() => {}
             PropFrom::Attribute => {
                 add(p.attr.unwrap_or(p.name), None);
             }
