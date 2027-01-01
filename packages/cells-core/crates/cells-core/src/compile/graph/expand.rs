@@ -1168,6 +1168,9 @@ impl<'c> Stamp<'c> {
                 }
                 At::Iter(s) => {
                     for root in self.root_children(s) {
+                        if crate::aggregate::AggregateTree::is_iteration_item(self, root) {
+                            continue;
+                        }
                         let (out, gates) = (&mut found, &mut gates);
                         let indexed = matches!(root, Comp::Made(m) if self.is_indexed(m));
                         if indexed || self.collected_as(root).gathered_by(component_type) {
@@ -1428,6 +1431,11 @@ impl<'c> Stamp<'c> {
         let first = out.len();
         let paragraphs = self.writes_paragraphs(c, component_type);
         for k in self.children(c) {
+            // What `$v` shows of a repeat's item is gathered, not the item,
+            // which is never drawn (ADR 0144).
+            if crate::aggregate::AggregateTree::is_iteration_item(self, k) {
+                continue;
+            }
             if paragraphs {
                 out.push(k);
                 continue;

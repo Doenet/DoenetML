@@ -193,7 +193,10 @@ impl<'a> Planning<'a> {
         {
             let mut wiring = ElemWiring::of(own_type);
             let choice = match self.rd.choice(cid).follows {
-                _ if by_iteration => Source::Leaf(Leaf::Scope(ScopeConst::IterIndex)),
+                _ if by_iteration => match self.rd.choice(cid).in_order {
+                    None => Source::Leaf(Leaf::Scope(ScopeConst::IterIndex)),
+                    Some(order) => Source::reference(order),
+                },
                 // The iteration the index names, or the blank, the last
                 // case, while it names none (#3811).
                 _ if let Some(by) = by_index => {

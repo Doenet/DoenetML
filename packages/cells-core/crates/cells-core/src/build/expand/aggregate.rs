@@ -676,6 +676,9 @@ impl<'c> Builder<'c> {
                 }
                 Resolved::Iter(repeat, s) => {
                     for c in self.iteration_components(repeat, s) {
+                        if self.is_iteration_item(c) {
+                            continue;
+                        }
                         let ty = self.collected_as(c);
                         let indexed =
                             self.indexed.contains_key(&c) || self.indexed_placed.contains_key(&c);

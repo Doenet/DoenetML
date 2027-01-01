@@ -1180,8 +1180,8 @@ impl<'a> Planning<'a> {
         if let Some(set) = self.rd.record_set(sub) {
             return self.plan_record_items(t, e, el, sub, set, body);
         }
-        // Over a `<sort>` or `<shuffle>` of components (LISTS-2.5): which one
-        // an iteration holds is the run's, and no item follows it yet.
+        // Over a `<sort>` or `<shuffle>` of components (LISTS-2.5) outlining
+        // made no cases for: which one an iteration holds is the run's.
         {
             let n = self.ar.refs.len();
             let ordered = self

@@ -13047,8 +13047,11 @@ impl<'a> SourceReader<'a> {
         for (i, c) in items.iter().enumerate() {
             let made = match body(c) {
                 _ if !several(c) => Some(1),
+                // Its children, a `$ref` to a component among them.
                 _ if let Some((x, _)) = ordered(c) => {
-                    i64::try_from(self.elem_children(t, x).len()).ok()
+                    let held = (self.outlined(t).elems[x.index()].children.iter())
+                        .filter(|c| !matches!(c, Child::Text(_)));
+                    i64::try_from(held.count()).ok()
                 }
                 Some((x, Body::Repeat { .. })) => self.written_iterations(t, x),
                 Some((_, Body::Choice(cid))) => self.choice(*cid).num_to_select.map(i64::from),

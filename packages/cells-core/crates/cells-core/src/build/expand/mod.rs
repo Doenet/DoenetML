@@ -3543,6 +3543,11 @@ impl<'c> Builder<'c> {
         let live = self.live_length_key(c);
         let paragraphs = self.writes_paragraphs(c, component_type);
         for e in self.child_comps(c) {
+            // What `$v` shows of a repeat's item is gathered, not the item,
+            // which is never drawn (ADR 0144).
+            if crate::aggregate::AggregateTree::is_iteration_item(self, e) {
+                continue;
+            }
             if paragraphs {
                 out.push(e);
                 continue;
