@@ -245,6 +245,13 @@ impl Graph for Cells<'_> {
             )
     }
 
+    fn joins(&self, node: GraphNode) -> bool {
+        matches!(
+            &self.g.defs[node.index()],
+            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::ListJoin { writes: true, .. })))
+        )
+    }
+
     fn shape_only(&self, node: GraphNode) -> bool {
         matches!(
             &self.g.defs[node.index()],

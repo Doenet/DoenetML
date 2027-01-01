@@ -83,6 +83,10 @@ pub(crate) trait Graph {
     /// entries write taking the first entry's (a tuple, `($a, 2$a)`,
     /// INTERACTION-2.4): each entry is a path of its own.
     fn first_wins(&self, node: Self::Node) -> bool;
+    /// Whether symbolic node `node` is a list joined of its parts, written
+    /// part by part: as [`Self::first_wins`], where each part writes one
+    /// value (`$m $m`). A sort's item writes one of several, by the order.
+    fn joins(&self, node: Self::Node) -> bool;
     /// Whether symbolic node `node` reads only its input's shape, the
     /// count of its entries (`numDimensions`, a gate on it, #2989): no
     /// entry an inverse writes changes it, so it is no path for a value.
@@ -288,6 +292,13 @@ impl Graph for ProgramGraph<'_> {
                         | super::SymKind::Join { writes: true, .. }
                 )
             )
+    }
+
+    fn joins(&self, node: InstrIdx) -> bool {
+        matches!(
+            self.instrs[node.index()].op,
+            Op::Sym(_, _, s, _) if matches!(self.syms[s.index()].kind, super::SymKind::ListJoin { writes: true, .. })
+        )
     }
 
     fn shape_only(&self, node: InstrIdx) -> bool {
@@ -826,7 +837,12 @@ impl<G: Graph> Walker<'_, G> {
             // An entry-by-entry node's entries are written each on its own,
             // the first write to a value winning (INTERACTION-2.4): the most
             // paths through one entry that writes `e`.
-            let first_wins = graph.first_wins(node);
+            let first_wins = graph.first_wins(node)
+                || graph.joins(node)
+                    && graph.inputs(node).all(|c| {
+                        memo.get(c.index())
+                            .is_none_or(|w| w.written.as_slice().len() < 2)
+                    });
             let writes_e = |c: G::Cell| {
                 memo.get(c.index())
                     .is_none_or(|w| w.written.as_slice().contains(&e))
