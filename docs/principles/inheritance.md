@@ -1597,8 +1597,7 @@ graphical object still: INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3.
 
 **Status.** Known violations: #3212 (every tag takes `disabled`, with no diagnostic, and a graphical
 object ignores it; a fixed input is drawn as if it took input), #5548 (the cells core: a changed
-`disabled` doesn't reach an extend when its container writes one), #5504 (the cells core: a click on a
-button that only turns a paginator's page is refused in a read-only document).
+`disabled` doesn't reach an extend when its container writes one).
 
 **Cases.**
 
@@ -1693,12 +1692,6 @@ steps:
     - { do: open, name: h, expect: { showsOf: [{ name: p, shows: c }, { name: n, shows: "3" }] } }
     - { do: typeText, name: ti, value: x, expect: { references: [{ ref: $ti, value: "" }] } }
     - { do: click, name: go, expect: { showsOf: [{ name: p, shows: a }, { name: n, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5504"
-        reason: "a click on the button is refused"
-        fails:
-            - 'after step 5 (click): Error: The document is read only.'
 ```
 
 ```yaml case

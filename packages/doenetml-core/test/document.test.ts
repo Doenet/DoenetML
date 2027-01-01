@@ -1300,6 +1300,41 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         ).toEqual([{ component: ti, property: "value", reason: "readOnly" }]);
         doc.dispose();
     });
+
+    it("leaves enabled, on a read-only document, a button that only turns a page or opens a hint (#5504)", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<paginator name="pg"><p>a</p><p>b</p><p>c</p></paginator><hint name="h"><p>k</p></hint><number name="n">1</number>
+                <callAction name="go" target="$pg" actionName="setPage" number="2"/>
+                <triggerSet name="both"><label>both</label><callAction target="$pg" actionName="setPage" number="3"/><callAction target="$h" actionName="revealHint"/></triggerSet>
+                <triggerSet name="mixed"><callAction target="$pg" actionName="setPage" number="1"/><updateValue target="$n" newValue="2"/></triggerSet>
+                <updateValue name="uv" target="$n" newValue="2"/>
+                <callAction name="off" target="$pg" actionName="setPage" number="1" disabled/>
+                <section disabled><callAction name="offIn" target="$pg" actionName="setPage" number="1"/></section>
+                <updateValue target="$n" newValue="5" triggerWith="$go"/>`,
+            flags: { readOnly: true },
+        });
+        const page = () =>
+            doc.readProperties(idOf(doc, "pg"), ["currentPage"]).currentPage;
+        const drawn = (name: string) =>
+            (doc.getTree().elements[idOf(doc, name)] as any).properties
+                .disabled;
+        expect(drawn("go")).toBe(false);
+        expect(doc.trigger(idOf(doc, "go")).ok).toBe(true);
+        expect(page()).toBe(2);
+        expect(drawn("both")).toBe(false);
+        expect(doc.trigger(idOf(doc, "both")).ok).toBe(true);
+        expect(page()).toBe(3);
+        expect(doc.readProperties(idOf(doc, "h"), ["open"]).open).toBe(true);
+        for (const name of ["mixed", "uv", "off", "offIn"]) {
+            expect(drawn(name), name).toBe(true);
+            expect(doc.trigger(idOf(doc, name)).ok, name).toBe(false);
+        }
+        expect(page()).toBe(3);
+        // What the press triggers besides is work, and is not done.
+        expect(doc.readProperties(idOf(doc, "n"), ["value"]).value).toBe(1);
+        doc.dispose();
+    });
 });
 
 describe("points and items", () => {

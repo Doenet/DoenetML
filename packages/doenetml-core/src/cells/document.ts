@@ -871,22 +871,28 @@ export class CellsDocument implements DoenetDocument {
     }
 
     trigger(componentIdx: ComponentIdx): Update {
-        return this._verb((bridge) => {
-            const c = this._componentOf(bridge, componentIdx);
-            const type = bridge.table.componentType(c);
-            if (TRIGGERED.has(type)) {
-                this._tick(bridge, bridge.core.trigger(c));
-                return true;
-            }
-            const click = CLICKED.get(type);
-            if (click) {
-                // A click, which fires the triggers that wait on it
-                // (ADR 0092).
-                this._tick(bridge, bridge.core.act_by_name(c, click));
-                return true;
-            }
-            return `Component ${componentIdx} (a \`<${type}>\`) is not a button or something clicked, so it cannot be triggered.`;
-        });
+        return this._verb(
+            (bridge) => {
+                const c = this._componentOf(bridge, componentIdx);
+                const type = bridge.table.componentType(c);
+                if (TRIGGERED.has(type)) {
+                    this._tick(bridge, bridge.core.trigger(c));
+                    return true;
+                }
+                const click = CLICKED.get(type);
+                if (click) {
+                    // A click, which fires the triggers that wait on it
+                    // (ADR 0092).
+                    this._tick(bridge, bridge.core.act_by_name(c, click));
+                    return true;
+                }
+                return `Component ${componentIdx} (a \`<${type}>\`) is not a button or something clicked, so it cannot be triggered.`;
+            },
+            {
+                navigation: (bridge) =>
+                    this._onlyNavigates(bridge, componentIdx),
+            },
+        );
     }
 
     revealSolution(componentIdx: ComponentIdx): Update {
@@ -1442,17 +1448,38 @@ export class CellsDocument implements DoenetDocument {
         });
     }
 
+    /** Whether component `id` is a button a read-only document leaves
+     * enabled, since it only turns pages or opens hints and solutions
+     * (`navigates`). The core still does nothing else it may ask for. */
+    _onlyNavigates(bridge: CellsBridge, id: ComponentIdx): boolean {
+        const c = bridge._componentById.get(id);
+        return (
+            c !== undefined &&
+            c !== NONE &&
+            TRIGGERED.has(bridge.table.componentType(c)) &&
+            !bridge.core.comp_disabled(c)
+        );
+    }
+
     /** A verb: `act` runs it, and returns whether it changed the state, or
-     * why it is refused. A read-only document takes none. */
+     * why it is refused. A read-only document takes none but a reader's
+     * `navigation`. */
     _verb(
         act: (bridge: CellsBridge) => boolean | string,
-        { navigation = false } = {},
+        {
+            navigation = false,
+        }: { navigation?: boolean | ((bridge: CellsBridge) => boolean) } = {},
     ): Update {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         // A reader's navigation (opening a solution) a read-only document
         // still takes (CORE-REQUESTS row 78, #4367).
-        if (this._readOnly() && !navigation) {
+        if (
+            this._readOnly() &&
+            !(typeof navigation === "function"
+                ? navigation(bridge)
+                : navigation)
+        ) {
             return this._refused("The document is read only.");
         }
         let outcome: boolean | string = false;
@@ -2556,6 +2583,40 @@ function targetProp(
     return name;
 }
 
+/** The actions of a `<callAction>` that turn a page, or open or close a hint
+ * or a solution. */
+const NAVIGATING_ACTIONS = new Set([
+    "setpage",
+    "revealhint",
+    "closehint",
+    "revealsolution",
+    "closesolution",
+]);
+
+/** Whether `node` is a button that only navigates (INHERITANCE-1.4, #5504): a
+ * `<callAction>` of one of those actions, or a `<triggerSet>` of them. */
+function navigates(node: DastElement): boolean {
+    const name = node.name.toLowerCase();
+    if (name === "triggerset") {
+        const pressed = node.children.filter(
+            (child): child is DastElement =>
+                child.type === "element" &&
+                child.name.toLowerCase() !== "label",
+        );
+        return pressed.length > 0 && pressed.every(navigates);
+    }
+    if (name !== "callaction") return false;
+    return Object.entries(node.attributes).some(
+        ([k, attribute]) =>
+            k.toLowerCase() === "actionname" &&
+            attribute.children.length === 1 &&
+            attribute.children[0].type === "text" &&
+            NAVIGATING_ACTIONS.has(
+                attribute.children[0].value.trim().toLowerCase(),
+            ),
+    );
+}
+
 /** `dast` as the draw flags say to draw it (ADR 0120, migration step 10):
  * with `graphRenderer`, every `<graph>` drawn by that renderer, whatever
  * its `renderer` attribute says; with `revealCascades`, every `<cascade>`
@@ -2604,7 +2665,8 @@ function drawnAs(
     const copy = structuredClone(dast);
     // Every element, walked here: the parser's `visit` would bring the
     // parser into the cells worker, which carries none.
-    const walk = (nodes: DastNodes[]) => {
+    // `held`: in something the author wrote a `disabled` on.
+    const walk = (nodes: DastNodes[], held = false) => {
         for (const node of nodes) {
             if (node.type !== "element") continue;
             if (node.name === "graph" && graphRenderer !== null) {
@@ -2617,6 +2679,7 @@ function drawnAs(
                 Object.keys(node.attributes).filter(
                     (k) => k.toLowerCase() === name.toLowerCase(),
                 );
+            const heldHere = named("disabled").length > 0;
             // Disabled from the document down (INHERITANCE-1.5), and
             // wherever a `disabled` is written: only what takes it is given
             // it (INHERITANCE-1.4).
@@ -2629,6 +2692,14 @@ function drawnAs(
                 if (named("disabled").length === 0) {
                     set(node, "disabled", "false");
                 }
+            } else if (
+                forceDisable &&
+                keepNavigation &&
+                !held &&
+                named("disabled").length === 0 &&
+                navigates(node)
+            ) {
+                set(node, "disabled", "false");
             } else if (forceDisable) {
                 const written = named("disabled");
                 if (node.name.toLowerCase() === "paginatorcontrols") {
@@ -2649,7 +2720,7 @@ function drawnAs(
                     set(node, k, "true");
                 }
             }
-            walk(node.children);
+            walk(node.children, held || heldHere);
         }
     };
     walk(copy.children);

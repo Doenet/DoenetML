@@ -208,13 +208,12 @@ describe("structure viewer group", () => {
             args: {},
         });
         const fb = element(bridge, "fb");
-        const shown = fb.children
-            .map((c: any) =>
-                typeof c === "string"
-                    ? c
-                    : bridge.flatDast().elements[c.id].data.props.value,
-            )
-            .join("");
-        expect(shown).toBe("Very close");
+        // Drawn as a feedback, a box of its own (#5936).
+        const shown = fb.children.map(
+            (c: any) => bridge.flatDast().elements[c.id],
+        );
+        expect(shown).toMatchObject([
+            { name: "feedback", children: ["Very close"] },
+        ]);
     });
 });
