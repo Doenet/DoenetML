@@ -173,7 +173,10 @@ impl Dast {
                 "feedback" | "solution" | "hint" => Part::Stray,
                 tag => {
                     let ty = ComponentType::from_tag(tag)?;
-                    if crate::components::PropType::Is(ty).value_kind().is_some() {
+                    // An atom or an ion is its math.
+                    if crate::components::PropType::Is(ty).value_kind().is_some()
+                        || ty.def().flags.math_in_math
+                    {
                         Part::Content
                     } else if !ty.is_block()
                         && ty.typing().map(|t| t.kind) != Some(TypeKind::Object)
