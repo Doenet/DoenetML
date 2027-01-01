@@ -99,3 +99,22 @@ fn a_change_alone_is_sent() {
     assert!(sent.contains(r#"\\frac{x}{2}"#), "{sent}");
     assert!(!sent.contains("now "), "{sent}");
 }
+
+#[test]
+fn one_response_is_drawn_as_the_value_it_is_of() {
+    for (read, as_drawn) in [("$P.y", "math \"-5\""), ("$n", "number null")] {
+        let mut doc = load(&format!(
+            r#"<graph><point name="P">(3,-5)</point></graph><number name="n">-5</number>
+            <answer name="a"><award><when>{read} &lt; 0</when></award></answer>
+            <p>sent $a.submittedResponses</p>"#
+        ))
+        .unwrap();
+        let mut view = View::new(&doc, DisplayFlags::default(), Default::default());
+        view.tree(&doc);
+        let a = doc.resolve_path("a").unwrap();
+        let tick = doc.act(a, "submitAnswer", &[]);
+        view.after_tick(&doc, &tick);
+        let tree = serde_json::to_value(view.tree(&doc)).unwrap();
+        assert_eq!(drawn(&tree, "sent "), [as_drawn], "{read}");
+    }
+}

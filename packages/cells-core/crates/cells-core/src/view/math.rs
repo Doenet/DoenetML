@@ -39,6 +39,26 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
 }
 
+/// Whether number `c` shows the one response of an answer that recorded a
+/// math (`$a.submittedResponse` of an answer comparing `$P.y`): what it
+/// records is a math as the value it is of is (TYPES-2.2).
+fn is_math_response(doc: &Document, c: CompIdx) -> bool {
+    let Some(&of) = doc.components.response_digits.get(&c) else {
+        return false;
+    };
+    let made = if doc
+        .component_type(of)
+        .plays(crate::components::Role::Response)
+    {
+        vec![of]
+    } else {
+        doc.response_components(of)
+    };
+    matches!(made[..], [r] if prop_cell(doc, r, "recorded")
+        .and_then(|cell| doc.text_of(doc.cells[cell.index()]))
+        .is_some_and(|told| told.split(' ').next() == Some("math")))
+}
+
 /// Whether number `c` is a reference to a coordinate (`$P.x`,
 /// `$v.head.y`, `$g.vertices[1].x`, each of `$P.xs`): the current core's are maths, so it is
 /// drawn as one, typeset where it is symbolic. A `<number>` an author
@@ -53,6 +73,9 @@ fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
             .filter(|&l| doc.written_tag(l).is_none())
             .and_then(owner_of)
     };
+    if is_math_response(doc, c) {
+        return true;
+    }
     let Some(owner) = owner_of(c).or_else(of_list) else {
         return false;
     };
