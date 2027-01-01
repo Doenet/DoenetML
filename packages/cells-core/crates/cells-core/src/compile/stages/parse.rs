@@ -389,7 +389,7 @@ impl Parsing<'_> {
             // it holds (#5918).
             for (name, p) in self.rd.attrs_of_cases(t, e) {
                 let at = def.attributes.iter().position(|a| a.name == name);
-                let value = record::AttrValue::Scalar(Source::reference(*p));
+                let value = record::AttrValue::Scalar(self.rd.shown_attr(t, e, *p));
                 record = match at {
                     Some(at) => record.map(|r| r.reading_attr(at, value)),
                     None => record,

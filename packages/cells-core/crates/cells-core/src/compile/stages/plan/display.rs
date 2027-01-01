@@ -107,6 +107,13 @@ impl Planning<'_> {
             if crate::compile::unread_derived(def) {
                 continue;
             }
+            // What the one shown says, of those a case or an option holds
+            // (#5918).
+            let of_cases = self.rd.attrs_of_cases(t, e);
+            if let Some(&(_, q)) = of_cases.iter().find(|(name, _)| name == def.name) {
+                self.tables[t.index()].plans[e.index()].props[pi] = self.rd.shown_attr(t, e, q);
+                continue;
+            }
             let written = if node == NodeId::NONE {
                 None
             } else {
@@ -199,6 +206,14 @@ impl Planning<'_> {
                 continue;
             }
             let Some(a) = d.attr_peek(node, echo.specified.unwrap_or(row.name)) else {
+                // What the one shown says, of those a case or an option
+                // holds (#5918).
+                let of_cases = self.rd.attrs_of_cases(t, e);
+                if let Some(&(_, q)) = of_cases.iter().find(|(name, _)| name == row.name) {
+                    let port = self.hide(t, e, self.rd.shown_attr(t, e, q));
+                    self.planned.echoes.insert((node, op), port);
+                    continue;
+                }
                 // Whether a drag moves a value a graph draws at its anchor,
                 // and where it is from its anchor, not written: a value of
                 // its own, the default to start, which a request may set
@@ -1532,6 +1547,18 @@ impl Planning<'_> {
             _ => Source::reference(q),
         };
         self.tables[t.index()].plans[e.index()].props[pi] = source;
+    }
+
+    /// One that holds what a case or an option holds is hidden as the
+    /// component shown says, where the cases say it differently (#5918).
+    pub(super) fn hide_as_the_one_shown(&mut self, t: TemplateId, e: ElemId) {
+        let of_cases = self.rd.attrs_of_cases(t, e);
+        let Some(&(_, q)) = of_cases.iter().find(|(name, _)| name == "hide") else {
+            return;
+        };
+        if let Some(pi) = self.rd.own_row(t, e).component_type.prop_index("hide") {
+            self.tables[t.index()].plans[e.index()].props[pi] = self.rd.shown_attr(t, e, q);
+        }
     }
 
     /// What extends or copies a group of one, read as its one component,

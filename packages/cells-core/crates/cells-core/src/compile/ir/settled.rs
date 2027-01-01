@@ -648,3 +648,22 @@ pub(crate) enum AddedPart {
     /// place, else none.
     Gate { digit: u32, base: u32, log: RefId },
 }
+
+impl Settled {
+    /// Add to `given`, in order, the settings that what holds a case or an
+    /// option reads from the component shown ([`Self::attrs_of_cases`]).
+    pub(in crate::compile) fn settings_of_cases(&self, given: &mut Vec<(NodeId, &'static str)>) {
+        if self.attrs_of_cases.is_empty() {
+            return;
+        }
+        #[allow(clippy::iter_over_hash_type, reason = "sorted after")]
+        for (&(t, e), attrs) in &self.attrs_of_cases {
+            let el = &self.templates[t.index()].elems[e.index()];
+            given.extend(attrs.iter().filter_map(|(name, _)| {
+                let name = crate::components::derived::setting_read(el.component_type, name)?;
+                Some((el.node, name))
+            }));
+        }
+        crate::order::InOrder::order(given.as_mut_slice());
+    }
+}

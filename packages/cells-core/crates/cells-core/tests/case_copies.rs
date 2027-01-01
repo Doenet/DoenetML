@@ -215,3 +215,70 @@ fn one_with_content_of_its_own_reads_the_attributes_of_the_one_shown() {
     assert_eq!(codes(&doc), [""; 0]);
     assert!(["-3 10", "-10 7"].contains(&shown(&doc, "p").as_str()));
 }
+
+/// So are `hide`, a section's `boxed` and whether a graph's axis is drawn.
+#[test]
+fn one_with_content_of_its_own_has_the_settings_of_the_one_shown() {
+    let cases = |one: &str, other: &str, more: &str| {
+        format!(
+            r#"<booleanInput name="b"/><setup><conditionalContent name="c"><case condition="$b">{one}</case><else>{other}</else></conditionalContent></setup>{more}"#
+        )
+    };
+    let graph = cases(
+        r#"<graph name="g" displayXAxis="false"/>"#,
+        r#"<graph name="g" displayYAxis="false"/>"#,
+        r#"<graph name="k" extend="$c.g"><point/></graph><p name="p">$k.displayXAxis $k.displayYAxis</p>"#,
+    );
+    let mut doc = load(&graph).unwrap();
+    assert_eq!(codes(&doc), [""; 0]);
+    assert_eq!(shown(&doc, "p"), "true false");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(shown(&doc, "p"), "false true");
+
+    let section = cases(
+        r#"<section name="g" hide><p>one</p></section>"#,
+        r#"<section name="g" boxed><p>two</p></section>"#,
+        r#"<div name="d"><section name="k" extend="$c.g"><p>more</p></section></div>"#,
+    );
+    let read = r#"<p name="p">$k.hide $k.boxed</p>"#;
+    let mut doc = load(&format!("{section}{read}")).unwrap();
+    assert_eq!(codes(&doc), [""; 0]);
+    assert_eq!(shown(&doc, "p"), "false true");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(shown(&doc, "p"), "true false");
+
+    // Drawn so where nothing reads them.
+    let mut doc = load(&section).unwrap();
+    let k = doc.resolve_path("k").unwrap();
+    assert_eq!(doc.attr_through(k, "boxed").as_deref(), Some("true"));
+    assert!(shown(&doc, "d").contains("more"));
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(doc.attr_through(k, "boxed").as_deref(), Some("false"));
+    assert!(!shown(&doc, "d").contains("more"));
+}
+
+/// A copy's own start at those of the option picked, and change alone.
+#[test]
+fn a_copy_with_content_of_its_own_starts_at_the_attributes_of_the_one_picked() {
+    let mut doc = load(
+        r#"<setup><select name="c"><option><graph name="g" xMin="-3" displayXAxis="false"/></option><option><graph name="g" xMin="-3" displayYAxis="false" xMax="10"/></option></select></setup><graph name="k" copy="$c.g"><point/></graph><p name="p">$k.xMin $k.xMax</p><p name="q">$c.g.xMin $c.g.xMax</p><p name="r">$k.displayXAxis $k.displayYAxis</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes(&doc), [""; 0]);
+    assert_eq!(shown(&doc, "p"), "-3 10");
+    assert!(["true false", "false true"].contains(&shown(&doc, "r").as_str()));
+    set(&mut doc, "k", "xMin", -5.0);
+    assert_eq!(shown(&doc, "p"), "-5 10");
+    assert_eq!(shown(&doc, "q"), "-3 10");
+}
+
+#[test]
+fn a_copy_of_a_section_picked_has_its_settings() {
+    let doc = load(
+        r#"<setup><select name="c"><option><section name="g" boxed hide="false"><p>a</p></section></option><option><section name="g" boxed="true"><p>b</p></section></option></select></setup><section name="k" copy="$c.g"><p>more</p></section><p name="p">$k.boxed $k.hide</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes(&doc), [""; 0]);
+    assert_eq!(shown(&doc, "p"), "true false");
+    assert!(shown(&doc, "k").contains("more"));
+}

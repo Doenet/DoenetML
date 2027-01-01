@@ -58,6 +58,16 @@ impl<'a> Rows<'a> {
         Rows { whole }
     }
 
+    /// [`Reader::shown_attr`].
+    pub(super) fn shown_attr(&self, t: TemplateId, e: ElemId, p: RefId) -> Source {
+        self.whole.shown_attr(t, e, p)
+    }
+
+    /// [`Reader::attrs_of_cases`].
+    pub(super) fn attrs_of_cases(&self, t: TemplateId, e: ElemId) -> &'a [(String, RefId)] {
+        self.whole.attrs_of_cases(t, e)
+    }
+
     /// Whether `e` is a list whose `extend` is read as its content, as
     /// outlining settled it.
     pub(super) fn extends_as_content(&self, t: TemplateId, e: ElemId) -> bool {

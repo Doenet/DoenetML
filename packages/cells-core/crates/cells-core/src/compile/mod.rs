@@ -1811,7 +1811,10 @@ impl Compiler {
         boxes.enter(Stage::Plan);
         // A derived prop nothing in the document names is not planned
         // (ADR 0127).
-        let given_settings = crate::components::derived::given_settings(dast);
+        let mut given_settings = crate::components::derived::given_settings(dast);
+        // One that holds what a case or an option holds is given the
+        // settings of the one shown (#5918).
+        settled.settings_of_cases(&mut given_settings);
         let (names, by_path) = read_names(dast, &given_settings);
         READ_NAMES.with(|r| *r.borrow_mut() = Some(names));
         PATH_NAMES.with(|r| *r.borrow_mut() = Some(by_path));

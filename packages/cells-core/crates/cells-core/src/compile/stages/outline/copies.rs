@@ -370,7 +370,11 @@ impl Outlining<'_> {
             let el = &self.outlined(t).elems[e.index()];
             (el.node, el.component_type, el.copy)
         };
-        if copy.unlinked() || own == NodeId::NONE {
+        // A copy has values of its own, which start at the source's: those
+        // of a select's pick, which never changes. A conditional's would
+        // follow the case shown, and so be no copy's own.
+        let picked = matches!(whole.steps[..], [.., Step::Item(Collection::Picks, _), _]);
+        if copy.unlinked() && !picked || own == NodeId::NONE {
             return false;
         }
         let mut read: Vec<(String, RefProp)> = Vec::new();
@@ -384,23 +388,43 @@ impl Outlining<'_> {
                 if written == "name" || d.attr_peek(own, written).is_some() {
                     continue;
                 }
+                // A copy of one a reference gives stays live (COPIES-1.6).
+                let literal = d
+                    .attr_peek(node, written)
+                    .is_some_and(|a| self.rd().attr_text(a).is_some());
+                if copy.unlinked() && !literal {
+                    return false;
+                }
                 // One made from another has that one's attributes too.
                 if crate::dast::is_extend_attr(written) {
                     return false;
                 }
                 let decl = (ty.def().attributes.iter()).find(|a| {
                     a.name.eq_ignore_ascii_case(written)
-                        && matches!(
-                            a.kind,
-                            AttrKind::Scalar | AttrKind::Value | AttrKind::Flag { .. }
-                        )
+                        && match a.kind {
+                            AttrKind::Scalar | AttrKind::Value | AttrKind::Flag { .. } => true,
+                            // The prop says whether one is drawn, not by
+                            // which word.
+                            AttrKind::FlagOrWords(_) => {
+                                let text = d.attr_peek(node, written);
+                                let text = text.and_then(|a| self.rd().attr_text(a));
+                                text.is_some_and(|text| {
+                                    ["", "true", "false"]
+                                        .iter()
+                                        .any(|w| text.trim().eq_ignore_ascii_case(w))
+                                })
+                            }
+                            _ => false,
+                        }
                 });
-                let Some((decl, prop)) = decl.and_then(|a| Some((a, RefProp::named(ty, a.name)?)))
+                let name = decl.map(|a| a.name);
+                let name = name.or_else(|| crate::components::derived::setting_read(ty, written));
+                let Some((name, prop)) = name.and_then(|n| Some((n, RefProp::named(ty, n)?)))
                 else {
                     return false;
                 };
-                if !read.iter().any(|(name, _)| name == decl.name) {
-                    read.push((decl.name.to_string(), prop));
+                if !read.iter().any(|(n, _)| n == name) {
+                    read.push((name.to_string(), prop));
                 }
             }
         }

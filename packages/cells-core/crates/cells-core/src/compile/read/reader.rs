@@ -367,6 +367,16 @@ impl<'a> Reader<'a> {
         (self.settled.attrs_of_cases.get(&(t, e))).map_or(&[], |attrs| &attrs[..])
     }
 
+    /// The attribute of the component shown that `p` names
+    /// ([`Self::attrs_of_cases`]), as `e` has it: a copy's own value, which
+    /// starts there.
+    pub(in crate::compile) fn shown_attr(&self, t: TemplateId, e: ElemId, p: RefId) -> Source {
+        match self.outlined(t).elems[e.index()].copy.unlinked() {
+            true => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, Sel::Whole)))),
+            false => Source::reference(p),
+        }
+    }
+
     /// What outlining settled.
     pub(in crate::compile) fn settled(&self) -> &'a Settled {
         self.0.settled

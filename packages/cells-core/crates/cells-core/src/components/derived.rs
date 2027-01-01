@@ -2000,6 +2000,27 @@ fn settings_of(ty: ComponentType) -> impl Iterator<Item = &'static str> {
         })
 }
 
+/// The setting `written` of `ty` whose prop holds all it says: its `hide`,
+/// or an echo of a flag (`boxed`).
+pub(crate) fn setting_read(ty: ComponentType, written: &str) -> Option<&'static str> {
+    if crate::dast::same_attr("hide", written) {
+        return Some("hide");
+    }
+    let own = ty.prop_defs().iter().find(|d| {
+        crate::dast::same_attr(d.name, written) && d.echo.is_some() && d.boolean && !d.private
+    });
+    if let Some(own) = own {
+        return Some(own.name);
+    }
+    (echoes_of(ty).map(|(_, d)| d))
+        .find(|d| {
+            crate::dast::same_attr(d.name, written)
+                && d.echo
+                    .is_some_and(|e| e.boolean() && e.specified.is_none() && !e.drawn)
+        })
+        .map(|d| d.name)
+}
+
 /// The settings ([`settings_of`]) of `dast` whose value the view reads
 /// from the prop that holds it, as what is written doesn't say it: each an
 /// element writes with a reference, by element, and, where the document
