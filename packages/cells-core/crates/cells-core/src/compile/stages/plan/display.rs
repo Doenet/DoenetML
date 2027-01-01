@@ -1344,6 +1344,9 @@ impl Planning<'_> {
                     attr,
                     text: text.trim().to_string(),
                 },
+                // One with settings of its own follows the value (a
+                // `<repeatForSequence>`).
+                None if row.component_type.prop_index(name).is_some() => continue,
                 None => Error::UnsupportedAttribute {
                     tag: self.rd.written_tag(t, e),
                     attr,

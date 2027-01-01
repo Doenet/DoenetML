@@ -852,7 +852,8 @@ fn as_displayed(
     p: RefId,
     math: Option<Port>,
 ) -> Source {
-    let by = match ctx.shown_by(p) {
+    let (by, around) = ctx.shown_by(p);
+    let by = match by {
         Some(ShownBy::Text(text)) => return Source::reference(text),
         Some(ShownBy::Itself(q)) => {
             // A number read from a math (an entry of a list of numbers) is
@@ -887,13 +888,27 @@ fn as_displayed(
         Some(math) => wiring.hidden(Source::value_of(math, math)),
         None => wiring.hidden(Source::reference(p)),
     };
+    let own = by.unwrap_or([None; 6]).map(|setting| match setting {
+        Some(Setting::Of(q)) => wiring.hidden(Source::reference(q)),
+        Some(Setting::Written(v)) => wiring.hidden(Source::constant(v)),
+        None => not_given,
+    });
     let mut args = vec![math.unwrap_or(not_given), value];
-    for setting in by.unwrap_or([None; 6]) {
-        args.push(match setting {
-            Some(Setting::Of(q)) => wiring.hidden(Source::reference(q)),
-            Some(Setting::Written(v)) => wiring.hidden(Source::constant(v)),
-            None => not_given,
-        });
+    for (k, v) in (around.map_or([NO_VALUE; 6], |a| a.0).into_iter()).enumerate() {
+        if v.is_nan() {
+            args.push(own[k]);
+            continue;
+        }
+        // What its containers write, where it says nothing itself; digits
+        // and decimals are one: neither where the other is given (#3214).
+        let mut fill = wiring.hidden(Source::constant(v));
+        if let Some(&other) = [own[1], own[0]].get(k) {
+            let given = wiring.hidden(Source::computed_k(OpSpec::Mul, other, 0.0));
+            let free = wiring.hidden(Source::computed_k(OpSpec::NanTo, given, 1.0));
+            let some = wiring.hidden(Source::computed_k(OpSpec::Mul, free, v));
+            fill = wiring.hidden(Source::computed(OpSpec::Div, vec![some, free]));
+        }
+        args.push(wiring.hidden(Source::computed(OpSpec::NanTo, vec![own[k], fill])));
     }
     let text = SymKind::MathText {
         latex: false,

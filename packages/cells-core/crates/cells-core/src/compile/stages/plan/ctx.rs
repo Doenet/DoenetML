@@ -4884,9 +4884,14 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whose display settings the value `p` names shows by in a text
-    /// ([`Planning::shown_by`]); None for the usual ones.
-    pub(crate) fn shown_by(&mut self, p: RefId) -> Option<super::ShownBy> {
-        self.p.shown_where_it_is(self.t, p)
+    /// ([`Planning::shown_by`]); None for the usual ones. And what the
+    /// containers around it write, where those say nothing (#3214).
+    pub(crate) fn shown_by(
+        &mut self,
+        p: RefId,
+    ) -> (Option<super::ShownBy>, Option<crate::document::Settings>) {
+        let by = self.p.shown_by(self.t, p);
+        (by, self.p.settings_around_named(self.t, p))
     }
 
     /// The display settings the math `p` names holds, by which a number

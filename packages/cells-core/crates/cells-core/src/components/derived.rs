@@ -2111,11 +2111,12 @@ pub(crate) fn ignores_setting(ty: ComponentType, name: &str) -> bool {
 
 /// Whether what is written on a `ty` of the display settings is what is in it
 /// shows by, at every level (INHERITANCE-1.5, #3214). A `<module>`'s
-/// attributes are those it declares.
+/// attributes are those it declares. One with settings of its own passes
+/// them where it only holds what is in it (a `<repeatForSequence>`).
 pub(crate) fn passes_settings(ty: ComponentType) -> bool {
     ty != ComponentType::Module
-        && (ty.container() || ty.structure_kind().is_some())
-        && ty.prop_index("displayDigits").is_none()
+        && (ty.structure_kind().is_some()
+            || (ty.container() && ty.prop_index("displayDigits").is_none()))
 }
 
 /// How the settings a container writes fill in what derived row `op` reads of
