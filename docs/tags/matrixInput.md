@@ -815,14 +815,6 @@ expectedFailures:
         reason: "a value typed in the box leaves NaN"
         fails:
             - 'after step 1 (typeMath): p shows'
-    cells:
-        ref: "#4937"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<matrixInput name=\"m\"'
-            - 'after the load: unexpected error doenet-e0104 at "$n"'
-            - 'after step 1 (typeMath): Error: can''t type into'
 ```
 
 ### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
@@ -888,14 +880,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & 2 \end{bmatrix}' }] }
 steps:
     - { do: typeMath, name: m, box: [1, 2], value: "7", expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & 7 \end{bmatrix}' }] } }
-expectedFailures:
-    cells:
-        ref: "#4937"
-        reason: "refused with cells-unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<matrixInput name=\"m\"'
-            - 'after step 1 (typeMath): Error: can''t type into'
 ```
 
 ## Reading what is typed

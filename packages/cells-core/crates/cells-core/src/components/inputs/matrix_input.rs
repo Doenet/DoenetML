@@ -221,10 +221,29 @@ pub(crate) mod bound {
             Error::Unsupported("<matrixInput bindValueTo> with no reference".into())
         })?;
         let at = Props::PORTS;
-        let id = ctx
-            .operand_expr(&Source::reference(p))
-            .expect("a reference has an expression");
         let mut wiring = ElemWiring::of(ctx.component_type());
+        let value = Source::reference(p);
+        // The math it names; where the type pass finds a number there, the
+        // math that number is, which an entry writes as its number
+        // (INTERACTION-1.1, #4937).
+        let id = (ctx.operand_expr(&value)).expect("a reference has an expression");
+        let math = Source::Flow(Flow::MathHandle(id, Post::None));
+        let kind = ctx.ref_kind(p);
+        let bound = if matches!(kind, Some(ValueKind::Number | ValueKind::Math))
+            && ctx.expr_is_numeric(id)
+        {
+            let number = wiring.hidden(Source::op(
+                OpSpec::Sym(SymKind::NumberAsMath {
+                    writes: true,
+                    symbolic: kind == Some(ValueKind::Math),
+                }),
+                vec![Arg::Ref(p, crate::compile::ir::Sel::Whole)],
+            ));
+            let math = wiring.hidden(math);
+            Source::held_of(math, number)
+        } else {
+            math
+        };
         // The largest grid it has had (ADR 0094): a student's state, which
         // a resize fills the entries it adds from, as the current core's
         // boxes keep what was typed into them.
@@ -254,8 +273,10 @@ pub(crate) mod bound {
         let none_asked = ctx
             .attr_fixed_text("showSizeControls")
             .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"));
-        if fixed.is_some() && !none_asked {
-            let written = ctx.ref_written(p);
+        if let Some(tag) = fixed.filter(|_| !none_asked) {
+            // One written in the input has no name of the author's.
+            let written = Some(ctx.ref_written(p)).filter(|w| !w.starts_with("$..="));
+            let written = written.unwrap_or_else(|| format!("<{tag}>"));
             ctx.info_at_attribute(
                 None,
                 "cells-matrix-size-controls",
@@ -280,7 +301,7 @@ pub(crate) mod bound {
             expr: Source::aggregate(super::grid(at.numRows, at.numColumns, false)).into(),
             numRows: size(false),
             numColumns: size(true),
-            bound: Source::Flow(Flow::MathHandle(id, Post::None)).into(),
+            bound: bound.into(),
             sizeFixed: Source::constant(if fixed.is_some() { 1.0 } else { 0.0 }).into(),
         });
         Ok(wiring)
