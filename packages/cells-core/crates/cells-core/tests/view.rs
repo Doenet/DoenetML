@@ -6550,7 +6550,7 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
            <graph><slopeField name="a"><function through="(0,0) (1,1) (2,0)"/></slopeField>
            <slopeField name="b">$g</slopeField>
            <slopeField name="c">$h</slopeField>
-           <slopeField name="d"><function numOutputs="1">(x, y)</function></slopeField>
+           <slopeField name="d"><function numOutputs="1">x + y</function></slopeField>
            <vectorField name="e"><function through="(0,0) (1,1) (2,0)"/></vectorField>
            <slopeField name="f">y - x</slopeField>
            <slopeField name="i"><piecewiseFunction><function domain="(-inf, 0]">x</function><function domain="(0, inf)">-x</function></piecewiseFunction></slopeField>
@@ -6591,8 +6591,36 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
     assert_eq!(d["fDefinitions"][0]["numOutputs"], 1.0);
     assert_eq!(
         d["fDefinitions"][0]["formula"],
-        serde_json::json!(["tuple", "x", "y"])
+        serde_json::json!(["+", "x", "y"])
     );
+}
+
+/// Ones that aren't its formula's are an error at them, and read as not
+/// written: the field has a function of two (function.outputs, #5968).
+#[test]
+fn a_fields_function_has_its_formulas_outputs() {
+    for (field, written, formula, have) in [
+        ("slopeField", "1", "(x, y)", false),
+        ("slopeField", "2", "x + y", true),
+        ("vectorField", "1", "(x, y)", true),
+        ("vectorField", "2", "x + y", false),
+    ] {
+        let doc = load(&format!(
+            r#"<graph><{field} name="d"><function numOutputs="{written}">{formula}</function></{field}></graph>"#
+        ))
+        .unwrap();
+        let (view, root) = view(&doc, DisplayFlags::default());
+        let d = props(element(&root, &view, &doc, "d"));
+        assert_eq!(d["haveFunction"], have, "{field} {written}");
+        let codes: Vec<&str> = (doc.diagnostics().iter().map(|d| d.code))
+            .filter(|c| *c != "doenet-a0001")
+            .collect();
+        let mut expected = vec!["cells-bad-attribute-value"];
+        if !have {
+            expected.push("doenet-w0122");
+        }
+        assert_eq!(codes, expected, "{field} {written}");
+    }
 }
 
 /// A region with fewer than two functions has none and draws nothing, a

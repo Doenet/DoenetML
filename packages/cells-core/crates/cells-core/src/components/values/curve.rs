@@ -1507,32 +1507,11 @@ struct Outputs {
 /// reference that may bring entries, its value's count at each moment, the
 /// one written being what it is planned with.
 fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, toks: &[Token]) -> Result<Outputs> {
-    // A formula in parentheses, as an evaluation inlined is, is that formula
-    // (#5834).
-    let mut toks = toks;
-    while let Some(inner) = crate::compile::ir::expr::unwrap_parens(toks)
-        && vector_entries(toks).is_some_and(|entries| entries.len() == 1)
-    {
-        toks = inner;
-    }
     let written = match attrs.numOutputs.clone()? {
         m if m.is_nan() => None,
         m => Some(m),
     };
-    let entries = vector_entries(toks);
-    // An entry that is a list's reference is each of its items.
-    let known = match &entries {
-        Some(entries) => !entries.iter().any(|entry| match entry[..] {
-            [Token::Cell(p)] => p == RefId::NONE || ctx.is_a_list_given(p),
-            _ => false,
-        }),
-        // A tuple may be inside it, in a sum, or as the formula of a
-        // function it evaluates (#5834).
-        None => {
-            !(toks.iter()).any(|t| matches!(t, Token::Cell(_) | Token::Opaque(_) | Token::Comma))
-        }
-    };
-    let own = entries.map_or(1, |entries| entries.len().max(1));
+    let (own, known) = formula_outputs(ctx, toks);
     if known {
         if let Some(m) = written {
             settled_count(ctx, "numOutputs", m, Wanted::Outputs(own), |m| m == own);
@@ -1548,6 +1527,33 @@ fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, toks: &[Token]) -> Resu
         planned: written.unwrap_or(own),
         live: true,
     })
+}
+
+/// How many outputs the formula `toks` gives as it is written, and whether
+/// no reference in it may bring others.
+pub(crate) fn formula_outputs(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> (usize, bool) {
+    // A formula in parentheses, as an evaluation inlined is, is that formula
+    // (#5834).
+    let mut toks = toks;
+    while let Some(inner) = crate::compile::ir::expr::unwrap_parens(toks)
+        && vector_entries(toks).is_some_and(|entries| entries.len() == 1)
+    {
+        toks = inner;
+    }
+    let entries = vector_entries(toks);
+    // An entry that is a list's reference is each of its items.
+    let known = match &entries {
+        Some(entries) => !entries.iter().any(|entry| match entry[..] {
+            [Token::Cell(p)] => p == RefId::NONE || ctx.is_a_list_given(p),
+            _ => false,
+        }),
+        // A tuple may be inside it, in a sum, or as the formula of a
+        // function it evaluates (#5834).
+        None => {
+            !(toks.iter()).any(|t| matches!(t, Token::Cell(_) | Token::Opaque(_) | Token::Comma))
+        }
+    };
+    (entries.map_or(1, |entries| entries.len().max(1)), known)
 }
 
 /// An info at load at each setting of a function that a reader can make

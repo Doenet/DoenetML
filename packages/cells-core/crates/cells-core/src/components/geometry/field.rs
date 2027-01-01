@@ -14,7 +14,7 @@ use crate::components::define::*;
 use crate::components::values::curve::{
     self as function, domain_of, formula_binds, n_variables, plan_domains,
 };
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, Wanted};
 use crate::program::Post;
 
 /// What a field is among the two, which its planner reads: how many
@@ -435,13 +435,26 @@ fn plan_function(
             by_formula(),
         ));
     }
-    // Its outputs: its `numOutputs` where written, as a function's, else
-    // its formula's entries (`numOutputs="1"` over `(x, y)` its first).
-    let written_outputs = f.numOutputs.clone()?;
-    let m = if written_outputs >= 1.0 {
-        written_outputs.round() as usize
+    // Its outputs, as a function's: its formula's entries, a `numOutputs`
+    // of another count being an error at it, read as not written
+    // (function.outputs, #5968). It stands where a reference in the formula
+    // may bring others.
+    let written = f.numOutputs.clone()?;
+    let (own, known) = function::formula_outputs(ctx, &toks);
+    let m = if !known && written >= 1.0 {
+        written.round() as usize
     } else {
-        vector_entries(&toks).map_or(1, |entries| entries.len().max(1))
+        if !toks.is_empty() && !written.is_nan() && written != own as f64 {
+            let text = (ctx.attr_fixed_text_of(member.node, "numOutputs"))
+                .map_or_else(|| written.to_string(), |(t, _)| t.trim().to_string());
+            let error = Error::BadParameter {
+                attr: "numOutputs".into(),
+                text,
+                wanted: Wanted::Outputs(own),
+            };
+            ctx.error_at_member(member, &error);
+        }
+        own
     };
     if toks.is_empty() || m != field.outputs {
         if !toks.is_empty() {
