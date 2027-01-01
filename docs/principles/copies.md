@@ -2850,6 +2850,22 @@ steps:
 ```
 
 ```yaml case
+name: an answer in a paragraph of a copied section is graded on its own
+principle: COPIES-1.1
+doenetML: |
+    <section name="s"><p><answer name="a">2</answer></p></section><section copy="$s" name="c"/>
+    <p name="p">$s.a.creditAchieved $c.a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: typeMath, name: c.a, value: "2", expect: { showsOf: [{ name: p, shows: "0 0" }] } }
+    - { do: submit, name: c.a, expect: { showsOf: [{ name: p, shows: "0 1" }] } }
+    - { do: typeMath, name: s.a, value: "3", expect: { showsOf: [{ name: p, shows: "0 1" }] } }
+    - { do: submit, name: s.a, expect: { showsOf: [{ name: p, shows: "0 1" }] } }
+    - { do: typeMath, name: s.a, value: "2", expect: { showsOf: [{ name: p, shows: "0 1" }] } }
+    - { do: submit, name: s.a, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
+```
+
+```yaml case
 name: a conditional inside a copy decides its case from the copy's own input
 doenetML: |
     <section name="sec"><booleanInput name="b"/><conditionalContent><case condition="$b">yes</case><else><text>no</text></else></conditionalContent></section>
@@ -4829,6 +4845,22 @@ steps:
     - { do: typeMath, name: mce2, value: "w", expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 1, 2 [1]" } }
     - { do: typeMath, name: mcex1, value: "9", expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 9, 2 [9]" } }
     - { do: reload, expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 9, 2 [9]" } }
+```
+
+```yaml case
+principle: COPIES-1.1
+name: a copy of a list that extends a repeat is linked to neither, so an entry typed into the copy stays there, and one typed into the list goes to the repeat and not to the copy, through a reload
+doenetML: |
+    <p name="p"><repeat name="r" for="1 2" valueName="v"><math>2$v</math></repeat></p>
+    <p name="q"><list name="e" extend="$r"/></p>
+    <p name="s"><list name="c" copy="$e"/></p>
+    <mathInput name="ic" bindValueTo="$c[1]"/><mathInput name="ie" bindValueTo="$e[2]"/><mathInput name="ir" bindValueTo="$r[1]"/>
+expect: { showsOf: [{ name: p, shows: "2 1, 2 2" }, { name: q, shows: "2 1, 2 2" }, { name: s, shows: "2 1, 2 2" }] }
+steps:
+    - { do: typeMath, name: ic, value: "50", expect: { showsOf: [{ name: p, shows: "2 1, 2 2" }, { name: q, shows: "2 1, 2 2" }, { name: s, shows: "2 25, 2 2" }] } }
+    - { do: typeMath, name: ie, value: "60", expect: { showsOf: [{ name: p, shows: "2 1, 2 30" }, { name: q, shows: "2 1, 2 30" }, { name: s, shows: "2 25, 2 2" }] } }
+    - { do: typeMath, name: ir, value: "70", expect: { showsOf: [{ name: p, shows: "2 35, 2 30" }, { name: q, shows: "2 35, 2 30" }, { name: s, shows: "2 25, 2 2" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "2 35, 2 30" }, { name: q, shows: "2 35, 2 30" }, { name: s, shows: "2 25, 2 2" }] } }
 ```
 
 ```yaml case
