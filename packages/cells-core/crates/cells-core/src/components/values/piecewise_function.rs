@@ -5,6 +5,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::OrRef;
 use crate::components::define::*;
+use crate::components::operators::sort::MAX_LIVE_ITEMS;
 use crate::components::values::curve::{self, graph_range, plan_domain};
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind, VecOp};
@@ -168,18 +169,22 @@ fn prop_there(
 }
 
 /// Prop `name` of the first of `pieces` that is there: the first, unless
-/// it may not be (one in a case, #5210).
+/// it may not be (one in a case, #5210); `otherwise` while none is, as
+/// where none is written. `None` of no pieces.
 fn first_there(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     pieces: &[HeldFunction],
     name: &'static str,
+    otherwise: Source,
 ) -> Result<Option<Source>> {
-    let n = match pieces.iter().position(|piece| !comes_and_goes(piece)) {
-        Some(k) => k + 1,
-        None => pieces.len(),
+    if pieces.is_empty() {
+        return Ok(None);
+    }
+    let (n, mut first) = match pieces.iter().position(|piece| !comes_and_goes(piece)) {
+        Some(k) => (k + 1, None),
+        None => (pieces.len(), Some(otherwise)),
     };
-    let mut first: Option<Source> = None;
     for piece in pieces[..n].iter().rev() {
         let Some(own) = prop_there(ctx, wiring, piece, name)? else {
             continue;
@@ -207,6 +212,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ctx.component_type());
     let mut pieces = Vec::new();
     let children = ctx.functions_held()?;
+    for &count in children.iter().flat_map(|piece| &piece.counts) {
+        let count = wiring.hidden(Source::reference(count));
+        wiring.caps(count, ctx.live_cap_from(LIVE_PIECES), MAX_LIVE_ITEMS);
+    }
     // Its variable: the one `variables` names, else its first piece's,
     // else `x` (ADR 0104).
     let (name, written) = if attrs.variables.is_empty() {
@@ -218,11 +227,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .into_iter()
         .next()
         .flatten();
-    let num_outputs = match first_there(ctx, &mut wiring, &children, "numOutputs")? {
-        Some(n) => Wire::from(n),
-        None => Wire::constant(1.0),
-    };
-    let first_variable = first_there(ctx, &mut wiring, &children, "variable")?;
+    let one = Source::constant(1.0);
+    let num_outputs = first_there(ctx, &mut wiring, &children, "numOutputs", one.clone())?;
+    let num_outputs = Wire::from(num_outputs.unwrap_or(one));
+    let x = ctx.symbol("x");
+    let first_variable = first_there(ctx, &mut wiring, &children, "variable", x)?;
     let variable = match (written, first_variable) {
         (Some(v), _) => Some(v.wire),
         (None, Some(first)) => Some(Wire::from(first)),

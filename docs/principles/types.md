@@ -937,13 +937,6 @@ expect:
 steps:
     - { do: typeMath, name: mi, value: "1,2", expect: {} }
     - { do: typeMath, name: mj, value: "3,4", expect: { showsOf: [{ name: p, shows: "[1, 2] [3, 4]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5847"
-        reason: "the math is the list, with no error"
-        fails:
-            - 'no error at "<math extend=\"$a.currentResponses.mi\"/>"'
-            - 'no error at "<math extend=\"$b.currentResponse\"/>"'
 ```
 
 ```yaml case
@@ -1057,12 +1050,6 @@ doenetML: |
     <answer name="a"><award><when><repeat for="1 2" valueName="v"><math isResponse>$v</math></repeat><text isResponse>hi</text></when></award></answer>
     <choiceInput name="ci"><choice>$a.currentResponses</choice><choice><math>x</math></choice></choiceInput><p name="p">$ci</p>
 expect: { diagnostics: [{ level: error, marks: $a.currentResponses }] }
-expectedFailures:
-    cells:
-        ref: "#5848"
-        reason: "an error at the choice input too"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\"><choice>$a.currentResponses</choice><choice><math>x</math></choice></choiceInput>"'
 ```
 
 ### TYPES-2.4: saved state never decides a type

@@ -323,14 +323,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: unexpected warning doenet-w0107 at "<label>$t</label>"'
             - 'after the load: unexpected warning doenet-w0107 at "<label>A</label>"'
-    cells:
-        ref: "#5853"
-        reason: "an error in place of the point and of the slope field"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<slopeField><group><label>$t</label></group><function>(x,y)</function></slopeField>"'
-            - 'after the load: unexpected error cells-unsupported at "<slopeField><group><label>$t</label></group><function>(x,y)</function></slopeField>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"><group><label>A</label></group>(1,2)</point>"'
 ```
 
 ## Its lattice

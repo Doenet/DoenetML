@@ -52,8 +52,21 @@ impl Outlining<'_> {
         }
     }
 
+    /// The clones of answers, in the order they were made.
+    pub(super) fn answer_clones(&self) -> Vec<(TemplateId, ElemId)> {
+        self.work
+            .to_plan
+            .iter()
+            .copied()
+            .filter(|&(t, e)| {
+                let el = &self.outlined(t).elems[e.index()];
+                el.cloned && el.component_type.def().machinery == Some(Machinery::Answer)
+            })
+            .collect()
+    }
+
     /// The children outlining made for each answer (its responses, an
-    /// implicit input), cloned into every clone of it a copy made, which
+    /// implicit input), cloned into each of `clones` of it a copy made, which
     /// was cloned before they were: an unlinked copy's (#4073), so
     /// planning, which plans the clone as its original and remaps what that
     /// writes, gives each to the clone's own, and the clone grades its own
@@ -62,17 +75,7 @@ impl Outlining<'_> {
     /// row 75).
     /// Clones of clones in the order they were made, so a clone's original
     /// has its own first.
-    pub(super) fn clone_answer_children(&mut self) {
-        let clones: Vec<(TemplateId, ElemId)> = self
-            .work
-            .to_plan
-            .iter()
-            .copied()
-            .filter(|&(t, e)| {
-                let el = &self.outlined(t).elems[e.index()];
-                el.cloned && el.component_type.def().machinery == Some(Machinery::Answer)
-            })
-            .collect();
+    pub(super) fn clone_answer_children(&mut self, clones: Vec<(TemplateId, ElemId)>) {
         for (t, ne) in clones {
             // A clone boxed already (one in a copy of what holds the copy,
             // a cycle: CORE-REQUESTS row 200) is planned as nothing, so

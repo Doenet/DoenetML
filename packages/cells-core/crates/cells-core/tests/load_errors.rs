@@ -134,7 +134,7 @@ fn a_referent_past_the_count_is_missing_not_an_error() {
     <polygon name="pg" vertices="(0,0) (1,0) (0,1)"/>
   </repeatForSequence>
   <point name="q" extend="$r[3].p"/>
-  <list type="point" name="vs" extend="$r[3].pg.vertices"/>
+  <list name="vs" extend="$r[3].pg.vertices"/>
 </graph>"#;
     let mut doc = load(src).unwrap();
     assert_eq!(errors(&doc), Vec::<String>::new());

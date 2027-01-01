@@ -161,7 +161,7 @@ component! {
         showPreview: Bool(false),
         // How narrow its box may be, in pixels (50 when not written); read
         // by the view.
-        minWidth: Text,
+        minWidth: Content,
         // The names the editor shows as functions: they change only how
         // the box draws them, not how an entry is read; one that is no
         // name is a warning at its attribute (doenet-w0082).
@@ -281,10 +281,19 @@ fn collection_items(
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
 pub const EXPR: usize = Props::AT.expr;
 
-/// [`plan_input`], and the `prefill` of one that does not start as it,
+/// The least width of its box where none is written (mathInput.min-width).
+const DEFAULT_WIDTH: &str = "50px";
+
+/// [`plan_input`], the `minWidth` it writes, and the `prefill` of one that does not start as it,
 /// where a document reads it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = plan_input(ctx)?;
+    // One of its own, or one an answer makes, which has no width written.
+    if let Some(written) = Attrs::of(ctx.record()).minWidth {
+        let width =
+            super::least_width(ctx, &mut wiring, "minWidth", Some(&written), DEFAULT_WIDTH)?;
+        wiring.set_prop(Props::PORTS.minWidth, width);
+    }
     // Bound to a `<matrixInput>` that keeps its size: what a reader enters
     // of another size changes nothing, an info at load, there for good
     // (#5179, ACTIONS-1.4).
@@ -360,10 +369,15 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(ChildValue::Reference(p)) = attrs.prefill.as_ref().map(|v| &v.value) {
         ctx.read_as_its_equation(*p);
     }
+    // A `<latex>` takes an entry as a text does (latex.change, #5506).
+    if let Some(p) = &mut attrs.bindValueTo
+        && let Some(q) = crate::components::containers::layout::text_of_latex(ctx, *p)
+    {
+        *p = q;
+    }
     let unbound = unbind(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
-    let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
     // Its prefillLatex, as written or as the element it names writes it,
     // and where that is read from at load.
     let (latex_written, latex_nodes) = match &attrs.prefillLatex {
@@ -378,7 +392,7 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .as_deref()
         .map(|l| PrefillLatex::Written(ctx.intern(l)));
     let mut min_width = Texts {
-        min_width: ctx.intern(&min_width),
+        min_width: ctx.intern(DEFAULT_WIDTH),
         empty: ctx.intern(""),
         prefill_latex,
     };
@@ -1654,11 +1668,23 @@ fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let Some(&expr) = args.first() else {
         return Vec::new();
     };
+    let over = typed_over(view);
+    let base = view.value(over);
     let mut out = vec![
         view.request(at.immediateEdit, expr),
-        view.request(at.immediateBase, view.value(typed_over(view))),
-        view.request(at.immediateValueChanged, 1.0),
+        view.request(at.immediateBase, base),
     ];
+    // What is typed that reads as the box already does, a space in an empty
+    // one, is no change (mathInput.changed).
+    let editing = view.value(at.immediateBase).to_bits() == base.to_bits();
+    let same = match editing {
+        true => view.same_math(view.value(at.immediateEdit), expr),
+        // A number it is bound to is no expression to compare.
+        false => (over == at.expr || base.is_nan()) && view.same_math(base, expr),
+    };
+    if !same {
+        out.push(view.request(at.immediateValueChanged, 1.0));
+    }
     // Without the LaTeX, what was typed before is no longer the edit's:
     // none is kept (a missing text).
     let latex = args.get(1).copied().unwrap_or(crate::compile::ir::NO_VALUE);
@@ -1715,7 +1741,13 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     // input following its prefill (one whose `prefill` is planned) follows
     // it no more (INTERACTION-1.8), as the write lands in what it holds
     // (`VecOp::Follow`). Any other's edit is done with, and triggers nothing.
-    if edit.to_bits() == expr.to_bits() {
+    let same = edit.to_bits() == expr.to_bits();
+    // A blank over no value is the same too, and the box keeps what was
+    // typed (`a@`, which reads as none, mathInput.box).
+    if !same && view.same_math(edit, expr) {
+        return Vec::new();
+    }
+    if same {
         let mut out = vec![view.request(at.immediateBase, NO_EDIT)];
         if !view.value(at.prefill).is_nan() {
             out.push(view.request(at.expr, edit));

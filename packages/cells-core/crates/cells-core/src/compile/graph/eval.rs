@@ -2431,6 +2431,14 @@ fn check_sequence(
                 // A range a little wide of whole numbers, as an operator's
                 // round-off makes it, holds the whole numbers in it.
                 Range::Span(lo, hi) if lo > -1e-6 && hi < n as f64 + 1e-6 => (hi + 1e-6).floor(),
+                // With no end, of values that can always be drawn: as many
+                // as one draws, and a change to more is refused.
+                _ if need <= 1.0 && k.count_is_endless(ports[ports.len() - 1]) => {
+                    if usize::from(n) < DRAWS_AT_ONCE && may_grow(c, node, DRAWS_AT_ONCE as f64) {
+                        return Err(Error::MoreItems(vec![(node, DRAWS_AT_ONCE as u32)]));
+                    }
+                    f64::from(n)
+                }
                 // A reference there that names nothing is the mistake: its
                 // error, at it, says so (DIAGNOSTICS-2.7, #5398).
                 _ if let Some(error) = names_nothing_in(c, node, "numToSelect") => {

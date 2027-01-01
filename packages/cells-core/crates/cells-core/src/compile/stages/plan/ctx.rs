@@ -5833,13 +5833,14 @@ impl<'a> PlanCtx<'_, 'a> {
             of,
             by_index: true,
             shown: false,
+            each: 1,
         };
         Some((count, n))
     }
 
-    /// The points of the repeat `p` names whole, one an iteration, as
-    /// [`Self::capped_items`]: its count, and one to each of the first
-    /// `cap`, or as many as the DoenetML fixes. None for anything else, and
+    /// The points of the repeat `p` names whole, one or several an
+    /// iteration, as [`Self::capped_items`]: its count, and one to each of
+    /// the first `cap`, whole iterations of them (at least one), or as many as the DoenetML fixes. None for anything else, and
     /// for one whose count is written, whose points are read as they are.
     /// Of a conditional that shows a point at times, that one.
     pub(crate) fn repeated_points(
@@ -5853,6 +5854,33 @@ impl<'a> PlanCtx<'_, 'a> {
                 ..LiveCount::of(of)
             };
             return Some((count, vec![self.p.shown_item(self.t, p)?]));
+        }
+        if (self.p.rd).names_repeat_of_several_points(&mut self.p.ar, self.t, p) {
+            let point = crate::components::Role::ListPoint.ty();
+            let (st, se) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+            let points = self.p.rd.points_per_iteration(st, se, point)?;
+            let each = points.len();
+            // In math it reads the property that multiplies each iteration's.
+            let mut plan = self.p.ar.refs[p.index()].clone();
+            plan.prop = None;
+            let whole = self.p.ar.push_ref(plan.clone());
+            let of = self.items_count(whole)?;
+            let n = (cap / each).max(1);
+            let n = (self.written_items(whole)).map_or(n, |written| written.min(n));
+            let items = (1..=n as i64)
+                .flat_map(|k| points.iter().map(move |&x| (k, x)))
+                .map(|(k, x)| {
+                    let mut q = plan.clone();
+                    q.steps
+                        .extend([Step::Iter(IndexPlan::constant(k)), Step::Elem(x)]);
+                    self.p.ar.push_ref(q)
+                })
+                .collect();
+            let count = LiveCount {
+                each,
+                ..LiveCount::of(of)
+            };
+            return Some((count, items));
         }
         if !(self.p.rd).names_repeat_of_points(&self.p.ar, self.t, p)
             || self.p.repeat_point_refs(self.t, p).is_some()
@@ -8299,6 +8327,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     of: count,
                     by_index,
                     shown: false,
+                    each: 1,
                 },
                 items,
             ));
@@ -11299,8 +11328,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// holds among them, in order: the pieces of a piecewise function (ADR
     /// 0049). Those the cases of a conditional, the options of a select and
     /// a repeat of a count the DoenetML tells hold are each in its place,
-    /// the missing value where it is not there (PLACEMENT-1.1, #5210).
-    /// Those of a repeat of any other count are refused, not left out.
+    /// the missing value where it is not there (PLACEMENT-1.1, #5210), and
+    /// of one of a count a value gives, so many of its first iterations.
     pub(crate) fn functions_held(&mut self) -> Result<Vec<HeldFunction>> {
         let mut out = Vec::new();
         self.functions_in(self.e, &mut out)?;
@@ -11424,15 +11453,19 @@ impl<'a> PlanCtx<'_, 'a> {
             None,
             RefDisplay::Spelled("(a child)".into()),
         ));
-        let mut placed = Vec::new();
+        let mut placing = super::lists::Placing {
+            live: self.live_cap_from(LIVE_PIECES),
+            ..Default::default()
+        };
         if !self
             .p
-            .place_within(self.t, p, (self.t, x), &[], &mut placed)
+            .place_within(self.t, p, (self.t, x), &[], &mut placing)
         {
             return false;
         }
         let mut told = false;
-        for one in placed {
+        let mut counts = placing.counts;
+        for one in placing.placed {
             let row = self.p.rd.own_row(one.at.0, one.at.1);
             let (ty, node) = (row.component_type, row.node);
             if node == NodeId::NONE && !ty.is_function() && ty.structure_kind().is_none() {
@@ -11455,6 +11488,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     placed: Some(one.piece),
                     cases: one.cases,
                     picked: one.picked,
+                    counts: std::mem::take(&mut counts),
                 });
             } else if ty.structure_kind().is_some() {
                 return false;
@@ -11473,7 +11507,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let tag = self.component_type().tag();
         let refused = |what: &str| {
             Err(Error::Unsupported(format!(
-                "`{what}` among a <{tag}>'s pieces: only functions written there, in a group, a select, a conditional or a repeat of a fixed length, or by a name of their own are"
+                "`{what}` among a <{tag}>'s pieces: only functions written there, in a group, a select, a conditional or a repeat, or by a name of their own are"
             )))
         };
         let scope = self.p.rd.child_scope(self.t, at);
@@ -11502,6 +11536,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             placed: None,
                             cases: Vec::new(),
                             picked: false,
+                            counts: Vec::new(),
                         });
                     } else if self.component_type().plays(Role::PiecewiseFunction)
                         && ty.tag() != "label"
@@ -12152,9 +12187,17 @@ pub(crate) struct HeldFunction {
     /// shows, and the one that holds it.
     pub(crate) cases: Vec<(RefId, usize)>,
     /// Whether it is in a select's option, all it gives then missing where
-    /// that isn't picked.
+    /// that isn't picked, or in an iteration that may be past the length of
+    /// its repeat.
     pub(crate) picked: bool,
+    /// The lengths, which values give, of the repeats it and the pieces
+    /// after it come from, told once.
+    pub(crate) counts: Vec<RefId>,
 }
+
+/// How many iterations a piecewise function reads of a repeat whose length a
+/// value gives, where the load finds no more.
+pub(crate) const LIVE_PIECES: usize = 8;
 
 /// A child [`PlanCtx::children_through`] reaches: the child, its type, its
 /// record as parsed (none for one that failed to parse), the place (from

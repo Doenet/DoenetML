@@ -139,6 +139,25 @@ const NUMBER_TYPES: &[&str] = &[
     "convertSetToList",
 ];
 
+/// The text of the `<latex>` `c` that holds text alone, or nothing, where a
+/// change may have been made to it: None for any other component, and where
+/// the load keeps no value of it, which is then as written (#5506).
+pub(crate) fn changed_latex(r: &mut Reader<'_>, c: CompIdx) -> Option<String> {
+    let doc = r.doc;
+    if doc.component_type(c).tag() != "latex" {
+        return None;
+    }
+    let mut written = doc.children(c);
+    if !matches!(
+        (written.next(), written.next()),
+        (Some(Child::Text(_)) | None, None)
+    ) {
+        return None;
+    }
+    r.kept_prop(c, "value")?;
+    Some(r.text(c, "value").trim().to_string())
+}
+
 impl Reader<'_> {
     /// The number-display settings of `c` (ADR 0071, ADR 0107), the cells
     /// the core read for them recorded.
@@ -408,6 +427,11 @@ impl Reader<'_> {
     /// two values side by side a space apart.
     pub(crate) fn children_latex(&mut self, c: CompIdx, separator: &str) -> String {
         let doc = self.doc;
+        // A `<latex>` written to since holds its text, not the one it is
+        // written with (#5506).
+        if let Some(text) = changed_latex(self, c) {
+            return text;
+        }
         if separator == " " {
             let mut out = String::new();
             let mut after_value = false;

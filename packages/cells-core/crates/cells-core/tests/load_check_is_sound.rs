@@ -282,7 +282,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         "point-list",
         r#"<graph>
           <polygon name="pg" vertices="(0,0) (1,0) (0,1)"/>
-          <list type="point" name="l" extend="$pg.vertices"/>
+          <list name="l" extend="$pg.vertices"/>
           <point name="q">($l[2].x, 3)</point>
         </graph>"#,
     ),
@@ -304,9 +304,9 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         "list-points",
         r#"<graph>
           <polygon name="pg" vertices="(0,0) (1,0) (0,1)"/>
-          <list type="point" name="l" extend="$pg.vertices"/>
+          <list name="l" extend="$pg.vertices"/>
           <point name="q" extend="$l[3]"/>
-          <list type="point" name="m" extend="$l"/>
+          <list name="m" extend="$l"/>
         </graph>
         <number name="j">$q.y</number>"#,
     ),
@@ -512,7 +512,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         r#"<mathInput name="mi" prefill="1, x, 3"/><numberInput name="k" value="2"/>
         <list name="ml">$mi</list><list type="number" name="nl">$mi</list>
         <function name="f">x^4-8x^2+$k</function>
-        <graph><list type="point" name="pl" extend="$f.minima"/><point extend="$pl[1]"/></graph>
+        <graph><list name="pl" extend="$f.minima"/><point extend="$pl[1]"/></graph>
         <repeatForSequence name="r" length="$k" indexName="i">
           <list name="il">$mi</list>
         </repeatForSequence>

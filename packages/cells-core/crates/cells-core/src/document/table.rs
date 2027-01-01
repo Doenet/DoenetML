@@ -786,7 +786,21 @@ impl Document {
         held(expr).or_else(|| held(self.component_type(c).prop_index("written")?))
     }
 
-    /// The cell of the `text` component `c` draws in place of the one text
+    /// The text component `c` draws though nothing is written in it, one
+    /// written to it since (a `<latex/>` an input is bound to, #5506).
+    pub(crate) fn drawn_in_empty(&self, c: CompIdx) -> Option<CellIdx> {
+        let ty = self.component_type(c);
+        if !ty.def().flags.text_drawn
+            || ty.prop_index(ty.drawn_text_prop()) != ty.prop_index("value")
+            || self.children(c).next().is_some()
+        {
+            return None;
+        }
+        let cell = *self.comp_cells(c).get(ty.prop_index("value")?)?;
+        self.is_essential(cell).then_some(cell)
+    }
+
+    /// The cell of the text component `c` draws in place of the one text
     /// written in it, where a change can be written to it
     /// ([`Flags::text_drawn`](crate::components::Flags::text_drawn)).
     pub(crate) fn drawn_text(&self, c: CompIdx) -> Option<CellIdx> {
@@ -801,7 +815,9 @@ impl Document {
         ) {
             return None;
         }
-        let cell = *self.comp_cells(c).get(ty.prop_index("text")?)?;
+        let cell = *self
+            .comp_cells(c)
+            .get(ty.prop_index(ty.drawn_text_prop())?)?;
         self.is_essential(cell).then_some(cell)
     }
 
@@ -1066,6 +1082,10 @@ impl Document {
         }
         let shown =
             |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value_of(c, cell));
+        if let Some(cell) = self.drawn_in_empty(c) {
+            out.push_str(self.text_of(self.cells[cell.index()]).unwrap_or_default());
+            return;
+        }
         match ty.text_kind() {
             // A line is its equation in text (REFERENCES-2.2, #5187).
             None if ty.shows_equation() => {

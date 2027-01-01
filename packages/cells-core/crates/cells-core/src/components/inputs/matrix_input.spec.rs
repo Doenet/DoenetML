@@ -281,9 +281,11 @@ spec! {
         diagnostics["cells-unsupported", "cells-unsupported"]
     }
 
-    // A container copy holds no clone of a repeat-like type.
-    case "a copyWithState of a container holding one is refused" {
-        doenet r#"<group name="g"><matrixInput name="mi"/></group><group copyWithState="$g"/>"#;
-        diagnostics["cells-uncopyable-type"]
+    // Its boxes start as those of its source, and are its own (COPIES-1.2).
+    case "a copyWithState of a container holding one has its entries" {
+        doenet r#"<group name="g"><matrixInput name="mi" numRows="2" prefill="(1,2)"/></group>
+            <group name="h" copyWithState="$g"/><math name="m">$h.mi</math>"#;
+        diagnostics[]
+        expect { "m.expr" = "[[1], [2]]" }
     }
 }

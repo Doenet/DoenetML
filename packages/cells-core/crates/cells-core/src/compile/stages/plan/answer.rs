@@ -1511,6 +1511,34 @@ impl<'a> Planning<'a> {
         None
     }
 
+    /// [`Self::setting_on_copy`] of the copy of answer `e` of template `t`
+    /// being planned. None for the answer itself.
+    fn setting_of_copy(&mut self, t: TemplateId, e: ElemId, name: &str) -> Option<Source> {
+        let ((ct, ce), placed) = self.sits(t, e);
+        let source = (placed).then(|| self.setting_on_copy(ct, ce, name))??;
+        if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = &source {
+            self.keep_placed(*p, true);
+        }
+        Some(source)
+    }
+
+    /// The `submitLabel` of a copy of answer `e` of template `t`, text, as
+    /// written nearest it.
+    fn label_of_copy(&mut self, t: TemplateId, e: ElemId) -> Option<Source> {
+        let ((ct, ce), placed) = self.sits(t, e);
+        let node = (placed).then(|| self.setting_node(ct, ce, "submitLabel"))??;
+        let d = self.rd.dast;
+        let text = self.rd.attr_text(d.attr(node, "submitLabel")?);
+        if text.is_none() && node == self.rd.own_row(ct, ce).node {
+            let attr = "submitLabel".into();
+            self.ar
+                .error_at(node, &Error::AttributeWrittenAsReference { attr });
+        }
+        Some(Source::Leaf(Leaf::GivenText(Some(
+            self.ar.intern_literal(d, &text?),
+        ))))
+    }
+
     fn answer_props(
         &mut self,
         t: TemplateId,
@@ -1581,7 +1609,7 @@ impl<'a> Planning<'a> {
         // live ones, and the submitted ones once it was submitted, else the
         // empty text, as the current core's empty list shows.
         let listed = {
-            let made = self.rd.responses_in_order(t, e);
+            let made = self.rd.responses_in_order(&self.ar, t, e);
             if let Some(record) = self.rd.iteration_record(t, e) {
                 self.iteration_listed(d, wiring, &record, (t, e), ever)
             } else if made.len() > 1 && made.len() < crate::limits::MAX_VEC_IN {
@@ -1902,6 +1930,11 @@ impl<'a> Planning<'a> {
             .record_ref(t, e)
             .map(answer::Attrs::of)
             .map_or((None, None), |a| (a.showCorrectness, a.colorCorrectness));
+        // What a copy writes, before its source's.
+        let own = (
+            self.setting_of_copy(t, e, "showCorrectness").or(own.0),
+            self.setting_of_copy(t, e, "colorCorrectness").or(own.1),
+        );
         let correctness = self.correctness(
             t,
             e,
@@ -1909,7 +1942,10 @@ impl<'a> Planning<'a> {
             hand,
             (ports.showCorrectness, ports.colorCorrectnessWritten),
         );
-        let submit_label = self.submit_label(t, e, hand, Some(wiring));
+        let submit_label = match self.label_of_copy(t, e) {
+            Some(label) => label,
+            None => self.submit_label(t, e, hand, Some(wiring)),
+        };
         Ok(answer::Props {
             response,
             correct,

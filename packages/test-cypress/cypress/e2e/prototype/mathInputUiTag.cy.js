@@ -34,7 +34,7 @@ function postDoenetMLWithMathJaxPrimed(doenetML) {
     loadPrototype(`${doenetML}\n<p><m name="to-prime-mathjax">z</m></p>`);
     cy.get("#to-prime-mathjax").should("have.text", toMathJaxString("z"));
 }
-import { dragInGraph, knownFailure, loadPrototype } from "./prototype";
+import { dragInGraph, loadPrototype } from "./prototype";
 
 describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     beforeEach(() => {
@@ -96,89 +96,84 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#c" + " .mq-editable-field").should("contain.text", "x");
     });
 
-    knownFailure(
-        "#2995",
-        "the cells core refuses a minWidth written with a reference",
-        "minWidth attribute",
-        () => {
-            loadPrototype(`
+    it("minWidth attribute", () => {
+        loadPrototype(`
       <p>Specify min width: <mathInput name="mw" prefill="0" /></p>
 
       <p>Result: <mathInput minWidth="$mw" name="result" /></p>
   `);
 
-            cy.get("#mw" + " .mq-editable-field").should(
-                "have.css",
-                "min-width",
-                "50px",
-            );
+        cy.get("#mw" + " .mq-editable-field").should(
+            "have.css",
+            "min-width",
+            "50px",
+        );
 
-            cy.get("#result" + " .mq-editable-field").should(
-                "have.css",
-                "min-width",
-                "0px",
-            );
+        cy.get("#result" + " .mq-editable-field").should(
+            "have.css",
+            "min-width",
+            "0px",
+        );
 
-            cy.get("#mw" + " textarea").type("{end}{backspace}100{enter}", {
-                force: true,
-            });
-            cy.get("#result" + " .mq-editable-field").should(
-                "have.css",
-                "min-width",
-                "100px",
-            );
+        cy.get("#mw" + " textarea").type("{end}{backspace}100{enter}", {
+            force: true,
+        });
+        cy.get("#result" + " .mq-editable-field").should(
+            "have.css",
+            "min-width",
+            "100px",
+        );
 
-            cy.get("#mw" + " textarea").type(
-                "{end}{backspace}{backspace}{backspace}{enter}",
-                { force: true },
-            );
-            cy.get("#result" + " .mq-editable-field").should(
-                "have.css",
-                "min-width",
-                "50px",
-            );
+        cy.get("#mw" + " textarea").type(
+            "{end}{backspace}{backspace}{backspace}{enter}",
+            { force: true },
+        );
+        cy.get("#result" + " .mq-editable-field").should(
+            "have.css",
+            "min-width",
+            "50px",
+        );
 
-            cy.get("#mw" + " textarea").type("{end}{backspace}40{enter}", {
-                force: true,
-            });
-            cy.get("#result" + " .mq-editable-field").should(
-                "have.css",
-                "min-width",
-                "40px",
-            );
+        cy.get("#mw" + " textarea").type("{end}{backspace}40{enter}", {
+            force: true,
+        });
+        cy.get("#result" + " .mq-editable-field").should(
+            "have.css",
+            "min-width",
+            "40px",
+        );
 
-            cy.get("#mw" + " textarea").type("{end}x{enter}", {
-                force: true,
-            });
-            cy.get("#result" + " .mq-editable-field").should(
-                "have.css",
-                "min-width",
-                "50px",
-            );
+        cy.get("#mw" + " textarea").type("{end}x{enter}", {
+            force: true,
+        });
+        cy.get("#result" + " .mq-editable-field").should(
+            "have.css",
+            "min-width",
+            "50px",
+        );
 
-            cy.get("#mw" + " textarea").type(
-                "{end}{backspace}{backspace}7{enter}",
-                { force: true },
-            );
-            cy.get("#result" + " .mq-editable-field").should(
-                "have.css",
-                "min-width",
-                "47px",
-            );
+        cy.get("#mw" + " textarea").type(
+            "{end}{backspace}{backspace}7{enter}",
+            { force: true },
+        );
+        cy.get("#result" + " .mq-editable-field").should(
+            "have.css",
+            "min-width",
+            "47px",
+        );
 
-            // It can't be read as a size, so the box has the default width
-            // (mathInput.min-width).
-            cy.get("#mw" + " textarea").type(
-                "{end}{backspace}{backspace}-20{enter}",
-                { force: true },
-            );
-            cy.get("#result" + " .mq-editable-field").should(
-                "have.css",
-                "min-width",
-                "50px",
-            );
-        },
-    );
+        // It can't be read as a size, so the box has the default width
+        // (mathInput.min-width).
+        cy.get("#mw" + " textarea").type(
+            "{end}{backspace}{backspace}-20{enter}",
+            { force: true },
+        );
+        cy.get("#result" + " .mq-editable-field").should(
+            "have.css",
+            "min-width",
+            "50px",
+        );
+    });
 
     it("with description", () => {
         loadPrototype(`

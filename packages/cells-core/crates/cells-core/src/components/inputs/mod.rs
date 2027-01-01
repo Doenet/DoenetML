@@ -24,20 +24,31 @@ pub(crate) fn boxes_reading(
 }
 
 /// The least width of each box of a fraction or a matrix input
-/// (`minComponentWidth`): a size, in its normal form (`120px`), as a math
-/// input's `minWidth` (mathInput.min-width, #5192). Written as text, one
-/// that can't be read, is negative or is a percentage is an error at the
-/// attribute; written with a reference, it is what that reads where the
-/// document runs, as a text input's `width` (textInput.size). `20px` where
-/// none is written, or none is read.
+/// (`minComponentWidth`, #5192): `20px` where none is written, or none is
+/// read ([`least_width`]).
 pub(crate) fn min_component_width(
     ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
     wiring: &mut crate::compile::api::ElemWiring,
     written: Option<&crate::compile::api::ValueChildren>,
 ) -> crate::error::Result<crate::compile::api::Wire> {
+    least_width(ctx, wiring, "minComponentWidth", written, "20px")
+}
+
+/// The least width attribute `name` gives an input's box, a size in its
+/// normal form (`120px`; mathInput.min-width). Written as text, one
+/// that can't be read, is negative or is a percentage is an error at the
+/// attribute; written with a reference, it is what that reads where the
+/// document runs, as a text input's `width` (textInput.size). `default`
+/// where none is written, or none is read.
+pub(crate) fn least_width(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    wiring: &mut crate::compile::api::ElemWiring,
+    name: &str,
+    written: Option<&crate::compile::api::ValueChildren>,
+    default: &str,
+) -> crate::error::Result<crate::compile::api::Wire> {
     use crate::compile::api::{ChildValue, Leaf, Source};
     use crate::program::OpSpec;
-    const DEFAULT: &str = "20px";
     let literal = match written.map(|w| &w.value) {
         None => Some(None),
         Some(ChildValue::Text { text, .. }) => Some(Some(text.clone())),
@@ -45,13 +56,13 @@ pub(crate) fn min_component_width(
         Some(_) => None,
     };
     if let Some(text) = literal {
-        let size = text_input::length(ctx, "minComponentWidth", text.as_deref(), DEFAULT);
+        let size = text_input::length(ctx, name, text.as_deref(), default);
         return Ok(Source::Leaf(Leaf::GivenText(Some(ctx.intern(&size)))).into());
     }
     let written = written.expect("a reference is written");
     let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
     let text = wiring.hidden_wire(text);
-    let default = ctx.intern(DEFAULT);
+    let default = ctx.intern(default);
     let default = wiring.hidden(Source::constant(default.to_value()));
     Ok(Source::computed(
         OpSpec::Sym(crate::program::SymKind::SizeText { percent: false }),

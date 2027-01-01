@@ -5869,12 +5869,6 @@ doenetML: <select><option><div name="q">Q<point>(1,2)<label>$w</label></point></
 expect:
     showsOf: [{ name: end, shows: end }]
     diagnostics: [{ level: error, marks: $w }, { level: error, marks: $q }]
-expectedFailures:
-    cells:
-        ref: "#5518"
-        reason: "a reference to a div named in an option is refused"
-        fails:
-            - 'after the load: unexpected error doenet-w0203 at "$w"'
 ```
 
 ```yaml case

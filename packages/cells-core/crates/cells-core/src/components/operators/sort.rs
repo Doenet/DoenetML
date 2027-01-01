@@ -360,7 +360,7 @@ fn component_operands(
     let vectors = !by_prop && !text && !written.is_empty() && {
         let mut all = true;
         for &p in &written {
-            all = all && ctx.reference_type(p)? == Some(ComponentType::Vector);
+            all = all && operand_type(ctx, p)? == Some(ComponentType::Vector);
         }
         all
     };
@@ -381,6 +381,11 @@ fn component_operands(
             // What a conditional holds is of the type its cases share.
             found => found?.or_else(|| ctx.ref_elem_type(*p)),
         };
+        // A `<latex>` is a text, its LaTeX (LISTS-2.5, #5594).
+        if ty.is_some_and(crate::components::values::list::is_a_text) {
+            values.push("text");
+            continue;
+        }
         // Content is no value though it has one to read (an `<m>`'s math).
         let is_content = ty.is_some_and(is_content);
         if is_content {
@@ -1550,6 +1555,17 @@ pub(crate) fn pieces_of(
     }
 }
 
+/// Entry `e`, read as the value it is among others: a `<latex>` as its
+/// LaTeX, a text (LISTS-2.5, #5594).
+fn as_listed(ctx: &mut PlanCtx<'_, '_>, e: ListEntry) -> ListEntry {
+    match e {
+        ListEntry::Ref(p) if matches!(ctx.reference_type(p), Ok(Some(ComponentType::Latex))) => {
+            ListEntry::Ref(ctx.with_prop(p, "value").unwrap_or(p))
+        }
+        e => e,
+    }
+}
+
 /// Each entry with what it is, as far as the records tell: a piece of
 /// text as `pieces` reads it; a reference as its referent's type says, a
 /// vector its displacement (a point), one they do not tell a number, as
@@ -1562,6 +1578,7 @@ pub(crate) fn operands_of(
     let tag = ctx.component_type().tag();
     let mut ops = Vec::with_capacity(entries.len());
     for e in entries {
+        let e = as_listed(ctx, e);
         let kind = match &e {
             ListEntry::Text(..) => match pieces {
                 Pieces::Number => ValueKind::Number,

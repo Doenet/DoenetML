@@ -182,3 +182,27 @@ fn a_point_outside_a_graph_changes_nothing() {
         );
     }
 }
+
+/// An iteration an input adds may ask for more values than one selection
+/// draws: the change is refused, never a selection cut short (ADR 0129).
+#[test]
+fn a_change_to_more_values_than_one_draws_is_refused() {
+    for tag in [
+        r#"<selectFromSequence from="1" numToSelect="100*$i" withReplacement/>"#,
+        r#"<selectFromSequence type="letters" from="a" to="e" numToSelect="100*$i" withReplacement/>"#,
+        r#"<selectRandomNumbers numToSelect="100*$i"/>"#,
+        r#"<selectPrimeNumbers to="50" numToSelect="100*$i" withReplacement/>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="n" prefill="1"/><p name="p"><repeatForSequence length="$n" valueName="i">{tag}</repeatForSequence></p>"#
+        ))
+        .unwrap();
+        let shown = |doc: &cells_core::Document| text(doc, "p").split(", ").count();
+        assert_eq!(shown(&doc), 100, "{tag}: {:?}", doc.diagnostics());
+        type_into(&mut doc, "n", "2");
+        assert_eq!(shown(&doc), 300, "{tag}");
+        let tick = type_into(&mut doc, "n", "3");
+        assert!(tick.refused_rebuild().is_some(), "{tag}: {}", shown(&doc));
+        assert_eq!(shown(&doc), 300, "{tag}");
+    }
+}

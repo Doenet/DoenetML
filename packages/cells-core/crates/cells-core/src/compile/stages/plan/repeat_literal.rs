@@ -403,6 +403,7 @@ impl Planning<'_> {
                 of: self.ar.push_ref(counted),
                 by_index: false,
                 shown: false,
+                each: 1,
             });
         }
         let (ty, count, by_index) = match span.items {
@@ -425,6 +426,7 @@ impl Planning<'_> {
             of: self.ar.push_ref(counted),
             by_index,
             shown: false,
+            each: 1,
         })
     }
 

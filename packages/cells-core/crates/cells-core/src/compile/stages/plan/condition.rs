@@ -3597,7 +3597,7 @@ fn render_tokens(toks: &[Token]) -> String {
             Token::Open(c) | Token::Close(c) => c.to_string(),
             // Only a `<math>`'s own text holds one (ADR 0083), which no
             // condition reads.
-            Token::Opaque(_) => "\u{ff3f}".into(),
+            Token::Opaque(_) | Token::Latex(_) => "\u{ff3f}".into(),
         });
     }
     out

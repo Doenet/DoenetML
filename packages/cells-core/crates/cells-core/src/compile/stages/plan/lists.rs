@@ -84,6 +84,8 @@ pub(crate) struct LiveCount {
     /// Whether it is the case a conditional shows, 0 for none: one item, or
     /// none (CHOICES-1.8).
     pub shown: bool,
+    /// How many items each one counted gives: the points of an iteration.
+    pub each: usize,
 }
 
 impl LiveCount {
@@ -93,6 +95,7 @@ impl LiveCount {
             of,
             by_index: false,
             shown: false,
+            each: 1,
         }
     }
 
@@ -101,6 +104,9 @@ impl LiveCount {
         let n = wiring.hidden(Source::reference(self.of));
         if self.shown {
             return wiring.hidden(Source::computed_k(OpSpec::Min, n, 1.0));
+        }
+        if self.each > 1 {
+            return wiring.hidden(Source::computed_k(OpSpec::Mul, n, self.each as f64));
         }
         if !self.by_index {
             return n;
@@ -148,6 +154,17 @@ pub(crate) struct Placed {
     /// The conditionals it is in: the prop that says which case each shows,
     /// and the one that holds it.
     pub(crate) cases: Vec<(RefId, usize)>,
+}
+
+/// What [`Planning::place_within`] finds.
+#[derive(Default)]
+pub(crate) struct Placing {
+    pub(crate) placed: Vec<Placed>,
+    /// How many iterations of a repeat whose length a value gives it
+    /// places: none where its reader can't leave those past the length out.
+    pub(crate) live: usize,
+    /// The length of each repeat it placed so.
+    pub(crate) counts: Vec<RefId>,
 }
 
 /// Planning, lists: how many entries a reference contributes, from the
@@ -4455,7 +4472,9 @@ impl<'a> Planning<'a> {
                             Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
                             // As many points as only the run knows: a list
                             // of a live length in the next compile.
-                            None if self.rd.names_repeat_of_points(&self.ar, t, p) => {
+                            None if self.rd.names_repeat_of_points(&self.ar, t, p)
+                                || (self.rd).names_repeat_of_several_points(&mut self.ar, t, p) =>
+                            {
                                 let otherwise = crate::compile::read::live_points();
                                 let row = self.rd.own_row(t, e);
                                 return Err(
@@ -5053,7 +5072,8 @@ impl<'a> Planning<'a> {
     /// expression, its references its leaves.
     fn piece_math(&mut self, t: TemplateId, e: ElemId, frags: &[PieceFrag]) -> Result<ExprId> {
         let mut toks = Vec::new();
-        let mut spelled = String::new();
+        // The text of each, a reference's filled in once it is known.
+        let mut texts = Vec::new();
         for frag in frags {
             match frag {
                 PieceFrag::Text(text) => {
@@ -5063,13 +5083,29 @@ impl<'a> Planning<'a> {
                             reason,
                         }
                     })?;
-                    spelled.push_str(text);
+                    texts.push(Ok(text));
                 }
                 PieceFrag::Ref(p) => {
+                    texts.push(Err(toks.len()));
                     toks.push(Token::Cell(*p));
-                    spelled.push(' ');
-                    spelled.push_str(&crate::sym::engine::leaf_name(p.get(), false));
-                    spelled.push(' ');
+                }
+            }
+        }
+        for i in 0..toks.len() {
+            if let Some(q) = self.rd.list_beside(&mut self.ar, t, &toks, i) {
+                toks[i] = Token::Cell(q);
+            }
+        }
+        let mut spelled = String::new();
+        for text in texts {
+            match text {
+                Ok(text) => spelled.push_str(text),
+                Err(i) => {
+                    if let Token::Cell(p) = toks[i] {
+                        spelled.push(' ');
+                        spelled.push_str(&crate::sym::engine::leaf_name(p.get(), false));
+                        spelled.push(' ');
+                    }
                 }
             }
         }
@@ -5123,9 +5159,9 @@ impl<'a> Planning<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() || !elems || plan.hops != 0 {
             return Ok(None);
         }
-        let mut out = Vec::new();
+        let mut placing = Placing::default();
         let whole = if steps.len() == plan.steps.len() {
-            self.place_within(t, p, (t, x), &[], &mut out)
+            self.place_within(t, p, (t, x), &[], &mut placing)
         } else {
             let Body::Choice(cid) = self.rd.own_row(t, x).body else {
                 return Ok(None);
@@ -5134,8 +5170,9 @@ impl<'a> Planning<'a> {
             let mut plan = plan.clone();
             plan.steps.pop();
             let select = self.ar.push_ref(plan);
-            self.place_pick(t, select, cid, pick, &[], &mut out)
+            self.place_pick(t, select, cid, pick, &[], &mut placing)
         };
+        let out = placing.placed;
         if !out.iter().any(|placed| placed.line.is_some()) {
             return Ok(None);
         }
@@ -5156,7 +5193,7 @@ impl<'a> Planning<'a> {
         p: RefId,
         (at, x): (TemplateId, ElemId),
         cases: &[(RefId, usize)],
-        out: &mut Vec<Placed>,
+        out: &mut Placing,
     ) -> bool {
         use crate::components::StructureKind;
         let row = self.rd.own_row(at, x);
@@ -5208,12 +5245,44 @@ impl<'a> Planning<'a> {
                 self.place_children(t, p, (at, held), &[], cases, out)
             }
             (Body::Repeat { template }, _) => {
-                match self.repeat_object_refs(t, p, crate::limits::MAX_VEC_IN) {
+                let held = self.rd.template_children(*template);
+                let of_each = self.repeat_object_refs(t, p, crate::limits::MAX_VEC_IN);
+                // One whose length a value gives: as many as are read of
+                // it, each missing past the length.
+                if out.live > 0
+                    && !matches!(of_each, Some((_, Some(_))))
+                    && self.rd.iterations_at_load(at, x).is_none()
+                {
+                    let Some(prop) = ty.count_prop() else {
+                        return false;
+                    };
+                    let mut count = self.ar.refs[p.index()].clone();
+                    count.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(prop))));
+                    out.counts.push(self.ar.push_ref(count));
+                    let before = out.placed.len();
+                    let whole = (1..=out.live as i64).all(|k| {
+                        let steps = [Step::Iter(IndexPlan::constant(k))];
+                        self.place_children(t, p, (*template, held), &steps, cases, out)
+                    });
+                    for placed in &mut out.placed[before..] {
+                        placed.picked = true;
+                    }
+                    return whole;
+                }
+                match of_each {
+                    // A conditional, a group or another repeat in each.
+                    Some((ty, Some(refs))) if ty.structure_kind().is_some() => {
+                        let one = self.repeat_object(t, p).map(|(_, one, _)| one);
+                        one.is_some_and(|one| {
+                            (refs.into_iter())
+                                .all(|q| self.place_within(t, q, (*template, one), cases, out))
+                        })
+                    }
                     Some((ty, Some(refs))) => {
                         let at = self
                             .repeat_object(t, p)
                             .map_or((at, x), |(_, one, _)| (*template, one));
-                        out.extend(refs.into_iter().map(|p| Placed {
+                        out.placed.extend(refs.into_iter().map(|p| Placed {
                             piece: p,
                             at,
                             line: line(ty),
@@ -5224,7 +5293,7 @@ impl<'a> Planning<'a> {
                     }
                     Some((ty, None)) if line(ty).is_some() => {
                         // Told as rows this can't place.
-                        out.push(Placed {
+                        out.placed.push(Placed {
                             piece: p,
                             at: (at, x),
                             line: line(ty),
@@ -5239,7 +5308,6 @@ impl<'a> Planning<'a> {
                         let Some(n) = self.rd.iterations_at_load(at, x) else {
                             return false;
                         };
-                        let held = self.rd.template_children(*template);
                         (1..=n).all(|k| {
                             let steps = [Step::Iter(IndexPlan::constant(k))];
                             self.place_children(t, p, (*template, held), &steps, cases, out)
@@ -5248,7 +5316,7 @@ impl<'a> Planning<'a> {
                 }
             }
             _ => {
-                out.push(Placed {
+                out.placed.push(Placed {
                     piece: p,
                     at: (at, x),
                     line: line(ty),
@@ -5269,9 +5337,9 @@ impl<'a> Planning<'a> {
         cid: ChoiceId,
         pick: i64,
         cases: &[(RefId, usize)],
-        out: &mut Vec<Placed>,
+        out: &mut Placing,
     ) -> bool {
-        let before = out.len();
+        let before = out.placed.len();
         let mut whole = true;
         for b in self.rd.choice(cid).branches.clone() {
             let steps = [
@@ -5281,7 +5349,7 @@ impl<'a> Planning<'a> {
             let held = self.rd.template_children(b);
             whole &= self.place_children(t, p, (b, held), &steps, cases, out);
         }
-        for placed in &mut out[before..] {
+        for placed in &mut out.placed[before..] {
             placed.picked = true;
         }
         whole
@@ -5296,7 +5364,7 @@ impl<'a> Planning<'a> {
         (at, held): (TemplateId, &[Child]),
         steps: &[Step],
         cases: &[(RefId, usize)],
-        out: &mut Vec<Placed>,
+        out: &mut Placing,
     ) -> bool {
         let mut whole = true;
         for child in held {

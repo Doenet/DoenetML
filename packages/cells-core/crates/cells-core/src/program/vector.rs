@@ -3143,6 +3143,12 @@ impl VecOp {
             out[..2].copy_from_slice(&inp[..2]);
             return;
         }
+        // A slope that is no number (`slope="m"`) gives no second point: a
+        // blank, as the current core's.
+        if *self == VecOp::PolarSlope && inp[2].is_nan() {
+            out.fill(crate::program::MISSING);
+            return;
+        }
         if self.strict_in_missing() && inp.iter().any(|&x| crate::program::is_blank_number(x)) {
             out.fill(crate::program::MISSING);
             return;

@@ -300,7 +300,7 @@ pub(crate) fn described_text(r: &mut Reader<'_>, k: CompIdx) -> String {
 pub(crate) fn shown_text(r: &mut Reader<'_>, k: CompIdx) -> String {
     let doc = r.doc;
     let mut stack = vec![k];
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = crate::fx::HashSet::default();
     while let Some(c) = stack.pop() {
         if !seen.insert(c) {
             continue;
@@ -639,7 +639,12 @@ fn cobweb_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .collect();
     props([
         ("numericalVertices", json!(vertices)),
-        ("draggable", r.bool(c, "draggable").into()),
+        // All a drag of it moves is its last vertex, which
+        // `verticesDraggable` holds too: no handle then (#5559).
+        (
+            "draggable",
+            (r.bool(c, "draggable") && r.bool(c, "verticesDraggable")).into(),
+        ),
         ("numericalCurve", curve),
         ("vertexLabels", labels.into()),
         // Its style (#2922): its polyline's color, width and dash.

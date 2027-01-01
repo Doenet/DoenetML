@@ -402,7 +402,7 @@ fn a_setting_from_a_conditional_that_may_show_nothing_has_an_info() {
     )
     .unwrap();
     let mut at: Vec<&str> = (doc.diagnostics().iter())
-        .filter(|d| d.code == "doenet-i0055")
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Info)
         .filter_map(|d| d.attribute.as_deref())
         .collect();
     at.sort_unstable();

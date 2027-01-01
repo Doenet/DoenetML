@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use super::{CellIdx, CompIdx, Document};
-use crate::program::SymRun;
+use crate::program::{Op, SymRun, VecOp};
 use crate::tick::eval::{DirtyClosure, Recompute};
 use crate::tick::invert::{PointRequest, invert_requests};
 use crate::tick::{Request, TickOutcome};
@@ -237,6 +237,7 @@ impl Document {
         let mut stores = self.credit_stores(&out.changed, out.rebuilt);
         // What is entered now is known once it has settled, too.
         stores.extend(self.entered_clears());
+        stores.extend(self.moved_from_written());
         if !stores.is_empty() {
             let (more, _) = self.tick_once(&stores, &[], false);
             if more.rebuilt {
@@ -252,6 +253,38 @@ impl Document {
             out.dropped.extend(more.dropped);
         }
         out
+    }
+
+    /// The writes that forget each value written into a sequence whose
+    /// `from` or `step` is no longer the one it was written at, so that it
+    /// doesn't come back when they change back (sequence.written-entry,
+    /// #5239).
+    fn moved_from_written(&self) -> Vec<Request> {
+        let program = &self.built.program;
+        let Some(k) = (program.vecs.iter()).position(|v| *v == VecOp::SequenceWritten) else {
+            return Vec::new();
+        };
+        let now = |c: CellIdx| cell_value(&self.built.cells, c);
+        (program.instrs.iter())
+            .filter_map(|ins| match ins.op {
+                Op::Vec(n, _, v, start) if v.index() == k => {
+                    Some(program.operands_at(start, n as usize))
+                }
+                _ => None,
+            })
+            .filter_map(|inputs| {
+                let &[own, written, was_from, was_step, from, step] = inputs else {
+                    return None;
+                };
+                // A select's is over the value it drew, its key.
+                let same = |a, b| now(a).to_bits() == now(b).to_bits();
+                let moved = !same(was_from, from) || !same(was_step, step);
+                (own != from && moved && !now(written).is_nan()).then_some(Request {
+                    cell: written,
+                    value: crate::compile::ir::NO_VALUE,
+                })
+            })
+            .collect()
     }
 
     /// One tick: the requests inverted and applied, and what they change

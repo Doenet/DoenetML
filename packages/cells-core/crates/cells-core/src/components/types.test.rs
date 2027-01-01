@@ -186,7 +186,12 @@ fn a_value_shows_in_text_as_its_type() {
             let is_value = match t.type_decl() {
                 TypeDecl::Named(x) => {
                     x.kind == TypeKind::Value
-                        || matches!(x.stands_in, Some(StandsIn::IsItsValue { .. }))
+                        // Content that shows one (a `<displayDoenetML>`,
+                        // LISTS-2.5, #5594) has it to show.
+                        || matches!(
+                            x.stands_in,
+                            Some(StandsIn::IsItsValue { .. } | StandsIn::Shows { .. })
+                        )
                 }
                 TypeDecl::Presents(_) => true,
                 _ => false,

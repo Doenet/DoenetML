@@ -174,7 +174,11 @@ impl SourceReader<'_> {
         !toks.is_empty()
             && !crate::compile::ir::expr::holds_blank(&toks)
             && toks.iter().enumerate().all(|(i, t)| match t {
-                Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
+                Token::Comma
+                | Token::Opaque(_)
+                | Token::Latex(_)
+                | Token::Open(_)
+                | Token::Close(_) => false,
                 Token::Ident(name) => {
                     named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
                 }
@@ -215,7 +219,27 @@ impl SourceReader<'_> {
         read: MathRead,
     ) -> Result<MathText> {
         let scientific = read.opts.as_ref().is_some_and(|o| o.scientific);
-        let (toks, macros) = self.tokenize_math_with(nodes, true, scientific)?;
+        let (mut toks, macros) = self.tokenize_math_with(nodes, true, scientific)?;
+        // A tuple of LaTeX the tokenizer does not read, beside a reference:
+        // each entry its own (INTERACTION-1.3, #5597).
+        if read.opts.as_ref().is_some_and(|o| o.latex)
+            && !macros.is_empty()
+            && toks.iter().any(|t| matches!(t, Token::Opaque(_)))
+        {
+            let d = self.dast;
+            let content = spliced(d, nodes);
+            let pieces: Vec<Option<&str>> = (content.iter())
+                .filter(|&&n| match d.kind(n) {
+                    NodeKind::Other => false,
+                    NodeKind::Element => !self.is_presentation_child(n),
+                    _ => true,
+                })
+                .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+                .collect();
+            if let Some(tuple) = expr::latex_tuple(&pieces) {
+                toks = tuple;
+            }
+        }
         Ok(MathText {
             toks,
             macros,
@@ -951,6 +975,40 @@ impl SourceReader<'_> {
             }
         }
         text.then_some((gt, ge))
+    }
+
+    /// The reference that stands for `toks[i]`, a list beside an operator
+    /// or a value in an entry of a list or an operand (`$l + 1`): a list
+    /// where one value is read, an error at it and a blank in its place, as
+    /// in a `<math>` (LISTS-1.7, #5845). None for any other token.
+    pub(in crate::compile) fn list_beside(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        toks: &[Token],
+        i: usize,
+    ) -> Option<RefId> {
+        let Token::Cell(p) = toks[i] else {
+            return None;
+        };
+        let entry = toks.len() == 1 || (alone_at(toks, i) && enclosing(toks, i).is_some());
+        let node = ar.refs[p.index()].node;
+        if entry
+            || node == NodeId::NONE
+            || !(self.names_a_list_value(ar, t, p)
+                || self.names_a_list_prop(ar, t, p)
+                || self.names_a_repeat(ar, t, p)
+                || self.names_iterations(ar, t, p, true)
+                || self.names_a_collect(ar, t, p))
+        {
+            return None;
+        }
+        let d = self.dast;
+        let display = match d.is_macro(node) && d.macro_has_index(node) {
+            true => d.macro_written(node).to_string(),
+            false => d.macro_display(node).to_string(),
+        };
+        Some(ar.mix_ref(p, &list_in_math(&display)))
     }
 
     /// What reference `p`, planned from `t`, names, when it is a group of
@@ -1708,6 +1766,20 @@ impl SourceReader<'_> {
                     if reason == crate::compile::ir::lower::MISSING =>
                 {
                     return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
+                }
+                // LaTeX the engine reads, over its references.
+                Err(_) if part.iter().any(|tok| matches!(tok, Token::Latex(_))) => {
+                    let opts = mt.read.as_ref().and_then(|r| r.opts.clone());
+                    if !crate::sym::Engine::new().reads(&spelled(part), opts.as_ref(), false) {
+                        return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
+                    }
+                    let leaves = (part.iter())
+                        .filter_map(|tok| match tok {
+                            Token::Cell(p) => Some(ar.arena.push(expr::Expr::Cell(*p))),
+                            _ => None,
+                        })
+                        .collect();
+                    ar.arena.push(expr::Expr::Written(leaves))
                 }
                 parsed => parsed?,
             };
@@ -3125,11 +3197,17 @@ fn placeholder_an_entry(toks: &[Token], k: usize) -> bool {
     else {
         return true;
     };
+    alone_at(toks, i) && placeholder_bracketed(toks, k)
+}
+
+/// Whether token `i` of `toks` stands between brackets or commas, with
+/// nothing beside it.
+fn alone_at(toks: &[Token], i: usize) -> bool {
     let before = i > 0 && (toks[i - 1].opens() || toks[i - 1] == Token::Comma);
     let after = toks
         .get(i + 1)
         .is_some_and(|t| t.closes() || *t == Token::Comma);
-    before && after && placeholder_bracketed(toks, k)
+    before && after
 }
 
 /// Where placeholder `k` (0-based, in order) of math tokens `toks` sits

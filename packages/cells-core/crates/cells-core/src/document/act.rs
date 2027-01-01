@@ -127,6 +127,16 @@ impl ActionView<'_> {
             .then(|| self.doc.math.engine.expr(crate::sym::Handle::from_value(v)))
     }
 
+    /// Whether `a` and `b`, values of math props or parsed, are the same
+    /// expression as written; no expression is a blank (INTERACTION-1.8).
+    pub(crate) fn same_math(&self, a: f64, b: f64) -> bool {
+        let blank = |v: f64| {
+            v.is_nan()
+                || *self.doc.math.engine.expr(crate::sym::Handle::from_value(v)) == Expr::Blank
+        };
+        a.to_bits() == b.to_bits() || (blank(a) && blank(b))
+    }
+
     /// A request for expression `e` on math prop `prop` of the component,
     /// which must be one an action may write, as [`Self::request`]'s: the
     /// expression is stored when the action is done (ADR 0118).

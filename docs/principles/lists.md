@@ -5836,16 +5836,6 @@ expect:
         - { name: l, shows: "a, x^2, cats, 123, +" }
         - { name: p, shows: "5" }
         - { name: q, shows: "a, b, c" }
-expectedFailures:
-    cells:
-        ref: "#5594"
-        reason: "an error of several types at each"
-        fails:
-            - 'after the load: l shows'
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"><text>a</text> <latex>'
-            - 'after the load: unexpected error doenet-e0076 at "<sort><latex>'
 ```
 
 ```yaml case
@@ -5876,14 +5866,6 @@ doenetML: |
     <div><list name="l"><p>a</p>$f $lb</list></div><div><list name="k"><p>a</p><displayDoenetML><p>b</p></displayDoenetML></list></div>
     <p name="p">$l.numItems $k.numItems</p>
 expect: { showsOf: [{ name: p, shows: "3 2" }] }
-expectedFailures:
-    cells:
-        ref: "#5594"
-        reason: "an error of several types at each list"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"><p>a</p>$f $lb</list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"k\"><p>a</p><displayDoenetML>'
 ```
 
 ```yaml case
@@ -7645,13 +7627,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$l"'
             - 'after the load: unexpected warning doenet-w0203 at "$l"'
-    cells:
-        ref: "#5845"
-        reason: "an error box in place of the point"
-        fails:
-            - "after the load: renders F: it is not drawn"
-            - 'after the load: no error at "$l"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"F\" x=\"0\" y=\"3\"><constrainToAngles>$l + 1, pi</constrainToAngles></point>"'
 ```
 
 ### LISTS-1.7: a math is one value; several values are a `<list>`
@@ -9439,12 +9414,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<textList><text>x,y</text> z</textList>" quoting ["x,y","<textList>"]'
             - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
-    cells:
-        ref: "#4653"
-        reason: "the info at a retired `<textList>` names it `<list>`, the tag the parser reads it as"
-        fails:
-            - 'after the load: no info at "<textList><text>x,y</text> z</textList>"'
-            - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
 ```
 
 ```yaml case
@@ -9856,13 +9825,6 @@ expect:
         - { name: p, shows: "\\text{C}, \\text{H} 2 Carbon" }
         - { name: q, shows: "\\text{C} 1 Carbon" }
         - { name: t, shows: "2 two" }
-expectedFailures:
-    cells:
-        ref: "#5320"
-        reason: "an entry of a list of objects or content is refused in another list, or a property of it is"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$l2[1].name"'
 ```
 
 ```yaml case

@@ -1326,16 +1326,10 @@ impl<'a> SourceReader<'a> {
         }
         let (rt, re) = self.static_target(ar, t, p)?;
         let el = &self.outlined(rt).elems[re.index()];
-        // Named whole, a repeat of several an iteration is read as the
-        // property a bare reference has: the reference names no property,
-        // its path ending at the repeat's own name.
-        if plan.prop.take().is_some()
-            && (plan.node == NodeId::NONE
-                || el.name == StrId::NONE
-                || self.dast.macro_path(plan.node).last() != Some(&el.name))
-        {
+        if !self.names_whole(&plan, el) {
             return None;
         }
+        plan.prop = None;
         let Body::Repeat { template } = el.body else {
             return None;
         };
@@ -1480,8 +1474,18 @@ impl<'a> SourceReader<'a> {
         (!points.is_empty()).then_some(points)
     }
 
-    /// Whether a shape whose vertices are what reference `p` of template
-    /// `t` names is over that repeat's points, several an iteration
+    /// Whether `plan` names repeat `el` whole. In math, a repeat of several
+    /// an iteration is read as the property a bare reference has: the
+    /// reference names no property, its path ending at the repeat's own name.
+    fn names_whole(&self, plan: &RefPlan, el: &Elem) -> bool {
+        plan.prop.is_none()
+            || plan.node != NodeId::NONE
+                && el.name != StrId::NONE
+                && self.dast.macro_path(plan.node).last() == Some(&el.name)
+    }
+
+    /// Whether what reference `p` of template `t` names is a repeat's
+    /// points, several an iteration, as a shape's vertices or a point list
     /// (#4852): one whose count a value gives. One the DoenetML counts is
     /// that many vertices, read as they are.
     pub(in crate::compile) fn names_repeat_of_several_points(
@@ -1491,14 +1495,15 @@ impl<'a> SourceReader<'a> {
         p: RefId,
     ) -> bool {
         let plan = &ar.refs[p.index()];
-        plan.prop.is_none()
-            && plan.entries.is_empty()
+        plan.entries.is_empty()
             && plan.then.is_none()
             && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
             && self.static_target(ar, t, p).is_some_and(|(rt, x)| {
                 let point = crate::components::Role::ListPoint.ty();
-                self.points_per_iteration(rt, x, point)
-                    .is_some_and(|points| points.len() > 1)
+                self.names_whole(plan, &self.outlined(rt).elems[x.index()])
+                    && self
+                        .points_per_iteration(rt, x, point)
+                        .is_some_and(|points| points.len() > 1)
             })
             && self.repeat_iteration_points(ar, t, p).is_none()
     }

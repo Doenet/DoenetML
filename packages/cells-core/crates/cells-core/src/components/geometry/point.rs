@@ -350,10 +350,12 @@ pub(super) fn plan_as(
 ) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(component_type);
     let attrs = Attrs::of(ctx.record());
-    // A type planned as this one but a point (an endpoint, an equilibrium
-    // point) has two coordinates (#2989), its `z` the blank its planner
-    // gives it.
-    let any_dims = component_type == ComponentType::Point;
+    // An endpoint, planned as this one, has two coordinates (#2989), its
+    // `z` the blank its planner gives it.
+    let any_dims = matches!(
+        component_type,
+        ComponentType::Point | ComponentType::EquilibriumPoint
+    );
     // What gives every coordinate, as the current core reads them:
     // `coords`, else `xs`, else the content, which a copy then shares;
     // `x`, `y` and `z` override each. A point has as many coordinates as
@@ -832,8 +834,8 @@ pub(super) fn plan_as(
         own.into_iter()
             .enumerate()
             // A type planned as this one without a label position, a label
-            // or a third coordinate of its own (an equilibrium point, an
-            // endpoint) has its own props there.
+            // or a third coordinate of its own (an endpoint) has its own
+            // props there.
             .filter(|&(i, _)| {
                 (i != Props::AT.labelPosition
                     || component_type.prop_index("labelPosition") == Some(i))

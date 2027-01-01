@@ -738,6 +738,18 @@ fn piecewise_at(pieces: &mut [Piece<'_>], d: &[f64], x: f64, anywhere: bool) -> 
         .map_or(f64::NAN, |p| p.formula.f(x))
 }
 
+/// Whether a spline falls to the end `x` of two of its `pieces` and rises
+/// from it, by the slope of each a little way in: how far that is.
+fn turns_up_at(pieces: &mut [Piece<'_>], x: f64) -> Option<f64> {
+    let width = |p: &Piece<'_>| p.domain[1] - p.domain[0];
+    let before = pieces.iter().position(|p| p.domain[1] == x)?;
+    let after = pieces.iter().position(|p| p.domain[0] == x)?;
+    let narrow = width(&pieces[before]).min(width(&pieces[after]));
+    let d = (1e-6 * x.abs().max(1.0)).min(1e-3 * narrow);
+    let falls = pieces[before].formula.df(x - d) < 0.0;
+    (falls && pieces[after].formula.df(x + d) > 0.0).then_some(d)
+}
+
 /// The minima of a piecewise function (`find_minima_of_piecewise`): each
 /// piece's on what of the domain `d` no earlier piece takes, less those at
 /// an end of it, and the ends tried alone.
@@ -795,10 +807,18 @@ fn piecewise_minima(pieces: &mut [Piece<'_>], d: &[f64], xscale: f64, spline: bo
             continue;
         }
         let fx = piecewise_at(pieces, d, x, false);
-        if fx < piecewise_at(pieces, d, x - EPS, true)
-            && fx < piecewise_at(pieces, d, x + EPS, true)
-            && local.iter().all(|m| m.0 < x - EPS || m.0 > x + EPS)
-        {
+        let lowest = fx < piecewise_at(pieces, d, x - EPS, true)
+            && fx < piecewise_at(pieces, d, x + EPS, true);
+        // Between points far apart a spline is too flat at one for its
+        // values beside it to tell (#5227): its slopes do.
+        let near = if lowest {
+            Some(EPS)
+        } else if spline && !fx.is_nan() {
+            turns_up_at(pieces, x)
+        } else {
+            None
+        };
+        if near.is_some_and(|d| local.iter().all(|m| m.0 < x - d || m.0 > x + d)) {
             local.push((x, fx));
         }
         if fx < global.1 {

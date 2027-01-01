@@ -944,6 +944,9 @@ pub(crate) enum Token {
     /// `<math>`'s text may still be the engine's to read (ADR 0083);
     /// anywhere else it is an error.
     Opaque(String),
+    /// A piece of LaTeX the engine reads, as written, in an entry of a
+    /// `<math>`'s tuple ([`latex_tuple`]).
+    Latex(String),
 }
 
 impl Token {
@@ -1246,6 +1249,7 @@ pub(crate) fn spell_into(
             // Only a `<math>`'s own text holds one (ADR 0083), which is
             // never spelled from its tokens.
             Token::Opaque(_) => text.push('\u{ff3f}'),
+            Token::Latex(piece) => text.push_str(piece),
         }
     }
 }
@@ -1443,6 +1447,112 @@ pub(crate) fn split_top(toks: &[Token], sep: &Token) -> Vec<Vec<Token>> {
     out
 }
 
+/// The tokens of LaTeX `pieces` (text, or None for a reference) that are
+/// one tuple, `(a, \frac{1}{2})`, its parentheses and the commas between
+/// its entries tokens, and an entry the tokenizer does not read its text
+/// ([`Token::Latex`]): so each entry is read, and takes a change, on its
+/// own (INTERACTION-1.3). None for anything else.
+pub(crate) fn latex_tuple(pieces: &[Option<&str>]) -> Option<Vec<Token>> {
+    /// The tokens of an entry: its text's, where the tokenizer reads all
+    /// of it and no LaTeX group is in it, else the text as written.
+    fn read(entry: Vec<Option<String>>, out: &mut Vec<Token>) {
+        let mut toks = Vec::new();
+        let plain = entry.iter().all(|piece| match piece {
+            None => {
+                toks.push(Token::Cell(RefId::NONE));
+                true
+            }
+            Some(text) => {
+                !text.contains(['{', '}', '\\', '_']) && tokenize(text, &mut toks).is_ok()
+            }
+        });
+        if plain {
+            out.extend(toks);
+            return;
+        }
+        out.extend(entry.into_iter().filter_map(|piece| match piece {
+            None => Some(Token::Cell(RefId::NONE)),
+            Some(text) => {
+                let text = text.trim();
+                (!text.is_empty()).then(|| Token::Latex(text.to_string()))
+            }
+        }));
+    }
+    let mut out = Vec::new();
+    let mut entry: Vec<Option<String>> = Vec::new();
+    // How many brackets, and how many groups, are open.
+    let (mut brackets, mut groups) = (0u32, 0u32);
+    let mut closed = false;
+    for piece in pieces {
+        let Some(text) = piece else {
+            if brackets == 0 {
+                return None;
+            }
+            entry.push(None);
+            continue;
+        };
+        let mut own = String::new();
+        let mut chars = text.chars();
+        while let Some(c) = chars.next() {
+            if closed && !c.is_whitespace() {
+                return None;
+            }
+            let top = groups == 0 && brackets == 1;
+            match c {
+                // A command, or a bracket or a brace it writes.
+                '\\' => {
+                    let rest = chars.as_str();
+                    let side = (rest.strip_prefix("left"))
+                        .filter(|r| brackets == 0 && r.trim_start().starts_with('('))
+                        .or_else(|| {
+                            (rest.strip_prefix("right"))
+                                .filter(|r| top && r.trim_start().starts_with(')'))
+                        });
+                    match side {
+                        Some(after) => chars = after.chars(),
+                        None if brackets == 0 => return None,
+                        None => {
+                            own.push(c);
+                            own.extend(chars.next());
+                        }
+                    }
+                }
+                '(' if brackets == 0 => {
+                    brackets = 1;
+                    out.push(Token::LParen);
+                }
+                ')' if top => {
+                    brackets = 0;
+                    closed = true;
+                    entry.push(Some(std::mem::take(&mut own)));
+                    read(std::mem::take(&mut entry), &mut out);
+                    out.push(Token::RParen);
+                }
+                ',' if top => {
+                    entry.push(Some(std::mem::take(&mut own)));
+                    read(std::mem::take(&mut entry), &mut out);
+                    out.push(Token::Comma);
+                }
+                _ if brackets == 0 && !c.is_whitespace() => return None,
+                _ => {
+                    match c {
+                        '(' | '[' => brackets += 1,
+                        ')' | ']' => brackets = brackets.checked_sub(1).filter(|&b| b > 0)?,
+                        '{' => groups += 1,
+                        '}' => groups = groups.checked_sub(1)?,
+                        _ => {}
+                    }
+                    own.push(c);
+                }
+            }
+        }
+        if !own.trim().is_empty() {
+            entry.push(Some(own));
+        }
+    }
+    (closed && out.contains(&Token::Comma)).then_some(out)
+}
+
 /// Whether `toks` name anything.
 pub(crate) fn names_anything(toks: &[Token]) -> bool {
     toks.iter().any(|t| matches!(t, Token::Cell(_)))
@@ -1502,7 +1612,12 @@ pub(crate) fn is_decimal_polynomial(toks: &[Token], vars: &[String]) -> bool {
         Token::Ident(name) => vars.contains(name),
         Token::Op(op) => matches!(op, '+' | '-' | '*' | '^'),
         Token::Cell(_) | Token::LParen | Token::RParen | Token::Comma => true,
-        Token::Eq | Token::Factorial | Token::Open(_) | Token::Close(_) | Token::Opaque(_) => false,
+        Token::Eq
+        | Token::Factorial
+        | Token::Open(_)
+        | Token::Close(_)
+        | Token::Opaque(_)
+        | Token::Latex(_) => false,
     })
 }
 

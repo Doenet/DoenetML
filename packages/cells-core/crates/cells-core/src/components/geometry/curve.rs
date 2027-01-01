@@ -130,6 +130,10 @@ component! {
         // point's two sides in turn (ADR 0091, amended).
         controlVectors: by_planner { derived, expr_when: controlVectors },
         controlPoints: by_planner { derived, expr_when: controlPoints },
+        // The same, each through point's two sides a pair, for a second
+        // index that a value gives (`$c.controlVectors[2][$n]`, #5265).
+        controlVectorSides: by_planner { derived, private, expr_when: controlVectors },
+        controlPointSides: by_planner { derived, private, expr_when: controlPoints },
         // How a spline is drawn past its first and last through points,
         // as the current core's: "" where it is not, else `line`,
         // `parabolaVertical` or `parabolaHorizontal`.
@@ -2022,7 +2026,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx,
         &mut wiring,
         &mut wires.controls,
-        [at.controlVectors, at.controlPoints],
+        [
+            at.controlVectors,
+            at.controlPoints,
+            at.controlVectorSides,
+            at.controlPointSides,
+        ],
         live,
     );
     let ends = wires.ends.take();
@@ -2095,21 +2104,44 @@ pub(crate) fn plan_flags(
 
 /// Every control vector or control point of a curve, as one math: the
 /// list of `cells`, two each; none for a curve that is no spline, and where
-/// the document reads none.
+/// the document reads none. Then the same with each through point's two
+/// sides a pair.
 pub(crate) fn plan_controls(
     ctx: &PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     controls: &mut [Vec<Port>; 2],
-    at: [Port; 2],
+    at: [Port; 4],
     live: Option<Port>,
 ) {
-    for (k, (cells, at)) in controls.iter_mut().zip(at).enumerate() {
+    let count = |n: usize| u8::try_from(n).expect("a curve is through far fewer points");
+    // Changed through an entry of it, as `<math>($x,$y)</math>` is.
+    let tuple = |args: Vec<Port>| {
+        let n = count(args.len());
+        Wire::computed(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), args)
+    };
+    let (flat, paired) = at.split_at(2);
+    for (k, cells) in controls.iter_mut().enumerate() {
         let reads = ctx.reads_prop(["controlVectors", "controlPoints"][k]);
-        let mut args = std::mem::take(cells);
-        let n = u8::try_from(args.len() / 2).expect("a curve is through far fewer points");
-        let wire = if n == 0 && !reads {
+        let args = std::mem::take(cells);
+        // A private one, read by a second index that a value gives alone.
+        let sides = if ctx.reads_prop(["controlVectorSides", "controlPointSides"][k]) {
+            let sides = (args.chunks(2))
+                .map(|xy| wiring.hidden_wire(tuple(xy.to_vec())))
+                .collect::<Vec<_>>();
+            let points = (sides.chunks(2))
+                .map(|both| wiring.hidden_wire(tuple(both.to_vec())))
+                .collect::<Vec<_>>();
+            match points.is_empty() {
+                true => Wire::absent(),
+                false => tuple(points),
+            }
+        } else {
             Wire::absent()
-        } else if n == 0 {
+        };
+        wiring.set_prop(paired[k], sides);
+        let wire = if args.is_empty() && !reads {
+            Wire::absent()
+        } else if args.is_empty() {
             // No points of a spline of none.
             let none = wiring.hidden_wire(Wire::constant(0.0));
             let points = SymKind::BezierPoints {
@@ -2118,6 +2150,8 @@ pub(crate) fn plan_controls(
             };
             Wire::computed(OpSpec::Sym(points), vec![none])
         } else {
+            let n = count(args.len() / 2);
+            let mut args = args;
             // Two a point, of as many points as a value counts (#5262).
             let count = match live {
                 Some(live) => Source::computed_k(OpSpec::Mul, live, 2.0),
@@ -2132,7 +2166,7 @@ pub(crate) fn plan_controls(
             };
             Wire::computed(OpSpec::Sym(list), args)
         };
-        wiring.set_prop(at, wire);
+        wiring.set_prop(flat[k], wire);
     }
 }
 

@@ -563,6 +563,13 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         };
         match d.str(n) {
             "textList" => Some(Texts::Pieces),
+            // An extend with a type of its own is an error, and makes none.
+            "list"
+                if d.copy_kind(n) == Some(crate::dast::CopyKind::Extend)
+                    && d.attr_peek(n, "type").is_some() =>
+            {
+                Some(Texts::None)
+            }
             "list" => match d.attr_peek(n, "type") {
                 None => Some(Texts::Elements),
                 Some(_) if typed("text") == Some(true) => Some(Texts::Pieces),
@@ -642,6 +649,15 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                 {
                     out.extend(prefilled(d, c));
                 }
+                // The pieces of a text, or a choice input's choices, in a
+                // `<list>`.
+                NodeKind::Macro
+                    if texts != Texts::None
+                        && matches!(d.str(n), "list" | "textList")
+                        && d.macro_path(c).len() == 2 =>
+                {
+                    named_entries(d, c, false, deep + 1, out);
+                }
                 // A reference to one alone (`$P`).
                 NodeKind::Macro
                     if coordinates && d.macro_path(c).len() == 1 && !d.macro_has_index(c) =>
@@ -688,8 +704,42 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             named_entries(d, m, false, deep + 1, out);
         }
     }
-    /// The entries of the list that reference `m` names, or of a choice
-    /// input's `choiceTexts`; with `setup`, only of a list in a `<setup>`.
+    /// The one element written with the name that starts reference `m`.
+    fn started_by(d: &Dast, m: NodeId) -> Option<NodeId> {
+        let name = d.strings.get(*d.macro_path(m).first()?).trim();
+        let mut named = NodeId::below(d.len())
+            .filter(|&n| d.kind(n) == NodeKind::Element && d.written_name(n) == Some(name));
+        match (named.next(), named.next()) {
+            (Some(x), None) => Some(x),
+            _ => None,
+        }
+    }
+    /// The text a `<text>` or a `<textInput>` holds at load, where the
+    /// DoenetML writes it: its own, or that of the one it reads, extends or
+    /// is bound to.
+    fn held_text(d: &Dast, n: NodeId, deep: u8) -> Option<String> {
+        if !matches!(d.str(n), "text" | "textInput") || deep > 8 {
+            return None;
+        }
+        let of = ["extend", "copy", "copyWithState", "bindValueTo", "prefill"];
+        let of = of.iter().find_map(|name| d.attr_peek(n, name));
+        let kids = match of {
+            Some(a) => d.attr_children(a),
+            None => d.children(n),
+        };
+        match kids {
+            &[m] if d.kind(m) == NodeKind::Macro => {
+                let alone = d.macro_path(m).len() == 1 && !d.macro_has_index(m);
+                held_text(d, alone.then(|| started_by(d, m))??, deep + 1)
+            }
+            _ => (kids.iter())
+                .all(|&c| d.kind(c) == NodeKind::Text)
+                .then(|| kids.iter().map(|&c| d.str(c)).collect()),
+        }
+    }
+    /// The entries of the list that reference `m` names, of a choice
+    /// input's `choiceTexts`, or of a text's `words` or `characters`; with
+    /// `setup`, only of a list in a `<setup>`.
     fn named_entries(d: &Dast, m: NodeId, setup: bool, deep: u8, out: &mut Vec<String>) {
         // A list made from itself ends (its error is another check's).
         if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) || deep > 8 {
@@ -697,8 +747,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         }
         let word = |i: usize| d.macro_path(m).get(i).map(|&s| d.strings.get(s).trim());
         let elements = || NodeId::below(d.len()).filter(|&n| d.kind(n) == NodeKind::Element);
-        let mut named = elements().filter(|&n| d.written_name(n) == word(0));
-        let (Some(x), None) = (named.next(), named.next()) else {
+        let Some(x) = started_by(d, m) else {
             return;
         };
         match word(1) {
@@ -718,6 +767,18 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                         .filter(|text| text.contains(',')),
                 );
             }
+            Some(pieces @ ("words" | "characters")) if d.macro_path(m).len() == 2 => {
+                let text = held_text(d, x, 0).unwrap_or_default();
+                match pieces {
+                    "words" => out.extend(
+                        (text.split_whitespace())
+                            .filter(|word| word.contains(','))
+                            .map(String::from),
+                    ),
+                    _ if text.contains(',') => out.push(",".to_string()),
+                    _ => {}
+                }
+            }
             _ => {}
         }
     }
@@ -734,8 +795,18 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             })
         })
     }
-    /// An info at `at` for each of `found`, once: `tag` the list's, as the
-    /// parser left it (a retired `<textList>` is a `<list>`), or none.
+    /// The tag list `n` was written with, where the host has its source: the
+    /// parser makes a retired `<textList>` a `<list>`.
+    fn tag_written(d: &Dast, n: NodeId) -> String {
+        (d.written(n).as_deref())
+            .and_then(|source| source.strip_prefix('<'))
+            .and_then(|rest| rest.split(|c: char| !c.is_alphanumeric()).next())
+            .filter(|tag| crate::components::values::list::retired(tag).is_some())
+            .unwrap_or_else(|| d.str(n))
+            .to_string()
+    }
+    /// An info at `at` for each of `found`, once: `tag` the list's, as it
+    /// was written, or none.
     fn tell(at: NodeId, tag: Option<&str>, found: Vec<String>, out: &mut Vec<Diagnostic>) {
         let mut seen = crate::fx::HashSet::default();
         for entry in found {
@@ -777,17 +848,21 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                     if !without_commas(d, c) {
                         let mut found = Vec::new();
                         entries(d, c, texts, 0, &mut found);
-                        tell(c, Some(tag), found, out);
+                        tell(c, Some(&tag_written(d, c)), found, out);
                     }
                 }
                 None => walk(d, c, shown, out),
             }
         }
     }
-    // Cheap first: no list of texts, nothing to walk.
+    // Cheap first: no list of texts and no text's pieces, nothing to walk.
     if !NodeId::below(d.len()).any(|n| {
         d.kind(n) == NodeKind::Element
             && (matches!(texts_of(d, n), Some(t) if t != Texts::None) || d.str(n) == "choiceInput")
+            || d.kind(n) == NodeKind::Macro
+                && (d.macro_path(n).get(1)).is_some_and(|&piece| {
+                    matches!(d.strings.get(piece).trim(), "words" | "characters")
+                })
     }) {
         return Vec::new();
     }

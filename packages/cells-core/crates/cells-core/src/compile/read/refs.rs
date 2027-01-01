@@ -21,7 +21,9 @@ pub(in crate::compile) type RefTarget = (Option<ComponentType>, Option<(Template
 /// A point sequence a reference reads (ADR 0091): its position among the
 /// list's sequences, and the indices left to name its point and
 /// coordinate.
-type PointSequence<'a> = (usize, Vec<&'a [NodeId]>);
+///
+/// Then, for a group whose second index a value gives, that index.
+type PointSequence<'a> = (usize, Vec<&'a [NodeId]>, Option<IndexPlan>);
 
 /// An entry of a value list written in the DoenetML
 /// (`Reader::authored_entries`).
@@ -2271,7 +2273,9 @@ impl<'a> SourceReader<'a> {
                     ar.literal_indices.push((t, indexed));
                 }
                 self.spatial_coord(ar, t, r, m);
-                self.check_responses_decided(ar, t, r, m)?;
+                if let Err(e) = self.check_responses_decided(ar, t, r, m) {
+                    return self.undecided_in_choice(ar, m, e);
+                }
                 // An entry of a math that lists booleans is one (#5470).
                 // Asked first: `ref_mut` copies the plan it gives.
                 let plan = &ar.refs[r.index()];
@@ -2283,8 +2287,24 @@ impl<'a> SourceReader<'a> {
                 }
                 Ok(r)
             }
-            other => other,
+            Err(e) => self.undecided_in_choice(ar, m, e),
         }
+    }
+
+    /// Error `e` of reference `m`. Where `m` is written in a `<choice>` and
+    /// reads responses of undecided types, a blank in its place: the error
+    /// is the reference's, and the input has its choices (DIAGNOSTICS-2.5,
+    /// #5848).
+    fn undecided_in_choice(&self, ar: &mut Arenas, m: NodeId, e: Error) -> Result<RefId> {
+        if let Error::ResponseTypesUndecided { mark, .. } = &e
+            && self
+                .read_in(m)
+                .is_some_and(|n| self.dast.str(n) == "choice")
+        {
+            ar.error_at(*mark, &e);
+            return Ok(self.nothing(ar, m));
+        }
+        Err(e)
     }
 
     /// The tag reference `m` makes (its `extend`), which an error of what it
@@ -8851,7 +8871,7 @@ impl<'a> SourceReader<'a> {
                             // the same, a group naming the sequence by its
                             // second index (ADR 0091). Any index of the point
                             // is an entry of the whole sequence (ADR 0041).
-                            if let Some((s, indices)) = self.point_sequence(
+                            if let Some((s, indices, side)) = self.point_sequence(
                                 ar,
                                 t,
                                 scope,
@@ -8884,6 +8904,27 @@ impl<'a> SourceReader<'a> {
                                 }
                                 let point = self.plan_entry_index(ar, t, scope, point, display)?;
                                 prop = Some(prop_of(PropSel::At(PropAt::Sequence(s))));
+                                // By a second index a value gives, inside the
+                                // group's sides at each point (#5265).
+                                if let Some(side) = side {
+                                    let sides = ["controlVectorSides", "controlPointSides"]
+                                        [usize::from(
+                                            d.strings.get(names[i]).trim() == "controlPoints",
+                                        )];
+                                    let sides = component_type
+                                        .prop_index(sides)
+                                        .expect("a type with a group holds its sides");
+                                    prop = Some(prop_of(PropSel::At(PropAt::Position(sides))));
+                                    entries.extend(
+                                        [Some(point), Some(side), coord].into_iter().flatten().map(
+                                            |index| EntryIndex {
+                                                index,
+                                                width: EntryIndex::INSIDE,
+                                            },
+                                        ),
+                                    );
+                                    break;
+                                }
                                 entries.push(EntryIndex {
                                     index: point,
                                     width: 2,
@@ -11028,9 +11069,9 @@ impl<'a> SourceReader<'a> {
     /// `component_type`) reads, by its position, and the indices of
     /// `part` that name its point and coordinate: the sequence's own, or,
     /// for a group of them (`controlVectors`, ADR 0091), those after the
-    /// second, which picks the group's sequence and must be a literal
-    /// (`$c.controlVectors[k][2]` is `$c.nextControls[k]`). None when
-    /// `name` is neither.
+    /// second, which picks the group's sequence where it is a literal
+    /// (`$c.controlVectors[k][2]` is `$c.nextControls[k]`), and otherwise
+    /// is given beside them (#5265). None when `name` is neither.
     #[allow(clippy::too_many_arguments)]
     fn point_sequence(
         &self,
@@ -11046,7 +11087,9 @@ impl<'a> SourceReader<'a> {
         let d: &'a Dast = self.dast;
         let shape = component_type.shape();
         if let Some(PropSel::At(PropAt::Sequence(s))) = sel {
-            return Ok((shape.sequence_width(s) == 2).then(|| (s, d.part_indices(part).collect())));
+            return Ok(
+                (shape.sequence_width(s) == 2).then(|| (s, d.part_indices(part).collect(), None))
+            );
         }
         let written = d.strings.get(name).trim();
         let Some(&(_, members)) = component_type
@@ -11071,14 +11114,18 @@ impl<'a> SourceReader<'a> {
             });
         }
         let side = self.plan_entry_index(ar, t, scope, indices[1], display)?;
-        let Some(j) = side.entry_in(members.len()) else {
-            return Err(Error::DynamicIndex(display.to_string()));
+        indices.remove(1);
+        let (member, side) = match side.entry_in(members.len()) {
+            Some(j) => (members[j - 1], None),
+            None if side.constant_value().is_some() => {
+                return Err(Error::DynamicIndex(display.to_string()));
+            }
+            None => (members[0], Some(side)),
         };
         let s = shape
-            .sequence_position(members[j - 1])
+            .sequence_position(member)
             .expect("a group names the list's sequences");
-        indices.remove(1);
-        Ok(Some((s, indices)))
+        Ok(Some((s, indices, side)))
     }
 
     /// The index `k` a tag between the brackets fixes, a `<number>` or an
@@ -12241,6 +12288,12 @@ impl<'a> SourceReader<'a> {
         (kinds.len() > 1).then(|| kinds.join(", "))
     }
 
+    /// The copy, in list `e` of template `t`, of the repeat or of the list
+    /// of another type its `copy` names; None for any other.
+    pub(in crate::compile) fn pasted_list(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        self.settled.pasted_lists.get(&(t, e)).copied()
+    }
+
     /// The node of the list whose pieces element `e` of template `t`
     /// copies, when outlining settled it as a list of its own of them
     /// (#4106).
@@ -12634,6 +12687,7 @@ impl<'a> SourceReader<'a> {
                         | Token::Open(_)
                         | Token::Close(_)
                         | Token::Opaque(_)
+                        | Token::Latex(_)
                 )
             })
     }
@@ -16738,15 +16792,22 @@ impl SourceReader<'_> {
         if !plural || self.iteration_responses_of(rt, e).next().is_some() {
             return None;
         }
-        let made = self.responses_in_order(rt, e);
+        let made = self.responses_in_order(ar, rt, e);
         (made.len() > 1).then_some((made, submitted))
     }
 
     /// The responses answer `e` of template `t` makes, in the order its
-    /// record holds them (ANSWERS-1.2): those of its `forAnswer` inputs,
-    /// of the inputs written in it as written, then of what it records
-    /// from outside it.
-    pub(in crate::compile) fn responses_in_order(&self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
+    /// record holds them (ANSWERS-1.2): those of its `forAnswer` inputs, of
+    /// the inputs a copy has from its source, then of the inputs written in
+    /// it as written (COPIES-1.10, #5857), then of what it records from
+    /// outside it.
+    /// A copy's clones of them are in its source's order.
+    pub(in crate::compile) fn responses_in_order(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Vec<ElemId> {
         let mut made: Vec<ElemId> = self
             .elem_children(t, e)
             .into_iter()
@@ -16756,17 +16817,32 @@ impl SourceReader<'_> {
             })
             .collect();
         let inputs = self.answer_responses_of(t, e);
+        if inputs.is_empty()
+            && let Some(p) = self.outlined(t).elems[e.index()].extend
+            && let Some(source) = self.plan_elem_target(ar, t, p).filter(|&s| s != e)
+        {
+            let order = self.responses_in_order(ar, t, source);
+            made.order_by_key(|&r| {
+                let of = (self.outlined(t).elems[r.index()].extend)
+                    .and_then(|p| self.plan_elem_target(ar, t, p));
+                order.iter().position(|&o| Some(o) == of)
+            });
+            return made;
+        }
         let named = self.for_answer(t, e);
         made.order_by_key(|&r| {
             let Some(&((hops, x), _)) = inputs.iter().find(|&&(_, x)| x == r) else {
-                return (2, NodeId::NONE);
+                return (3, NodeId::NONE);
             };
+            let input = &self.outlined(t).elems[x.index()];
             if named.iter().any(|&(k, _)| k == (hops, x)) {
                 (0, NodeId::NONE)
             } else if self.records_outside(t, e, r) {
-                (2, NodeId::NONE)
+                (3, NodeId::NONE)
+            } else if input.cloned {
+                (1, input.source())
             } else {
-                (1, self.outlined(t).elems[x.index()].node)
+                (2, input.node)
             }
         });
         made
@@ -16824,13 +16900,33 @@ impl SourceReader<'_> {
             && let Some(r) = row.extend.and_then(|p| self.plan_elem_target(ar, t, p))
             && r != e
             && let Ok((x, sel)) = self.response_at(ar, t, r, (plural, submitted), field, display)
-            && x != r
-            && let Some(k) = self.elem_children(t, e).into_iter().find(|&k| {
-                let kid = &self.outlined(t).elems[k.index()];
-                kid.cloned
-                    && kid.node == NodeId::NONE
-                    && kid.extend.and_then(|p| self.plan_elem_target(ar, t, p)) == Some(x)
-            })
+            && let Some(k) = if x == r {
+                // All of several, bare: the copy's own record of them, once
+                // it has them.
+                let several = |e| self.responses_in_order(ar, t, e).len() > 1;
+                let all = plural && field.is_empty() && several(r);
+                // Planned again once it has (`Outlining::response_extends`).
+                if all && !several(e) {
+                    return Err(Error::NoResponse(display.to_string()));
+                }
+                all.then_some(e)
+            } else {
+                let own = self.elem_children(t, e).into_iter().find(|&k| {
+                    let kid = &self.outlined(t).elems[k.index()];
+                    kid.cloned
+                        && kid.node == NodeId::NONE
+                        && kid.extend.and_then(|p| self.plan_elem_target(ar, t, p)) == Some(x)
+                });
+                if own.is_none()
+                    && row.copy.unlinked()
+                    && self.outlined(t).elems[x.index()]
+                        .component_type
+                        .plays(Role::Response)
+                {
+                    return Err(Error::NoResponse(display.to_string()));
+                }
+                own
+            }
         {
             return Ok((k, sel));
         }

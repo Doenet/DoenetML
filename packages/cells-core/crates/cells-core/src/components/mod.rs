@@ -2197,6 +2197,12 @@ impl ComponentType {
         self.def().default_prop
     }
 
+    /// The prop a container of this type draws in place of the one text
+    /// written in it ([`Flags::text_drawn`]).
+    pub(crate) fn drawn_text_prop(self) -> &'static str {
+        self.prop_index("text").map_or("value", |_| "text")
+    }
+
     /// The prop of this type that prop `name` of `as_type`, the type a
     /// bare reference to it reads as, aliases (ADR 0025): this type's
     /// default prop for `as_type`'s (a choice input's `selectedValue` for
@@ -3294,6 +3300,8 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
             // A number of no prop, as the tag is never a component (#5697).
             || (ty == ComponentType::AttractToAngles && attr.eq_ignore_ascii_case("threshold"))
             || (ty == ComponentType::Select && attr.eq_ignore_ascii_case("withReplacement"))
+            // Bare it is a medium grid; empty, none is asked for (#5656).
+            || (ty == ComponentType::Graph && attr.eq_ignore_ascii_case("grid"))
             // The one set or diagram it starts with, unlike a text or a
             // math input's, which an empty one is a value of (#5755).
             || (matches!(
