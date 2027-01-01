@@ -596,6 +596,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-region-needs-two-functions":
         "region-between-curves-needs-two-functions",
     "cells-fit-data-from-input": "fit-data-from-input",
+    "cells-fit-variables-from-input": "fit-variables-from-input",
     "cells-input-may-be-held": "input-may-be-held",
     "cells-intersection-objects-vary": "intersection-objects-vary",
     "cells-renamed-prop": "reference-renamed-property",

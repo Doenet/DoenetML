@@ -40,6 +40,33 @@ fn a_missing_one_has_the_usual_name_and_a_third_is_unused() {
     assert_eq!(fit("", "s, t, u"), ("t = 2 s | s, t".into(), 0));
 }
 
+/// Each name as it is written, one with a subscript too, in the equation as
+/// in the list of them.
+#[test]
+fn a_subscripted_one_is_in_the_equation() {
+    assert_eq!(fit("", "y"), ("x₂ = 2 y | y, x₂".into(), 0));
+    assert_eq!(fit("", "x_1 y_1"), ("y₁ = 2 x₁ | x₁, y₁".into(), 0));
+    let v = r#"<math name="v">t_1</math>"#;
+    assert_eq!(fit(v, "$v z"), ("z = 2 t₁ | t₁, z".into(), 0));
+}
+
+/// A reader may enter what is no symbol: an info at load, at `variables`.
+#[test]
+fn one_from_an_input_is_an_info() {
+    let infos = |source: &str| {
+        let doc = load(&format!(
+            r#"{source}<graph><bestFitLine name="l" data="(1,2) (3,6)" variables="$v z"/></graph>"#
+        ))
+        .unwrap();
+        let said = doc.diagnostics();
+        said.iter()
+            .filter(|d| d.code == "cells-fit-variables-from-input")
+            .count()
+    };
+    assert_eq!(infos(r#"<mathInput name="v" prefill="t"/>"#), 1);
+    assert_eq!(infos(r#"<math name="v">t</math>"#), 0);
+}
+
 #[test]
 fn what_is_no_symbol_is_one_error_and_none_is_read() {
     for variables in ["3 4", "3 z", "(t,z)", ""] {

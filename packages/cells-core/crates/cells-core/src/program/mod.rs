@@ -1417,7 +1417,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             }
         }
         SymKind::SlopeIntercept => {
-            let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
+            let name = |k: usize| handle(v(k)).and_then(|h| engine.variable_name(h));
             let (vx, vy) = (
                 name(2).unwrap_or_else(|| "x".into()),
                 name(3).unwrap_or_else(|| "y".into()),

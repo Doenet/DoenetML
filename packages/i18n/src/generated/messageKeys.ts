@@ -960,6 +960,7 @@ export type MessageKey =
     | "shape-points-coincide"
     | "input-may-be-held"
     | "fit-data-from-input"
+    | "fit-variables-from-input"
     | "intersection-objects-vary"
     | "matching-premises-may-hide"
     | "radius-follows-drag"
@@ -2068,6 +2069,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "shape-points-coincide",
     "input-may-be-held",
     "fit-data-from-input",
+    "fit-variables-from-input",
     "intersection-objects-vary",
     "matching-premises-may-hide",
     "radius-follows-drag",
