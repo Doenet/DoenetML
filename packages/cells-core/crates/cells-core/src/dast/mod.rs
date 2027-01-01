@@ -21,6 +21,7 @@ pub(crate) mod choice_repeats;
 mod considered_lists;
 mod copied_awards;
 pub(crate) mod held_awards;
+pub(crate) mod held_inputs;
 mod joined_refs;
 mod json;
 mod math_cases;

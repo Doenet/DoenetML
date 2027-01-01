@@ -864,6 +864,10 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
         {
             continue;
         }
+        // Nor does an award's own comparison with the input a case holds.
+        if dast.names_a_held_input(m) {
+            continue;
+        }
         let written = dast.macro_written(m);
         let at = match attr_of(m) {
             None => m,
@@ -1147,6 +1151,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || dast.has_answer_values()
         || !dast.answer_runs().is_empty()
         || !dast.cases_of_conditions().is_empty()
+        || !dast.held_inputs().is_empty()
         || dast.has_case_lists_to_write()
         || !dast.matrix_input_children().is_empty()
         || !dast.fraction_input_extends().is_empty()

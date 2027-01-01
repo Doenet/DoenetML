@@ -121,7 +121,10 @@ impl Dast {
         // A condition that is all of it is its award's
         // (answer.when-condition): written as the award, whose responses
         // are what it reads (ANSWERS-2.1).
-        let as_award = beside_awards || matches!(run[..], [k] if self.shows_condition(k));
+        // So is content a case's input is compared with (ANSWERS-1.3).
+        let as_award = beside_awards
+            || matches!(run[..], [k] if self.shows_condition(k))
+            || !run.is_empty() && self.input_in_cases(n).is_some();
         (!after.is_empty() || as_award && !run.is_empty()).then_some(AnswerRuns {
             answer: n,
             run,
@@ -214,7 +217,7 @@ impl Dast {
     }
 
     /// Whether an input is written somewhere in `n`, not in an answer there.
-    fn holds_input(&self, n: NodeId) -> bool {
+    pub(super) fn holds_input(&self, n: NodeId) -> bool {
         self.children(n).iter().any(|&k| {
             self.kind(k) == NodeKind::Element
                 && self.str(k) != "answer"

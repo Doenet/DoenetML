@@ -567,6 +567,15 @@ impl Dast {
         if !(found.is_empty() && maths.is_empty() && runs.is_empty()) {
             self.write_repeats_and_cases(&found, &maths, &runs);
         }
+        // Then, as the awards an answer's content is written as are there.
+        let held = self.held_inputs();
+        if !held.is_empty() {
+            self.write_again(&mut |w| {
+                for (k, held) in held.iter().enumerate() {
+                    w.compare_with_held(held, k);
+                }
+            });
+        }
         // Last, so that a math's cases are as they are written again.
         let kept = self.no_cases();
         if !kept.is_empty() {
