@@ -386,6 +386,12 @@ math are one (LISTS-2.5).
 
 **Exceptions.** None. Whether infinity and a complex number are numbers is open (#3501).
 
+Left to the core: a math inside what a collect of numbers gathers from that reads that collect's count,
+such as `<math>$c.numItems+1</math>`. Whether it is a number doesn't depend on the count, so it isn't
+truly circular, and it is best gathered as a `<number>` there is. A core that would need extra work to
+see that may report a circular reference instead (DIAGNOSTICS-2.5). One that reads the values
+gathered, such as their sum, is circular, as a `<number>` is.
+
 **Why.** A point's `x` is a math and a line's slope a number, and both show as `5`. An author who
 gathers the numbers of a paragraph can't tell one from the other, and has no reason to.
 
