@@ -2716,8 +2716,8 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(0,0) $Q\""'
             - 'after the load: unexpected warning doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $Q\"/>"'
     cells:
-        ref: "#5180, #5379, #4378"
-        reason: "no diagnostic where a reference gives the point, and an error at a property of a list's entry"
+        ref: "#5180, #5379"
+        reason: "no diagnostic where a reference gives the point"
         fails:
             - 'after the load: no info at "through=\"(0,0) $q\""'
             - 'after the load: no info at "through=\"(0,0) $q2\""'
@@ -2728,7 +2728,6 @@ expectedFailures:
             - 'after the load: no info at "through=\"(0,0) $D\""'
             - 'after the load: no warning at "through=\"(0,0) $r[1].m\""'
             - 'after the load: no warning at "through=\"(0,0) $Q\""'
-            - 'after the load: unexpected error cells-path-too-deep at "$ml2[1].anchor"'
 ```
 
 ```yaml case
