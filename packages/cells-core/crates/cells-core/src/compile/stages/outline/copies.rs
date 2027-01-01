@@ -4452,6 +4452,21 @@ impl Outlining<'_> {
         {
             self.ar.ref_mut(p).steps.push(Step::Elem(x));
         }
+        // An answer's response that is a list (`$a.currentResponse` of a
+        // list input's) is no one value (REFERENCES-2.2, #5847).
+        if self.response_is_a_list(t, p, m)
+            && crate::components::PropType::Is(component_type)
+                .value_kind()
+                .is_some()
+            && component_type.entry_row().is_none()
+            && !component_type.lists_items()
+        {
+            return Err(Error::ExtendsSeveral {
+                referent: self.dast.macro_written(m),
+                kind: "`<list>`".into(),
+                component_type: component_type.tag().into(),
+            });
+        }
         if !component_type.container()
             && self.ar.refs[p.index()].prop.is_none()
             && !over_points(self)
@@ -4881,6 +4896,47 @@ impl Outlining<'_> {
             // Not a part the core makes, which no author names.
             .filter(|tag| !tag.starts_with('_'))
             .map(|tag| format!("`<{tag}>`"))
+    }
+
+    /// Whether reference `p`, written `m`, names whole an answer's response
+    /// that is a list (ANSWERS-1.2): a `<mathInput list>`'s, or that of a
+    /// list the answer considers.
+    fn response_is_a_list(&self, t: TemplateId, p: RefId, m: NodeId) -> bool {
+        let d = self.dast;
+        if !crate::compile::read::names_responses(d, m) || d.macro_has_index(m) {
+            return false;
+        }
+        let rd = self.rd();
+        let Some((rt, mut re)) = rd.static_target(&self.ar, t, p) else {
+            return false;
+        };
+        // A copy's response is made from its source's.
+        for _ in 0..16 {
+            if rd.input_holds_a_list(&self.ar, rt, re) == Some(true) {
+                return true;
+            }
+            let input = (self.settled.answer_responses.iter())
+                .filter(|((at, _), _)| *at == rt)
+                .flat_map(|(_, made)| made)
+                .find(|&&(_, r)| r == re);
+            if let Some(&((hops, x), _)) = input {
+                let of = rd.template_up(rt, hops);
+                return rd.input_holds_a_list(&self.ar, of, x) == Some(true);
+            }
+            let considered = (self.settled.value_responses.iter())
+                .filter(|((at, _), _)| *at == rt)
+                .flat_map(|(_, made)| made)
+                .find(|&&(_, r)| r == re);
+            if let Some(&(q, _)) = considered {
+                return rd.names_a_list_value(&self.ar, rt, q);
+            }
+            let el = &self.outlined(rt).elems[re.index()];
+            match el.extend.and_then(|q| rd.static_target(&self.ar, rt, q)) {
+                Some((at, x)) if at == rt && x != re => re = x,
+                _ => return false,
+            }
+        }
+        false
     }
 
     /// The one component a sort or a shuffle reference `p` names whole

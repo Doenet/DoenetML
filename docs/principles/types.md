@@ -937,13 +937,6 @@ expect:
 steps:
     - { do: typeMath, name: mi, value: "1,2", expect: {} }
     - { do: typeMath, name: mj, value: "3,4", expect: { showsOf: [{ name: p, shows: "[1, 2] [3, 4]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5847"
-        reason: "the math is the list, with no error"
-        fails:
-            - 'no error at "<math extend=\"$a.currentResponses.mi\"/>"'
-            - 'no error at "<math extend=\"$b.currentResponse\"/>"'
 ```
 
 ```yaml case
