@@ -189,7 +189,7 @@ impl Dast {
     }
 
     /// Whether group `n` has no attribute but a name no reference reads.
-    fn is_only_its_children(&self, n: NodeId) -> bool {
+    pub(super) fn is_only_its_children(&self, n: NodeId) -> bool {
         self.attrs(n).all(|a| {
             self.attr_name(a).eq_ignore_ascii_case("name")
                 && self
@@ -566,6 +566,10 @@ impl Dast {
                     w.lift_awards(lifted, &mut picks);
                 }
             });
+        }
+        let lists = self.answer_lists();
+        if !lists.is_empty() {
+            self.write_again(&mut |w| w.answer_lists(&lists));
         }
         let found = self.choice_repeats();
         let maths = self.math_cases();
