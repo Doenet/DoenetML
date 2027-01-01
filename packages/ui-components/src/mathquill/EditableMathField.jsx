@@ -83,9 +83,22 @@ const EditableMathField = ({
         onChangeRef.current = onChange;
     }, [onChange]);
 
+    // Preserve MathQuill's own labelled-by ids so we can rebuild a merged value
+    // whenever explicit label inputs change.
+    const mathquillAriaLabelledByIdsRef = useRef(null);
+
     // Setup MathQuill on the wrapperElement
     useEffect(() => {
         if (!wrapperElement.current) return;
+
+        // In development, StrictMode runs this effect twice on one element.
+        // MathQuill would lay a second field on the first, so the first goes,
+        // and what was counted and read of it with it.
+        if (mathField.current) {
+            mathField.current.revert();
+            ignoreEditEvents.current = 2;
+            mathquillAriaLabelledByIdsRef.current = null;
+        }
 
         let combinedConfig = {
             restrictMismatchedBrackets: true,
@@ -96,6 +109,9 @@ const EditableMathField = ({
             combinedConfig = {
                 ...combinedConfig,
                 ...config,
+                // A copy, since `edit` is replaced below: the caller's own
+                // would be wrapped again by the next run of this effect.
+                handlers: { ...config.handlers },
             };
         }
 
@@ -118,10 +134,6 @@ const EditableMathField = ({
 
         if (mathquillDidMount) mathquillDidMount(mathField.current);
     }, [wrapperElement]);
-
-    // Preserve MathQuill's own labelled-by ids so we can rebuild a merged value
-    // whenever explicit label inputs change.
-    const mathquillAriaLabelledByIdsRef = useRef(null);
 
     useEffect(() => {
         if (!mathField.current || !wrapperElement.current) return;

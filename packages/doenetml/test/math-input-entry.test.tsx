@@ -61,7 +61,11 @@ afterEach(() => {
     container.remove();
 });
 
-async function open(source: string, savedState?: unknown) {
+async function open(
+    source: string,
+    savedState?: unknown,
+    Mode: React.ElementType = React.Fragment,
+) {
     const bridge = await loadCellsDocument(
         normalizeDocumentDast(lezerToDast(source)),
     );
@@ -97,14 +101,16 @@ async function open(source: string, savedState?: unknown) {
     };
     act(() =>
         root.render(
-            <Provider store={testStore as any}>
-                <WithVirtualKeyboard
-                    addVirtualKeyboard={true}
-                    externalVirtualKeyboardProvided={true}
-                >
-                    <Element id={flat.children[0].id} ancestors="" />
-                </WithVirtualKeyboard>
-            </Provider>,
+            <Mode>
+                <Provider store={testStore as any}>
+                    <WithVirtualKeyboard
+                        addVirtualKeyboard={true}
+                        externalVirtualKeyboardProvided={true}
+                    >
+                        <Element id={flat.children[0].id} ancestors="" />
+                    </WithVirtualKeyboard>
+                </Provider>
+            </Mode>,
         ),
     );
     return bridge;
@@ -154,6 +160,38 @@ test("after an entry the core takes, the next keystrokes edit it (a backspace is
     await act(async () => writeAndEnter("x"));
     await settle();
     expect(container.querySelector("#t")!.textContent!.trim()).toBe("x");
+    await act(async () =>
+        keys([
+            { type: "keystroke", command: "Backspace" },
+            { type: "write", command: "y" },
+            { type: "keystroke", command: "Enter" },
+        ]),
+    );
+    await settle();
+    expect(container.querySelector("#t")!.textContent!.trim()).toBe("y");
+});
+
+test("under StrictMode, which mounts a field twice in development, it is one field that takes an entry", async () => {
+    await open(
+        `<mathInput name="mi" prefill="x"><label>L</label></mathInput><p name="t">$mi.text</p>`,
+        undefined,
+        React.StrictMode,
+    );
+    await settle();
+    expect(container.querySelector("[role=alert]")).toBeNull();
+    expect(container.querySelectorAll("textarea")).toHaveLength(1);
+    expect(container.querySelectorAll(".mq-root-block")).toHaveLength(1);
+    // Drawing it is no change by the reader.
+    expect(sent.filter((name) => /Value/.test(name))).toEqual([]);
+    // Labelled by elements that are there: the label and its speech text.
+    const ids = container
+        .querySelector("textarea")!
+        .getAttribute("aria-labelledby")!
+        .split(" ");
+    expect(ids.length).toBeGreaterThan(1);
+    for (const id of ids) {
+        expect(document.getElementById(id), id).not.toBeNull();
+    }
     await act(async () =>
         keys([
             { type: "keystroke", command: "Backspace" },
