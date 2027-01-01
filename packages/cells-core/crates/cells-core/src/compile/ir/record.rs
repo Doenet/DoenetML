@@ -2437,12 +2437,13 @@ impl Reader<'_> {
             ar.error_at(node, &error);
             return Ok(AttrValue::Absent);
         }
-        // A kind read as written takes no reference: reading one as absent
-        // or as its text gave the default, or a wrong value, with no
-        // diagnostic (ATTRIBUTES-1.2, TYPES-2.5). How a math or an entry
-        // is read (TYPES-2.5's reading settings) is an error at the
-        // attribute, and the element is made as if it were not written
-        // (DIAGNOSTICS-2.8), as a literal that is no number is.
+        // A kind read as written takes no reference but one to what never
+        // changes, which the load wrote as what it holds
+        // (`Dast::settle_fixed_settings`): reading another as absent or as
+        // its text gave the default, or a wrong value, with no diagnostic.
+        // It is an error at the attribute, and the element is made as if it
+        // were not written (ATTRIBUTES-1.2, TYPES-2.5, DIAGNOSTICS-2.8), as
+        // for a literal that is no number.
         let literal_only = matches!(
             decl.kind,
             AttrKind::Bool { .. }
@@ -2451,25 +2452,13 @@ impl Reader<'_> {
                 | AttrKind::Text
                 | AttrKind::Choice(_)
         );
-        if literal_only && self.attr_text(a).is_none() {
-            let attr = d.attr_name(a).to_string();
-            let error = Error::AttributeWrittenAsReference { attr };
-            if READING_SETTINGS
-                .iter()
-                .any(|r| crate::dast::same_attr(r, decl.name))
-            {
-                ar.error_at(node, &error);
-                return Ok(AttrValue::Absent);
-            }
-            return Err(error);
-        }
         // Whether an input takes a list is its type, decided at load
-        // (TYPES-2.5): an error at a `list` written with a reference, and
-        // the input a plain one (#3625).
-        if matches!(decl.kind, AttrKind::LiteralFlag)
-            && crate::dast::same_attr("list", decl.name)
-            && self.attr_text(a).is_none()
-        {
+        // (TYPES-2.5, #3625); what another flag that decides the wiring
+        // does with a reference is its planner's.
+        let literal_only = literal_only
+            || matches!(decl.kind, AttrKind::LiteralFlag)
+                && crate::dast::same_attr("list", decl.name);
+        if literal_only && self.attr_text(a).is_none() {
             let attr = d.attr_name(a).to_string();
             ar.error_at(node, &Error::AttributeWrittenAsReference { attr });
             return Ok(AttrValue::Absent);

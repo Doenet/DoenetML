@@ -20,6 +20,7 @@ pub(crate) mod choice_cases;
 pub(crate) mod choice_repeats;
 mod considered_lists;
 mod copied_awards;
+mod fixed_settings;
 pub(crate) mod held_awards;
 pub(crate) mod held_inputs;
 mod joined_refs;
@@ -1315,6 +1316,7 @@ impl Dast {
     pub(crate) fn settle_attributes(&mut self) {
         self.write_bare_true();
         self.take_out_bare_calls();
+        self.settle_fixed_settings();
         self.hide_empty_values(crate::components::attr_takes_one_value);
         self.take_out_references_to_nothing(crate::components::attr_takes_one_of_any);
         crate::components::values::sequence_parameters::take_out_invalid(self);
