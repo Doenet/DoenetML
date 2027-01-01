@@ -10448,13 +10448,6 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.report(d);
     }
 
-    /// Whether a reader sets how many items the list or the repeat `p`
-    /// names whole has (`length="$n"` of a `<mathInput name="n">`).
-    pub(crate) fn count_from_input(&self, p: RefId) -> bool {
-        let count = self.p.rd.count_from_input(&self.p.ar, self.t, p);
-        count.is_some()
-    }
-
     /// The input a value `source` reads directly, by a reference written
     /// in the attribute (`xMin="$n"` of a `<mathInput name="n">`, or in an
     /// expression there, `to="$n+3"`), as the reference shows it: what a

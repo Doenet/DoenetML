@@ -705,7 +705,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         }
     }
     /// The one element written with the name that starts reference `m`.
-    fn named(d: &Dast, m: NodeId) -> Option<NodeId> {
+    fn started_by(d: &Dast, m: NodeId) -> Option<NodeId> {
         let name = d.strings.get(*d.macro_path(m).first()?).trim();
         let mut named = NodeId::below(d.len())
             .filter(|&n| d.kind(n) == NodeKind::Element && d.written_name(n) == Some(name));
@@ -730,7 +730,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         match kids {
             &[m] if d.kind(m) == NodeKind::Macro => {
                 let alone = d.macro_path(m).len() == 1 && !d.macro_has_index(m);
-                held_text(d, alone.then(|| named(d, m))??, deep + 1)
+                held_text(d, alone.then(|| started_by(d, m))??, deep + 1)
             }
             _ => (kids.iter())
                 .all(|&c| d.kind(c) == NodeKind::Text)
@@ -747,7 +747,7 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         }
         let word = |i: usize| d.macro_path(m).get(i).map(|&s| d.strings.get(s).trim());
         let elements = || NodeId::below(d.len()).filter(|&n| d.kind(n) == NodeKind::Element);
-        let Some(x) = named(d, m) else {
+        let Some(x) = started_by(d, m) else {
             return;
         };
         match word(1) {

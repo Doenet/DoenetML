@@ -297,7 +297,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .map(|k| ctx.item_ref(p, k).map(GivenPoint::Ref))
             .collect()
     {
-        if ctx.count_from_input(p) {
+        if ctx.attr_points_may_be_none("through") {
             super::info_position_from_input(ctx, Some("through"));
         }
         attrs.through = points;
