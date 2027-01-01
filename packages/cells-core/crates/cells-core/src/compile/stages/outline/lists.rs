@@ -475,6 +475,19 @@ impl Outlining<'_> {
                 || written.len() == 1 && self.shows_none_at_times(t, kid)
                 || self.shows_live_list(t, kid);
         }
+        // A list of a repeat written as its `extend` alone: the reference
+        // is all it holds (#3015).
+        let as_content = written.is_empty()
+            && ["extend", "copy"].into_iter().any(|name| {
+                d.attr(node, name).is_some_and(|a| {
+                    self.rd().single_macro(a).is_some_and(|m| {
+                        refs.iter().any(|&p| {
+                            self.ar.refs[p.index()].node == m && self.list_of_a_repeat(t, e, a, p)
+                        })
+                    })
+                })
+            });
+        let alone = as_content || written.len() == 1;
         for &p in refs {
             let plan = &self.ar.refs[p.index()];
             // A `<functionIterates>`' iterates whose count is a cell
@@ -539,24 +552,12 @@ impl Outlining<'_> {
                 .component_type
                 .live_len()
                 .is_some()
-                || written.len() == 1 && self.shows_none_at_times(rt, x)
+                || alone && self.shows_none_at_times(rt, x)
                 || self.shows_live_list(rt, x);
         }
         // One collection, written last: its items the list's last live
         // entries. One elsewhere, or several, are read so where what follows
         // one moves up to its count (`packs`).
-        // A list of a repeat written as its `extend` alone: the reference
-        // is all it holds (#3015).
-        let as_content = written.is_empty()
-            && ["extend", "copy"].into_iter().any(|name| {
-                d.attr(node, name).is_some_and(|a| {
-                    self.rd().single_macro(a).is_some_and(|m| {
-                        refs.iter().any(|&p| {
-                            self.ar.refs[p.index()].node == m && self.list_of_a_repeat(t, e, a, p)
-                        })
-                    })
-                })
-            });
         // A list of texts or of booleans reads one before other items so
         // too: what follows it moves up to its count (#3847).
         let ty = self.outlined(t).elems[e.index()].component_type;
@@ -597,13 +598,38 @@ impl Outlining<'_> {
     /// Whether element `x` of template `t` is a conditional with no else,
     /// each case of which holds one component: a list of it alone has no
     /// items while it shows nothing (#4273).
+    /// So counts a list of a group of one with an else, where a case holds a
+    /// list: as many items as that has, not the group (LISTS-2.4, #4457).
     fn shows_none_at_times(&self, t: TemplateId, mut x: ElemId) -> bool {
+        let named = x;
         // A group of one stands for it (LISTS-2.4).
         while let Some(k) = self.rd().one_held(t, x) {
             x = k;
         }
         matches!(self.outlined(t).elems[x.index()].body, Body::Choice(cid)
-            if self.rd().one_component_each_case(cid) && !self.rd().one_component_cases(cid))
+            if self.rd().one_component_each_case(cid)
+                && (!self.rd().one_component_cases(cid) || x != named && self.shows_a_list(t, x)))
+    }
+
+    /// Whether element `x` of template `t`, or what a group of one holds,
+    /// is a conditional each case of which holds one component, a list in
+    /// one of them.
+    pub(super) fn shows_a_list(&self, t: TemplateId, mut x: ElemId) -> bool {
+        while let Some(k) = self.rd().one_held(t, x) {
+            x = k;
+        }
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return false;
+        };
+        self.rd().one_component_each_case(cid)
+            && self.rd().choice(cid).branches.iter().any(|&b| {
+                self.rd().one_elem(b).is_some_and(|x| {
+                    self.outlined(b).elems[x.index()]
+                        .component_type
+                        .entry_row()
+                        .is_some()
+                })
+            })
     }
 
     /// Whether reference `p` of template `t` names, by a path of names
