@@ -355,6 +355,16 @@ fn component_operands(
         }
     }
     let by_prop = item.is_some();
+    // Vectors alone, each drawn with its tail where it is (#5818), ordered
+    // by a coordinate as points are.
+    let vectors = !by_prop && !text && !written.is_empty() && {
+        let mut all = true;
+        for &p in &written {
+            all = all && ctx.reference_type(p)? == Some(ComponentType::Vector);
+        }
+        all
+    };
+    let vectors = vectors && ctx.keeps_item_whole(written[0], ComponentType::Vector);
     let mut refs = Vec::with_capacity(written.len());
     // The tags of those with a value, and of content, where both are there.
     let mut values: Vec<&'static str> = Vec::new();
@@ -403,8 +413,11 @@ fn component_operands(
                 && ty.is_some_and(|ty| ty.choice_prop().is_some() && ty != ComponentType::Group));
         // A group of several is one component, kept whole (LISTS-2.5), and
         // so is one of a `<p>` or a `<feedback>` alone (#3767).
-        let kept = drawn && ty == Some(ComponentType::Group) && ctx.names_group_kept(*p);
+        let kept = drawn
+            && ty == Some(ComponentType::Group)
+            && ctx.keeps_item_whole(*p, ComponentType::Group);
         if kept
+            || vectors
             || by_its_prop
             || component && (is_content || ctx.entry_kind(&ListEntry::Ref(*p)).is_none())
         {
@@ -638,7 +651,18 @@ fn wire_components(
             .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), None, name))
             .collect::<Result<_>>()?,
         (false, None) => {
-            return Err(needs_a_prop(ty));
+            let tail = by_tail(how.sortVectorsBy.as_deref());
+            let mut keys = Vec::with_capacity(refs.len());
+            for &p in refs {
+                if ctx.reference_type(p)? != Some(ComponentType::Vector) {
+                    return Err(needs_a_prop(ty));
+                }
+                let head = ctx.with_prop(p, "displacement")?;
+                let xy = [0, 1].map(|j| wiring.hidden(Source::coord(head, j)));
+                let key = point_key(ctx, &mut wiring, Some(p), &xy, &how.sortByComponent, tail);
+                keys.push(key.unwrap_or_else(|| wiring.hidden(Source::constant(NO_VALUE))));
+            }
+            keys
         }
     };
     if refs.len() > crate::limits::MAX_VEC_IN - 1 {
@@ -675,6 +699,12 @@ pub(crate) struct How {
     pub(crate) sortVectorsBy: Option<String>,
     pub(crate) sortByProp: Option<String>,
     pub(crate) children: Vec<ListPiece>,
+}
+
+/// Whether `sortVectorsBy` as `written` orders vectors by their tails, not
+/// by their displacements.
+fn by_tail(written: Option<&str>) -> bool {
+    written.is_some_and(|s| s.trim().eq_ignore_ascii_case("tail"))
 }
 
 /// What a type ordering its operands lists.
@@ -842,10 +872,7 @@ pub(crate) fn wire_order(
     }
     let holds = holds_through_drags(out != Out::Sorted, &how.children);
     let by_component = how.sortByComponent;
-    let by_tail = how
-        .sortVectorsBy
-        .as_deref()
-        .is_some_and(|s| s.trim().eq_ignore_ascii_case("tail"));
+    let by_tail = by_tail(how.sortVectorsBy.as_deref());
     let by_prop = how
         .sortByProp
         .as_deref()

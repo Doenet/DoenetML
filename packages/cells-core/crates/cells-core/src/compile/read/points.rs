@@ -379,7 +379,7 @@ impl<'a> SourceReader<'a> {
             let mut padded = false;
             for p in &mut out {
                 let two = match p {
-                    GivenPoint::Tuple(_) | GivenPoint::Item(..) => true,
+                    GivenPoint::Tuple(_) | GivenPoint::Item(..) | GivenPoint::Iteration(_) => true,
                     GivenPoint::Ref(q) => self.names_two(ar, t, *q),
                     GivenPoint::Tuple3(_) => false,
                 };
@@ -1944,7 +1944,8 @@ impl<'a> SourceReader<'a> {
 
     /// The first `n` points of the list reference `p` names whole, where a
     /// value gives how many there are (an `<intersection>`, a function's
-    /// `maxima`): past its end each a blank. None for anything else.
+    /// `maxima`): past its end each a blank. A repeat of points so too. None
+    /// for anything else.
     fn first_live_points(
         &self,
         ar: &mut Arenas,
@@ -1952,6 +1953,25 @@ impl<'a> SourceReader<'a> {
         p: RefId,
         n: usize,
     ) -> Option<Vec<GivenPoint>> {
+        // A repeat of a point each time, its count a value's: each
+        // iteration's point, a shape's own while there are fewer
+        // (LISTS-2.2, #5777), in the plane.
+        if self.names_repeat_of_points(ar, t, p) {
+            let (rt, re) = self.static_target(ar, t, p)?;
+            let x = self.point_per_iteration(rt, re, Role::ListPoint.ty())?;
+            let mut points = Vec::with_capacity(n);
+            for k in 1..=n as i64 {
+                let mut plan = ar.refs[p.index()].clone();
+                plan.steps.push(Step::Iter(IndexPlan::constant(k)));
+                plan.steps.push(Step::Elem(x));
+                let q = ar.push_ref(plan);
+                if self.names_three(ar, t, q, 0) {
+                    return None;
+                }
+                points.push(GivenPoint::Iteration(q));
+            }
+            return Some(points);
+        }
         let (prop, width) = if self.names_live_points(ar, t, p) {
             let ty = self.ref_target_type(ar, t, p).ok()??;
             (RefProp::of(ty, PropSel::At(PropAt::List)), 2)

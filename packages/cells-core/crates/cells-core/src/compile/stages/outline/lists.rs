@@ -776,6 +776,12 @@ impl Outlining<'_> {
                 .is_some_and(|s| !s.trim().is_empty())
     }
 
+    /// Whether vectors alone in `el`, a sort or a shuffle, are components of
+    /// it, drawn in its order (`Dast::shows_its_items`).
+    fn orders_vectors(&self, el: &Elem) -> bool {
+        !self.sorts_by_prop(el) && self.dast.shows_its_items(el.node)
+    }
+
     /// Whether the elements written in `e` of template `t`, and what the
     /// references `macros` written there name, are all components.
     fn holds_components(&mut self, t: TemplateId, e: ElemId, macros: &[NodeId]) -> bool {
@@ -794,8 +800,11 @@ impl Outlining<'_> {
         // Compared by a prop, an object read elsewhere as its entries (a
         // rectangle, as its vertices) is one too (LISTS-2.5, #4719).
         let by_prop = self.sorts_by_prop(&self.outlined(t).elems[e.index()]);
+        let vectors = self.orders_vectors(&self.outlined(t).elems[e.index()]);
         let held = |ty: ComponentType| {
-            is_component(ty) || by_prop && crate::compile::read::read_as_entries(ty)
+            is_component(ty)
+                || by_prop && crate::compile::read::read_as_entries(ty)
+                || vectors && is_drawn_with_a_tail(ty)
         };
         self.rd().elem_children(t, e).into_iter().all(|k| {
             held(self.outlined(t).elems[k.index()].component_type) || whole_group(self, t, k)
@@ -898,7 +907,7 @@ impl Outlining<'_> {
             }
         }
         self.order_items(rt, x, &refs)
-            .is_some_and(|ty| is_component(ty) || ty.plays(Role::Group))
+            .is_some_and(|ty| is_component(ty) || ty.plays(Role::Group) || is_drawn_with_a_tail(ty))
     }
 
     /// Each reference written in a list of components that names a repeat
@@ -1614,6 +1623,16 @@ impl Outlining<'_> {
                 items.push(entry(math).unwrap_or(math));
             }
         }
+        // A number in a tuple is a coordinate of it, and the tuple a math
+        // (LISTS-1.6, #5723): a list with one among numbers is of maths.
+        if written.is_none()
+            && !items.is_empty()
+            && self.holds_a_tuple_of_values(el.node)
+            && settle(None, &items).is_ok_and(|s| numeric(s.ty))
+        {
+            let math = settle(None, &[]).map(|s| s.ty)?;
+            items.push(entry(math).unwrap_or(math));
+        }
         // Text written among components is a math, of no type they share
         // (LISTS-2.5, #4579): counted, as the list of them holds no text.
         // One still holding a collection counts by itself, a cycle; and an
@@ -1868,6 +1887,14 @@ impl Outlining<'_> {
             held.push(self.rd().static_target(&self.ar, t, p)?);
         }
         let by_prop = self.sorts_by_prop(el);
+        let type_of =
+            |&(at, x): &(TemplateId, ElemId)| self.outlined(at).elems[x.index()].component_type;
+        if !held.is_empty()
+            && held.iter().all(|at| is_drawn_with_a_tail(type_of(at)))
+            && self.orders_vectors(el)
+        {
+            return held.first().map(type_of);
+        }
         let mut first = None;
         for (at, x) in held {
             let ty = self.outlined(at).elems[x.index()].component_type;
@@ -1968,6 +1995,39 @@ impl Outlining<'_> {
                         (self.outlined(t).elems.iter()).any(|x| x.name_scope == e && x.name == name)
                     })
             })
+    }
+
+    /// Whether a tuple with a reference or a tag among its coordinates is
+    /// written in list `node` (`($a, 2) 5`).
+    fn holds_a_tuple_of_values(&self, node: NodeId) -> bool {
+        if node == NodeId::NONE {
+            return false;
+        }
+        let d = self.dast;
+        let (mut depth, mut comma, mut value) = (0i32, false, false);
+        for &n in d.children(node) {
+            if d.kind(n) != NodeKind::Text {
+                value |= depth > 0;
+                continue;
+            }
+            for c in d.str(n).chars() {
+                match c {
+                    '(' => depth += 1,
+                    ')' => {
+                        depth -= 1;
+                        if depth <= 0 {
+                            if comma && value {
+                                return true;
+                            }
+                            (comma, value) = (false, false);
+                        }
+                    }
+                    ',' => comma |= depth > 0,
+                    _ => {}
+                }
+            }
+        }
+        false
     }
 
     /// Whether text other than blanks is written in element `node`.
@@ -2776,6 +2836,12 @@ fn is_component(ty: ComponentType) -> bool {
             && ty
                 .typing()
                 .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content)))
+}
+
+/// Whether an object of type `ty` has a value its drawing says more than: a
+/// vector, whose displacement tells no tail.
+fn is_drawn_with_a_tail(ty: ComponentType) -> bool {
+    ty.resolve_prop("displacement").is_some() && ty.resolve_prop("tail").is_some()
 }
 
 /// Whether `el` is a `<list>` with no `type`, no `extend` and nothing

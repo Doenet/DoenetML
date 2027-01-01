@@ -561,9 +561,8 @@ spec! {
         doenet r#"<list name="l" type="number">1 2 3</list><number name="a">1</number><list name="k" type="number">$a 2 3</list>
                   <updateValue name="u" target="$l" newValue="z"/><updateValue name="v" target="$l" newValue="4 z"/><updateValue name="w" target="$l" newValue="4 5"/>
                   <updateValue name="x" target="$k" newValue="4 z 5"/><updateValue name="y" target="$k" newValue="4 5 6"/><text name="s">$l | $k</text>"#;
-        act("u", "updateValue")
-        act("v", "updateValue")
-        act("x", "updateValue")
+        // Each such button can never act: an error at it, at load (#5688).
+        diagnostics["cells-action-never-acts", "cells-action-never-acts", "cells-action-never-acts"]
         expect { "s.value" = "1, 2, 3 | 1, 2, 3", "a.value" = 1.0 }
         act("w", "updateValue")
         act("y", "updateValue")

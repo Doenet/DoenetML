@@ -1838,7 +1838,8 @@ impl Dast {
         }
     }
 
-    /// Writes the one reference a `<matrixInput>` holds as its child, with
+    /// Writes the one reference a `<matrixInput>` or a
+    /// `<subsetOfRealsInput>` holds as its child, with
     /// no `bindValueTo` written, as its `bindValueTo`: a child binds the
     /// input as that attribute does (INTERACTION-1.1, #4937). One `<math>`
     /// is written in a `<setup>` before the input, which is bound to it by
@@ -1868,14 +1869,16 @@ impl Dast {
         }
     }
 
-    /// Each `<matrixInput>` with no `bindValueTo`, and no `extend`, which
-    /// takes no content (REFERENCES-1.9), whose one child is a reference, or a `<math>` where the input is written among content
+    /// Each `<matrixInput>` or `<subsetOfRealsInput>` (#5756) with no
+    /// `bindValueTo`, and no `extend`, which takes no content
+    /// (REFERENCES-1.9), whose one child is a reference, or in a
+    /// `<matrixInput>` a `<math>` where the input is written among content
     /// (`write_before_in_setup`), with that child.
     pub(crate) fn matrix_input_children(&self) -> Vec<(NodeId, NodeId)> {
         NodeId::below(self.len())
             .filter(|&n| {
                 self.kind(n) == NodeKind::Element
-                    && self.str(n) == "matrixInput"
+                    && matches!(self.str(n), "matrixInput" | "subsetOfRealsInput")
                     && self.attr(n, "bindValueTo").is_none()
                     && self.attr_peek(n, "extend").is_none()
             })
@@ -1891,6 +1894,7 @@ impl Dast {
                 let binds = self.kind(m) == NodeKind::Macro
                     || self.kind(m) == NodeKind::Element
                         && self.str(m) == "math"
+                        && self.str(n) == "matrixInput"
                         && self.setup_place(n).is_some();
                 (held.next().is_none() && binds).then_some((n, m))
             })

@@ -240,8 +240,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (ends, _) if !placed => {
             let first = ([param::ESS1X, param::ESS1Y], DEFAULT_FIRST_POINT);
             let second = ([param::ESS2X, param::ESS2Y], DEFAULT_SECOND_POINT);
-            let [x1, y1] = Wire::point_or_default(ends.first(), attr::endpoints, 0, first);
-            let [x2, y2] = Wire::point_or_default(ends.get(1), attr::endpoints, 1, second);
+            let (p, q) = (ends.first(), ends.get(1));
+            let end = super::line::end_or_default;
+            let [x1, y1] = end(ctx, &mut wiring, p, attr::endpoints, 0, first)?;
+            let [x2, y2] = end(ctx, &mut wiring, q, attr::endpoints, 1, second)?;
             [x1, y1, x2, y2]
         }
         ([e1], Some(m)) => {

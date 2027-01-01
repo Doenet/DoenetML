@@ -149,17 +149,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#5777"
-        reason: "an arity error in place of the line"
-        fails:
-            - 'after the load: renders l: it is not drawn'
-            - 'after the load: unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - 'after step 1 (typeMath): renders l: it is not drawn'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - 'after step 2 (typeMath): renders l: it is not drawn'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<line name=\"l\" through=\"$r\"/>"'
-            - 'after step 3 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case

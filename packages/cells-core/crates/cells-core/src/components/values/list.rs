@@ -828,6 +828,14 @@ pub(crate) fn hint(text: &str) -> Option<Hint> {
 /// ignored when it is split: its separators split it wherever they are
 /// (LISTS-1.6, `doenet-i0058`).
 pub(crate) fn split_pieces(text: &str) -> Vec<String> {
+    let mut pieces = split_entries(text);
+    pieces.retain(|p| !p.is_empty());
+    pieces
+}
+
+/// The entries `text` has as a list's text: as [`split_pieces`], each
+/// comma separating two, an empty one a blank (LISTS-1.6).
+pub(crate) fn split_entries(text: &str) -> Vec<String> {
     let balanced = brackets_balance(text.chars());
     let at_top = |sep: &dyn Fn(char) -> bool| {
         let (mut out, mut piece, mut depth) = (Vec::new(), String::new(), 0i32);
@@ -857,7 +865,7 @@ pub(crate) fn split_pieces(text: &str) -> Vec<String> {
     pieces
         .into_iter()
         .map(|p| p.trim().to_string())
-        .filter(|p| !p.is_empty())
+        .filter(|p| commas || !p.is_empty())
         .collect()
 }
 

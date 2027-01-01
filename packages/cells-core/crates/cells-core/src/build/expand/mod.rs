@@ -2418,6 +2418,34 @@ impl<'c> Builder<'c> {
         None
     }
 
+    /// Whether `idx`, made by reference `plan`, is a graph's child in the
+    /// place of the graphical component in error the reference names.
+    fn is_missing_in_graph(&self, idx: CompIdx, plan: RefId) -> bool {
+        let tag = |c: CompIdx| self.components.component_type[c.index()].tag();
+        let mut of = self.components.parent[idx.index()];
+        // In the graph itself, or a group in it.
+        while of != CompIdx::NONE && tag(of) == "group" {
+            of = self.components.parent[of.index()];
+        }
+        if of == CompIdx::NONE
+            || tag(of) != "graph"
+            || !self.compiled.plans.refs[plan.index()].entries.is_empty()
+        {
+            return false;
+        }
+        let d = &self.compiled.dast;
+        let node = self.compiled.plans.refs[plan.index()].node;
+        if node == NodeId::NONE || d.kind(node) != crate::dast::NodeKind::Macro {
+            return false;
+        }
+        let [to] = *d.macro_path(node) else {
+            return false;
+        };
+        (crate::compile::Names::default().only(d, d.strings.get(to)))
+            .and_then(|n| crate::components::ComponentType::from_tag(d.str(n)))
+            .is_some_and(crate::components::ComponentType::is_graphical)
+    }
+
     /// Give a `$ref` child its type: a copy of a component, a number aliasing
     /// one prop, or a number holding the missing-referent cell.
     pub(in crate::build) fn place(
@@ -2499,6 +2527,11 @@ impl<'c> Builder<'c> {
             }
         }
         match (target, prop) {
+            // A missing point isn't drawn, nor a number in its place: a
+            // group of nothing (DIAGNOSTICS-2.5, #5833).
+            (Resolved::Missing, None) if self.is_missing_in_graph(idx, plan) => {
+                self.components.component_type[idx.index()] = Role::Group.ty();
+            }
             (Resolved::Missing, _) => {
                 let ty = Role::Value.ty();
                 self.components.component_type[idx.index()] = ty;

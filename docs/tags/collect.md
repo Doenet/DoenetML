@@ -641,15 +641,6 @@ steps:
     - { do: drag, name: "i/vector[2]", part: whole, to: [[0, 0], [1, 1]], expect: { showsOf: [{ name: p, shows: "(0,0) (4,4) (0,0) (1,1)" }] } }
     - { do: drag, name: "h/vector[1]", part: whole, to: [[1, 1], [5, 5]], expect: { showsOf: [{ name: p, shows: "(1,1) (5,5) (0,0) (1,1)" }] } }
     - { do: drag, name: "s1/vector[1]", part: whole, to: [[1, 0], [5, 4]], expect: { showsOf: [{ name: p, shows: "(1,0) (5,4) (0,0) (1,1)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5818"
-        reason: "a vector read by a reference in a sort or a shuffle is drawn as a point, with no tail"
-        fails:
-            - 'after the load: renders s/vector[1]: "s" draws 0 of kind vector'
-            - 'after the load: renders s1/vector[1]: "s1" draws 0 of kind vector'
-            - 'after the load: renders u/vector[1]: "u" draws 0 of kind vector'
-            - 'after step 5 (drag): Error: "s1/vector[1]": "s1" draws 0 of kind vector'
 ```
 
 ```yaml case

@@ -561,7 +561,7 @@ function renderer(flatDast: HeadlessFlatDast) {
             return child?.type === "element" && child.name === "label";
         });
         if (hasLabelChild) return "";
-        return typesetText(props.label, props.labelHasLatex === true);
+        return labelDrawn(props, props.label);
     }
 
     /** A slider's label, as the cells core sends it: no children, and a
@@ -571,7 +571,19 @@ function renderer(flatDast: HeadlessFlatDast) {
     function sliderLabel(el: HeadlessFlatDastElement): string {
         const props = propsOf(el);
         if (typeof props.label !== "string") return "";
-        return typesetText(props.label, props.labelHasLatex === true);
+        return labelDrawn(props, props.label);
+    }
+
+    /** A button's or a slider's label as its renderer draws it: the
+     * `<label>` element `labelElementId` names, its markup kept
+     * (`ownLabel`, `_button.tsx`), else the text `label`. */
+    function labelDrawn(props: Record<string, unknown>, label: string): string {
+        const id = props.labelElementId;
+        return typeof id === "number" &&
+            flatDast.elements[id] &&
+            label.trim() !== ""
+            ? render({ id, annotation: "original" })
+            : typesetText(label, props.labelHasLatex === true);
     }
 
     /** A text as its renderer draws it: with `hasLatex`, its math between

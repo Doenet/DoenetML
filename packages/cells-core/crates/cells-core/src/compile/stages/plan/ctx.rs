@@ -5910,10 +5910,18 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|(rt, x)| self.p.rd.orders_components(rt, x).is_some())
     }
 
-    /// Whether reference `p` names a `<group>` holding several components,
-    /// or one a value can't be read of, kept whole where components are listed (LISTS-2.5, LISTS-2.11).
-    pub(crate) fn names_group_kept(&self, p: RefId) -> bool {
-        self.p.names_group_kept(self.t, p)
+    /// Whether this sort or shuffle keeps its item `p`, of type `ty`, whole:
+    /// a `<group>` holding several components, or one a value can't be read
+    /// of (LISTS-2.5, LISTS-2.11), or a vector, where a graph draws its items
+    /// and nothing reads one as a value (`Dast::shows_its_items`, #5818).
+    pub(crate) fn keeps_item_whole(&self, p: RefId, ty: ComponentType) -> bool {
+        match ty.plays(Role::Group) {
+            true => self.p.names_group_kept(self.t, p),
+            false => {
+                ty.resolve_prop("displacement").is_some()
+                    && self.p.rd.dast.shows_its_items(self.node())
+            }
+        }
     }
 
     /// How many components the `<group>` of several reference `p` names,

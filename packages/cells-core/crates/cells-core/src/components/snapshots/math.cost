@@ -33,7 +33,7 @@ constant math text is kept as written, its value the number: cells 13 · essenti
 simplify takes the current core's levels short of full: cells 17 · essential 0 · constant 17 · instrs 0 · components 6
 a simplify keyword the math does not take is an error, and the math is made without it: cells 9 · essential 0 · constant 9 · instrs 0 · components 2
 parseScientificNotation reads numbers in scientific notation: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
-it simplifies under its assumptions: cells 27 · essential 0 · constant 27 · instrs 0 · components 9
+it simplifies under its assumptions: cells 26 · essential 0 · constant 26 · instrs 0 · components 9
 a point is a tuple that follows the point: cells 34 · essential 6 · constant 20 · instrs 8 · components 7
 a vector and a tuple are tuples: cells 43 · essential 8 · constant 29 · instrs 3 · components 6
 a list in brackets is its items written there: cells 53 · essential 5 · constant 40 · instrs 8 · components 25

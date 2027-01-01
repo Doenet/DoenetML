@@ -3271,6 +3271,8 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         && (attr.eq_ignore_ascii_case("isResponse")
             || attr.eq_ignore_ascii_case("convertBoolean")
             || attr.eq_ignore_ascii_case("hide")
+            // A number of no prop, as the tag is never a component (#5697).
+            || (ty == ComponentType::AttractToAngles && attr.eq_ignore_ascii_case("threshold"))
             || (ty == ComponentType::Select && attr.eq_ignore_ascii_case("withReplacement"))
             // The one set or diagram it starts with, unlike a text or a
             // math input's, which an empty one is a value of (#5755).
@@ -3887,7 +3889,7 @@ mod tests {
         // catalog message takes a list (CORE-REQUESTS row 153).
         // `written_as_value` and `notation_math`: an `<m>` written in a
         // math or a list of maths is read as its math (#3163).
-        // `names_group_kept`: a shuffle keeps a group of several
+        // `keeps_item_whole`: a shuffle keeps a group of several
         // whole, one operand (#3163).
         // `group_of_several`: a group of several written with text and
         // elements alone is its content in a text or a boolean (#3015).

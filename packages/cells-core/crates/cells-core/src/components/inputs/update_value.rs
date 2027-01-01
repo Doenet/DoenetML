@@ -438,6 +438,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ));
             }
         }
+        // A list of numbers takes no blank, and nothing that is no number
+        // (ACTIONS-1.3, #5688).
+        if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+            && ctx.reference_type(*p)?.is_some_and(|ty| {
+                ty == ComponentType::OverValueNumberList
+                    || ty.list_entry() == Some(crate::components::EntryKind::Number)
+            })
+            && let Some((k, text)) = attrs.newValue.as_ref().and_then(entry_no_number)
+        {
+            let list = ctx.ref_written(*p);
+            let what = match is_blank_tuple(&text) || text.is_empty() {
+                true => "a blank".to_string(),
+                false => format!("`{text}`, which is no number"),
+            };
+            return Err(cannot_act(
+                "entryNumber",
+                &format!(
+                    "entry {k} of its newValue is {what}, and `{list}` holds numbers alone. Write a number."
+                ),
+                vec![("target", list), ("entry", k.to_string())],
+            ));
+        }
         // A count a value decides, given to a list that takes a count the
         // DoenetML fixes (its entries from elsewhere) or at most a
         // `maxNumber` written: an info at load, there for good, as a click
@@ -1135,7 +1157,7 @@ fn fixed_count(ctx: &mut PlanCtx<'_, '_>, v: Option<&ValueChildren>) -> Result<O
     Ok(match &v.value {
         ChildValue::Reference(p) => of(ctx, *p, true),
         ChildValue::Text { text, .. } => {
-            Some(crate::components::values::list::split_pieces(text).len())
+            Some(crate::components::values::list::split_entries(text).len())
         }
         ChildValue::Blank => None,
         ChildValue::Math => {
@@ -1153,6 +1175,20 @@ fn fixed_count(ctx: &mut PlanCtx<'_, '_>, v: Option<&ValueChildren>) -> Result<O
             Some(n)
         }
     })
+}
+
+/// The first entry written in `v`, a list's new value, that is a blank or
+/// has no numerical value: its place, where the DoenetML fixes it, and its
+/// text.
+fn entry_no_number(v: &ValueChildren) -> Option<(usize, String)> {
+    let ChildValue::Text { text, .. } = &v.value else {
+        return None;
+    };
+    crate::components::values::list::split_entries(text)
+        .into_iter()
+        .enumerate()
+        .find(|(_, t)| crate::compile::constant_math(t).is_none_or(f64::is_nan))
+        .map(|(k, t)| (k + 1, t))
 }
 
 /// Whether a value that can change decides how many entries `newValue`
@@ -1202,7 +1238,7 @@ fn entry_dims(
     Ok(match &v.value {
         ChildValue::Reference(p) => of_ref(ctx, *p),
         ChildValue::Text { text, .. } => Some(
-            crate::components::values::list::split_pieces(text)
+            crate::components::values::list::split_entries(text)
                 .iter()
                 .map(|t| crate::compile::tuple_dims(t))
                 .collect(),
@@ -1253,7 +1289,7 @@ fn list_new_value(
             Some(entries) => entries,
             None => vec![ListEntry::Ref(*p)],
         },
-        ChildValue::Text { text, .. } => crate::components::values::list::split_pieces(text)
+        ChildValue::Text { text, .. } => crate::components::values::list::split_entries(text)
             .into_iter()
             .enumerate()
             .map(|(k, piece)| ListEntry::Text(k as u32, piece))

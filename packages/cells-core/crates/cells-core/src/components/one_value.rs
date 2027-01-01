@@ -22,6 +22,8 @@ pub enum CommaFix {
     Brackets,
     /// A `<mathInput>`: an input that takes a list is `<mathInput list>`.
     ListInput,
+    /// An `assumptions`: several are one, joined with `and`.
+    And,
 }
 
 impl ComponentType {
@@ -43,6 +45,7 @@ impl ComponentType {
     pub fn attr_one_value(self, name: &str) -> Option<CommaFix> {
         use ComponentType as C;
         match (self, name) {
+            (_, "assumptions") => Some(CommaFix::And),
             (C::MathInput, "prefill") => Some(CommaFix::ListInput),
             (C::Point, "x" | "y" | "z" | "coords") => Some(CommaFix::Brackets),
             (C::Circle, "center")
@@ -100,6 +103,13 @@ pub fn comma_message(tag: &str, attr: Option<&str>, fix: CommaFix, items: &str) 
     if let Some(attr) = attr {
         let fix = match fix {
             CommaFix::ListInput => list_input,
+            CommaFix::And => {
+                let joined: Vec<String> = super::values::list::split_pieces(items);
+                return format!(
+                    "`{attr}` on a `<{tag}>` is one value, so it can't hold several values separated by commas (`{attr}=\"{items}\"`). To give several, join them with `and`, as `{attr}=\"{}\"`.",
+                    joined.join(" and ")
+                );
+            }
             _ => brackets.to_string(),
         };
         return format!(
@@ -113,7 +123,7 @@ pub fn comma_message(tag: &str, attr: Option<&str>, fix: CommaFix, items: &str) 
         CommaFix::List => format!(
             "A `<{tag}>` holds one value, so what is written in it can't be several values separated by commas (`{items}`). For several values, write a `<list>`, as `<list>{items}</list>`; for one value such as a tuple, put it in brackets."
         ),
-        CommaFix::Brackets => format!(
+        CommaFix::Brackets | CommaFix::And => format!(
             "A `<{tag}>` holds one value, so what is written in it can't be several values separated by commas (`{items}`). {brackets}"
         ),
         CommaFix::ListInput => format!(

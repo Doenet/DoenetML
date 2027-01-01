@@ -309,14 +309,6 @@ impl Record {
         }
     }
 
-    /// A `Bool` as written, none when absent.
-    pub(crate) fn written_bool(&self, attr: Attr) -> Option<bool> {
-        match self.get(attr) {
-            AttrValue::Bool(b) => Some(*b),
-            _ => None,
-        }
-    }
-
     pub(crate) fn number(&self, attr: Attr, default: f64) -> f64 {
         match self.get(attr) {
             AttrValue::Number(v) => *v,
@@ -880,7 +872,7 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut dyn Rewriter) {
 
 fn rebase_point(p: &mut GivenPoint, rw: &mut dyn Rewriter) {
     match p {
-        GivenPoint::Ref(p) | GivenPoint::Item(p, _) => rw.reference(p),
+        GivenPoint::Ref(p) | GivenPoint::Iteration(p) | GivenPoint::Item(p, _) => rw.reference(p),
         GivenPoint::Tuple(xy) => {
             for s in xy {
                 rebase_source(s, rw);
@@ -3327,9 +3319,15 @@ impl SourceReader<'_> {
                     }
                     filled = true;
                 }
-                // A function's value (`$$f(1)`) in brackets is a coordinate,
-                // read as math as a reference there is (#5225).
-                NodeKind::Element if d.str(n) == "evaluate" => {
+                // A function's value (`$$f(1)`), or a value written, in
+                // brackets is a coordinate, or a part of a text, read as a
+                // reference there is (#5225, #5723).
+                NodeKind::Element
+                    if matches!(
+                        d.str(n),
+                        "evaluate" | "math" | "number" | "integer" | "text"
+                    ) =>
+                {
                     frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
                     match element(ar, n)? {
                         ListPiece::Element(p) | ListPiece::Reference(p) => {
@@ -3337,7 +3335,8 @@ impl SourceReader<'_> {
                         }
                         _ => {
                             return Err(Error::Unsupported(format!(
-                                "<evaluate> inside brackets among the children of <{owner}>"
+                                "<{}> inside brackets among the children of <{owner}>",
+                                d.str(n)
                             )));
                         }
                     }

@@ -2136,13 +2136,6 @@ expect:
     renders: { A: { coords: [70, 0] }, B: { coords: [70, 0] }, C: { coords: [60, 0.8] } }
 steps:
     - { do: drag, name: A, to: [10, 0.7], expect: { renders: { A: { coords: [10, 0.8] } } } }
-expectedFailures:
-    cells:
-        ref: "#5778"
-        reason: "the side is the nearest in the graph's numbers"
-        fails:
-            - "after the load: renders A: coords"
-            - "after the load: renders B: coords"
 ```
 
 ```yaml case

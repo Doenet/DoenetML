@@ -7488,18 +7488,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0098 at "<sum>(<math>x</math>, 2) (1, 3)</sum>"'
             - 'after the load: unexpected error doenet-e0098 at "<count>(<number>7</number>, 2), 5</count>"'
             - 'after the load: unexpected error doenet-e0098 at "<sum>($a, 2) 5</sum>"'
-    cells:
-        ref: "#5723"
-        reason: "a tag inside brackets is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'after the load: t shows'
-            - 'after the load: unexpected error cells-unsupported at "<list>(<number>7</number>, 2) 5</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<sum>(<math>x</math>, 2) (1, 3)</sum>"'
-            - 'after the load: unexpected error cells-unsupported at "<count>(<number>7</number>, 2), 5</count>"'
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"text\">(<text>a</text> b) c</list>"'
 ```
 
 ```yaml case
@@ -9230,12 +9218,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-    cells:
-        ref: "#5832"
-        reason: "the assumptions with a comma are read as two"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "assumptions=\"x > 0, y < 1\""'
 ```
 
 ```yaml case

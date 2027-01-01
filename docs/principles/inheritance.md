@@ -7638,13 +7638,6 @@ doenetML: |
     <boolean name="bo"/><textInput name="ti"><label>T <q>A</q></label></textInput><graph><point name="P"><label>P <q>Q</q></label></point></graph><p name="b"><updateValue name="bu" target="$bo" newValue="true"><label>B <q>C</q></label></updateValue></p><div name="s"><slider name="sl"><label>S <q>D</q></label></slider></div><answer name="ans"><label>Y <q>Z</q></label>x</answer>
     <p name="p">$ti.label|$P.label|$bu.label|$sl.label|$ans.label|<group>$ti.label</group>|<label extend="$ti.label"/></p>
 expect: { showsOf: [{ name: b, shows: "B “C”" }, { name: s, shows: "S “D”" }, { name: p, shows: "T “A”|P “Q”|B “C”|S “D”|Y “Z”|T “A”|T “A”" }] }
-expectedFailures:
-    cells:
-        ref: "#5789"
-        reason: "the label of a button and of a slider is drawn as its text, with no markup"
-        fails:
-            - "after the load: b shows"
-            - "after the load: s shows"
 ```
 
 ```yaml case
