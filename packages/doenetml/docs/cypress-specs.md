@@ -479,8 +479,8 @@ reload/host cases, which move to family 7.
      skipped in the original): their reload cases move the object with a real pointer drag,
      `dragInGraph` in `prototype/prototype.js`, and reload from the test page
      (`hostKeepsState`). `prototype/pointvectorlistsTag.cy.js` drags the list entries with
-     `dragInGraph` where the original called `callAction1`; the vector list's case is a known
-     failure (a vector list's copy draws as ＿). `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
+     `dragInGraph` where the original called `callAction1`, and finds a vector on the board as
+     a segment with an arrowhead, which is how this viewer draws one. `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
      - `tagSpecific/graph.cy.js`
      - `tagSpecific/legend.cy.js`
      - `tagSpecific/labelMask.cy.js`
@@ -550,8 +550,8 @@ reload/host cases, which move to family 7.
        `cells-attribute-ignored`, one at each ignored attribute; docs/tags/lineSegment.md,
        #4071), not the JS core's info doenet-i0001;
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
-       stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
-       the placement of an error in a graph).
+       stand for `graphicalDescendants`. The error of a tag not closed in a graph is looked for
+       after the graph: the core places it there, outside `#graph1-errors`.
      - `variantsSingle.cy.js` (`variants/specifysinglevariant.cy.js`): with state kept by the test page, a
        reload restores the attempt's variant. What each variant selected is read from what
        is drawn (a choice input's choices in the order shown, a selected value), not from
@@ -596,9 +596,8 @@ reload/host cases, which move to family 7.
 8. **Prefigure**, 33 tests, once the prototype has a prefigure graph renderer. The specs are
    mostly renderer-level and can move almost unchanged.
    - **Ported**, each load sent to the prototype: every spec of `prefigure/` but the opt-in
-     `prefigureLiveAccessibility.cy.js`, as `prototype/prefigure*.cy.js`. The prototype has
-     no PreFigure renderer (#2925), so each case that needs a build is a known failure; the
-     cases that check nothing is built or loaded pass.
+     `prefigureLiveAccessibility.cy.js`, as `prototype/prefigure*.cy.js`. Those that need the
+     real PreFigure runtime run with `RUN_LIVE_PREFIGURE_ACCESSIBILITY` only.
 
 **Ported after all**: `prototype/paginatorTag.cy.js` holds the 4 cases of
 `tagSpecific/paginator.cy.js` that aren't skipped. Its reads of state variables became
