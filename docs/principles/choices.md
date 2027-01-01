@@ -7671,18 +7671,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'unexpected error doenet-e0094 at "$x"'
             - 'after step 1 (setBoolean): p shows'
-    cells:
-        ref: "#5615"
-        reason: "two types: an error at each"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'unexpected error doenet-e0094 at "$x"'
-            - 'unexpected error doenet-e0065 at "<text extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): r shows'
 ```
 
 ```yaml case
