@@ -57,3 +57,36 @@ fn a_conditional_in_a_case_is_no_item_while_either_shows_nothing() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "3|1");
 }
+
+/// So where the group holds a reference to the conditional.
+#[test]
+fn a_group_of_a_reference_to_one() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><setup><conditionalContent name="k" condition="$b"><number>5</number></conditionalContent></setup>
+        <p name="p"><sum><group>$k</group> 3</sum>|<list><group>$k</group> 3</list>|<sort><group>$k</group> 3</sort>|<max><group>$k</group> 3</max>|<sum><group><group>$k</group></group> 3</sum></p>"#,
+    )
+    .unwrap();
+    for (b, shown) in [
+        (0.0, "3|3|3|3|3"),
+        (1.0, "8|5, 3|3, 5|5|8"),
+        (0.0, "3|3|3|3|3"),
+    ] {
+        common::set(&mut doc, "b", "value", b);
+        assert_eq!(common::text(&doc, "p"), shown, "{b}");
+    }
+}
+
+/// A group of a reference to a text is that text, whose number a sum reads
+/// (LISTS-2.4): it read the text's place among the document's texts.
+#[test]
+fn a_group_of_a_reference_to_a_text() {
+    let mut doc = load(
+        r#"<text name="k">5</text><textInput name="i" prefill="7"/>
+        <p name="p"><sum><group>$k</group> 3</sum>|<max><group>$i</group> 3</max>|<mean><group>$k</group> 3</mean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "8|7|4");
+    let value = doc.typed_text("9");
+    common::set(&mut doc, "i", "value", value);
+    assert_eq!(common::text(&doc, "p"), "8|9|4");
+}

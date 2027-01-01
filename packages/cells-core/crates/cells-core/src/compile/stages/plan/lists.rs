@@ -1372,8 +1372,12 @@ impl<'a> Planning<'a> {
     /// holds one component of types that join.
     fn choice_of(&self, rt: TemplateId, x: ElemId) -> Option<ChoiceId> {
         let row = self.rd.referent_row(rt, x);
-        // A `<feedback>` shows by a choice too, and is itself.
-        let written = self.rd.own_row(rt, x).node;
+        // A `<feedback>` shows by a choice too, and is itself. A copy a
+        // reference makes (`<group>$k</group>`) is as what it names.
+        let written = match self.rd.own_row(rt, x).node {
+            n if n != NodeId::NONE && self.rd.dast.is_macro(n) => row.source(),
+            n => n,
+        };
         if written != NodeId::NONE && self.rd.dast.str(written) != "conditionalContent" {
             return None;
         }
@@ -1396,8 +1400,11 @@ impl<'a> Planning<'a> {
     /// The conditional that reference `p` of template `t`, to a group, names
     /// through groups of one; None for any other reference.
     fn conditional_in_groups(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
-        self.through_one(t, p)
-            .filter(|&q| self.choice_shown(t, q).is_some())
+        let q = self.through_one(t, p).unwrap_or(p);
+        // Or refers to (`<group>$k</group>`).
+        let q = self.rd.through_groups_of_a_ref(&mut self.ar, t, q);
+        q.ok()
+            .filter(|&q| q != p && self.choice_shown(t, q).is_some())
     }
 
     /// The conditional with no else that `pieces`, a list's children, are
@@ -3095,7 +3102,7 @@ impl<'a> Planning<'a> {
         !row.component_type.is_input() && self.rd.holds_text_beside(template)
     }
 
-    /// The list, the repeat or the collect that reference `p`, planned from
+    /// The list, the repeat, the collect or the text that reference `p`, planned from
     /// template `t`, names through a group holding one reference to it and
     /// nothing else, as deep as such groups go (LISTS-2.4, #5355): as
     /// written in the group. None for any other reference.
@@ -3106,6 +3113,7 @@ impl<'a> Planning<'a> {
             .filter(|q| *q != p)?;
         let (rd, ar) = (&self.rd, &self.ar);
         (rd.names_a_list_value(ar, t, q)
+            || rd.ref_value_kind(ar, t, q) == Some(ValueKind::Text)
             || rd.names_iterations(ar, t, q, false)
             || rd.names_a_collect(ar, t, q))
         .then_some(q)
