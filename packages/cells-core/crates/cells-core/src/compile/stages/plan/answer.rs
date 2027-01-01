@@ -5182,7 +5182,7 @@ impl<'a> Planning<'a> {
     /// The responses answer `e` of template `t` owns in the iterations of
     /// a `<repeat>` in it, one per input of its body (ANSWERS-1.2): each
     /// that iteration's input's live value, and the copy a submit takes.
-    fn plan_iteration_responses(&mut self, t: TemplateId, e: ElemId) {
+    pub(super) fn plan_iteration_responses(&mut self, t: TemplateId, e: ElemId) {
         let mine: Vec<(TemplateId, ElemId, ElemId)> =
             self.rd.iteration_responses_of(t, e).collect();
         for (tb, x, r) in mine {

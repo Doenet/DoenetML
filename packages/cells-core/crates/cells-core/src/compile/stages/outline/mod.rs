@@ -608,12 +608,19 @@ impl<'a> Outlining<'a> {
                 {
                     let from = map.from;
                     self.work.clones.of.insert((t, e), ((from, r), e));
+                    self.clone_iteration_responses(t, e);
                     if early {
                         self.clone_answer_children(vec![(t, e)]);
                     }
                 }
             }
         }
+        // The repeats and the lists in an answer copied, outlined again in
+        // the copy, as those written were.
+        if !self.repeat_items.is_empty() {
+            self.settle_repeat_items();
+        }
+        self.settle_lists_of_copies();
         // What is read of one made case by case (`$e.creditAchieved`).
         self.make_branch_props(of_cases);
         for (t, e) in waiting {

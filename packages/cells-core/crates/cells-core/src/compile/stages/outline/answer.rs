@@ -121,6 +121,8 @@ impl Outlining<'_> {
                 continue;
             };
             let path = map.path;
+            self.clone_iteration_responses(t, ne);
+            let map = &self.work.clones.maps[&(t, root)];
             // A linked clone, the same answer again, aliases its original's
             // responses: only the input it shows is cloned.
             let unlinked = map.unlinked;
@@ -210,6 +212,36 @@ impl Outlining<'_> {
                 self.outlined_mut(t).elems[ne.index()]
                     .children
                     .push(Child::Elem(nc));
+            }
+        }
+    }
+
+    /// A response for each input in a repeat in `ne`, a copy of an answer,
+    /// as its original has one in each iteration: the repeat was outlined
+    /// again in the copy, and what the copy's awards read of it is read at
+    /// the same places as in the original.
+    pub(super) fn clone_iteration_responses(&mut self, t: TemplateId, ne: ElemId) {
+        let Some(&((ft, a), root)) = self.work.clones.of.get(&(t, ne)) else {
+            return;
+        };
+        let Some(map) = self.work.clones.maps.get(&(t, root)).filter(|m| m.unlinked) else {
+            return;
+        };
+        let body = |(t, e): (TemplateId, ElemId)| match self.outlined(t).elems[e.index()].body {
+            Body::Repeat { template } => Some(template),
+            _ => None,
+        };
+        let repeats: Vec<(TemplateId, TemplateId)> = (self.rd().elem_children(ft, a).into_iter())
+            .filter_map(|k| Some((body((ft, k))?, body((t, *map.elems.get(&k)?))?)))
+            .collect();
+        for (from, to) in repeats {
+            let written = self.outlined(to).elems.len();
+            for x in ElemId::below(written) {
+                let same = self.outlined(from).elems.get(x.index()).map(|el| el.node)
+                    == Some(self.outlined(to).elems[x.index()].node);
+                if same && self.settled.iteration_responses.contains_key(&(from, x)) {
+                    self.add_iteration_response(to, x, (t, ne));
+                }
             }
         }
     }

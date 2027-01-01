@@ -1165,6 +1165,11 @@ impl<'a> Planning<'a> {
             let outer = std::mem::replace(&mut self.given_here, given);
             self.plan_unlinked_clone(t, e, w, maps);
             self.given_here = outer;
+            // A copied answer's responses in the iterations of a repeat in
+            // it, which the copy outlined again.
+            if !self.tables[t.index()].is_box(e) {
+                self.plan_iteration_responses(t, e);
+            }
             // And one of a spreadsheet, its grid's places.
             for x in self.rd.elem_children(t, e) {
                 if is_grid(self.rd.own_row(t, x).component_type)
