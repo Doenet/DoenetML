@@ -1473,6 +1473,116 @@ impl<'a> SourceReader<'a> {
         )
     }
 
+    /// The path to the `k`th container, counting from 1, that collect `e` of
+    /// template `t` gathers, from the template it starts in: one written
+    /// under its source, in an iteration of a repeat of a written count, or
+    /// in a container a `$ref` there copies (#5547). None where a build
+    /// decides it.
+    pub(in crate::compile) fn gathered_container(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        k: usize,
+    ) -> Option<(TemplateId, Vec<Step>)> {
+        let el = &self.outlined(t).elems[e.index()];
+        let Body::Collect { component_type } = el.body else {
+            return None;
+        };
+        if !component_type.container()
+            || component_type.copyable()
+            || el.node == NodeId::NONE
+            || self.dast.attr_peek(el.node, "maxNumber").is_some()
+        {
+            return None;
+        }
+        let Some(Settle::CollectsByAttr(_, attr)) = el.component_type.def().settle else {
+            return None;
+        };
+        let m = self.single_macro(self.dast.attr_peek(el.node, attr)?)?;
+        self.speculatively(ar, |ar| {
+            let from = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
+            if ar.refs[from.index()].prop.is_some() {
+                return None;
+            }
+            let (ft, fe) = self.static_target(ar, t, from)?;
+            let mut left = k;
+            self.container_under(ar, (ft, &[]), ft, fe, component_type, &mut left)?
+        })
+    }
+
+    /// The container of type `ty` that `left` counts down to, in order, under
+    /// element `e` of template `t`, whose path from template `at.0` is
+    /// `at.1`; None within where there are fewer, and None where a build
+    /// decides it.
+    fn container_under(
+        &self,
+        ar: &mut Arenas,
+        at: (TemplateId, &[Step]),
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+        left: &mut usize,
+    ) -> Option<Option<(TemplateId, Vec<Step>)>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let (children, ct, n) = match el.body {
+            Body::Plain => (&el.children, t, None),
+            Body::Repeat { template } => {
+                let n = self.written_iterations(t, e)?;
+                (&self.outlined(template).children, template, Some(n))
+            }
+            _ => return None,
+        };
+        for k in 1..=n.unwrap_or(1) {
+            let mut path = at.1.to_vec();
+            if n.is_some() {
+                path.extend([Step::Elem(e), Step::Iter(IndexPlan::constant(k))]);
+            }
+            for ch in children {
+                let (at, xt, x) = match *ch {
+                    Child::Text(_) => continue,
+                    Child::Elem(x) => ((at.0, &path[..]), ct, x),
+                    Child::Macro(id) => {
+                        let m = self.outlined(ct).ref_children[id.index()].node;
+                        // In an iteration, what it names may be there too.
+                        if m == NodeId::NONE || !path.is_empty() {
+                            return None;
+                        }
+                        let p = self.plan_ref_naming(ar, ct, e, m).ok()?;
+                        let plan = &ar.refs[p.index()];
+                        if plan.prop.is_some()
+                            || !plan.entries.is_empty()
+                            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                        {
+                            return None;
+                        }
+                        let (rt, re) = self.static_target(ar, ct, p)?;
+                        ((rt, &[][..]), rt, re)
+                    }
+                };
+                let row = &self.outlined(xt).elems[x.index()];
+                if row.is_value() {
+                    continue;
+                }
+                if row.component_type == ty {
+                    *left = left.checked_sub(1)?;
+                    if *left == 0 {
+                        let mut steps = at.1.to_vec();
+                        steps.push(Step::Elem(x));
+                        return Some(Some((at.0, steps)));
+                    }
+                } else if !matches!(row.body, Body::Plain) || row.component_type.collected_through()
+                {
+                    let found = self.container_under(ar, at, xt, x, ty, left)?;
+                    if found.is_some() {
+                        return Some(found);
+                    }
+                }
+            }
+        }
+        Some(None)
+    }
+
     /// The element of type `item` each iteration of repeat-like element
     /// `e` of template `t` holds, when that is all it holds (ADR 0075): its
     /// element in the body template. A repeat whose body is one `<point>`,

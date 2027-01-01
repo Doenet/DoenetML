@@ -5656,23 +5656,14 @@ impl Outlining<'_> {
         }
         let (c, at) = (*c, self.rd().template_up(t, plan.hops));
         let rd = Reader::new(self.dast, &self.settled);
-        let Some(&(mt, x)) = rd
-            .gathered_members(&mut self.ar, at, c)
-            .as_ref()
-            .and_then(|found| found.get(k.checked_sub(1)?))
-        else {
+        let Some((mt, steps)) = rd.gathered_container(&mut self.ar, at, c, k) else {
             return;
         };
-        let ty = self.outlined(mt).elems[x.index()].component_type;
-        if !ty.container() || ty.copyable() {
-            return;
-        }
         let Some(hops) = self.rd().hops_to(t, mt) else {
             return;
         };
         let r = self.ar.ref_mut(p);
-        r.steps = vec![Step::Elem(x)];
-        r.hops = hops;
+        (r.steps, r.hops) = (steps, hops);
     }
 
     /// The container copy made for `$ref` child `id`, if it names a
