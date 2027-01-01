@@ -464,8 +464,9 @@ fn pieces_value(f: &Expr, x: f64) -> Option<f64> {
         let [f, domain @ ..] = &piece[..] else {
             return None;
         };
-        let domain: Vec<f64> = domain.iter().map(real).collect();
-        if domain.len() != PIECE_CELLS - 2 {
+        // After the domain, maybe the `xScale` its extrema are sought to.
+        let domain: Vec<f64> = domain.iter().take(DOMAIN_CELLS).map(real).collect();
+        if domain.len() != DOMAIN_CELLS {
             return None;
         }
         if in_domain(x, &domain, true) {

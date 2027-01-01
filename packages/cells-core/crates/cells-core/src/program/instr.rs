@@ -1151,12 +1151,13 @@ pub enum SymKind {
     /// the variable, `true` for otherwise ([`crate::sym::piecewise`]).
     PiecewiseCases,
     /// What a `<piecewiseFunction>` evaluates numerically (ADR 0104), from
-    /// the inputs [`SymKind::PiecewiseCases`] reads: a list of a tuple per
+    /// the inputs [`SymKind::PiecewiseCases`] reads, each piece's `xScale`
+    /// after it: a list of a tuple per
     /// piece, its formula in the function's variable (an interpolated
     /// piece's pieces, a list, too) and its domain's endpoints and
     /// closedness, as [`SymKind::EvalFunction`] reads an interpolated
     /// function's pieces as one piece: at `x`, the first piece whose
-    /// domain holds it.
+    /// domain holds it; then its `xScale`, where that is a finite number.
     PiecewisePieces,
     /// A function made from another, in a variable of its own: where input
     /// 0, the other's `evalExpr`, is an interpolated or a piecewise
@@ -2925,8 +2926,10 @@ impl OpSpec {
             // Any number of entries, none included.
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => true,
             // The variable and any number of pieces.
-            OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => {
-                n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS)
+            OpSpec::Sym(SymKind::PiecewiseCases) => n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS),
+            // Each with its `xScale`.
+            OpSpec::Sym(SymKind::PiecewisePieces) => {
+                n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS + 1)
             }
             _ => self.arity() == n,
         }
@@ -3752,7 +3755,8 @@ mod arity {
                     ..
                 }) => 1 + DOMAIN_CELLS + PIECE_CELLS + 1,
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
-                OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => 1 + PIECE_CELLS,
+                OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
+                OpSpec::Sym(SymKind::PiecewisePieces) => 1 + PIECE_CELLS + 1,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
                 // The bounds and the bins, and one series.
                 OpSpec::Sym(SymKind::ChartBound { .. } | SymKind::ChartSeriesSeen { .. }) => 7,

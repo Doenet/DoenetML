@@ -289,7 +289,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let mut cases = vec![at.variable];
     cases.extend(pieces.iter().copied());
-    let eval_expr = Wire::computed(OpSpec::Sym(SymKind::PiecewisePieces), cases.clone());
     let (own, _) = cases[1..].as_chunks_mut::<{ crate::program::PIECE_CELLS }>();
     for (piece, ends) in own.iter_mut().zip(&letters) {
         if let Some(ends) = ends {
@@ -317,6 +316,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         at.domainMinClosed,
         at.domainMaxClosed,
     ];
+    let mut with_scales = vec![at.variable];
     for ((piece, &nested), scale) in pieces
         .as_chunks::<{ crate::program::PIECE_CELLS }>()
         .0
@@ -325,13 +325,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .zip(scales)
     {
         f.extend_from_slice(piece);
+        with_scales.extend_from_slice(piece);
+        // One that is a piecewise function gives each piece's own, in its
+        // `evalExpr`, unless the whole writes one.
         let scale = match scale.filter(|_| !of_whole) {
+            Some(_) if nested => wiring.hidden(Source::constant(f64::NEG_INFINITY)),
             Some(scale) => wiring.hidden(scale),
             None => at.xscale,
         };
-        let sign = if nested { -1.0 } else { 1.0 };
-        f.push(wiring.hidden(Source::computed_k(OpSpec::Mul, scale, sign)));
+        with_scales.push(scale);
+        f.push(match nested && of_whole {
+            true => wiring.hidden(Source::computed_k(OpSpec::Mul, scale, -1.0)),
+            false => scale,
+        });
     }
+    let eval_expr = Wire::computed(OpSpec::Sym(SymKind::PiecewisePieces), with_scales);
     let extrema = curve::plan_extrema(
         &mut wiring,
         at.xscale,

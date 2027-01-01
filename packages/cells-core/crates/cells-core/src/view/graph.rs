@@ -947,7 +947,8 @@ fn piecewise_definition(
     let (mut definitions, mut domains) = (Vec::new(), Vec::new());
     for piece in entries(pieces, "list")? {
         let parts = entries(&piece, "tuple")?;
-        let [formula, lo, hi, lo_closed, hi_closed] = &parts[..] else {
+        // After its domain, maybe the `xScale` its extrema are sought to.
+        let [formula, lo, hi, lo_closed, hi_closed, ..] = &parts[..] else {
             return None;
         };
         let on = cut(

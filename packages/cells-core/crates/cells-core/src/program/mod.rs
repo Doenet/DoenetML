@@ -1678,16 +1678,18 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let mut scales = Vec::new();
             if of == Pieces::Nested {
                 // A piece that is a piecewise function: its pieces, each
-                // cut to that piece's domain (#5209).
+                // cut to that piece's domain (#5209), and to its own scale
+                // where this one gives none (#5349).
                 let mut flat = vals[..one].to_vec();
                 for p in vals[one..].as_chunks::<{ PIECE_CELLS + 1 }>().0 {
                     let (piece, scale) = p.split_at(PIECE_CELLS);
                     if scale[0] < 0.0 {
-                        flat_pieces(engine, piece, &mut flat);
+                        let given = Some(-scale[0]).filter(|s| s.is_finite());
+                        flat_pieces(engine, piece, given, &mut flat, &mut scales);
                     } else {
                         flat.extend_from_slice(piece);
+                        scales.push(scale[0]);
                     }
-                    scales.resize((flat.len() - one) / PIECE_CELLS, scale[0].abs());
                 }
                 vals = flat;
                 of = Pieces::Piecewise;
@@ -3725,18 +3727,33 @@ fn defined_at(engine: &mut Engine, f: &[f64], x: f64) -> bool {
 
 /// The piece `p` ([`PIECE_CELLS`]) of a piecewise function onto `out`:
 /// where its expression is pieces (it is a piecewise function, or one made
-/// from one), those, each cut to its domain, and so on down.
-fn flat_pieces(engine: &mut Engine, p: &[f64], out: &mut Vec<f64>) {
-    match handle(p[0]).and_then(|h| spline_pieces(engine, h, p[1])) {
+/// from one), those, each cut to its domain, and so on down. The `xScale`
+/// of each onto `scales`: `given`, else its own, else 1.
+fn flat_pieces(
+    engine: &mut Engine,
+    p: &[f64],
+    given: Option<f64>,
+    out: &mut Vec<f64>,
+    scales: &mut Vec<f64>,
+) {
+    let handle = handle(p[0]);
+    match handle.and_then(|h| spline_pieces(engine, h, p[1])) {
         Some(sub) => {
-            for q in sub.as_chunks::<PIECE_CELLS>().0 {
+            let own = handle.map_or(Vec::new(), |h| {
+                crate::sym::piecewise::scales_of_pieces(engine.expr(h))
+            });
+            for (k, q) in sub.as_chunks::<PIECE_CELLS>().0.iter().enumerate() {
                 let mut cut = [0.0; PIECE_CELLS];
                 cut[..2].copy_from_slice(&q[..2]);
                 cut[2..].copy_from_slice(&domain_within(&q[2..], &p[2..]));
-                flat_pieces(engine, &cut, out);
+                let given = given.or_else(|| own.get(k).copied().flatten());
+                flat_pieces(engine, &cut, given, out, scales);
             }
         }
-        None => out.extend_from_slice(p),
+        None => {
+            out.extend_from_slice(p);
+            scales.push(given.unwrap_or(1.0));
+        }
     }
 }
 
@@ -3781,12 +3798,12 @@ pub(crate) fn spline_pieces(engine: &mut Engine, h: Handle, var: f64) -> Option<
         let Expr::Seq(SeqKind::Tuple, parts) = piece else {
             return None;
         };
+        // The domain, and maybe the piece's `xScale` after it, which only
+        // the search for its extrema reads (`flat_pieces`).
         let [e, rest @ ..] = &parts[..] else {
             return None;
         };
-        if rest.len() != PIECE_CELLS - 2 {
-            return None;
-        }
+        let (rest, _) = rest.split_at_checked(DOMAIN_CELLS)?;
         f.push(engine.store(e.clone()).to_value());
         f.push(var);
         f.extend(rest.iter().map(number));
