@@ -300,14 +300,6 @@ expectedFailures:
             - 'after step 3 (typeMath): shows'
             - 'after step 3 (typeMath): no info at "$mi"'
             - 'after step 3 (typeMath): unexpected info doenet-w0140 at "<binCounts bins=\"0 2 4\">0 $mi 3</binCounts>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "$mi"'
-            - 'after step 1 (typeMath): no info at "$mi"'
-            - 'after step 2 (typeMath): no info at "$mi"'
-            - 'after step 3 (typeMath): no info at "$mi"'
 ```
 
 ```yaml case

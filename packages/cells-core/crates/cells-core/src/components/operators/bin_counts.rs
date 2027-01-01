@@ -226,8 +226,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// A warning at each item `pieces` write that is no number, as written: a
 /// `<number>`, a `<math>` or a `<text>` of text that is none (`x`,
 /// `apple`, nothing), at it; a word of plain text, once at the tag
-/// (binCounts.not-a-number, DIAGNOSTICS-2.1, #5704). A reference says
-/// nothing here.
+/// (binCounts.not-a-number, DIAGNOSTICS-2.1, #5704). A reference to what
+/// a reader enters is an info at it; any other says nothing here.
 fn warn_not_numbers(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
     const MESSAGE: &str = "`binCounts` can only count numeric values into bins, so a value that is not a number is in no bin.";
     let mut engine = crate::sym::Engine::new();
@@ -269,6 +269,11 @@ fn warn_not_numbers(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
     }
     if in_text {
         ctx.warn(NOT_NUMERIC, MESSAGE);
+    }
+    // A reference to what a reader enters may come to be none: an info at
+    // it, there for good (DIAGNOSTICS-2.9, #5180).
+    for (node, _) in ctx.content_refs_reading_an_input() {
+        ctx.info_at_attribute_of(node, None, NOT_NUMERIC, MESSAGE, &[]);
     }
 }
 

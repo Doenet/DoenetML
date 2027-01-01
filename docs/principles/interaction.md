@@ -722,11 +722,9 @@ expectedFailures:
             - 'no info at "degrees=\"$d\""'
             - 'no warning at "<mathInput name=\"i5\" bindValueTo=\"$t\"/>"'
     cells:
-        ref: "#5180, #3178"
-        reason: "no info at load where a reader could cause it, and no warning at an input that can never write"
+        ref: "#3178"
+        reason: "no warning at an input that can never write"
         fails:
-            - 'no info at "radians=\"$r\""'
-            - 'no info at "degrees=\"$d\""'
             - 'no warning at "<mathInput name=\"i5\" bindValueTo=\"$t\"/>"'
 ```
 

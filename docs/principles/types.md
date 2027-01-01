@@ -455,13 +455,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0091 at "<point extend=\"$a.selectedValue\"/>"'
-    cells:
-        ref: "#5866"
-        reason: "the values are texts"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$a\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$a.selectedValue\"/>"'
 ```
 
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load

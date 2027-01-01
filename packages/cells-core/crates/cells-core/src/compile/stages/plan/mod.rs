@@ -157,7 +157,8 @@ struct Planning<'a> {
     /// The names a list's references end in, where a graph draws a list:
     /// what has one is drawn there as an entry, its anchor planned (#5799).
     listed_in_graphs: HashSet<StrId>,
-    /// Whether the source has an input: where it has none, nothing reads
+    /// Whether the source has an input, or a spreadsheet, whose cells a
+    /// reader types in: where it has none, nothing reads
     /// what a reader enters, and no chain of references is followed to
     /// find one (DIAGNOSTICS-2.9).
     input_written: bool,
@@ -320,7 +321,10 @@ impl<'a> Planning<'a> {
         // anchor planned outside a graph is shown nowhere.
         let anchor_named = rd.dast.mentions_part_or_site("anchor");
         let style_written = rd.dast.writes_attr("styleNumber");
-        let input_written = rd.settled_types().any(|ty| ty.is_input());
+        use crate::components::containers::spreadsheet::placement;
+        let input_written = rd
+            .settled_types()
+            .any(|ty| ty.is_input() || placement::Sheet::of(ty).is_some());
         Planning {
             input_written,
             style_written,

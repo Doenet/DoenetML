@@ -958,6 +958,7 @@ export type MessageKey =
     | "choice-parameter-may-change"
     | "graph-bounds-cross"
     | "position-from-input"
+    | "constraint-center-from-input"
     | "shape-reader-can-unmake"
     | "shape-points-coincide"
     | "input-may-be-held"
@@ -2069,6 +2070,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "choice-parameter-may-change",
     "graph-bounds-cross",
     "position-from-input",
+    "constraint-center-from-input",
     "shape-reader-can-unmake",
     "shape-points-coincide",
     "input-may-be-held",

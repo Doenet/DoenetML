@@ -95,6 +95,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// DIAGNOSTICS-2.2, #5510): it has no solutions.
 fn warn_unsolvable(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren) {
     let Some(text) = ctx.literal_text(&children.nodes) else {
+        // One a reader enters may be one: an info, there for good
+        // (DIAGNOSTICS-2.9, #5180).
+        if let Some((_, equation)) = ctx.content_refs_reading_an_input().into_iter().next() {
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0057",
+                &format!("Cannot solve equation as could not evaluate equation: {equation}"),
+                &[("equation", equation)],
+            );
+        }
         return;
     };
     let mut engine = crate::sym::Engine::new();

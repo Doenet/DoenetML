@@ -422,6 +422,8 @@ pub(super) fn plan_as(
     // Content that isn't coordinates (`[5,6]`) is said once, by its
     // `doenet-i0053`: no warning that attributes override it (#4853).
     let mut not_coords = false;
+    // The maths arithmetic in the content reads as pairs.
+    let mut summed = Vec::new();
     let base: Option<Vec<Wire>> = if let Some(p) = held {
         Some(vec![Source::coord(p, 0).into(), Source::coord(p, 1).into()])
     } else if let Some(coords) = attrs.coords {
@@ -525,7 +527,8 @@ pub(super) fn plan_as(
             }
             out
         } else if any_dims {
-            let coords = ctx.coords(nodes)?;
+            let (coords, pairs) = ctx.coords(nodes)?;
+            summed = pairs;
             ctx.warn_of_missing_operand(nodes);
             coords
         } else {
@@ -739,6 +742,20 @@ pub(super) fn plan_as(
             Source::computed_k(OpSpec::BlankWith, either, 2.0).into()
         }
         _ => num_dimensions,
+    };
+    // Content that is arithmetic over a math a value gives (`(1,2)+$i`):
+    // the blank while that math is no pair (VALUES-2.3, #5868).
+    let num_dimensions = if summed.is_empty() || last_given > 0 {
+        num_dimensions
+    } else {
+        let mut all = wiring.hidden(Source::constant(1.0));
+        for p in summed {
+            let dims = wiring.hidden(Source::dims(p));
+            let pair = wiring.hidden(Source::computed_k(OpSpec::Eq, dims, 2.0));
+            all = wiring.hidden(Source::computed(OpSpec::Mul, vec![all, pair]));
+        }
+        let count = wiring.hidden(Source::computed_k(OpSpec::Mul, all, 2.0));
+        Source::computed_k(OpSpec::ZeroTo, count, crate::program::MISSING).into()
     };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
@@ -1654,8 +1671,23 @@ impl Program {
                 match center {
                     Some(center) => {
                         let center = center.point()?;
+                        let mut read = false;
                         for j in 0..2 {
-                            self.args.push(Arg::Own(wiring.hidden(center.coord(j))));
+                            let coord = center.coord(j);
+                            read |= ctx.input_read_by(&coord).is_some();
+                            self.args.push(Arg::Own(wiring.hidden(coord)));
+                        }
+                        // Without one, its point isn't held (DIAGNOSTICS-2.9,
+                        // #5180). One an extend shares is its source's to tell.
+                        if read && ctx.content_nodes_of(None).contains(&c.node) {
+                            let tag = c.component_type.tag();
+                            ctx.info_at_attribute_of(
+                                c.node,
+                                Some("center"),
+                                "cells-constraint-center-from-input",
+                                &format!("`center` is read from what a reader enters: while that isn't coordinates, this `<{tag}>` does nothing."),
+                                &[("componentType", tag.to_string())],
+                            );
                         }
                     }
                     None => {

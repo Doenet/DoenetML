@@ -178,6 +178,7 @@ spec! {
     case "an exclude that follows a value is followed" {
         doenet r#"<mathInput name="ex" prefill="2"><label>e</label></mathInput>
                   <repeatForSequence name="r" from="1" to="3" exclude="$ex" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
+        diagnostics ["cells-setting-default"]
         expect { "r.numItems" = 2, "r[1].m.value" = 1, "r[2].m.value" = 3 }
         request { "ex.value" = 3 }
         expect { "r.numItems" = 2, "r[2].m.value" = 2 }

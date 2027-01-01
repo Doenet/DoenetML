@@ -213,6 +213,30 @@ fn size(
     }
 }
 
+/// A reference to a `<row>` outside a matrix, a tabular's, is ignored, with
+/// a warning at it (matrix.entries, DIAGNOSTICS-2.1, #5861).
+fn warn_row_of_tabular(ctx: &mut PlanCtx<'_, '_>, p: RefId) {
+    let (Some(at), shown) = ctx.ref_mark(p) else {
+        return;
+    };
+    let rows = format!("`{shown}`");
+    ctx.warn_at_attribute_of(
+        at,
+        None,
+        "doenet-w0107",
+        &format!(
+            "{rows} is a `<row>` of a `<tabular>`, by where it is written, so this `<matrix>` leaves it out. To write a row of a matrix in a `<setup>`, write it in a `<matrix>` there, as `<matrix name=\"mx\"><row>1 2</row></matrix>`, and use `$mx`."
+        ),
+        &[
+            ("componentType", "matrix".into()),
+            ("children", rows.clone()),
+            ("rowOfTabular", "true".into()),
+            ("rows", rows),
+            ("numRows", "1".into()),
+        ],
+    );
+}
+
 /// Its expression: its rows' (or columns') entries by row, made a matrix
 /// in the engine (`Post::Matrix`), filled and cut to its size.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -263,6 +287,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // A `<math>` the matrix supersedes is not read.
             ListPiece::Element(p) if !text_beside && ctx.superseded_ref(*p) => continue,
             ListPiece::Element(p) => ctx.reference_type(*p)?,
+            // A reference to a row or a column of a matrix, this one's setup's
+            // or another's, is that row or column (matrix.entries, #5861).
+            ListPiece::Reference(p) if !text_beside => match ctx.reference_type(*p)? {
+                Some(ComponentType::Row) => {
+                    warn_row_of_tabular(ctx, *p);
+                    continue;
+                }
+                ty => ty.filter(|ty| {
+                    matches!(ty, ComponentType::MatrixRow | ComponentType::MatrixColumn)
+                }),
+            },
             _ => None,
         };
         let lines = match kind {

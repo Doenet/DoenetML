@@ -3146,7 +3146,8 @@ impl Planning<'_> {
         }
         let mut usable = Vec::with_capacity(groups.len());
         let mut values = Vec::with_capacity(2);
-        let mut from_input = false;
+        // Read from what a reader enters, by any chain of references.
+        let from_input = self.rd.reads_an_input(t, scope, d.attr_children(a));
         for group in &groups {
             let mut toks = Vec::new();
             for piece in group {
@@ -3166,20 +3167,6 @@ impl Planning<'_> {
                                     d.macro_display(*m)
                                 )));
                             }
-                        }
-                        // An input a reader enters (a math input).
-                        if !from_input && self.rd.plan_elem_target(&self.ar, t, p).is_some() {
-                            from_input = self
-                                .rd
-                                .referent_type(
-                                    &self.ar,
-                                    self.boxes.visible(&self.tables),
-                                    &mut self.planned.reads,
-                                    t,
-                                    e,
-                                    p,
-                                )?
-                                .is_some_and(|ty| ty.response().is_some());
                         }
                         toks.push(Token::Cell(p));
                     }

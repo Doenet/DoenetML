@@ -420,11 +420,6 @@ name: a repeat's value read as a text shows with its list's display settings
 principle: LISTS-1.5
 doenetML: <setup><list name="l" type="number" displayDecimals="2" padZeros>5 6</list></setup><p><repeat for="$l" valueName="v"><text>$v</text></repeat>|<repeat for="$l" valueName="v"><number>$v</number></repeat>|<text>$l[1]</text></p>
 expect: { shows: "5.00, 6.00|5.00, 6.00|5.00" }
-expectedFailures:
-    cells:
-        ref: "#5931"
-        reason: "a repeat's value read as a text has no display settings"
-        fails: ["after the load: shows"]
 ```
 
 ```yaml case
@@ -2325,14 +2320,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "<point name=\"P\">(1,2)+$i</point>"'
-    cells:
-        ref: "#5868"
-        reason: "an error"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "<point name=\"P\">(1,2)+$i</point>"'
-            - 'unexpected error cells-bad-math at "<point name=\"P\">(1,2)+$i</point>"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank

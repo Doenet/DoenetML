@@ -77,15 +77,16 @@ corpus; the reasons are in `test/prop-audit.allowlist.ts`.
 
 What differs, as far as we know:
 
-| Element                                                     | `DoenetViewer`                   | This viewer                                                     | Issue                                                   |
-| ----------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------- |
-| `<embed>`                                                   | Draws it (GeoGebra)              | The cells core refuses it, with an error in its place           |                                                         |
-| `<choiceInput>` in a `<graph>`                              | Draws nothing                    | Draws it in a strip at the board's corner; it can't be dragged  | [#3347](https://github.com/Doenet/DoenetML/issues/3347) |
-| An error on a component in a `<sideBySide>`                 | Shows no box in the row          | The box is a panel of its own, which takes room from the others | [#3963](https://github.com/Doenet/DoenetML/issues/3963) |
-| Curve, polygon, polyline and parabola handles being dragged | Follow the pointer until release | Are drawn where the core allows, at once                        | [#5902](https://github.com/Doenet/DoenetML/issues/5902) |
-| A graph object moved with the arrow keys                    | Entered when it loses focus      | Entered at each press                                           | [#3346](https://github.com/Doenet/DoenetML/issues/3346) |
-| A displayed equation wider than the page                    | Runs off the edge                | Is broken over lines                                            | [#3960](https://github.com/Doenet/DoenetML/issues/3960) |
-| Sliders and the inputs of graph controls in dark mode       | Light                            | Dark                                                            | [#3960](https://github.com/Doenet/DoenetML/issues/3960) |
+| Element                                                     | `DoenetViewer`                   | This viewer                                                                                           | Issue                                                   |
+| ----------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `<embed>`                                                   | Draws it (GeoGebra)              | An error: the tag isn't in the language any more, nor are `<xref>`, `<asList>` and `<tuple>`          |                                                         |
+| `<ul marker="a">`, and any other marker that isn't a bullet | Draws the letters or numbers     | An error, and the list keeps its bullet: `marker` is `disc`, `circle` or `square` (`docs/tags/ul.md`) |                                                         |
+| `<choiceInput>` in a `<graph>`                              | Draws nothing                    | Draws it in a strip at the board's corner; it can't be dragged                                        | [#3347](https://github.com/Doenet/DoenetML/issues/3347) |
+| An error on a component in a `<sideBySide>`                 | Shows no box in the row          | The box is a panel of its own, which takes room from the others                                       | [#3963](https://github.com/Doenet/DoenetML/issues/3963) |
+| Curve, polygon, polyline and parabola handles being dragged | Follow the pointer until release | Are drawn where the core allows, at once                                                              | [#5902](https://github.com/Doenet/DoenetML/issues/5902) |
+| A graph object moved with the arrow keys                    | Entered when it loses focus      | Entered at each press                                                                                 | [#3346](https://github.com/Doenet/DoenetML/issues/3346) |
+| A displayed equation wider than the page                    | Runs off the edge                | Is broken over lines                                                                                  | [#3960](https://github.com/Doenet/DoenetML/issues/3960) |
+| Sliders and the inputs of graph controls in dark mode       | Light                            | Dark                                                                                                  | [#3960](https://github.com/Doenet/DoenetML/issues/3960) |
 
 What the two _cores_ do differently isn't listed here: the cases of `docs/`
 that the cells core doesn't pass are marked there. The browser cases that

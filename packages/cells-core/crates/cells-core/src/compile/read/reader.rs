@@ -85,6 +85,9 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) credit_refs: HashMap<NodeId, (NodeId, bool)>,
     /// Those of them an earlier compile found nothing gives an entry.
     pub(in crate::compile) never_given: crate::fx::HashSet<NodeId>,
+    /// The maths that arithmetic over pairs read as pairs, whose value may
+    /// be one or none, in the order read (`(1,2)+$i`, #5868).
+    pub(in crate::compile) read_as_pairs: Vec<RefId>,
     /// The elements an action calls (`<callAction target="$P">`), by node:
     /// NONE for one no reference shows (#5341).
     pub(in crate::compile) called: crate::fx::HashSet<NodeId>,

@@ -150,6 +150,12 @@ steps:
       name: ex
       value: ""
       expect: { shows: "[] 1:1, 2:2, 3:3" }
+expectedFailures:
+    cells:
+        ref: "#5180"
+        reason: "an info at what a reader can clear, which DIAGNOSTICS-2.9 asks for and the case doesn't list"
+        fails:
+            - 'unexpected info cells-setting-default at "exclude=\"$ex\""'
 ```
 
 ```yaml case
@@ -163,6 +169,12 @@ steps:
     - { do: typeMath, name: ex, value: "2", expect: { shows: "[2] [1], [3]" } }
     - { do: typeMath, name: ex, value: "3", expect: { shows: "[3] [1], [2]" } }
     - { do: typeMath, name: ex, value: "", expect: { shows: "[] [1], [2], [3]" } }
+expectedFailures:
+    cells:
+        ref: "#5180"
+        reason: "an info at what a reader can clear, which DIAGNOSTICS-2.9 asks for and the case doesn't list"
+        fails:
+            - 'unexpected info cells-setting-default at "exclude=\"$ex\""'
 ```
 
 ```yaml case
@@ -274,11 +286,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load, where a reader could leave something missing or unusable"
-        fails:
-            - 'no info at "exclude=\"$e\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load, where a reader could leave something missing or unusable"
         fails:
             - 'no info at "exclude=\"$e\""'

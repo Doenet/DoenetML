@@ -72,6 +72,7 @@ spec! {
     case "a size that follows an input, which a resize writes" {
         doenet r#"<mathInput name="n"/>
                   <matrixInput name="mi" prefill="(a,b)^T" numRows="$n" numColumns="2"/>"#;
+        diagnostics ["cells-setting-default"]
         expect { "mi.numRows" = 0 }
         request { "mi.numRows" = 2 }
         expect { "n.value" = 2, "mi.expr" = "[[a, b], [＿, ＿]]" }

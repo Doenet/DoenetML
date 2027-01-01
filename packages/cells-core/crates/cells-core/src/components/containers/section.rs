@@ -194,7 +194,7 @@ pub(crate) fn completed_color_requires_credit(ctx: &PlanCtx<'_, '_>) -> Wire {
         return Wire::absent();
     }
     Wire::constant(f64::from(
-        ctx.inherited_flag("completedColorRequiresCredit"),
+        ctx.inherited_flag("completedColorRequiresCredit") == Some(true),
     ))
 }
 

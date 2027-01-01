@@ -2663,8 +2663,9 @@ impl<'a> Outlining<'a> {
 
     /// The type of the matrix, or the row or column of one, that a child
     /// written in `parent` of template `t` is placed in through groups,
-    /// options, cases and repeats (PLACEMENT-1.1, #5381). None for one
-    /// written in another element, or in the matrix itself.
+    /// options, cases and repeats (PLACEMENT-1.1, #5381), or whose own
+    /// setup it is written in. None for one written in another element, or
+    /// in the matrix itself.
     fn matrix_placing(&self, t: TemplateId, parent: ElemId) -> Option<ComponentType> {
         let (mut t, mut at) = (t, parent);
         let mut through = false;
@@ -2677,7 +2678,13 @@ impl<'a> Outlining<'a> {
             if through && ty.def().flags.matrix {
                 return Some(ty);
             }
-            // A setup's is its own (PLACEMENT-1.4).
+            // A setup's is its own (PLACEMENT-1.4), but of the matrix's own:
+            // a reference there uses it (matrix.entries, #5861).
+            if ty.is_aside() && at == parent {
+                let holder = self.outlined(t).elems.get(el.name_scope.index())?;
+                let holder = holder.component_type;
+                return holder.def().flags.matrix.then_some(holder);
+            }
             if ty.structure_kind().is_none() || ty.is_aside() {
                 return None;
             }

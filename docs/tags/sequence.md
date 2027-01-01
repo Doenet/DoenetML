@@ -696,22 +696,6 @@ steps:
     - { do: typeMath, name: i5, value: "q^2", expect: { showsOf: [{ name: p, shows: 'q, z, 7|x, \sin(t)|q^{2}' }] } }
     - { do: typeMath, name: i6, value: "9", expect: { showsOf: [{ name: q, shows: "9, 2" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: 'q, z, 7|x, \sin(t)|q^{2}' }, { name: q, shows: "9, 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#5863"
-        reason: "an entry of a sequence of letters or maths, or of one whose container writes fixed, takes no change"
-        fails:
-            - 'unexpected warning cells-request-lands-nowhere at "<textInput name=\"i1\" bindValueTo=\"$l[1]\"/>"'
-            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i4\" bindValueTo=\"$m[2]\"/>"'
-            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i6\" bindValueTo=\"$g[1]\"/>"'
-            - "after step 1 (typeText): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 4 (typeMath): p shows"
-            - "after step 5 (typeMath): p shows"
-            - "after step 6 (typeMath): q shows"
-            - "after step 7 (reload): p shows"
-            - "after step 7 (reload): q shows"
 ```
 
 ## When a parameter is invalid

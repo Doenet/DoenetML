@@ -369,7 +369,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 let x = made_from.unwrap_or(Source::coord(p, 0));
                 vec![x, Source::coord(p, 1)]
             }
-            _ => ctx.coords(nodes)?,
+            _ => ctx.coords(nodes)?.0,
         };
         (
             Some(super::point::given_coords(coords, |j| {

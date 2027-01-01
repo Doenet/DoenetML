@@ -9528,13 +9528,6 @@ steps:
           diagnostics:
               - { level: info, marks: '<list><list type="text">$ti c</list></list>', quotes: ["a, b", "<list>"], code: doenet-i0065 }
               - { level: info, marks: '<list><list type="text"><text>e, f</text></list> g</list>', quotes: ["e, f", "<list>"], code: doenet-i0065 }
-expectedFailures:
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<list type=\"text\"><text>d, e</text></list>"'
-            - 'after step 1 (load): no info at "<list><list type=\"text\">$ti c</list></list>"'
 ```
 
 ```yaml case
@@ -9569,11 +9562,6 @@ expectedFailures:
             - 'after the load: no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
             - 'after the load: no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
             - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
 ```
 
 ```yaml case

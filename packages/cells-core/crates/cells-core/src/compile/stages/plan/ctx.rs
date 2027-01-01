@@ -3093,13 +3093,15 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Math text that is a point's coordinates: a pair as [`Self::tuple`]
     /// reads it, or one or three coordinates, `1`, `(1)`, `(1, 2, 3)`
-    /// (#2989).
-    pub(crate) fn coords(&mut self, nodes: &[NodeId]) -> Result<Vec<Source>> {
+    /// (#2989). With the maths read there as pairs whose value may be none
+    /// (`(1,2)+$i`, #5868).
+    pub(crate) fn coords(&mut self, nodes: &[NodeId]) -> Result<(Vec<Source>, Vec<RefId>)> {
         let scope = self.scope_for(nodes);
         if let Some(coords) = self.coords_with_lists(scope, nodes)? {
-            return Ok(coords);
+            return Ok((coords, Vec::new()));
         }
-        match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
+        self.p.ar.read_as_pairs.clear();
+        let coords = match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
             // A list in place of them is one blank coordinate.
             Ok([blank, _]) if blank.is_blank_constant() => Ok(vec![blank]),
             Ok(xy) => Ok(xy.into()),
@@ -3114,7 +3116,8 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
             }
             Err(e) => Err(e),
-        }
+        }?;
+        Ok((coords, std::mem::take(&mut self.p.ar.read_as_pairs)))
     }
 
     /// The coordinates `xs` gives as planned, each list among them its
@@ -10095,6 +10098,13 @@ impl<'a> PlanCtx<'_, 'a> {
         if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = *aggregate
             && self.written_attr_nodes("weight").is_some()
         {
+            // One a reader turns off may leave it unused: an info, there
+            // for good (DIAGNOSTICS-2.9, #5180).
+            if self.attr_reads_an_input("aggregateScores") {
+                let message = crate::components::containers::check_work::UNUSED_WEIGHT;
+                self.info_at_attribute(None, "doenet-w0254", message, &[]);
+                return;
+            }
             let at = (self.node(), self.t, p);
             self.p.ar.weight_refs.push(at);
         }
@@ -12198,16 +12208,13 @@ impl PlanCtx<'_, '_> {
 
     /// Flag attribute `name` as it applies to the element: as written on
     /// it, else on the nearest element around it that writes it, as
-    /// `showCorrectness` is inherited; false when none does, or the
+    /// `showCorrectness` is inherited; None when none does, or the
     /// nearest writes it with a reference.
-    pub(crate) fn inherited_flag(&self, name: &str) -> bool {
+    pub(crate) fn inherited_flag(&self, name: &str) -> Option<bool> {
         let rd = &self.p.rd;
-        match rd.nearest_attr(self.t, self.e, name, true) {
-            Some(giver) if rd.attr_text(giver.attr).is_some() => {
-                rd.attr_flag(giver.case.unwrap_or(giver.row.node), name)
-            }
-            _ => false,
-        }
+        let giver = rd.nearest_attr(self.t, self.e, name, true)?;
+        rd.attr_text(giver.attr)?;
+        Some(rd.attr_flag(giver.case.unwrap_or(giver.row.node), name))
     }
 
     /// The host's word for catalog message `id` in the document's language
