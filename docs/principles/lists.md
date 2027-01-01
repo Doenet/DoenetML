@@ -6722,11 +6722,6 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
-    cells:
-        ref: "#4719"
-        reason: "the error at the sort shows its box at the setup's place too (DIAGNOSTICS-1.2), which the case leaves out"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6754,11 +6749,6 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
-    cells:
-        ref: "#4719"
-        reason: "the error at the sort shows its box at the setup's place too (DIAGNOSTICS-1.2), which the case leaves out"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -10923,11 +10913,6 @@ expectedFailures:
             - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
-    cells:
-        ref: "#4719"
-        reason: "the error at the sort shows its box at the setup's place too (DIAGNOSTICS-1.2), which the case leaves out"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
