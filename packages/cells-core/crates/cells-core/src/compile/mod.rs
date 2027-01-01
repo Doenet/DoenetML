@@ -1777,21 +1777,15 @@ fn drop_names_in_boxes(dast: &Dast, boxed: &HashSet<NodeId>, errors: &mut Vec<Di
         return;
     }
     // A cycle through a branch's `copy` is marked at the reference there.
-    let cycles: Vec<NodeId> = (errors.iter())
+    let cycles: HashSet<NodeId> = (errors.iter())
         .filter(|d| d.code == "doenet-e0005")
         .filter_map(|d| d.node)
         .collect();
-    let copies_itself = |n: NodeId| {
-        dast.children(n).iter().any(|&b| {
-            (dast.attr_peek(b, "copy"))
-                .is_some_and(|a| dast.attr_children(a).iter().any(|m| cycles.contains(m)))
-        })
-    };
     let choices: Vec<NodeId> = dast
         .elements()
         .filter(|&n| {
             matches!(dast.str(n), "select" | "conditionalContent")
-                && (boxed.contains(&n) || copies_itself(n))
+                && (boxed.contains(&n) || uncounted::branch_copies(dast, &cycles, n))
         })
         .collect();
     if choices.is_empty() {

@@ -171,11 +171,24 @@ impl WrappersRead {
 /// that is.
 fn is_in_error(dast: &Dast, in_error: &HashSet<NodeId>, n: NodeId) -> bool {
     in_error.contains(&n)
+        || branch_copies(dast, in_error, n)
         || !in_error.is_empty()
             && dast.copy_kind(n).is_some()
             && (dast.attrs(n))
                 .filter(|&a| crate::dast::is_extend_attr(dast.attr_name(a)))
                 .any(|a| (dast.attr_children(a).iter()).any(|m| in_error.contains(m)))
+}
+
+/// Whether `n` is a choice whose branch is written with a `copy` of one of
+/// `marks`: where a branch copies the one it is in, the cycle is told at
+/// that reference, and the choice is the error.
+pub(super) fn branch_copies(dast: &Dast, marks: &HashSet<NodeId>, n: NodeId) -> bool {
+    !marks.is_empty()
+        && dast.kind(n) == NodeKind::Element
+        && matches!(dast.str(n), "select" | "conditionalContent")
+        && (dast.children(n).iter())
+            .filter_map(|&b| dast.attr_peek(b, "copy"))
+            .any(|a| dast.attr_children(a).iter().any(|m| marks.contains(m)))
 }
 
 /// The one text attribute `name` of `n` is written with.

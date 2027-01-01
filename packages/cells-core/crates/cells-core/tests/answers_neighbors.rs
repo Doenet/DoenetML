@@ -120,6 +120,12 @@ fn a_branch_that_copies_the_one_it_is_in_boxes_its_choice_alone() {
         "3|＿",
         &[(Error, "doenet-e0005")],
     );
+    // What is made from the choice around it is of what else that holds.
+    shows(
+        r#"<p name="z"><conditionalContent name="outer"><case condition="false"><math>1</math></case><else name="e"><math>3</math><conditionalContent><case condition="false"><math>4</math></case><else copy="$e"/></conditionalContent></else></conditionalContent>|<math extend="$outer"/></p>"#,
+        "3|3",
+        &[(Error, "doenet-e0005")],
+    );
     // One that is written nowhere is still an error of its own.
     let (_, said) = shown(
         r#"<p name="z"><conditionalContent><case name="k" condition="true"><conditionalContent><case copy="$k"/></conditionalContent></case></conditionalContent>$w</p>"#,
