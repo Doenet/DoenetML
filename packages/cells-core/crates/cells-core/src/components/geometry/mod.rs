@@ -91,6 +91,28 @@ pub(crate) fn info_at_if_reader_clears(
     }
 }
 
+/// A warning at attribute `attr` where the points of one of `pairs` are
+/// written at one place, which leaves the side between them no direction,
+/// so the shape has no measure and isn't drawn (angle.degenerate,
+/// regularPolygon.degenerate).
+fn warn_if_one_place(ctx: &mut PlanCtx<'_, '_>, attr: &str, pairs: &[[&GivenPoint; 2]]) {
+    let same = |[p, q]: &[&GivenPoint; 2]| matches!((p.literal(), q.literal()), (Some(p), Some(q)) if p == q);
+    if !pairs.iter().any(same) {
+        return;
+    }
+    let tag = ctx.component_type().tag();
+    let message = match tag {
+        "angle" => {
+            "A point on a side of this `<angle>` is the same point as its vertex, so the angle has no measure and is not drawn."
+        }
+        _ => {
+            "The two vertices this `<regularPolygon>` is given are the same point, so they do not make a polygon."
+        }
+    };
+    let args = [("componentType", tag.to_string())];
+    ctx.warn_at_attribute(attr, "cells-shape-points-coincide", message, &args);
+}
+
 /// The point `given` for attribute `name` of a shape drawn in the plane:
 /// one of three coordinates, written or named by a reference, loses its
 /// third, with a warning at the attribute (#2989, #4072).
@@ -161,21 +183,20 @@ fn list_points(
 /// dimension keeps each its own (`settle_spatial_point_lists`).
 fn warn_of_dropped_entries(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
     // An interval, written in the list or named whole, is no coordinates:
-    // the entry it gives is blank, a warning at the list as an array's is
-    // (VALUES-1.1, #4971, #4972).
-    let interval = pieces.iter().find_map(|p| match p {
-        ListPiece::Reference(p) | ListPiece::Element(p)
-            if ctx.ref_prop_name(*p).is_none()
-                && ctx.reference_type(*p).ok().flatten() == Some(ComponentType::Interval) =>
+    // the entry it gives is blank, a type mix at it (VALUES-1.4, #3311).
+    for piece in pieces {
+        if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
+            && ctx.ref_prop_name(p).is_none()
+            && ctx.reference_type(p).ok().flatten() == Some(ComponentType::Interval)
         {
-            Some(*p)
+            let message = match ctx.text_written_at(p) {
+                Some(written) => format!(
+                    "{written} is an interval, which isn't coordinates, so it is a blank here"
+                ),
+                None => "an interval isn't coordinates, so it is a blank here".to_string(),
+            };
+            ctx.type_mix(Some(p), &message);
         }
-        _ => None,
-    });
-    if let Some(p) = interval {
-        let written = ctx.text_written_at(p).unwrap_or_default();
-        let own = ctx.component_type();
-        point::warn_not_coordinates(ctx, own, None, &written, "interval", None);
     }
     let three = pieces.iter().any(
         |p| matches!(p, ListPiece::Reference(p) | ListPiece::Element(p) if ctx.names_three(*p)),

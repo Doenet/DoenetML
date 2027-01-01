@@ -1737,6 +1737,11 @@ describe("verbs and credit", () => {
                     // Named by the path a field of the responses reaches it by.
                     responseSources: ["mi"],
                     componentTypes: ["math"],
+                    context: {
+                        componentNumber: 1,
+                        componentCreditAchieved: 1,
+                        docCreditAchieved: 0.5,
+                    },
                 },
             },
         ]);

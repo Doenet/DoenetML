@@ -27,7 +27,7 @@ impl Planning<'_> {
     /// an anchor, a clone of it so drawn in a copied container or a row of
     /// a repeat rebuilt for an extend, a bare `$name` of it directly in a
     /// graph, or a collect in a graph from what holds it.
-    fn drawn_by_reference(&mut self, t: TemplateId, e: ElemId) -> bool {
+    pub(super) fn drawn_by_reference(&mut self, t: TemplateId, e: ElemId) -> bool {
         if self.drawn_by_reference.is_none() {
             let mut drawn = HashSet::default();
             let mut collected = Vec::new();
@@ -38,6 +38,15 @@ impl Planning<'_> {
             for t in TemplateId::below(self.tables.len()) {
                 for e in ElemId::below(self.rd.elem_count(t)) {
                     let row = self.rd.own_row(t, e);
+                    // What a list's content names: an entry of a list of
+                    // values is no child of it.
+                    if row.component_type.entry_row().is_some() && row.node != NodeId::NONE {
+                        listed.extend(
+                            (d.children(row.node).iter())
+                                .filter(|&&m| d.kind(m) == NodeKind::Macro)
+                                .filter_map(|&m| d.macro_path(m).last().copied()),
+                        );
+                    }
                     if !self.rd.under_graph(t, e) {
                         continue;
                     }

@@ -691,13 +691,20 @@ impl<'a> Planning<'a> {
                 };
                 self.ar.type_mix(node, &message)
             }
-            // A point is no number (#3372): NaN, silently, as in the
-            // current core.
+            // A point is no number: a type mix (VALUES-1.4, #3311), where
+            // the JS core's NaN is silent (#3372).
             ChildValue::Reference(p)
                 if shows_number
                     && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::Point) =>
             {
-                Source::constant(f64::NAN)
+                let node = self.ar.refs[p.index()].node;
+                let shown = format!("${}", self.rd.dast.macro_display(node));
+                let mut message = format!("{shown} is a point, not a number.");
+                // A property (`$c.center`) has no `x` to name after it.
+                if self.rd.dast.is_macro(node) && self.rd.dast.macro_path(node).len() == 1 {
+                    message += &format!(" To read one of its coordinates, write {shown}.x");
+                }
+                self.ar.type_mix(node, &message)
             }
             // A list, a repeat, a select of several or a group holding a repeat
             // is several (a list whatever its count, #4458), and so is what a

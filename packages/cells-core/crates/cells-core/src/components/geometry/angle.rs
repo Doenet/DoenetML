@@ -143,6 +143,7 @@ fn names_a_text(ctx: &PlanCtx<'_, '_>, source: &Source) -> bool {
 /// and no measure nothing gives its measure, which is a blank (VALUES-2.3).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
+    refuse_own_measure(ctx)?;
     // A measure read from what a reader enters can be blank, and a radius
     // no number, which leaves it a blank (a measure that is a symbol is
     // kept): an info at it, at load (DIAGNOSTICS-2.9, #5180).
@@ -161,6 +162,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &format!("`{name}` is read from what a reader enters: while that is {when}, {what} is a blank"),
         );
     }
+    super::info_if_position_from_input(ctx, Some("through"));
     let attrs = Attrs::of(ctx.record());
     let reflex = match attrs
         .chooseReflexAngle
@@ -220,6 +222,40 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         source_radians = e.radians.clone().map(|s| wiring.hidden(s));
     }
+    // A measure written on a copy replaces its source's, whichever way
+    // each is written: radians, degrees or content are one measure
+    // (COPIES-1.9, COPIES-2.3, #5636).
+    let own = [
+        ctx.written_attr_nodes("radians").is_some(),
+        ctx.written_attr_nodes("degrees").is_some(),
+        !ctx.content_nodes().is_empty(),
+    ];
+    if own.contains(&true) {
+        if !own[0] {
+            attrs.radians = None;
+        }
+        if !own[1] {
+            attrs.degrees = None;
+        }
+        if !own[2] {
+            attrs.children = None;
+        }
+    }
+    // Points written on a copy replace its source's lines, as lines do its
+    // points, and three points or two lines, which give a measure, its
+    // source's measure (angle.extend, #5684).
+    if extending.is_none() && ctx.extends() {
+        let points = written(ctx, "through");
+        let lines = written(ctx, "betweenLines");
+        if points && !lines {
+            attrs.betweenLines.clear();
+        }
+        let measured =
+            lines && attrs.betweenLines.len() >= 2 || points && !lines && attrs.through.len() >= 3;
+        if measured && !own.contains(&true) {
+            (attrs.radians, attrs.degrees, attrs.children) = (None, None, None);
+        }
+    }
     let lines = between_lines(ctx, &mut wiring, &attrs.betweenLines)?;
     // The first point and the vertex, when `through` gives them; the
     // vertex is the origin when it gives one point, as in the current core.
@@ -247,25 +283,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         [_, _, p3, ..] => Some(wiring.hidden_point_of(p3, attr::through, 2)),
         _ => None,
     };
-    // A measure written on a copy replaces its source's, whichever way
-    // each is written: radians, degrees or content are one measure
-    // (COPIES-1.9, COPIES-2.3, #5636).
-    let own = [
-        ctx.written_attr_nodes("radians").is_some(),
-        ctx.written_attr_nodes("degrees").is_some(),
-        !ctx.content_nodes().is_empty(),
-    ];
-    if own.contains(&true) {
-        if !own[0] {
-            attrs.radians = None;
-        }
-        if !own[1] {
-            attrs.degrees = None;
-        }
-        if !own[2] {
-            attrs.children = None;
-        }
-    }
     // The measure's unit, its number and its expression; or a number in
     // radians.
     let (in_degrees, number, expr) = if let Some(r) = &attrs.radians {
@@ -280,6 +297,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else if let Some(radians) = source_radians {
         (false, Wire::own(radians), None)
     } else if let Some(p3) = third {
+        if let (None, [first, vertex, other, ..]) = (&lines, &attrs.through[..]) {
+            super::warn_if_one_place(ctx, "through", &[[first, vertex], [other, vertex]]);
+        }
         let mut args = vec![at.x1, at.y1, at.x2, at.y2];
         args.extend(p3);
         let [radians] = ElemWiring::vector([at.radians], VecOp::AngleAt { reflex }, args);
@@ -524,6 +544,33 @@ fn warn_unused(ctx: &mut PlanCtx<'_, '_>, points: usize, lines: usize, content: 
             &format!("Only the first side `{name}` gives is used, because `{by}` gives the measure, which places the second. The rest is ignored."),
             &args,
         );
+    }
+}
+
+/// An extend given a measure of its own, in `radians` or `degrees`: an error
+/// at each, whatever its value, as its measure is its source's
+/// (angle.extend, #5635).
+fn refuse_own_measure(ctx: &PlanCtx<'_, '_>) -> Result<()> {
+    let Some(referent) = ctx.extend_shown() else {
+        return Ok(());
+    };
+    let mut errors: Vec<Error> = ["radians", "degrees"]
+        .into_iter()
+        .filter(|name| ctx.written_attr_nodes(name).is_some())
+        .map(|name| Error::AtAttr {
+            attr: name.to_string(),
+            error: Box::new(Error::ExtendAttributeChangesContent {
+                attribute: name.to_string(),
+                referent: referent.clone(),
+                tag: "angle".to_string(),
+                source_is_list: None,
+            }),
+        })
+        .collect();
+    match errors.len() {
+        0 => Ok(()),
+        1 => Err(errors.remove(0)),
+        _ => Err(Error::Several(errors)),
     }
 }
 

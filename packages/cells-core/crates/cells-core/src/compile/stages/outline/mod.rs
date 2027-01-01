@@ -9,6 +9,7 @@ mod blank_text;
 mod branch_props;
 mod choice;
 mod copies;
+mod entry_rows;
 mod index_exprs;
 mod inner;
 mod lists;
@@ -96,6 +97,9 @@ struct Outlining<'a> {
     /// The bare `$ref` children that may name a container, and read
     /// through a container copy whose clones were not made yet.
     awaiting_container_refs: Vec<(TemplateId, RefChildId)>,
+    /// The bare `$ref` child each group showing what a name in a
+    /// conditional's cases names (`$cc.x`) was made for.
+    case_refs: HashMap<(TemplateId, ElemId), RefChildId>,
     /// The names registered for a choice shown again
     /// (`register_shown_names`).
     shown_names: HashSet<(TemplateId, ElemId, NameId)>,
@@ -351,6 +355,7 @@ impl<'a> Outlining<'a> {
             awaiting_choice_refs: Vec::new(),
             awaiting_extends: Vec::new(),
             awaiting_container_refs: Vec::new(),
+            case_refs: HashMap::default(),
             shown_names: HashSet::default(),
             repeat_items: Vec::new(),
             clones_outlined: Vec::new(),
@@ -464,7 +469,7 @@ impl<'a> Outlining<'a> {
         let waits = self.find_copies_of_values();
         self.find_extends_in_cases();
         let templates = self.settled.templates.len();
-        self.add_pretzel_boxes();
+        self.add_unwritten_boxes();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
@@ -515,6 +520,9 @@ impl<'a> Outlining<'a> {
             let _ = self.expand_container_copy(t, e);
         }
         self.make_record_item_refs();
+        // A property after an entry of a list, before what names nothing is
+        // reported; and of the lists settled after.
+        crate::trace::span("entry rows").run(|| self.add_entry_rows());
         for (t, scope, m) in std::mem::take(&mut self.unnamed_refs) {
             let n = self.ar.refs.len();
             let _ = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m);
@@ -531,6 +539,7 @@ impl<'a> Outlining<'a> {
         }
         self.settle_lists_of_copies();
         self.make_grid_refs();
+        crate::trace::span("entry rows").run(|| self.add_entry_rows());
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("drawn refs").run(|| self.make_drawn_refs());
@@ -1396,15 +1405,19 @@ impl<'a> Outlining<'a> {
             });
         }
         // An input made of boxes (a `<matrixInput>`): an extend's boxes are
-        // its source's, so it has no size or start of its own, and a
-        // `copyWithState`'s would start as the `prefill`, not as they are.
+        // its source's, so it has no size or start of its own. A
+        // `copyWithState`'s start as its source's are (`seed_matrix`,
+        // #5826), so it has no prefill of its own, and its source none that
+        // is followed: which of its boxes still follow it isn't copied.
         if repeats && component_type.is_input() {
             let own = ["numRows", "numColumns", "prefill", "defaultEntry"]
                 .into_iter()
                 .find(|n| d.attr_peek(el, n).is_some());
             match (d.copy_kind(el), own) {
-                (Some(CopyKind::CopyWithState), _) => {
-                    return Err(Error::Unsupported(format!("copyWithState of a <{tag}>")));
+                (Some(CopyKind::CopyWithState), _) if d.attr_peek(el, "prefill").is_some() => {
+                    return Err(Error::Unsupported(format!(
+                        "`prefill` on a copyWithState of a <{tag}>, whose boxes start as its source's"
+                    )));
                 }
                 (Some(CopyKind::Extend), Some(name)) => {
                     return Err(Error::Unsupported(format!(
@@ -2204,6 +2217,39 @@ impl<'a> Outlining<'a> {
         (node != NodeId::NONE).then_some(node)
     }
 
+    /// Whether each case of conditional `n` holds one reference or one
+    /// `<function>` alone, which a function made of the conditional takes
+    /// whole, its domain and its variables with it (#5205).
+    fn cases_may_be_functions(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        let shown = |n: NodeId| {
+            (d.children(n).iter().copied()).filter(move |&k| match d.kind(k) {
+                NodeKind::Text => !d.str(k).trim().is_empty(),
+                kind => matches!(kind, NodeKind::Element | NodeKind::Macro),
+            })
+        };
+        let is_case =
+            |k: NodeId| d.kind(k) == NodeKind::Element && matches!(d.str(k), "case" | "else");
+        let one = |n: NodeId| {
+            // The group the parser may wrap a case's content in.
+            let mut at = n;
+            loop {
+                let mut kids = shown(at);
+                match (kids.next(), kids.next()) {
+                    (Some(k), None) if d.kind(k) == NodeKind::Macro => return true,
+                    (Some(k), None) if d.str(k) == "function" => return true,
+                    (Some(k), None) if d.str(k) == "group" => at = k,
+                    _ => return false,
+                }
+            }
+        };
+        let cases: Vec<NodeId> = shown(n).filter(|&k| is_case(k)).collect();
+        match cases[..] {
+            [] => one(n),
+            _ => cases.into_iter().all(one),
+        }
+    }
+
     /// Whether conditional `n`, written in `holder`, an `<answer>` or an
     /// `<award>`, is math the answer compares: the answer is of no other
     /// type by its `type` or an input written in it, and no case holds a
@@ -2411,6 +2457,15 @@ impl<'a> Outlining<'a> {
                     if tag == "conditionalContent"
                         && let Some(o_node) = self.choice_holder(t, owner)
                         && self.reads_choice_as_math(o_node, n)
+                    {
+                        self.math_choices.insert(n, o_node);
+                    }
+                    // So does a function, of its formula, but where each
+                    // case may be a function whole (#5205).
+                    if tag == "conditionalContent"
+                        && let Some(o_node) = self.choice_holder(t, owner)
+                        && d.str(o_node) == "function"
+                        && !self.cases_may_be_functions(n)
                     {
                         self.math_choices.insert(n, o_node);
                     }

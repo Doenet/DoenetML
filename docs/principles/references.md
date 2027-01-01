@@ -638,12 +638,6 @@ expectedFailures:
         reason: "each reference is an operand of its own"
         fails:
             - 'after the load: q shows'
-    cells:
-        ref: "#4885, #5718"
-        reason: "each reference is an item of its own"
-        fails:
-            - "after the load: q shows"
-            - "after the load: r shows"
 ```
 
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
@@ -1438,12 +1432,6 @@ expect:
 name: a wrapper of several under a tag that shows its items is content, inputs and all
 doenetML: <shuffle><group><mathInput/> text</group></shuffle>
 expect: { shows: "[] text" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <shuffle> of a <group> is refused"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6124,12 +6112,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "$cc"'
             - 'unexpected warning doenet-w0203 at "<boolean>$cc</boolean>"'
-    cells:
-        ref: "#3311, #4513"
-        reason: "a warning, with no error box; a reference to the conditionalContent is an error in each boolean"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<boolean>$cc = true</boolean>"'
 ```
 
 ```yaml case
@@ -7057,11 +7039,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "<line through=\"(0,0) (1,3)\"/>"'
             - 'unexpected warning doenet-w0203 at "<conditionalContent><case condition=\"$b\"><line through=\"(0,0) (1,3)\"/></case></conditionalContent>"'
-    cells:
-        ref: "#3311"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -8390,12 +8367,6 @@ expectedFailures:
             - 'no error at "$c"'
             - 'unexpected warning doenet-w0203 at "$l"'
             - 'unexpected warning doenet-w0107 at "<text>$c</text>"'
-    cells:
-        ref: "#3311, #5187"
-        reason: "a warning, with no error box; the line is a blank with a warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-w0203 at "$l"'
 ```
 
 ```yaml case

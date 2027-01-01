@@ -83,6 +83,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(radii_from_dragged_points(dast, &shown, &names));
     list.extend(positions_from_anchor(dast, &shown));
     list.extend(annotation_refs_of_text(dast, &shown));
+    list.extend(lines_that_never_meet(dast, &shown, &names));
     list.extend(unpaired_legend_labels(dast, &shown, &names));
     list.extend(ignored_attributes(dast, &shown));
     list.extend(stray_children(dast, &shown));
@@ -91,10 +92,145 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list
 }
 
-/// An info at `through` of a `<line>` or a `<circle>` whose points a
+/// A point as an attribute of a shape writes it.
+struct Place {
+    at: [f64; 2],
+    /// Whether a reader drags it: a `<point>` named, not coordinates.
+    moves: bool,
+    /// Whether a grid holds it.
+    grid: bool,
+    /// That grid's spacing and offset, where it is known.
+    lattice: Option<[[f64; 2]; 2]>,
+}
+
+impl Place {
+    /// Whether a reader can move this one and `other`, at one place at
+    /// load, apart, or set them exactly at one place: both held to a grid,
+    /// or one, and the other written on it.
+    fn may_meet(&self, other: &Place) -> bool {
+        let on = |grid: &Place, p: &Place| {
+            !p.moves
+                && grid.lattice.is_some_and(|[d, o]| {
+                    (0..2).all(|k| {
+                        let steps = (p.at[k] - o[k]) / d[k];
+                        (steps - steps.round()).abs() < 1e-9
+                    })
+                })
+        };
+        (self.moves || other.moves)
+            && (self.at == other.at
+                || self.grid && other.grid
+                || self.grid && on(self, other)
+                || other.grid && on(other, self))
+    }
+}
+
+/// The points `text` writes one after another, `(1,1) (2,1)`, each of two
+/// numbers; none where it writes anything else.
+fn places_written(text: &str) -> Option<Vec<Place>> {
+    let mut places = Vec::new();
+    let mut rest = text.trim_start();
+    while !rest.is_empty() {
+        let (inner, after) = rest.strip_prefix('(')?.split_once(')')?;
+        let (x, y) = inner.split_once(',')?;
+        let at = [x.trim().parse().ok()?, y.trim().parse().ok()?];
+        if at.iter().any(|v: &f64| !v.is_finite()) {
+            return None;
+        }
+        places.push(Place {
+            at,
+            moves: false,
+            grid: false,
+            lattice: None,
+        });
+        rest = after.trim_start_matches(|c: char| c == ',' || c.is_whitespace());
+    }
+    Some(places)
+}
+
+/// The spacing and the offset of `<constrainToGrid>` `c`, where each is
+/// left out or a number.
+fn grid_lattice(d: &Dast, c: NodeId) -> Option<[[f64; 2]; 2]> {
+    let read = |name: &str, default: f64| -> Option<f64> {
+        let Some(a) = d.attr_peek(c, name) else {
+            return Some(default);
+        };
+        let [n] = d.attr_children(a) else {
+            return None;
+        };
+        (d.kind(*n) == NodeKind::Text)
+            .then(|| d.str(*n).trim().parse::<f64>().ok())?
+            .filter(|v| v.is_finite())
+    };
+    let spacing = [read("dx", 1.0)?, read("dy", 1.0)?];
+    let offset = [read("xOffset", 0.0)?, read("yOffset", 0.0)?];
+    spacing
+        .iter()
+        .all(|&v| v > 0.0)
+        .then_some([spacing, offset])
+}
+
+/// The element reference `m` names, by its name alone (`$A`).
+fn named_whole(d: &Dast, names: &Names, m: NodeId) -> Option<NodeId> {
+    if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+        return None;
+    }
+    let &[name] = d.macro_path(m) else {
+        return None;
+    };
+    names.only(d, d.strings.get(name))
+}
+
+/// The `<point>` reference `m` names, one a reader drags, as written: its
+/// coordinates, and whether a grid holds it.
+fn dragged_point(d: &Dast, names: &Names, m: NodeId) -> Option<Place> {
+    let p = named_whole(d, names, m)?;
+    if d.str(p) != "point" || d.copy_kind(p).is_some() {
+        return None;
+    }
+    let held = [
+        "fixed",
+        "fixLocation",
+        "draggable",
+        "extend",
+        "copy",
+        "coords",
+        "x",
+        "y",
+        "z",
+        "xs",
+    ];
+    if held.iter().any(|a| d.attr_peek(p, a).is_some()) {
+        return None;
+    }
+    let mut text = String::new();
+    let (mut grid, mut lattice) = (false, None);
+    for &c in d.children(p) {
+        match d.kind(c) {
+            NodeKind::Text => text.push_str(d.str(c)),
+            NodeKind::Element => match d.str(c) {
+                "constrainToGrid" => (grid, lattice) = (true, grid_lattice(d, c)),
+                "label" | "shortDescription" | "description" => {}
+                _ => return None,
+            },
+            _ => return None,
+        }
+    }
+    let [place] = <[Place; 1]>::try_from(places_written(&text)?).ok()?;
+    Some(Place {
+        moves: true,
+        grid,
+        lattice,
+        ..place
+    })
+}
+
+/// An info at the points of a `<line>`, a `<circle>`, an `<angle>` or a
+/// `<regularPolygon>` that a
 /// reader may drag to where they make none, while they are there the
-/// shape blank (DIAGNOSTICS-2.9, #4168): a line's two points at one place
+/// shape blank (DIAGNOSTICS-2.9, #4168, #5455): a line's two points at one place
 /// at load, or both held to a grid, which a reader can put at one place;
+/// likewise a point of an angle's side and its vertex, and two vertices;
 /// or the one it is given at the origin, where its other starts;
 /// a circle's three in one line at load, or two or more held to grids,
 /// whose places can be in a line with where the third starts (#5887); a
@@ -110,52 +246,6 @@ fn shapes_a_reader_unmakes(
     shown: &crate::fx::HashSet<NodeId>,
     names: &Names,
 ) -> Vec<Diagnostic> {
-    // A point a reader drags, as written: its coordinates, and whether a
-    // grid holds it.
-    let point = |m: NodeId| -> Option<([f64; 2], bool)> {
-        if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
-            return None;
-        }
-        let &[name] = d.macro_path(m) else {
-            return None;
-        };
-        let p = names.only(d, d.strings.get(name))?;
-        if d.str(p) != "point" || d.copy_kind(p).is_some() {
-            return None;
-        }
-        let held = [
-            "fixed",
-            "fixLocation",
-            "draggable",
-            "extend",
-            "copy",
-            "coords",
-            "x",
-            "y",
-            "z",
-            "xs",
-        ];
-        if held.iter().any(|a| d.attr_peek(p, a).is_some()) {
-            return None;
-        }
-        let mut text = String::new();
-        let mut grid = false;
-        for &c in d.children(p) {
-            match d.kind(c) {
-                NodeKind::Text => text.push_str(d.str(c)),
-                NodeKind::Element => match d.str(c) {
-                    "constrainToGrid" => grid = true,
-                    "label" | "shortDescription" | "description" => {}
-                    _ => return None,
-                },
-                _ => return None,
-            }
-        }
-        let inner = text.trim().strip_prefix('(')?.strip_suffix(')')?;
-        let (x, y) = inner.split_once(',')?;
-        let (x, y) = (x.trim().parse::<f64>().ok()?, y.trim().parse::<f64>().ok()?);
-        (x.is_finite() && y.is_finite()).then_some(([x, y], grid))
-    };
     let mut out = Vec::new();
     for n in NodeId::below(d.len()) {
         if d.kind(n) != NodeKind::Element || shown.contains(&n) || d.copy_kind(n).is_some() {
@@ -176,12 +266,19 @@ fn shapes_a_reader_unmakes(
                 }
                 text.trim().parse::<f64>().ok().filter(|r| r.is_finite())
             });
-        if !matches!(tag, "line" | "circle")
+        // What else would place it, or give its measure.
+        let (attribute, others): (_, &[&str]) = match tag {
+            "line" => ("through", &["equation", "center", "slope", "radius"]),
+            "circle" => ("through", &["equation", "center", "slope"]),
+            "angle" => ("through", &["betweenLines", "radians", "degrees"]),
+            "regularPolygon" => ("vertices", &["center"]),
+            _ => continue,
+        };
+        if others
+            .iter()
+            .chain(&["extend", "copy"])
+            .any(|a| d.attr_peek(n, a).is_some())
             || matches!(radius, Some(None))
-            || ["extend", "copy", "equation", "center", "slope"]
-                .iter()
-                .any(|a| d.attr_peek(n, a).is_some())
-            || tag == "line" && d.attr_peek(n, "radius").is_some()
             || d.children(n).iter().any(|&c| {
                 d.kind(c) != NodeKind::Element
                     && !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty())
@@ -189,22 +286,24 @@ fn shapes_a_reader_unmakes(
         {
             continue;
         }
-        let Some(a) = d.attr_peek(n, "through") else {
+        let Some(a) = d.attr_peek(n, attribute) else {
             continue;
         };
         let mut points = Vec::new();
         let mut written = true;
         for &c in d.attr_children(a) {
-            match d.kind(c) {
-                NodeKind::Text if d.str(c).trim().is_empty() => {}
-                NodeKind::Macro => match point(c) {
-                    Some(p) => points.push(p),
-                    None => written = false,
-                },
-                _ => written = false,
+            let here = match d.kind(c) {
+                NodeKind::Text => places_written(d.str(c)),
+                NodeKind::Macro => dragged_point(d, names, c).map(|p| vec![p]),
+                _ => None,
+            };
+            match here {
+                Some(here) => points.extend(here),
+                None => written = false,
             }
         }
-        if !written {
+        // A circle's info is where a reader moves each of its points.
+        if !written || tag == "circle" && points.iter().any(|p| !p.moves) {
             continue;
         }
         let message = match (tag, &points[..]) {
@@ -212,18 +311,30 @@ fn shapes_a_reader_unmakes(
                 "A reader can drag the two points this `<circle>` goes through farther apart than twice its radius, where no circle of that radius goes through them: while they are, the circle is blank"
             }
             ("circle", _) if radius.is_some() => continue,
-            ("line", &[(p, gp), (q, gq)]) if p == q || (gp && gq) => {
+            ("line", [p, q]) if p.may_meet(q) => {
                 "A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank"
             }
-            ("line", &[([0.0, 0.0], _)]) => {
+            ("angle", [p, vertex, q, ..]) if p.may_meet(vertex) || q.may_meet(vertex) => {
+                "A reader can move a point on a side of this `<angle>` to its vertex, where that side has no direction: while it is there, the angle has no measure and is not drawn"
+            }
+            ("regularPolygon", [p, q, ..]) if p.may_meet(q) => {
+                "A reader can move the two vertices this `<regularPolygon>` is given to one place, where they make no polygon: while they are there, the polygon is blank"
+            }
+            ("line", [p]) if p.moves && p.at == [0.0, 0.0] => {
                 "A reader can drag the point this `<line>` goes through, and its other point: while the two are at one place, as they start, the line is blank"
             }
-            ("circle", &[([x1, y1], g1), ([x2, y2], g2), ([x3, y3], g3)])
-                if [g1, g2, g3].iter().filter(|&&g| g).count() > 1
-                    || (x2 - x1) * (y3 - y1) == (y2 - y1) * (x3 - x1)
-                        && [x1, y1] != [x2, y2]
-                        && [x1, y1] != [x3, y3]
-                        && [x2, y2] != [x3, y3] =>
+            (
+                "circle",
+                all @ &[
+                    Place { at: [x1, y1], .. },
+                    Place { at: [x2, y2], .. },
+                    Place { at: [x3, y3], .. },
+                ],
+            ) if all.iter().filter(|p| p.grid).count() > 1
+                || (x2 - x1) * (y3 - y1) == (y2 - y1) * (x3 - x1)
+                    && [x1, y1] != [x2, y2]
+                    && [x1, y1] != [x3, y3]
+                    && [x2, y2] != [x3, y3] =>
             {
                 "A reader can drag the three points this `<circle>` goes through into one line, where no circle goes through them: while they are in one line, the circle is blank"
             }
@@ -235,7 +346,7 @@ fn shapes_a_reader_unmakes(
             ("componentType", tag.to_string()),
             ("why", why.to_string()),
         ]);
-        info.attribute = Some("through".to_string());
+        info.attribute = Some(attribute.to_string());
         out.push(info);
     }
     out
@@ -471,9 +582,49 @@ fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             .then(|| kids.iter().map(|&c| d.str(c)).collect::<String>())
             .map(|s| s.trim().to_string())
     }
+    /// The text of `n`, a point, a vector or an interval of literal text
+    /// or a matrix of literal rows, which always holds a comma: what it is
+    /// in a list of texts (`(3, 4)`, `[[1, 2]]`).
+    fn coordinates_text(d: &Dast, n: NodeId) -> Option<String> {
+        let spaced = |parts: Vec<&str>| parts.join(", ");
+        let text = match d.str(n) {
+            "point" | "vector" | "interval" => {
+                spaced(literal_text(d, n)?.split(',').map(str::trim).collect())
+            }
+            "matrix" => {
+                let rows = (d.children(n).iter())
+                    .filter(|&&r| d.kind(r) == NodeKind::Element)
+                    .map(|&r| {
+                        let text = (d.str(r) == "row").then(|| literal_text(d, r))??;
+                        Some(format!("[{}]", spaced(text.split_whitespace().collect())))
+                    });
+                let rows: Vec<String> = rows.collect::<Option<_>>()?;
+                format!("[{}]", rows.join(", "))
+            }
+            _ => return None,
+        };
+        text.contains(',').then_some(text)
+    }
     fn entries(d: &Dast, n: NodeId, texts: Texts, deep: u8, out: &mut Vec<String>) {
         for &c in d.children(n) {
             match d.kind(c) {
+                // A reference to one alone (`$P`).
+                NodeKind::Macro
+                    if texts == Texts::Pieces
+                        && d.macro_path(c).len() == 1
+                        && !d.macro_has_index(c) =>
+                {
+                    let name = d.strings.get(d.macro_path(c)[0]).trim();
+                    let mut named = NodeId::below(d.len()).filter(|&x| {
+                        d.kind(x) == NodeKind::Element && d.written_name(x) == Some(name)
+                    });
+                    if let (Some(x), None) = (named.next(), named.next()) {
+                        out.extend(coordinates_text(d, x));
+                    }
+                }
+                NodeKind::Element if texts == Texts::Pieces && coordinates_text(d, c).is_some() => {
+                    out.extend(coordinates_text(d, c));
+                }
                 NodeKind::Text if texts == Texts::Pieces => {
                     for piece in crate::components::values::list::split_pieces(d.str(c)) {
                         if piece.contains(',') {
@@ -1114,8 +1265,8 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
     out
 }
 
-/// A warning at the `ref` of each `<annotation>` that holds text, which
-/// names no component (`doenet-w0077`, CORE-REQUESTS row 238).
+/// An error at the `ref` of each `<annotation>` that holds text, which
+/// names no component (DIAGNOSTICS-2.8, #5643).
 fn annotation_refs_of_text(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     NodeId::below(d.len())
         .filter(|n| d.kind(*n) == NodeKind::Element && d.str(*n) == "annotation")
@@ -1127,20 +1278,106 @@ fn annotation_refs_of_text(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<
                 return None;
             }
             let mut w = Diagnostic::warning(
-                "doenet-w0077",
+                "cells-bad-attribute-value",
                 Some(n),
-                format!(
-                    "Invalid value `{text}` for attribute `ref`. Attribute must be composed of references that begin with a `$`."
-                ),
+                format!("`ref` can't be `{text}`: it takes a reference, such as `$P`"),
             );
+            w.kind = crate::diagnostics::Kind::Error;
             w.args = crate::diagnostics::texts(vec![
                 ("value", text.to_string()),
                 ("attribute", "ref".to_string()),
+                ("wanted", "reference".to_string()),
             ]);
             w.attribute = Some("ref".to_string());
             Some(w)
         })
         .collect()
+}
+
+/// Two lines an `<angle>` is given in `betweenLines` that never meet at
+/// one point as they are written, parallel or one line (angle.between-lines,
+/// #5472): a warning there, and an info where a reader can turn one, by a
+/// `<point>` it goes through (DIAGNOSTICS-2.9).
+fn lines_that_never_meet(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+    names: &Names,
+) -> Vec<Diagnostic> {
+    // The two points a line is written through.
+    let line = |m: NodeId| -> Option<[Place; 2]> {
+        let l = named_whole(d, names, m)?;
+        let others = ["equation", "center", "slope", "radius"];
+        if d.str(l) != "line"
+            || d.copy_kind(l).is_some()
+            || others.iter().any(|a| d.attr_peek(l, a).is_some())
+            || (d.children(l).iter())
+                .any(|&c| d.kind(c) != NodeKind::Element && !d.str(c).trim().is_empty())
+        {
+            return None;
+        }
+        let mut places = Vec::new();
+        for &c in d.attr_children(d.attr_peek(l, "through")?) {
+            match d.kind(c) {
+                NodeKind::Text => places.extend(places_written(d.str(c))?),
+                NodeKind::Macro => places.push(dragged_point(d, names, c)?),
+                _ => return None,
+            }
+        }
+        // One through one point twice is no line, which says so itself.
+        <[Place; 2]>::try_from(places)
+            .ok()
+            .filter(|[p, q]| p.at != q.at)
+    };
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element
+            || d.str(n) != "angle"
+            || shown.contains(&n)
+            || d.copy_kind(n).is_some()
+            || ["radians", "degrees"]
+                .iter()
+                .any(|a| d.attr_peek(n, a).is_some())
+        {
+            continue;
+        }
+        let Some(a) = d.attr_peek(n, "betweenLines") else {
+            continue;
+        };
+        let given: Vec<NodeId> = (d.attr_children(a).iter().copied())
+            .filter(|&c| d.kind(c) != NodeKind::Text || !d.str(c).trim().is_empty())
+            .collect();
+        let &[first, second, ..] = &given[..] else {
+            continue;
+        };
+        let (Some(one), Some(other)) = (line(first), line(second)) else {
+            continue;
+        };
+        let along = |[p, q]: &[Place; 2]| [q.at[0] - p.at[0], q.at[1] - p.at[1]];
+        let ([a, b], [c, e]) = (along(&one), along(&other));
+        let across = a * e - b * c;
+        if across * across > 1e-24 * (a * a + b * b) * (c * c + e * e) {
+            continue;
+        }
+        let turns = one.iter().chain(&other).any(|p| p.moves);
+        let mut found = if turns {
+            Diagnostic::info(
+                "cells-angle-lines-may-not-meet",
+                Some(n),
+                "The two lines of this `<angle>` don't meet at one point. Until a reader moves a point so that they do, the angle has no measure and is not drawn."
+                    .to_string(),
+            )
+        } else {
+            Diagnostic::warning(
+                "cells-angle-lines-never-meet",
+                Some(n),
+                "The two lines of this `<angle>` never meet at one point, so it has no measure and is not drawn."
+                    .to_string(),
+            )
+        };
+        found.attribute = Some("betweenLines".to_string());
+        out.push(found);
+    }
+    out
 }
 
 /// An error at each `positionFromAnchor` written as text that is no

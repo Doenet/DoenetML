@@ -1890,6 +1890,13 @@ impl ComponentType {
         {
             return Some(SentIfGiven::Computed);
         }
+        // An input held by `fixed`, or what a reader arranges and submits (a
+        // matching), is drawn as disabled (INHERITANCE-1.4).
+        if (self.is_input() || self.is_inner_input() || self.takes_submissions())
+            && self.hold_prop(0) == Some(pi)
+        {
+            return Some(SentIfGiven::Unless(0.0));
+        }
         self.anchor_props()?;
         if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
             return Some(SentIfGiven::Unless(0.0));
@@ -2232,6 +2239,12 @@ impl ComponentType {
     /// control vectors.
     pub(crate) fn operands_are_text_list(self) -> bool {
         self == ComponentType::BezierControls || self.def().children.kind == ChildrenKind::List
+    }
+
+    /// Whether references written side by side among its operands are one
+    /// (`flags: [joins_references]`).
+    pub(crate) fn joins_references(self) -> bool {
+        self.def().flags.joins_references
     }
 
     /// Whether text in it is read as nothing (`flags: [reads_no_text]`).
@@ -3103,6 +3116,23 @@ pub(crate) fn attr_is_boolean(tag: &str, attr: &str) -> bool {
         let kind = ty.prop_type(def.map_or(attr, |d| d.name));
         matches!(kind, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean))
     })
+}
+
+/// Whether an element of type `ty` takes attribute `attr`.
+pub(crate) fn accepts_attribute(ty: ComponentType, attr: &str) -> bool {
+    (accepted_attributes(ty).iter()).any(|(name, _)| name.eq_ignore_ascii_case(attr))
+}
+
+/// Whether attribute `attr` of a `<tag>` is one every tag takes (`hide`,
+/// `isResponse`), or one its planner declares, which checks what is written
+/// itself; any other is a setting echoed as written.
+pub(crate) fn attr_is_read(tag: &str, attr: &str) -> bool {
+    ["hide", "isResponse"]
+        .iter()
+        .any(|a| attr.eq_ignore_ascii_case(a))
+        || ComponentType::from_tag(tag).is_some_and(|ty| {
+            (ty.def().attributes.iter()).any(|a| crate::dast::same_attr(attr, a.name))
+        })
 }
 
 /// Whether a component of type `ty` is one a graph has no place for, a
@@ -4131,7 +4161,7 @@ mod tests {
         // curve's at its point (#5266).
         // `entry_row_type`: an input bound to a coordinate of an entry of
         // a list of vectors takes it as a vector's (#5313).
-        // `writes_other_than`: a `<matrixInput>` holding what it doesn't
+        // `writes_beside`: a `<matrixInput>` holding what it doesn't
         // take is refused, not left out (#4937).
         // `entry_may_be_one_coordinate`: a point's content an input picks
         // from a list, beside `x`, is an info at load (#4608).
@@ -4246,18 +4276,27 @@ mod tests {
         // written as is read where it is written (NAMES-1.6).
         // `is_number_entry`: an entry of a list of numbers takes no blank an
         // action writes (ACTIONS-1.3, #5669).
-        // `child_hiding`: a matching whose every premise is hidden, for good or
-        // by a value a reader can change, is told of (#5869).
-        const PLAN_CTX_METHODS: usize = 429;
+        //
+        // Until 2026-12-31 this was the exact count, and the notes above say
+        // why each method was added. By the maintainer's decision of that day
+        // it is a limit, 20 above the 428 methods of then, so that adding one
+        // doesn't change this line, which most streams did. Write no more
+        // notes here: a method's own comment says what it is for. Don't raise
+        // the limit in the commit that passes it: the tip-health stream raises
+        // it at a checkpoint, after a look at what was added.
+        const PLAN_CTX_METHODS: usize = 448;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
             .lines()
             .filter(|l| l.starts_with(concat!("    pub(crate) ", "fn ")))
             .count();
-        assert_eq!(
-            n, PLAN_CTX_METHODS,
-            "`PlanCtx` has {n} methods for planners; update the count only with a reason"
+        assert!(
+            n <= PLAN_CTX_METHODS,
+            "`PlanCtx` has {n} methods for planners, over the limit of {PLAN_CTX_METHODS}. \
+             The limit keeps what planners share from growing unseen: first look for a \
+             method that already does this. Don't raise it: ask the tip-health stream (T), \
+             which raises it at a checkpoint after a look at what was added."
         );
     }
 

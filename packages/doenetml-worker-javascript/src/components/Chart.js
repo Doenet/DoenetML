@@ -1107,6 +1107,10 @@ export default class Chart extends BlockComponent {
                     dependencyType: "stateVariable",
                     variableName: "legend",
                 },
+                type: {
+                    dependencyType: "stateVariable",
+                    variableName: "type",
+                },
                 chartGeometry: {
                     dependencyType: "stateVariable",
                     variableName: "chartGeometry",
@@ -1117,7 +1121,12 @@ export default class Chart extends BlockComponent {
                     setValue: {
                         showLegend:
                             dependencyValues.legend &&
-                            chartLegendHasItems(dependencyValues.chartGeometry),
+                            chartLegendHasItems(
+                                dependencyValues.chartGeometry,
+                                dependencyValues.type === "line"
+                                    ? "line"
+                                    : "scatter",
+                            ),
                     },
                 };
             },

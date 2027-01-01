@@ -829,6 +829,7 @@ impl SourceReader<'_> {
                 // A list input, or, by a path through an iteration
                 // (`$o[2].r`), a repeat in it.
                 if self.names_list_input(ar, t, p)
+                    || self.names_a_list_math(ar, t, p)
                     || (self.static_target(ar, t, p).is_none()
                         && self.names_what_holds_several(ar, t, p))
                 {
@@ -1704,7 +1705,16 @@ impl SourceReader<'_> {
         // The references in the entries before.
         let mut before = 0;
         for part in &parts {
-            let id = self.parse_tokens(ar, part, mt.src())?;
+            let id = match self.parse_tokens(ar, part, mt.src()) {
+                // An entry with an operand missing (`(1+, 2)`) is one the
+                // engine reads, with a blank there, in the whole.
+                Err(Error::BadMath { reason, .. })
+                    if reason == crate::compile::ir::lower::MISSING =>
+                {
+                    return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
+                }
+                parsed => parsed?,
+            };
             // A symbolic entry is read by its text, spelled as the compile
             // reads it, with the math's settings; its references that are
             // function symbols by their place in it.
@@ -1767,6 +1777,7 @@ impl SourceReader<'_> {
                 if self.names_a_list_anywhere(ar, t, *p)
                     || self.names_a_collect(ar, t, *p)
                     || self.names_live_list(ar, t, *p)
+                    || self.names_a_list_math(ar, t, *p)
                     // Points: a list of them, a shape's.
                     || matches!(self.array_items_of_plan(ar, t, *p), Ok(Some(_))) =>
             {
@@ -3277,6 +3288,7 @@ pub(in crate::compile) fn not_a_boolean(display: &str, kind: ValueKind) -> Strin
     let w = written(display);
     let (what, test) = match kind {
         ValueKind::Text => ("a text", format!("{w} = true")),
+        ValueKind::List => return format!("`{w}` is a list, not true or false"),
         _ => ("a number", format!("{w} != 0")),
     };
     format!("`{w}` is {what}, not true or false. To test it, write a comparison such as `{test}`")

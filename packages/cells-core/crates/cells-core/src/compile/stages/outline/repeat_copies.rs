@@ -242,7 +242,7 @@ impl Outlining<'_> {
     /// index reads into that component as into one written there
     /// (LISTS-2.4, CHOICES-1.8, #4584). So is that of a conditional a
     /// reference names, whose value is then its case's while it is shown
-    /// (#4273). With `inputs`, those of inputs alone, whose types are known
+    /// (#4273), and of one written in a `<function>` (#5205). With `inputs`, those of inputs alone, whose types are known
     /// before the lists that read them settle.
     pub(super) fn wrap_indexed_refs(&mut self, inputs: bool) {
         let (names, whole) = (self.names_indexed(), self.names_referenced());
@@ -341,6 +341,19 @@ impl Outlining<'_> {
         names
     }
 
+    /// Whether element `e` of template `t` is written directly in a
+    /// `<function>`: a conditional's cases are then what the function is
+    /// made of, the functions they name whole (#5205).
+    fn held_by_a_function(&self, t: TemplateId, e: ElemId) -> bool {
+        self.outlined(t).elems.iter().any(|el| {
+            el.component_type.plays(Role::Function)
+                && el
+                    .children
+                    .iter()
+                    .any(|c| matches!(c, Child::Elem(x) if *x == e))
+        })
+    }
+
     /// The element [`Self::wrap_indexed_refs`] makes for `$ref` child `id`
     /// of template `t`, or None where it makes none.
     fn indexed_ref(
@@ -356,11 +369,12 @@ impl Outlining<'_> {
         let (pt, pe) = self.outlined(t).parent?;
         let of = &self.outlined(pt).elems[pe.index()];
         let indexed = of.name != StrId::NONE && names.contains(d.strings.get(of.name).trim());
+        let in_a_function = self.held_by_a_function(pt, pe);
         if owner.is_some()
             || self.boxes.prior.contains(&m)
             || !matches!(of.body, Body::Repeat { .. } | Body::Choice(_))
             || !(indexed
-                || whole.contains(&of.name)
+                || (in_a_function || whole.contains(&of.name))
                     && matches!(of.body, Body::Choice(c)
                         if self.settled.choices[c.index()].reactive))
             || self
@@ -439,7 +453,7 @@ impl Outlining<'_> {
                     && matches!(el.body, Body::Plain)
                     && ty.copyable()
                     && !ty.container()
-                    && !ty.symbolic()
+                    && (!ty.symbolic() || in_a_function && ty.plays(Role::Function))
                     && ty.def().machinery.is_none()
                     && !self.tables[rt.index()].is_box(r))
                 .then_some((p, ty, value))

@@ -353,6 +353,25 @@ impl<'a> SourceReader<'a> {
         (t, e)
     }
 
+    /// Notes the `credit` of `node`, read as `v`, when it is a reference
+    /// and nothing more: whether its value is a credit is known once the
+    /// graph is made (#5410). `v` is a reference's value, or the number a
+    /// text's writes.
+    pub(in crate::compile) fn note_credit(&self, ar: &mut Arenas, node: NodeId, v: &Source) {
+        let d = self.dast;
+        if let Some(a) = d.attr_peek(node, "credit")
+            && let &[m] = d.attr_children(a)
+            && d.kind(m) == NodeKind::Macro
+            // One warned about already ([`Self::warn_credit_of_blank`]).
+            && !ar.warnings.iter().any(|w| {
+                w.code == crate::diagnostics::CREDIT_NOT_A_NUMBER && w.node == Some(node)
+            })
+        {
+            let text = !matches!(v, Source::Flow(Flow::Alias(_)));
+            ar.credit_refs.insert(m, (node, text));
+        }
+    }
+
     /// Warns at the `credit` of `node` when it is `v`, a reference to a
     /// math whose text holds a blank, never a number (#3701).
     pub(in crate::compile) fn warn_credit_of_blank(
@@ -363,10 +382,10 @@ impl<'a> SourceReader<'a> {
         v: &Source,
     ) {
         let d = self.dast;
-        let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = *v else {
+        let Some(a) = d.attr_peek(node, "credit") else {
             return;
         };
-        let Some(a) = d.attr_peek(node, "credit") else {
+        let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = *v else {
             return;
         };
         let Some((it, x)) = self.static_target(ar, t, p) else {
@@ -2004,15 +2023,20 @@ impl<'a> SourceReader<'a> {
                 {
                     return Ok(self.nothing(ar, m));
                 }
+                if let Err(error) = self.check_entry_of_part(ar, t, r, m) {
+                    ar.error_at(m, &error);
+                    return Ok(self.nothing(ar, m));
+                }
                 let past_one = |ip: &IndexPlan| ip.constant_value().is_some_and(|k| k > 1);
-                let plan = &ar.refs[r.index()];
+                let indexed = self.entry_read_of(t, scope, m).unwrap_or(r);
+                let plan = &ar.refs[indexed.index()];
                 if matches!(&plan.entries[..], [e] if past_one(&e.index))
                     || plan
                         .steps
                         .iter()
-                        .any(|s| matches!(s, Step::Item(Collection::Gathered, ip) if past_one(ip)))
+                        .any(|s| matches!(s, Step::Item(Collection::Gathered | Collection::ListPoints, ip) if past_one(ip)))
                 {
-                    ar.literal_indices.push((t, r));
+                    ar.literal_indices.push((t, indexed));
                 }
                 self.spatial_coord(ar, t, r, m);
                 self.check_responses_decided(ar, t, r, m)?;
@@ -2719,6 +2743,9 @@ impl<'a> SourceReader<'a> {
         r: RefId,
         m: NodeId,
     ) {
+        // A property of an entry is read through a component made for the
+        // entry: the index is in what that one extends (#4378).
+        let r = self.entry_read_of(t, scope, m).unwrap_or(r);
         let plan = &ar.refs[r.index()];
         let indices = plan
             .entries
@@ -2997,6 +3024,7 @@ impl<'a> SourceReader<'a> {
                                 e.index.constant_value().is_none_or(|k| {
                                     self.most_entered(rt, *x)
                                         .is_none_or(|most| k <= most as i64)
+                                        && !self.always_entered(rt, plan, k)
                                 })
                             }) =>
                     {
@@ -3630,6 +3658,25 @@ impl<'a> SourceReader<'a> {
         self.reads_an_input_past(t, scope, nodes, true)
     }
 
+    /// Whether one of `nodes`, in the scope of element `scope` of template
+    /// `t`, is a reference to a value an input is bound to, which a reader
+    /// sets through the input (`vertices="($x,1) (0,0)"` beside
+    /// `<mathInput bindValueTo="$x"/>`, DIAGNOSTICS-2.9).
+    pub(in crate::compile) fn names_a_value_an_input_sets(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> bool {
+        let d = self.dast;
+        nodes.iter().any(|&n| {
+            d.kind(n) == NodeKind::Macro
+                && matches!(d.macro_path(n), &[name]
+                    if matches!(self.lookup_in_doc(t, scope, name, 0, n), Ok(Some((hops, e)))
+                        if self.bound_by_input(self.elem(self.template_up(t, hops), e))))
+        })
+    }
+
     fn reads_an_input_past(
         &self,
         t: TemplateId,
@@ -3897,6 +3944,65 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// Whether entry `k` of the response `plan` (in template `t`) reads is
+    /// there whatever a reader enters: the answer's one response is a
+    /// `<list isResponse>` of references, each to an input of one value
+    /// (DIAGNOSTICS-2.9). It is a blank before a submission, as the
+    /// response is (ANSWERS-1.2).
+    fn always_entered(&self, t: TemplateId, plan: &RefPlan, k: i64) -> bool {
+        let d = self.dast;
+        let answer = plan.steps.iter().find_map(|s| match s {
+            Step::Elem(x) if self.elem(t, *x).component_type.tag() == "answer" => {
+                Some(self.elem(t, *x))
+            }
+            _ => None,
+        });
+        let Some(answer) = answer.filter(|a| a.node != NodeId::NONE) else {
+            return false;
+        };
+        let (mut todo, mut lists) = (vec![answer.node], Vec::new());
+        while let Some(n) = todo.pop() {
+            for &c in d.children(n) {
+                if d.kind(c) != NodeKind::Element {
+                    continue;
+                }
+                match d.attr_peek(c, "isResponse") {
+                    Some(_) => lists.push(c),
+                    None => todo.push(c),
+                }
+            }
+        }
+        let &[list] = lists.as_slice() else {
+            return false;
+        };
+        let one_value = |c: NodeId| {
+            let &[name] = d.macro_path(c) else {
+                return false;
+            };
+            !d.macro_has_index(c)
+                && (self
+                    .lookup_in_doc(t, answer.name_scope, name, 0, c)
+                    .ok()
+                    .flatten())
+                .is_some_and(|(hops, e)| {
+                    let up = self.template_up(t, hops);
+                    matches!(
+                        self.elem(up, e).component_type.tag(),
+                        "mathInput" | "numberInput" | "textInput" | "booleanInput"
+                    ) && !self.is_list_input(up, e)
+                })
+        };
+        let mut entries = 0;
+        for &c in d.children(list) {
+            match d.kind(c) {
+                NodeKind::Macro if one_value(c) => entries += 1,
+                NodeKind::Text if d.str(c).trim().is_empty() => {}
+                _ => return false,
+            }
+        }
+        d.str(list) == "list" && (1..=entries).contains(&k)
+    }
+
     /// The most entries a response or the feedbacks of element `x` of
     /// template `t` can come to, where they are bounded: an answer's or
     /// a choice input's choices, a choice's feedback codes and text. None:
@@ -3982,6 +4088,66 @@ impl<'a> SourceReader<'a> {
                     })
                 })
         })
+    }
+
+    /// Whether a button decides how many points a reference among `nodes`,
+    /// in the scope of element `scope` of template `t`, gives, by any chain
+    /// of references in attributes: an `<updateValue>` that writes a value
+    /// it counts by (`length="$n"`), or a `<callAction>` on what it gathers
+    /// from, which writes no point of its own (DIAGNOSTICS-2.9, #5462).
+    pub(in crate::compile) fn action_decides_points(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> bool {
+        let d = self.dast;
+        let mut todo: Vec<_> = nodes.iter().map(|&n| (t, scope, n)).collect();
+        // Each reference once, by where it is written: a chain ends.
+        let mut seen = 0;
+        while let Some((t, scope, n)) = todo.pop() {
+            seen += 1;
+            if d.kind(n) != NodeKind::Macro || seen > 64 {
+                continue;
+            }
+            let Ok(Some((hops, x))) = self.lookup_in_doc(t, scope, d.macro_path(n)[0], 0, n) else {
+                continue;
+            };
+            let t = self.template_up(t, hops);
+            let el = self.elem(t, x);
+            if el.node == NodeId::NONE {
+                continue;
+            }
+            let called = || {
+                NodeId::below(d.len()).any(|k| {
+                    d.kind(k) == NodeKind::Element
+                        && d.str(k) == "callAction"
+                        && d.attr_peek(k, "target").is_some_and(|a| {
+                            matches!(*d.attr_children(a), [m] if d.kind(m) == NodeKind::Macro
+                                && d.macro_path(m) == [el.name])
+                        })
+                })
+            };
+            let holds_a_point = || {
+                let mut inside = d.children(el.node).to_vec();
+                while let Some(k) = inside.pop() {
+                    if d.kind(k) == NodeKind::Element {
+                        if d.str(k) == "point" {
+                            return true;
+                        }
+                        inside.extend(d.children(k));
+                    }
+                }
+                false
+            };
+            if self.action_writes(t, x) || called() && !holds_a_point() {
+                return true;
+            }
+            for a in d.attrs(el.node) {
+                todo.extend((d.attr_children(a).iter()).map(|&k| (t, el.name_scope, k)));
+            }
+        }
+        false
     }
 
     /// Whether a reader can change what is written at `nodes`, in the scope
@@ -4497,6 +4663,31 @@ impl<'a> SourceReader<'a> {
         )
     }
 
+    /// The `<select>` reference `m`, one name with no index (`$s`), names
+    /// whole, with its template: of several picks too.
+    pub(in crate::compile) fn select_named(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let d = self.dast;
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        if d.macro_has_index(m) {
+            return None;
+        }
+        let doc = if d.has_source_docs() {
+            d.source_doc(m)
+        } else {
+            0
+        };
+        let (hops, e) = self.lookup_in_doc(t, scope, name, doc, m).ok()??;
+        let rt = self.template_up(t, hops);
+        (self.outlined(rt).elems[e.index()].component_type.tag() == "select").then_some((rt, e))
+    }
+
     /// The element that the first `parts` parts of reference `m` name, or
     /// what they name in the first branch of a choice that holds it, with
     /// its template. What reading them alone reports is dropped: it is the
@@ -4668,6 +4859,9 @@ impl<'a> SourceReader<'a> {
     }
 
     fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
+        if let Some(&(x, i)) = self.settled.entry_rows.get(&(t, scope, m)) {
+            return self.plan_from(ar, t, x, m, i);
+        }
         match self.walk_ref_upto(ar, t, scope, m, None) {
             Err(e @ (Error::PathTooDeep(_) | Error::UnknownProp { .. })) => self
                 .walk_value_text(ar, t, scope, m)
@@ -4853,7 +5047,12 @@ impl<'a> SourceReader<'a> {
     /// piece is one, which a property after it reads alike. None for any
     /// other reference: an operand from a reference or an element is
     /// typed where it is planned.
-    fn literal_entry_kind(&self, ar: &Arenas, t: TemplateId, r: RefId) -> Option<ValueKind> {
+    pub(in crate::compile) fn literal_entry_kind(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        r: RefId,
+    ) -> Option<ValueKind> {
         let plan = &ar.refs[r.index()];
         if plan.entries.len() != 1
             || !matches!(
@@ -6212,6 +6411,11 @@ impl<'a> SourceReader<'a> {
         {
             return None;
         }
+        // An entry's `value` is the entry (`$l[2].value.x`).
+        let value_of_entry = matches!(rest, [.., entry, value]
+            if of_value && !indexed(*value) && indexed(*entry))
+            && d.strings.get(*before.last()?).trim() == "value";
+        let before = &before[..before.len() - usize::from(value_of_entry)];
         // A plan dropped reads nothing: it would be a use of what it names.
         let planned = ar.refs.len();
         let r = self
@@ -6221,7 +6425,8 @@ impl<'a> SourceReader<'a> {
         // An entry of the component's own value: one of another property's
         // list (an eigenvalue) may be a number.
         let own = (plan.prop.as_ref()).is_some_and(|p| Some(p.sel) == p.of.default_sel());
-        if !(own && !plan.entries.is_empty() || of_value && plan.entries.is_empty())
+        if !(own && !plan.entries.is_empty()
+            || of_value && !value_of_entry && plan.entries.is_empty())
             || self.ref_value_kind(ar, t, r) != Some(ValueKind::Math)
         {
             ar.truncate_refs(planned);
@@ -6510,6 +6715,25 @@ impl<'a> SourceReader<'a> {
         upto: usize,
     ) -> Result<RefId> {
         self.walk_ref_from(ar, t, ROOT_SCOPE, m, Some(upto), Some((x, i)))
+    }
+
+    /// The entry reference `m` reads a property of, through the component
+    /// made for that entry ([`Settled::entry_rows`], #4378).
+    fn entry_read_of(&self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<RefId> {
+        let (x, _) = self.settled.entry_rows.get(&(t, scope, m))?;
+        self.elem(t, *x).extend
+    }
+
+    /// Reference `m` up to its first `upto` names.
+    pub(in crate::compile) fn plan_names(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        upto: usize,
+    ) -> Result<RefId> {
+        self.walk_ref_upto(ar, t, scope, m, Some(upto))
     }
 
     /// Walk the path of reference `m` up to name `upto`. `from`, when
@@ -7127,8 +7351,8 @@ impl<'a> SourceReader<'a> {
                     // ends at that index of the grid.
                     let line = (indices.len() == 1
                         && matches!(address, GridAddress::Rows | GridAddress::Columns)
-                        && read_as != Some(ReadAs::Point)
-                        && ar.whole_grid
+                        && (read_as != Some(ReadAs::Point) && ar.whole_grid
+                            || read_as == Some(ReadAs::Point) && ar.whole_points)
                         && i + 1 == parts.len())
                     .then(|| indices[0].clone());
                     let placed = address.place(indices);
@@ -9515,6 +9739,16 @@ impl<'a> SourceReader<'a> {
                     if index.constant_value().is_none() {
                         return Err(Error::DynamicIndex(display.to_string()));
                     }
+                    if let Some(n) = self.groups_shuffled(cur_t, e)
+                        && index.entry_in(n).is_none()
+                    {
+                        return Err(Error::NoEntry {
+                            display: display.to_string(),
+                            entry: index.constant_value().unwrap_or_default(),
+                            referent: self.elem_label(cur_t, e),
+                            has: crate::error::Holds::Items(n),
+                        });
+                    }
                     let q = ar.push_ref(RefPlan {
                         then: None,
                         hops,
@@ -10162,7 +10396,7 @@ impl<'a> SourceReader<'a> {
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
         if prop.is_none()
-            && let Err(refused) = self.iface_stand_in(&steps, ar.case_copy, ar.evaluated)
+            && let Err(refused) = self.iface_stand_in(&steps, ar)
         {
             // A name a branch lacks, or of types that differ, is that
             // every-branch error at the reference, whatever its type
@@ -11633,6 +11867,19 @@ impl<'a> SourceReader<'a> {
         let d = self.dast;
         let el = self.elem(t, e);
         let node = el.node;
+        // One made in a conditional's case of the function a reference
+        // there names (#5205): that function's.
+        if node != NodeId::NONE && d.kind(node) == NodeKind::Macro {
+            let &[name] = d.macro_path(node) else {
+                return None;
+            };
+            let (hops, x) = self.lookup(t, e, name).ok()??;
+            return self.function_variables_within(
+                self.template_up(t, hops),
+                x,
+                steps.checked_sub(1)?,
+            );
+        }
         // A function of a formula, which holds its variables.
         if steps == 0
             || node == NodeId::NONE
@@ -12289,6 +12536,26 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// How many items shuffle `x` of template `t` has, where each is a group
+    /// of several written in it, moved whole (LISTS-2.5, #3163).
+    pub(in crate::compile) fn groups_shuffled(&self, t: TemplateId, x: ElemId) -> Option<usize> {
+        if !self.elem(t, x).component_type.orders_by_draw() {
+            return None;
+        }
+        let items = self.list_items(t, x);
+        (items.iter())
+            .all(|c| match *c {
+                Child::Elem(y) => {
+                    let el = self.elem(t, y);
+                    matches!(el.body, Body::Plain)
+                        && el.component_type.plays(Role::Group)
+                        && self.kept_whole(t, y)
+                }
+                _ => false,
+            })
+            .then_some(items.len())
+    }
+
     /// The choice element `x` is, at the end of path `steps` from template
     /// `at`, and the name of the list made in each case for the whole of it.
     fn whole_list(&self, steps: &[Step], at: TemplateId, x: ElemId) -> Option<(ChoiceId, NameId)> {
@@ -12710,7 +12977,8 @@ impl<'a> SourceReader<'a> {
     /// A path ending at an interface name is read through a stand-in of
     /// its type: a type none can be made for is refused at the reference,
     /// which the choice outlives (sealing refuses the planned type).
-    fn iface_stand_in(&self, steps: &[Step], case_copy: bool, evaluated: bool) -> Result<()> {
+    fn iface_stand_in(&self, steps: &[Step], ar: &Arenas) -> Result<()> {
+        let (case_copy, evaluated) = (ar.case_copy, ar.evaluated);
         // A collect that gathers nothing in a branch is in error, that
         // error the one cause: sealing makes its reader report nothing
         // more and show a blank (DIAGNOSTICS-2.4, #4671).
@@ -12745,6 +13013,8 @@ impl<'a> SourceReader<'a> {
             && !(case_copy && self.iface_collection(*cid, id).is_some())
             && !self.iface_all_collections(*cid, id)
             && !(evaluated && ty.prop_index("evalExpr").is_some())
+            // What waits on an action is linked to each case's (#3163).
+            && !ar.waited_on
             && (!ty.copyable() || ty.symbolic() || ty.def().flags.warns_when_dropped)
         {
             return Err(Error::Unsupported(format!(
@@ -16012,6 +16282,7 @@ impl SourceReader<'_> {
                 })
                 .map(|&(_, r)| r)
                 .or_else(|| self.considered_list_named(ar, t, e, field))
+                .or_else(|| self.marked_response_named(ar, t, e, field))
         };
         // The path from the answer, as a reference resolves it: its first
         // name from the answer, each after it a name inside the last.
@@ -16069,6 +16340,38 @@ impl SourceReader<'_> {
                 .map_or_else(|| prop_of(e), Ok);
         }
         by_path().map_or_else(|| Err(none()), prop_of)
+    }
+
+    /// The response of answer `e` of template `t` for the component marked
+    /// `isResponse` that `field` names, made from one reference
+    /// (`<math name="r1" extend="$mi" isResponse/>`): the one made for what
+    /// it refers to, else the answer's own (ANSWERS-1.2, #3683).
+    fn marked_response_named(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        field: &[StrId],
+    ) -> Option<ElemId> {
+        let &[field] = field else { return None };
+        let name = |n: StrId| self.dast.strings.get(n).trim();
+        let is_field = |n: StrId| name(n) == name(field);
+        if let Some((&(.., key), _)) = (self.settled.marked_inputs.iter())
+            .find(|&(&(at, x, _), &n)| (at, x) == (t, e) && is_field(n))
+        {
+            return match self.settled.answer_responses.get(&(t, e)) {
+                Some(made) if !made.is_empty() => {
+                    made.iter().find(|&&(k, _)| k == key).map(|&(_, r)| r)
+                }
+                _ => Some(e),
+            };
+        }
+        (self.settled.value_responses.get(&(t, e))?.iter())
+            .find(|&&(p, _)| {
+                (self.settled.marked_names.get(&ar.refs[p.index()].node))
+                    .is_some_and(|&n| is_field(n))
+            })
+            .map(|&(_, r)| r)
     }
 
     /// The response of answer `e` of template `t` for the list made around
@@ -16492,6 +16795,59 @@ impl SourceReader<'_> {
         expr::tuple_entries(mt.tokens()).map(|e| e.len())
     }
 
+    /// The check of a literal index into the entries of a math by one of
+    /// its names for them (`$w.list[3]` of `(3,4)`, `$u.matrix[1][3]`),
+    /// against what the math is written with, as an index into the math
+    /// itself is checked (DIAGNOSTICS-2.7, #2674).
+    fn check_entry_of_part(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        m: NodeId,
+    ) -> Result<()> {
+        let plan = &ar.refs[p.index()];
+        let Some(part) = plan.prop.map(|rp| rp.name()) else {
+            return Ok(());
+        };
+        if plan.entries.is_empty() || !matches!(&*part, "list" | "vector" | "matrix" | "rows") {
+            return Ok(());
+        }
+        let lists = matches!(&*part, "list" | "vector");
+        let last = match plan.steps.last() {
+            Some(&Step::Elem(e)) if plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) => e,
+            _ => return Ok(()),
+        };
+        let at = (self.template_up(t, plan.hops), last);
+        let path: Option<Vec<usize>> = (plan.entries.iter())
+            .map(|x| usize::try_from(x.index.constant_value()?).ok())
+            .collect();
+        let Some(path) = path.filter(|path| !path.contains(&0)) else {
+            return Ok(());
+        };
+        // As it is written, without the indices after the name.
+        let written = self.dast.macro_written(m);
+        let shown = (path.iter()).fold(written.as_str(), |shown, _| {
+            shown.rsplit_once('[').map_or(shown, |(before, _)| before)
+        });
+        for (i, &k) in path.iter().enumerate() {
+            let inside = &path[..i];
+            let index = IndexPlan::constant(k as i64);
+            match self.written_entries_at(ar, at.0, at.1, inside) {
+                // One value is a list of itself.
+                Some(0) if i == 0 && lists => return Ok(()),
+                Some(n) => {
+                    let r = self.entry_written_at(&index, n, at.0, at.1, shown, inside);
+                    if r.is_err() {
+                        return self.unless_it_changes(ar, m, at, r);
+                    }
+                }
+                None => return Ok(()),
+            }
+        }
+        Ok(())
+    }
+
     /// `r`, the check of reference `m`'s literal index against the entries
     /// math `e` is written with: where it is past them, and the math is a
     /// value something can change, the graph says whether anything does
@@ -16532,7 +16888,8 @@ impl SourceReader<'_> {
 
     /// A literal index past the coordinates a point's DoenetML fixes
     /// (`$P.xs[3]` of `<point>(1,2)</point>`) names nothing in any state:
-    /// an error where it is written (DIAGNOSTICS-2.7, #2989).
+    /// an error where it is written (DIAGNOSTICS-2.7, #2989), and so does
+    /// one by its name (`$P.z`, #2674).
     fn check_coord_index(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) -> bool {
         let plan = &ar.refs[p.index()];
         // A literal index into `xs` is planned as that coordinate's place.
@@ -16553,7 +16910,7 @@ impl SourceReader<'_> {
                 Some(k) if k >= 1 => Some((*x, k as usize)),
                 _ => return false,
             },
-            steps if steps.iter().all(|s| matches!(s, Step::Elem(_))) => None,
+            steps if (steps.iter()).all(|s| matches!(s, Step::Elem(_) | Step::Iter(_))) => None,
             _ => return false,
         };
         let Some(xs) = RefProp::named(of, "xs").filter(|x| matches!(x.sel, PropSel::Parts { .. }))
@@ -16569,35 +16926,167 @@ impl SourceReader<'_> {
         }
         if let Some((x, k)) = item {
             let rt = self.template_up(t, plan.hops);
-            // Written as an index after the property (`.xs[3]`), not by
-            // name (`$pl[2].z`).
-            let written = self.dast.macro_written(m);
             if let Some(n) = self.written_list_piece_dims(rt, x, k, &[])
                 && j >= n
-                && written.matches('[').count() > 1
             {
-                ar.error_at(m, &Error::IndexPastEnd(written));
+                self.error_no_coordinate(ar, m, n, 1);
                 return true;
             }
             return false;
         }
-        let Some((rt, re)) = self.static_target(ar, t, p) else {
+        let Some((rt, re)) = self.target_in_iterations(ar, t, p) else {
             return false;
         };
         if self.elem(rt, re).component_type != of {
             return false;
         }
-        // Written as an index (`$P.xs[3]`), not by name (`$P.z`).
-        if let Some(n) = self.written_dims(rt, re)
+        // How many brackets hold an iteration's index (`$r[2].P.y`).
+        let iterations = (ar.refs[p.index()].steps.iter())
+            .filter(|s| matches!(s, Step::Iter(_)))
+            .count();
+        if let Some(n) = self.fixed_coordinates(ar, rt, re)
             && j >= n
         {
-            let written = self.dast.macro_written(m);
-            if written.contains('[') {
-                ar.error_at(m, &Error::IndexPastEnd(written));
-                return true;
-            }
+            self.error_no_coordinate(ar, m, n, iterations);
+            return true;
         }
         false
+    }
+
+    /// The error at reference `m`, to a coordinate past the `dims` there
+    /// are: by its index (`$P.xs[3]`), where more brackets are written than
+    /// the `before` the names before it take, else by its name (`$P.z`,
+    /// #2674), which then has no warning that the name is an old one.
+    fn error_no_coordinate(&self, ar: &mut Arenas, m: NodeId, dims: usize, before: usize) {
+        let written = self.dast.macro_written(m);
+        if written.matches('[').count() > before {
+            ar.error_at(m, &Error::IndexPastEnd(written));
+        } else {
+            ar.warnings
+                .retain(|w| w.node != Some(m) || w.code != "cells-entry-name");
+            ar.error_at(m, &Error::NoCoordinate { written, dims });
+        }
+    }
+
+    /// The count of coordinates of element `e` of template `t`, a point or
+    /// a vector, where the DoenetML fixes it: what it writes
+    /// ([`Self::written_dims`]), a tuple with a reference to one number in
+    /// it too (`($i, 2)`), or what one it only copies has.
+    fn fixed_coordinates(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Option<usize> {
+        let (mut t, mut e) = (t, e);
+        // Along the chain of its extends.
+        for _ in 0..64 {
+            if let Some(n) = self.written_dims(t, e) {
+                return Some(n);
+            }
+            let row = self.outlined(t).elems.get(e.index())?;
+            let (d, node) = (self.dast, row.node);
+            let gives = |a: &&str| node != NodeId::NONE && d.attr_peek(node, a).is_some();
+            // Its coordinates in one attribute, none by its own (`xs="3 1"`).
+            if node != NodeId::NONE
+                && row.extend.is_none()
+                && d.children(node).is_empty()
+                && !["coords", "x", "y", "z", "copy"].iter().any(gives)
+                && let Some(text) = d.attr_peek(node, "xs").and_then(|a| self.attr_text(a))
+                && !text.contains(['(', '[', '{', '⟨'])
+            {
+                let n = crate::components::values::list::split_pieces(&text)
+                    .iter()
+                    .filter(|p| !p.trim().is_empty())
+                    .count();
+                return (n > 0).then_some(n);
+            }
+            if let Some(at) = self.point_iterated(t, e) {
+                (t, e) = at;
+                continue;
+            }
+            if [
+                "coords",
+                "xs",
+                "x",
+                "y",
+                "z",
+                "head",
+                "tail",
+                "displacement",
+            ]
+            .iter()
+            .any(gives)
+            {
+                return None;
+            }
+            let children: &[NodeId] = match node {
+                NodeId::NONE => &[],
+                node => d.children(node),
+            };
+            if let Some(q) = row.extend {
+                if !children.is_empty() {
+                    return None;
+                }
+                (t, e) = self.target_in_iterations(ar, t, q)?;
+                continue;
+            }
+            matches!(
+                row.component_type.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+            .then_some(())?;
+            return self.tuple_of_numbers(t, children);
+        }
+        None
+    }
+
+    /// The one component each iteration of a repeat holds, where element
+    /// `e` of template `t` is the value of an iteration of a repeat over
+    /// that repeat's (`valueName="ev"` with `for="$r"`).
+    fn point_iterated(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
+        let d = self.dast;
+        let item = &self.outlined(t).elems[e.index()];
+        if !item.is_iteration_value() {
+            return None;
+        }
+        let (pt, pe) = self.outlined(t).parent?;
+        let over = &self.outlined(pt).elems[pe.index()];
+        let a = d.attr_peek(over.attr_node(d, "for"), "for")?;
+        let &[n] = d.attr_children(a) else {
+            return None;
+        };
+        if !d.is_macro(n) || d.macro_path(n).len() != 1 || d.macro_has_index(n) {
+            return None;
+        }
+        let (hops, r) = (self.lookup(pt, over.name_scope, d.macro_path(n)[0])).ok()??;
+        let rt = self.template_up(pt, hops);
+        let x = self.point_per_iteration(rt, r, item.component_type)?;
+        let Body::Repeat { template } = self.outlined(rt).elems[r.index()].body else {
+            return None;
+        };
+        Some((template, x))
+    }
+
+    /// The entries of the tuple `nodes` of template `t` write, text with no
+    /// reference in it but to a number.
+    fn tuple_of_numbers(&self, t: TemplateId, nodes: &[NodeId]) -> Option<usize> {
+        let d = self.dast;
+        let one_number = |n: NodeId| {
+            let path = d.macro_path(n);
+            path.len() == 1
+                && !d.macro_has_index(n)
+                && matches!(self.lookup(t, ROOT_SCOPE, path[0]), Ok(Some((hops, x)))
+                if {
+                    let row = &self.outlined(self.template_up(t, hops)).elems[x.index()];
+                    row.component_type.plays(Role::Index) && matches!(row.body, Body::Plain)
+                })
+        };
+        let read = |&n: &NodeId| match d.kind(n) {
+            NodeKind::Text => true,
+            NodeKind::Macro => one_number(n),
+            _ => false,
+        };
+        if nodes.is_empty() || !nodes.iter().all(read) {
+            return None;
+        }
+        let mt = self.math_text(nodes).ok()?;
+        expr::tuple_entries(mt.tokens()).map(|e| e.len())
     }
 
     /// The width of the next entry after `entries` an author's index names
@@ -16639,6 +17128,21 @@ impl SourceReader<'_> {
             || self.outlined(t).elems[e.index()].extend.is_some()
         {
             return None;
+        }
+        // A sort of plain words alone: whichever is there has none (#2674).
+        let row = &self.outlined(t).elems[e.index()];
+        if ordered
+            && inside.is_empty()
+            && row.node != NodeId::NONE
+            && self.written_text_only(row)
+            && (self.dast.children(row.node).iter()).all(|&c| {
+                self.dast
+                    .str(c)
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || c.is_whitespace())
+            })
+        {
+            return Some(0);
         }
         let mut items = Vec::new();
         let whole = self.entries_within(t, e, 0, &mut items);
@@ -16730,8 +17234,8 @@ impl SourceReader<'_> {
     /// A literal index past the two coordinates of a point of a shape's
     /// points or vertices (`$l.points[1][3]`, `$pg.vertices[1].xs[3]`),
     /// each two cells wide (ADR 0041), names nothing in any state: an
-    /// error where it is written (DIAGNOSTICS-2.7, #3075). Not a
-    /// coordinate by name (`.z`).
+    /// error where it is written (DIAGNOSTICS-2.7, #3075), by its name
+    /// (`$l.points[1].z`, #2674) too.
     fn check_shape_point_coord(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) -> bool {
         let plan = &ar.refs[p.index()];
         let (Some(rp), [entry]) = (plan.prop, &plan.entries[..]) else {
@@ -16762,11 +17266,9 @@ impl SourceReader<'_> {
             && matches!(plan.steps.last(), Some(&Step::Elem(e))
                 if self.elem(rt, e).component_type == rp.of
                     && self.written_given_dims(rt, e) == Some(2));
-        let written = self.dast.macro_written(m);
-        // An index after the point's, or after its `xs`.
-        let indexed = written.matches('[').count() > 1;
-        if point && indexed && entry.index.constant_value().is_some_and(|k| k > 2) {
-            ar.error_at(m, &Error::IndexPastEnd(written));
+        // By an index after the point's or after its `xs`, or by its name.
+        if point && entry.index.constant_value().is_some_and(|k| k > 2) {
+            self.error_no_coordinate(ar, m, 2, 1);
             return true;
         }
         false
@@ -17069,22 +17571,33 @@ impl SourceReader<'_> {
     /// or range read as points names (`$s.pointsInCells`, planned where a
     /// list extends it, `Arenas::whole_points`): a reference to each
     /// place's point, row by row (by column for `pointsInColumns`), a
-    /// blank where it holds none (#5253).
-    /// None for a reference to anything else.
+    /// blank where it holds none (#5253). One place's is that place's.
+    /// None for a reference to anything else. With them, for the places of
+    /// a row or column an index a value gives names, how many it has.
     pub(in crate::compile) fn grid_point_refs(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         p: RefId,
-    ) -> Option<Result<Vec<RefId>>> {
+    ) -> Option<Result<(Vec<RefId>, Option<RefId>)>> {
+        use crate::components::containers::spreadsheet::placement::Part;
         let plan = ar.refs[p.index()].clone();
         let &name = self.dast.macro_path(plan.node).last()?;
         let (address, _) = GridAddress::read_as(self.dast.strings.get(name).trim())
             .filter(|&(_, r)| r == ReadAs::Point)?;
+        // One place (`$s.pointsInCellA2`, `$s.pointsInRow1[$n]`): its point.
+        if (plan.prop.as_ref()).is_some_and(|prop| prop.name() == "point") {
+            return Some(Ok((vec![p], None)));
+        }
         let lines = match self.grid_lines(ar, t, p)? {
             Ok(lines) => lines,
             Err(error) => return Some(Err(error)),
         };
+        // A row or column an index names ends at that index (#2970).
+        let mut plan = plan;
+        if lines.at.is_some() {
+            plan.steps.pop();
+        }
         let Some(&Step::Elem(grid)) = plan.steps.last() else {
             return None;
         };
@@ -17100,25 +17613,45 @@ impl SourceReader<'_> {
         let point = RefProp::named(place_ty, "point")?;
         // Row by row, or by column for `pointsInColumns`, as the current
         // core groups them.
+        let (at, part) = (lines.at, lines.part);
         let mut places: Vec<(i64, i64)> = lines.lines.into_iter().flatten().collect();
         if matches!(address, GridAddress::Columns) {
             places.order_by_key(|&(r, c)| (c, r));
         }
-        let refs = places
-            .into_iter()
-            .map(|(r, c)| {
-                let mut one = plan.clone();
-                one.steps.extend([
-                    Step::Iter(IndexPlan::constant(r)),
-                    Step::Elem(item),
-                    Step::Iter(IndexPlan::constant(c)),
-                    Step::Elem(item),
-                ]);
-                one.prop = Some(point);
-                ar.push_ref(one)
-            })
-            .collect();
-        Some(Ok(refs))
+        let mut one = |(r, c): (i64, i64), prop: RefProp| {
+            let (row, col) = match (&at, part) {
+                (Some(ix), Part::Row) => (ix.clone(), IndexPlan::constant(c)),
+                (Some(ix), _) => (IndexPlan::constant(r), ix.clone()),
+                (None, _) => (IndexPlan::constant(r), IndexPlan::constant(c)),
+            };
+            let mut one = plan.clone();
+            one.steps.extend([
+                Step::Iter(row),
+                Step::Elem(item),
+                Step::Iter(col),
+                Step::Elem(item),
+            ]);
+            one.prop = Some(prop);
+            ar.push_ref(one)
+        };
+        let length = match (&at, places.first()) {
+            (Some(ix), Some(&first)) if ix.constant_value().is_none() => {
+                let name = match part {
+                    Part::Row => "rowLength",
+                    _ => "columnLength",
+                };
+                Some(one(
+                    first,
+                    RefProp::of(
+                        place_ty,
+                        PropSel::At(PropAt::Position(place_ty.prop_index(name)?)),
+                    ),
+                ))
+            }
+            _ => None,
+        };
+        let refs = places.into_iter().map(|at| one(at, point)).collect();
+        Some(Ok((refs, length)))
     }
 
     /// The rows and columns of spreadsheet `e` of template `t` when its

@@ -66,9 +66,10 @@ spec! {
                   <chart name="d" type="donut" decorative><series><label>2024</label>4</series></chart>
                   <chart type="bar" name="e" decorative><series><label>x</label></series></chart>
                   <chart type="bar" name="f" decorative>4 5</chart>
-                  <text name="t">$a.showLegend $b.showLegend $c.showLegend $d.showLegend $e.showLegend $f.showLegend</text>"#;
+                  <chart type="bar" name="g" decorative><series><label> </label>4</series><series><label/>5</series></chart>
+                  <text name="t">$a.showLegend $b.showLegend $c.showLegend $d.showLegend $e.showLegend $f.showLegend $g.showLegend</text>"#;
         diagnostics ["cells-bad-keyword"]
-        expect { "t.value" = "true false false false false false" }
+        expect { "t.value" = "true false false false false false false" }
     }
 
     // A hidden series, or one in a hidden group, is no series of the

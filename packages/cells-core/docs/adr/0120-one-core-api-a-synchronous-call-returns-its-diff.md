@@ -422,6 +422,7 @@ is in a call or its result:
 | `submitted` | `object.componentIdx`, `answerNumber`, `rootName` | `AnswerChange` `component`, `answerNumber`, `name` |
 | | `result.response`, `responseText`, `componentTypes` | `AnswerChange.submitted` |
 | | `result.creditAchieved`, `numSubmissions`, `maxNumAttempts`, `numAttemptsLeft` | `AnswerChange` |
+| | `context.componentNumber`, `componentCreditAchieved`, `docCreditAchieved` | `AnswerChange.submitted.context` (added for #5944) |
 | `interacted` (a point moved) | `object.componentIdx`, the coordinates | the `request` the consumer made, and the diff for where the point landed |
 | `viewed` (a solution opened) | `object.componentIdx` | the `revealSolution` call, with `ok` true |
 

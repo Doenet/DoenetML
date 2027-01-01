@@ -49,9 +49,9 @@ spec! {
         expect { "l.point1" = (-1.5, -0.5), "l.point2" = (-1, 0) }
     }
 
-    case "no data: no line" {
-        doenet r#"<graph><bestFitLine name="l"/></graph>"#;
-        expect { "l.slope" = f64::NAN, "l.x1" = f64::NAN }
+    case "no points: no line" {
+        doenet r#"<list name="none" type="point"/><graph><bestFitLine name="l" data="$none"/></graph>"#;
+        expect { "l.slope" = crate::program::MISSING, "l.x1" = crate::program::MISSING }
     }
 
     case "parallelTo and perpendicularTo do nothing, and say so" {

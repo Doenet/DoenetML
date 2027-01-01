@@ -573,18 +573,6 @@ steps:
     - { do: typeText, name: ti, value: "f, g, h", expect: { shows: "c, d c, d [c, d] p, q [p, q]" } }
     - { do: typeText, name: wi, value: "r, s", expect: { shows: "c, d c, d [c, d] r, s [r, s]", references: [{ ref: "$k[2]", value: s }] } }
     - { do: reload, expect: { shows: "c, d c, d [c, d] r, s [r, s]", references: [{ ref: "$l[1]", value: c }] } }
-expectedFailures:
-    cells:
-        ref: "#5598"
-        reason: "every entry snaps back"
-        fails:
-            - 'after step 1 (typeText): shows'
-            - 'after step 2 (typeText): shows'
-            - 'after step 3 (typeText): shows'
-            - 'after step 4 (typeText): shows'
-            - 'after step 4 (typeText): $k[2] is'
-            - 'after step 5 (reload): shows'
-            - 'after step 5 (reload): $l[1] is'
 ```
 
 ```yaml case
@@ -598,11 +586,6 @@ expectedFailures:
     js:
         ref: "#5598"
         reason: "split at every comma, so it snaps back"
-        fails:
-            - 'after step 1 (typeText): p shows'
-    cells:
-        ref: "#5598"
-        reason: "every entry snaps back"
         fails:
             - 'after step 1 (typeText): p shows'
 ```

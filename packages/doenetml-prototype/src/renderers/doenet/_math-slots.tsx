@@ -452,8 +452,9 @@ export function useMathSlots({
         });
     }, [ids, slotElementId, slotBaselineElementId]);
 
-    // The reserved boxes move when the line re-wraps, and once MathJax's
-    // fonts arrive: read them again then.
+    // The reserved boxes move when the line re-wraps, once MathJax's fonts
+    // arrive, and when its spacing around an operator does, just after the
+    // expression is drawn: read them again then.
     React.useEffect(() => {
         const root = rootRef.current;
         if (!root) {
@@ -477,6 +478,9 @@ export function useMathSlots({
             block = block.parentElement;
         }
         observer.observe(block);
+        // The expression is inline, whose size no observer sees; the layer
+        // over it is a box of its size.
+        if (layerRef.current) observer.observe(layerRef.current);
         return () => {
             live = false;
             observer.disconnect();

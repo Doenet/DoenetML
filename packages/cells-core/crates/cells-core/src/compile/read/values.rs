@@ -1116,6 +1116,11 @@ impl<'a> SourceReader<'a> {
                 }
                 (_, [Token::Cell(_)]) if d.kind(item.macros[0]) == NodeKind::Macro => {
                     let p = self.plan_ref(ar, t, scope, item.macros[0])?;
+                    // A label is no number (REFERENCES-2.2, #4976).
+                    if let Some(mix) = self.label_as_number(ar, t, p) {
+                        out.push(mix);
+                        continue;
+                    }
                     // A coordinate naming a math is the math where it gives
                     // no number, as in the content (`($m, 2)`).
                     // A text is the math it writes.
@@ -1454,7 +1459,7 @@ impl<'a> SourceReader<'a> {
                 self.refuse_live_coords(ar, t, &entries)?;
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
-                    let id = self.parse_tokens(ar, entry, src)?;
+                    let id = self.parse_coord(ar, entry, src)?;
                     out.push(self.plan_coord(ar, t, id, entry));
                 }
                 Ok(Some(out))
@@ -1495,11 +1500,30 @@ impl<'a> SourceReader<'a> {
         };
         self.refuse_live_coords(ar, t, parts)?;
         let (xt, yt) = (&x[..], &y[..]);
-        let (x, y) = (
-            self.parse_tokens(ar, x, src)?,
-            self.parse_tokens(ar, y, src)?,
-        );
+        let (x, y) = (self.parse_coord(ar, x, src)?, self.parse_coord(ar, y, src)?);
         Ok([self.plan_coord(ar, t, x, xt), self.plan_coord(ar, t, y, yt)])
+    }
+
+    /// A coordinate's tokens as an expression, as [`Self::parse_tokens`]
+    /// reads them, but one with an operand missing (`(1+, 2)`) as the engine
+    /// reads it, the operand a blank (`math.display-blanks`): `(1 + ＿, 2)`.
+    fn parse_coord(&self, ar: &mut Arenas, toks: &[Token], src: MathSrc<'_>) -> Result<ExprId> {
+        match self.parse_tokens(ar, toks, src) {
+            Err(Error::BadMath { reason, .. }) if reason == crate::compile::ir::lower::MISSING => {
+                let leaves = (toks.iter())
+                    .filter_map(|tok| match tok {
+                        Token::Cell(p) => Some(*p),
+                        _ => None,
+                    })
+                    .map(|p| ar.arena.push(expr::Expr::Cell(p)))
+                    .collect();
+                let id = ar.arena.push(expr::Expr::Written(leaves));
+                ar.sym_text
+                    .insert(id, SymText::Spelled(expr::spelled(toks)));
+                Ok(id)
+            }
+            parsed => parsed,
+        }
     }
 
     /// Math text that is a point of other than two dimensions (#2989): a
@@ -1544,7 +1568,7 @@ impl<'a> SourceReader<'a> {
                 self.refuse_live_coords(ar, t, &entries)?;
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
-                    let id = self.parse_tokens(ar, entry, src)?;
+                    let id = self.parse_coord(ar, entry, src)?;
                     out.push(self.plan_coord(ar, t, id, entry));
                 }
                 Ok(Some(out))
@@ -1632,6 +1656,15 @@ impl<'a> SourceReader<'a> {
                 let p = self.plan_ref(ar, t, scope, m)?;
                 Ok(match self.several_as_coords(ar, t, p, m) {
                     Some(blank) => GivenPoint::Tuple(blank),
+                    // A boolean is no coordinates (VALUES-1.4, #3311).
+                    None if self.ref_value_kind(ar, t, p) == Some(ValueKind::Boolean) => {
+                        let w = super::maths::written(&self.dast.macro_display(m));
+                        let message = format!(
+                            "`{w}` is true or false, not coordinates, so it is a blank here"
+                        );
+                        let blank = ar.type_mix(m, &message);
+                        GivenPoint::Tuple([blank.clone(), blank])
+                    }
                     None => GivenPoint::Ref(p),
                 })
             }
@@ -1667,6 +1700,9 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> bool {
+        if self.names_a_list_math(ar, t, p) {
+            return true;
+        }
         let plan = &ar.refs[p.index()];
         let Some(prop) = plan.prop else {
             return false;
@@ -1679,11 +1715,38 @@ impl<'a> SourceReader<'a> {
                 });
         !bare_input
             && plan.entries.is_empty()
-            && (plan.then.is_none() && prop.is_points_as_math()
-                || matches!(
-                    self.ref_type(ar, t, p),
-                    Typed::Is(crate::components::PropType::ListOf(_))
-                ))
+            && matches!(
+                self.ref_type(ar, t, p),
+                Typed::Is(crate::components::PropType::ListOf(_))
+            )
+    }
+
+    /// Whether reference `p` names whole a list held as one math: a
+    /// function's `extrema`, or the iterates of a `<functionIterates>`, by
+    /// the property or by its name alone (#3311).
+    pub(in crate::compile) fn names_a_list_math(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        use crate::components::structure::function_iterates::iterates_count;
+        let plan = &ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.then.is_some() {
+            return false;
+        }
+        match plan.prop {
+            Some(prop) => {
+                prop.is_points_as_math()
+                    || matches!(prop.sel, crate::components::PropSel::At(PropAt::Position(at))
+                        if iterates_count(prop.of, Some(at)).is_some())
+            }
+            None => {
+                !(self.dast.is_macro(plan.node) && self.dast.macro_has_index(plan.node))
+                    && (self.ref_target_type(ar, t, p).ok().flatten())
+                        .is_some_and(|ty| iterates_count(ty, None).is_some())
+            }
+        }
     }
 
     /// The blank coordinates reference `p`, written alone at `m`, gives

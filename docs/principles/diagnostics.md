@@ -3478,12 +3478,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$P"'
             - 'after the load: unexpected warning doenet-w0106 at "grid=\"$P\""'
-    cells:
-        ref: "#3072"
-        reason: "the reference in error boxes the graph (CHOICES-1.5) before its settings are read, so the grid isn't reported"
-        fails:
-            - 'after the load: no error at "$P"'
-            - 'after the load: unexpected error doenet-w0106 at "grid=\"$P\""'
 ```
 
 ```yaml case
@@ -3585,12 +3579,6 @@ doenetML: |
     <setup><boolean name="b">true</boolean></setup><p name="o"><collect name="bad" copy="$b"/></p>
     <p name="p"><collect copy="$bad"/></p>
 expect: { showsOf: [{ name: o, shows: "⟦⟧" }, { name: p, shows: "＿" }], diagnostics: [{ level: error, marks: '<collect name="bad" copy="$b"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5012"
-        reason: "the collect is a box with no error of its own, not a blank"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -6232,14 +6220,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$g[1][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$h[1][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$i[1][1]"'
-    cells:
-        ref: "#2674"
-        reason: "no error past the end of a point's xs, nor at an index into an entry of a sort"
-        fails:
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - 'after the load: no error at "$P.xs[3]"'
-            - 'after the load: no error at "$i[1][1]"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning

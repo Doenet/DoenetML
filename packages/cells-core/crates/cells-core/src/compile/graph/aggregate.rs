@@ -552,6 +552,10 @@ impl AggregateTree for Stamp<'_> {
             .then(|| self.c.plans.unscored.contains(&node))
     }
 
+    fn counters_start(&self) -> crate::components::containers::CountersStart {
+        self.c.plans.counters_start
+    }
+
     fn all_components(&self) -> Vec<Comp> {
         self.instances
             .iter()

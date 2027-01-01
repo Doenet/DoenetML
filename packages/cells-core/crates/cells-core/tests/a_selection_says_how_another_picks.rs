@@ -70,6 +70,28 @@ fn it_says_whether_numbers_are_coprime() {
 }
 
 #[test]
+fn two_say_both() {
+    let seen = variants(
+        r#"<setup><select name="c" type="boolean">true false</select></setup><p name="p"><selectFromSequence from="2" to="4" numToSelect="2" coprime="$b" withReplacement="$c"/> $c</p>"#,
+    );
+    // Whether they are coprime, whether one may come twice, the numbers.
+    let seen: Vec<(bool, bool, Vec<u32>)> = (seen.into_iter())
+        .map(|(b, p)| (b, p.contains("true"), numbers(&p)))
+        .collect();
+    let even = |n: &[u32]| n.iter().all(|n| n.is_multiple_of(2));
+    let twice = |n: &[u32]| n[0] == n[1];
+    for (b, c, n) in &seen {
+        assert_eq!(n.len(), 2);
+        assert!(!b || !even(n) && !twice(n), "coprime: {n:?}");
+        assert!(*c || !twice(n), "without replacement: {n:?}");
+    }
+    for says in [(true, true), (true, false), (false, true), (false, false)] {
+        assert!(seen.iter().any(|(b, c, _)| (*b, *c) == says), "{says:?}");
+    }
+    assert!(seen.iter().any(|(b, c, n)| !b && *c && twice(n)));
+}
+
+#[test]
 fn one_that_reads_itself_is_a_cycle() {
     for doenet in [
         r#"<select name="a" type="boolean" withReplacement="$a">true false</select>"#,

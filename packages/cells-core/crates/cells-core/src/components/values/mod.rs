@@ -1011,6 +1011,9 @@ pub(crate) fn fit_entry(
     kind: EntryKind,
     p: RefId,
 ) -> crate::error::Result<Option<Source>> {
+    if matches!(kind, EntryKind::Number | EntryKind::Math) && ctx.blank_label(p) {
+        return Ok(Some(Source::constant(crate::program::MISSING)));
+    }
     let Some(have) = ctx.entry_kind(&ListEntry::Ref(p)) else {
         // An object or notation with no value (a `<line>`, an `<m>`) among
         // booleans: false, with a warning, as in a `<boolean>` (#3163).
@@ -1100,7 +1103,19 @@ pub(crate) fn joined_as(
         return Source::constant(crate::program::MISSING);
     }
     if commas {
-        return join_any(wiring, ports, false);
+        // One list whole takes a change, each item its part (text.change).
+        return match u8::try_from(ports.len()) {
+            Ok(n) => {
+                let op = crate::program::OpSpec::Sym(SymKind::Join {
+                    n,
+                    kinds: 0,
+                    booleans: false,
+                    writes: true,
+                });
+                Source::computed(op, ports)
+            }
+            Err(_) => join_any(wiring, ports, false),
+        };
     }
     in_chunks(wiring, ports, |ports, _| {
         let op = crate::program::OpSpec::Sym(SymKind::JoinWith {
@@ -1145,6 +1160,7 @@ pub(crate) fn join(ports: Vec<Port>, booleans: bool) -> Source {
         n: crate::limits::byte(ports.len()),
         kinds: 0,
         booleans,
+        writes: false,
     });
     Source::computed(op, ports)
 }

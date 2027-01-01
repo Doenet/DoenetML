@@ -481,6 +481,14 @@ pub enum LineMath {
     B,
     /// The constant.
     C,
+    /// A coordinate of one of the two points it is drawn through where its
+    /// coefficients give it.
+    Point {
+        /// Of the second point, not the first.
+        second: bool,
+        /// Its vertical coordinate, not its horizontal one.
+        y: bool,
+    },
 }
 
 /// Whether `e` is the number 0.
@@ -1053,6 +1061,7 @@ impl Engine {
         } else {
             let mut p = me::LatexToAst::new(latex_options());
             p.convert(&super::latex_input::wrap_words(latex, true, false))
+                .map(|e| super::workarounds::signs_apart(e, latex))
                 .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
                 .map(me::expr::flatten)
                 .unwrap_or(Expr::Blank)
@@ -1067,7 +1076,7 @@ impl Engine {
         let text = &super::parse_opts::as_read(text);
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
-            .map(super::workarounds::leaf_sign_apart)
+            .map(|e| super::workarounds::signs_apart(e, text))
             .map(|e| super::parse_opts::with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
@@ -1170,7 +1179,7 @@ impl Engine {
         {
             return crate::program::MISSING;
         }
-        let Some([a, b, c]) = self.line_math_coeffs(p) else {
+        let Some(coeffs) = self.line_math_coeffs(p) else {
             // One point twice is no line: the blank, and coefficients of 0
             // where it is symbolic.
             let zero = matches!(of, LineMath::A | LineMath::B | LineMath::C);
@@ -1180,6 +1189,26 @@ impl Engine {
                 crate::program::MISSING
             };
         };
+        self.line_math_of(coeffs, of)
+    }
+
+    /// What the line `0 = a x + b y + c` of the coefficients `[a, b, c]` has,
+    /// as [`Engine::line_math`] gives it. A line whose coefficients are all
+    /// numbers has what the arithmetic says, and no line has the blank.
+    pub(crate) fn line_math_of_coeffs(&mut self, coeffs: [f64; 3], of: LineMath) -> f64 {
+        if coeffs.iter().any(|&v| crate::program::is_missing(v)) {
+            return crate::program::MISSING;
+        }
+        if !(coeffs.iter()).any(|&v| crate::program::symbolic_handle(v).is_some()) {
+            return f64::NAN;
+        }
+        match coeffs.map(|v| self.coordinate_expr(v)) {
+            [Some(a), Some(b), Some(c)] => self.line_math_of([a, b, c], of),
+            _ => crate::program::MISSING,
+        }
+    }
+
+    fn line_math_of(&mut self, [a, b, c]: [Expr; 3], of: LineMath) -> f64 {
         // `-(p/q)`: as the current core has each, but where `q` is 0 it is
         // the infinity a vertical line's slope is, or no value.
         let ratio = |p: Expr, q: Expr| Expr::Neg(Box::new(Expr::Div(Box::new(p), Box::new(q))));
@@ -1193,8 +1222,30 @@ impl Engine {
             LineMath::A => a,
             LineMath::B => b,
             LineMath::C => c,
+            LineMath::Point { second, y } => {
+                if is_zero(&a) && is_zero(&b) {
+                    return crate::program::MISSING;
+                }
+                let square = |e: &Expr| Expr::Mul(vec![e.clone(), e.clone()]);
+                let below = Expr::Add(vec![square(&a), square(&b)]);
+                // The point nearest the origin, and one or two along from it.
+                let along = Expr::Num(Number::Int(if second { 1 } else { 2 }));
+                let (along, near) = match y {
+                    false => (Expr::Mul(vec![along, b]), Expr::Mul(vec![a, c])),
+                    true => (
+                        Expr::Neg(Box::new(Expr::Mul(vec![along, a]))),
+                        Expr::Mul(vec![b, c]),
+                    ),
+                };
+                let above = Expr::Add(vec![along, Expr::Neg(Box::new(near))]);
+                Expr::Div(Box::new(above), Box::new(below))
+            }
         };
-        let e = me::simplify(&e);
+        self.number_or_symbolic(me::simplify(&e))
+    }
+
+    /// The number `e` is, or the symbolic number of its math.
+    pub(crate) fn number_or_symbolic(&mut self, e: Expr) -> f64 {
         if let Expr::Num(_) = e
             && let Some(z) = evaluate_to_constant(&e)
         {
@@ -1532,6 +1583,20 @@ impl Engine {
             me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?)
         };
         to_tree(&e).ok_or_else(|| format!("'{latex}' is not supported in a math cell"))
+    }
+
+    /// The subset of the reals `latex` names in variable `var` where no
+    /// builder tree says it as written (an inequality, `x \ge 1`), as its
+    /// intervals and points (`[1, \infty)`).
+    pub fn latex_subset<L: Leaf>(&mut self, latex: &str, var: &str) -> Result<Tree<L>, String> {
+        let mut p = me::LatexToAst::new(latex_options());
+        let e = me::expr::flatten(p.convert(latex).map_err(|e| e.to_string())?);
+        let none = || format!("'{latex}' names no subset of the reals");
+        let var = self.convert_text(var).unwrap_or_else(|_| Expr::sym(var));
+        match super::subset::Subset::read(&me::to_intervals(&e), &var) {
+            super::subset::Subset::Invalid => Err(none()),
+            subset => to_tree(&subset.expr(&var, false)).ok_or_else(none),
+        }
     }
 
     /// The size `h` has read as a matrix input reads a value (ADR 0041,
@@ -4267,7 +4332,7 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             .convert(&super::workarounds::regroup_powers(
                 &super::parse_opts::as_read(text),
             ))
-            .map(super::workarounds::leaf_sign_apart)
+            .map(|e| super::workarounds::signs_apart(e, text))
             .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();
@@ -4808,6 +4873,15 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
     let all = |es: &[Expr]| es.iter().map(to_tree).collect::<Option<Vec<_>>>();
     let one = |e: &Expr| to_tree(e).map(Box::new);
     Some(match e {
+        // A quotient worked out (`7/3`) stays one.
+        Expr::Num(Number::Rat(a, b, me::num::Spelling::Fraction)) if *b != 1 => {
+            let whole = |n: f64| Box::new(Tree::Num(n));
+            let quotient = Tree::Div(whole(a.unsigned_abs() as f64), whole(*b as f64));
+            match *a < 0 {
+                true => Tree::Neg(Box::new(quotient)),
+                false => quotient,
+            }
+        }
         Expr::Num(n) => Tree::Num(n.to_f64()),
         Expr::Sym(s) => {
             let name = s.name();

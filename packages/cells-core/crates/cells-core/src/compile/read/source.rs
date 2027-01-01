@@ -255,17 +255,50 @@ impl SourceReader<'_> {
         Description::Nothing
     }
 
+    /// What the choice at element `at` describes with a `ty` of its cases or
+    /// options (a section, of a title), where nothing else written there may:
+    /// the component around it, past the groups it is written in.
+    pub(in crate::compile) fn described_alone_by(
+        &self,
+        mut at: (TemplateId, ElemId),
+        ty: ComponentType,
+    ) -> Option<(TemplateId, ElemId)> {
+        loop {
+            let (t, e) = self.outlined_around(at)?;
+            let holder = &self.outlined(t).elems[e.index()];
+            if t != at.0 {
+                return None;
+            }
+            let others = holder.children.iter().filter(|c| match **c {
+                Child::Elem(x) => x != at.1,
+                _ => false,
+            });
+            for c in others {
+                let found = self.description(t, std::slice::from_ref(c), ty);
+                if !matches!(found, Description::Nothing) {
+                    return None;
+                }
+            }
+            if !stands_as_written(holder) {
+                return Some((t, e));
+            }
+            at = (t, e);
+        }
+    }
+
     /// [`Self::description`], of choice `cid`, element `x`: known where it
     /// always shows one case or option, and each writes one.
     fn described_in_each(&self, cid: ChoiceId, x: ElemId, ty: ComponentType) -> Description {
         let def = self.choice(cid);
-        let mut written = 0;
+        let mut known = true;
         let mut any = false;
         for &b in &def.branches {
             match self.description(b, &self.outlined(b).children, ty) {
-                Description::Written(_) => written += 1,
+                Description::Written(_) => {}
+                // What is read there is what it is with none, where the
+                // outline makes that (`name_case_descriptions`).
                 Description::Nothing => continue,
-                Description::InEach(..) | Description::Unknown => {}
+                Description::InEach(..) | Description::Unknown => known = false,
             }
             any = true;
         }
@@ -275,7 +308,7 @@ impl SourceReader<'_> {
         };
         if !any {
             Description::Nothing
-        } else if one && written == def.branches.len() {
+        } else if one && known {
             Description::InEach(cid, x)
         } else {
             Description::Unknown
@@ -390,6 +423,23 @@ impl SourceReader<'_> {
                     if row.node != NodeId::NONE && self.dast.str(row.node) == "feedback" =>
                 {
                     1
+                }
+                // One case is always shown, and each holds as many (#5554).
+                (Body::Choice(cid), "conditionalContent")
+                    if let choice = self.choice(*cid)
+                        && choice.reactive
+                        && !choice.may_show_none()
+                        && !choice.by_iteration
+                        && choice.by_index.is_none()
+                        && choice.follows.is_none() =>
+                {
+                    let mut held = (choice.branches.iter())
+                        .map(|&b| self.panels_among(b, &self.outlined(b).children));
+                    let first = held.next()??;
+                    if held.any(|n| n != Some(first)) {
+                        return None;
+                    }
+                    first
                 }
                 _ if ty.structure_kind().is_some() || ty.def().machinery.is_some() => return None,
                 _ => 1,
@@ -631,8 +681,8 @@ fn stands_as_written(el: &Elem) -> bool {
 pub(in crate::compile) enum Description {
     /// One written in its template.
     Written(ElemId),
-    /// One in each case or option of a choice in its template, the element
-    /// given.
+    /// One in each case or option of a choice in its template, or in some
+    /// of them and none in the others, the element given.
     InEach(ChoiceId, ElemId),
     /// None.
     Nothing,

@@ -227,15 +227,62 @@ spec! {
         expect { "mi.expr" = "[[p, ＿]]" }
     }
 
+    // Text is no child of its (#4937): a warning, and the rest is read.
+    case "text written in it is left out, with a warning" {
+        doenet r#"<matrixInput name="m">(1,2)</matrixInput><matrixInput name="p" prefill="7">x<label>L</label></matrixInput><matrixInput name="b">$p and 3</matrixInput><matrixInput name="c" bindValueTo="$p">y</matrixInput>"#;
+        diagnostics["doenet-w0107", "doenet-w0107", "doenet-w0107", "doenet-w0107"]
+        expect { "m.expr" = "[[＿]]", "p.expr" = "[[7]]", "b.expr" = "[[7]]", "c.expr" = "[[7]]" }
+        request { "m[1][1][1].expr" = "3" }
+        expect { "m.expr" = "[[3]]" }
+    }
+
+    case "an extend takes no content" {
+        doenet r#"<math name="a">3</math><matrixInput name="m"/><matrixInput extend="$m">x</matrixInput><matrixInput extend="$m">$a</matrixInput>"#;
+        diagnostics["doenet-e0057", "doenet-e0057"]
+    }
+
+    // In a copied container it extends the copy of its source, and its
+    // source itself where that wasn't copied (COPIES-1.4).
+    case "an extend in a copied section is its source's copy" {
+        doenet r#"<matrixInput name="out" prefill="1"/><section name="s"><matrixInput name="mi" prefill="2"/><matrixInput name="m2" extend="$mi"/><matrixInput name="o2" extend="$out"/></section>
+                  <section name="t" copy="$s"/>"#;
+        request { "t.m2[1][1][1].expr" = "p" }
+        request { "t.o2[1][1][1].expr" = "q" }
+        expect { "mi.expr" = "[[2]]", "t.mi.expr" = "[[p]]", "t.m2.expr" = "[[p]]", "out.expr" = "[[q]]", "t.o2.expr" = "[[q]]" }
+    }
+
     // Refused rather than boxes no typing reaches.
     case "an extend with a size of its own is refused" {
         doenet r#"<matrixInput name="mi" numColumns="2"/><matrixInput name="m2" extend="$mi" numRows="2"/>"#;
         diagnostics["cells-unsupported"]
     }
 
-    // Refused rather than boxes that forget what was typed.
-    case "a copyWithState is refused" {
-        doenet r#"<group name="g"><matrixInput name="mi"/></group><group copyWithState="$g"/><matrixInput copyWithState="$g.mi"/>"#;
-        diagnostics["cells-uncopyable-type", "cells-unsupported"]
+    // Its boxes and its size start as its source's are, and are its own
+    // (COPIES-1.2, #5826); a row it adds starts as the default entry.
+    case "a copyWithState starts as its source is" {
+        doenet r#"<matrixInput name="mi" prefill="(a,b)" defaultEntry="7"/><matrixInput name="mc" copyWithState="$mi"/>"#;
+        request { "mi[1][1][1].expr" = "x" }
+        expect { "mi.expr" = "[[x], [b]]", "mc.expr" = "[[a], [b]]", "mc.prefill" = "(a, b)" }
+        request { "mc[2][1][1].expr" = "y" }
+        request { "mc.numRows" = 3 }
+        expect { "mi.expr" = "[[x], [b]]", "mc.expr" = "[[a], [y], [7]]" }
+    }
+
+    case "a copyWithState may write a size and a default entry" {
+        doenet r#"<matrixInput name="mi" prefill="1"/><matrixInput name="mc" copyWithState="$mi" numRows="2" defaultEntry="8"/>"#;
+        expect { "mc.expr" = "[[1], [8]]" }
+    }
+
+    // Refused: which boxes still follow the prefill isn't copied; and a
+    // prefill would start boxes that start as the source's.
+    case "a copyWithState with a prefill, or of one that follows its prefill, is refused" {
+        doenet r#"<math name="y">3</math><matrixInput name="mi" prefill="($y,2)"/><matrixInput copyWithState="$mi"/><matrixInput name="m2"/><matrixInput copyWithState="$m2" prefill="5"/>"#;
+        diagnostics["cells-unsupported", "cells-unsupported"]
+    }
+
+    // A container copy holds no clone of a repeat-like type.
+    case "a copyWithState of a container holding one is refused" {
+        doenet r#"<group name="g"><matrixInput name="mi"/></group><group copyWithState="$g"/>"#;
+        diagnostics["cells-uncopyable-type"]
     }
 }

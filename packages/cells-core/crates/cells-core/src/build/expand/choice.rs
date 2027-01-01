@@ -2,6 +2,7 @@
 //! conditional content's cases, and references through a branch interface.
 
 use super::*;
+use crate::compile::ir::num_to_select_port;
 use crate::components::SameCell;
 
 /// What says which of its members a stand-in is.
@@ -424,10 +425,7 @@ impl<'c> Builder<'c> {
                                     return form;
                                 }
                                 self.op_slot(
-                                    OpSpec::Sym(SymKind::NumberAsMath {
-                                        writes: false,
-                                        symbolic: false,
-                                    }),
+                                    crate::components::values::math::chosen_as_math(Some(mt)),
                                     &[value],
                                     scope,
                                 )
@@ -584,6 +582,16 @@ impl<'c> Builder<'c> {
                 .unwrap_or(false);
         }
         let mut weights = def.weights.clone();
+        if weights.iter().any(|w| w.is_nan()) {
+            let at: Vec<(usize, NodeId)> = (def.weights_at.iter())
+                .map(|&(option, by, _)| (option, by))
+                .collect();
+            for (i, (option, by)) in at.into_iter().enumerate() {
+                if weights[option].is_nan() {
+                    weights[option] = self.live_weight(scope, t, e, (i, by));
+                }
+            }
+        }
         let mut picks = Vec::with_capacity(num_to_select as usize);
         for _ in 0..num_to_select {
             h = splitmix(h);
@@ -625,6 +633,34 @@ impl<'c> Builder<'c> {
             });
         }
         gathered
+    }
+
+    /// The weight of the option `by` writes, the `i`th written with a
+    /// reference, of the select at `(scope, t, e)`, where its scope or the
+    /// document's variant decides it: what the build before found, 0 in the
+    /// first; kept in `weights`, so another build follows one that drew by
+    /// another (#5805).
+    fn live_weight(
+        &mut self,
+        scope: ScopeId,
+        t: TemplateId,
+        e: ElemId,
+        (i, by): (usize, NodeId),
+    ) -> f64 {
+        let key = (scope, by);
+        let drawn = self.counts.get(key.0, key.1);
+        let select = self.scope_comps[scope.index()][e.index()];
+        if select != CompIdx::NONE && !self.weights.iter().any(|w| w.1 == key) {
+            let port = num_to_select_port(
+                self.compiled.plans.templates[t.index()]
+                    .row(e)
+                    .component_type,
+            ) + 1
+                + i;
+            let slot = self.slot(select, port);
+            self.weights.push((slot, key, drawn));
+        }
+        f64::from(f32::from_bits(drawn))
     }
 
     /// Sources of the interface components of reactive choices: each

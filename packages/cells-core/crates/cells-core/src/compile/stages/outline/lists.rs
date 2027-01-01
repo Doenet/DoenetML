@@ -2585,6 +2585,62 @@ impl Outlining<'_> {
         })
     }
 
+    /// What reference `m`, read from `scope` of template `t`, names; through
+    /// a copy or an extend of a container that holds nothing yet (`$c.l` of
+    /// `<section copy="$s" name="c"/>`), what the name is in its source,
+    /// which is of the type the copy's will be. None where it names nothing.
+    fn named_or_in_source(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        depth: u32,
+    ) -> Option<RefId> {
+        let d = self.dast;
+        let rd = Reader::new(d, &self.settled);
+        let (template, elem) = match rd.plan_ref_naming(&mut self.ar, t, scope, m) {
+            Ok(p) => return Some(p),
+            Err(Error::AwaitsClones { template, elem }) => (template, elem),
+            Err(_) => return None,
+        };
+        if template != t.get() || depth > 16 || d.macro_has_index(m) {
+            return None;
+        }
+        let copy = ElemId::new(elem);
+        let same = |a, b| d.strings.get(a).trim() == d.strings.get(b).trim();
+        let name = self.outlined(t).elems[copy.index()].name;
+        let path = d.macro_path(m);
+        let after = path.iter().position(|&s| same(s, name))? + 1;
+        // The source of a copy, one written in the same template.
+        let mut plan = None;
+        let mut at = copy;
+        for &name in &path[after..] {
+            at = loop {
+                if let Some(x) = self.rd().child_named(t, at, name).ok()? {
+                    break x;
+                }
+                if !self.outlined(t).elems[at.index()].clones_pending {
+                    return None;
+                }
+                let (scope, m) = self.extend_written(t, at)?;
+                let q = self.named_or_in_source(t, scope, m, depth + 1)?;
+                let of = &self.ar.refs[q.index()];
+                let Some(&Step::Elem(source)) = of.steps.last() else {
+                    return None;
+                };
+                if of.prop.is_some() || of.hops > 0 || of.steps.len() > 1 || source == at {
+                    return None;
+                }
+                plan = Some(of.clone());
+                at = source;
+            };
+        }
+        let mut plan = plan?;
+        plan.steps = vec![Step::Elem(at)];
+        plan.node = m;
+        Some(self.ar.push_ref(plan))
+    }
+
     pub(super) fn list_refs(&mut self, t: TemplateId, e: ElemId) -> Vec<RefId> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
@@ -2618,9 +2674,10 @@ impl Outlining<'_> {
                 out.push(p);
             }
         }
-        let rd = Reader::new(self.dast, &self.settled);
         for m in macros {
-            let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+            let planned = self.named_or_in_source(t, scope, m, 0);
+            let rd = Reader::new(self.dast, &self.settled);
+            let Some(p) = planned else {
                 // A select of several gives each pick as an item.
                 out.extend(
                     rd.select_picks(&mut self.ar, t, scope, m)

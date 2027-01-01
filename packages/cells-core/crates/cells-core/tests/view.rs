@@ -657,6 +657,64 @@ fn a_fraction_inputs_boxes_show_their_own_credit() {
     assert_eq!(credits(not, ["", ""]), [0.0, 0.0]);
 }
 
+/// An input that is `fixed`, as written, by what holds it, or by a value a
+/// reader sets, is drawn as disabled, its `disabled` still false
+/// (INHERITANCE-1.4).
+#[test]
+fn a_fixed_input_is_drawn_as_disabled() {
+    for load in [load, load_unpruned] {
+        let mut doc = load(
+            r#"<booleanInput name="b"/><mathInput name="m" fixed/><textInput name="t" fixed="$b"/>
+<booleanInput name="u"/><section fixed><choiceInput name="c"><choice>a</choice></choiceInput><matrixInput name="x"/></section>
+<fractionInput name="f" fixed/><subsetOfRealsInput name="s" fixed="$b"/><orbitalDiagramInput name="o" fixed="$b"/><slider name="l" fixed/>
+<p>$m.disabled</p>"#,
+        )
+        .unwrap();
+        let (mut v, root) = view(&doc, DisplayFlags::default());
+        let sent = |doc: &Document, v: &View, root: &Tree, name: &str, prop: &str| {
+            props(element(root, v, doc, name))[prop].as_bool().unwrap()
+        };
+        for (name, held) in [
+            ("m", true),
+            ("t", false),
+            ("u", false),
+            ("c", true),
+            ("x", true),
+            ("f", true),
+            ("s", false),
+            ("o", false),
+            ("l", true),
+        ] {
+            assert_eq!(sent(&doc, &v, &root, name, "disabled"), held, "{name}");
+        }
+        assert_eq!(doc.value("m", "disabled"), Some(0.0));
+        // The boxes of a fraction input and a matrix input too.
+        let boxes: Vec<bool> = (0..doc.n_components())
+            .map(|i| cells_core::CompIdx::new(i as u32))
+            .filter(|&c| {
+                ["_fractionInputComponent", "_matrixComponentInput"]
+                    .contains(&doc.component_type(c).tag())
+            })
+            .filter_map(|c| v.id_of(c))
+            .map(|id| props(&root.elements[&id])["disabled"] == true)
+            .collect();
+        assert_eq!(boxes, [true; 3], "the boxes");
+        for name in ["s", "o"] {
+            assert!(!sent(&doc, &v, &root, name, "fixed"), "{name}");
+        }
+        let cell = doc.cell("b", "value").unwrap();
+        doc.request(&[Request { cell, value: 1.0 }]);
+        assert_eq!(doc.value("b", "value"), Some(1.0));
+        let root = v.tree(&doc);
+        for name in ["t", "s", "o"] {
+            assert!(sent(&doc, &v, &root, name, "disabled"), "{name}");
+        }
+        for name in ["s", "o"] {
+            assert!(sent(&doc, &v, &root, name, "fixed"), "{name}");
+        }
+    }
+}
+
 #[test]
 fn an_inline_answer_says_it_is_inline() {
     let doc = load(
@@ -1480,10 +1538,10 @@ fn a_button_sends_its_style() {
 #[test]
 fn derived_lines_and_curves_send_their_label_and_style() {
     let doc = load(
-        r#"<graph>
+        r#"<setup><styleDefinition styleNumber="9" lineStyle="dashed"/></setup><graph>
 <bestFitLine name="b" data="(0,0) (1,1) (2,1)" styleNumber="2"><label>b</label></bestFitLine>
 <equilibriumLine name="el" fixed><label>e</label>y=1</equilibriumLine>
-<equilibriumCurve name="ec" through="(0,0) (1,1)" lineStyle="dashed"><label>c</label></equilibriumCurve>
+<equilibriumCurve name="ec" through="(0,0) (1,1)" styleNumber="9"><label>c</label></equilibriumCurve>
 <function name="f">x^2</function>
 <derivative name="d" styleNumber="3"><label>f'</label>$f</derivative>
 <clampFunction name="cl" lineWidth="5">$f</clampFunction>
@@ -6694,17 +6752,20 @@ fn a_graph_sends_its_last_annotations_and_what_each_ref_names() {
     assert_eq!(sent[0]["text"], "a");
     assert_eq!(sent[0]["hasRefAttribute"], false);
     assert_eq!(sent[0]["refResolutions"], serde_json::json!([]));
-    assert_eq!(sent[1]["hasRefAttribute"], true);
-    assert_eq!(
-        sent[1]["refResolutions"],
-        serde_json::json!([
-            { "componentIdx": id("P"), "unresolvedPath": null },
-            { "componentIdx": id("Q"), "unresolvedPath": null },
-        ])
-    );
+    // One that names two is read as one with no `ref` (annotations.ref).
+    assert_eq!(sent[1]["hasRefAttribute"], false);
+    assert_eq!(sent[1]["refResolutions"], serde_json::json!([]));
     let mut codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     codes.sort_unstable();
-    assert_eq!(codes, ["doenet-i0020", "doenet-w0077", "doenet-w0096"]);
+    assert_eq!(
+        codes,
+        [
+            "cells-annotation-ref",
+            "cells-annotation-unread",
+            "cells-bad-attribute-value",
+            "doenet-i0020"
+        ]
+    );
     let info = doc
         .diagnostics()
         .iter()
@@ -8089,4 +8150,105 @@ fn an_items_number_moves_as_what_starts_it_in_a_div_is_hidden() {
             want
         );
     }
+}
+
+/// An answer's button sits with its one input where a case, a repeat or a
+/// select holds it too, as it does now: with another shown, or none, the
+/// button is the answer's own (#3973).
+#[test]
+fn an_answers_button_follows_the_one_input_it_shows() {
+    const MI: &str = r#"<mathInput name="i"/>"#;
+    let cc = |condition: &str, held: &str| {
+        format!(r#"<conditionalContent condition="{condition}">{held}</conditionalContent>"#)
+    };
+    // What the answer holds, and whether its button is its input's while
+    // `$b` is off, on, and off again.
+    for (held, off, on) in [
+        (cc("true", MI), true, true),
+        (cc("$b", MI), false, true),
+        (format!("<p>{}</p>", cc("$b", MI)), false, true),
+        (format!("{}{}", cc("$b", MI), cc("not $b", MI)), true, true),
+        (format!("{}<textInput/>", cc("$b", MI)), true, false),
+        (cc("$b", "<mathInput/><mathInput/>"), false, false),
+        (format!(r#"<repeat for="1">{MI}</repeat>"#), true, true),
+        (format!(r#"<repeat for="1 2">{MI}</repeat>"#), false, false),
+        (
+            format!("<select><option>{MI}</option></select>"),
+            true,
+            true,
+        ),
+        (format!("<p>{MI}</p>"), true, true),
+        (format!("{MI}<textInput/>"), false, false),
+    ] {
+        let source = format!(
+            r#"<booleanInput name="b"/><answer name="a">{held}<award><when>$b</when></award></answer>"#
+        );
+        let mut doc = load(&source).unwrap();
+        let (mut v, _) = view(&doc, DisplayFlags::default());
+        let a = doc.resolve_path("a").unwrap();
+        let b = doc.resolve_path("b").unwrap();
+        let value = doc.prop_cells(b, "value").unwrap()[0];
+        let mut sent = {
+            let (v, root) = view(&doc, DisplayFlags::default());
+            props(element(&root, &v, &doc, "a")).clone()
+        };
+        let id = v.id_of(a).unwrap();
+        for (turn, expected) in [(None, off), (Some(1.0), on), (Some(0.0), off)] {
+            if let Some(value_now) = turn {
+                let tick = doc.request(&[Request {
+                    cell: value,
+                    value: value_now,
+                }]);
+                let diff = v.after_tick(&doc, &tick);
+                if let Some(changed) = diff.elements.get(&id) {
+                    match (&changed.properties(), &changed.element()) {
+                        (Some(state), _) => {
+                            sent.extend(state.iter().map(|(k, v)| (k.clone(), v.clone())))
+                        }
+                        (None, Some(whole)) => sent = props(whole).clone(),
+                        _ => {}
+                    }
+                }
+            }
+            for name in ["delegateCheckWorkToInput", "delegateCheckWork"] {
+                assert_eq!(sent[name], Value::Bool(expected), "{source} {turn:?}");
+            }
+        }
+    }
+}
+
+/// Which of a curve's Bézier controls a renderer draws (#3346): none of a
+/// point whose `<controlVectors>` hides them, as it says now, and an end's
+/// outer one only where the curve goes on past that end.
+#[test]
+fn a_curve_says_which_of_its_controls_show() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/>
+           <graph>
+             <curve name="c" through="(-6,-4) (0,2) (6,-4)" extrapolateForward="$b"><bezierControls>
+               <controlVectors>(2,2)</controlVectors><controlVectors hide>(3,0)</controlVectors><controlVectors hide="$b">(2,-2)</controlVectors>
+             </bezierControls></curve>
+             <curve name="d" through="(-6,-4) (0,2) (6,-4)" extrapolateBackward/>
+             <curve name="e" through="(-6,-4) (0,2) (6,-4)"/>
+           </graph>"#,
+    )
+    .unwrap();
+    let of = |doc: &Document, name: &str| {
+        let (v, root) = view(doc, DisplayFlags::default());
+        let p = props(element(&root, &v, doc, name)).clone();
+        [
+            "hiddenControls",
+            "extrapolateBackward",
+            "extrapolateForward",
+        ]
+        .map(|k| p.get(k).cloned().unwrap_or_default())
+    };
+    let none = serde_json::Value::Null;
+    let hidden = |third: bool| serde_json::json!([false, true, third]);
+    assert_eq!(of(&doc, "c"), [hidden(false), none.clone(), none.clone()]);
+    assert_eq!(of(&doc, "d"), [none.clone(), true.into(), none.clone()]);
+    assert_eq!(of(&doc, "e"), [none.clone(), none.clone(), none.clone()]);
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[Request { cell, value: 1.0 }]);
+    assert_eq!(of(&doc, "c"), [hidden(true), none, true.into()]);
 }

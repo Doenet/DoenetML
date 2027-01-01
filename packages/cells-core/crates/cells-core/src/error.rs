@@ -97,7 +97,8 @@ pub enum Error {
     /// makes (a repeat's `for`): an extend is the same thing again, so it
     /// can't make other content (REFERENCES-1.9).
     #[error(
-        "this extend of '{referent}' writes `{attribute}`, which decides what the <{tag}> holds, but an extend is the same <{tag}> again; remove `{attribute}`, or use copy to make a new <{tag}> from '{referent}'"
+        "this extend of '{referent}' writes `{attribute}`, which decides what the <{tag}> holds, but an extend is the same <{tag}> again; remove `{attribute}`{shown}, or use copy to make a new <{tag}> from '{referent}'",
+        shown = if tag == "angle" { ", or use inDegrees to show its measure in degrees" } else { "" }
     )]
     ExtendAttributeChangesContent {
         /// The attribute written.
@@ -625,6 +626,15 @@ pub enum Error {
     /// A literal index past an end the DoenetML fixes (DIAGNOSTICS-2.7).
     #[error("'${0}' names nothing: the index is past the end")]
     IndexPastEnd(String),
+    /// A coordinate by its name, past the ones the DoenetML gives a point
+    /// (`$P.z` of `<point name="P">(1,2)</point>`): it names nothing.
+    #[error("'${written}' names nothing: the last coordinate there is number {dims}")]
+    NoCoordinate {
+        /// The reference, as written without its `$`.
+        written: String,
+        /// How many coordinates there are.
+        dims: usize,
+    },
     /// A reference indexes a component that is neither a repeat nor a collect.
     #[error(
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"

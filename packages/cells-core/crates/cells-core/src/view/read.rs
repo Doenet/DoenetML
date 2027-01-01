@@ -22,6 +22,8 @@ pub(crate) struct Reader<'d> {
     pub(crate) doc: &'d Document,
     /// Each component's element id, by component index.
     ids: Rc<[u32]>,
+    /// Each component's html id, by component index.
+    html_ids: Rc<[Option<String>]>,
     /// The host's words in the document's language, by tag.
     words: Rc<std::collections::HashMap<String, String>>,
     /// The cells read, in the order first read.
@@ -57,11 +59,13 @@ impl<'d> Reader<'d> {
     pub(crate) fn new(
         doc: &'d Document,
         ids: Rc<[u32]>,
+        html_ids: Rc<[Option<String>]>,
         words: Rc<std::collections::HashMap<String, String>>,
     ) -> Self {
         Reader {
             doc,
             ids,
+            html_ids,
             words,
             deps: Vec::new(),
             seen: HashSet::default(),
@@ -70,6 +74,11 @@ impl<'d> Reader<'d> {
             shows_correctness: true,
             typed: None,
         }
+    }
+
+    /// The html id of `c`, as its element's `htmlId`, if it has one.
+    pub(crate) fn html_id(&self, c: CompIdx) -> Option<&str> {
+        self.html_ids.get(c.index())?.as_deref()
     }
 
     /// The word for `tag` in the document's language, else `english`.
@@ -622,7 +631,10 @@ fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, boo
 
 /// [`hidden_by_hide`] for the document's own text, which records no reads.
 pub(crate) fn hides(doc: &Document, c: CompIdx) -> bool {
-    hidden_by_hide(&mut Reader::new(doc, Rc::from([]), Rc::default()), c)
+    hidden_by_hide(
+        &mut Reader::new(doc, Rc::from([]), Rc::from([]), Rc::default()),
+        c,
+    )
 }
 
 /// Whether `c` is hidden by its `hide`: the nearest of it and its

@@ -57,6 +57,7 @@ pub(crate) mod module;
 pub(crate) mod paginator;
 
 pub use section::SECTION_TAGS;
+pub(crate) use section::{CountersStart, counters_start};
 
 /// The children that describe what holds them, one written in a group there
 /// included (PLACEMENT-1.1).

@@ -253,11 +253,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5536"
-        reason: "the lineStyle it refuses is drawn"
-        fails:
-            - "after the load: renders A: style.lineStyle"
 ```
 
 ```yaml case

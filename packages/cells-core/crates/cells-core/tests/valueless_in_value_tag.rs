@@ -1,5 +1,5 @@
 //! A `<text>` whose content is one reference to a component with no value
-//! (a `<group>`, a repeat, a `<conditionalContent>`, a `<line>`, a
+//! (a `<group>`, a repeat, a `<conditionalContent>`, a `<circle>`, a
 //! `<collect>`, a `<section>`, a `<graph>`) loaded with a panic in the
 //! seal's type check: the text's value aliased what has no value. A group
 //! of one, and a conditional whose cases each hold one, stand in as that
@@ -25,7 +25,7 @@ fn loads_with(sources: &[&str], codes: &[&str]) {
 fn a_text_of_a_valueless_component_loads_with_an_error() {
     loads_with(
         &[
-            r#"<line name="g" through="(0,0) (1,1)"/><p><text>$g</text></p>"#,
+            r#"<circle name="g"/><p><text>$g</text></p>"#,
             r#"<graph name="q"><line through="(0,0) (1,1)"/></graph><collect name="g" from="$q" componentType="line"/><p><text>$g</text></p>"#,
             r#"<section name="g"><text>x</text></section><p><text>$g</text></p>"#,
             r#"<graph name="g"/><p><text>$g</text></p>"#,
@@ -38,6 +38,18 @@ fn a_text_of_a_valueless_component_loads_with_an_error() {
             r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><textInput bindValueTo="$g"/>"#,
         ],
         &["cells-no-default-prop", "cells-value-does-not-fit"],
+    );
+}
+
+/// A line in a text is its equation (REFERENCES-2.2, #5187).
+#[test]
+fn a_text_of_a_line_is_its_equation() {
+    let doc =
+        load(r#"<line name="g" through="(0,0) (1,1)"/><p name="p"><text>$g</text></p>"#).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "0 = -x + y"
     );
 }
 

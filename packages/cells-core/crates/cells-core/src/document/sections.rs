@@ -2,7 +2,7 @@
 //! responses and inputs, and a section's number and automatic title.
 
 use super::*;
-use crate::components::{AggOp, Collection, ResponseKind};
+use crate::components::{AggOp, Collection, ResponseKind, Scored};
 use crate::program::{Op, SymKind};
 
 /// A submission as a host records it ([`Document::take_submitters`]).
@@ -354,6 +354,67 @@ impl Document {
                 Some(Submitted { comp, number, left })
             })
             .collect()
+    }
+
+    /// The document's scored item that answer `answer`, or a component
+    /// scored as one block, counts in as the document stands, with its
+    /// number, from 1: itself, or the outermost container around it that
+    /// aggregates its scores, which counts as one. None for one that is no
+    /// part of the score (in a `<setup>` or a `<solution>`, or in a case
+    /// not taken). The items are those the document's credit averages, but
+    /// for a container with nothing in it to score, which is no item, as in
+    /// the current core.
+    pub fn scored_item(&self, answer: CompIdx) -> Option<(usize, CompIdx)> {
+        let mut number = 0;
+        self.scored_item_in(self.root, answer, &mut number)
+    }
+
+    /// [`Self::scored_item`] among the items under `c`, `number` of which
+    /// come before them.
+    fn scored_item_in(
+        &self,
+        c: CompIdx,
+        answer: CompIdx,
+        number: &mut usize,
+    ) -> Option<(usize, CompIdx)> {
+        for k in self.component_children(c) {
+            let ty = self.component_type(k);
+            let on = |prop: usize| {
+                let v = self.cells[self.comp_cells(k)[prop].index()];
+                v != 0.0 && !v.is_nan()
+            };
+            if self.components.unscored.contains(&k) || !ty.gate_prop().is_none_or(on) {
+                continue;
+            }
+            match ty.scored() {
+                Some(Scored::Skip) => continue,
+                Some(Scored::Item { .. }) => *number += 1,
+                // An answer that could not be built.
+                None if ty.plays(Role::Refused) => *number += 1,
+                Some(Scored::Aggregates { when, .. }) if on(when) => {
+                    let mut inside = 0;
+                    let holds = self.scored_item_in(k, answer, &mut inside).is_some();
+                    if holds || inside > 0 {
+                        *number += 1;
+                    }
+                    if holds {
+                        return Some((*number, k));
+                    }
+                    continue;
+                }
+                _ => {
+                    let found = self.scored_item_in(k, answer, number);
+                    if found.is_some() {
+                        return found;
+                    }
+                    continue;
+                }
+            }
+            if k == answer {
+                return Some((*number, k));
+            }
+        }
+        None
     }
 
     /// The cell that counts the submissions of `scored`, which an extend

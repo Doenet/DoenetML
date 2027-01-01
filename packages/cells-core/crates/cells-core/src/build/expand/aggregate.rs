@@ -22,6 +22,9 @@ impl<'c> Builder<'c> {
     /// after every other prop has its source.
     pub(in crate::build) fn aggregate_sources(&mut self) -> Result<()> {
         let root = self.root;
+        self.components.unscored = CompIdx::below(self.components.len())
+            .filter(|&c| self.is_unscored(c))
+            .collect();
         let stepped = self.stepped();
         // A root boxed for an error of its own holds no credit.
         if self.components.component_type[root.index()]
@@ -1294,6 +1297,10 @@ impl AggregateTree for Builder<'_> {
             .node;
         (!node.is_none() && self.compiled.dast.str(node) == "answer")
             .then(|| self.compiled.plans.unscored.contains(&node))
+    }
+
+    fn counters_start(&self) -> crate::components::containers::CountersStart {
+        self.compiled.plans.counters_start
     }
 
     fn all_components(&self) -> Vec<CompIdx> {

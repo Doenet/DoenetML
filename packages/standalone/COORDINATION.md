@@ -51,7 +51,7 @@ Options are read from the script tag's `data-` attributes:
     data-max-concurrent-boots="2"
     data-visible-margin="1000px"
     data-park-delay-ms="2000"
-    data-flush-timeout-ms="5000"
+    data-flush-timeout-ms="12000"
     data-boot-watchdog-ms="90000"
     data-shared-core-workers="true"
     data-iframe-selector="iframe[src$='-if.html']"
@@ -62,6 +62,14 @@ Options are read from the script tag's `data-` attributes:
 never reports either outcome of its boot — an ancient bundle, or a realm that
 died outright. Activities running a current bundle report both success and
 failure, so the watchdog rarely fires.
+
+`data-flush-timeout-ms` (default 12000) is how long parking waits for an
+activity to acknowledge the flush. Keep it above 10 seconds unless something
+on the page always answers `SPLICE.getState`: the coordinator answers only
+once it holds an activity's work, because it can't tell whether a backend on
+the page is about to. A cells viewer that gets no answer reports nothing, and
+acknowledges no flush, for its first 10 seconds or so. Parking it earlier
+would lose what the reader did.
 
 For programmatic control, set `data-doenet-manual-init` on the script tag
 and call `window.initializeDoenetCoordinator({ maxLiveViewers: 3, … })`

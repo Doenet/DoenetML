@@ -108,6 +108,7 @@ impl<'c> Builder<'c> {
                     n: crate::limits::byte(targets.len()),
                     kinds: 0,
                     booleans: false,
+                    writes: false,
                 });
                 self.op_slot(join, &targets, scope)
             }
@@ -812,10 +813,11 @@ impl<'c> Builder<'c> {
                 Some(expr) => expr,
                 None if s == missing || self.value_type(s) != ValueType::Number => s,
                 None => {
-                    let math = OpSpec::Sym(crate::program::SymKind::NumberAsMath {
-                        writes: false,
-                        symbolic: false,
-                    });
+                    let ty = match self.slot_comp[s.index()] {
+                        CompIdx::NONE => None,
+                        c => Some(self.components.component_type[c.index()]),
+                    };
+                    let math = crate::components::values::math::chosen_as_math(ty);
                     let e = self.op_slot(math, &[s], scope);
                     self.typed_slots.push((e, ValueType::Math));
                     e
@@ -904,7 +906,15 @@ impl<'c> Builder<'c> {
             }
             _ => None,
         };
+        let entry = match target {
+            Resolved::Comp(c) => self.entry_read_through(plan, c),
+            _ => None,
+        };
         let mut slots = self.port_targets_of(target, prop, plan, expected, scope)?;
+        // A property of an entry: nothing while the entry isn't there.
+        if let Some(q) = entry {
+            self.while_present(q, &mut slots, scope)?;
+        }
         // As the template graph makes it.
         if let Some(cc) = case_of
             && let Some(choice) = self.components.component_type[cc.index()].choice_prop()
@@ -922,6 +932,37 @@ impl<'c> Builder<'c> {
             }
         }
         Ok(slots)
+    }
+
+    /// The entry reference `plan` reads a property of, where `c` is the
+    /// hidden component made for it ([`Plans::entry_read_through`]).
+    ///
+    /// [`Plans::entry_read_through`]: crate::compile::ir::Plans::entry_read_through
+    fn entry_read_through(&self, plan: RefId, c: CompIdx) -> Option<RefId> {
+        if self.compiled.plans.entry_rows.is_empty() {
+            return None;
+        }
+        let i = *self.comp_instance.get(c.index())?;
+        if i.is_none() {
+            return None;
+        }
+        let inst = &self.instances[i.index()];
+        (self.compiled.plans).entry_read_through(plan, inst.template, inst.elem)
+    }
+
+    /// `slots` while what plan `q` names is there; nothing while it isn't
+    /// (#4378), as the template graph makes them.
+    fn while_present(&mut self, q: RefId, slots: &mut [SlotId], scope: ScopeId) -> Result<()> {
+        match self.present(q, scope)? {
+            Present::Always => {}
+            Present::Never => slots.fill(self.missing_slot()),
+            Present::When(there) => {
+                for s in slots {
+                    *s = self.choose_over(there, &[*s], false, scope);
+                }
+            }
+        }
+        Ok(())
     }
 
     /// What `slot` holds, through `op`, where no request reaches back to
@@ -1024,6 +1065,12 @@ impl<'c> Builder<'c> {
             }
             _ => None,
         };
+        let of_component = match &target {
+            Resolved::Comp(c) if !prop.is_some_and(|rp| rp.of.prop_is_integer(&rp.name())) => {
+                Some(*c)
+            }
+            _ => None,
+        };
         let slots = match coords {
             Some((kind, inputs)) => {
                 let s = self.op_slot(OpSpec::Sym(kind), &inputs, scope);
@@ -1043,6 +1090,7 @@ impl<'c> Builder<'c> {
                 n: 1,
                 kinds: 0,
                 booleans: true,
+                writes: false,
             });
             let s = self.op_slot(spec, &[one], scope);
             self.derived.insert(s, crate::program::ValueType::Text);
@@ -1081,15 +1129,12 @@ impl<'c> Builder<'c> {
             let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
             let s = self.op_slot(spec, &[expr, node, nan], scope);
             self.derived.insert(s, crate::program::ValueType::Number);
-            // Past the live end of a list, no entry to be one (#4378).
-            if let Some(c) = of_list {
-                let k = self.compiled.plans.refs[plan.index()]
-                    .entries
-                    .first()
-                    .and_then(|e| e.index.constant_value());
-                return Ok(vec![self.gated(c, k, s, scope)]);
+            // Past the end of a list, no entry to be one (#4378).
+            let mut slots = vec![s];
+            if of_list.is_some() {
+                self.while_present(plan, &mut slots, scope)?;
             }
-            return Ok(vec![s]);
+            return Ok(slots);
         }
         // A math's number, as a math (#3646).
         if then.number {
@@ -1107,6 +1152,10 @@ impl<'c> Builder<'c> {
             self.derived.insert(s, crate::program::ValueType::Text);
             return Ok(vec![s]);
         }
+        // The settings of the list, not an entry of it, or of the component
+        // whose property it is (INHERITANCE-1.8), as the template graph
+        // reads them.
+        let shows_by = of_list.or(of_component);
         let mut inputs = vec![expr, node];
         for name in [
             "displayDigits",
@@ -1116,11 +1165,23 @@ impl<'c> Builder<'c> {
             "avoidScientificNotation",
             "displayBlanks",
         ] {
-            // The list's own setting, not an entry of it.
-            let setting = of_list.and_then(|c| {
-                let pi = self.components.component_type[c.index()].prop_index(name)?;
-                (pi < self.slots().n_public(c)).then(|| self.slot(c, pi))
-            });
+            let setting = match shows_by {
+                Some(c) => {
+                    let ty = self.components.component_type[c.index()];
+                    match ty.prop_index(name) {
+                        Some(pi) => (pi < self.slots().n_public(c)).then(|| self.slot(c, pi)),
+                        None => match crate::components::derived::display_echo(ty, name) {
+                            Some(op) => {
+                                let of = Resolved::Comp(c);
+                                let echo = self.echo_slot(of, op, plan, scope, 0)?;
+                                Some(echo.unwrap_or_else(|| self.echo_default(op)))
+                            }
+                            None => None,
+                        },
+                    }
+                }
+                None => None,
+            };
             inputs.push(setting.unwrap_or(nan));
         }
         let spec = OpSpec::Sym(SymKind::MathText {
@@ -1711,8 +1772,10 @@ impl Builder<'_> {
             for _ in 0..64 {
                 let r = k?;
                 let node = self.components.dast_node[r.index()];
+                let ty = self.components.component_type[r.index()];
                 if node != NodeId::NONE
                     && let Some(a) = dast.attr_peek(node, name)
+                    && crate::components::accepts_attribute(ty, name)
                 {
                     let mut text = String::new();
                     for &ch in dast.attr_children(a) {

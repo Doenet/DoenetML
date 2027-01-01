@@ -43,7 +43,7 @@ component! {
         /// `<count>`: how many operands it has, a number.
         "count" => Fold::Count,
     }
-    flags: [copyable],
+    flags: [copyable, joins_references],
     value: Math(expr),
     props {
         expr: by_planner { rendered, expr_of: expr },

@@ -57,6 +57,10 @@ component! {
         label: display { text },
         labelIsName: echo("false"),
         format: echo_choice(&["text", "latex"]),
+        // Its size and the label at the line's end, as written (#5742).
+        width: echo("800px"),
+        height: echo("300px"),
+        xLabel: echo(""),
     }
     presentation { width, height, xLabel }
     attributes {
@@ -148,19 +152,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let parsed = if text.trim().is_empty() {
                 None
             } else if latex {
-                engine.parse_latex_tree(text.trim()).ok()
+                // An inequality is the set it names (#5742).
+                engine
+                    .parse_latex_tree(text.trim())
+                    .or_else(|_| {
+                        engine.latex_subset(text.trim(), variable_name.as_deref().unwrap_or("x"))
+                    })
+                    .ok()
             } else {
                 engine.parse_given(text.trim()).ok()
             };
             // One that is no set is an error at it, and is read as not
             // written (DIAGNOSTICS-2.8, #5234).
             // Only one written on it, not one an extend reads from its
-            // source, which is read in the source's variable (#5760), not
-            // one in LaTeX, read apart (#5742), and not in a variable a
-            // value that can change decides.
+            // source, which is read in the source's variable (#5760), and
+            // not in a variable a value that can change decides.
             let own = ctx.written_attr_nodes("prefill").is_some();
             let refused = own
-                && !latex
                 && parsed.as_ref().is_some_and(|tree| {
                     let h = engine.import(tree);
                     variable_name
@@ -168,7 +176,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         .is_some_and(|var| !engine.names_subset(h, var))
                 });
             let parsed = parsed.filter(|_| !refused);
-            if own && !latex && parsed.is_none() && !text.trim().is_empty() {
+            if own && parsed.is_none() && !text.trim().is_empty() {
                 let message = format!(
                     "`prefill` can't be `{}`, so it is ignored. It takes a subset of the real numbers.",
                     text.trim()

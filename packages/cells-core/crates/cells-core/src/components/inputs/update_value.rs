@@ -777,10 +777,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 // #4120).
                 if let ChildValue::Reference(q) = &v.value
                     && !ctx.ref_list_parts(*q)
-                    && let Some(message) = ctx.list_as_one_value(*q)
+                    && ctx.list_as_one_value(*q).is_some()
                 {
                     let (written, target) = (ctx.ref_written(*q), ctx.ref_written(*p));
-                    ctx.type_mix(Some(*q), &message);
                     return Err(cannot_act(
                         "newValueList",
                         &format!(

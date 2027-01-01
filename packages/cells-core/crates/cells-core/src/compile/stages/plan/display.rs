@@ -175,7 +175,14 @@ impl Planning<'_> {
             if shown_by && told.insert(row.name) {
                 self.info_rounding_from_input(t, scope, node, row.name);
             }
-            if !shown_by && !crate::compile::name_read(row.name) {
+            // One written is read by the text of a value of it too, where a
+            // reference names one (`$P.x.text`, INHERITANCE-1.8).
+            let shows_text = node != NodeId::NONE
+                && crate::document::DISPLAY_SETTINGS.contains(&row.name)
+                && ["text", "latex"].into_iter().any(crate::compile::name_read)
+                && (crate::document::DISPLAY_SETTINGS.iter())
+                    .any(|name| d.attr_peek(node, name).is_some());
+            if !shown_by && !shows_text && !crate::compile::name_read(row.name) {
                 continue;
             }
             if !self.planned.echo_defaults.contains_key(&op) {
@@ -1168,6 +1175,11 @@ impl Planning<'_> {
         let Ok(q) = self.rd.plan_with_prop(&mut self.ar, t, p, name) else {
             return Ok(None);
         };
+        // Spelled by the compile, so not given stays not given: decimals its
+        // source has none of are not the 2 an author's `$m.displayDecimals`
+        // reads, which would show more digits than it does (#2978).
+        let spelled = format!("{}.{name}", self.ar.ref_display(self.rd.dast, p));
+        self.ar.ref_mut(q).display = RefDisplay::Spelled(spelled.into());
         Ok(Some(Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
             Arg::Ref(q, Sel::Whole),
         )))))
@@ -2351,9 +2363,6 @@ impl Planning<'_> {
     /// text is read in the tick (`SymKind::TextChoice`), its inputs
     /// hidden ports after the plan's; a reference to anything else is
     /// refused.
-    /// That setting `a` of element `node` is written as reference `m` to a
-    /// point, which is no setting: an error at the attribute
-    /// (DIAGNOSTICS-2.8, #3072).
     /// Reference `m`, written in setting `name`, whose value is of a type
     /// none of the setting's words is: a type mix at the reference
     /// (VALUES-1.4, ATTRIBUTES-1.4).
@@ -2379,33 +2388,6 @@ impl Planning<'_> {
             self.rd.dast.macro_display(m)
         );
         self.ar.type_mix(m, &message);
-    }
-
-    fn point_setting_error(
-        &mut self,
-        node: NodeId,
-        component_type: ComponentType,
-        a: AttrId,
-        m: NodeId,
-    ) {
-        let attr = self.rd.dast.attr_name(a).to_string();
-        let tag = component_type.tag().to_string();
-        self.ar.report(crate::Diagnostic {
-            kind: crate::diagnostics::Kind::Error,
-            sealed: crate::diagnostics::Sealed,
-            level: None,
-            code: "doenet-w0106",
-            message: format!(
-                "Invalid format for attribute {attr} of `<{tag}>`: `${}` is a point, so the tag is made as if {attr} were not written.",
-                self.rd.dast.macro_display(m)
-            ),
-            node: Some(node),
-            args: crate::diagnostics::texts(vec![
-                ("attribute", attr.clone()),
-                ("componentType", tag),
-            ]),
-            attribute: Some(attr),
-        });
     }
 
     /// The settings of element `e` written as one reference to a point,
@@ -2439,7 +2421,7 @@ impl Planning<'_> {
                 continue;
             };
             if self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point) {
-                self.point_setting_error(node, component_type, a, m);
+                self.setting_type_mix(m, def.name);
             }
         }
     }
@@ -2614,7 +2596,6 @@ impl Planning<'_> {
         let Elem {
             node,
             name_scope: scope,
-            component_type,
             ..
         } = *self.rd.own_row(t, e);
         let default = choice_value(choices[0]);
@@ -2648,14 +2629,7 @@ impl Planning<'_> {
                 let yes = self.hide(t, e, yes);
                 Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, no, yes])
             }
-            // A point is no setting: an error at the attribute, and the tag
-            // is made as if it were not written (DIAGNOSTICS-2.8, #3072), as
-            // the current core reports a child the attribute can't hold.
-            Some(ValueKind::Point) => {
-                self.point_setting_error(node, component_type, a, m);
-                return Ok(self.choice_text(default));
-            }
-            // Another type is none of its words: a type mix at the
+            // Another type, a point's among them, is none of its words: a type mix at the
             // reference, and the attribute read as not written
             // (ATTRIBUTES-1.4, VALUES-1.4, #5713).
             _ => {

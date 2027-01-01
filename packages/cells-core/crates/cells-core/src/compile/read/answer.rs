@@ -562,7 +562,8 @@ impl SourceReader<'_> {
     }
 
     /// Whether answer `el` is hand graded (ADR 0098): `handGraded`, a
-    /// literal flag; one written with a reference is refused.
+    /// literal flag; one written with a reference is read as not written,
+    /// with an error at it (the planner's).
     pub(in crate::compile) fn hand_graded(&self, el: NodeId) -> Result<bool> {
         let Some(a) = self.dast.attr(el, "handGraded") else {
             return Ok(false);
@@ -572,9 +573,7 @@ impl SourceReader<'_> {
                 text.trim().to_ascii_lowercase().as_str(),
                 "false" | "none"
             )),
-            None => Err(Error::Unsupported(
-                "<answer handGraded> written with a reference: only a literal is modelled".into(),
-            )),
+            None => Ok(false),
         }
     }
 

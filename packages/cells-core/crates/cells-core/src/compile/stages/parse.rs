@@ -384,7 +384,17 @@ impl Parsing<'_> {
             if def.attributes.is_empty() && def.children.built() {
                 continue;
             }
-            let record = self.rd.parse_record(self.ar, t, e);
+            let mut record = self.rd.parse_record(self.ar, t, e);
+            // The attributes the component shown gives a tag that holds what
+            // it holds (#5918).
+            for (name, p) in self.rd.attrs_of_cases(t, e) {
+                let at = def.attributes.iter().position(|a| a.name == name);
+                let value = record::AttrValue::Scalar(Source::reference(*p));
+                record = match at {
+                    Some(at) => record.map(|r| r.reading_attr(at, value)),
+                    None => record,
+                };
+            }
             parsed.records.insert((t, e), record);
         }
     }

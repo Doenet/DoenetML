@@ -268,6 +268,7 @@ export class CellsSession {
         this._checkInstance();
         const doc = new CellsDocument(handle, true);
         doc.setForceFlags(this._force);
+        doc.setInitializeCounters(this._load.initializeCounters);
         // Set before the load, which draws with them.
         if (this._styleOverrides) doc.setStyleOverrides(this._styleOverrides);
         this.unrestorable = null;

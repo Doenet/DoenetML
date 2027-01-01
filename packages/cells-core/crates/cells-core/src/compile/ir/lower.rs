@@ -19,7 +19,7 @@ use super::RefId;
 use super::expr::{Arena, Expr, ExprId, Func, Token, spell_into, too_deep};
 use crate::limits::MAX_MATH_DEPTH;
 use crate::sym::engine::{compile_text_options, has_blank, leaf_of};
-use crate::sym::workarounds::{longest_chain, regroup_powers, signed_leaf};
+use crate::sym::workarounds::{longest_chain, regroup_powers, signed_leaf, signs_apart};
 
 thread_local! {
     /// The engine's parser the compile reads math text with: building one
@@ -58,6 +58,9 @@ enum Leaf {
 
 /// How many texts [`PARSED`] holds before it starts over.
 const PARSED_TEXTS: usize = 4096;
+
+/// Why text the engine reads only by filling in a missing operand is refused.
+pub(crate) const MISSING: &str = "a missing operand";
 
 /// The symbol the engine spells the blank as: no text at all.
 const BLANK: &str = "\u{ff3f}";
@@ -136,6 +139,7 @@ pub(crate) fn engine_parse(text: &str) -> Result<me::Expr, String> {
     }
     let e = PARSER
         .with(|p| p.borrow_mut().convert(&regroup_powers(text)))
+        .map(|e| signs_apart(e, text))
         .map_err(|e| engine_reason(&e.to_string()))?;
     Ok(me::expr::flatten(e))
 }
@@ -249,8 +253,8 @@ impl Lower<'_> {
     }
 
     /// A symbol's name with each number leaf in it spelled as its number:
-    /// the engine reads a trailing sign as part of a symbol (a letter grade,
-    /// `A+`), so `2+` is the symbol `cellN0+` as parsed, and `2+` here.
+    /// the engine reads a trailing sign as part of a symbol (a charge, as in
+    /// `Fe^(2+)`), so `2+` is the symbol `cellN0+` as parsed, and `2+` here.
     fn numbers_spelled(&self, name: String) -> String {
         if !name.contains("cellN") {
             return name;
@@ -280,13 +284,14 @@ impl Lower<'_> {
             E::Num(n) => self.push(Expr::Num(n.to_f64())),
             E::Sym(s) => {
                 let name = s.name();
-                // A reference and a trailing sign (`$n+`) lacks an operand,
-                // as `x+$n+` does; a number's is a symbol (`2+`).
+                // A reference and a trailing sign lacks an operand in an
+                // exponent too (`x^($n+)`), where a number's is a charge
+                // (`Fe^(2+)`).
                 if let Some((leaf, _)) = signed_leaf(&name)
                     && let Some((k, _)) = leaf_of(leaf)
                     && matches!(self.leaves.get(k as usize), Some(Leaf::Ref(_)))
                 {
-                    return Err("a missing operand".into());
+                    return Err(MISSING.into());
                 }
                 self.push(match leaf_of(&name) {
                     Some((k, _)) => self.leaf(k)?,
@@ -301,7 +306,7 @@ impl Lower<'_> {
             E::Const(MathConst::E) => self.push(Expr::Sym("e".into())),
             E::Const(MathConst::Inf) => self.push(Expr::Num(f64::INFINITY)),
             E::Const(MathConst::NegInf) => self.push(Expr::Num(f64::NEG_INFINITY)),
-            E::Blank => Err("a missing operand".into()),
+            E::Blank => Err(MISSING.into()),
             // `a - b` is the engine's `a + (-b)`, and `a - 3` its
             // `a + (-3)`: a `Sub`, as written.
             E::Add(terms) => self.chain(terms, |acc, t, l| match t {
@@ -433,7 +438,7 @@ impl Lower<'_> {
     /// symbolic.
     fn written(&mut self, e: &me::Expr) -> Result<ExprId, String> {
         if has_blank(e) {
-            return Err("a missing operand".into());
+            return Err(MISSING.into());
         }
         let mut args = Vec::new();
         for name in me::variables(e) {

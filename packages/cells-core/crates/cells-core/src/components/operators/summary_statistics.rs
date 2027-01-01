@@ -19,7 +19,7 @@ component! {
     /// (bit `k` the `k`th), from the literal `statisticsToDisplay`. A
     /// request cannot change any of them, as in the current core.
     tags: ["summaryStatistics"],
-    flags: [copyable],
+    flags: [copyable, joins_references],
     props {
         mean: by_planner { rendered },
         stdev: by_planner { rendered },
@@ -149,7 +149,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if args.is_empty() {
             return match s {
                 Statistic::Count => Wire::constant(0.0),
-                _ => Wire::absent(),
+                _ => Wire::missing(),
             };
         }
         let op = VecOp::Reduce {

@@ -213,7 +213,6 @@ impl Built {
                         };
                         match self.walk_end_in(to, Some(&by_iteration)) {
                             Some(c) if (look.keep)(c) => {
-                                let (step, to) = self.named_in_iteration(c, step, to, look);
                                 if names.get(c.index()).is_some_and(|n| n.is_none()) {
                                     let key = (!by_name, self.ancestor_distance(c, at.cur));
                                     match found_at.get(&c) {
@@ -240,39 +239,38 @@ impl Built {
                 }
             }
             for (c, _, step, to) in found {
-                names[c.index()] = Some(step.replace('[', ":").replace(']', ""));
-                next.push((step, to));
+                let own = self.named_in_iteration(c, &step, to, look);
+                let ct = self.component_type(c);
+                // An equation has its own name there, so a link to it goes
+                // to `#r:2.eq` (#2934); any other is its iteration, `r:2`.
+                let equation = ct.prop_defs().iter().any(|d| d.name == "equationTag");
+                let name = (own.as_ref().filter(|_| equation)).map_or(&step, |(own, _)| own);
+                names[c.index()] = Some(name.replace('[', ":").replace(']', ""));
+                // What it holds goes on from the iteration, `r:2.a`; what a
+                // repeat or a selection in it makes, only through that one:
+                // `r:2.u:1`.
+                let through = ct.count_prop().is_some() || ct.chooses_at_load();
+                next.push(own.filter(|_| through).unwrap_or((step, to)));
             }
             level = next;
         }
         names
     }
 
-    /// The path `step`, which walks to `at`, to component `c`: past an
-    /// iteration that holds `c` alone, by `c`'s name in it where it has one
-    /// (`r[2].m`, as `$r[2]` names the iteration on the current core, whose
-    /// id of `m` is `r:2.m`), so its name doesn't change with what else the
-    /// repeat holds. A graph's object alone in its iteration is that
-    /// iteration (`Ps:2`, repeat.md).
+    /// The path, and its walk, to component `c`, which `step`, walking to
+    /// `at`, reaches as the one component of an iteration, by its own name:
+    /// `r[2].eq`. None for one with no name, or not in an iteration.
     fn named_in_iteration(
         &self,
         c: CompIdx,
-        step: String,
+        step: &str,
         at: Walk,
         look: Lookup<'_>,
-    ) -> (String, Walk) {
-        if at.iteration.is_some()
-            && !self.component_type(c).is_graphical()
-            && let Some(name) = self.name(c)
-        {
-            let named = format!("{step}.{name}");
-            if let Some(to) = self.walk(&named, None, look)
-                && self.walk_end_in(to, look.iterations) == Some(c)
-            {
-                return (named, to);
-            }
-        }
-        (step, at)
+    ) -> Option<(String, Walk)> {
+        at.iteration?;
+        let named = format!("{step}.{}", self.name(c)?);
+        let to = self.walk(&named, None, look)?;
+        (self.walk_end_in(to, look.iterations) == Some(c)).then_some((named, to))
     }
 
     /// How many parents up from `c` the component `from` is: 0 for the

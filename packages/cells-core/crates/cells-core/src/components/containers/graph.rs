@@ -4,6 +4,7 @@
 use super::media::{MEDIUM, Shown, layout_following};
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::Renders;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::program::{Post, VecOp};
@@ -836,9 +837,23 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
         ctx.written_attr_text(name)
             .map(|t| t.trim().to_ascii_lowercase())
     };
-    if written(ctx, "renderer").as_deref() != Some("prefigure")
-        || ctx.within(|ty| ty.tag() == "graph")
-    {
+    if written(ctx, "renderer").as_deref() != Some("prefigure") {
+        // Only PreFigure reads annotations (annotations.renderer).
+        for r in ctx.children_through(|_| false) {
+            if r.ty.tag() == "annotations" {
+                warn_unread(
+                    ctx,
+                    &r.inner,
+                    (
+                        "renderer",
+                        "only a graph with `renderer=\"prefigure\"` reads its annotations",
+                    ),
+                );
+            }
+        }
+        return;
+    }
+    if ctx.within(|ty| ty.tag() == "graph") {
         return;
     }
     if written(ctx, "xLabelPosition").as_deref() == Some("left") {
@@ -1133,14 +1148,15 @@ fn formula_has_no_value(text: Option<&str>, attrs: &[Option<String>], several: b
         .is_some_and(|(text, allowed)| super::prefigure_formula::has_no_value(text, &allowed))
 }
 
-/// PreFigure's warnings about the annotations it walks, those of the
+/// What is reported of the annotations PreFigure walks, those of the
 /// graph's last `<annotations>`, with an info where it has others
-/// (`doenet-i0020`) (CORE-REQUESTS rows 187 and 238): an annotation
-/// whose `ref` names several components (`doenet-w0096`), one outside the
-/// graph (`doenet-w0097`) or one PreFigure doesn't draw (`doenet-w0098`),
-/// and one with no text (`doenet-w0099`), each at the annotation. A `ref`
-/// that names nothing is an error of its own; one PreFigure finds by the
-/// run (in a repeat) is the run's, so warns of nothing (ADR 0013).
+/// (`doenet-i0020`) (docs/tags/annotations.md, #5643). A `ref` that names
+/// several components, one outside the graph or one PreFigure doesn't draw is
+/// an error at it, and the annotation is read as one with none; one of what
+/// the DoenetML hides for good isn't read, and nor is any after the first that
+/// isn't inside it: a warning at it. A `ref` that names nothing is an error of
+/// its own; one PreFigure finds by the run (in a repeat) is the run's, so
+/// nothing is said of it (ADR 0013).
 fn annotation_warnings(
     ctx: &mut PlanCtx<'_, '_>,
     reached: &[Reached],
@@ -1152,15 +1168,9 @@ fn annotation_warnings(
     else {
         return;
     };
-    let under = |i: usize| {
-        let mut at = reached[i].within;
-        while let Some(w) = at {
-            if w - 1 == j {
-                return true;
-            }
-            at = reached[w - 1].within;
-        }
-        false
+    // What each sits in, outward, within the graph.
+    let around = |i: usize| {
+        std::iter::successors(reached[i].within, |&w| reached[w - 1].within).map(|w| w - 1)
     };
     if let Some(ignored) = reached[..j]
         .iter()
@@ -1174,63 +1184,161 @@ fn annotation_warnings(
         );
     }
     let graph = ctx.own_elem();
+    let mut first_read = false;
     for (i, r) in reached.iter().enumerate() {
-        if r.ty.tag() != "annotation" || !under(i) {
+        if r.ty.tag() != "annotation" || !around(i).any(|w| w == j) {
             continue;
         }
         let Some(record) = &r.record else { continue };
         let a = crate::components::containers::annotation::Attrs::of(record);
-        let refs = ctx.child_attr_references(&r.inner, "ref");
-        let warned = if refs > 1 {
-            Some((
-                "doenet-w0096",
-                "`<annotation>`: `ref` resolved to multiple targets; using the first target.",
-            ))
-        } else if let Some(LinkAttr::Component(p)) = &a.r#ref {
-            match ctx.target_elem(*p) {
-                // The graph itself is the figure.
-                Some(e) if e == graph => None,
-                Some(e) => match reached.iter().find(|x| x.inner.elem() == e) {
-                    None => Some((
-                        "doenet-w0097",
-                        "`<annotation>`: invalid `ref`; target is outside the containing graph. Annotation omitted.",
-                    )),
-                    Some(x)
-                        if PREFIGURE_UNDRAWN.contains(&x.ty.tag())
-                            || flag(ctx, &x.inner, "hide") =>
-                    {
-                        Some((
-                            "doenet-w0098",
-                            "`<annotation>`: invalid `ref`; target is not a supported graphical object in prefigure conversion. Annotation omitted.",
-                        ))
-                    }
-                    Some(_) => None,
-                },
-                None => continue,
-            }
-        } else {
-            None
-        };
-        if let Some((code, message)) = warned {
-            ctx.warn_at_child(&r.inner, code, |_| message.to_string(), &[]);
-            if code != "doenet-w0096" {
-                continue;
+        let mut unusable = None;
+        let mut hidden = false;
+        if ctx.child_attr_references(&r.inner, "ref") > 1 {
+            unusable = Some(("several", "it names more than one thing"));
+        } else if let Some(LinkAttr::Component(p)) = &a.r#ref
+            // The graph itself is the figure.
+            && let Some(e) = ctx.target_elem(*p).filter(|&e| e != graph)
+        {
+            match reached.iter().position(|x| x.inner.elem() == e) {
+                None => unusable = Some(("outside", "it names nothing in this graph")),
+                Some(x)
+                    if !prefigure_draws(reached[x].ty)
+                        || around(x).any(|w| !stands_as_its_children(reached[w].ty)) =>
+                {
+                    unusable = Some(("undrawn", "PreFigure draws no object for what it names"));
+                }
+                Some(x) => {
+                    hidden = std::iter::once(x)
+                        .chain(around(x))
+                        .any(|w| flag(ctx, &reached[w].inner, "hide"));
+                }
             }
         }
-        // Text written as no text, or not written.
-        let blank = match &a.text {
-            None => true,
-            Some(_) => ctx
-                .child_written_attr_text(&r.inner, "text")
-                .is_some_and(|t| t.trim().is_empty()),
-        };
-        if blank {
-            ctx.warn_at_child(
+        if let Some((reason, why)) = unusable {
+            ctx.error_at_child_attribute(
                 &r.inner,
-                "doenet-w0099",
-                |_| "`<annotation>`: missing or empty `text`; emitting empty text.".to_string(),
-                &[],
+                "ref",
+                "cells-annotation-ref",
+                &format!(
+                    "`ref` can't be used: {why}. The annotation is read as one with no `ref`."
+                ),
+                &[("reason", reason.to_string())],
             );
         }
+        // PreFigure's reader starts from the first alone.
+        let second = !hidden && r.within == Some(j + 1) && std::mem::replace(&mut first_read, true);
+        let unread = match (hidden, second) {
+            (true, _) => ("hidden", "what its `ref` names is hidden"),
+            (_, true) => (
+                "second",
+                "a reader starts from the first annotation and can't leave it",
+            ),
+            _ => continue,
+        };
+        warn_unread(ctx, &r.inner, unread);
     }
+}
+
+/// A warning at annotation (or `<annotations>`) `child`, which is never
+/// read: `unread` its reason, as the entry names it and as the message says
+/// it.
+fn warn_unread(ctx: &mut PlanCtx<'_, '_>, child: &Inner, (reason, why): (&str, &str)) {
+    ctx.warn_at_child(
+        child,
+        "cells-annotation-unread",
+        |subject| format!("this `{subject}` is never read: {why}"),
+        &[("reason", reason.to_string())],
+    );
+}
+
+/// The types PreFigure draws in a graph that show outside one too: a point,
+/// a line, an angle and a vector, and what is a text or math at an anchor
+/// (`utils/src/prefigure/cells/geometry.ts`).
+const PREFIGURE_DRAWS_TOO: &[&str] = &[
+    "abs",
+    "and",
+    "angle",
+    "argMax",
+    "argMin",
+    "boolean",
+    "ceil",
+    "clampNumber",
+    "convertSetToList",
+    "coords",
+    "count",
+    "electronConfiguration",
+    "endpoint",
+    "equilibriumPoint",
+    "evaluate",
+    "extractMath",
+    "extractMathOperator",
+    "floor",
+    "gcd",
+    "h",
+    "iff",
+    "implies",
+    "indexOf",
+    "intComma",
+    "integer",
+    "interval",
+    "isBetween",
+    "isBlank",
+    "isInteger",
+    "isNumber",
+    "label",
+    "latex",
+    "lcm",
+    "line",
+    "m",
+    "math",
+    "matrix",
+    "max",
+    "md",
+    "mdn",
+    "me",
+    "mean",
+    "median",
+    "men",
+    "min",
+    "mod",
+    "mrow",
+    "not",
+    "number",
+    "or",
+    "pluralize",
+    "point",
+    "product",
+    "rightHandSide",
+    "round",
+    "searchSorted",
+    "setSmallToZero",
+    "sign",
+    "standardDeviation",
+    "subsetOfReals",
+    "substitute",
+    "sum",
+    "text",
+    "topic",
+    "variance",
+    "vector",
+    "wrapNumberPeriodic",
+    "xor",
+];
+
+/// Whether PreFigure draws an object for a component of type `ty` in a graph.
+pub(crate) fn prefigure_draws(ty: ComponentType) -> bool {
+    let tag = ty.tag();
+    if matches!(ty.renders(), Renders::InGraph | Renders::InGraphAlone) {
+        !PREFIGURE_UNDRAWN.contains(&tag) && !matches!(tag, "annotations" | "annotation")
+    } else {
+        PREFIGURE_DRAWS_TOO.contains(&tag)
+    }
+}
+
+/// Whether what a component of type `ty` holds is drawn in its place: a
+/// `<group>` or a `<repeat>`, not a point, whose children are its own.
+pub(crate) fn stands_as_its_children(ty: ComponentType) -> bool {
+    !prefigure_draws(ty)
+        && !PREFIGURE_UNDRAWN.contains(&ty.tag())
+        && !matches!(ty.renders(), Renders::Never)
 }

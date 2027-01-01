@@ -1807,11 +1807,6 @@ expectedFailures:
             - 'after the load: no warning at "<math>x-</math>"'
             - 'after the load: no warning at "<math>2x+</math>"'
             - 'after the load: no warning at "<math>x+y+</math>"'
-    cells:
-        ref: "#3490"
-        reason: "x+ is read as one symbol, \\operatorname{x+}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

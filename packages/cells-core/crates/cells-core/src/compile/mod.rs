@@ -176,6 +176,9 @@ pub(crate) struct HostSettings {
     /// The host's `solutionDisplayMode` (`LoadOptions`): `Displayed` and
     /// `None` fix every solution's `open` (solution.display-mode).
     pub(crate) solution_display_mode: crate::api::SolutionDisplayMode,
+    /// Where the document's own counters of divisions start
+    /// (`LoadOptions::initialize_counters`).
+    pub(crate) counters_start: crate::components::containers::CountersStart,
     /// How many items the elements that read the first of a collection must
     /// read, where the document as it loads has more than they were
     /// compiled for (#3847).
@@ -228,6 +231,7 @@ impl Default for HostSettings {
             show_correctness: true,
             show_feedback: true,
             solution_display_mode: crate::api::SolutionDisplayMode::Button,
+            counters_start: Default::default(),
             live_needs: Default::default(),
         }
     }
@@ -300,6 +304,7 @@ fn compile_once(
     dast.write_answer_values();
     dast.write_matrix_input_children();
     dast.write_fraction_input_extends();
+    dast.write_joined_refs();
     dast.write_short_description_refs(
         &stages::outline::description_refs(&dast, "shortDescription"),
         stages::lint::short_description_acts,
@@ -313,6 +318,8 @@ fn compile_once(
         plans.structural_depth = found.structural_depth;
         let mut picks: Vec<Vec<(ElemId, PickCount)>> = vec![Vec::new(); plans.templates.len()];
         for (cid, weights) in found.weights {
+            // Known a pass after what they read is, as a count is.
+            plans.structural_depth += u32::from(weights.iter().any(|w| w.is_nan()));
             plans.choices[cid.index()].weights = weights;
         }
         for &(cid, n) in &found.picks {
@@ -406,7 +413,8 @@ fn compile_once(
 /// What can never work, whatever the values, is an error at load
 /// (VALUES-1.4, DIAGNOSTICS-2.1, #3311): a type mismatch (`w0203`,
 /// `w0204`), award content of another type than its input or compared
-/// with several or none (`w0205`, `w0206`, `w0221`, ANSWERS-1.3). The
+/// with several or none (`w0205`, `w0206`, `w0221`, and `w0207` where the
+/// answer adds no input, ANSWERS-1.3). The
 /// value it leaves is as before: a blank, a `false`, an attribute read as
 /// not written.
 fn never_working_is_an_error(list: &mut [Diagnostic]) {
@@ -418,7 +426,12 @@ fn never_working_is_an_error(list: &mut [Diagnostic]) {
         "doenet-w0221",
     ];
     for d in list.iter_mut() {
-        if d.kind == Kind::Warning && NEVER.contains(&d.code) {
+        let with_none = || {
+            d.code == "doenet-w0207"
+                && (d.args.iter())
+                    .any(|(k, v)| *k == "inputAdded" && v.to_string().contains("false"))
+        };
+        if d.kind == Kind::Warning && (NEVER.contains(&d.code) || with_none()) {
             d.kind = Kind::Error;
         }
     }
@@ -811,17 +824,17 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
             },
         ));
     }
-    for r in &plans.refs {
-        let m = r.node;
+    let through_names = plans.refs.iter().filter_map(|r| {
+        r.steps.iter().find_map(|s| match s {
+            Step::Iface(cid, path) if !path.is_empty() => Some((r.node, *cid)),
+            _ => None,
+        })
+    });
+    let shown_blank = (plans.choices.iter()).filter_map(|c| c.by_index.as_ref()?.no_case);
+    for (m, cid) in through_names.chain(shown_blank) {
         if m.is_none() || dast.kind(m) != NodeKind::Macro || told.contains(&m) {
             continue;
         }
-        let Some(cid) = r.steps.iter().find_map(|s| match s {
-            Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
-            _ => None,
-        }) else {
-            continue;
-        };
         let def = &plans.choices[cid.index()];
         // What an extend or a copy shows is its source's to tell; the
         // conditional read whole is the case shown's items, none then.
@@ -1127,17 +1140,20 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || dast.has_held_awards()
         || dast.has_copied_awards()
         || dast.has_math_cases()
+        || dast.has_no_cases()
         || dast.has_answer_values()
         || !dast.answer_runs().is_empty()
         || dast.has_case_lists_to_write()
         || !dast.matrix_input_children().is_empty()
-        || !dast.fraction_input_extends().is_empty())
+        || !dast.fraction_input_extends().is_empty()
+        || !dast.joined_refs().is_empty())
     .then(|| {
         let mut made = dast.clone();
         made.write_choice_repeats();
         made.write_answer_values();
         made.write_matrix_input_children();
         made.write_fraction_input_extends();
+        made.write_joined_refs();
         made.append_case_lists();
         made
     });
@@ -1756,6 +1772,7 @@ impl Compiler {
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
         let live_needs = host.live_needs.clone();
+        let counters_start = host.counters_start;
         // What boxing records, handed to each stage that boxes.
         let (mut settled, tables, mut ar, mut boxes, mut work) =
             stages::outline::outline(dast, boxes);
@@ -1865,6 +1882,7 @@ impl Compiler {
             style_zero,
             list_entries,
             past_written,
+            credit_refs,
             called,
             ..
         } = ar;
@@ -1880,9 +1898,15 @@ impl Compiler {
             .collect();
         name_each_case(dast, &mut settled);
         let Settled {
-            templates, choices, ..
+            templates,
+            choices,
+            entry_rows,
+            ..
         } = settled;
         let mut plans = Plans {
+            entry_rows: (entry_rows.into_iter())
+                .map(|((t, ..), (e, _))| (t, e))
+                .collect(),
             styles: Arc::default(),
             live_needs,
             echoes: std::mem::take(&mut planned.echoes),
@@ -1898,6 +1922,7 @@ impl Compiler {
                 })
                 .collect(),
             unscored: unscored.into_iter().collect(),
+            counters_start,
             responses_shown: dast.responses_written_through(),
             entry_flags,
             refs,
@@ -1913,6 +1938,7 @@ impl Compiler {
             inlined_refs,
             boolean_refs,
             past_written,
+            credit_refs,
             called,
             choices: (choices.into_iter().zip(choice_seals))
                 .map(|(def, seal)| seal.into_def(def))
@@ -2390,7 +2416,33 @@ fn read_names(
                     [&c] if element(c) && matches!(dast.str(c), "math" | "m")
                 )
         });
-    if label_of_math && let Some(&name) = all.iter().find(|&&a| a == "latex") {
+    // So is an `<m>` holding a value in one (`<label>Area <m>$n/2</m></label>`),
+    // at any depth (INHERITANCE-1.9).
+    let label_of_live_notation = || {
+        let holds_live = |n: crate::dast::NodeId| {
+            let mut inside: Vec<crate::dast::NodeId> = dast.children(n).to_vec();
+            while let Some(c) = inside.pop() {
+                if element(c) {
+                    let within = dast.children(c);
+                    if dast.str(c) == "m"
+                        && (within.iter()).any(|&k| dast.kind(k) != crate::dast::NodeKind::Text)
+                    {
+                        return true;
+                    }
+                    inside.extend_from_slice(within);
+                }
+            }
+            false
+        };
+        (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .any(|n| {
+                element(n) && matches!(dast.str(n), "label" | "shortDescription") && holds_live(n)
+            })
+    };
+    if (label_of_math || label_of_live_notation())
+        && let Some(&name) = all.iter().find(|&&a| a == "latex")
+    {
         read.push(name);
     }
     // A choice's text writes math notation in it as its text (#3723).
@@ -2409,8 +2461,12 @@ fn read_names(
         }
         false
     };
-    // So do a `<text>` and, where one is read, a title.
-    let title_read = dast.mentions_part("title");
+    // So do a `<text>` and, where one is read, a title: a chart reads its
+    // own, to draw it (chart.title).
+    let title_read = dast.mentions_part("title")
+        || (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .any(|n| element(n) && dast.str(n) == "chart");
     let text_of_notation = (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
@@ -2517,7 +2573,7 @@ fn read_names(
                     && p.get(..8)
                         .is_some_and(|h| h.eq_ignore_ascii_case("pointsIn")) =>
                 {
-                    &["pointX", "pointY"]
+                    &["pointX", "pointY", "rowLength", "columnLength"]
                 }
                 _ => &[],
             };

@@ -1,6 +1,6 @@
-//! In a `<text>`'s content, a component with no value to show (a `<line>`)
-//! is a blank with a warning at the reference (`doenet-w0203`,
-//! REFERENCES-2.2), not an error.
+//! In a `<text>`'s content, a component with no value to show (a
+//! `<circle>`) is a blank with an error at the reference (`doenet-w0203`,
+//! REFERENCES-2.2); a `<line>` is its equation (#5187).
 
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
@@ -11,18 +11,34 @@ fn codes(doc: &Document) -> Vec<&str> {
     doc.diagnostics().iter().map(|d| d.code).collect()
 }
 
-/// A line alone, and a line among text: a blank in its place.
+/// A circle alone, and a circle among text: a blank in its place.
 #[test]
-fn a_line_in_a_text_is_a_blank_with_a_warning() {
-    let alone =
-        load(r#"<line name="l" through="(0,0) (1,1)"/><p name="p"><text>$l</text></p>"#).unwrap();
-    assert_eq!(shown(&alone, "p"), "＿");
-    assert_eq!(codes(&alone), ["doenet-w0203"]);
-    let among =
-        load(r#"<line name="l" through="(0,0) (1,1)"/><p name="p"><text>a $l b</text></p>"#)
-            .unwrap();
-    assert_eq!(shown(&among, "p"), "a ＿ b");
-    assert_eq!(codes(&among), ["doenet-w0203"]);
+fn a_circle_in_a_text_is_a_blank_with_an_error() {
+    for (content, want) in [("$c", "＿"), ("a $c b", "a ＿ b")] {
+        let doc = load(&format!(
+            r#"<circle name="c"/><p name="p"><text>{content}</text></p>"#
+        ))
+        .unwrap();
+        assert_eq!(shown(&doc, "p"), want);
+        assert_eq!(codes(&doc), ["doenet-w0203"]);
+    }
+}
+
+/// A line is its equation, as in a math, in a label too, its own included
+/// (REFERENCES-2.2, #5187).
+#[test]
+fn a_line_in_a_text_or_a_label_is_its_equation() {
+    let doc = load(
+        r#"<line name="l" through="(0,0) (1,1)"><label>$l</label></line><group name="g">$l</group>
+           <point name="P"><label>a $l</label></point>
+           <p name="p"><text>$l</text>|<text>a $l b</text>|<text>$g</text>|$l.label|$P.label</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        shown(&doc, "p"),
+        "0 = -x + y|a 0 = -x + y b|0 = -x + y|0 = -x + y|a 0 = -x + y"
+    );
+    assert_eq!(codes(&doc), Vec::<&str>::new());
 }
 
 /// A property of the line is a value, shown as before.

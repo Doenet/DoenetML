@@ -111,7 +111,7 @@ spec! {
     case "text that does not parse is a warning and a blank (DIAGNOSTICS-2.2); a missing operand is a blank, with a warning" {
         doenet r#"<math name="m">(1 + 2</math><math name="b">3 +</math><boolean name="k">isblank($m)</boolean>"#;
         diagnostics["cells-bad-math", "cells-missing-operand"]
-        expect { "b.expr" = "3+", "k.value" = 1 }
+        expect { "b.expr" = "3 + ＿", "k.value" = 1 }
     }
 
     case "a relation or a connective over references is held as written" {

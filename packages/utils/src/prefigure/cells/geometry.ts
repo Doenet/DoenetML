@@ -686,14 +686,9 @@ const angle: CellsAdapter = (el) => {
 function graphText(textType: string): CellsAdapter {
     return (el) => {
         const p = el.data.props;
-        // An entry a list makes has no anchor in the view yet, neither
-        // coordinate a number (#5799): it is drawn at the origin, where one
-        // that writes none is. So is an anchor written with neither.
-        const written = viewPoint(p.numericalAnchor);
-        const anchor =
-            written === undefined || written.every(Number.isNaN)
-                ? [0, 0]
-                : written;
+        // At the origin where it sends none; one with a coordinate that is no
+        // number isn't drawn (`graph.anchor`).
+        const anchor = viewPoint(p.numericalAnchor) ?? [0, 0];
         const sv: PrefigureStateValues = {
             anchor: me.fromAst(["tuple", ...anchor]),
             positionFromAnchor: p.positionFromAnchor,
@@ -701,7 +696,11 @@ function graphText(textType: string): CellsAdapter {
                 p.selectedStyle as PrefigureStateValues["selectedStyle"],
         };
         if (textType === "text" || textType === "number") {
-            sv.text = p.value ?? p.text;
+            // A boolean is its word, `true` or `false` (boolean.text).
+            sv.text =
+                typeof p.value === "boolean"
+                    ? String(p.value)
+                    : (p.value ?? p.text);
         } else if (textType === "label") {
             sv.value = p.value;
             sv.hasLatex = p.hasLatex;
@@ -714,6 +713,28 @@ function graphText(textType: string): CellsAdapter {
         return { ...descendant(el, el.name, sv), textType };
     };
 }
+
+/**
+ * The values the cells core sends by the name of their tag and the JS core as
+ * a `<number>`, a `<math>` or, for a boolean, a text, with the text type each
+ * is drawn as.
+ */
+const CELLS_GRAPH_TEXT_TYPES: Record<string, string> = {
+    and: "text",
+    boolean: "text",
+    iff: "text",
+    implies: "text",
+    indexOf: "math",
+    isBetween: "text",
+    isBlank: "text",
+    isInteger: "text",
+    isNumber: "text",
+    not: "text",
+    or: "text",
+    searchSorted: "math",
+    substitute: "math",
+    xor: "text",
+};
 
 export const GEOMETRY_ADAPTERS: CellsAdapterTable = {
     point,
@@ -732,9 +753,9 @@ export const GEOMETRY_ADAPTERS: CellsAdapterTable = {
     angle,
     // Each drawn as the text type it is or inherits from (`graphTextType`).
     ...Object.fromEntries(
-        Object.entries(GRAPH_TEXT_TYPES).map(([name, textType]) => [
-            name,
-            graphText(textType),
-        ]),
+        Object.entries({
+            ...GRAPH_TEXT_TYPES,
+            ...CELLS_GRAPH_TEXT_TYPES,
+        }).map(([name, textType]) => [name, graphText(textType)]),
     ),
 };

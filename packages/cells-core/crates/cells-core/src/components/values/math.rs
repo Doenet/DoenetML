@@ -591,6 +591,16 @@ pub(crate) const NUMBER_AS_MATH: OpSpec = OpSpec::Sym(SymKind::NumberAsMath {
     symbolic: true,
 });
 
+/// The number one of `ty` holds as the math it is, where another of what is
+/// chosen among holds math: what is written to it goes to the number, a math
+/// that is no number only to a `<math>`'s (ADR 0139).
+pub(crate) fn chosen_as_math(ty: Option<ComponentType>) -> OpSpec {
+    OpSpec::Sym(SymKind::NumberAsMath {
+        writes: true,
+        symbolic: ty == Some(ComponentType::Math),
+    })
+}
+
 /// The number in `port` as math with `post` applied, for one that may be
 /// written a math that is no number (ADR 0139): what is written to it goes to
 /// the number as it is, and shows with `post`.

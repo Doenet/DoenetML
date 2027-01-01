@@ -778,7 +778,21 @@ impl<'c> Stamp<'c> {
             At::Comp(Comp::Made(w)) if self.c.counts_a_case(p) => self.g.made[w as usize].owner,
             _ => None,
         };
+        let entry = match at {
+            At::Comp(Comp::Elem(rt, e)) if rt == t => self.c.plans.entry_read_through(p, t, e),
+            _ => None,
+        };
         let (mut nodes, mut label) = self.port_targets_of(p, at, prop, label, t, expected);
+        let written_at = self.c.plans.refs[p.index()].node;
+        if self.c.plans.credit_refs.contains_key(&written_at)
+            && let [Some(value)] = nodes[..]
+        {
+            self.g.credits.push((value, written_at));
+        }
+        // A property of an entry: nothing while the entry isn't there.
+        if let Some(q) = entry {
+            (nodes, label) = self.while_present(q, nodes, label, t);
+        }
         // How many a list that a case holds has: none while no case is
         // shown.
         if let Some(cc) = case_of
@@ -802,6 +816,27 @@ impl<'c> Stamp<'c> {
             *node = self.shown(op, *node, &label, t);
         }
         (nodes, Label::new())
+    }
+
+    /// `nodes`, read with `label`, while what plan `q` names is there;
+    /// nothing while it isn't (#4378), as a build makes them.
+    fn while_present(
+        &mut self,
+        q: RefId,
+        mut nodes: Vec<Option<GraphNode>>,
+        label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Label) {
+        match self.present(q, t).0 {
+            Present::Always => (nodes, label),
+            Present::Never => (vec![None; nodes.len()], label),
+            Present::When(there) => {
+                for node in nodes.iter_mut().flatten() {
+                    *node = self.choose_over(there, &[], &[*node], &label, false, t);
+                }
+                (nodes, Label::new())
+            }
+        }
     }
 
     /// What `node`, read with `label`, holds, through `op`, where no
@@ -903,6 +938,10 @@ impl<'c> Stamp<'c> {
             At::Comp(c) if !self.c.plans.refs[p.index()].entries.is_empty() => Some(*c),
             _ => None,
         };
+        let of_component = match &at {
+            At::Comp(c) if !prop.is_some_and(|rp| rp.of.prop_is_integer(&rp.name())) => Some(*c),
+            _ => None,
+        };
         let (nodes, label) = match coords {
             Some((kind, inputs, label)) => {
                 let inputs: Vec<GraphNode> =
@@ -925,6 +964,7 @@ impl<'c> Stamp<'c> {
                 n: 1,
                 kinds: 0,
                 booleans: true,
+                writes: false,
             });
             let s = self.op(t, spec, vec![one]);
             self.label(s, one, &label);
@@ -963,15 +1003,10 @@ impl<'c> Stamp<'c> {
             let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
             let s = self.op(t, spec, vec![expr, node, nan]);
             self.label(s, node, &label);
-            // Past the live end of a list, no entry to be one, as a build
-            // has it (#4378).
-            if let Some(c) = of_list {
-                let k = self.c.plans.refs[p.index()]
-                    .entries
-                    .first()
-                    .and_then(|e| e.index.constant_value());
-                let s = self.gated(At::Comp(c), k, s, &Label::new(), t);
-                return (vec![Some(s)], Label::new());
+            // Past the end of a list, no entry to be one, as a build has it
+            // (#4378).
+            if of_list.is_some() {
+                return self.while_present(p, vec![Some(s)], Label::new(), t);
             }
             return (vec![Some(s)], Label::new());
         }
@@ -991,6 +1026,10 @@ impl<'c> Stamp<'c> {
             self.label(s, expr, &label);
             return (vec![Some(s)], Label::new());
         }
+        // The settings of the list, not an entry of it, or of the component
+        // whose property it is, whose value brings them (`$P.x.text`, a math
+        // input's 10 digits, INHERITANCE-1.8).
+        let shows_by = of_list.or(of_component);
         let mut inputs = vec![expr, node];
         let mut settings = Vec::new();
         for name in [
@@ -1001,10 +1040,15 @@ impl<'c> Stamp<'c> {
             "avoidScientificNotation",
             "displayBlanks",
         ] {
-            // The list's own setting, not an entry of it.
-            let setting = of_list.and_then(|c| {
-                let pi = self.component_type(c).prop_index(name)?;
-                (pi < self.n_public(c)).then(|| self.slot(c, pi))
+            let setting = shows_by.and_then(|c| {
+                let ty = self.component_type(c);
+                match ty.prop_index(name) {
+                    Some(pi) => (pi < self.n_public(c)).then(|| self.slot(c, pi)),
+                    None => {
+                        let op = crate::components::derived::display_echo(ty, name)?;
+                        Some(self.echo_node(At::Comp(c), t, op, 0))
+                    }
+                }
             });
             settings.extend(setting);
             inputs.push(setting.unwrap_or(nan));
@@ -2023,14 +2067,14 @@ impl<'c> Stamp<'c> {
             out.push(match expr {
                 Some(expr) => expr,
                 None if n == missing || self.value_type(n) != PortType::Num => n,
-                None => self.op(
-                    t,
-                    OpSpec::Sym(SymKind::NumberAsMath {
-                        writes: false,
-                        symbolic: false,
-                    }),
-                    vec![n],
-                ),
+                None => {
+                    let ty = self.comp_of(n).map(|(c, _)| self.component_type(c));
+                    self.op(
+                        t,
+                        crate::components::values::math::chosen_as_math(ty),
+                        vec![n],
+                    )
+                }
             });
         }
         Some(out)

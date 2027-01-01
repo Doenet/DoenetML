@@ -861,6 +861,9 @@ impl ComponentType {
                 ("height", Is(Text)),
             ],
             SubsetOfRealsInput => &[
+                ("width", Is(Text)),
+                ("height", Is(Text)),
+                ("xLabel", Is(Text)),
                 ("subsetValue", Is(SubsetOfReals)),
                 ("subsetEntered", Is(Math)),
                 ("points", Is(Math)),

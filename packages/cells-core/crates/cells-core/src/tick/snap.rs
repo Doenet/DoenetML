@@ -565,7 +565,7 @@ fn vertex_sub(
             let Some(cp) = nearest_on_segment(a, &[p1, p2], s) else {
                 continue;
             };
-            let d2 = dist2(cp, a);
+            let d2 = scaled_dist2(cp, a, s);
             if d2.partial_cmp(&closest) != Some(std::cmp::Ordering::Less) {
                 continue;
             }
@@ -587,9 +587,9 @@ fn vertex_sub(
                     }
                     let m = [fixed[0] + disp[0] * ratio, fixed[1] + disp[1] * ratio];
                     let (cand, d2) = if o == v1 {
-                        ([m, p2], dist2(p1, m))
+                        ([m, p2], scaled_dist2(p1, m, s))
                     } else {
-                        ([p1, m], dist2(p2, m))
+                        ([p1, m], scaled_dist2(p2, m, s))
                     };
                     if d2 < closest {
                         closest = d2;
@@ -648,7 +648,8 @@ fn constrain_edges(
     let mut moved: Vec<(usize, f64, [Pt; 2])> = Vec::new();
     for (k, e) in edges.iter().enumerate() {
         if let Some(c) = attract_segment(*e, allow_rotation, t2, att, p.scales) {
-            moved.push((k, dist2(e[0], c[0]) + dist2(e[1], c[1]), c));
+            let off = scaled_dist2(e[0], c[0], p.scales) + scaled_dist2(e[1], c[1], p.scales);
+            moved.push((k, off, c));
         }
     }
     if moved.is_empty() {
@@ -729,7 +730,9 @@ fn nearest_attracted(
     best.map(|c| (min, c))
 }
 
-/// `findAttractedSegmentPoints`.
+/// `findAttractedSegmentPoints`, but with how far off measured by the axis
+/// scales, as every distance the threshold judges is (INTERACTION-2.5,
+/// #5695).
 fn attracted_points(
     p1: Pt,
     p2: Pt,
@@ -750,7 +753,7 @@ fn attracted_points(
     }
     let (orig, new) = (dist2(p1, p2), dist2(n1, n2));
     if (orig - new).abs() < EPS2 {
-        let d2 = dist2(n1, p1) + dist2(n2, p2);
+        let d2 = scaled_dist2(n1, p1, s) + scaled_dist2(n2, p2, s);
         return within(d2, t2).then_some((d2, [n1, n2]));
     }
     if new > orig {
@@ -765,7 +768,7 @@ fn attracted_points(
     let x1 = [n2[0] + (n1[0] - n2[0]) * e1, n2[1] + (n1[1] - n2[1]) * e1];
     let x2 = [n1[0] + (n2[0] - n1[0]) * e2, n1[1] + (n2[1] - n1[1]) * e2];
     onto_line(x1, x2, EPS2, target, s, false)?;
-    let d2 = dist2(x1, p1) + dist2(x2, p2);
+    let d2 = scaled_dist2(x1, p1, s) + scaled_dist2(x2, p2, s);
     within(d2, t2).then_some((d2, [x1, x2]))
 }
 
@@ -781,11 +784,11 @@ fn onto_line(
     not_one_sided: bool,
 ) -> Option<(Pt, Pt)> {
     let n1 = nearest_on_line(p1, target, s)?;
-    if !within(dist2(n1, p1), t2) {
+    if !within(scaled_dist2(n1, p1, s), t2) {
         return None;
     }
     let n2 = nearest_on_line(p2, target, s)?;
-    if !within(dist2(n2, p2), t2) {
+    if !within(scaled_dist2(n2, p2, s), t2) {
         return None;
     }
     if not_one_sided {
@@ -953,6 +956,24 @@ mod tests {
         requested[2] = None;
         let w = snap_group(&members, &current, &requested, &P);
         assert_eq!(w[0], vec![(PointIdx::new(0), [10.0, 10.0])]);
+    }
+
+    /// With `relativeToGraphScales` a segment is attracted to a point beside
+    /// its middle, and to a shorter one, by a fraction of the graph, as it
+    /// is to a longer one (INTERACTION-2.5, #5695).
+    #[test]
+    fn an_edge_is_measured_by_the_graph_scales() {
+        let p = Params::new(0.125, 0.0, true, [-4.0, 4.0, -8.0, 8.0]);
+        let point: (Shape, &[Pt]) = (Shape::Point, &[[0.0, 0.0]]);
+        let shorter: (Shape, &[Pt]) = (Shape::Open, &[[-0.5, 0.0], [0.5, 0.0]]);
+        let longer: (Shape, &[Pt]) = (Shape::Open, &[[-3.5, 0.0], [3.5, 0.0]]);
+        for other in [point, shorter, longer] {
+            for (y, want) in [(1.25, 0.0), (2.25, 2.25)] {
+                let mut t = [[-2.0, y], [2.0, y]];
+                snap(Shape::Open, false, &mut t, None, &group(&[other]), &p);
+                close(&t, &[[-2.0, want], [2.0, want]]);
+            }
+        }
     }
 
     #[test]

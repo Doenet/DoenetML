@@ -12,6 +12,7 @@ import {
     axisLabelAttributes,
     labelAttributes,
     labelPlacement,
+    standTextsOnTheirBottom,
     syncAxisLabel,
     syncLabel,
     type DrawnLabel,
@@ -219,5 +220,31 @@ describe("an axis's label", () => {
                 alignment: "right",
             }),
         ).toMatchObject({ position: "lft", offset: [10, 5], anchorX: "left" });
+    });
+});
+
+describe("where a label stands", () => {
+    test("one anchored at its bottom stands on its line's bottom, as an HTML text does", () => {
+        board.options.text.display = "internal";
+        standTextsOnTheirBottom(board);
+        const dy = (anchorY: "top" | "bottom" | "middle") =>
+            board
+                .create("text", [1, 1, "A"], { anchorY })
+                .rendNode.getAttribute("dy");
+        expect(dy("bottom")).toBe("-0.25em");
+        expect(dy("middle")).toBe("0.6ex");
+        expect(dy("top")).toBe("1.6ex");
+    });
+
+    test("a function's or a curve's is by its labelPosition, `upperRight` unless written", () => {
+        expect(labelAttributes("curve", {}, "red")).toMatchObject({
+            position: "urt",
+            anchorX: "right",
+        });
+    });
+
+    test("an angle's is turned away from its arc by JSXGraph", () => {
+        const { anchorX, anchorY } = labelAttributes("angle", {}, "red");
+        expect([anchorX, anchorY]).toEqual(["auto", "auto"]);
     });
 });

@@ -774,7 +774,12 @@ export function CypressTest() {
                 autoSubmit,
             },
             attemptNumber,
-            initialState: initialState ?? keptState,
+            // `null` when the page keeps the state and has none yet: nothing is
+            // saved, so the viewer needn't ask a host and wait for its answer.
+            initialState:
+                initialState ??
+                keptState ??
+                (hostKeepsState ? null : undefined),
             // The last report, and at `pagehide` one still held back, reach
             // a callback before the page is gone, as a message would not.
             reportScoreAndStateCallback: hostKeepsState

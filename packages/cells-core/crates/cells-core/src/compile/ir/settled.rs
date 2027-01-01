@@ -325,6 +325,10 @@ pub(in crate::compile) struct Settled {
     /// spreadsheet read as points that a `<list extend="$s.pointsInCells">`
     /// holds, an entry each, row by row (#5253).
     pub(in crate::compile) grid_point_lists: HashMap<(TemplateId, ElemId), Vec<RefId>>,
+    /// Of those of the row or column an index a value gives names, the
+    /// reference to how many places it has, which names nothing while the
+    /// index names none (#2970).
+    pub(in crate::compile) grid_line_lengths: HashMap<(TemplateId, ElemId), RefId>,
     /// By (template, answer), each `<collect isResponse>` in its whens
     /// (#3668): one response of what it collects, counted as a response
     /// per component it collects.
@@ -398,6 +402,10 @@ pub(in crate::compile) struct Settled {
     /// outlining made of an index that is an expression (`$l[round($s+3)]`,
     /// CORE-REQUESTS row 134): the index reads its value, rounded.
     pub(in crate::compile) index_exprs: HashMap<(TemplateId, NodeId), ElemId>,
+    /// By (template, scope, reference), the hidden component of the list
+    /// entry whose property the reference reads (`$l[2].matrixSize`,
+    /// #4378), and the place of the indexed name in its path.
+    pub(in crate::compile) entry_rows: HashMap<(TemplateId, ElemId, NodeId), (ElemId, usize)>,
     /// By an unlinked container copy: the element written in the source
     /// whose DoenetML its content is read from, through the extends and
     /// copies its referent is made by. A name that DoenetML writes and
@@ -466,6 +474,12 @@ pub(in crate::compile) struct Settled {
     /// The copies that write children, each holding what each case or option
     /// it names holds beside them (#5918).
     pub(in crate::compile) holds_contents: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// Of the copies that hold what each case or option holds
+    /// ([`Self::holds_contents`]), the attributes the components there write
+    /// differently, or by a reference, each a reference to that attribute of
+    /// the one shown (#5918).
+    pub(in crate::compile) attrs_of_cases:
+        crate::fx::HashMap<(TemplateId, ElemId), Vec<(String, RefId)>>,
     /// The tags made of a container a conditional's cases or a select's
     /// options each hold (`<table extend="$s.t"/>`), each a group around
     /// the choice that stands for it, by that choice (#5918).

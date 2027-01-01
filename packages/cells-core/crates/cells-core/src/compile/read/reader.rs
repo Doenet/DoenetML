@@ -80,6 +80,9 @@ pub(in crate::compile) struct Arenas {
     /// written with, by node: each an error where nothing changes the math
     /// (DIAGNOSTICS-2.7, #5341).
     pub(in crate::compile) past_written: crate::fx::HashSet<NodeId>,
+    /// The references that are the whole of a `credit`, by node, with the
+    /// element it is written on, and whether it names a text (#5410).
+    pub(in crate::compile) credit_refs: HashMap<NodeId, (NodeId, bool)>,
     /// Those of them an earlier compile found nothing gives an entry.
     pub(in crate::compile) never_given: crate::fx::HashSet<NodeId>,
     /// The elements an action calls (`<callAction target="$P">`), by node:
@@ -196,6 +199,10 @@ pub(in crate::compile) struct Arenas {
     /// Whether the reference is a function an evaluation names, read by its
     /// props through a choice's interface, never through a stand-in.
     pub(in crate::compile) evaluated: bool,
+    /// Whether the reference names what its element waits on
+    /// (`triggerWith="$a"`): an action named in every case is no stand-in
+    /// there, but each case's (#3163).
+    pub(in crate::compile) waited_on: bool,
     /// The functions an evaluation names, each read by its props alone: the
     /// plan of the whole one makes no stand-in for it (ADR 0143).
     pub(in crate::compile) evaluated_refs: crate::fx::HashSet<RefId>,
@@ -350,6 +357,16 @@ impl<'a> Reader<'a> {
         Reader(SourceReader { dast, settled })
     }
 
+    /// The attributes `e`, which holds what a case or an option holds, reads
+    /// from the component shown (`Settled::attrs_of_cases`).
+    pub(in crate::compile) fn attrs_of_cases(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [(String, RefId)] {
+        (self.settled.attrs_of_cases.get(&(t, e))).map_or(&[], |attrs| &attrs[..])
+    }
+
     /// What outlining settled.
     pub(in crate::compile) fn settled(&self) -> &'a Settled {
         self.0.settled
@@ -400,6 +417,12 @@ impl<'a> SourceReader<'a> {
     /// is the source of (`Settled::marked_names`).
     pub(in crate::compile) fn marked_name(&self, node: NodeId) -> Option<&'a StrId> {
         self.settled.marked_names.get(&node)
+    }
+
+    /// Whether an input that records a value of its own at a submission (a
+    /// `<parsons>`) names answer `e` of template `t` with `forAnswer`.
+    pub(in crate::compile) fn has_for_answer_recorder(&self, t: TemplateId, e: ElemId) -> bool {
+        (self.settled.for_answer_recorders.get(&(t, e))).is_some_and(|made| !made.is_empty())
     }
 
     /// The names of the components marked `isResponse` that are made from
@@ -519,6 +542,13 @@ impl<'a> SourceReader<'a> {
             .grid_point_lists
             .get(&(t, e))
             .map(Vec::as_slice)
+    }
+
+    /// The reference to how many places the row or column has whose points
+    /// list `e` of template `t` holds, where an index a value gives names it
+    /// (`Settled::grid_line_lengths`, #2970).
+    pub(in crate::compile) fn grid_line_length(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.settled.grid_line_lengths.get(&(t, e)).copied()
     }
 
     /// Whether reference `m`, which an award's `referencesAreResponses`

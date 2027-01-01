@@ -53,6 +53,7 @@ import { cellsWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
     AnswerChange,
+    SubmissionContext,
     Attempt,
     Update,
     ComponentIdx,
@@ -270,6 +271,9 @@ export class CellsDocument implements DoenetDocument {
     /** The JavaScript viewer's `force*` props, which the host's viewer
      * gives apart from the API's flags (`setForceFlags`). */
     _force: ForceFlags = {};
+    /** The host's `initializeCounters`, which its viewer gives apart from
+     * the API's attempt (`setInitializeCounters`, #3996). */
+    _initializeCounters: Record<string, number> | undefined;
     _attempt: Attempt = {};
     _locale: LocaleData | undefined;
     /** The reader's style overrides, as JSON (`setStyleOverrides`). */
@@ -483,6 +487,12 @@ export class CellsDocument implements DoenetDocument {
      * loaded document takes them with `setFlags`. */
     setForceFlags(force: ForceFlags) {
         this._force = { ...force };
+    }
+
+    /** Number the document's divisions from the numbers `counters` gives
+     * (`CellsLoadOptions.initializeCounters`), from the next load on. */
+    setInitializeCounters(counters: Record<string, number> | undefined) {
+        this._initializeCounters = counters;
     }
 
     /** Set flags, and the JavaScript viewer's `force*` props (`force`,
@@ -1969,6 +1979,7 @@ export class CellsDocument implements DoenetDocument {
                     componentTypes,
                     numSubmissions,
                     numAttemptsLeft,
+                    context: event.context as unknown as SubmissionContext,
                 });
             }
         }
@@ -2038,6 +2049,7 @@ export class CellsDocument implements DoenetDocument {
                 ? { maxNumAttempts: this._attempt.maxNumAttempts }
                 : {}),
             autoSubmit: this._attempt.autoSubmit ?? false,
+            initializeCounters: this._initializeCounters,
             // A document that renders computes what its renderers and
             // graders read; one that does not is read by property, so it
             // computes every prop.

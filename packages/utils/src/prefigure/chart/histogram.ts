@@ -32,6 +32,7 @@ import {
 import {
     autoAxisBounds,
     niceTickStep,
+    pastBounds,
     reconcileBounds,
     snapNumber,
     tickAtOrBeyond,
@@ -115,6 +116,8 @@ export type HistogramChartGeometry = {
      * author's cut points can leave any: chosen bins cover the data.
      */
     uncountedValues: number;
+    /** Whether there is any observation at all, in a bin or not. */
+    hasObservations: boolean;
     /** How many series past the first were not drawn. */
     undrawnSeries: number;
     /**
@@ -634,8 +637,8 @@ export function computeHistogramChartGeometry({
     const [yMin, yMax] = reconcileBounds(
         yMinAttr,
         yMaxAttr,
-        autoYMin,
-        autoYMax,
+        [autoYMin, autoYMax],
+        true,
     );
 
     // The bars fill the horizontal axis, so its bounds are the outermost cut
@@ -666,8 +669,8 @@ export function computeHistogramChartGeometry({
     const [xMin, xMax] = reconcileBounds(
         xMinAttr,
         xMaxAttr,
-        autoXMin,
-        autoXMax,
+        [autoXMin, autoXMax],
+        minStep === 1,
     );
 
     const wholeEdges = edges.every((edge) => Number.isInteger(edge));
@@ -690,6 +693,7 @@ export function computeHistogramChartGeometry({
         ),
         undrawnValues,
         uncountedValues,
+        hasObservations: observations.length > 0,
         undrawnSeries: Math.max(series.length - 1, 0),
         binsProblem,
     };
@@ -716,6 +720,31 @@ function binWidth(lower: number, upper: number): number {
         return snapped;
     }
     return lower > 0 ? Number.MAX_VALUE - lower : Number.MAX_VALUE;
+}
+
+/**
+ * Whether any of a bin's bar lies in the box. The count of one wholly past a
+ * bound isn't printed or said.
+ */
+function binSeen(
+    { lower, upper, count }: HistogramBinGeometry,
+    [xMin, yMin, xMax, yMax]: HistogramChartGeometry["bounds"],
+): boolean {
+    return (
+        !pastBounds(lower, upper, xMin, xMax) &&
+        !pastBounds(0, count, yMin, yMax)
+    );
+}
+
+/**
+ * Whether the series has a bar for a legend to name: it has values, and a bar
+ * in the box. With no values the bins are still drawn, but not for it.
+ */
+export function histogramSeriesSeen(geometry: HistogramChartGeometry): boolean {
+    return (
+        geometry.hasObservations &&
+        geometry.bins.some((bin) => binSeen(bin, geometry.bounds))
+    );
 }
 
 /**
@@ -798,8 +827,9 @@ export function createHistogramChartPrefigureXML({
     const valueLabelElements: string[] = [];
 
     for (const bin of geometry.bins) {
+        const seen = binSeen(bin, geometry.bounds);
         const handle = `bin-${bin.index + 1}`;
-        if (keyHandle === null) {
+        if (seen && keyHandle === null && geometry.hasObservations) {
             keyHandle = handle;
         }
 
@@ -821,14 +851,20 @@ export function createHistogramChartPrefigureXML({
             `<rectangle at="${escapeXml(handle)}" lower-left="${escapeXml(lowerLeft)}" dimensions="${escapeXml(dimensions)}" cliptobbox="yes"${barAttrs ? ` ${barAttrs}` : ""} />`,
         );
 
+        if (!seen) {
+            continue;
+        }
+
         if (displayValues) {
             // Above the bar, centered on it — the same placement a bar chart's
             // value labels take, and for the same reason: at the far end of
             // what is being measured, outside it. A count is never negative, so
             // there is no bar hanging below the baseline to label underneath.
-            const anchor = `(${formatNumber(snapNumber(bin.lower + width / 2, width))},${formatNumber(bin.count)})`;
+            // One cut off at the top has it at that edge, inside the box.
+            const cut = bin.count > yMax;
+            const anchor = `(${formatNumber(snapNumber(bin.lower + width / 2, width))},${formatNumber(cut ? yMax : bin.count)})`;
             valueLabelElements.push(
-                `<label anchor="${escapeXml(anchor)}" alignment="north" ${THEME_AWARE_LABEL_COLOR_ATTR}>${escapeXml(formatNumber(bin.count) ?? "")}</label>`,
+                `<label anchor="${escapeXml(anchor)}" alignment="${cut ? "south" : "north"}" ${THEME_AWARE_LABEL_COLOR_ATTR}>${escapeXml(formatNumber(bin.count) ?? "")}</label>`,
             );
         }
 

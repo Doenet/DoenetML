@@ -278,6 +278,9 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
     /// The indexed references a collect gathers while a slot holds 1.
     pub(in crate::build) present: Vec<(SlotId, (ScopeId, NodeId), bool)>,
+    /// Each option's weight its scope decides, by what names it in every
+    /// build, and the weight drawn by (`Structure::weights`).
+    pub(in crate::build) weights: Vec<(SlotId, (ScopeId, NodeId), u32)>,
     /// The `$ref` children that name a math held as a number, and their
     /// copies (`RefPlan::names_a_math`).
     pub(in crate::build) math_refs: HashSet<CompIdx>,
@@ -487,6 +490,9 @@ pub(in crate::build) struct Expanded<'c> {
     /// The indexed references a collect gathers while a slot holds 1:
     /// that slot, what names each in every build, and whether it was.
     pub(in crate::build) present: Vec<(SlotId, (ScopeId, NodeId), bool)>,
+    /// Each option's weight its scope decides, by what names it in every
+    /// build, and the weight drawn by (`Structure::weights`).
+    pub(in crate::build) weights: Vec<(SlotId, (ScopeId, NodeId), u32)>,
     pub(in crate::build) sites: Vec<SiteComp>,
     pub(in crate::build) missing: Option<SlotId>,
     /// One slot per constant an operator or a hold reads, by the value's
@@ -696,6 +702,7 @@ impl<'c> Builder<'c> {
             stand_ins,
             lengths,
             present,
+            weights,
             sites,
             missing,
             consts,
@@ -741,6 +748,7 @@ impl<'c> Builder<'c> {
             stand_ins,
             lengths,
             present,
+            weights,
             sites,
             missing,
             consts,
@@ -1000,6 +1008,7 @@ impl<'c> Builder<'c> {
                 settings_from: Default::default(),
                 of_property: Default::default(),
                 holds_input: Default::default(),
+                unscored: Default::default(),
                 hidden_with: Default::default(),
                 hidden_around: Default::default(),
                 pieces: Default::default(),
@@ -1036,6 +1045,7 @@ impl<'c> Builder<'c> {
             gates: Vec::new(),
             lengths: Vec::new(),
             present: Vec::new(),
+            weights: Vec::new(),
             math_refs: Default::default(),
             entry_watch: None,
             watched_live: None,

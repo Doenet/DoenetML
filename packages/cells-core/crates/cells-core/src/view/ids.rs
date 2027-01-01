@@ -126,13 +126,16 @@ impl View {
         let mut stack = vec![(doc.root, false, false)];
         while let Some((c, w, h)) = stack.pop() {
             let w = w || self.withholds(doc, c);
-            let h = h || doc.component_type(c).def().flags.hides_authored_order;
             if let Some(slot) = withheld.get_mut(c.index()) {
                 *slot = w;
             }
             if let Some(slot) = hides.get_mut(c.index()) {
                 *slot = h;
             }
+            // What it holds; its own place tells nothing of their order, and
+            // its id names it on its `submitted` event, the same on every
+            // load (SAVING-2.5, #3349).
+            let h = h || doc.component_type(c).def().flags.hides_authored_order;
             for child in doc.children(c) {
                 if let Child::Component(k) = child {
                     stack.push((k, w, h));

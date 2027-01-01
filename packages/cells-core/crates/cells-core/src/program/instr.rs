@@ -139,6 +139,10 @@ pub enum SymKind {
         kinds: u128,
         /// Whether the numbers are booleans.
         booleans: bool,
+        /// Whether a text is written back, each input its item: a `<text>`
+        /// whose whole content is one list (text.change). All of the items
+        /// or none; a text of another count writes nothing.
+        writes: bool,
     },
     /// The text of each of `n` inputs, as `Join` writes each, joined with
     /// `sep` (ADR 0058): a section's full number ("2.1") and its automatic
@@ -537,6 +541,15 @@ pub enum SymKind {
         /// Which bound: 0 `xMin`, 1 `yMin`, 2 `xMax`, 3 `yMax`.
         which: u8,
     },
+    /// Whether a series of a chart has something drawn for a legend to name,
+    /// 1 or 0, from the inputs of [`SymKind::ChartBound`]
+    /// ([`crate::program::chart_scale::series_seen`]).
+    ChartSeriesSeen {
+        /// How it is drawn.
+        kind: crate::program::chart_scale::ChartKind,
+        /// Which series, from 0.
+        series: u16,
+    },
     /// The value input 0 holds, read as a list's, its first `max` items
     /// where it has more: a list with `maxNumber` over a value (ACTIONS-1.4).
     /// Its inverse writes a value of at most `max` entries to input 0,
@@ -575,6 +588,9 @@ pub enum SymKind {
     LineMath {
         /// Which of them.
         of: crate::sym::LineMath,
+        /// Of a line from its coefficients, inputs 0 to 2, not its two
+        /// points (`y = m x + b`, #4066).
+        coeffs: bool,
     },
     /// `vy = m vx + k` of a slope `m` (input 0) and an intercept `k`
     /// (input 1) in the variables inputs 2 and 3, as the current core's
@@ -1074,8 +1090,8 @@ pub enum SymKind {
     /// The coefficients `(a, b, c)` of `a v1 + b v2 + c = 0` that the
     /// equation input 0 holds, linear in the symbols inputs 1 and 2 hold
     /// (math cells): three outputs, `a`, `b` and `c`, each NaN when the
-    /// value is no such equation (no `=`, not linear in them, another
-    /// free symbol). A `<line>` whose equation is a math value, a math
+    /// value is no such equation (no `=`, not linear in them), and a
+    /// symbolic number where another symbol is in it (#4066). A `<line>` whose equation is a math value, a math
     /// input's.
     LineCoeffs,
     /// The best-fit line through the points the list input 0 holds, a
@@ -2148,6 +2164,8 @@ impl SymKind {
             SymKind::PlaceText { .. } | SymKind::PlaceMath { .. } => 1,
             // The texts named, joined, to what it reads.
             SymKind::TextItemsNamed { .. } => 1,
+            // A text that is one list writes each item (text.change).
+            SymKind::Join { writes: true, .. } => u64::MAX,
             // A list of texts joined writes each it joins.
             SymKind::TextListJoin { .. } => u64::MAX,
             // A `<math>` of its entries writes each (ADR 0064 §1).
@@ -2615,6 +2633,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MathNumber) => 2,
             OpSpec::Sym(SymKind::MathIs { .. }) => 3,
             OpSpec::Sym(SymKind::AsWritten | SymKind::NumberAsWritten { .. }) => 3,
+            OpSpec::Sym(SymKind::LineMath { coeffs: true, .. }) => 3,
             OpSpec::Sym(SymKind::SlopeIntercept | SymKind::LineMath { .. }) => 4,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
                 if *coeffs {
@@ -2668,7 +2687,7 @@ impl OpSpec {
                 datum: ChartDatum::Outliers,
             }) => 1,
             OpSpec::Sym(SymKind::ChartData { .. }) => 2,
-            OpSpec::Sym(SymKind::ChartBound { .. }) => usize::MAX,
+            OpSpec::Sym(SymKind::ChartBound { .. } | SymKind::ChartSeriesSeen { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::Interpolate { n, .. }) => {
                 3 + INTERPOLATE_POINT_CELLS * *n as usize
             }
@@ -2850,7 +2869,9 @@ impl OpSpec {
             // Its size, then any number of entries.
             OpSpec::Sym(SymKind::Grid) => n >= 2,
             // The four bounds and the bins, then two per series.
-            OpSpec::Sym(SymKind::ChartBound { .. }) => n >= 5 && (n - 5).is_multiple_of(2),
+            OpSpec::Sym(SymKind::ChartBound { .. } | SymKind::ChartSeriesSeen { .. }) => {
+                n >= 5 && (n - 5).is_multiple_of(2)
+            }
             // Any number of entries, none included.
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => true,
             // The variable and any number of pieces.
@@ -3013,6 +3034,7 @@ mod arity {
                 n: 3,
                 kinds: 0,
                 booleans: false,
+                writes: false,
             }),
             OpSpec::Sym(SymKind::Order { n: 3, kinds: 0 }),
             OpSpec::Sym(SymKind::Tally {
@@ -3131,8 +3153,12 @@ mod arity {
                 datum: ChartDatum::Outliers,
             }),
             OpSpec::Sym(SymKind::ChartBound {
-                kind: crate::program::chart_scale::ChartKind::Point,
+                kind: crate::program::chart_scale::ChartKind::Point { line: false },
                 which: 0,
+            }),
+            OpSpec::Sym(SymKind::ChartSeriesSeen {
+                kind: crate::program::chart_scale::ChartKind::Pie,
+                series: 0,
             }),
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
@@ -3198,6 +3224,7 @@ mod arity {
             OpSpec::Sym(SymKind::SlopeIntercept),
             OpSpec::Sym(SymKind::LineMath {
                 of: crate::sym::LineMath::Slope,
+                coeffs: false,
             }),
             OpSpec::Sym(SymKind::NumberAsMath {
                 writes: false,
@@ -3564,6 +3591,7 @@ mod arity {
                     SymKind::TextListJoin { .. } => 153,
                     SymKind::ChartData { .. } => 170,
                     SymKind::ChartBound { .. } => 171,
+                    SymKind::ChartSeriesSeen { .. } => 180,
                     SymKind::TableSetting(_) => 179,
                 }
             }
@@ -3658,7 +3686,7 @@ mod arity {
                 OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
                 // The bounds and the bins, and one series.
-                OpSpec::Sym(SymKind::ChartBound { .. }) => 7,
+                OpSpec::Sym(SymKind::ChartBound { .. } | SymKind::ChartSeriesSeen { .. }) => 7,
                 OpSpec::Sym(
                     SymKind::EntriesList
                     | SymKind::EntriesVector

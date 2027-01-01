@@ -1967,6 +1967,9 @@ impl<'a> Planning<'a> {
         }
         // A list of a spreadsheet's places read as points: one each (#5253).
         if let Some(places) = self.rd.grid_point_list(t, x) {
+            if self.rd.grid_line_length(t, x).is_some() {
+                return None;
+            }
             return Some(places.len());
         }
         // A clone in a copied container (a module copy's `$a.binary`) has
@@ -2245,6 +2248,40 @@ impl<'a> Planning<'a> {
         n.map(|n| cut_at(n, max))
     }
 
+    /// An operator's operands `pieces`: references written side by side are
+    /// one, their product, as in a list (LISTS-1.6, #5686, #5718), where
+    /// each is a number or a math; of other values (points, texts,
+    /// booleans) each is its own.
+    pub(super) fn split_joined(&self, t: TemplateId, pieces: Vec<ListPiece>) -> Vec<ListPiece> {
+        let mut out = Vec::with_capacity(pieces.len());
+        for piece in pieces {
+            let ListPiece::Math(frags) = &piece else {
+                out.push(piece);
+                continue;
+            };
+            let refs: Option<Vec<RefId>> = frags
+                .iter()
+                .map(|f| match f {
+                    PieceFrag::Ref(p) => Some(*p),
+                    PieceFrag::Text(_) => None,
+                })
+                .collect();
+            let numeric = |&p: &RefId| {
+                matches!(
+                    self.rd.ref_value_kind(&self.ar, t, p),
+                    Some(ValueKind::Number | ValueKind::Math)
+                )
+            };
+            match refs {
+                Some(refs) if refs.len() > 1 && !refs.iter().all(numeric) => {
+                    out.extend(refs.into_iter().map(ListPiece::Reference))
+                }
+                _ => out.push(piece),
+            }
+        }
+        out
+    }
+
     /// The entries `pieces`, the children of element `e` of template `t`,
     /// contribute (ADR 0041, decision 9): a reference to a static sequence
     /// spliced into its entries, one past such a list's end dropped, and a
@@ -2263,6 +2300,10 @@ impl<'a> Planning<'a> {
         // The list a `<list type=…>` makes, not an operator that lists its
         // results (a `<tally>`, a `<cumulativeSum>`).
         let own = self.rd.own_row(t, e).component_type;
+        let pieces = match own.joins_references() {
+            true => self.split_joined(t, pieces),
+            false => pieces,
+        };
         // A capped typed list over a collection whose count is a cell
         // converts as its type does (ADR 0129, amended).
         let capped = own.live_len().is_some();

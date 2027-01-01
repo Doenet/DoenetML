@@ -1088,6 +1088,68 @@ impl RequestEngine<'_> {
         !number || self.sym.engine.evaluate(h, None).is_finite()
     }
 
+    /// What a write of `item`, its part of a text that is one list, asks of
+    /// `cell`, an item of `kind` (`program::texts`): the text, or the
+    /// number or the math it writes. None where the write would not land,
+    /// or the item can't hold it.
+    fn item_of_text(&mut self, cell: CellIdx, kind: u128, item: &str) -> Option<f64> {
+        use crate::program::texts::{KIND_MATH, KIND_TEXT};
+        // What the item is read from, through each operator that writes one
+        // input: a number's text to its number.
+        let (mut at, mut read) = (cell, kind);
+        for _ in 0..64 {
+            if self.program.holds.holds(at, self.cells) {
+                return None;
+            }
+            let Some(&Op::Sym(_, _, s, start)) = (self.program.producer_of(at))
+                .and_then(|p| self.program.instrs.get(p.index()))
+                .map(|ins| &ins.op)
+            else {
+                break;
+            };
+            let sym = self.program.syms.get(s.index())?.kind;
+            if sym.writes().count_ones() != 1 {
+                break;
+            }
+            if let (KIND_TEXT, SymKind::MathText { number, latex, .. }) = (read, sym) {
+                if latex {
+                    return None;
+                }
+                read = if number {
+                    crate::program::texts::KIND_NUMBER
+                } else {
+                    KIND_MATH
+                };
+            }
+            let k = sym.writes().trailing_zeros() as usize;
+            at = *self.program.operands_at(start, k + 1).get(k)?;
+        }
+        if !self.entry_lands(at) {
+            return None;
+        }
+        if read != KIND_TEXT {
+            let engine = &mut *self.sym.engine;
+            let h = engine.math_of_text(&crate::sym::display::unicode_to_super_subscripts(item));
+            // As one math or number takes a text: none that is no math, and
+            // a number only one with a value.
+            if read == KIND_MATH && engine.is_blank(h) && !item.is_empty() {
+                return None;
+            }
+            if read != KIND_MATH {
+                let v = engine.evaluate(h, None);
+                if engine.is_blank(h) || !v.is_finite() {
+                    return None;
+                }
+                if kind != KIND_TEXT {
+                    return Some(v);
+                }
+            } else if kind == KIND_MATH {
+                return Some(h.to_value());
+            }
+        }
+        self.sym.texts.as_mut().map(|t| t.intern(item))
+    }
+
     /// Whether `cell` is state no instruction computes: a write ends there.
     fn is_state(&self, cell: CellIdx) -> bool {
         self.program.producer_of(cell).is_none() && self.essentials.contains(&cell.index())
@@ -1749,6 +1811,44 @@ impl RequestEngine<'_> {
                             fits
                         }
                         _ => false,
+                    }
+                }
+                // A text that is one list: each item its part, split at the
+                // commas outside brackets, all of them or none
+                // (text.change, INTERACTION-1.3).
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Join { writes: true, .. }
+                    ) =>
+                {
+                    let SymKind::Join { n, kinds, .. } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, n as usize);
+                    let kinds = self.sym.engine.kinds(kinds, inputs.len());
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let want = (self.sym.texts.as_ref().and_then(|t| t.get(d)))
+                        .map(crate::program::text_ops::list_items)
+                        .filter(|want| want.len() == inputs.len());
+                    let values: Option<Vec<f64>> = want.and_then(|want| {
+                        (inputs.iter().zip(&want).enumerate())
+                            .map(|(k, (&c, item))| self.item_of_text(c, kinds.at(k), item))
+                            .collect()
+                    });
+                    match values {
+                        None => false,
+                        Some(values) => {
+                            for (&input, v) in inputs.iter().zip(values) {
+                                let have = self.cells[input.index()];
+                                if v != have {
+                                    produced.write(input, v);
+                                } else {
+                                    produced.keep(input, have);
+                                }
+                            }
+                            true
+                        }
                     }
                 }
                 // A subset of the reals: the desired subset, as the

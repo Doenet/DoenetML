@@ -1857,8 +1857,10 @@ list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType
 # so `type` on its extend is an error whatever its value (REFERENCES-1.9,
 # LISTS-2.8): the message suggests writing `type` on the source, when
 # $sourceIsList is `yes` (`$source` names a `<list>` that is no extend
-# itself), or a `copy`.
+# itself), or a `copy`. An `<angle>` ($attribute `radians` or `degrees`) has
+# its source's measure, and `inDegrees` says how that is shown.
 extend-attribute-changes-content = { $componentType ->
+        [angle] An `extend` of `{ $source }` has the measure of `{ $source }`, so it can't be given `{ $attribute }`. To choose whether the measure is shown in degrees, use `inDegrees`. To make an `<angle>` with a measure of its own, use `copy`.
         [list] An `extend` of `{ $source }` holds the same entries as `{ $source }`, read as `{ $source }` reads them, so it can't be given `{ $attribute }`. To read the entries as another type, { $sourceIsList ->
             [yes] write `{ $attribute }` on the `<list>` `{ $source }` names, or use `copy` to make a new `<list>`.
            *[other] use `copy` to make a new `<list>`.
@@ -3956,6 +3958,12 @@ parabola-through-points-above-one-another =
 parabola-through-points-may-stand-above-one-another =
     A reader can set where this `<parabola>`'s points are: while two of them stand one above the other, no parabola goes through them, and it is blank.
 
+angle-lines-never-meet =
+    The two lines of this `<angle>` never meet at one point, so it has no measure and is not drawn.
+
+angle-lines-may-not-meet =
+    The two lines of this `<angle>` don't meet at one point. Until a reader moves a point so that they do, the angle has no measure and is not drawn.
+
 cobweb-polyline-point-invalid =
     The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.
 
@@ -4303,8 +4311,18 @@ shape-reader-can-unmake =
        *[other]
             { $componentType ->
                 [circle] A reader can drag the three points this `<circle>` goes through into one line, where no circle goes through them: while they are in one line, the circle is blank.
+                [angle] A reader can move a point on a side of this `<angle>` to its vertex, where that side has no direction: while it is there, the angle has no measure and is not drawn.
+                [regularPolygon] A reader can move the two vertices this `<regularPolygon>` is given to one place, where they make no polygon: while they are there, the polygon is blank.
                *[other] A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank.
             }
+    }
+
+# Two points written at one place, which leave an <angle>'s side, or a
+# <regularPolygon>'s, no direction.
+shape-points-coincide =
+    { $componentType ->
+        [angle] A point on a side of this `<angle>` is the same point as its vertex, so the angle has no measure and is not drawn.
+       *[other] The two vertices this `<regularPolygon>` is given are the same point, so they do not make a polygon.
     }
 
 # An input bound to a graph's bound or scale, where the graph's `fixAxes` is
@@ -4666,6 +4684,26 @@ larger-than-can-be-built =
 # stay in English.
 attribute-needed-missing =
     `<{ $componentType }>` can't work without `{ $attribute }`, so it is an error. Write the attribute.
+
+# `ref`, `<annotation>`, `<graph>` and PreFigure stay in English. $reason is
+# `several` for a `ref` that names more than one thing, `outside` for one that
+# names what isn't in the graph, and `undrawn` for one of what isn't drawn.
+annotation-ref-not-usable =
+    { $reason ->
+        [several] A `ref` names one thing, and this names more, so it is ignored. Write an `<annotation>` for each.
+        [outside] What this `ref` names isn't in this `<graph>`, so it is ignored. It takes the graph or something drawn in it.
+       *[undrawn] PreFigure draws no object for what this `ref` names, so it is ignored. It takes the graph or something drawn in it.
+    }
+
+# The tags stay in English. $reason is `renderer` for `<annotations>` in a graph
+# not drawn by PreFigure, `second` for an `<annotation>` after the first, and
+# `hidden` for one whose `ref` names what is always hidden.
+annotation-never-read =
+    { $reason ->
+        [renderer] These `<annotations>` are never read: only a graph with `renderer="prefigure"` reads its annotations.
+        [second] This `<annotation>` can't be reached: a reader starts from the first one. Write one that holds the others.
+       *[hidden] This `<annotation>` is never read, because what its `ref` names is hidden.
+    }
 
 ode-system-no-equation =
     This `<odeSystem>` has no `<rightHandSide>`, so it has no equation to show or solve. Write each equation's right-hand side in a `<rightHandSide>` inside it.

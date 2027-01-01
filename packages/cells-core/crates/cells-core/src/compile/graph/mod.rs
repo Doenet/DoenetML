@@ -30,6 +30,7 @@
 
 use super::*;
 use crate::compile::FxMap;
+use crate::compile::ir::num_to_select_port;
 use crate::components::SameCell;
 use crate::components::{Collection, PropAt, PropSel};
 use crate::error::Error;
@@ -466,6 +467,9 @@ pub(crate) struct TemplateGraph {
     /// written with, and the math's node: an error where that can't change,
     /// else an info (DIAGNOSTICS-2.7, #5341).
     pub(crate) past_written: Vec<(GraphNode, RefId)>,
+    /// What each of the plans' `credit_refs` reads, with the reference's
+    /// node.
+    pub(crate) credits: Vec<(GraphNode, crate::dast::NodeId)>,
     /// Each index a value gives (`$l[$k]`) into the entries a list has,
     /// with how many it has and the node of its length where that can
     /// change: past the end, where the load fixes the index, a warning
@@ -1600,6 +1604,15 @@ impl<'c> Stamp<'c> {
             let count = self.g.port(t, e, pi);
             self.g.view_reads.push(count);
         }
+        // An option's weight its scope decides is read once built
+        // (`Structure::weights`).
+        for i in 0..def.weights_at.len() {
+            let port = num_to_select_port(self.component_type(Comp::Elem(t, e))) + 1 + i;
+            if port < self.g.n_ports[t.index()][e.index()] as usize {
+                let weight = self.g.port(t, e, port);
+                self.g.view_reads.push(weight);
+            }
+        }
         let mut cases = Vec::new();
         for b in branches {
             if reactive {
@@ -1816,10 +1829,7 @@ impl<'c> Stamp<'c> {
                                 }
                                 self.op(
                                     t,
-                                    OpSpec::Sym(SymKind::NumberAsMath {
-                                        writes: false,
-                                        symbolic: false,
-                                    }),
+                                    crate::components::values::math::chosen_as_math(Some(mt)),
                                     vec![value],
                                 )
                             }
@@ -2490,6 +2500,7 @@ impl<'c> Stamp<'c> {
                         n: crate::limits::byte(nodes.len()),
                         kinds: 0,
                         booleans: false,
+                        writes: false,
                     });
                     (Some(self.op(t, join, nodes)), label)
                 }

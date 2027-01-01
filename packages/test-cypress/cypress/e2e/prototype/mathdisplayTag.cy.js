@@ -8,7 +8,7 @@ import {
     toMathJaxString,
 } from "../../../src/util/mathDisplay";
 
-import { knownFailure, loadPrototype } from "./prototype";
+import { loadPrototype } from "./prototype";
 
 describe(
     "Prototype Math Display Tag Tests",
@@ -318,16 +318,12 @@ describe(
             checkEquationNumbering(3, 1);
         });
 
-        knownFailure(
-            "#2934",
-            "an aligned display has no anchor for its rows (#rm:1.eq), so a link to a row goes nowhere, until the core sends rowHtmlIds",
-            "dynamic numbered aligned equations",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("dynamic numbered aligned equations", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p>Number of equations 1: <mathInput prefill="2" name="m" /></p>
     <p>Number of equations 2: <mathInput prefill="1" name="n" /></p>
     
@@ -366,234 +362,219 @@ describe(
     </p>
     <lorem generateParagraphs="8" />
     `,
-                        },
-                        "*",
-                    );
+                    },
+                    "*",
+                );
+            });
+
+            cy.log("Test value displayed in browser");
+
+            function checkEquationNumbering(m, n) {
+                let counter = 1;
+
+                cy.get("#x")
+                    .scrollIntoView()
+                    .should("have.text", toMathJaxString(`x(${counter})`));
+                cy.get("#px").should(
+                    "have.text",
+                    `x: ${counter}, equation (${counter})`,
+                );
+                cy.get("#etx").should("have.text", `${counter}`);
+                cy.get("#rx").should("have.text", `(${counter})`);
+                cy.get("#rx").click();
+                cy.get("#x").then((el) => {
+                    let rect = el[0].getBoundingClientRect();
+                    expect(rect.top).gt(-1).lt(5);
                 });
 
-                cy.log("Test value displayed in browser");
-
-                function checkEquationNumbering(m, n) {
-                    let counter = 1;
-
-                    cy.get("#x")
-                        .scrollIntoView()
-                        .should("have.text", toMathJaxString(`x(${counter})`));
-                    cy.get("#px").should(
+                cy.window().then(async (win) => {
+                    cy.get("#ms").should(
                         "have.text",
-                        `x: ${counter}, equation (${counter})`,
+                        [
+                            ...[...Array(m).keys()]
+                                .map((v) => v + 1)
+                                .map((i) => toMathJaxString(`${i}m=${i + 10}`)),
+                            ...[...Array(m).keys()]
+                                .map((v) => v + 1)
+                                .map((i) => `(${counter + i})`),
+                        ].join(""),
                     );
-                    cy.get("#etx").should("have.text", `${counter}`);
-                    cy.get("#rx").should("have.text", `(${counter})`);
-                    cy.get("#rx").click();
-                    cy.get("#x").then((el) => {
-                        let rect = el[0].getBoundingClientRect();
-                        expect(rect.top).gt(-1).lt(5);
-                    });
-
+                });
+                for (let i = 1; i <= m; i++) {
                     cy.window().then(async (win) => {
-                        cy.get("#ms").should(
-                            "have.text",
-                            [
-                                ...[...Array(m).keys()]
-                                    .map((v) => v + 1)
-                                    .map((i) =>
-                                        toMathJaxString(`${i}m=${i + 10}`),
-                                    ),
-                                ...[...Array(m).keys()]
-                                    .map((v) => v + 1)
-                                    .map((i) => `(${counter + i})`),
-                            ].join(""),
-                        );
-                    });
-                    for (let i = 1; i <= m; i++) {
-                        cy.window().then(async (win) => {
-                            counter++;
-                            if (i <= 6) {
-                                cy.get(cesc(`#pm${i}`)).should(
-                                    "have.text",
-                                    `m${i}: ${counter}, equation (${counter})`,
-                                );
-                                cy.get(cesc(`#etm${i}`)).should(
-                                    "have.text",
-                                    `${counter}`,
-                                );
-                                cy.get(cesc(`#rm${i}`)).should(
-                                    "have.text",
-                                    `(${counter})`,
-                                );
-                                cy.get(cesc(`#rm${i}`)).click();
-                                cy.get(cesc(`#rm:${i}.eq`)).then((el) => {
-                                    let rect = el[0].getBoundingClientRect();
-                                    expect(rect.top).gt(-1).lt(5);
-                                });
-                            }
-                        });
-                    }
-                    for (let i = m + 1; i <= 6; i++) {
-                        cy.window().then(async (win) => {
+                        counter++;
+                        if (i <= 6) {
                             cy.get(cesc(`#pm${i}`)).should(
                                 "have.text",
-                                `m${i}: ＿, equation ???`,
+                                `m${i}: ${counter}, equation (${counter})`,
                             );
-                            cy.get(cesc(`#etm${i}`)).should("have.text", "＿");
-                            cy.get(cesc(`#rm${i}`)).should("have.text", `???`);
-                            // cy.get(cesc(`#rm${i}`)).click();
-                            // cy.window().then(async (win) => {
-                            //   expect(win.scrollY).eq(0);
-                            // });
-                        });
-                    }
-
-                    cy.window().then(async (win) => {
-                        counter++;
-                        cy.get("#y")
-                            .scrollIntoView()
-                            .should(
+                            cy.get(cesc(`#etm${i}`)).should(
                                 "have.text",
-                                toMathJaxString(`y(${counter})`),
+                                `${counter}`,
                             );
-                        cy.get("#py").should(
-                            "have.text",
-                            `y: ${counter}, equation (${counter})`,
-                        );
-                        cy.get("#ety").should("have.text", `${counter}`);
-                        cy.get("#ry").should("have.text", `(${counter})`);
-                        cy.get("#ry").click();
-                        cy.get("#y").then((el) => {
-                            let rect = el[0].getBoundingClientRect();
-                            expect(rect.top).gt(-1).lt(5);
-                        });
+                            cy.get(cesc(`#rm${i}`)).should(
+                                "have.text",
+                                `(${counter})`,
+                            );
+                            cy.get(cesc(`#rm${i}`)).click();
+                            cy.get(cesc(`#rm:${i}.eq`)).then((el) => {
+                                let rect = el[0].getBoundingClientRect();
+                                expect(rect.top).gt(-1).lt(5);
+                            });
+                        }
                     });
-
+                }
+                for (let i = m + 1; i <= 6; i++) {
                     cy.window().then(async (win) => {
-                        cy.get("#ns").should(
+                        cy.get(cesc(`#pm${i}`)).should(
                             "have.text",
-                            [
-                                ...[...Array(n).keys()]
-                                    .map((v) => v + 1)
-                                    .map((i) =>
-                                        toMathJaxString(`${i}n=${i + 10}`),
-                                    ),
-                                ...[...Array(n).keys()]
-                                    .map((v) => v + 1)
-                                    .map((i) => `(${counter + i})`),
-                            ].join(""),
+                            `m${i}: ＿, equation ???`,
                         );
-                    });
-
-                    for (let i = 1; i <= n; i++) {
-                        cy.window().then(async (win) => {
-                            counter++;
-                            if (i <= 6) {
-                                cy.get(cesc(`#pn${i}`)).should(
-                                    "have.text",
-                                    `n${i}: ${counter}, equation (${counter})`,
-                                );
-                                cy.get(cesc(`#etn${i}`)).should(
-                                    "have.text",
-                                    `${counter}`,
-                                );
-                                cy.get(cesc(`#rn${i}`)).should(
-                                    "have.text",
-                                    `(${counter})`,
-                                );
-                                cy.get(cesc(`#rn${i}`)).click();
-                                cy.get(cesc(`#rn:${i}.eq`)).then((el) => {
-                                    let rect = el[0].getBoundingClientRect();
-                                    expect(rect.top).gt(-1).lt(5);
-                                });
-                            }
-                        });
-                    }
-
-                    for (let i = n + 1; i <= 6; i++) {
-                        cy.window().then(async (win) => {
-                            cy.get(cesc(`#pn${i}`)).should(
-                                "have.text",
-                                `n${i}: ＿, equation ???`,
-                            );
-                            cy.get(cesc(`#etn${i}`)).should("have.text", "＿");
-                            cy.get(cesc(`#rn${i}`)).should("have.text", `???`);
-                            // cy.get(cesc(`#rn${i}`)).click();
-                            // cy.window().then(async (win) => {
-                            //   expect(win.scrollY).eq(0);
-                            // });
-                        });
-                    }
-
-                    cy.window().then(async (win) => {
-                        counter++;
-                        cy.get("#z")
-                            .scrollIntoView()
-                            .should(
-                                "have.text",
-                                toMathJaxString(`z(${counter})`),
-                            );
-                        cy.get("#pz").should(
-                            "have.text",
-                            `z: ${counter}, equation (${counter})`,
-                        );
-                        cy.get("#etz").should("have.text", `${counter}`);
-                        cy.get("#rz").should("have.text", `(${counter})`);
-                        cy.get("#rz").click();
-                        cy.get("#z").then((el) => {
-                            let rect = el[0].getBoundingClientRect();
-                            expect(rect.top).gt(-1).lt(5);
-                        });
+                        cy.get(cesc(`#etm${i}`)).should("have.text", "＿");
+                        cy.get(cesc(`#rm${i}`)).should("have.text", `???`);
+                        // cy.get(cesc(`#rm${i}`)).click();
+                        // cy.window().then(async (win) => {
+                        //   expect(win.scrollY).eq(0);
+                        // });
                     });
                 }
 
-                checkEquationNumbering(2, 1);
-
-                cy.get("#m" + " textarea").type(`{end}{backspace}4{enter}`, {
-                    force: true,
-                });
-                cy.get("#ma").scrollIntoView().should("contain.text", "4");
-                checkEquationNumbering(4, 1);
-
-                cy.get("#n" + " textarea").type(`{end}{backspace}2{enter}`, {
-                    force: true,
-                });
-                cy.get("#na").scrollIntoView().should("contain.text", "2");
-                checkEquationNumbering(4, 2);
-
-                cy.get("#m" + " textarea").type(`{end}{backspace}0{enter}`, {
-                    force: true,
-                });
-                cy.get("#ma").scrollIntoView().should("contain.text", "0");
-                checkEquationNumbering(0, 2);
-
-                cy.get("#n" + " textarea").type(`{end}{backspace}6{enter}`, {
-                    force: true,
-                });
-                cy.get("#na").scrollIntoView().should("contain.text", "6");
-                checkEquationNumbering(0, 6);
-
-                cy.get("#m" + " textarea").type(`{end}{backspace}3{enter}`, {
-                    force: true,
-                });
-                cy.get("#ma").scrollIntoView().should("contain.text", "3");
-                checkEquationNumbering(3, 6);
-
-                cy.get("#n" + " textarea").type(`{end}{backspace}1{enter}`, {
-                    force: true,
-                });
-                cy.get("#na").scrollIntoView().should("contain.text", "1");
-                checkEquationNumbering(3, 1);
-            },
-        );
-
-        knownFailure(
-            "#2934",
-            "an aligned display has no anchor for its rows (#rm:1.eq), so a link to a row goes nowhere, until the core sends rowHtmlIds",
-            "dynamic numbered aligned equations, numbering swapped",
-            () => {
                 cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+                    counter++;
+                    cy.get("#y")
+                        .scrollIntoView()
+                        .should("have.text", toMathJaxString(`y(${counter})`));
+                    cy.get("#py").should(
+                        "have.text",
+                        `y: ${counter}, equation (${counter})`,
+                    );
+                    cy.get("#ety").should("have.text", `${counter}`);
+                    cy.get("#ry").should("have.text", `(${counter})`);
+                    cy.get("#ry").click();
+                    cy.get("#y").then((el) => {
+                        let rect = el[0].getBoundingClientRect();
+                        expect(rect.top).gt(-1).lt(5);
+                    });
+                });
+
+                cy.window().then(async (win) => {
+                    cy.get("#ns").should(
+                        "have.text",
+                        [
+                            ...[...Array(n).keys()]
+                                .map((v) => v + 1)
+                                .map((i) => toMathJaxString(`${i}n=${i + 10}`)),
+                            ...[...Array(n).keys()]
+                                .map((v) => v + 1)
+                                .map((i) => `(${counter + i})`),
+                        ].join(""),
+                    );
+                });
+
+                for (let i = 1; i <= n; i++) {
+                    cy.window().then(async (win) => {
+                        counter++;
+                        if (i <= 6) {
+                            cy.get(cesc(`#pn${i}`)).should(
+                                "have.text",
+                                `n${i}: ${counter}, equation (${counter})`,
+                            );
+                            cy.get(cesc(`#etn${i}`)).should(
+                                "have.text",
+                                `${counter}`,
+                            );
+                            cy.get(cesc(`#rn${i}`)).should(
+                                "have.text",
+                                `(${counter})`,
+                            );
+                            cy.get(cesc(`#rn${i}`)).click();
+                            cy.get(cesc(`#rn:${i}.eq`)).then((el) => {
+                                let rect = el[0].getBoundingClientRect();
+                                expect(rect.top).gt(-1).lt(5);
+                            });
+                        }
+                    });
+                }
+
+                for (let i = n + 1; i <= 6; i++) {
+                    cy.window().then(async (win) => {
+                        cy.get(cesc(`#pn${i}`)).should(
+                            "have.text",
+                            `n${i}: ＿, equation ???`,
+                        );
+                        cy.get(cesc(`#etn${i}`)).should("have.text", "＿");
+                        cy.get(cesc(`#rn${i}`)).should("have.text", `???`);
+                        // cy.get(cesc(`#rn${i}`)).click();
+                        // cy.window().then(async (win) => {
+                        //   expect(win.scrollY).eq(0);
+                        // });
+                    });
+                }
+
+                cy.window().then(async (win) => {
+                    counter++;
+                    cy.get("#z")
+                        .scrollIntoView()
+                        .should("have.text", toMathJaxString(`z(${counter})`));
+                    cy.get("#pz").should(
+                        "have.text",
+                        `z: ${counter}, equation (${counter})`,
+                    );
+                    cy.get("#etz").should("have.text", `${counter}`);
+                    cy.get("#rz").should("have.text", `(${counter})`);
+                    cy.get("#rz").click();
+                    cy.get("#z").then((el) => {
+                        let rect = el[0].getBoundingClientRect();
+                        expect(rect.top).gt(-1).lt(5);
+                    });
+                });
+            }
+
+            checkEquationNumbering(2, 1);
+
+            cy.get("#m" + " textarea").type(`{end}{backspace}4{enter}`, {
+                force: true,
+            });
+            cy.get("#ma").scrollIntoView().should("contain.text", "4");
+            checkEquationNumbering(4, 1);
+
+            cy.get("#n" + " textarea").type(`{end}{backspace}2{enter}`, {
+                force: true,
+            });
+            cy.get("#na").scrollIntoView().should("contain.text", "2");
+            checkEquationNumbering(4, 2);
+
+            cy.get("#m" + " textarea").type(`{end}{backspace}0{enter}`, {
+                force: true,
+            });
+            cy.get("#ma").scrollIntoView().should("contain.text", "0");
+            checkEquationNumbering(0, 2);
+
+            cy.get("#n" + " textarea").type(`{end}{backspace}6{enter}`, {
+                force: true,
+            });
+            cy.get("#na").scrollIntoView().should("contain.text", "6");
+            checkEquationNumbering(0, 6);
+
+            cy.get("#m" + " textarea").type(`{end}{backspace}3{enter}`, {
+                force: true,
+            });
+            cy.get("#ma").scrollIntoView().should("contain.text", "3");
+            checkEquationNumbering(3, 6);
+
+            cy.get("#n" + " textarea").type(`{end}{backspace}1{enter}`, {
+                force: true,
+            });
+            cy.get("#na").scrollIntoView().should("contain.text", "1");
+            checkEquationNumbering(3, 1);
+        });
+
+        it("dynamic numbered aligned equations, numbering swapped", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p>Number of equations 1: <mathInput prefill="2" name="m" /></p>
     <p>Number of equations 2: <mathInput prefill="1" name="n" /></p>
     
@@ -632,297 +613,280 @@ describe(
     </p>
     <lorem generateParagraphs="8" />
     `,
-                        },
-                        "*",
+                    },
+                    "*",
+                );
+            });
+
+            cy.log("Test value displayed in browser");
+
+            function checkEquationNumbering(m, n) {
+                let counter = 1;
+
+                cy.get("#x")
+                    .scrollIntoView()
+                    .should("have.text", toMathJaxString(`x(${counter})`));
+                cy.get("#px").should(
+                    "have.text",
+                    `x: ${counter}, equation (${counter})`,
+                );
+                cy.get("#etx").should("have.text", `${counter}`);
+                cy.get("#rx").should("have.text", `(${counter})`);
+                cy.get("#rx").click();
+                cy.url().should("match", RegExp(cesc(`#x`) + "$"));
+                cy.get("#x").then((el) => {
+                    let rect = el[0].getBoundingClientRect();
+                    expect(rect.top).gt(-1).lt(5);
+                });
+
+                let labeledMs = 0;
+                let unlabeledMs = 0;
+                let mPieces = [];
+                let mCounterPieces = [];
+                for (let i = 1; i <= m; i++) {
+                    cy.window().then(async (win) => {
+                        if (i % 2 === 1) {
+                            labeledMs++;
+                            counter++;
+                            mPieces.push(toMathJaxString(`${i}m=${i + 10}`));
+                            mCounterPieces.push(`(${counter})`);
+
+                            if (i <= 6) {
+                                cy.get(cesc(`#pm${i}`)).should(
+                                    "have.text",
+                                    `m${i}: ${counter}, equation (${counter})`,
+                                );
+                                cy.get(cesc(`#etm${i}`)).should(
+                                    "have.text",
+                                    `${counter}`,
+                                );
+                                cy.get(cesc(`#rm${i}`)).should(
+                                    "have.text",
+                                    `(${counter})`,
+                                );
+                                cy.get(cesc(`#rm${i}`)).click();
+                                cy.url().should(
+                                    "match",
+                                    RegExp(cesc(`#rm:${i}.eq`) + "$"),
+                                );
+                                cy.get(cesc(`#rm:${i}.eq`)).then((el) => {
+                                    let rect = el[0].getBoundingClientRect();
+                                    expect(rect.top).gt(-1).lt(5);
+                                });
+                            }
+                        } else {
+                            unlabeledMs++;
+                            mPieces.push(toMathJaxString(`${i}m=${i + 10}`));
+
+                            if (i <= 6) {
+                                cy.get(cesc(`#pm${i}`)).should(
+                                    "have.text",
+                                    // an unnumbered row has no tag (`null`), so a
+                                    // tag of it is missing (VALUES-2.3)
+                                    `m${i}: ＿, equation ???`,
+                                );
+                                cy.get(cesc(`#etm${i}`)).should(
+                                    "have.text",
+                                    "＿",
+                                );
+                                cy.get(cesc(`#rm${i}`)).should(
+                                    "have.text",
+                                    `???`,
+                                );
+                                cy.get(cesc(`#rm${i}`)).click();
+                                cy.url().should(
+                                    "match",
+                                    RegExp(cesc(`#rm:${i}.eq`) + "$"),
+                                );
+                            }
+                        }
+                    });
+                }
+                cy.window().then(async (win) => {
+                    cy.get("#ms").should(
+                        "have.text",
+                        [...mPieces, ...mCounterPieces].join(""),
                     );
                 });
 
-                cy.log("Test value displayed in browser");
-
-                function checkEquationNumbering(m, n) {
-                    let counter = 1;
-
-                    cy.get("#x")
-                        .scrollIntoView()
-                        .should("have.text", toMathJaxString(`x(${counter})`));
-                    cy.get("#px").should(
-                        "have.text",
-                        `x: ${counter}, equation (${counter})`,
-                    );
-                    cy.get("#etx").should("have.text", `${counter}`);
-                    cy.get("#rx").should("have.text", `(${counter})`);
-                    cy.get("#rx").click();
-                    cy.url().should("match", RegExp(cesc(`#x`) + "$"));
-                    cy.get("#x").then((el) => {
-                        let rect = el[0].getBoundingClientRect();
-                        expect(rect.top).gt(-1).lt(5);
-                    });
-
-                    let labeledMs = 0;
-                    let unlabeledMs = 0;
-                    let mPieces = [];
-                    let mCounterPieces = [];
-                    for (let i = 1; i <= m; i++) {
-                        cy.window().then(async (win) => {
-                            if (i % 2 === 1) {
-                                labeledMs++;
-                                counter++;
-                                mPieces.push(
-                                    toMathJaxString(`${i}m=${i + 10}`),
-                                );
-                                mCounterPieces.push(`(${counter})`);
-
-                                if (i <= 6) {
-                                    cy.get(cesc(`#pm${i}`)).should(
-                                        "have.text",
-                                        `m${i}: ${counter}, equation (${counter})`,
-                                    );
-                                    cy.get(cesc(`#etm${i}`)).should(
-                                        "have.text",
-                                        `${counter}`,
-                                    );
-                                    cy.get(cesc(`#rm${i}`)).should(
-                                        "have.text",
-                                        `(${counter})`,
-                                    );
-                                    cy.get(cesc(`#rm${i}`)).click();
-                                    cy.url().should(
-                                        "match",
-                                        RegExp(cesc(`#rm:${i}.eq`) + "$"),
-                                    );
-                                    cy.get(cesc(`#rm:${i}.eq`)).then((el) => {
-                                        let rect =
-                                            el[0].getBoundingClientRect();
-                                        expect(rect.top).gt(-1).lt(5);
-                                    });
-                                }
-                            } else {
-                                unlabeledMs++;
-                                mPieces.push(
-                                    toMathJaxString(`${i}m=${i + 10}`),
-                                );
-
-                                if (i <= 6) {
-                                    cy.get(cesc(`#pm${i}`)).should(
-                                        "have.text",
-                                        // an unnumbered row has no tag (`null`), so a
-                                        // tag of it is missing (VALUES-2.3)
-                                        `m${i}: ＿, equation ???`,
-                                    );
-                                    cy.get(cesc(`#etm${i}`)).should(
-                                        "have.text",
-                                        "＿",
-                                    );
-                                    cy.get(cesc(`#rm${i}`)).should(
-                                        "have.text",
-                                        `???`,
-                                    );
-                                    cy.get(cesc(`#rm${i}`)).click();
-                                    cy.url().should(
-                                        "match",
-                                        RegExp(cesc(`#rm:${i}.eq`) + "$"),
-                                    );
-                                }
-                            }
-                        });
-                    }
+                for (let i = m + 1; i <= 6; i++) {
                     cy.window().then(async (win) => {
-                        cy.get("#ms").should(
+                        cy.get(cesc(`#pm${i}`)).should(
                             "have.text",
-                            [...mPieces, ...mCounterPieces].join(""),
+                            `m${i}: ＿, equation ???`,
                         );
-                    });
-
-                    for (let i = m + 1; i <= 6; i++) {
-                        cy.window().then(async (win) => {
-                            cy.get(cesc(`#pm${i}`)).should(
-                                "have.text",
-                                `m${i}: ＿, equation ???`,
-                            );
-                            cy.get(cesc(`#etm${i}`)).should("have.text", "＿");
-                            cy.get(cesc(`#rm${i}`)).should("have.text", `???`);
-                            cy.get(cesc(`#rm${i}`)).click();
-                            cy.url().should("match", RegExp(`#$`));
-                            // cy.window().then(async (win) => {
-                            //   expect(win.scrollY).eq(0);
-                            // });
-                        });
-                    }
-
-                    cy.window().then(async (win) => {
-                        counter++;
-                        cy.get("#y")
-                            .scrollIntoView()
-                            .should(
-                                "have.text",
-                                toMathJaxString(`y(${counter})`),
-                            );
-                        cy.get("#py").should(
-                            "have.text",
-                            `y: ${counter}, equation (${counter})`,
-                        );
-                        cy.get("#ety").should("have.text", `${counter}`);
-                        cy.get("#ry").should("have.text", `(${counter})`);
-                        cy.get("#ry").click();
-                        cy.url().should("match", RegExp(cesc(`#y`) + "$"));
-                        cy.get("#y").then((el) => {
-                            let rect = el[0].getBoundingClientRect();
-                            expect(rect.top).gt(-1).lt(5);
-                        });
-                    });
-
-                    let labeledNs = 0;
-                    let unlabeledNs = 0;
-                    let nPieces = [];
-                    let nCounterPieces = [];
-                    for (let i = 1; i <= n; i++) {
-                        cy.window().then(async (win) => {
-                            if (i % 2 === 0) {
-                                labeledNs++;
-                                counter++;
-                                nPieces.push(
-                                    toMathJaxString(`${i}n=${i + 10}`),
-                                );
-                                nCounterPieces.push(`(${counter})`);
-                                if (i <= 6) {
-                                    cy.get(cesc(`#pn${i}`)).should(
-                                        "have.text",
-                                        `n${i}: ${counter}, equation (${counter})`,
-                                    );
-                                    cy.get(cesc(`#etn${i}`)).should(
-                                        "have.text",
-                                        `${counter}`,
-                                    );
-                                    cy.get(cesc(`#rn${i}`)).should(
-                                        "have.text",
-                                        `(${counter})`,
-                                    );
-                                    cy.get(cesc(`#rn${i}`)).click();
-                                    cy.url().should(
-                                        "match",
-                                        RegExp(cesc(`#rn:${i}.eq`) + "$"),
-                                    );
-                                    cy.get(cesc(`#rn:${i}.eq`)).then((el) => {
-                                        let rect =
-                                            el[0].getBoundingClientRect();
-                                        expect(rect.top).gt(-1).lt(5);
-                                    });
-                                }
-                            } else {
-                                unlabeledNs++;
-                                nPieces.push(
-                                    toMathJaxString(`${i}n=${i + 10}`),
-                                );
-                                if (i <= 6) {
-                                    cy.get(cesc(`#pn${i}`)).should(
-                                        "have.text",
-                                        // an unnumbered row has no tag (`null`), so a
-                                        // tag of it is missing (VALUES-2.3)
-                                        `n${i}: ＿, equation ???`,
-                                    );
-                                    cy.get(cesc(`#etn${i}`)).should(
-                                        "have.text",
-                                        "＿",
-                                    );
-                                    cy.get(cesc(`#rn${i}`)).should(
-                                        "have.text",
-                                        `???`,
-                                    );
-                                    cy.get(cesc(`#rn${i}`)).click();
-                                    cy.url().should(
-                                        "match",
-                                        RegExp(cesc(`#rn:${i}.eq`) + "$"),
-                                    );
-                                }
-                            }
-                        });
-                    }
-
-                    cy.window().then(async (win) => {
-                        cy.get("#ns").should(
-                            "have.text",
-                            [...nPieces, ...nCounterPieces].join(""),
-                        );
-                    });
-
-                    for (let i = n + 1; i <= 6; i++) {
-                        cy.window().then(async (win) => {
-                            cy.get(cesc(`#pn${i}`)).should(
-                                "have.text",
-                                `n${i}: ＿, equation ???`,
-                            );
-                            cy.get(cesc(`#etn${i}`)).should("have.text", "＿");
-                            cy.get(cesc(`#rn${i}`)).should("have.text", `???`);
-                            cy.get(cesc(`#rn${i}`)).click();
-                            cy.url().should("match", RegExp(`#$`));
-                            // cy.window().then(async (win) => {
-                            //   expect(win.scrollY).eq(0);
-                            // });
-                        });
-                    }
-
-                    cy.window().then(async (win) => {
-                        counter++;
-                        cy.get("#z")
-                            .scrollIntoView()
-                            .should(
-                                "have.text",
-                                toMathJaxString(`z(${counter})`),
-                            );
-                        cy.get("#pz").should(
-                            "have.text",
-                            `z: ${counter}, equation (${counter})`,
-                        );
-                        cy.get("#etz").should("have.text", `${counter}`);
-                        cy.get("#rz").should("have.text", `(${counter})`);
-                        cy.get("#rz").click();
-                        cy.url().should("match", RegExp(cesc(`#z`) + "$"));
-                        cy.get("#z").then((el) => {
-                            let rect = el[0].getBoundingClientRect();
-                            expect(rect.top).gt(-1).lt(5);
-                        });
+                        cy.get(cesc(`#etm${i}`)).should("have.text", "＿");
+                        cy.get(cesc(`#rm${i}`)).should("have.text", `???`);
+                        cy.get(cesc(`#rm${i}`)).click();
+                        cy.url().should("match", RegExp(`#$`));
+                        // cy.window().then(async (win) => {
+                        //   expect(win.scrollY).eq(0);
+                        // });
                     });
                 }
 
-                checkEquationNumbering(2, 1);
-
-                cy.get("#m" + " textarea").type(`{end}{backspace}4{enter}`, {
-                    force: true,
+                cy.window().then(async (win) => {
+                    counter++;
+                    cy.get("#y")
+                        .scrollIntoView()
+                        .should("have.text", toMathJaxString(`y(${counter})`));
+                    cy.get("#py").should(
+                        "have.text",
+                        `y: ${counter}, equation (${counter})`,
+                    );
+                    cy.get("#ety").should("have.text", `${counter}`);
+                    cy.get("#ry").should("have.text", `(${counter})`);
+                    cy.get("#ry").click();
+                    cy.url().should("match", RegExp(cesc(`#y`) + "$"));
+                    cy.get("#y").then((el) => {
+                        let rect = el[0].getBoundingClientRect();
+                        expect(rect.top).gt(-1).lt(5);
+                    });
                 });
-                cy.get("#ma").scrollIntoView().should("contain.text", "4");
-                checkEquationNumbering(4, 1);
 
-                cy.get("#n" + " textarea").type(`{end}{backspace}2{enter}`, {
-                    force: true,
-                });
-                cy.get("#na").scrollIntoView().should("contain.text", "2");
-                checkEquationNumbering(4, 2);
+                let labeledNs = 0;
+                let unlabeledNs = 0;
+                let nPieces = [];
+                let nCounterPieces = [];
+                for (let i = 1; i <= n; i++) {
+                    cy.window().then(async (win) => {
+                        if (i % 2 === 0) {
+                            labeledNs++;
+                            counter++;
+                            nPieces.push(toMathJaxString(`${i}n=${i + 10}`));
+                            nCounterPieces.push(`(${counter})`);
+                            if (i <= 6) {
+                                cy.get(cesc(`#pn${i}`)).should(
+                                    "have.text",
+                                    `n${i}: ${counter}, equation (${counter})`,
+                                );
+                                cy.get(cesc(`#etn${i}`)).should(
+                                    "have.text",
+                                    `${counter}`,
+                                );
+                                cy.get(cesc(`#rn${i}`)).should(
+                                    "have.text",
+                                    `(${counter})`,
+                                );
+                                cy.get(cesc(`#rn${i}`)).click();
+                                cy.url().should(
+                                    "match",
+                                    RegExp(cesc(`#rn:${i}.eq`) + "$"),
+                                );
+                                cy.get(cesc(`#rn:${i}.eq`)).then((el) => {
+                                    let rect = el[0].getBoundingClientRect();
+                                    expect(rect.top).gt(-1).lt(5);
+                                });
+                            }
+                        } else {
+                            unlabeledNs++;
+                            nPieces.push(toMathJaxString(`${i}n=${i + 10}`));
+                            if (i <= 6) {
+                                cy.get(cesc(`#pn${i}`)).should(
+                                    "have.text",
+                                    // an unnumbered row has no tag (`null`), so a
+                                    // tag of it is missing (VALUES-2.3)
+                                    `n${i}: ＿, equation ???`,
+                                );
+                                cy.get(cesc(`#etn${i}`)).should(
+                                    "have.text",
+                                    "＿",
+                                );
+                                cy.get(cesc(`#rn${i}`)).should(
+                                    "have.text",
+                                    `???`,
+                                );
+                                cy.get(cesc(`#rn${i}`)).click();
+                                cy.url().should(
+                                    "match",
+                                    RegExp(cesc(`#rn:${i}.eq`) + "$"),
+                                );
+                            }
+                        }
+                    });
+                }
 
-                cy.get("#m" + " textarea").type(`{end}{backspace}0{enter}`, {
-                    force: true,
+                cy.window().then(async (win) => {
+                    cy.get("#ns").should(
+                        "have.text",
+                        [...nPieces, ...nCounterPieces].join(""),
+                    );
                 });
-                cy.get("#ma").scrollIntoView().should("contain.text", "0");
-                checkEquationNumbering(0, 2);
 
-                cy.get("#n" + " textarea").type(`{end}{backspace}6{enter}`, {
-                    force: true,
-                });
-                cy.get("#na").scrollIntoView().should("contain.text", "6");
-                checkEquationNumbering(0, 6);
+                for (let i = n + 1; i <= 6; i++) {
+                    cy.window().then(async (win) => {
+                        cy.get(cesc(`#pn${i}`)).should(
+                            "have.text",
+                            `n${i}: ＿, equation ???`,
+                        );
+                        cy.get(cesc(`#etn${i}`)).should("have.text", "＿");
+                        cy.get(cesc(`#rn${i}`)).should("have.text", `???`);
+                        cy.get(cesc(`#rn${i}`)).click();
+                        cy.url().should("match", RegExp(`#$`));
+                        // cy.window().then(async (win) => {
+                        //   expect(win.scrollY).eq(0);
+                        // });
+                    });
+                }
 
-                cy.get("#m" + " textarea").type(`{end}{backspace}3{enter}`, {
-                    force: true,
+                cy.window().then(async (win) => {
+                    counter++;
+                    cy.get("#z")
+                        .scrollIntoView()
+                        .should("have.text", toMathJaxString(`z(${counter})`));
+                    cy.get("#pz").should(
+                        "have.text",
+                        `z: ${counter}, equation (${counter})`,
+                    );
+                    cy.get("#etz").should("have.text", `${counter}`);
+                    cy.get("#rz").should("have.text", `(${counter})`);
+                    cy.get("#rz").click();
+                    cy.url().should("match", RegExp(cesc(`#z`) + "$"));
+                    cy.get("#z").then((el) => {
+                        let rect = el[0].getBoundingClientRect();
+                        expect(rect.top).gt(-1).lt(5);
+                    });
                 });
-                cy.get("#ma").scrollIntoView().should("contain.text", "3");
-                checkEquationNumbering(3, 6);
+            }
 
-                cy.get("#n" + " textarea").type(`{end}{backspace}1{enter}`, {
-                    force: true,
-                });
-                cy.get("#na").scrollIntoView().should("contain.text", "1");
-                checkEquationNumbering(3, 1);
-            },
-        );
+            checkEquationNumbering(2, 1);
+
+            cy.get("#m" + " textarea").type(`{end}{backspace}4{enter}`, {
+                force: true,
+            });
+            cy.get("#ma").scrollIntoView().should("contain.text", "4");
+            checkEquationNumbering(4, 1);
+
+            cy.get("#n" + " textarea").type(`{end}{backspace}2{enter}`, {
+                force: true,
+            });
+            cy.get("#na").scrollIntoView().should("contain.text", "2");
+            checkEquationNumbering(4, 2);
+
+            cy.get("#m" + " textarea").type(`{end}{backspace}0{enter}`, {
+                force: true,
+            });
+            cy.get("#ma").scrollIntoView().should("contain.text", "0");
+            checkEquationNumbering(0, 2);
+
+            cy.get("#n" + " textarea").type(`{end}{backspace}6{enter}`, {
+                force: true,
+            });
+            cy.get("#na").scrollIntoView().should("contain.text", "6");
+            checkEquationNumbering(0, 6);
+
+            cy.get("#m" + " textarea").type(`{end}{backspace}3{enter}`, {
+                force: true,
+            });
+            cy.get("#ma").scrollIntoView().should("contain.text", "3");
+            checkEquationNumbering(3, 6);
+
+            cy.get("#n" + " textarea").type(`{end}{backspace}1{enter}`, {
+                force: true,
+            });
+            cy.get("#na").scrollIntoView().should("contain.text", "1");
+            checkEquationNumbering(3, 1);
+        });
 
         it("mathjax has extension packages", () => {
             cy.window().then(async (win) => {

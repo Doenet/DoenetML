@@ -212,6 +212,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         activityId,
         docId,
         attemptNumber,
+        initializeCounters,
     }: CoreInitializeOptions) {
         return this._run(async () => {
             this._attempt = { activityId, docId, attemptNumber };
@@ -247,6 +248,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 readOnly: flags.readOnly === true,
                 autoSubmit: flags.autoSubmit === true,
                 maxNumAttempts: attemptsCap(flags.maxNumAttempts),
+                initializeCounters,
                 display: displayFlags(flags),
                 // The JavaScript viewer's `force*` props, as flags: each
                 // only when true, so a host that passes none sees nothing
@@ -576,6 +578,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         }
         const submitted = (result?.answers ?? []).filter((a) => a.submitted);
         for (const answer of submitted) {
+            const { context, ...said } = answer.submitted!;
             this._recordEvent({
                 verb: "submitted",
                 object: {
@@ -586,17 +589,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                     rootName: answer.rootName,
                 },
                 result: {
-                    ...answer.submitted,
+                    ...said,
                     creditAchieved: answer.creditAchieved,
                     numSubmissions:
-                        answer.submitted!.numSubmissions ??
-                        answer.numSubmissions,
+                        said.numSubmissions ?? answer.numSubmissions,
                     maxNumAttempts: answer.maxNumAttempts ?? null,
                     numAttemptsLeft:
-                        answer.submitted!.numAttemptsLeft ??
-                        answer.numAttemptsLeft ??
-                        null,
+                        said.numAttemptsLeft ?? answer.numAttemptsLeft ?? null,
                 },
+                context: { ...context },
             });
         }
         return submitted.length > 0;

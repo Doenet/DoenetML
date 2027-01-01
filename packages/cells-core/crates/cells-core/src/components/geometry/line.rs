@@ -313,12 +313,20 @@ pub(super) fn plan_as(
         } else {
             GivenId::Children(0)
         };
-        let coeffs = match value {
-            Some(_) => None,
+        let line = match value {
+            Some(_) => LineEquation::Symbolic,
             None => match ctx.linear_equation(&equation, &vx, &vy) {
-                Err(Error::BadMath { .. }) => None,
-                coeffs => coeffs?,
+                Err(Error::BadMath { .. }) => LineEquation::NoLine,
+                line => line?,
             },
+        };
+        let is_line = !matches!(line, LineEquation::NoLine);
+        // Whether a coefficient may be math, for a symbol written or given
+        // (`y = m x + b`, #4066).
+        let (coeffs, may_be_math) = match line {
+            LineEquation::Coeffs { of, math } => (Some(of), math),
+            LineEquation::Symbolic => (None, true),
+            LineEquation::NoLine => (None, false),
         };
         let written = match &value {
             Some(_) => None,
@@ -331,8 +339,14 @@ pub(super) fn plan_as(
             (Some([eq, x, y]), _) => Some([eq.into(), x.into(), y.into()]),
             // Whether or not anything reads `equation`: what a drag is
             // saved under is the same whatever reads the line.
-            (None, Some(id)) if coeffs.is_some() && ctx.expr_reads_nothing(id) => Some([
+            (None, Some(id)) if is_line && ctx.expr_reads_nothing(id) => Some([
                 Wire::given_as(given, Source::Flow(Flow::MathHandle(id, Post::None))),
+                ctx.symbol(&vx).into(),
+                ctx.symbol(&vy).into(),
+            ]),
+            // With a symbol of its own beside what it reads, `y = $m x + b`.
+            (None, Some(id)) if is_line && coeffs.is_none() => Some([
+                Source::sym_expr(id, Post::None).into(),
                 ctx.symbol(&vx).into(),
                 ctx.symbol(&vy).into(),
             ]),
@@ -373,11 +387,84 @@ pub(super) fn plan_as(
                 [MISSING; 3].map(Source::constant)
             }
         };
+        // Read as numbers, each is its math where that gives none, where the
+        // document names what comes of it.
+        let named = [
+            "slope",
+            "xIntercept",
+            "yIntercept",
+            "coeffvar1",
+            "coeffvar2",
+            "coeff0",
+        ];
+        let points_named = may_be_math
+            && ["points", "point1", "point2"]
+                .iter()
+                .any(|n| ctx.names_part(n));
+        let [a, b, c] = match written {
+            Some(id)
+                if may_be_math
+                    && held.is_none()
+                    && (points_named || named.iter().any(|n| ctx.names_part(n))) =>
+            {
+                let equation = wiring.hidden(Source::sym_expr(id, Post::None));
+                let [x, y] = [&vx, &vy].map(|name| ctx.symbol(name));
+                let [x, y] = [x, y].map(|s| wiring.hidden(s));
+                let head = wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::LineCoeffs),
+                    vec![equation, x, y],
+                ));
+                let maths = [
+                    head,
+                    wiring.hidden(Source::Flow(Flow::VecOut(head, 1))),
+                    wiring.hidden(Source::Flow(Flow::VecOut(head, 2))),
+                ];
+                let mut maths = maths.into_iter();
+                [a, b, c].map(|number| {
+                    let math = maths.next().expect("three of them");
+                    // One that is a number as written stays the prop's own
+                    // value, saved as such: a drag gives a line written
+                    // with no constant one (line.drag).
+                    if matches!(number, Source::Leaf(_)) {
+                        return number;
+                    }
+                    let number = wiring.hidden(number);
+                    Source::computed(OpSpec::NumberOrMath, vec![number, math])
+                })
+            }
+            _ => [a, b, c],
+        };
         let [x1, y1, x2, y2] = ElemWiring::vector(
             [at.x1, at.y1, at.x2, at.y2],
             VecOp::LinePointsFromCoeffs,
             vec![at.coeffvar1, at.coeffvar2, at.coeff0],
         );
+        // Each its math too, where a reference names them.
+        let points = [
+            (x1, false, false),
+            (y1, false, true),
+            (x2, true, false),
+            (y2, true, true),
+        ];
+        let [x1, y1, x2, y2] = match points_named {
+            false => points.map(|(number, ..)| number),
+            true => {
+                let numbers = wiring.hidden_vector(
+                    VecOp::LinePointsFromCoeffs,
+                    vec![at.coeffvar1, at.coeffvar2, at.coeff0],
+                );
+                let mut numbers = numbers.into_iter();
+                points.map(|(_, second, y)| {
+                    let of = LineMath::Point { second, y };
+                    let math = wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::LineMath { of, coeffs: true }),
+                        vec![at.coeffvar1, at.coeffvar2, at.coeff0],
+                    ));
+                    let number = numbers.next().expect("four of them");
+                    Wire::computed(OpSpec::NumberOrMath, vec![number, math])
+                })
+            }
+        };
         let q = wiring.hidden(Source::computed(
             OpSpec::Div,
             vec![at.coeffvar1, at.coeffvar2],
@@ -417,13 +504,21 @@ pub(super) fn plan_as(
         // Shown only, as the current core's: each reads the equation along
         // two paths, so a request could not land where it asks.
         let [slope, x_intercept, y_intercept] = [
-            (OpSpec::NegSlope, q),
-            (OpSpec::Negate, xi),
-            (OpSpec::Negate, yi),
+            (OpSpec::NegSlope, q, "slope", LineMath::Slope),
+            (OpSpec::Negate, xi, "xIntercept", LineMath::XIntercept),
+            (OpSpec::Negate, yi, "yIntercept", LineMath::YIntercept),
         ]
-        .map(|(op, of)| {
-            let value = wiring.hidden(Source::computed(op, vec![of]));
-            Wire::computed(OpSpec::Shown, vec![value])
+        .map(|(op, from, name, of)| {
+            let value = wiring.hidden(Source::computed(op, vec![from]));
+            if !(may_be_math && ctx.names_part(name)) {
+                return Wire::computed(OpSpec::Shown, vec![value]);
+            }
+            let number = wiring.hidden(Source::computed(OpSpec::Shown, vec![value]));
+            let math = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::LineMath { of, coeffs: true }),
+                vec![at.coeffvar1, at.coeffvar2, at.coeff0],
+            ));
+            Wire::computed(OpSpec::NumberOrMath, vec![number, math])
         });
         wiring.set_public(
             Props {
@@ -602,7 +697,7 @@ pub(super) fn plan_as(
         }
         let number = wiring.hidden(number);
         let points = vec![at.x1, at.y1, at.x2, at.y2];
-        let math = Source::computed(OpSpec::Sym(SymKind::LineMath { of }), points);
+        let math = Source::computed(OpSpec::Sym(SymKind::LineMath { of, coeffs: false }), points);
         let math = wiring.hidden(math);
         Wire::computed(OpSpec::NumberOrMath, vec![number, math])
     };

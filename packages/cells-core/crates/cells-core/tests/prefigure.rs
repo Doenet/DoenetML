@@ -14,6 +14,16 @@ fn coded(src: &str) -> Vec<(String, Option<String>, String)> {
         .collect()
 }
 
+/// The code of each diagnostic of a document.
+fn codes_of(src: &str) -> Vec<&'static str> {
+    load(src)
+        .unwrap()
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .collect()
+}
+
 /// An axis label PreFigure can't place, a width or an aspect ratio that is
 /// no positive number: a warning at each attribute, only where PreFigure
 /// draws the graph.
@@ -145,49 +155,97 @@ fn a_triangle_marker_prefigure_draws_as_a_diamond_is_a_warning_at_it() {
 }
 
 /// An annotation whose `ref` names several components, one outside the
-/// graph or one PreFigure doesn't draw, and one with no text: a warning at
-/// each, in the graph's last `<annotations>` alone.
+/// graph or one PreFigure doesn't draw is an error at the `ref`, and one with
+/// no text an error at it, in the graph's last `<annotations>` alone; one of
+/// what is always hidden, and one after the first, are never read
+/// (docs/tags/annotations.md).
 #[test]
-fn an_annotation_prefigure_cannot_follow_is_a_warning_at_it() {
-    let got = coded(
+fn an_annotation_prefigure_cannot_follow_is_told() {
+    let got = codes_of(
         r#"<point name="out">(5,5)</point>
 <graph renderer="prefigure" decorative name="g">
   <point name="P">(1,2)</point><point name="Q">(0,0)</point><parabola name="pb"/>
+  <textInput name="ti"/><curve><function name="c">x</function></curve>
+  <group hide><point name="H">(3,3)</point></group>
   <annotations><annotation ref="$P" text="ignored, not the last"/></annotations>
   <annotations>
     <annotation ref="$g" text="the figure">
       <annotation ref="$P $Q" text="two"/>
       <annotation ref="$out" text="outside"/>
       <annotation ref="$pb" text="a parabola"/>
+      <annotation ref="$ti" text="an input"/>
+      <annotation ref="$c" text="the function of a curve"/>
+      <annotation ref="$H" text="a hidden point"/>
       <annotation ref="$P"/>
       <annotation ref="$Q" text="fine"/>
     </annotation>
+    <annotation ref="$P" text="after the first"/>
   </annotations>
 </graph>"#,
     );
-    let codes: Vec<_> = got
-        .iter()
-        .filter(|(c, ..)| {
-            [
-                "doenet-w0096",
-                "doenet-w0097",
-                "doenet-w0098",
-                "doenet-w0099",
-            ]
-            .contains(&c.as_str())
-        })
-        .map(|(c, ..)| c.as_str())
+    let codes: Vec<_> = (got.iter().copied())
+        .filter(|c| c.starts_with("cells-annotation") || *c == "cells-missing-attribute")
         .collect();
-    assert_eq!(
-        codes,
-        [
-            "doenet-w0096",
-            "doenet-w0097",
-            "doenet-w0098",
-            "doenet-w0099"
-        ],
-        "{got:?}"
-    );
+    let mut wanted = vec!["cells-annotation-ref"; 5];
+    wanted.extend(["cells-annotation-unread"; 2]);
+    wanted.push("cells-missing-attribute");
+    let mut sorted = codes.clone();
+    sorted.sort_unstable();
+    assert_eq!(sorted, wanted, "{got:?}");
+}
+
+/// A `ref` may name each kind of object PreFigure draws, those that show
+/// outside a graph too among them.
+#[test]
+fn an_annotation_may_name_each_object_prefigure_draws() {
+    for object in [
+        r#"<point name="o">(1,2)</point>"#,
+        r#"<line name="o" through="(1,2) (3,4)"/>"#,
+        r#"<line name="o">y=x</line>"#,
+        r#"<lineSegment name="o" endpoints="(1,2) (3,4)"/>"#,
+        r#"<ray name="o" endpoint="(1,2)" through="(3,4)"/>"#,
+        r#"<vector name="o" head="(1,2)"/>"#,
+        r#"<angle name="o" through="(1,0) (0,0) (0,1)"/>"#,
+        r#"<circle name="o"/>"#,
+        r#"<triangle name="o"/>"#,
+        r#"<rectangle name="o"/>"#,
+        r#"<polygon name="o" vertices="(1,2) (3,4) (5,1)"/>"#,
+        r#"<polyline name="o" vertices="(1,2) (3,4) (5,1)"/>"#,
+        r#"<function name="o">x^2</function>"#,
+        r#"<curve name="o">x^2</curve>"#,
+        r#"<slopeField name="o">x</slopeField>"#,
+        r#"<vectorField name="o">(x,y)</vectorField>"#,
+        r#"<text name="o">a</text>"#,
+        r#"<math name="o">x</math>"#,
+        r#"<number name="o">1</number>"#,
+        r#"<boolean name="o">true</boolean>"#,
+        r#"<label name="o">a</label>"#,
+        r#"<group><line name="o">y=x</line></group>"#,
+    ] {
+        let got = codes_of(&format!(
+            r#"<graph renderer="prefigure" decorative>{object}<annotations><annotation ref="$o" text="a"/></annotations></graph>"#
+        ));
+        assert!(!got.contains(&"cells-annotation-ref"), "{object}: {got:?}");
+    }
+}
+
+/// Annotations are read by PreFigure alone: elsewhere a warning at them, and
+/// none for a graph that extends one PreFigure draws.
+#[test]
+fn annotations_no_renderer_reads_are_a_warning_at_them() {
+    let unread = |doenetml: &str| {
+        codes_of(doenetml)
+            .iter()
+            .filter(|&&c| c == "cells-annotation-unread")
+            .count()
+    };
+    let graph = |renderer: &str| {
+        format!(
+            r#"<graph name="g" decorative {renderer}><annotations><annotation text="a"/></annotations></graph><graph extend="$g" name="h"/>"#
+        )
+    };
+    assert_eq!(unread(&graph("")), 1);
+    assert_eq!(unread(&graph(r#"renderer="prefigure""#)), 0);
 }
 
 /// A field PreFigure can't draw from its function, a slope field's mark

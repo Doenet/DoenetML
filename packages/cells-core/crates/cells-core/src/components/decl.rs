@@ -452,28 +452,15 @@ pub struct Length {
 }
 
 impl Length {
-    /// The length `text` is, else none: a number, then a unit among `px`,
-    /// `%`, `em`, `in`, `pt`, `mm` and `cm` (an unknown one as pixels, as
-    /// the current core).
+    /// The length `text` is, as every size is read
+    /// ([`crate::program::text_ops::read_size`]), an `em` as 100%; none
+    /// for one that can't be, a negative one or one in no known unit
+    /// (#5092).
     pub fn parse(text: &str) -> Option<Length> {
-        let t = text.trim();
-        let end = t
-            .char_indices()
-            .find(|&(i, c)| !(c.is_ascii_digit() || c == '.' || (i == 0 && c == '-')))
-            .map_or(t.len(), |(i, _)| i);
-        let size: f64 = t[..end].parse().ok().filter(|v: &f64| v.is_finite())?;
-        let unit = t[end..].trim();
-        let factor = match unit {
-            "em" => 100.0,
-            "in" | "inch" | "inches" => 96.0,
-            "pt" => 1.333_333_333_333,
-            "mm" => 3.779_529_6,
-            "cm" => 37.795_296,
-            _ => 1.0,
-        };
+        let (size, unit) = crate::program::text_ops::read_size(text)?;
         Some(Length {
-            size: factor * size,
-            absolute: !(unit == "%" || unit == "em"),
+            size: if unit == "em" { 100.0 * size } else { size },
+            absolute: unit == "px",
         })
     }
 }
@@ -1804,6 +1791,10 @@ pub struct Flags {
     /// It is an interval or a list of them, which a function's `domain` may
     /// name (#4298).
     pub gives_domain: bool,
+    /// References written side by side among its operands are one, their
+    /// product, as in a list (LISTS-1.6); those not all numbers or maths
+    /// are each their own.
+    pub joins_references: bool,
     /// Text or a reference written in it is read as nothing, though its
     /// definition doesn't show it: a value is entered in it, or its items
     /// are its children. So an extend with either is refused (#4518).
@@ -1819,7 +1810,7 @@ pub struct Flags {
     /// Its content is another document's source, read as text and never
     /// checked as this document's (a `<codeEditor>`'s, ADR 0118).
     pub source_content: bool,
-    /// What it and its descendants are would tell the order the author
+    /// What its descendants are would tell the order the author
     /// wrote them in (a matching's items): the viewer gets opaque element
     /// html ids for them, not names or places (ADR 0120, step 5): a
     /// `<matching>` (the JavaScript core's `MatchingItem`, CORE-REQUESTS

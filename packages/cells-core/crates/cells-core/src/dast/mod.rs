@@ -21,8 +21,10 @@ pub(crate) mod choice_repeats;
 mod considered_lists;
 mod copied_awards;
 pub(crate) mod held_awards;
+mod joined_refs;
 mod json;
 mod math_cases;
+mod no_case;
 mod parse_errors;
 
 pub use crate::limits::MAX_DAST_DEPTH;
@@ -287,6 +289,9 @@ struct Rare {
     /// written and standing as the emptied ones do ([`Dast::take_out`]),
     /// each with its element and why.
     rejected: Vec<(NodeId, AttrId, Rejected)>,
+    /// The extends of a fraction input written as bound to it
+    /// ([`Dast::write_fraction_input_extends`]), in node order.
+    fraction_extends: Vec<NodeId>,
     /// The errors at the attributes taken out as [`Rejected::TypeMix`].
     mixed: Vec<crate::compile::diagnostics::Diagnostic>,
     /// The nodes such an attribute, or a condition made `false`, was
@@ -1405,9 +1410,10 @@ impl Dast {
     /// (`hide="2 > 1"`) is read as the `true` or `false` it says, by every
     /// reader (ATTRIBUTES-1.3). One holding a type mix (`hide="not 1"`) is
     /// taken out, read as not written, with the lint's error at it
-    /// (VALUES-1.4, DIAGNOSTICS-2.8, #4485, #5234).
+    /// (VALUES-1.4, DIAGNOSTICS-2.8, #4485, #5234); so is one that is
+    /// neither, where no planner reads it (`switchable="maybe"`, #5536).
     fn settle_conditions(&mut self) {
-        let mut mixed = Vec::new();
+        let mut refused = Vec::new();
         for n in NodeId::below(self.len()) {
             if self.kind(n) != NodeKind::Element {
                 continue;
@@ -1427,7 +1433,23 @@ impl Dast {
                 if written.eq_ignore_ascii_case("true") || written.eq_ignore_ascii_case("false") {
                     continue;
                 }
+                // One the element doesn't accept is refused as such, not
+                // taken out.
+                let accepted = |d: &Dast| {
+                    crate::components::ComponentType::from_tag(d.str(n))
+                        .is_some_and(|ty| crate::components::accepts_attribute(ty, d.attr_name(a)))
+                };
                 let Some(says) = crate::compile::constant_condition(written) else {
+                    // A word that is neither, on one no planner reads
+                    // (`switchable="maybe"`): each that reads its own
+                    // says so itself.
+                    let word = !written.is_empty() && written.chars().all(char::is_alphabetic);
+                    if word
+                        && !crate::components::attr_is_read(self.str(n), self.attr_name(a))
+                        && accepted(self)
+                    {
+                        refused.push((n, a, Rejected::Boolean));
+                    }
                     continue;
                 };
                 let was = self.str_id(text);
@@ -1435,24 +1457,15 @@ impl Dast {
                     self.intern_late(if says.holds { "true" } else { "false" });
                 let rare = self.rare_mut();
                 rare.settled.push((text, was));
-                // One the element doesn't accept is refused as such, not
-                // taken out.
-                let accepted = || {
-                    crate::components::ComponentType::from_tag(self.str(n)).is_some_and(|ty| {
-                        crate::components::accepted_attributes(ty)
-                            .iter()
-                            .any(|(name, _)| name.eq_ignore_ascii_case(self.attr_name(a)))
-                    })
-                };
-                if says.mixed && accepted() {
-                    mixed.push((n, a));
+                if says.mixed && accepted(self) {
+                    refused.push((n, a, Rejected::Mixed));
                 }
             }
         }
         // The last of an element's first, so each earlier one stands where
         // it did.
-        for (n, a) in mixed.into_iter().rev() {
-            self.take_out(n, a, Rejected::Mixed);
+        for (n, a, why) in refused.into_iter().rev() {
+            self.take_out(n, a, why);
         }
     }
 
@@ -1707,6 +1720,18 @@ impl Dast {
         }
     }
 
+    /// Keeps the version hash of the document as loaded, before nodes are
+    /// written after its own.
+    fn keep_hash(&mut self) {
+        if self.document.is_none() {
+            self.document = Some(DocumentPart {
+                nodes: self.len(),
+                path: self.path.len(),
+                hash: self.hash_all(),
+            });
+        }
+    }
+
     /// Writes the one reference a `<matrixInput>` holds as its child, with
     /// no `bindValueTo` written, as its `bindValueTo`: a child binds the
     /// input as that attribute does (INTERACTION-1.1, #4937). One `<math>`
@@ -1718,13 +1743,7 @@ impl Dast {
         if found.is_empty() {
             return;
         }
-        if self.document.is_none() {
-            self.document = Some(DocumentPart {
-                nodes: self.len(),
-                path: self.path.len(),
-                hash: self.hash_all(),
-            });
-        }
+        self.keep_hash();
         let bind = self.intern_late("bindValueTo");
         for (n, m) in found {
             let reference = match self.kind(m) {
@@ -1743,8 +1762,8 @@ impl Dast {
         }
     }
 
-    /// Each `<matrixInput>` with no `bindValueTo` whose one child is a
-    /// reference, or a `<math>` where the input is written among content
+    /// Each `<matrixInput>` with no `bindValueTo`, and no `extend`, which
+    /// takes no content (REFERENCES-1.9), whose one child is a reference, or a `<math>` where the input is written among content
     /// (`write_before_in_setup`), with that child.
     pub(crate) fn matrix_input_children(&self) -> Vec<(NodeId, NodeId)> {
         NodeId::below(self.len())
@@ -1752,11 +1771,13 @@ impl Dast {
                 self.kind(n) == NodeKind::Element
                     && self.str(n) == "matrixInput"
                     && self.attr(n, "bindValueTo").is_none()
+                    && self.attr_peek(n, "extend").is_none()
             })
             .filter_map(|n| {
-                // Its label and descriptions aside.
+                // Its label and descriptions aside, and text, which it
+                // doesn't take.
                 let mut held = self.children(n).iter().copied().filter(|&c| {
-                    !(self.kind(c) == NodeKind::Text && self.str(c).trim().is_empty())
+                    self.kind(c) != NodeKind::Text
                         && !(self.kind(c) == NodeKind::Element
                             && matches!(self.str(c), "label" | "shortDescription" | "description"))
                 });
@@ -1848,21 +1869,16 @@ impl Dast {
     /// own (`<fractionInput extend="$fr"/>`) as one bound to it
     /// (`bindValueTo="$fr"`), with each attribute its source writes and it
     /// doesn't: the same input again (REFERENCES-1.3), with boxes of its
-    /// own, each a part of its source's value, which typing in either
-    /// writes (#4905). Outlining makes no boxes for an extend that writes
+    /// own, each its source's box again ([`Self::extends_fraction_input`]),
+    /// which typing in either writes (#4905). Outlining makes no boxes for an extend that writes
     /// nothing, which would be drawn with none.
     pub(crate) fn write_fraction_input_extends(&mut self) {
         let found = self.fraction_input_extends();
         if found.is_empty() {
             return;
         }
-        if self.document.is_none() {
-            self.document = Some(DocumentPart {
-                nodes: self.len(),
-                path: self.path.len(),
-                hash: self.hash_all(),
-            });
-        }
+        self.keep_hash();
+        self.rare_mut().fraction_extends = found.iter().map(|&(n, ..)| n).collect();
         // A copy of such an extend is a copy of the input it is (COPIES-1.5):
         // of its source, with what the extend writes, and not one bound to
         // its source's value.
@@ -1904,6 +1920,13 @@ impl Dast {
                 )
             });
         }
+    }
+
+    /// Whether `n` was written as an `extend` of a fraction input, not as
+    /// one bound to it by its author
+    /// ([`Self::write_fraction_input_extends`]).
+    pub(crate) fn extends_fraction_input(&self, n: NodeId) -> bool {
+        (self.rare.as_ref()).is_some_and(|r| r.fraction_extends.binary_search(&n).is_ok())
     }
 
     /// The attributes `from`, a fraction input, writes and `n`, one made of

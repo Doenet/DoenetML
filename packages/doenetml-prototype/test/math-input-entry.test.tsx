@@ -266,3 +266,14 @@ test("Enter pressed again on a response already submitted uses no attempt, and a
     await settle();
     expect(left()).toBe("(2 attempts remaining)");
 });
+
+test("a focused math input shows a ring, as DoenetViewer's, and loses it on blur", async () => {
+    await open(`<p><mathInput name="mi"/></p>`);
+    const field = container.querySelector<HTMLElement>(".mq-editable-field")!;
+    const textarea = container.querySelector("textarea")!;
+    expect(field.style.outlineStyle).not.toBe("solid");
+    act(() => textarea.focus());
+    expect(field.style.outlineStyle).toBe("solid");
+    act(() => textarea.blur());
+    expect(field.style.outlineStyle).not.toBe("solid");
+});

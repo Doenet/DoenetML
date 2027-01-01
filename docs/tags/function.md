@@ -1794,13 +1794,6 @@ doenetML: |
     <graph><function name="f">x^2</function><point name="P">(2,_)<constrainTo>$f</constrainTo></point></graph>
     <p name="p">($P.x,$P.y)</p>
 expect: { showsOf: [{ name: p, shows: "(2,4)" }] }
-expectedFailures:
-    cells:
-        ref: "#5274"
-        reason: "not parsed"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(2,_)<constrainTo>$f</constrainTo></point>"'
 ```
 
 ### function.piecewise-piece: a function in a `<piecewiseFunction>` is the piece on its domain
@@ -2791,12 +2784,6 @@ expectedFailures:
         fails:
             - "after the load: s shows"
             - "after the load: u shows"
-    cells:
-        ref: "#5198"
-        reason: "nothing is shown, not a blank"
-        fails:
-            - "after the load: s shows"
-            - "after the load: u shows"
 ```
 
 ```yaml case
@@ -2908,13 +2895,6 @@ steps:
     - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "[( 0, 0 )] [＿]" }] } }
 expectedFailures:
     js:
-        ref: "#5198"
-        reason: "nothing is shown, not a blank"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-    cells:
         ref: "#5198"
         reason: "nothing is shown, not a blank"
         fails:

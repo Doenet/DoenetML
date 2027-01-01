@@ -98,9 +98,9 @@ fn an_entry_reaches_the_case_shown() {
         assert_eq!(entered(tag, one, true, entry), entry_kept(none), "{tag}");
         assert_eq!(entered(tag, with_else, true, entry), entry_kept(entry));
         assert_eq!(entered(tag, with_else, false, entry), entry_kept(entry));
-        // Nothing is shown, so there is nothing to write: it snaps back.
-        let kept = [none, start, start].map(String::from);
-        assert_eq!(entered(tag, one, false, "true"), kept, "{tag}");
+        // With no case shown the input keeps the entry, till one is.
+        let kept = [entry, start, start].map(String::from);
+        assert_eq!(entered(tag, one, false, entry), kept, "{tag}");
     }
 }
 

@@ -190,3 +190,28 @@ fn a_container_made_of_a_cases_holds_content_of_its_own_too() {
     }
     assert_eq!(codes(&made("p", "more")), [""; 0]);
 }
+
+/// Where the cases or options write different attributes, or read one from a
+/// value, each it doesn't write is that of the one shown (#5918).
+#[test]
+fn one_with_content_of_its_own_reads_the_attributes_of_the_one_shown() {
+    let more = r#"<graph name="k" extend="$c.g"><point/></graph><p name="p">$k.xMin $k.xMax</p>"#;
+    // The case shown, as it changes.
+    let mut doc = load(&format!(
+        r#"<number name="a">-6</number><booleanInput name="b"/><conditionalContent name="c"><case condition="$b"><graph name="g" xMin="$a" xMax="7"/></case><else><graph name="g" xMin="-4"/></else></conditionalContent>{more}"#
+    ))
+    .unwrap();
+    assert_eq!(codes(&doc), [""; 0]);
+    assert_eq!(shown(&doc, "p"), "-4 10");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(shown(&doc, "p"), "-6 7");
+    set(&mut doc, "a", "value", -8.0);
+    assert_eq!(shown(&doc, "p"), "-8 7");
+    // The option picked.
+    let doc = load(&format!(
+        r#"<setup><select name="c"><option><graph name="g" xMin="-3"/></option><option><graph name="g" xMax="7"/></option></select></setup>{more}"#
+    ))
+    .unwrap();
+    assert_eq!(codes(&doc), [""; 0]);
+    assert!(["-3 10", "-10 7"].contains(&shown(&doc, "p").as_str()));
+}

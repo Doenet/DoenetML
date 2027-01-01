@@ -114,7 +114,9 @@ impl Core {
     /// variant's, is what a sampler without `variantDeterminesSeed` draws
     /// from: the host gives a fresh one per new load (#3011); a reload's
     /// state brings back the draws. `solution_display_mode` is the host's
-    /// `solutionDisplayMode`, `button` without it.
+    /// `solutionDisplayMode`, `button` without it. `initialize_counters` is
+    /// the host's `initializeCounters` as JSON, an array of `[tag, number]`
+    /// in the order given.
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -131,6 +133,7 @@ impl Core {
         show_feedback: Option<bool>,
         load_seed: Option<f64>,
         solution_display_mode: Option<String>,
+        initialize_counters: Option<String>,
     ) -> Result<Core, JsError> {
         // The reference sites (a core API `showReference`, ADR 0120): a JSON
         // array of `[reference, at]`, each a DAST macro node, `at` null for
@@ -143,6 +146,10 @@ impl Core {
                     .map(|(r, at)| (r.to_string(), (!at.is_null()).then(|| at.to_string())))
                     .collect()
             }
+            None => Vec::new(),
+        };
+        let initialize_counters: Vec<(String, f64)> = match initialize_counters {
+            Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
             None => Vec::new(),
         };
         let words = match words {
@@ -170,6 +177,7 @@ impl Core {
                     // How a button asks the host is the host's.
                     _ => cells_core::api::SolutionDisplayMode::Button,
                 },
+                initialize_counters,
                 load_seed: load_seed.map(|s| s as u64),
                 ..Default::default()
             },
@@ -822,6 +830,20 @@ impl Core {
             .into_iter()
             .flat_map(|s| [f64::from(s.comp.get()), s.number, s.left])
             .collect()
+    }
+
+    /// The scored item of the document that `answer` counts in: its number,
+    /// from 1, and its component, `answer` or the outermost container around
+    /// it that aggregates its scores. Empty for one that is no part of the
+    /// score.
+    pub fn scored_item(&self, answer: u32) -> Vec<u32> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .scored_item(CompIdx::new(answer))
+            .map(|(number, item)| vec![number as u32, item.get()])
+            .unwrap_or_default()
     }
 
     /// The input each response in `answer_submitted` reads, in its order:

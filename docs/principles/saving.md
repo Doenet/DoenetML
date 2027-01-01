@@ -1150,17 +1150,6 @@ steps:
     - { do: editMath, name: mx, box: [1, 1], value: "4", expect: { showsOf: [{ name: p, shows: "[[1]]" }] } }
     - { do: drag, name: P, to: [2, 0], expect: { showsOf: [{ name: p, shows: "[[1]]" }], references: [{ ref: $mc.text, value: "[[4]]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[[4]]" }], references: [{ ref: $mc.text, value: "[[4]]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5826"
-        reason: "it is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<matrixInput name=\"mc\" copyWithState=\"$mx\"/>"'
-            - 'after step 1 (editMath): unexpected error cells-unsupported at "<matrixInput name=\"mc\" copyWithState=\"$mx\"/>"'
-            - 'after step 2 (drag): $mc.text is'
-            - 'after step 2 (drag): unexpected error cells-unsupported at "<matrixInput name=\"mc\" copyWithState=\"$mx\"/>"'
-            - 'after step 3 (reload): $mc.text is'
-            - 'after step 3 (reload): unexpected error cells-unsupported at "<matrixInput name=\"mc\" copyWithState=\"$mx\"/>"'
 ```
 
 ```yaml case

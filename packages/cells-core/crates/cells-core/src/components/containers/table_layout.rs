@@ -20,41 +20,14 @@ pub(crate) struct Size {
     pub(crate) is_absolute: bool,
 }
 
-/// Each unit's size in pixels, or in percent for `%` and `em`.
-fn unit(u: &str) -> f64 {
-    match u {
-        "em" => 100.0,
-        "in" | "inch" | "inches" => 96.0,
-        "pt" => 1.333_333_333_333,
-        "mm" | "millimeter" | "millimeters" => 3.779_529_6,
-        "cm" | "centimeter" | "centimeters" => 37.795_296,
-        _ => 1.0,
-    }
-}
-
-/// A size as written (`40%`, `2em`, `100px`, `100`), or none. Any unit but
-/// `%` and `em` is absolute.
+/// A size as written (`40%`, `2em`, `100px`, `100`), or none, as every
+/// size is read ([`crate::components::Length::parse`]). Any unit but `%`
+/// and `em` is absolute.
 pub(crate) fn parse_size(text: &str) -> Option<Size> {
-    let t = text.trim();
-    let digits = t
-        .strip_prefix('-')
-        .map_or(t, |rest| rest)
-        .chars()
-        .take_while(|ch| ch.is_ascii_digit() || *ch == '.')
-        .count();
-    let start = usize::from(t.starts_with('-'));
-    if digits == 0 {
-        return None;
-    }
-    let number = &t[..start + digits];
-    let value: f64 = number.parse().ok()?;
-    if !value.is_finite() {
-        return None;
-    }
-    let u = t[start + digits..].trim();
+    let length = crate::components::Length::parse(text)?;
     Some(Size {
-        size: unit(u) * value,
-        is_absolute: !(u == "%" || u == "em"),
+        size: length.size,
+        is_absolute: length.absolute,
     })
 }
 

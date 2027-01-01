@@ -40,6 +40,10 @@ component! {
         numRows: by_planner { interactive, rendered },
         numColumns: by_planner { interactive, rendered },
         prefill: by_planner { expr_of: prefill },
+        // What a `copyWithState`'s boxes start as: its source's matrix,
+        // edits not entered included, as it is when the copy is made
+        // (COPIES-1.2, `Planning::seed_matrix`, #5826).
+        copiedEntries: by_planner { private, expr_of: copiedEntries },
         defaultEntry: by_planner { expr_of: defaultEntry },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
@@ -104,7 +108,7 @@ component! {
         parseScientificNotation: Bool(false),
     }
     actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
-    params { VALUE_CHANGED, BOX_TYPED, FOCUSED, ROWS_ENTERED, COLUMNS_ENTERED }
+    params { VALUE_CHANGED, BOX_TYPED, FOCUSED, ROWS_ENTERED, COLUMNS_ENTERED, COPIED_ENTRIES }
     children: None,
     planner: Plan(plan),
 }
@@ -209,6 +213,9 @@ pub(crate) mod bound {
 
     /// Its size and its boxes read from the value it is bound to.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        if ctx.writes_beside(super::BESIDE).0 {
+            super::super::item_slider::warn_text(ctx);
+        }
         let attrs = Attrs::of(ctx.record());
         let p = attrs.bindValueTo.ok_or_else(|| {
             Error::Unsupported("<matrixInput bindValueTo> with no reference".into())
@@ -339,6 +346,9 @@ pub(crate) mod cell {
     }
 }
 
+/// What a matrix input holds beside what it is bound to.
+const BESIDE: &[&str] = &["label", "shortDescription", "description"];
+
 /// The grid of the boxes' expressions, `rows` by `cols` (ADR 0045); with
 /// `immediate`, of what is being typed in each (#5820).
 fn grid(rows: Port, cols: Port, immediate: bool) -> Aggregate {
@@ -356,13 +366,17 @@ fn grid(rows: Port, cols: Port, immediate: bool) -> Aggregate {
 /// boxes' expressions.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // One reference, or one `<math>`, as its child is its `bindValueTo`
-    // (`Dast::write_matrix_input_children`, #4937); anything else written
-    // in it is refused rather than left out.
-    if ctx.writes_other_than(&["label", "shortDescription", "description"]) {
+    // (`Dast::write_matrix_input_children`, #4937); text is no child of
+    // its; anything else written in it is refused rather than left out.
+    let (text, other) = ctx.writes_beside(BESIDE);
+    if other {
         return Err(Error::Unsupported(
             "a <matrixInput> holding other than one reference: write the reference, or bindValueTo"
                 .into(),
         ));
+    }
+    if text {
+        super::item_slider::warn_text(ctx);
     }
     let attrs = Attrs::of(ctx.record());
     let opts = super::boxes_reading(
@@ -386,6 +400,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         },
         None => None,
     };
+    if followed.is_some() && ctx.copies_state() {
+        return Err(Error::Unsupported(
+            "copyWithState of a <matrixInput> whose prefill has a reference".into(),
+        ));
+    }
     let prefill = match followed {
         Some(_) => None,
         None => given_math(ctx, attrs.prefill.as_ref(), &opts, "prefill")?,
@@ -468,6 +487,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Some(id) => Source::sym_expr(id, Post::None).into(),
             None => Source::Leaf(Leaf::given_math(prefill)).into(),
         },
+        copiedEntries: Source::Leaf(Leaf::given_math(None)).into(),
         defaultEntry: Source::Leaf(Leaf::given_math(default_entry)).into(),
     });
     Ok(wiring)
@@ -508,13 +528,15 @@ fn given_math(
 }
 
 /// A row of an unbound grid: its count of columns, and what its boxes
-/// start as: the prefill, or, of one followed, its row there.
+/// start as: the prefill, or, of one followed, its row there; of a
+/// `copyWithState`, its row of what the source held.
 fn row(ctx: &mut ItemCtx<'_>) -> row::Planned {
     let at = Props::PORTS;
-    let prefill = ctx.owner(at.prefill);
+    let copied = ctx.maker_copies_state();
+    let prefill = ctx.owner(if copied { at.copiedEntries } else { at.prefill });
     row::Planned {
         numColumns: Wire::own(ctx.owner(at.numColumns)),
-        prefill: if ctx.maker_reads("prefill") {
+        prefill: if copied || ctx.maker_reads("prefill") {
             let row = ctx.index();
             Wire::computed(OpSpec::Sym(SymKind::Entry), vec![prefill, row])
         } else {
@@ -526,14 +548,15 @@ fn row(ctx: &mut ItemCtx<'_>) -> row::Planned {
 
 /// A box of an unbound grid: an essential expression that starts as the
 /// prefill's entry at its row and column, else the default entry; of a
-/// prefill followed, that entry until one is entered. An extend's box is
+/// prefill followed, that entry until one is entered, and of a
+/// `copyWithState`, the entry its source held there. An extend's box is
 /// its source's there, which typing writes.
 fn cell(ctx: &mut ItemCtx<'_>) -> cell::Planned {
     let at = row::Props::PORTS;
     let own = cell::Props::PORTS;
     let expr: Wire = if let Some(source) = ctx.source_item("expr") {
         source.into()
-    } else if ctx.maker_reads("prefill") {
+    } else if ctx.maker_copies_state() || ctx.maker_reads("prefill") {
         let (line, default, col) = (
             ctx.owner(at.prefill),
             ctx.owner(at.defaultEntry),

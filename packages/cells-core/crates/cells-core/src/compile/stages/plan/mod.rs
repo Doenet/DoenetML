@@ -33,11 +33,11 @@ use crate::components::HOLD_PROPS;
 pub(crate) use crate::compile::read::Numbers;
 pub(in crate::compile) use answer::with_choices_by_reference;
 pub(crate) use condition::constant_condition;
-pub(crate) use ctx::PlanCtx;
 pub(crate) use ctx::math_latex;
 pub(crate) use ctx::reads_as_condition;
 pub(crate) use ctx::{ColumnSetting, LayoutSetting};
 pub(crate) use ctx::{Hiding, Inner};
+pub(crate) use ctx::{LineEquation, PlanCtx};
 pub(crate) use ctx::{Reached, Written};
 pub(crate) use display::constant_math;
 pub(crate) use display::{is_setting_word, text_not_a_word};
@@ -252,17 +252,8 @@ pub(in crate::compile) fn plan<'a>(
     // A literal index past an end the DoenetML fixes, wherever it is read
     // (in math, a comparison): an error at it (DIAGNOSTICS-2.7).
     let literal = std::mem::take(&mut planning.ar.literal_indices);
-    // What `<considerAsResponses>` names is recorded missing, no error
-    // (TYPES-2.3's cases).
-    let as_responses = if literal.is_empty() {
-        Default::default()
-    } else {
-        planning.named_as_responses()
-    };
     for (t, p) in literal {
-        if !as_responses.contains(&planning.ar.refs[p.index()].node) {
-            planning.error_past_fixed_end(t, p);
-        }
+        planning.error_past_fixed_end(t, p);
     }
     // No element holds more ports than a port index reaches: one planned
     // past it (an answer's choice input with many choices, made or written
@@ -367,25 +358,6 @@ impl<'a> Planning<'a> {
             follow_dims: Vec::new(),
             held_dims: Vec::new(),
         }
-    }
-
-    /// The references written directly in a `<considerAsResponses>`.
-    fn named_as_responses(&self) -> crate::fx::HashSet<NodeId> {
-        let mut out = crate::fx::HashSet::default();
-        for (ti, table) in self.tables.iter().enumerate() {
-            let t = TemplateId::from_index(ti);
-            for e in 0..table.plans.len() {
-                let row = self.rd.own_row(t, ElemId::from_index(e));
-                if row.node != NodeId::NONE
-                    && row
-                        .component_type
-                        .plays(crate::components::Role::ConsiderAsResponses)
-                {
-                    out.extend(self.rd.dast.children(row.node).iter().copied());
-                }
-            }
-        }
-        out
     }
 
     /// Plan every element and every `$ref` child. What fails is boxed in
@@ -1394,7 +1366,7 @@ impl<'a> Planning<'a> {
             return None;
         }
         let of = self.rd.ref_target_type(&self.ar, t, p).ok()??;
-        (of == ty && self.extend_referent(t, p).is_some()).then_some(p)
+        (of == ty && self.given_referent(t, p).is_some()).then_some(p)
     }
 
     /// What a module's attribute gives of the component that clone `e`'s
@@ -1586,7 +1558,9 @@ impl<'a> Planning<'a> {
             unreachable!("counts_its_own takes only a planner's types");
         };
         let record = self.parsed.record(t, e)?;
-        let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, Vec::new(), None))?;
+        let mut ctx = ctx::PlanCtx::new(self, t, e, record, Vec::new(), None);
+        let wiring = plan(&mut ctx)?;
+        let wiring = ctx.with_count_read(wiring);
         self.store_wiring(t, e, wiring);
         Ok(())
     }
@@ -1625,7 +1599,9 @@ impl<'a> Planning<'a> {
             (None, Some(Err(error))) => return Err(error.clone()),
             (None, None) => None,
         };
-        let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, bases, math))?;
+        let mut ctx = ctx::PlanCtx::new(self, t, e, record, bases, math);
+        let wiring = plan(&mut ctx)?;
+        let wiring = ctx.with_count_read(wiring);
         self.store_wiring(t, e, wiring);
         Ok(())
     }
@@ -1637,12 +1613,14 @@ impl<'a> Planning<'a> {
             self.planned.given.insert((t, e), wiring.given().clone());
         }
         let capped = wiring.capped().to_vec();
+        let count_read = wiring.count_read;
         let (props, list) = wiring.finish();
         let adds_or_cuts =
             self.rd.own_row(t, e).component_type.lists_points() && self.adds_or_cuts_entries(t, e);
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.adds_or_cuts = adds_or_cuts;
         plan.set_capped(capped);
+        plan.set_count_read(count_read);
         plan.props = props;
         plan.list = list;
     }
@@ -1983,9 +1961,13 @@ impl<'a> Planning<'a> {
         // functions in it, as they are.
         // So do a sortIndices, of the numbers in it, and an intersection, of
         // the objects in it (#4986); and a pretzel, of its problems (#5500).
+        // A matrix input is bound to what it holds (#4937).
         let orders = ty.resolve_prop("componentOrder").is_some()
             || ty.plays(crate::components::Role::PiecewiseFunction)
-            || matches!(d.str(row.node), "sortIndices" | "intersection" | "pretzel");
+            || matches!(
+                d.str(row.node),
+                "sortIndices" | "intersection" | "pretzel" | "matrixInput"
+            );
         // A list's `type` decides how its entries are read, which an extend,
         // the same list again, can't change: an error at it, even naming
         // the source's type (LISTS-2.8, #3075).
@@ -3050,7 +3032,10 @@ impl<'a> Planning<'a> {
                 if d.kind(m) != NodeKind::Macro {
                     continue;
                 }
-                let p = self.rd.plan_ref(&mut self.ar, t, name_scope, m)?;
+                self.ar.waited_on = matches!(decl.kind, crate::components::AttrKind::After(_));
+                let p = self.rd.plan_ref(&mut self.ar, t, name_scope, m);
+                self.ar.waited_on = false;
+                let p = p?;
                 // Past an end the DoenetML fixes, it names nothing to act on
                 // or wait for: an error at it (DIAGNOSTICS-2.7, #4696).
                 self.error_past_fixed_end(t, p);

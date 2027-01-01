@@ -209,6 +209,12 @@ pub(crate) fn text_of_children(
         Some(given) => Wire::given_text(given, id),
         None => Source::constant(id.to_value()).into(),
     };
+    // A line is its equation, as in a math (REFERENCES-2.2, #5187).
+    if let ChildValue::Reference(p) = children.value
+        && !ctx.is_copy()
+    {
+        ctx.read_as_its_equation(p);
+    }
     Ok(match children.value {
         ChildValue::Blank => literal(ctx.intern("")),
         // Each run of spaces and line breaks written is one space, at its
@@ -329,8 +335,7 @@ fn label_as_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -
         Some((of, name)) => name == "label" || (of == C::Label && name == "value"),
         None => ctx.ref_elem_type(p) == Some(C::Label),
     };
-    // A copy holds the label's value as it is, its seed (COPIES-1.1).
-    if !labelled || ctx.is_copy() {
+    if !labelled {
         return None;
     }
     let text = wiring.hidden(Source::reference(p));
@@ -365,7 +370,14 @@ fn of_reference(
         Some(entries) => {
             let kind = entries.first().and_then(|e| ctx.entry_kind(e));
             match &entries[..] {
-                [ListEntry::Ref(q)] if kind == Some(ValueKind::Text) => {
+                // One text, but for a list of one, which is set as a list is
+                // (text.change).
+                [ListEntry::Ref(q)]
+                    if kind == Some(ValueKind::Text)
+                        && !ctx
+                            .ref_elem_type(p)
+                            .is_some_and(super::list::is_settled_list) =>
+                {
                     Source::reference(*q).into()
                 }
                 _ => {
@@ -488,6 +500,8 @@ pub(crate) fn shown_text_of(
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
     // A group of one is what it holds (LISTS-2.4, #5350).
     let p = ctx.through_groups_of_one(p);
+    // A line is its equation, as in a math (REFERENCES-2.2, #5187).
+    ctx.read_as_its_equation(p);
     if let Some(text) = label_as_text(ctx, wiring, p) {
         return text;
     }
@@ -790,6 +804,7 @@ pub(crate) fn shown(
                 n: 1,
                 kinds: 0,
                 booleans: false,
+                writes: false,
             });
             Some(Source::computed(op, vec![rounded]))
         }

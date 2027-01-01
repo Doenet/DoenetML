@@ -330,23 +330,34 @@ pub(in crate::compile) fn credit_out_of_range(
     if (0.0..=1.0).contains(&x) || x.is_nan() {
         return;
     }
-    let tag = d.str(node).to_string();
+    let mut error = credit_not_in_range(node, d.str(node).to_string(), value, x);
+    error.kind = Kind::Error;
+    ar.report(error);
+}
+
+/// The warning at the `credit` of `at`, a `<tag>`, whose `value` is `x`,
+/// below 0 or above 1.
+pub(in crate::compile) fn credit_not_in_range(
+    at: NodeId,
+    tag: String,
+    value: String,
+    x: f64,
+) -> Diagnostic {
     let counts = if x > 1.0 { "1" } else { "0" };
-    let mut error = Diagnostic::warning(
+    let mut warning = Diagnostic::warning(
         CREDIT_OUT_OF_RANGE,
-        Some(node),
+        Some(at),
         format!(
             "The `credit` `{value}` is not from 0 to 1, so this `<{tag}>` gives credit {counts}. Write a number from 0 to 1."
         ),
     );
-    error.kind = Kind::Error;
-    error.attribute = Some("credit".to_string());
-    error.args = texts(vec![
+    warning.attribute = Some("credit".to_string());
+    warning.args = texts(vec![
         ("value", value),
         ("componentType", tag),
         ("credit", counts.to_string()),
     ]);
-    ar.report(error);
+    warning
 }
 
 /// The warning at the `credit` of `at`, a `<tag>`, whose `value` is no number.
@@ -918,6 +929,11 @@ impl Error {
                 ("reference", format!("${written}")),
                 ("holds", "unknown".to_string()),
             ]),
+            Error::NoCoordinate { written, dims } => Vec::from([
+                ("reference", format!("${written}")),
+                ("holds", "some".to_string()),
+                ("count", dims.to_string()),
+            ]),
             Error::NoEntry {
                 display,
                 entry,
@@ -1368,7 +1384,7 @@ impl Error {
             IndexIntoSeveral { .. } => "doenet-w0188",
             // reference-index-use-property
             IndexThroughProp(..) => "doenet-w0182",
-            NoEntry { .. } | IndexPastEnd(_) => "cells-no-entry",
+            NoEntry { .. } | IndexPastEnd(_) | NoCoordinate { .. } => "cells-no-entry",
             AmbiguousIteration(..) => "cells-ambiguous-iteration",
             // collect-invalid-component-type
             BadCollectType(_) => "doenet-w0073",

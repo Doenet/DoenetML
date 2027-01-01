@@ -350,6 +350,9 @@ pub(crate) struct RarePlan {
     /// What a `<collect>` gathers from after `from`: the container of that
     /// name in each other case or option (`from="$cc.g"`, #5295).
     more_from: Vec<RefId>,
+    /// The hidden port that reads a selection's count as written
+    /// ([`ElemPlan::count_read`]).
+    count_read: Option<Port>,
 }
 
 /// Whose display settings fill in what an element does not write
@@ -527,6 +530,20 @@ impl ElemPlan {
     pub(crate) fn set_more_from(&mut self, more: Vec<RefId>) {
         if !more.is_empty() || self.rare.is_some() {
             self.rare.get_or_insert_default().more_from = more;
+        }
+    }
+
+    /// The port that reads a selection's count as written, where the plan
+    /// took the number the reference there gives (`numToSelect="$k"`): the
+    /// check that it can't change reads it (CHOICES-2.1).
+    pub(crate) fn count_read(&self) -> Option<Port> {
+        self.rare.as_ref()?.count_read
+    }
+
+    /// Sets [`Self::count_read`].
+    pub(crate) fn set_count_read(&mut self, port: Option<Port>) {
+        if port.is_some() || self.rare.is_some() {
+            self.rare.get_or_insert_default().count_read = port;
         }
     }
 

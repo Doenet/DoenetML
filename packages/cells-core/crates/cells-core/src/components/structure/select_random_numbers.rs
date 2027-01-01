@@ -177,7 +177,13 @@ pub(super) fn picks(
                 },
             }
         }
-        n => Ok((draw_count(attr, n, most)?, None)),
+        n => {
+            let n = draw_count(attr, n, most)?;
+            if !sampler {
+                ctx.check_count(attr)?;
+            }
+            Ok((n, None))
+        }
     }
 }
 
@@ -220,66 +226,97 @@ impl Decides {
     /// The distribution `dist` gives of its value; both, where a pick gives
     /// it, `hardest`'s first, which the check reads.
     pub(super) fn dists(self, hardest: bool, dist: impl Fn(bool) -> Dist) -> Dists {
-        let first = dist(self.at_hardest(hardest));
-        let or = match self {
-            Decides::Known(_) => None,
-            Decides::Picked(says) => Some(Other {
-                dist: dist(!hardest),
-                says,
-                when: !hardest,
-            }),
-        };
-        Dists { first, or }
+        Dists::from(dist(self.at_hardest(hardest))).or(self, hardest, &[dist(!hardest)])
+    }
+
+    /// The distributions `dist` gives of its value and of `other`'s, as
+    /// [`Self::dists`] gives those of one, each at its `hardest` first.
+    pub(super) fn dists_with(
+        self,
+        hardest: bool,
+        (other, others_hardest): (Self, bool),
+        dist: impl Fn(bool, bool) -> Dist,
+    ) -> Dists {
+        let (a, b) = (self.at_hardest(hardest), other.at_hardest(others_hardest));
+        let picked = matches!(self, Decides::Picked(_));
+        let dists = Dists::from(dist(a, b)).or(self, hardest, &[dist(!hardest, b)]);
+        let not = !others_hardest;
+        match picked {
+            true => dists.or(other, others_hardest, &[dist(a, not), dist(!a, not)]),
+            false => dists.or(other, others_hardest, &[dist(a, not)]),
+        }
     }
 }
 
-/// What a selection draws from: one distribution, or one of two.
+/// What a selection draws from: one distribution, or one of two for each
+/// pick that says which.
 pub(super) struct Dists {
-    first: Dist,
-    or: Option<Other>,
+    /// The one checked first. Each of `says` doubles them: those drawn from
+    /// where it is not its `when`, then those where it is.
+    dists: Vec<Dist>,
+    says: Vec<Says>,
 }
 
-/// The distribution drawn from instead when `says` is `when`.
-struct Other {
-    dist: Dist,
+/// The pick that says, of two distributions, that it is the second: where it
+/// is `when`.
+struct Says {
     says: Source,
     when: bool,
 }
 
 impl From<Dist> for Dists {
     fn from(first: Dist) -> Self {
-        Dists { first, or: None }
+        Dists {
+            dists: vec![first],
+            says: Vec::new(),
+        }
     }
 }
 
 impl Dists {
+    /// These, or, where `decides` is a pick that is not `hardest`, `others`,
+    /// one for each.
+    fn or(mut self, decides: Decides, hardest: bool, others: &[Dist]) -> Self {
+        if let Decides::Picked(says) = decides {
+            self.dists.extend_from_slice(others);
+            let when = !hardest;
+            self.says.push(Says { says, when });
+        }
+        self
+    }
+
     /// The values `op` draws of `args`, in hidden ports: of the one
-    /// distribution, or, entry by entry, of the one its pick says.
+    /// distribution, or, entry by entry, of the one its picks say.
     pub(super) fn drawn(
         &self,
         wiring: &mut ElemWiring,
         op: impl Fn(Dist) -> VecOp,
         args: Vec<Port>,
     ) -> Vec<Port> {
-        let Some(or) = &self.or else {
-            return wiring.hidden_vector(op(self.first), args);
-        };
-        let first = wiring.hidden_vector(op(self.first), args.clone());
-        let other = wiring.hidden_vector(op(or.dist), args);
-        let says = wiring.hidden(or.says.clone());
-        // 1 for false, 2 for true.
-        let at = wiring.hidden(Source::computed_k(OpSpec::Add, says, 1.0));
-        first
-            .into_iter()
-            .zip(other)
-            .map(|(a, b)| {
-                let (no, yes) = if or.when { (a, b) } else { (b, a) };
-                wiring.hidden(Source::computed(
-                    OpSpec::Vec(VecOp::Choose { n: 2 }),
-                    vec![at, no, yes],
-                ))
-            })
-            .collect()
+        let mut drawn: Vec<Vec<Port>> = (self.dists.iter())
+            .map(|&dist| wiring.hidden_vector(op(dist), args.clone()))
+            .collect();
+        for Says { says, when } in self.says.iter().rev() {
+            let says = wiring.hidden(says.clone());
+            // 1 for false, 2 for true.
+            let at = wiring.hidden(Source::computed_k(OpSpec::Add, says, 1.0));
+            // The last pick doubled those of the picks before it.
+            let others = drawn.split_off(drawn.len() / 2);
+            drawn = (drawn.into_iter().zip(others))
+                .map(|(first, other)| {
+                    (first.into_iter().zip(other))
+                        .map(|(a, b)| {
+                            let (no, yes) = if *when { (a, b) } else { (b, a) };
+                            wiring.hidden(Source::computed(
+                                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                                vec![at, no, yes],
+                            ))
+                        })
+                        .collect()
+                })
+                .collect();
+        }
+        drawn.pop().unwrap_or_default()
     }
 }
 
@@ -387,8 +424,18 @@ const TYPES: &[&str] = &[
 pub(super) fn plan_random(
     ctx: &mut PlanCtx<'_, '_>,
     n: usize,
-    p: RandomParams,
+    mut p: RandomParams,
 ) -> Result<(ElemWiring, RandomProps)> {
+    for param in [
+        &mut p.from,
+        &mut p.to,
+        &mut p.step,
+        &mut p.mean,
+        &mut p.standard_deviation,
+        &mut p.variance,
+    ] {
+        *param = param.take().map(|source| ctx.one_number(source));
+    }
     let mut kind = p.kind.as_deref().map(|t| t.trim().to_ascii_lowercase());
     let tag = ctx.component_type().tag();
     // A type naming no distribution: an error at it, read as not written,
@@ -502,6 +549,7 @@ pub(super) fn plan_random(
                     replace: true,
                     order: Order::Unsorted,
                     avoid: Avoid::Nothing,
+                    runs: false,
                 };
                 (dist, vec![from, step, to], p.exclude)
             }
@@ -741,7 +789,7 @@ pub(super) fn plan_draws_with(
     // A multivariate hypergeometric's "excludes" are its categories'
     // counts, one per value it draws, which its planner counts as
     // written: no list among them is spliced here.
-    let excludes = if dists.first == Dist::MultivariateHypergeometric {
+    let excludes = if dists.dists[0] == Dist::MultivariateHypergeometric {
         excludes
     } else {
         list_excludes(ctx, &mut wiring, excludes)?
@@ -902,12 +950,12 @@ pub(super) fn plan_draws_with(
                 n_exclude,
                 counted: live.is_some(),
             };
-            if dists.or.is_some() {
+            if !dists.says.is_empty() {
                 let drawn = dists.drawn(&mut wiring, op, args);
                 entries.extend(drawn.into_iter().map(Wire::own));
                 continue;
             }
-            let op = op(dists.first);
+            let op = op(dists.dists[0]);
             let head = wiring.entry(first);
             entries.extend(ElemWiring::vector_from(head, op, args, &[]));
         }

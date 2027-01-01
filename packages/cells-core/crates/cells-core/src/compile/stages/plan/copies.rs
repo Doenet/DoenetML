@@ -428,7 +428,11 @@ impl<'a> Planning<'a> {
             }
             && component_type.def().children.kind == ChildrenKind::Value
         {
-            return self.plan_extend_prop_as_children(t, e, p);
+            self.plan_extend_prop_as_children(t, e, p)?;
+            if self.rd.own_row(t, e).copy.unlinked() && !self.stays_live_in_a_copy(t, p) {
+                self.hold_text(t, e, given_value(component_type, value));
+            }
+            return Ok(());
         }
         // A copy of a prop holds the value the prop has when the copy is
         // made (COPIES-1.5, ADR 0056): a seed of its value.
@@ -722,16 +726,10 @@ impl<'a> Planning<'a> {
             // planned as one holding the reference, its value a seed.
             if text && component_type.def().children.kind == ChildrenKind::Value {
                 self.plan_extend_prop_as_children(t, e, p)?;
-                let held = &mut self.tables[t.index()].plans[e.index()].props[value];
-                if let Source::Flow(Flow::Alias(read @ Arg::Ref(_, Sel::Whole))) = *held {
-                    *held = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(read)));
-                    return Ok(());
+                if !(self.names_a_component(p) && self.reads_a_reference(t, p) == Some(true)) {
+                    self.hold_text(t, e, value);
                 }
-                return Err(Error::Unsupported(format!(
-                    "a copy of '${}', whose text is made from it, as a <{}>",
-                    self.ar.ref_display(self.rd.dast, p),
-                    component_type.tag()
-                )));
+                return Ok(());
             }
             // A number's seed from a math is the number the math is, its
             // handle being none: read through hidden ports, as a linked
@@ -1021,6 +1019,76 @@ impl<'a> Planning<'a> {
             props.extend(may_be_nan);
         }
         Ok(())
+    }
+
+    /// Makes text `e` of template `t`, planned to read what it copies, hold
+    /// what that reads as when the copy is made: a seed of its value, the
+    /// text made from it where one is (a number's, a label's, its math
+    /// written as text, #5790).
+    fn hold_text(&mut self, t: TemplateId, e: ElemId, value: usize) {
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        let read = match &props[value] {
+            Source::Flow(Flow::Alias(read @ Arg::Ref(_, Sel::Whole))) => *read,
+            made => {
+                let made = made.clone();
+                props.push(made);
+                Arg::Own(Port::table(props.len() - 1))
+            }
+        };
+        props[value] = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(read)));
+    }
+
+    /// Whether a text's copy of `p`, no text itself, reads it still: `p` is
+    /// a component whose DoenetML holds a reference, which stays live in
+    /// the copy (COPIES-1.6). One of a property, an entry (COPIES-1.5), an
+    /// input or a component of literal content (COPIES-1.1) holds the value
+    /// it has when the copy is made.
+    fn stays_live_in_a_copy(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.entries.is_empty()
+            && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
+            && self.names_a_component(p)
+            && self.reads_a_reference(t, p).unwrap_or(true)
+    }
+
+    /// Whether the DoenetML of the component `p` names holds a reference, in
+    /// its content or an attribute, and it is no input, which holds what a
+    /// reader enters. None where the names alone don't say which it is.
+    fn reads_a_reference(&self, t: TemplateId, p: RefId) -> Option<bool> {
+        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let row = self.rd.own_row(rt, x);
+        if row.node == NodeId::NONE {
+            return None;
+        }
+        if row.component_type.is_input() {
+            return Some(false);
+        }
+        let d = self.rd.dast;
+        // A label read as what it labels has it (`$ti.label`) is a property.
+        let written = self.ar.refs[p.index()].node;
+        if written != NodeId::NONE && d.is_macro(written) {
+            let name = d.attr_peek(row.node, "name").map(|a| d.attr_children(a));
+            let named = matches!((name, d.macro_path(written).last()), (Some(&[n]), Some(&last))
+                if d.kind(n) == NodeKind::Text
+                    && d.str(n).trim() == d.strings.get(last).trim());
+            if !named {
+                return Some(false);
+            }
+        }
+        let mut inside = vec![row.node];
+        while let Some(n) = inside.pop() {
+            match d.kind(n) {
+                NodeKind::Macro => return Some(true),
+                NodeKind::Element => {
+                    inside.extend_from_slice(d.children(n));
+                    for a in d.attrs(n) {
+                        inside.extend_from_slice(d.attr_children(a));
+                    }
+                }
+                _ => {}
+            }
+        }
+        Some(false)
     }
 
     /// Whether reference `p`, which reads a prop, is written as the name of
@@ -1315,6 +1383,45 @@ impl<'a> Planning<'a> {
         Some(Source::op(OpSpec::Sym(SymKind::Coordinate), vec![arg, arg]))
     }
 
+    /// The path to box `x` of the input `referent`, where that is in another
+    /// template.
+    fn box_path(&mut self, referent: Referent, x: ElemId) -> Option<RefId> {
+        let Referent::Path(p, ..) = referent else {
+            return None;
+        };
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.entries.clear();
+        plan.prop = None;
+        plan.steps.push(Step::Elem(x));
+        Some(self.ar.push_ref(plan))
+    }
+
+    /// The first `n` ports of each box of the fraction input that `p`, a
+    /// reference in template `t`, names; None where the templates name none.
+    pub(super) fn boxes_named(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        n: usize,
+    ) -> Option<Vec<Vec<Source>>> {
+        let referent = self.extend_referent(t, p)?;
+        let (rt, re) = match referent {
+            Referent::Here(r) => (t, r),
+            Referent::Path(_, rt, re) => (rt, re),
+        };
+        let boxes = boxes_of(&self.rd, rt, re);
+        Some(
+            (boxes.into_iter())
+                .map(|x| match self.box_path(referent, x) {
+                    None => (0..n)
+                        .map(|i| Source::alias(Arg::Elem(x, Port::table(i))))
+                        .collect(),
+                    Some(q) => (0..n).map(|i| Source::port_of(q, i)).collect(),
+                })
+                .collect(),
+        )
+    }
+
     /// The boxes of `e`, a `copyWithState` of the fraction input `referent`
     /// (what its owner is worked by, `ComponentType::seeded_with_owner`),
     /// each start as its source's box is when the copy is made (COPIES-1.2,
@@ -1326,28 +1433,14 @@ impl<'a> Planning<'a> {
             Referent::Here(r) => (t, r),
             Referent::Path(_, rt, re) => (rt, re),
         };
-        let boxes = |rd: &super::Rows<'_>, t, e| -> Vec<ElemId> {
-            let mut held = rd.elem_children(t, e);
-            held.retain(|&x| rd.own_row(t, x).component_type.seeded_with_owner());
-            held
-        };
-        let of = boxes(&self.rd, rt, re);
+        let of = boxes_of(&self.rd, rt, re);
         let written = ["prefillNumerator", "prefillDenominator"]
             .map(|a| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a)));
-        for (k, (x, rx)) in boxes(&self.rd, t, e).into_iter().zip(of).enumerate() {
+        for (k, (x, rx)) in boxes_of(&self.rd, t, e).into_iter().zip(of).enumerate() {
             if written[k] {
                 continue;
             }
-            let at = match referent {
-                Referent::Here(_) => None,
-                Referent::Path(p, ..) => {
-                    let mut plan = self.ar.refs[p.index()].clone();
-                    plan.entries.clear();
-                    plan.prop = None;
-                    plan.steps.push(Step::Elem(rx));
-                    Some(self.ar.push_ref(plan))
-                }
-            };
+            let at = self.box_path(referent, rx);
             // It starts with what is being typed in its source's box
             // entered, and none typed in its own (SAVING-2.4, #5820).
             let ty = self.rd.own_row(t, x).component_type;
@@ -1370,6 +1463,39 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+    }
+
+    /// What the boxes of `e`, a `copyWithState` of the matrix input
+    /// `referent`, start as: the matrix its source's boxes make when the
+    /// copy is made, what is being typed in one entered (COPIES-1.2,
+    /// SAVING-2.4, #5826), saved as state of the copy's. A box added to it
+    /// later isn't there, so it starts as the default entry. Its size is
+    /// seeded as a given value is. One bound to a value reads that value,
+    /// and has no boxes of its own to start.
+    fn seed_matrix(&mut self, t: TemplateId, e: ElemId, referent: Referent) {
+        let (rt, re) = match referent {
+            Referent::Here(r) => (t, r),
+            Referent::Path(_, rt, re) => (rt, re),
+        };
+        let ty = self.rd.own_row(t, e).component_type;
+        let typed = self
+            .rd
+            .own_row(rt, re)
+            .component_type
+            .prop_index("immediateValue");
+        let (Some(typed), Some(held)) = (typed, ty.prop_index("copiedEntries")) else {
+            return;
+        };
+        let arg = match referent {
+            Referent::Here(r) => Arg::Elem(r, Port::table(typed)),
+            Referent::Path(p, ..) => Arg::Ref(p, Sel::Port(typed as u16)),
+        };
+        self.tables[t.index()].plans[e.index()].props[held] =
+            Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
+        self.planned.given.entry((t, e)).or_default().insert(
+            GivenId::Param(crate::components::inputs::matrix_input::param::COPIED_ENTRIES),
+            Port::table(held),
+        );
     }
 
     /// Each port of planned element `e` that reads reference `p`, a seed of
@@ -1741,7 +1867,9 @@ impl<'a> Planning<'a> {
         let Planner::Plan(plan) = Self::planner(component_type) else {
             unreachable!("a type that reads an extended value as given plans by a function")
         };
-        let wiring = plan(&mut PlanCtx::new(self, t, e, record, Vec::new(), math))?;
+        let mut ctx = PlanCtx::new(self, t, e, record, Vec::new(), math);
+        let wiring = plan(&mut ctx)?;
+        let wiring = ctx.with_count_read(wiring);
         self.store_wiring(t, e, wiring);
         Ok(())
     }
@@ -1751,6 +1879,26 @@ impl<'a> Planning<'a> {
     /// planned with the copy rules around it. Its children, clones, it has
     /// from outlining.
     pub(super) fn plan_container_copy(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        // A label made from a value is an error (REFERENCES-2.2): from a
+        // repeat's `$v`, whose type outlining doesn't know.
+        let ty = self.rd.own_row(t, e).component_type;
+        if ty.container()
+            && ty.default_prop() == Some("value")
+            && let Some(rt) = self.rd.ref_target_type(&self.ar, t, p)?
+            && let referent = self.ar.ref_display(self.rd.dast, p).to_string()
+            && let crate::components::types::ExtendAs::NotA(hint) =
+                crate::components::types::extend_as(rt, ty, &referent)
+        {
+            // A value a list or a repeat makes is a math to an author.
+            let made = rt.plays(Role::MathValue);
+            let tag = if made { "math" } else { rt.tag() };
+            return Err(Error::ExtendNotA {
+                referent,
+                referent_type: tag.into(),
+                component_type: ty.tag().into(),
+                hint: hint.map(|h| format!(". {h}")).unwrap_or_default(),
+            });
+        }
         let component_type = self.rd.own_row(t, e).planned_as;
         match Self::planner(component_type) {
             Planner::Plan(plan) => self.plan_with_extend(t, e, Some(p), plan),
@@ -2255,6 +2403,33 @@ impl<'a> Planning<'a> {
             && self.rd.referent_row(rt, re).node != NodeId::NONE
             && (rt != t || true))
             .then_some(Referent::Path(p, rt, re))
+    }
+
+    /// Whether the choice input that `extend` `p` of an element of template
+    /// `t` names selects several: what it writes, else what the one it is
+    /// itself made from does. None where the templates name none.
+    fn source_selects_multiple(&mut self, t: TemplateId, p: RefId) -> Option<bool> {
+        const ATTR: &str = "selectMultiple";
+        let (mut t, mut p) = (t, p);
+        for _ in 0..64 {
+            let (rt, re) = match self.extend_referent(t, p)? {
+                Referent::Here(r) => (t, r),
+                Referent::Path(_, rt, re) => (rt, re),
+            };
+            let row = self.rd.referent_row(rt, re);
+            match row.extend {
+                Some(next) if self.rd.dast.attr_peek(row.node, ATTR).is_none() => {
+                    (t, p) = (rt, next);
+                }
+                _ => {
+                    let record = self.parsed.record(rt, re).ok()?;
+                    return Some(crate::components::inputs::choice_input::selects_multiple(
+                        &record,
+                    ));
+                }
+            }
+        }
+        None
     }
 
     /// Whether element `e`, an extend of the curve `p` names (a function,
@@ -2825,8 +3000,35 @@ impl<'a> Planning<'a> {
         // source's choice and choices (REFERENCES-1.9, #3692, #4989).
         let ty = self.rd.own_row(t, e).component_type;
         let dast = self.rd.dast;
+        // Its source's `selectMultiple`, written again, changes nothing. The
+        // other one would have the two hold one selection two ways, which
+        // the JS core does: refused, not a selection of its own (#4989).
+        let selects_as_source = match extend {
+            Some(p)
+                if ty.def().flags.drawn_extend_is_bare
+                    && bare
+                    && !has_children
+                    && own_attrs
+                        .iter()
+                        .any(|o| o.eq_ignore_ascii_case("selectMultiple")) =>
+            {
+                let several = crate::components::inputs::choice_input::selects_multiple;
+                let own = several(&self.parsed.record(t, e)?);
+                let same = self.source_selects_multiple(t, p) == Some(own);
+                if !same {
+                    return Err(Error::Unsupported(format!(
+                        "an extend of a <{}> that changes its `selectMultiple`: write it on '${}'",
+                        ty.tag(),
+                        self.ar.ref_display(d, p)
+                    )));
+                }
+                true
+            }
+            _ => false,
+        };
         let own_setting = |o: &String| {
             o.eq_ignore_ascii_case("placeHolder")
+                || selects_as_source && o.eq_ignore_ascii_case("selectMultiple")
                 || o.eq_ignore_ascii_case("inline")
                     && dast
                         .attr_peek(el, o)
@@ -3077,14 +3279,8 @@ impl<'a> Planning<'a> {
         let outer = std::mem::replace(&mut self.ar.written_at, inherited.written);
         let outer_given = self.given_here;
         self.given_here = inherited.given.or(outer_given);
-        let wiring = plan(&mut PlanCtx::new(
-            self,
-            t,
-            e,
-            record,
-            inherited.bases,
-            inherited.math,
-        ));
+        let mut ctx = PlanCtx::new(self, t, e, record, inherited.bases, inherited.math);
+        let wiring = plan(&mut ctx).map(|wiring| ctx.with_count_read(wiring));
         self.ar.written_at = outer;
         self.given_here = outer_given;
         let mut wiring = wiring?;
@@ -3214,6 +3410,7 @@ impl<'a> Planning<'a> {
         self.hold_what_reads(t, e, &inherited.held);
         if seed && let Some(r) = referent.filter(|_| !has_children) {
             self.seed_boxes(t, e, r, &own_attrs);
+            self.seed_matrix(t, e, r);
         }
         // A copy of a list's entry holds the entry's value as made: a change
         // to it reaches nothing the entry was written with (COPIES-1.5).
@@ -4101,7 +4298,15 @@ impl Planning<'_> {
                 self.ar.ref_display(self.rd.dast, p)
             )));
         }
-        Ok(self.extend_referent(t, p))
+        Ok(self.given_referent(t, p))
+    }
+
+    /// What reference `p`, a module's attribute, names: one written, or the
+    /// attribute of a module copied around it (`k="$k"` in a module that a
+    /// copy of another holds), a clone.
+    pub(super) fn given_referent(&mut self, t: TemplateId, p: RefId) -> Option<Referent> {
+        self.extend_referent(t, p)
+            .or_else(|| self.clone_referent(t, p))
     }
 
     /// The content a module's attribute gives `(t, e)` itself, a component
@@ -4357,6 +4562,14 @@ enum CopiedEntry {
     /// No one element's: text, a tuple, or an entry of a list a reference
     /// names, read as the value it is.
     Value,
+}
+
+/// The boxes of fraction input `e` of template `t`, in order: what its owner
+/// is worked by (`ComponentType::seeded_with_owner`).
+fn boxes_of(rd: &super::Rows<'_>, t: TemplateId, e: ElemId) -> Vec<ElemId> {
+    let mut held = rd.elem_children(t, e);
+    held.retain(|&x| rd.own_row(t, x).component_type.seeded_with_owner());
+    held
 }
 
 #[cfg(test)]

@@ -28,9 +28,9 @@ spec! {
                   <sum name="s">$a$b$mi</sum>
                   <sum name="t">$a $b $mi</sum>
                   <max name="m">$a $b $mi</max>"#;
-        expect { "s.value" = 21, "t.value" = 21, "m.value" = 17 }
+        expect { "s.value" = 51, "t.value" = 21, "m.value" = 17 }
         request { "mi.value" = 30 }
-        expect { "s.value" = 50, "m.value" = 30 }
+        expect { "s.value" = 1530, "t.value" = 50, "m.value" = 30 }
     }
 
     case "mod, gcd and lcm" {

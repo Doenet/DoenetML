@@ -191,7 +191,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let empty = ctx.intern("");
     let ports = Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::FractionInput);
+    // An extend's boxes are its source's (REFERENCES-1.3): what is entered
+    // in one, and what is being typed in it, is in the other's.
+    let shared = match bound {
+        Some(p) => ctx.boxes_extended(p, at.typedLatex.index() + 1),
+        None => None,
+    };
     let expr = match bound {
+        Some(_) if let Some([n, d]) = shared.as_deref() => {
+            ctx.plan_inner(num, shared_box(n))?;
+            ctx.plan_inner(den, shared_box(d))?;
+            fraction_of(&mut wiring, num, den, at.expr)
+        }
         // A `<math>` lowered to numbers (`<math>5</math>`): read as math,
         // which a box's change writes as a fraction, `6/1` (ADR 0139,
         // fractionInput.bound, #5246); the fraction its boxes'.
@@ -233,10 +244,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // The fraction with what is being typed in a box (#5820).
     let immediate = fraction_of(&mut wiring, num, den, at.immediateValue);
     let touched = super::changed_or_typed(&mut wiring, ports.valueChanged, ports.boxTyped);
+    // So is whether a reader changed it, or typed in it.
+    let state = |of: Port, own| match bound {
+        Some(p) if shared.is_some() => Source::port_of(p, of.index()).into(),
+        _ => Wire::param(own, 0.0),
+    };
     wiring.set_planned(Planned {
-        valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        valueChanged: state(ports.valueChanged, param::VALUE_CHANGED),
         immediateValueChanged: touched,
-        boxTyped: Wire::param(param::BOX_TYPED, 0.0),
+        boxTyped: state(ports.boxTyped, param::BOX_TYPED),
         immediateValue: immediate.into(),
         focused: Wire::param(param::FOCUSED, 0.0),
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![ports.expr]).into(),
@@ -287,6 +303,13 @@ fn bound_box(bound: Source, number: bool, den: bool, empty: StrId) -> ElemWiring
         immediateBase: Wire::param(part::param::IMMEDIATE_BASE, NO_EDIT),
         typedLatex: Wire::given_text(GivenId::Param(part::param::TYPED_LATEX), empty),
     });
+    wiring
+}
+
+/// A box of an extend: every port of it its source's box's, `ports`.
+fn shared_box(ports: &[Source]) -> ElemWiring {
+    let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
+    wiring.set_public_sources(ports.iter().cloned());
     wiring
 }
 

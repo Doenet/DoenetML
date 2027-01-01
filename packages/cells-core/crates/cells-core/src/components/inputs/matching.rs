@@ -368,6 +368,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 "matches",
                 "doenet-w0229",
                 "A `<premise>`'s `matches` names something that is no `<response>` of its `<matching>`.",
+                &[],
             );
         }
         if mask.count_ones() > 1 && !attrs.allowMultipleMatches {

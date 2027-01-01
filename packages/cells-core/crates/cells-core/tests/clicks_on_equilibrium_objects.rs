@@ -2,8 +2,8 @@
 //! endpoint sets off what waits on it, as one on a point, a line or a curve
 //! does (`triggerWhenObjectsClicked`, `triggerWhenObjectsFocused`; #5903).
 
-use cells_core::Document;
 use cells_core::testing::test_utils::load;
+use cells_core::{Document, Request};
 
 fn act(doc: &mut Document, action: &str) {
     let c = doc.resolve_path("s").unwrap();
@@ -41,4 +41,24 @@ fn what_waits_on_one_acts() {
         act(&mut doc, &format!("{name}Focused"));
         assert_eq!(shown(&doc), "1 1", "{object}");
     }
+}
+
+/// `switchable` is a boolean as `stable` is: it follows a value, and text
+/// that is none is an error, read as not written (#5536).
+#[test]
+fn switchable_follows_a_value() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><graph><equilibriumPoint name="A" switchable="$b">(1,0)</equilibriumPoint><equilibriumLine name="B" switchable through="(0,0) (1,1)"/><equilibriumCurve name="C" switchable="maybe">x</equilibriumCurve><endpoint name="s" switchable="$b">(1,1)</endpoint></graph><p name="p">$A.switchable $B.switchable $C.switchable $s.switchable</p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc), "false true false false");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.attribute.as_deref() == Some("switchable"))
+    );
+    let b = doc.resolve_path("b").unwrap();
+    let cell = doc.prop_cells(b, "value").unwrap()[0];
+    doc.request(&[Request { cell, value: 1.0 }]);
+    assert_eq!(shown(&doc), "true true false true");
 }

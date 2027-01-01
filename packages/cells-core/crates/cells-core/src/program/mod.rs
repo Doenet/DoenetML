@@ -49,7 +49,7 @@ pub use vector::{
 };
 pub(crate) use vector::{MAX_HYPERGEOMETRIC_DRAWS, forced_draw, into_domain};
 pub use vector::{
-    MAX_SEQUENCE, WHOLE_STEPS, sequence_last, sequence_parameters, sequence_values,
+    MAX_SEQUENCE, WHOLE_STEPS, run_values, sequence_last, sequence_parameters, sequence_values,
     sequence_values_to,
 };
 
@@ -616,13 +616,17 @@ impl Program {
             } else {
                 run_sym(sym.engine, kind, cells, inputs, outs);
             }
-            // Only a coordinate, or what a line has of its points, makes a
+            // Only a coordinate, or what a line has of its points or its
+            // equation, makes a
             // symbolic number; a NaN any other
             // instruction computes is the plain one, whatever bits the
             // arithmetic left in it (ADR 0139).
             if !matches!(
                 kind,
-                SymKind::Coordinate | SymKind::EntryNumber | SymKind::LineMath { .. }
+                SymKind::Coordinate
+                    | SymKind::EntryNumber
+                    | SymKind::LineCoeffs
+                    | SymKind::LineMath { .. }
             ) {
                 for o in outs.iter_mut() {
                     *o = scalar::unsymbolic(*o);
@@ -1405,7 +1409,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     .to_value()
             };
         }
-        SymKind::LineMath { of } => out[0] = engine.line_math([v(0), v(1), v(2), v(3)], of),
+        SymKind::LineMath { of, coeffs } => {
+            out[0] = if coeffs {
+                engine.line_math_of_coeffs([v(0), v(1), v(2)], of)
+            } else {
+                engine.line_math([v(0), v(1), v(2), v(3)], of)
+            }
+        }
         SymKind::SlopeIntercept => {
             let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
             let (vx, vy) = (
@@ -1532,7 +1542,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let hs: Vec<Handle> = list.into_iter().map(|x| engine.num(x)).collect();
             out[0] = engine.list(&hs).to_value();
         }
-        SymKind::ChartBound { kind, which } => {
+        SymKind::ChartBound { kind: how, .. } | SymKind::ChartSeriesSeen { kind: how, .. } => {
             let mut numbers = |x: f64| -> Vec<f64> {
                 match handle(x) {
                     Some(h) => match engine.entries(h) {
@@ -1555,8 +1565,19 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     x: (!is_missing(v(i + 1))).then(|| numbers(v(i + 1))),
                 })
                 .collect();
-            let bound = chart_scale::bounds(kind, &series, written, &bins)[usize::from(which)];
-            out[0] = if bound.is_nan() { MISSING } else { bound };
+            out[0] = match kind {
+                SymKind::ChartSeriesSeen { series: which, .. } => {
+                    let seen = chart_scale::series_seen(how, &series, written, &bins);
+                    let seen = seen.get(usize::from(which)).copied().unwrap_or(false);
+                    f64::from(u8::from(seen))
+                }
+                SymKind::ChartBound { which, .. } => {
+                    let bound =
+                        chart_scale::bounds(how, &series, written, &bins)[usize::from(which)];
+                    if bound.is_nan() { MISSING } else { bound }
+                }
+                _ => unreachable!(),
+            };
         }
         SymKind::ListCount => {
             out[0] = match handle(v(0)) {
@@ -2419,7 +2440,9 @@ fn run_text(
     match kind {
         SymKind::Join { .. } | SymKind::JoinWith { .. } => {
             let (n, kinds, booleans, sep) = match kind {
-                SymKind::Join { n, kinds, booleans } => (n, kinds, booleans, ", "),
+                SymKind::Join {
+                    n, kinds, booleans, ..
+                } => (n, kinds, booleans, ", "),
                 SymKind::JoinWith { n, kinds, sep } => {
                     let booleans = matches!(sep, texts::Sep::Live { booleans: true });
                     (n, kinds, booleans, sep.as_str())

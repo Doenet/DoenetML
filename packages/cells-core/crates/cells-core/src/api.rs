@@ -561,6 +561,28 @@ pub struct Submission {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub num_attempts_left: Option<u32>,
+    /// What it counts toward.
+    pub context: SubmissionContext,
+}
+
+/// What a submission counts toward, once the call that made it is done: a
+/// `submitted` statement's `context`, which a host records it under (#5944).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct SubmissionContext {
+    /// The place, from 1, of the scored item it is in among the document's:
+    /// the outermost section around it that aggregates its scores, else the
+    /// answer itself. None where it scores nothing (in a `<setup>`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub component_number: Option<u32>,
+    /// That item's credit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub component_credit_achieved: Option<f64>,
+    /// The document's credit.
+    pub doc_credit_achieved: f64,
 }
 
 /// An external reference a load could not resolve.

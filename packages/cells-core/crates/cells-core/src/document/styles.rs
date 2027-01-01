@@ -637,7 +637,12 @@ impl Document {
                     }
                     break;
                 }
-                if let Some(text) = self.attr_text(r, key.name()) {
+                // One its tag doesn't have (an `<equilibriumLine>`'s
+                // `lineStyle`) is an error, read as not written.
+                let text = (self.attr_text(r, key.name())).filter(|_| {
+                    crate::components::accepts_attribute(self.component_type(r), key.name())
+                });
+                if let Some(text) = text {
                     // A value it can't take is an error at load, and the
                     // style keeps its own (DIAGNOSTICS-2.8); one written
                     // empty is read as not written.

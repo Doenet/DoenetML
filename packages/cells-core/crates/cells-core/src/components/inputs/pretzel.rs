@@ -354,6 +354,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "isDistractor",
             "doenet-e0001",
             "Invalid pretzel: in mode=\"circuit\", the first `<problem>` cannot be a distractor.",
+            &[],
         );
     }
 

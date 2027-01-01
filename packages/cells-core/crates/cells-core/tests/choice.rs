@@ -527,17 +527,23 @@ fn an_index_after_a_name_standing_for_a_conditional_reads_the_shown_case() {
 }
 
 /// An `<updateValue>` named in every case of a conditional is not one
-/// action a stand-in could be: what is chained to it (`triggerWith`) would
-/// never run, and its stand-in warned w0223 at no place. It is refused,
-/// an error at what reads it (actions.md, #3163).
+/// action a stand-in could be: a reference that would show it is an error.
+/// What waits on it waits on each case's (actions.md, #3163;
+/// `props_and_tags.rs`).
 #[test]
-fn an_update_value_in_a_branch_interface_is_refused() {
-    let doc = load(
-        r#"<number name="n">0</number><number name="m">0</number><conditionalContent><case condition="$n=0"><updateValue name="a" target="$n" newValue="1"/></case><else><updateValue name="a" target="$n" newValue="0"/></else></conditionalContent><updateValue triggerWith="$a" target="$m" newValue="$m+1"/>"#,
-    )
-    .unwrap();
-    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-    assert_eq!(codes, ["cells-unsupported"], "{:?}", doc.diagnostics());
+fn an_update_value_in_a_branch_interface_is_refused_where_shown() {
+    let cases = r#"<number name="n">0</number><number name="m">0</number><conditionalContent><case condition="$n=0"><updateValue name="a" target="$n" newValue="1"/></case><else><updateValue name="a" target="$n" newValue="0"/></else></conditionalContent>"#;
+    for (reads, wanted) in [
+        ("<p>$a</p>", vec!["cells-unsupported"]),
+        (
+            r#"<updateValue triggerWith="$a" target="$m" newValue="$m+1"/>"#,
+            vec![],
+        ),
+    ] {
+        let doc = load(&format!("{cases}{reads}")).unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, wanted, "{:?}", doc.diagnostics());
+    }
 }
 
 /// The codes of a document's diagnostics, its accessibility ones aside.
@@ -1163,11 +1169,11 @@ fn a_select_from_sequence_of_several_picks_is_a_collection_in_a_branch_interface
     assert_eq!(codes_of(&doc), ["doenet-e0093"]);
 }
 
-/// A boolean in a selection's parameter is a type mix, warned at it, and
-/// the parameter it leaves unanalysable is the error at the attribute:
-/// both, as the current core gives (VALUES-1.4, #3075).
+/// A boolean in a selection's parameter is a type mix, one error, at it:
+/// none besides at the attribute it leaves unanalysable (VALUES-1.4,
+/// #3311), but the info on what the document's variants can count.
 #[test]
-fn a_boolean_in_a_parameter_is_warned_beside_its_error() {
+fn a_boolean_in_a_parameter_is_one_error_at_it() {
     let doc = load(
         r#"<setup><boolean name="b">true</boolean></setup><p name="p"><selectFromSequence from="0" to="$b + 2"/></p>"#,
     )
@@ -1178,10 +1184,7 @@ fn a_boolean_in_a_parameter_is_warned_beside_its_error() {
         .collect();
     assert_eq!(
         marked,
-        [
-            ("doenet-w0203", None),
-            ("doenet-e0074", Some("to".to_string()))
-        ],
+        [("doenet-w0203", None), ("doenet-i0027", None)],
         "{:?}",
         doc.diagnostics()
     );

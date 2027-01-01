@@ -64,7 +64,12 @@ impl View {
         };
         let ty = doc.component_type(c);
         let tag = ty.tag();
-        let mut r = Reader::new(doc, self.ids.clone(), self.words.clone());
+        let mut r = Reader::new(
+            doc,
+            self.ids.clone(),
+            self.html_id_of.clone(),
+            self.words.clone(),
+        );
         r.shows_correctness = self.flags.show_correctness;
         r.in_graph = in_graph;
         r.typed = self.typed.get(&c).cloned();
@@ -779,6 +784,14 @@ impl View {
                 if !by_scope && !pieces && part.iter().all(is_space) {
                     continue;
                 }
+                // So are the boxes of what an item that is an entry can't read
+                // (`$t$t`, two booleans side by side, LISTS-1.6).
+                if values && part.len() > 1 {
+                    let is_box = |e: &ApiChild| matches!(e, ApiChild::Element(id) if self.component_of(*id).is_none());
+                    if !is_box(&part[0]) {
+                        boxes.extend(part.extract_if(1.., |e| is_box(e)));
+                    }
+                }
                 match items.last_mut() {
                     Some(last) if scope.is_some() && scope == last_scope => last.extend(part),
                     _ => items.push(part),
@@ -806,6 +819,7 @@ impl View {
         if !pieces {
             items.retain(|item| !item.is_empty());
         }
+        let count = items.len();
         let shapes = doc
             .component_type(k)
             .plays(crate::components::Role::ItemList);
@@ -825,9 +839,23 @@ impl View {
             ApiChild::Text(_) => false,
         });
         out.extend(lead);
-        for (i, item) in items.into_iter().enumerate() {
+        for (i, mut item) in items.into_iter().enumerate() {
+            let commas = !block && !pieces;
             if i > 0 && !block {
                 out.push(ApiChild::Text(", ".into()));
+            }
+            // So does the space in a text beside a comma (`-6 $s`).
+            if commas
+                && i > 0
+                && let Some(ApiChild::Text(t)) = item.first_mut()
+            {
+                *t = t.trim_start().to_string();
+            }
+            if commas
+                && i + 1 < count
+                && let Some(ApiChild::Text(t)) = item.last_mut()
+            {
+                *t = t.trim_end().to_string();
             }
             out.extend(item);
         }

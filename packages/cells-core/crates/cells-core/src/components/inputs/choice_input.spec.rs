@@ -264,6 +264,22 @@ spec! {
         expect { "ci.selectedIndex" = M }
     }
 
+    case "an extend that writes its source's selectMultiple again is its source" {
+        doenet r#"<choiceInput name="ci" selectMultiple><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
+                  <choiceInput extend="$ci" name="s" styleNumber="2"/><choiceInput extend="$s" name="t" selectMultiple/>"#;
+        act("t", "updateSelectedIndices", [1, 3])
+        expect { "ci.numSelectedIndices" = 2, "t.numSelectedIndices" = 2, "ci.selectedValue" = "a", "t.selectedValue" = "a" }
+    }
+
+    // One selection held two ways, which the JS core does: refused, not a
+    // selection of its own that says nothing of its source's.
+    case "an extend that changes selectMultiple is refused" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" selectMultiple/>
+                  <choiceInput name="cm" selectMultiple><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$cm" selectMultiple="false"/>
+                  <choiceInput extend="$ci" selectMultiple><label>again</label></choiceInput>"#;
+        diagnostics["cells-unsupported", "cells-unsupported", "cells-unsupported"]
+    }
+
     case "an extend writing a label is no error" {
         doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput name="e" extend="$ci"><label>again</label></choiceInput>"#;
         act("e", "updateSelectedIndices", [2])

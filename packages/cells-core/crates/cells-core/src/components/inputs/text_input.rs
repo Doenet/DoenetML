@@ -189,7 +189,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let empty = ctx.intern("");
     // Written on it, else an expanded answer's input is expanded
     // (textInput.expanded).
+    let follows_flag = match &attrs.expanded {
+        Some(_) => ctx.written_attr_nodes("expanded"),
+        None => ctx.parent_attr_nodes("expanded"),
+    }
+    .filter(|nodes| ctx.written_text(nodes).is_none());
     let expanded = match (&attrs.expanded, ctx.written_attr_text("expanded")) {
+        // One a value gives: planned as expanded, and as one line while it
+        // isn't ([`follow_expanded`]).
+        _ if follows_flag.is_some() => true,
         (Some(_), Some(text)) => !text.trim().eq_ignore_ascii_case("false"),
         (Some(_), None) => true,
         (None, _) => ctx.parent_flag("expanded"),
@@ -220,6 +228,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         width: ctx.intern(&width),
         height: ctx.intern(&height),
     };
+    let full_width = sizes.width;
     let mut wiring = wiring_of(value, empty, sizes);
     let at = Props::PORTS;
     if let Some((spec, math, mut args)) = lowered {
@@ -291,14 +300,35 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Source::vector(VecOp::Follow, vec![entered, at.prefill, held]),
         );
     }
+    // Its width while it is one line; its height is what it is either way.
+    let one_line = match (&width_text, &attrs.width) {
+        _ if follows_flag.is_none() => None,
+        (None, Some(written)) => Some(size_followed(ctx, &mut wiring, "width", written, false)?),
+        (Some(Some(text)), _) => {
+            read_size(text)
+                .filter(|&(_, unit)| unit != "%")
+                .map(|(v, unit)| {
+                    let id = ctx.intern(&format!("{}{unit}", number_text(v)));
+                    Source::Leaf(Leaf::GivenText(Some(id)))
+                })
+        }
+        _ => None,
+    };
+    let mut full = Source::Leaf(Leaf::GivenText(Some(full_width)));
     for (name, text, written, port) in [
         ("width", width_text, &attrs.width, at.width),
         ("height", height_text, &attrs.height, at.height),
     ] {
         if let (None, Some(written)) = (text, written) {
             let source = size_of_reference(ctx, &mut wiring, name, written, expanded)?;
+            if name == "width" {
+                full = source.clone();
+            }
             wiring.replace(port, source);
         }
+    }
+    if let Some(nodes) = follows_flag {
+        follow_expanded(ctx, &mut wiring, &nodes, full, one_line)?;
     }
     // The prefill of one that does not start as it, where a document reads
     // it.
@@ -330,6 +360,33 @@ pub(crate) struct Sizes {
     pub(crate) expanded: bool,
     pub(crate) width: crate::dast::StrId,
     pub(crate) height: crate::dast::StrId,
+}
+
+/// Have a text input planned as expanded, `width` wide, be so only while
+/// the flag `nodes` write (`expanded="$b"`) holds, and one line while it
+/// doesn't, `one_line` wide, or the default (textInput.expanded,
+/// ATTRIBUTES-1.2).
+pub(crate) fn follow_expanded(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+    width: Source,
+    one_line: Option<Source>,
+) -> Result<()> {
+    let at = Props::PORTS;
+    let on = ctx.condition(nodes, wiring)?;
+    wiring.replace(at.expanded, Source::own(on));
+    let one = wiring.hidden(Source::constant(1.0));
+    let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, on]));
+    let one_line = one_line.unwrap_or_else(|| {
+        let default = ctx.intern(default_size("width", false));
+        Source::Leaf(Leaf::GivenText(Some(default)))
+    });
+    let line = wiring.hidden(one_line);
+    let full = wiring.hidden(width);
+    let of = Source::vector(VecOp::Choose { n: 2 }, vec![pick, line, full]);
+    wiring.replace(at.width, of);
+    Ok(())
 }
 
 /// The default `name` (`width` or `height`) of a one-line or an expanded
@@ -472,6 +529,18 @@ fn size_of_reference(
             &[("attribute", name.into()), ("value", fixed.trim().into())],
         );
     }
+    size_followed(ctx, wiring, name, written, expanded)
+}
+
+/// What size attribute `name`, written with a reference, reads as the
+/// document runs ([`size_of_reference`]).
+fn size_followed(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    name: &str,
+    written: &ValueChildren,
+    expanded: bool,
+) -> Result<Source> {
     let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
     let text = wiring.hidden_wire(text);
     let default = ctx.intern(default_size(name, expanded));

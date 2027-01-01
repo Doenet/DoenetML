@@ -222,12 +222,6 @@ expectedFailures:
             - "after the load: renders A: style.filled"
             - 'no error at "stable=\"maybe\""'
             - 'no error at "switchable=\"maybe\""'
-    cells:
-        ref: "#5536"
-        reason: "no error at switchable, and the click switches"
-        fails:
-            - 'no error at "switchable=\"maybe\""'
-            - "after step 1 (click): renders B: style.filled"
 ```
 
 ### equilibriumPoint.point: in everything else it is a point

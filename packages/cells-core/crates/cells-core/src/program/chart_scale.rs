@@ -160,15 +160,35 @@ pub(crate) fn auto_axis_bounds(
     ))
 }
 
-/// The bounds asked for where they make a box, else those chosen
-/// (`reconcileBounds`): NaN asks for none.
-pub(crate) fn reconcile_bounds(min: f64, max: f64, auto_min: f64, auto_max: f64) -> (f64, f64) {
-    let min = if min.is_nan() { auto_min } else { min };
-    let max = if max.is_nan() { auto_max } else { max };
-    if !min.is_finite() || !max.is_finite() || min >= max {
-        return (auto_min, auto_max);
-    }
-    (min, max)
+/// The ends of an axis: the bounds asked for, `auto` elsewhere
+/// (`reconcileBounds`). One that isn't finite asks for nothing, nor do two
+/// that are reversed or equal; one alone at or past the end the axis would
+/// have is kept, and the other end follows it, `whole` where the data along
+/// the axis are.
+pub(crate) fn reconcile_bounds(min: f64, max: f64, auto: (f64, f64), whole: bool) -> (f64, f64) {
+    let around = |bound: f64| {
+        let step = if whole && bound.fract() == 0.0 {
+            1.0
+        } else {
+            0.0
+        };
+        auto_axis_bounds(bound, bound, step, None)
+    };
+    let bounds = match (min.is_finite(), max.is_finite()) {
+        (true, true) => (min, max),
+        (true, false) if min >= auto.1 => (min, around(min).1),
+        (true, false) => (min, auto.1),
+        (false, true) if max <= auto.0 => (around(max).0, max),
+        (false, true) => (auto.0, max),
+        (false, false) => auto,
+    };
+    if bounds.0 < bounds.1 { bounds } else { auto }
+}
+
+/// Whether what reaches from `extent.0` to `extent.1` lies wholly past an
+/// end of the axis `ends` (`pastBounds`); an axis with no numbers has none.
+fn past(extent: (f64, f64), ends: (f64, f64)) -> bool {
+    extent.1 < ends.0 || extent.0 > ends.1
 }
 
 /// How many bins a sample of `count` is divided into, by Sturges' rule.
@@ -342,8 +362,13 @@ pub enum ChartKind {
         /// Whether a bin holds its upper cut point.
         right: bool,
     },
+    /// A pie of its first series.
+    Pie,
     /// A line or scatter chart's points.
-    Point,
+    Point {
+        /// Whether a line runs through them.
+        line: bool,
+    },
 }
 
 /// One series of a chart: its values, and the horizontal coordinate of
@@ -365,45 +390,20 @@ pub(crate) fn bounds(
 ) -> [f64; 4] {
     let [x_min, y_min, x_max, y_max] = written;
     let y = |low: f64, high: f64, min_step: f64, baseline: Option<f64>| {
-        let (lo, hi) = auto_axis_bounds(low, high, min_step, baseline);
-        reconcile_bounds(y_min, y_max, lo, hi)
+        let auto = auto_axis_bounds(low, high, min_step, baseline);
+        reconcile_bounds(y_min, y_max, auto, min_step == 1.0)
     };
     match kind {
+        ChartKind::Pie => [f64::NAN; 4],
         ChartKind::Bar { stacked } => {
-            let n = series.iter().map(|s| s.values.len()).max().unwrap_or(0);
             let whole = series
                 .iter()
                 .flat_map(|s| &s.values)
                 .all(|v| !v.is_finite() || v.fract() == 0.0);
             let (mut above, mut below) = (0.0f64, 0.0f64);
-            if stacked {
-                let mut up = vec![0.0f64; n];
-                let mut down = vec![0.0f64; n];
-                for s in series {
-                    for (k, &v) in s.values.iter().enumerate() {
-                        if !v.is_finite() {
-                            continue;
-                        }
-                        let stack = if v < 0.0 { &mut down } else { &mut up };
-                        let total = stack[k] + v;
-                        stack[k] = if total.is_finite() {
-                            total
-                        } else if total > 0.0 {
-                            f64::MAX
-                        } else {
-                            -f64::MAX
-                        };
-                    }
-                }
-                above = up.iter().copied().fold(above, f64::max);
-                below = down.iter().copied().fold(below, f64::min);
-            } else {
-                for v in series.iter().flat_map(|s| &s.values) {
-                    if v.is_finite() {
-                        above = above.max(*v);
-                        below = below.min(*v);
-                    }
-                }
+            for (low, high) in bar_extents(series, stacked).into_iter().flatten() {
+                above = above.max(high);
+                below = below.min(low);
             }
             let (lo, hi) = y(below, above, if whole { 1.0 } else { 0.0 }, Some(0.0));
             [f64::NAN, lo, f64::NAN, hi]
@@ -433,7 +433,7 @@ pub(crate) fn bounds(
                 .iter()
                 .filter(|v| v.is_finite())
                 .all(|v| v.fract() == 0.0);
-            let (auto_lo, auto_hi) = match (edges.first(), edges.last()) {
+            let auto = match (edges.first(), edges.last()) {
                 (Some(&first), Some(&last)) if edges.len() >= 2 => {
                     if last > first {
                         (first, last)
@@ -443,26 +443,13 @@ pub(crate) fn bounds(
                 }
                 _ => (0.0, 1.0),
             };
-            let (x_lo, x_hi) = reconcile_bounds(x_min, x_max, auto_lo, auto_hi);
+            let (x_lo, x_hi) = reconcile_bounds(x_min, x_max, auto, whole);
             [x_lo, lo, x_hi, hi]
         }
-        ChartKind::Point => {
-            let numeric = series.iter().any(|s| s.x.is_some());
-            let mut points = Vec::new();
-            for s in series {
-                for (k, &v) in s.values.iter().enumerate() {
-                    let x = if numeric {
-                        s.x.as_ref()
-                            .and_then(|x| x.get(k).copied())
-                            .unwrap_or(f64::NAN)
-                    } else {
-                        (k + 1) as f64
-                    };
-                    if x.is_finite() && v.is_finite() {
-                        points.push((x, v));
-                    }
-                }
-            }
+        ChartKind::Point { .. } => {
+            let numeric = numeric(series);
+            let points: Vec<(f64, f64)> =
+                series.iter().flat_map(|s| points_of(s, numeric)).collect();
             let range = |pick: fn(&(f64, f64)) -> f64| -> (f64, f64, f64) {
                 let xs: Vec<f64> = points.iter().map(pick).collect();
                 let (low, high) = if xs.is_empty() {
@@ -479,9 +466,104 @@ pub(crate) fn bounds(
                 return [f64::NAN, lo, f64::NAN, hi];
             }
             let (low, high, step) = range(|p| p.0);
-            let (auto_lo, auto_hi) = auto_axis_bounds(low, high, step, None);
-            let (x_lo, x_hi) = reconcile_bounds(x_min, x_max, auto_lo, auto_hi);
+            let auto = auto_axis_bounds(low, high, step, None);
+            let (x_lo, x_hi) = reconcile_bounds(x_min, x_max, auto, step == 1.0);
             [x_lo, lo, x_hi, hi]
+        }
+    }
+}
+
+/// Whether the horizontal axis of a chart of points is one of numbers: a
+/// series gives an `x`.
+fn numeric(series: &[Series]) -> bool {
+    series.iter().any(|s| s.x.is_some())
+}
+
+/// The points of a series that have both coordinates, over their position
+/// where the horizontal axis isn't `numeric`.
+fn points_of(series: &Series, numeric: bool) -> impl Iterator<Item = (f64, f64)> + '_ {
+    series.values.iter().enumerate().filter_map(move |(k, &v)| {
+        let x = match numeric {
+            true => *series.x.as_ref()?.get(k)?,
+            false => (k + 1) as f64,
+        };
+        (x.is_finite() && v.is_finite()).then_some((x, v))
+    })
+}
+
+/// How far down and up each bar of each series reaches, from 0 or, `stacked`,
+/// from the end of the one before it at its position.
+fn bar_extents(series: &[Series], stacked: bool) -> Vec<Vec<(f64, f64)>> {
+    let n = series.iter().map(|s| s.values.len()).max().unwrap_or(0);
+    // How far each position's stack reaches, up and down.
+    let mut reach = vec![(0.0f64, 0.0f64); n];
+    let mut extents = Vec::with_capacity(series.len());
+    for s in series {
+        let mut own = Vec::new();
+        for (&v, (up, down)) in s.values.iter().zip(&mut reach) {
+            if !v.is_finite() {
+                continue;
+            }
+            let mut ignored = 0.0;
+            let from = match (stacked, v < 0.0) {
+                (false, _) => &mut ignored,
+                (true, true) => down,
+                (true, false) => up,
+            };
+            let to = (*from + v).clamp(-f64::MAX, f64::MAX);
+            own.push((from.min(to), from.max(to)));
+            *from = to;
+        }
+        extents.push(own);
+    }
+    extents
+}
+
+/// Whether each series has something drawn in the box for a legend to name
+/// (chart.legend), of a chart as [`bounds`] draws it (`chartLegendHasItems`).
+/// On a pie and a histogram only the first is drawn, and a box plot has no
+/// legend.
+pub(crate) fn series_seen(
+    kind: ChartKind,
+    series: &[Series],
+    written: [f64; 4],
+    bins: &[f64],
+) -> Vec<bool> {
+    let [x_min, y_min, x_max, y_max] = bounds(kind, series, written, bins);
+    let (xs, ys) = ((x_min, x_max), (y_min, y_max));
+    let first = |seen: bool| (0..series.len()).map(|k| k == 0 && seen).collect();
+    let values = series.first().map_or(&[][..], |s| &s.values[..]);
+    match kind {
+        ChartKind::Box => vec![false; series.len()],
+        ChartKind::Pie => first(values.iter().any(|v| v.is_finite() && *v > 0.0)),
+        ChartKind::Bar { stacked } => bar_extents(series, stacked)
+            .iter()
+            .map(|bars| bars.iter().any(|&bar| !past(bar, ys)))
+            .collect(),
+        ChartKind::Histogram { right } => {
+            let (edges, counts) = histogram(values, bins, right);
+            first(
+                values.iter().any(|v| v.is_finite())
+                    && edges
+                        .windows(2)
+                        .zip(&counts)
+                        .any(|(e, &count)| !past((e[0], e[1]), xs) && !past((0.0, count), ys)),
+            )
+        }
+        ChartKind::Point { line } => {
+            let numeric = numeric(series);
+            series
+                .iter()
+                .map(|s| {
+                    let points: Vec<(f64, f64)> = points_of(s, numeric).collect();
+                    let seen = |a: (f64, f64), b: (f64, f64)| {
+                        !past((a.0.min(b.0), a.0.max(b.0)), xs)
+                            && !past((a.1.min(b.1), a.1.max(b.1)), ys)
+                    };
+                    points.iter().any(|&p| seen(p, p))
+                        || line && points.windows(2).any(|p| seen(p[0], p[1]))
+                })
+                .collect()
         }
     }
 }
@@ -555,8 +637,60 @@ mod tests {
             values: vec![4., 9., 2.],
             x: Some(vec![1., 2., 3.]),
         }];
-        let b = bounds(ChartKind::Point, &pts, [f64::NAN; 4], &[]);
+        let b = bounds(ChartKind::Point { line: false }, &pts, [f64::NAN; 4], &[]);
         assert_eq!(b, [0.0, 0.0, 4.0, 10.0]);
+    }
+
+    /// Each as `chart.axes` has it (#5585).
+    #[test]
+    fn a_lone_bound_past_the_data_is_kept_and_the_other_end_follows() {
+        let none = f64::NAN;
+        let auto = (0.0, 5.0);
+        assert_eq!(reconcile_bounds(6.0, none, auto, true), (6.0, 7.0));
+        assert_eq!(reconcile_bounds(5.0, none, auto, true), (5.0, 6.0));
+        assert_eq!(reconcile_bounds(none, -3.0, auto, true), (-4.0, -3.0));
+        assert_eq!(reconcile_bounds(4.0, none, auto, true), (4.0, 5.0));
+        assert_eq!(reconcile_bounds(10.0, 5.0, auto, true), auto);
+        assert_eq!(
+            reconcile_bounds(f64::NEG_INFINITY, 8.0, auto, true),
+            (0.0, 8.0)
+        );
+        assert_eq!(reconcile_bounds(f64::MAX, none, auto, true), auto);
+    }
+
+    #[test]
+    fn a_series_all_past_a_bound_has_nothing_for_a_legend() {
+        let series = |values: &[f64]| Series {
+            values: values.to_vec(),
+            x: None,
+        };
+        let above_5 = [f64::NAN, 5.0, f64::NAN, f64::NAN];
+        let two = [series(&[4., 9.]), series(&[2., 1.])];
+        let bar = |stacked| ChartKind::Bar { stacked };
+        assert_eq!(series_seen(bar(false), &two, above_5, &[]), [true, false]);
+        assert_eq!(series_seen(bar(true), &two, above_5, &[]), [true, true]);
+        // A line is seen between two points that aren't.
+        let to_5 = [f64::NAN, 3.0, f64::NAN, 5.0];
+        let crossing = [series(&[1., 9.]), series(&[8., 9.])];
+        let point = |line| ChartKind::Point { line };
+        assert_eq!(
+            series_seen(point(true), &crossing, to_5, &[]),
+            [true, false]
+        );
+        assert_eq!(
+            series_seen(point(false), &crossing, to_5, &[]),
+            [false, false]
+        );
+        let none = [f64::NAN; 4];
+        assert_eq!(series_seen(ChartKind::Pie, &two, none, &[]), [true, false]);
+        assert_eq!(
+            series_seen(ChartKind::Pie, &[series(&[0.0])], none, &[]),
+            [false]
+        );
+        let bins = [0., 5., 10.];
+        let histogram = ChartKind::Histogram { right: false };
+        assert_eq!(series_seen(histogram, &two, none, &bins), [true, false]);
+        assert_eq!(series_seen(histogram, &[series(&[])], none, &bins), [false]);
     }
 
     #[test]

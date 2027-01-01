@@ -610,6 +610,7 @@ pub(super) const fn definition(
             shows_evaluations: false,
             gives_domain: false,
             reads_no_text: false,
+            joins_references: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -1037,6 +1038,13 @@ impl ComponentDef {
         self.flags.center_in_numbers = true;
         self
     }
+    /// References written side by side in it are one operand
+    /// ([`super::Flags::joins_references`]).
+    pub(super) const fn joins_references(mut self) -> Self {
+        self.flags.joins_references = true;
+        self
+    }
+
     /// Text in it is read as nothing ([`super::Flags::reads_no_text`]).
     pub(super) const fn reads_no_text(mut self) -> Self {
         self.flags.reads_no_text = true;

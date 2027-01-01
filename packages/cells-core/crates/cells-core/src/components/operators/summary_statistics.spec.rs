@@ -43,7 +43,7 @@ spec! {
 
     case "none: a count of 0 and no value for the rest" {
         doenet r#"<list type="number" name="none"/><summaryStatistics name="s">$none</summaryStatistics>"#;
-        expect { "s.count" = 0, "s.mean" = f64::NAN, "s.range" = f64::NAN }
+        expect { "s.count" = 0, "s.mean" = crate::program::MISSING, "s.range" = crate::program::MISSING }
     }
 
     case "follows its operands" {

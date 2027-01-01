@@ -92,11 +92,16 @@ fn written_valigns(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<Option<Strin
 }
 
 /// How many panels `c` has: its children, looked through those that stand
-/// as theirs, but for blank text.
-fn num_panels(doc: &Document, c: CompIdx) -> usize {
+/// as theirs, but for blank text. A case not shown holds none, as what a
+/// conditional shows is in its place (PLACEMENT-1.1, #5554); a `<feedback>`
+/// is one box, shown or not.
+fn num_panels(r: &mut Reader<'_>, c: CompIdx) -> usize {
+    let doc = r.doc;
     (doc.children(c))
         .map(|child| match child {
-            Child::Component(k) if is(doc.component_type(k), TRANSPARENT) => num_panels(doc, k),
+            Child::Component(k) if doc.written_tag(k) == Some("feedback") => 1,
+            Child::Component(k) if is_tag(doc, k, "case") && r.num(k, "active") != 1.0 => 0,
+            Child::Component(k) if is(doc.component_type(k), TRANSPARENT) => num_panels(r, k),
             // A `<setup>` or a `<moduleAttributes>` has no view: no panel
             // (#5540).
             Child::Component(k) if is(doc.component_type(k), OMITTED) => 0,
@@ -113,7 +118,7 @@ pub(crate) fn sbs_group_layout(r: &mut Reader<'_>, g: CompIdx) -> PanelLayout {
     let n = child_components(doc, g)
         .into_iter()
         .filter(|&k| is_tag(doc, k, "sideBySide"))
-        .map(|k| num_panels(doc, k))
+        .map(|k| num_panels(r, k))
         .max()
         .unwrap_or(0);
     let specified_widths: Vec<Option<f64>> = written_widths(r, g, n)
@@ -140,7 +145,7 @@ pub(crate) fn sbs_group_layout(r: &mut Reader<'_>, g: CompIdx) -> PanelLayout {
 /// it sits in gives.
 pub(crate) fn side_by_side_layout(r: &mut Reader<'_>, c: CompIdx) -> PanelLayout {
     let doc = r.doc;
-    let n = num_panels(doc, c);
+    let n = num_panels(r, c);
     let group = parent_of_type(doc, c, "sbsGroup").map(|g| sbs_group_layout(r, g));
     let specified_widths: Vec<Option<f64>> = written_widths(r, c, n)
         .into_iter()
@@ -517,7 +522,7 @@ pub(crate) fn side_by_side_props(r: &mut Reader<'_>, c: CompIdx) -> Vec<(&'stati
 /// not counted at compile).
 fn planned_layout(r: &mut Reader<'_>, c: CompIdx) -> Option<PanelLayout> {
     let doc = r.doc;
-    let n = num_panels(doc, c);
+    let n = num_panels(r, c);
     let width_cells = doc.prop_cells(c, "widths")?;
     if n == 0 || width_cells.len() != n {
         return None;

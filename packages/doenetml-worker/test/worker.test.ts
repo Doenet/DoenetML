@@ -76,6 +76,30 @@ const SELECT = `<select name="s" numToSelect="2">
 </select>`;
 
 describe("initializing the cells worker", () => {
+    it("numbers the divisions from the host's initializeCounters (#3996)", async () => {
+        const labels = async (initializeCounters?: Record<string, any>) => {
+            const worker = await start(
+                "<section/><problem/><section/><example/>",
+            );
+            await worker.initialize({ flags: FLAGS, initializeCounters });
+            const root: any = await worker.returnDast();
+            return root.elements
+                .map((e: any) => e?.data?.props?.xrefLabel)
+                .filter((l: any) => l?.label)
+                .map((l: any) => `${l.label} ${l.global_ident}`);
+        };
+        expect(await labels()).toEqual([
+            "Section 1",
+            "Problem 1",
+            "Section 2",
+            "Example 2",
+        ]);
+        // The first entry for a counter is the one taken, in the order given.
+        expect(
+            await labels({ section: 4, problem: 7, aside: 2, note: "x" }),
+        ).toEqual(["Section 4", "Problem 7", "Section 5", "Example 8"]);
+    });
+
     it("loads the variant initialize requests, and the one returnDast names", async () => {
         const worker = await start(SELECT);
         await worker.initialize({ flags: FLAGS, requestedVariantIndex: 1 });
@@ -1490,7 +1514,8 @@ describe("events for a host", () => {
                 componentType: "_fractionInputComponent",
             },
         ]);
-        expect(recorded[0].context).toEqual({ answerAncestor: id("answer") });
+        // Neither names the answer it is in (compared in `events.test.ts`).
+        expect(recorded[0].context).toEqual({});
         expect(recorded[1].context).toEqual({});
         expect(recorded.map((e) => e.result.responseText)).toEqual(["1", "3"]);
     });

@@ -123,6 +123,8 @@ pub(crate) mod grid_row {
             },
             sheetTexts: by_planner { private, text, derived },
             sheetRow: by_planner { private, derived },
+            // How many rows the grid has, for its places' `columnLength`.
+            columnLength: by_planner { private, derived },
         }
         children: None,
     }
@@ -157,6 +159,10 @@ pub(crate) mod place {
             // only where a reference reads a point in a cell (ADR 0127).
             pointX: by_planner { derived },
             pointY: by_planner { derived },
+            // How many places its row and its column have: how many points
+            // a list of those of an indexed one holds (#2970).
+            rowLength: by_planner { private, derived },
+            columnLength: by_planner { private, derived },
         }
         combined_props {
             point: [pointX, pointY],
@@ -414,6 +420,11 @@ fn row(ctx: &mut ItemCtx<'_>) -> grid_row::Planned {
         } else {
             Wire::absent()
         },
+        columnLength: if crate::compile::reads_name("columnLength") {
+            Wire::own(ctx.owner(grid::Props::PORTS.numRows))
+        } else {
+            Wire::absent()
+        },
     }
 }
 
@@ -459,13 +470,23 @@ fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
         let mut coord = |k: f64| {
             let k = ctx.constant(k);
             let entry = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![own.math, k]);
-            let x = ctx.computed(OpSpec::Sym(SymKind::Evaluate), vec![entry]);
+            // `q` of `(x,q)` is a symbolic number, as a point's (#3441).
+            let x = ctx.computed(OpSpec::Sym(SymKind::Coordinate), vec![entry]);
             Wire::computed(
                 OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
                 vec![pick, none, x],
             )
         };
         (coord(1.0), coord(2.0))
+    } else {
+        (Wire::absent(), Wire::absent())
+    };
+    let (row_length, column_length) = if crate::compile::reads_name("columnLength") {
+        let row = grid_row::Props::PORTS;
+        (
+            Wire::own(ctx.owner(row.numColumns)),
+            Wire::own(ctx.owner(row.columnLength)),
+        )
     } else {
         (Wire::absent(), Wire::absent())
     };
@@ -480,6 +501,8 @@ fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
     place::Planned {
         pointX: point_x,
         pointY: point_y,
+        rowLength: row_length,
+        columnLength: column_length,
         typed: Source::Leaf(Leaf::GivenText(None)).into(),
         math: Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![own.text]),
         number,

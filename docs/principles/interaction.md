@@ -6712,16 +6712,6 @@ steps:
     - { do: typeText, name: ti, value: "d, e", expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }, { name: ti, shows: "[d, e]" }] } }
     - { do: typeText, name: ti, value: "g", expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }, { name: ti, shows: "[d, e]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "d|e|d, e|d, e" }] } }
-expectedFailures:
-    cells:
-        ref: "#5598"
-        reason: "every entry snaps back"
-        fails:
-            - 'after step 1 (typeText): p shows'
-            - 'after step 1 (typeText): ti shows'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 2 (typeText): ti shows'
-            - 'after step 3 (reload): p shows'
 ```
 
 ```yaml case
@@ -6768,13 +6758,6 @@ expectedFailures:
     js:
         ref: "#5598"
         reason: "an entry for a list of maths or numbers snaps back"
-        fails:
-            - 'after step 2 (typeText): p shows'
-            - 'after step 3 (typeText): p shows'
-            - 'after step 4 (typeText): p shows'
-    cells:
-        ref: "#5598"
-        reason: "every entry for a list snaps back"
         fails:
             - 'after step 2 (typeText): p shows'
             - 'after step 3 (typeText): p shows'
@@ -8942,11 +8925,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "vertices=\"($x,1) (2$x,3) (5,5)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "vertices=\"($x,1) (2$x,3) (5,5)\""'
 ```
@@ -11213,12 +11191,6 @@ expectedFailures:
         fails:
             - "after step 1 (drag): p shows"
             - "after step 4 (drag): q shows"
-    cells:
-        ref: "#5695"
-        reason: "it is measured in the graph's units"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 4 (drag): q shows"
 ```
 
 ```yaml case
@@ -11240,11 +11212,6 @@ expectedFailures:
         reason: "beside a shorter segment it is measured in the graph's units"
         fails:
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#5695"
-        reason: "beside a shorter segment it is measured in the graph's units"
-        fails:
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -11262,12 +11229,6 @@ steps:
     - { do: drag, name: Q, to: [[-2, 2.25], [2, 2.25], [2, 5.25], [-2, 5.25]], expect: { showsOf: [{ name: q, shows: "(-2,2.25), (2,2.25), (2,5.25), (-2,5.25)" }] } }
 expectedFailures:
     js:
-        ref: "#5695"
-        reason: "it is measured in the graph's units"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 3 (drag): q shows"
-    cells:
         ref: "#5695"
         reason: "it is measured in the graph's units"
         fails:

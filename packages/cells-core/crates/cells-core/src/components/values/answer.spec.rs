@@ -1237,7 +1237,7 @@ spec! {
 
     case "refused: handGraded given by a reference" {
         doenet r#"<boolean name="b"/><answer name="a" handGraded="$b"/>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["doenet-e0090"]
     }
 
     case "a text answer compares with a text child that extends" {

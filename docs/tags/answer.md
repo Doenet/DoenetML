@@ -5028,13 +5028,6 @@ expectedFailures:
             - 'no warning at "credit=\"$n\""'
             - 'no warning at "credit=\"$k\""'
             - 'no warning at "credit=\"$z\""'
-    cells:
-        ref: "#5410"
-        reason: "no warning"
-        fails:
-            - 'no warning at "credit=\"$n\""'
-            - 'no warning at "credit=\"$k\""'
-            - 'no warning at "credit=\"$z\""'
 ```
 
 ```yaml case
@@ -7331,7 +7324,7 @@ expectedFailures:
             - 'no info at "to=\"$num-1\""'
             - 'no info at "credit=\"$m/($num-1)\""'
     cells:
-        ref: "#3694, #3798, #3734"
+        ref: "#3694, #3734"
         reason: "a repeat among the choices is cells-unsupported; no info at load where a reader could cause it"
         fails:
             - 'after the load (variant 1): shows'

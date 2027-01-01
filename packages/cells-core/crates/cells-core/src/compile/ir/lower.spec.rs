@@ -133,9 +133,12 @@ fn what_is_refused() {
 
 fn refusals() {
     let refused = |text: &str| lowered(text).expect_err(text);
-    // The engine reads a trailing sign as part of a symbol (a letter
-    // grade, `A+`), so `2 +` is the symbol `2+`.
-    assert_eq!(lowered("2 +").as_deref(), Ok("2+"));
+    // One term and a trailing sign lacks an operand, as `x + y +` does
+    // (math.display-blanks, #3490), but in an exponent, where it is an
+    // ion's charge.
+    assert_eq!(refused("2 +"), "a missing operand");
+    assert_eq!(refused("cellN0 -"), "a missing operand");
+    assert_eq!(lowered("C ^ ( 2 + )").as_deref(), Ok("Pow(C, 2+)"));
     assert_eq!(refused("2 + * 3"), "a missing operand");
     assert_eq!(refused("x ^ ( ) + 1"), "a missing operand");
     assert_eq!(
@@ -214,7 +217,7 @@ fn texts_differing_in_their_numbers_share_one_parse() {
     // A number repeated is one leaf; numbers that differ are two.
     assert_eq!(lowered("2 cellN0 + 2").as_deref(), Ok("Add(Mul(2, $0), 2)"));
     assert_eq!(lowered("2 cellN0 + 3").as_deref(), Ok("Add(Mul(2, $0), 3)"));
-    // A number inside a symbol the engine makes (a trailing sign, as in a
-    // letter grade) is spelled back.
-    assert_eq!(lowered("2.5 +").as_deref(), Ok("2.5+"));
+    // A number inside a symbol the engine makes (a trailing sign, as in an
+    // ion's charge) is spelled back.
+    assert_eq!(lowered("C ^ ( 2.5 + )").as_deref(), Ok("Pow(C, 2.5+)"));
 }

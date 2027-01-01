@@ -260,10 +260,11 @@ Needs PR 3.
   aren't published. They are written into `index.d.ts` now, and the build fails
   if it imports a private package (`scripts/check-declarations.ts`, shared with
   the prototype).
-- Not done, and to settle before the release: `gradeState` takes the state's word
-  for the credit of an answer that is submitted and unchanged, out of attempts or
-  disabled. The JavaScript core worked it out again from the inputs. Headless's
-  README says so, and a test expects the failure.
+- `gradeState` takes the state's word for the credit of an answer that is
+  submitted and unchanged, out of attempts or disabled. The JavaScript core
+  worked it out again from the inputs. Headless's README says so, and a test
+  expects the failure. It stays so in the alpha (the maintainer, 2026-12-31),
+  and is open for [after it](#after-the-alpha).
 
 ### PR 6. Make the prototype publishable
 
@@ -341,11 +342,10 @@ and returns
 ([PR 5](#pr-5-take-the-js-core-out-of-headless-the-pretext-export-and-vs-code)):
 that package only ever had dev builds, and its README covers them.
 
-Settle these two before the release. If either is still open then, the guide's
-section for embedding sites has to say so:
+Settle this before the release. If it is still open then, the guide's section
+for embedding sites has to say so:
 
-- The new viewer accepts `initializeCounters` and does nothing with it (#3996).
-- It doesn't call `generatedVariantCallback` for many documents (#3995).
+- The new viewer doesn't call `generatedVariantCallback` for many documents (#3995).
 
 ### PR 9. The switch
 
@@ -503,6 +503,8 @@ on `0.7`.
   PR merges. Otherwise Changesets raises `@doenet/prefigure`'s version, which
   publishes it. Those steps, and the usual line change (docs root path,
   `latest`), are in `docs/RELEASING.md`.
+- **Open:** whether `gradeState` works out again the credit it now takes from the
+  state (#5901).
 - **Later:** a 0.7-to-0.8 converter package; removing the language server's JS
   route; retiring the JS core and legacy viewer once parity work no longer
   needs them.

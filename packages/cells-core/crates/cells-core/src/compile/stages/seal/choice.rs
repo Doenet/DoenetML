@@ -283,9 +283,11 @@ impl Seal<'_> {
                         if (!component_type.copyable()
                             || component_type.symbolic()
                             // An action stood in for is not the action a
-                            // branch holds: what is chained to it would
-                            // never run (actions.md, #3163).
+                            // branch holds.
                             || component_type.def().flags.warns_when_dropped)
+                            // What only waits on it is linked to each
+                            // branch's (actions.md, #3163).
+                            && !self.only_waited_on(ChoiceId::from_index(cid), name)
                             && self.choice_seals[cid].read_whole.contains(name)
                             && !(!def.reactive && def.branches.len() == 1) =>
                     {
@@ -1173,6 +1175,33 @@ impl Seal<'_> {
                 })
             })
             .find(|(_, at)| !boxed.contains(at))
+    }
+
+    /// Whether each reference that reads interface name `name` of choice
+    /// `cid` whole is in an attribute that names what its element waits on
+    /// (`triggerWith="$a"`).
+    fn only_waited_on(&self, cid: ChoiceId, name: &str) -> bool {
+        let d = self.dast;
+        (self.ar.refs.iter())
+            .filter(|r| {
+                matches!(r.steps.last(), Some(Step::Iface(c, id))
+                    if *c == cid && self.names.path_text(id) == name)
+                    && r.prop.is_none()
+            })
+            .all(|r| {
+                if r.node == NodeId::NONE {
+                    return false;
+                }
+                let (mark, at) = self.holder(r.node);
+                let Some(ty) = ComponentType::from_tag(d.str(at)) else {
+                    return false;
+                };
+                ty.def().attributes.iter().any(|decl| {
+                    matches!(decl.kind, crate::components::AttrKind::After(_))
+                        && (d.attr_peek(at, decl.name))
+                            .is_some_and(|a| d.attr_children(a).contains(&mark))
+                })
+            })
     }
 
     /// The node to box for a reference that reads interface name `name` of

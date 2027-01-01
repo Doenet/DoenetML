@@ -526,12 +526,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$l[3]"'
-    cells:
-        ref: "#2674"
-        reason: "no error at an index past the end of the list"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$l[3]"'
 ```
 
 ```yaml case
@@ -699,13 +693,6 @@ expectedFailures:
             - 'no error at "$pl[2]"'
             - 'no warning at "$ml[$five]"'
             - "after step 5 (submit): shows"
-    cells:
-        ref: "#2674, #1499"
-        reason: "an index past the end of the list is no error (#2674), and one a number gives has no warning (#1499)"
-        fails:
-            - 'no error at "$tl[2]"'
-            - 'no error at "$pl[2]"'
-            - "after step 5 (submit): shows"
 ```
 
 ```yaml case
@@ -725,11 +712,6 @@ expectedFailures:
         reason: "no error at an index past the end of the list (#2674), and no warning at one a number gives (#1499)"
         fails:
             - 'no warning at "$bl[$five]"'
-            - 'no error at "$pl[3]"'
-    cells:
-        ref: "#2674"
-        reason: "an index past the end of the list is no error (#2674)"
-        fails:
             - 'no error at "$pl[3]"'
 ```
 

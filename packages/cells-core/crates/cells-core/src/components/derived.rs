@@ -247,6 +247,7 @@ const fn pieces_row(name: &'static str) -> Derived {
             n: 1,
             kinds: 0,
             booleans: false,
+            writes: false,
         }),
         args: &["value"],
         echo: None,
@@ -1282,6 +1283,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             n: 1,
             kinds: 0,
             booleans: false,
+            writes: false,
         }),
         args: &["feedbackEntries"],
         echo: None,
@@ -1971,6 +1973,12 @@ pub(crate) fn echo_of(op: u8) -> Option<Echo> {
 /// which a property's value keeps (PROPERTIES-1.1).
 pub(crate) fn echoes_a_display_setting(op: u8) -> bool {
     crate::document::DISPLAY_SETTINGS.contains(&DERIVED[op as usize].name)
+}
+
+/// The row of the number display setting `name` that `ty` echoes, where it
+/// has no port of its own for it (a point's `displayDigits`).
+pub(crate) fn display_echo(ty: ComponentType, name: &str) -> Option<u8> {
+    (echoes_of(ty).find(|(_, d)| d.name == name)).map(|(op, _)| op)
 }
 
 /// The echoes no view reads: what an input starts from, what a sampler

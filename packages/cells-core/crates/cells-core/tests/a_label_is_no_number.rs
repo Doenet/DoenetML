@@ -58,6 +58,71 @@ fn an_operator_and_a_function_read_no_label() {
 }
 
 #[test]
+fn a_label_among_a_list_of_numbers_is_a_blank_entry() {
+    for (content, want) in [
+        (r#"<point xs="$k 1"/>"#, "(＿, 1)"),
+        (r#"<vector xs="$k 1"/>"#, "(＿, 1)"),
+        ("<matrix><row>$k 1</row></matrix>", "[[＿, 1]]"),
+        (r#"<tally categories="$k 1">1 3</tally>"#, "0, 1"),
+        (r#"<isBetween limits="$k 5">4</isBetween>"#, "false"),
+        (r#"<indexOf target="$k">1 3</indexOf>"#, "0"),
+        (
+            r#"<substitute match="x" replacement="$k">x+1</substitute>"#,
+            "＿ + 1",
+        ),
+        // One left out leaves nothing out.
+        (r#"<sequence to="3" exclude="$k"/>"#, "1, 2, 3"),
+    ] {
+        assert_eq!(shown(content), (want.into(), 1), "{content}");
+    }
+    // Counted or looked for as text, it is its text.
+    for (content, want) in [
+        (
+            r#"<tally type="text" categories="$k 1">1 3</tally>"#,
+            "1, 1",
+        ),
+        (r#"<indexOf type="text" target="$k">1 3</indexOf>"#, "2"),
+    ] {
+        assert_eq!(shown(content), (want.into(), 0), "{content}");
+    }
+}
+
+/// Nothing is drawn, and the error at the reference is the only one.
+#[test]
+fn a_selection_whose_parameter_is_a_label_or_a_boolean_says_so_once() {
+    for attrs in [
+        r#"to="$k""#,
+        r#"from="$k" to="5""#,
+        r#"length="$k""#,
+        r#"step="$k" to="5""#,
+        r#"to="5" exclude="$k""#,
+        r#"to="$b""#,
+    ] {
+        let written = format!(
+            r#"<selectFromSequence {attrs}/><setup><boolean name="b">true</boolean></setup>"#
+        );
+        assert_eq!(shown(&written), (String::new(), 1), "{written}");
+    }
+}
+
+/// The attribute written is the one named, not the one worked out from it.
+#[test]
+fn a_length_the_load_cannot_analyse_is_named() {
+    let doc =
+        load(r#"<setup><math name="m">x</math></setup><p><selectFromSequence length="$m"/></p>"#)
+            .unwrap();
+    let [d] = doc.diagnostics() else {
+        panic!("{:?}", doc.diagnostics())
+    };
+    assert_eq!(
+        (d.code, d.attribute.as_deref()),
+        ("doenet-e0074", Some("length"))
+    );
+    let says = "`length` of `<selectFromSequence>` reads `$m`";
+    assert!(d.message.starts_with(says), "{}", d.message);
+}
+
+#[test]
 fn an_attribute_given_a_label_is_as_if_not_written() {
     for (content, want) in [
         (r#"<sequence to="$k"/>"#, "1, 2, 3, 4, 5, 6, 7, 8, 9, 10"),
@@ -88,4 +153,46 @@ fn a_label_as_text_a_property_or_a_label_is_none() {
     );
     // Beside other content, it labels the value.
     assert_eq!(shown("<number><label>N</label>4</number>"), ("4".into(), 0));
+}
+
+/// A point is no number either, by its name or by a property of one
+/// (NAMES-1.7, VALUES-1.4, #3311).
+#[test]
+fn a_point_in_a_number_is_a_blank_with_an_error() {
+    for tag in ["number", "integer"] {
+        for point in ["$P", "$P.coords"] {
+            let written = format!("<{tag}>{point}</{tag}>");
+            assert_eq!(shown(&written), ("＿".into(), 1), "{written}");
+        }
+    }
+    assert_eq!(shown("<number>$P.x</number>"), ("1".into(), 0));
+}
+
+/// A boolean gives a point no coordinates: the error is at the reference.
+#[test]
+fn a_boolean_for_coordinates_is_an_error_at_it() {
+    let doc = load(
+        r#"<setup><boolean name="b">true</boolean></setup><graph><point name="Q" coords="$b"/></graph><p name="q">end</p>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == DiagnosticKind::Error)
+        .map(|d| (d.code, d.message.starts_with("`$b`")))
+        .collect();
+    assert_eq!(errors, [("doenet-w0203", true)], "{:?}", doc.diagnostics());
+    assert_eq!(common::text(&doc, "q"), "end");
+}
+
+/// The label a conditional's case shows compares as its text (#4513).
+#[test]
+fn a_label_a_case_shows_compares_as_a_text() {
+    let cc = r#"<setup><conditionalContent name="cc"><case condition="true"><label>true</label></case></conditionalContent></setup>"#;
+    assert_eq!(
+        shown(&format!("<boolean>$cc = true</boolean>{cc}")),
+        ("true".into(), 0)
+    );
+    assert_eq!(
+        shown(&format!("<boolean>$cc</boolean>{cc}")),
+        ("false".into(), 1)
+    );
 }

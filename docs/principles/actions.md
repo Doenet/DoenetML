@@ -2127,11 +2127,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
             - 'unexpected warning doenet-w0203 at "$Qs"'
-    cells:
-        ref: "#3311"
-        reason: "a second diagnostic, a warning at the reference"
-        fails:
-            - 'after the load: unexpected error doenet-w0203 at "$Qs"'
 ```
 
 ```yaml case
@@ -4419,16 +4414,6 @@ expectedFailures:
         fails:
             - "after step 1 (click): shows"
             - "after step 2 (click): shows"
-    cells:
-        ref: "#3163"
-        reason: "$a, named in every case, reaches the choice, but an action in a branch interface isn't supported: an error box at the chained action, and m stays 0"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<updateValue triggerWith='
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported at "<updateValue triggerWith='
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected error cells-unsupported at "<updateValue triggerWith='
 ```
 
 ```yaml case
