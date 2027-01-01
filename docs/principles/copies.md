@@ -3973,8 +3973,17 @@ name: the attributes not written on the copy are the source's
 doenetML: <point name="P" styleNumber="2">(1,2)</point><point name="Q" copy="$P" x="5"/><p>$Q.styleNumber</p>
 expect:
     shows: "(1, 2) (5, 2) 2"
-    diagnostics:
-        - { level: info, marks: styleNumber="2", code: doenet-i0067 }
+expectedFailures:
+    js:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
+    cells:
+        ref: "#5961"
+        reason: "an info that the style colors it only in a graph"
+        fails:
+            - 'unexpected info doenet-i0067 at "styleNumber=\"2\""'
 ```
 
 ```yaml case
