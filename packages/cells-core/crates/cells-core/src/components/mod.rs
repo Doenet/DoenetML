@@ -996,6 +996,14 @@ impl ComponentType {
         if self.list().is_some_and(|l| l.unnamed.contains(&name)) {
             return None;
         }
+        // One the type spells in another case (`circumradius`, whose
+        // property is `circumRadius`) is the core's own spelling, which an
+        // author's reference doesn't name (NAMES-2.2, #5344).
+        if (self.def().alternate_names.iter())
+            .any(|(from, to)| *to == name && *from != name && from.eq_ignore_ascii_case(name))
+        {
+            return None;
+        }
         let name = self.canonical_prop(name);
         self.resolve_prop(name)
             .filter(|&sel| !self.is_its_own_entries(name, sel))
@@ -3312,19 +3320,15 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         Some(_) => return false,
         None => match ty.combined_names().find(|n| n.eq_ignore_ascii_case(attr)) {
             Some(n) => n,
-            // One another prop's name stands for (a regular polygon's
-            // `radius`, its circumradius, #4169).
-            None => match (ty.def().attributes.iter())
-                .any(|a| a.name.eq_ignore_ascii_case(attr))
-                .then(|| {
-                    ty.alternate_names()
-                        .find(|(from, _)| from.eq_ignore_ascii_case(attr))
-                })
-                .flatten()
-            {
-                Some((_, to)) => to,
-                None => return false,
-            },
+            // One no prop shows as it is written: a number all the same
+            // (a regular polygon's `radius`, #4169). An `<indexOf>`'s targets
+            // are a list, which an empty one is of none (indexOf.targets).
+            None => {
+                return !attr.eq_ignore_ascii_case("target")
+                    && ty.def().attributes.iter().any(|a| {
+                        a.name.eq_ignore_ascii_case(attr) && matches!(a.kind, AttrKind::Scalar)
+                    });
+            }
         },
     };
     match ty.prop_type(name) {

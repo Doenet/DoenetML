@@ -305,6 +305,12 @@ impl Planning<'_> {
                     let source = self.echo_reference(t, e, a, row.name, kind)?;
                     match row.name {
                         "displaySmallAsZero" => self.no_threshold(t, e, &source).unwrap_or(source),
+                        // A function's scale is 1 while it is no number
+                        // (function.interpolated-shape, #5837).
+                        "xScale" | "yScale" => {
+                            let given = self.hide(t, e, source);
+                            Source::computed_k(OpSpec::NanTo, given, 1.0)
+                        }
                         _ => source,
                     }
                 }

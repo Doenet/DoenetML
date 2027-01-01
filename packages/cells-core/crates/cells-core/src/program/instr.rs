@@ -219,8 +219,8 @@ pub enum SymKind {
     // interval's lower and upper endpoints and whether each is closed
     // (1) or open (0); a piece is six, its expression, the variable it is
     // in (a math cell holding a symbol) and its own domain. Its value at
-    // `x` is NaN outside `D`, else the first piece whose domain holds `x`,
-    // evaluated there, else NaN ([`in_domain`]). An endpoint of `D` that
+    // `x` is the first piece whose domain holds `x`, evaluated there, and
+    // a blank outside `D` or where no piece does ([`in_domain`]). An endpoint of `D` that
     // is no number is no bound; a piece with one is left out, as the
     // current core's `<function>` and `<piecewiseFunction>` read them. A
     // `<function>` is one piece on the whole line, its domain `D`.

@@ -1465,7 +1465,7 @@ pub enum Statistic {
     Mean,
     /// The sample standard deviation.
     Stdev,
-    /// The sample variance (over one less than the count; 0 for one value).
+    /// The sample variance (over one less than the count; NaN for one value).
     Variance,
     /// The standard error of the mean: the standard deviation over the
     /// square root of the count.
@@ -1706,7 +1706,8 @@ impl Reduction {
                         best = Some(k);
                     }
                 }
-                best.map_or(0.0, |k| (k + 1) as f64)
+                // Every one a blank: no position (argMin.blank-items).
+                best.map_or(crate::program::MISSING, |k| (k + 1) as f64)
             }
             Reduction::IndexOf => match inp.split_first() {
                 Some((&target, xs)) => xs
@@ -4117,7 +4118,8 @@ impl VecOp {
                     return false;
                 };
                 let r = regular_radius(k as u8, want(k), inp[1]);
-                if !r.is_finite() {
+                // A negative size is refused (regularPolygon.change).
+                if !r.is_finite() || r < 0.0 {
                     return false;
                 }
                 out.write(inputs[0], r);
@@ -4326,11 +4328,12 @@ fn regular_size(k: u8, r: f64, n: f64) -> f64 {
     }
 }
 
-/// The circumradius whose size `k` ([`regular_size`]) is `s`; NaN for an
-/// area below 0.
+/// The circumradius whose size `k` ([`regular_size`]) is `s`; negative for
+/// a negative one, which a polygon can't use.
 fn regular_radius(k: u8, s: f64, n: f64) -> f64 {
     match k {
         0..=2 => s / regular_size(k, 1.0, n),
+        _ if s < 0.0 => -(-s / regular_size(k, 1.0, n)).sqrt(),
         _ => (s / regular_size(k, 1.0, n)).sqrt(),
     }
 }

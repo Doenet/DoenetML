@@ -3604,11 +3604,14 @@ fn nearest_by(head: &[f64], mut at: impl FnMut(&[f64], &mut [f64], &mut [f64])) 
 
 /// A function given as its domain and pieces (`f`: [`DOMAIN_CELLS`] cells,
 /// then [`PIECE_CELLS`] per piece; [`SymKind::EvalFunction`]) at each of
-/// `xs`, into `out`: NaN outside its domain, else the first piece whose
-/// own domain holds `x`, else NaN. Each piece is evaluated once at every
-/// `x` it takes.
+/// `xs`, into `out`: the first piece whose own domain holds `x`, a blank
+/// where the function's domain or every piece leaves `x` out
+/// (function.domain, #5268), NaN at no number. Each piece is evaluated once
+/// at every `x` it takes.
 pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]) {
-    out.fill(f64::NAN);
+    for (o, x) in out.iter_mut().zip(xs) {
+        *o = if x.is_nan() { f64::NAN } else { MISSING };
+    }
     let (domain, pieces) = f.split_at(DOMAIN_CELLS);
     let mut todo: Vec<usize> = (0..xs.len())
         .filter(|&i| in_domain(xs[i], domain, false))
@@ -3621,6 +3624,9 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
             .into_iter()
             .partition(|&i| in_domain(xs[i], &piece[2..], true));
         todo = rest;
+        for &i in &taken {
+            out[i] = f64::NAN;
+        }
         let (Some(h), Some(var)) = (
             handle(piece[0]),
             handle(piece[1]).and_then(|v| engine.variable_name(v)),
@@ -3839,11 +3845,7 @@ pub fn eval_function_at(
             .zip(domains.as_chunks::<DOMAIN_CELLS>().0)
             .any(|(&v, d)| !in_domain(v, d, false))
     {
-        return if symbolic {
-            blank
-        } else {
-            engine.num(f64::NAN)
-        };
+        return blank;
     }
     // A function through points or in pieces, given inputs besides its one,
     // has its value there whatever they are (function.from-function, #5206).
@@ -3855,10 +3857,7 @@ pub fn eval_function_at(
         f.extend(spline_pieces(engine, e, var).unwrap_or_default());
         let mut y = [f64::NAN];
         eval_function(engine, &f, &values[..1], &mut y);
-        return match y[0].is_nan() {
-            true => blank,
-            false => engine.num(y[0]),
-        };
+        return engine.value(y[0]);
     }
     if symbolic {
         if xs.contains(&too_long()) {

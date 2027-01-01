@@ -1745,6 +1745,22 @@ fn formula_math(
     Ok((id, any))
 }
 
+/// The `xScale` or the `yScale` `given` (its attribute and what it is given):
+/// 1 while that is no number (function.interpolated-shape, #5837); where none
+/// is, `otherwise`, else 1.
+fn scale(
+    wiring: &mut ElemWiring,
+    (a, given, otherwise): (crate::compile::ir::Attr, Option<Source>, Option<Source>),
+) -> Wire {
+    match Wire::attr(a, given) {
+        Some(given) => {
+            let given = wiring.hidden_wire(given);
+            Source::computed_k(OpSpec::NanTo, given, 1.0).into()
+        }
+        None => otherwise.map_or_else(|| Wire::constant(1.0), Wire::from),
+    }
+}
+
 /// [`plan`], once its formula's bindings are said.
 fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Result<ElemWiring> {
     let component_type = ctx.component_type();
@@ -1753,22 +1769,22 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     let at = Props::PORTS;
     let mt = ctx.math_text(&nodes)?;
     let is_function = differentiated == Differentiated::No;
-    let xscale = match Wire::attr(attr::xscale, attrs.xscale.clone()) {
-        Some(written) => written,
-        // A function made from a function seeks its extrema as far as that
-        // one does (#5349).
-        None if is_function && !ctx.extends() => {
-            scale_named(ctx, &nodes)?.map_or_else(|| Wire::constant(1.0), Wire::from)
-        }
-        None => Wire::constant(1.0),
+    // A function made from a function seeks its extrema as far as that one
+    // does (#5349).
+    let named = match attrs.xscale {
+        None if is_function && !ctx.extends() => scale_named(ctx, &nodes)?,
+        _ => None,
     };
-    let yscale =
-        Wire::attr(attr::yscale, attrs.yscale.clone()).unwrap_or_else(|| Wire::constant(1.0));
+    let scales = [
+        (attr::xscale, attrs.xscale.clone(), named),
+        (attr::yscale, attrs.yscale.clone(), None),
+    ];
     // Given by points it passes through, maxima, minima or extrema: a
     // spline (ADR 0061).
     if is_function && is_interpolated(&attrs) {
         warn_formula_ignored(ctx, None, &attrs, &ctx.content_nodes_of(None));
-        let wiring = ElemWiring::with_list(component_type, 1);
+        let mut wiring = ElemWiring::with_list(component_type, 1);
+        let [xscale, yscale] = scales.map(|given| scale(&mut wiring, given));
         return plan_interpolated(ctx, wiring, attrs, xscale, yscale);
     }
     let domain_ports = [
@@ -1916,6 +1932,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     // it is no curve, below, else its one variable.
     let several = (is_function || of_formula) && (n > 1 || m > 1);
     let mut wiring = ElemWiring::with_list(component_type, if several { n } else { 1 });
+    let [xscale, yscale] = scales.map(|given| scale(&mut wiring, given));
     let f = one_piece(&mut wiring, eval_port, at.variable, domain_ports);
     let search = if numerically {
         Pieces::Piecewise

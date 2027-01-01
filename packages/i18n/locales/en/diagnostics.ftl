@@ -4736,6 +4736,7 @@ region-between-curves-needs-two-functions =
 operator-items-may-be-none =
     { $gives ->
         [position] What `<{ $component }>` looks through is read from what a reader enters. While it holds no items, `<{ $component }>` gives 0.
+        [blankItems] What `<{ $component }>` looks through is read from what a reader enters. While each of its items is blank, `<{ $component }>` is a blank.
         [statistics] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, its count is 0 and its other statistics are blank.
        *[blank] What `<{ $component }>` computes from is read from what a reader enters. While it holds no items, `<{ $component }>` is a blank.
     }

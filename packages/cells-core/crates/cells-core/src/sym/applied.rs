@@ -26,7 +26,7 @@ use me::expr::SeqKind;
 use super::engine::number;
 use super::extrema::real_at;
 use super::{Engine, Handle};
-use crate::program::{DOMAIN_CELLS, PIECE_CELLS, eval_function, in_domain};
+use crate::program::{DOMAIN_CELLS, PIECE_CELLS, eval_function, in_domain, is_missing};
 
 /// The head of the marker: a function symbol no parse makes.
 const HEAD: &str = "appliedFunction";
@@ -124,7 +124,7 @@ pub(crate) fn apply(
     } else if !x.is_nan() {
         let mut y = [f64::NAN];
         eval_function(engine, f, &[x], &mut y);
-        return engine.num(y[0]);
+        return engine.value(y[0]);
     }
     let var = piece
         .get(1)
@@ -209,7 +209,11 @@ fn resolve(engine: &mut Engine, e: &mut Expr, names: &[String], values: &[f64]) 
         cells.extend(piece);
         let mut y = [f64::NAN];
         eval_function(engine, &cells, &[x], &mut y);
-        *e = number(y[0]);
+        // The blank outside its domain (#5268).
+        *e = match is_missing(y[0]) {
+            true => Expr::Blank,
+            false => number(y[0]),
+        };
         return;
     }
     each_child(e, &mut |x| resolve(engine, x, names, values));
