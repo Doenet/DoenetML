@@ -2849,7 +2849,9 @@ impl Outlining<'_> {
             if n == 0 {
                 // A pick that is a group is of the type of what that holds.
                 let q = rd.through_picks_of_one(&mut self.ar, t, p).unwrap_or(p);
-                out.push(if self.names_group_of_one(t, q) { q } else { p });
+                let p = if self.names_group_of_one(t, q) { q } else { p };
+                let rd = Reader::new(self.dast, &self.settled);
+                out.push(rd.sequence_of_an_iteration(&mut self.ar, t, p));
             }
             for k in 1..=n {
                 if let Some(one) = rd.record_entry(&self.ar, t, p, k) {

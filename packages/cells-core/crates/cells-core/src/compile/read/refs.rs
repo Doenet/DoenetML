@@ -582,6 +582,31 @@ impl<'a> SourceReader<'a> {
         false
     }
 
+    /// Reference `p` of template `t`, an item of a list: where it names an
+    /// iteration that holds one `<sequence>` alone (`$r[1]`), that sequence,
+    /// whose entries the list has (REPEATS-1.2, LISTS-2.5).
+    pub(in crate::compile) fn sequence_of_an_iteration(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> RefId {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Some(Step::Iter(_)) = plan.steps.last()
+            && let Ok((Some(ty), Some((rt, r)))) = self.ref_target(ar, t, p)
+            && ty.is_sequence()
+            && let Body::Repeat { template } = self.outlined(rt).elems[r.index()].body
+            && let Some(x) = self.one_elem(template)
+        {
+            let mut plan = plan.clone();
+            plan.steps.push(Step::Elem(x));
+            return ar.push_ref(plan);
+        }
+        p
+    }
+
     /// The named sequence with a live length of its own (ADR 0041 decision
     /// 2) that plan `p` of template `t` names whole, by a path of names
     /// alone: `$ci.selectedValues`, and a bare `$ci` of a choice input that

@@ -467,15 +467,27 @@ fn plan_over(
         }
     };
     let list = match whole_list(ctx, wiring, p) {
-        Some(list) => list,
+        // A sequence by an index (`$r[$n].s`), which may name nothing: one
+        // blank entry then, as beside other items (LISTS-2.5). What a write
+        // gives another count to (a list input) is read as it is: a join
+        // takes none.
+        Some(list)
+            if ctx.may_be_missing(p)
+                && !ctx.shows_nothing_at_times(p)
+                && ctx.ref_elem_type(p).is_some_and(|ty| ty.is_sequence()) =>
+        {
+            joined_op(ctx, wiring, vec![Joined::Value(list)], true)?
+        }
+        Some(list) => list.into(),
         None => Source::sym_expr(
             ctx.entry_math(&ListEntry::Ref(p))
                 .expect("a reference is math"),
             Post::None,
-        ),
+        )
+        .into(),
     };
     Ok((
-        capped(wiring, list.into()),
+        capped(wiring, list),
         Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
         Wire::missing(),
     ))

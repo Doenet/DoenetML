@@ -585,7 +585,7 @@ impl Outlining<'_> {
     /// Whether element `e` of template `t` is a repeat a copy rebuilds: one
     /// with a body written in its DoenetML, written or itself rebuilt, and
     /// not boxed.
-    fn rebuilds(&self, t: TemplateId, e: ElemId) -> bool {
+    pub(super) fn rebuilds(&self, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
         // Written, or rebuilt from what is written (a repeat in a copy

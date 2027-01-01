@@ -3087,6 +3087,10 @@ impl Reader<'_> {
                     // one reads.
                     p = self.shown_by_choice(ar, t, p).unwrap_or(p);
                 }
+                // A list made from an iteration, as its content is read.
+                if decl.name == "extend" {
+                    p = self.sequence_of_an_iteration(ar, t, p);
+                }
                 AttrValue::Ref(p)
             }
             // A component, not a prop of one; the compile records it on the
@@ -3467,7 +3471,7 @@ impl SourceReader<'_> {
         n: NodeId,
     ) -> Result<Vec<RefId>> {
         match self.plan_ref(ar, t, scope, n) {
-            Ok(p) => Ok(vec![p]),
+            Ok(p) => Ok(vec![self.sequence_of_an_iteration(ar, t, p)]),
             // Not one whose options hold text beside their component, which
             // no item would show.
             Err(error) => match self.plan_whole_select(ar, t, scope, n) {

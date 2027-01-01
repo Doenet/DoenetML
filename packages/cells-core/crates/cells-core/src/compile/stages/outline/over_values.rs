@@ -1464,6 +1464,7 @@ impl Outlining<'_> {
         let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
             return false;
         };
+        let p = rd.sequence_of_an_iteration(&mut self.ar, t, p);
         // One entry of a point list (`$l.points[$n]`): a list of it, or
         // of none, by the index (ADR 0074).
         if !of_text
@@ -1614,6 +1615,8 @@ impl Outlining<'_> {
                             _ => continue,
                         },
                     };
+                    let rd = Reader::new(self.dast, &self.settled);
+                    let p = rd.sequence_of_an_iteration(&mut self.ar, t, p);
                     let several = of_maths && self.rd().names_what_holds_several(&self.ar, t, p);
                     if several
                         || self

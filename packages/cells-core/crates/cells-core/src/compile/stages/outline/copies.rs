@@ -3696,7 +3696,8 @@ impl Outlining<'_> {
                 row.component_type.structure_kind(),
                 Some(StructureKind::Repeat { .. })
             ) {
-                found = !row.cloned;
+                // A sequence has no body written to hold a copy of.
+                found = self.rebuilds(rt, re);
                 break;
             }
             // A list, typed or still to be (`<list extend="$r"/>`).
@@ -3877,6 +3878,17 @@ impl Outlining<'_> {
                 crate::components::types::extend_as(rt, el.component_type, ""),
                 ExtendAs::NotBuilt | ExtendAs::NotA(_)
             )
+        {
+            return true;
+        }
+        // An iteration that holds one sequence: the list of its entries
+        // (REPEATS-1.2), as `<list>$r[1]</list>` is.
+        if tag == "list"
+            && plan.prop.is_none()
+            && plan.entries.is_empty()
+            && matches!(plan.steps.last(), Some(Step::Iter(_)))
+            && let Ok((Some(rt), _)) = self.rd().ref_target(&self.ar, t, p)
+            && rt.is_sequence()
         {
             return true;
         }
