@@ -45,3 +45,29 @@ fn one_from_a_repeat() {
             .all(|d| d.code != "cells-uncopyable-type")
     );
 }
+
+/// So where a copy of a section holds them, whose clones are made later: the
+/// paragraph written beside the copy was counted first (#5547).
+#[test]
+fn from_a_copy_of_a_section() {
+    for (w2, shown) in [
+        (
+            r#"<section name="w2" extend="$w"><p>c</p></section>"#,
+            ["a", "b", "c"],
+        ),
+        (
+            r#"<section name="w2"><p>c</p>$w</section>"#,
+            ["c", "a", "b"],
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<section name="w"><p>a</p><p>b</p></section>{w2}
+            <collect name="c" from="$w2" componentType="p"/>
+            <div name="d1">$c[1]</div><div name="d2">$c[2]</div><div name="d3">$c[3]</div><p name="e" extend="$c[3]"/>"#
+        ))
+        .unwrap();
+        let read = ["d1", "d2", "d3"].map(|d| common::text(&doc, d));
+        assert_eq!(read, shown, "{w2}");
+        assert_eq!(common::text(&doc, "e"), shown[2], "{w2}");
+    }
+}

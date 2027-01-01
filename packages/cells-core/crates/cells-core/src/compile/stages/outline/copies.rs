@@ -4311,8 +4311,10 @@ impl Outlining<'_> {
             self.settle_lists();
             return Ok(Some(p));
         }
-        if component_type.container() {
-            self.name_gathered_container(t, p);
+        if component_type.container()
+            && let Err(waits @ Error::AwaitsClones { .. }) = self.name_gathered_container(t, p)
+        {
+            return Err(waits);
         }
         // The item of a repeat whose `for` names nothing: no iteration is
         // made, so it extends nothing, unchecked (DIAGNOSTICS-2.4).
@@ -5635,7 +5637,7 @@ impl Outlining<'_> {
     /// name that container where it is written, so it is copied as one
     /// named by its own name is (REFERENCES-1.3, #5547). Any other
     /// reference is left as it is.
-    fn name_gathered_container(&mut self, t: TemplateId, p: RefId) {
+    fn name_gathered_container(&mut self, t: TemplateId, p: RefId) -> Result<()> {
         let plan = &self.ar.refs[p.index()];
         let [
             names @ ..,
@@ -5643,27 +5645,28 @@ impl Outlining<'_> {
             Step::Item(Collection::Gathered, ip),
         ] = &plan.steps[..]
         else {
-            return;
+            return Ok(());
         };
         let Some(k) = ip.constant_value().and_then(|k| usize::try_from(k).ok()) else {
-            return;
+            return Ok(());
         };
         if plan.prop.is_some()
             || !plan.entries.is_empty()
             || !names.iter().all(|s| matches!(s, Step::Elem(_)))
         {
-            return;
+            return Ok(());
         }
         let (c, at) = (*c, self.rd().template_up(t, plan.hops));
         let rd = Reader::new(self.dast, &self.settled);
-        let Some((mt, steps)) = rd.gathered_container(&mut self.ar, at, c, k) else {
-            return;
+        let Some((mt, steps)) = rd.gathered_container(&mut self.ar, at, c, k)? else {
+            return Ok(());
         };
         let Some(hops) = self.rd().hops_to(t, mt) else {
-            return;
+            return Ok(());
         };
         let r = self.ar.ref_mut(p);
         (r.steps, r.hops) = (steps, hops);
+        Ok(())
     }
 
     /// The container copy made for `$ref` child `id`, if it names a
@@ -5686,8 +5689,15 @@ impl Outlining<'_> {
         let planned =
             Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
         self.ar.case_copy = false;
-        let p = match planned {
-            Ok(p) => Some(self.item_named(t, p).unwrap_or(p)),
+        let named = planned.and_then(|p| {
+            let p = self.item_named(t, p).unwrap_or(p);
+            match self.name_gathered_container(t, p) {
+                Err(waits @ Error::AwaitsClones { .. }) => Err(waits),
+                _ => Ok(p),
+            }
+        });
+        let p = match named {
+            Ok(p) => Some(p),
             // One that reads through a container copy (`$m2.cc.w` of a
             // copied module) waits for its clones.
             Err(Error::AwaitsClones { .. }) if !late => {
@@ -5702,9 +5712,6 @@ impl Outlining<'_> {
                 None
             }
         };
-        if let Some(p) = p {
-            self.name_gathered_container(t, p);
-        }
         let target = p.and_then(|p| {
             let shuffled = self.names_an_item_shuffled(t, p);
             let plan = &self.ar.refs[p.index()];

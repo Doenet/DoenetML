@@ -1477,44 +1477,50 @@ impl<'a> SourceReader<'a> {
     /// template `t` gathers, from the template it starts in: one written
     /// under its source, in an iteration of a repeat of a written count, or
     /// in a container a `$ref` there copies (#5547). None where a build
-    /// decides it.
+    /// decides it. An error where the clones of a container on the way
+    /// aren't made yet.
     pub(in crate::compile) fn gathered_container(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         e: ElemId,
         k: usize,
-    ) -> Option<(TemplateId, Vec<Step>)> {
+    ) -> Result<Option<(TemplateId, Vec<Step>)>> {
         let el = &self.outlined(t).elems[e.index()];
         let Body::Collect { component_type } = el.body else {
-            return None;
+            return Ok(None);
         };
         if !component_type.container()
             || component_type.copyable()
             || el.node == NodeId::NONE
             || self.dast.attr_peek(el.node, "maxNumber").is_some()
         {
-            return None;
+            return Ok(None);
         }
         let Some(Settle::CollectsByAttr(_, attr)) = el.component_type.def().settle else {
-            return None;
+            return Ok(None);
         };
-        let m = self.single_macro(self.dast.attr_peek(el.node, attr)?)?;
+        let Some(m) = (self.dast.attr_peek(el.node, attr)).and_then(|a| self.single_macro(a))
+        else {
+            return Ok(None);
+        };
         self.speculatively(ar, |ar| {
-            let from = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
+            let from = self.plan_ref_naming(ar, t, el.name_scope, m)?;
             if ar.refs[from.index()].prop.is_some() {
-                return None;
+                return Ok(None);
             }
-            let (ft, fe) = self.static_target(ar, t, from)?;
+            let Some((ft, fe)) = self.static_target(ar, t, from) else {
+                return Ok(None);
+            };
             let mut left = k;
-            self.container_under(ar, (ft, &[]), ft, fe, component_type, &mut left)?
+            self.container_under(ar, (ft, &[]), ft, fe, component_type, &mut left)
         })
     }
 
     /// The container of type `ty` that `left` counts down to, in order, under
     /// element `e` of template `t`, whose path from template `at.0` is
-    /// `at.1`; None within where there are fewer, and None where a build
-    /// decides it.
+    /// `at.1`; None where there are fewer, `left` then how many are left, or
+    /// where a build decides it, `left` then none.
     fn container_under(
         &self,
         ar: &mut Arenas,
@@ -1523,15 +1529,22 @@ impl<'a> SourceReader<'a> {
         e: ElemId,
         ty: ComponentType,
         left: &mut usize,
-    ) -> Option<Option<(TemplateId, Vec<Step>)>> {
-        let el = &self.outlined(t).elems[e.index()];
+    ) -> Result<Option<(TemplateId, Vec<Step>)>> {
+        let el = self.outlined_elem(t, e)?;
+        // Undecided before the build.
+        let undecided = |left: &mut usize| {
+            *left = 0;
+            Ok(None)
+        };
         let (children, ct, n) = match el.body {
             Body::Plain => (&el.children, t, None),
             Body::Repeat { template } => {
-                let n = self.written_iterations(t, e)?;
+                let Some(n) = self.written_iterations(t, e) else {
+                    return undecided(left);
+                };
                 (&self.outlined(template).children, template, Some(n))
             }
-            _ => return None,
+            _ => return undecided(left),
         };
         for k in 1..=n.unwrap_or(1) {
             let mut path = at.1.to_vec();
@@ -1546,17 +1559,19 @@ impl<'a> SourceReader<'a> {
                         let m = self.outlined(ct).ref_children[id.index()].node;
                         // In an iteration, what it names may be there too.
                         if m == NodeId::NONE || !path.is_empty() {
-                            return None;
+                            return undecided(left);
                         }
-                        let p = self.plan_ref_naming(ar, ct, e, m).ok()?;
+                        let p = self.plan_ref_naming(ar, ct, e, m)?;
                         let plan = &ar.refs[p.index()];
                         if plan.prop.is_some()
                             || !plan.entries.is_empty()
                             || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
                         {
-                            return None;
+                            return undecided(left);
                         }
-                        let (rt, re) = self.static_target(ar, ct, p)?;
+                        let Some((rt, re)) = self.static_target(ar, ct, p) else {
+                            return undecided(left);
+                        };
                         ((rt, &[][..]), rt, re)
                     }
                 };
@@ -1565,22 +1580,22 @@ impl<'a> SourceReader<'a> {
                     continue;
                 }
                 if row.component_type == ty {
-                    *left = left.checked_sub(1)?;
+                    *left -= 1;
                     if *left == 0 {
                         let mut steps = at.1.to_vec();
                         steps.push(Step::Elem(x));
-                        return Some(Some((at.0, steps)));
+                        return Ok(Some((at.0, steps)));
                     }
                 } else if !matches!(row.body, Body::Plain) || row.component_type.collected_through()
                 {
                     let found = self.container_under(ar, at, xt, x, ty, left)?;
-                    if found.is_some() {
-                        return Some(found);
+                    if *left == 0 {
+                        return Ok(found);
                     }
                 }
             }
         }
-        Some(None)
+        Ok(None)
     }
 
     /// The element of type `item` each iteration of repeat-like element
