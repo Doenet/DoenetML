@@ -34,7 +34,8 @@ enum Part {
     Award,
     /// An input, or a `<considerAsResponses>`.
     Input,
-    /// What is no part of an answer: a figure, a paragraph with no input.
+    /// What is no part of an answer, having no value to compare: a figure, a
+    /// slider, a paragraph with no input.
     Stray,
 }
 
@@ -170,23 +171,34 @@ impl Dast {
                     }
                 }
                 tag if tag.ends_with("Input") => Part::Input,
-                "feedback" | "solution" | "hint" => Part::Stray,
+                "feedback" | "solution" | "hint" | "title" | "answer" | "video" | "chart"
+                | "codeEditor" => Part::Stray,
                 tag => {
                     let ty = ComponentType::from_tag(tag)?;
-                    // An atom or an ion is its math.
-                    if crate::components::PropType::Is(ty).value_kind().is_some()
-                        || ty.def().flags.math_in_math
+                    // Each is read by itself.
+                    if ty.records_on_submit()
+                        || matches!(
+                            tag,
+                            "choice" | "men" | "collect" | "module" | "case" | "else"
+                        )
+                        || tag.starts_with('_')
+                    {
+                        return None;
+                    }
+                    let drawn =
+                        ty.is_block() || ty.typing().map(|t| t.kind) == Some(TypeKind::Object);
+                    // A value: an atom or an ion is its math. What a reader
+                    // moves or types into is none of the answer's inputs.
+                    if !ty.is_input()
+                        && (crate::components::PropType::Is(ty).value_kind().is_some()
+                            || ty.def().flags.math_in_math
+                            || ty.shows_equation()
+                            || crate::components::values::list::is_list(ty)
+                            || ty.lists_entries() && !drawn
+                            || ty.is_function())
                     {
                         Part::Content
-                    } else if !ty.is_block()
-                        && ty.typing().map(|t| t.kind) != Some(TypeKind::Object)
-                        || ty.is_input()
-                        || ty.is_function()
-                        || ty.default_prop().is_some()
-                        || ty.shows_equation()
-                        || matches!(tag, "answer" | "choice" | "men")
-                        || ty.records_on_submit()
-                    {
+                    } else if !ty.is_input() && ty.default_prop().is_some() {
                         return None;
                     } else if self.holds_input(k) {
                         // Around an input, as a paragraph, unless it holds

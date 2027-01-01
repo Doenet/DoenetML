@@ -424,7 +424,7 @@ impl<'a> Planning<'a> {
     /// Each bare reference in condition `toks` to a component with no value
     /// that shows its equation (a `<line>`) reads that equation, as a math
     /// does (REFERENCES-2.2, #4166): `$l = $m` compares two lines.
-    fn read_shown_equations(&mut self, t: TemplateId, toks: &[Token]) {
+    pub(super) fn read_shown_equations(&mut self, t: TemplateId, toks: &[Token]) {
         for tok in toks {
             let Token::Cell(p) = *tok else {
                 continue;

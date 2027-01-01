@@ -890,6 +890,8 @@ impl SourceReader<'_> {
                 || shows_notation(ty)
                 // An atom or an ion is its `math` (#5526).
                 || ty.def().flags.math_in_math
+                // A line, its equation (REFERENCES-2.2).
+                || ty.shows_equation()
                 // Built, of a plain function too: the value it is.
                 || self.dast.str(el.node) == "evaluate")
             // A group with no input in it is a value as what it holds is;

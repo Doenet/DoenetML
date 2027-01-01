@@ -6376,7 +6376,7 @@ impl<'a> Planning<'a> {
                 .iter()
                 .any(|&n| self.rd.dast.kind(n) == crate::dast::NodeKind::Element)
         });
-        match read {
+        let id = match read {
             None => match self.rd.plan_sym_math(&mut self.ar, t, scope, nodes) {
                 // Text this parser does not read, a unit such as `40%` or
                 // `$98.89`, read as a `<math>`'s own text is (`ctx.rs`), so
@@ -6391,7 +6391,12 @@ impl<'a> Planning<'a> {
                 let mt = self.rd.own_math_text(nodes, read)?;
                 self.rd.parse_math_text(&mut self.ar, t, scope, &mt)
             }
+        }?;
+        // A line alone is its equation, as in a math (REFERENCES-2.2).
+        if let &Expr::Cell(p) = self.ar.arena.get(id) {
+            self.read_shown_equations(t, &[Token::Cell(p)]);
         }
+        Ok(id)
     }
 }
 
