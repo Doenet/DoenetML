@@ -8182,6 +8182,61 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0193 at "<repeat extend=\"$su[1].r\"/>"'
 ```
 
+```yaml case
+principle: REFERENCES-1.6
+name: an extend with content of its own of a section, figure or graph every option names is one, the picked and then its own
+doenetML: |
+    <select name="a"><option><section name="s"><title>one</title><p>x</p></section></option><option><section name="s"><title>one</title><p>x</p></section></option></select><section name="u" extend="$a.s"><p>more</p></section>
+    <select name="b"><option><figure name="f"><caption>two</caption></figure></option><option><figure name="f"><caption>two</caption></figure></option></select><figure name="g" extend="$b.f"><p>more</p></figure><figure name="z"/>
+    <select name="d"><option><graph name="h"><point>(1,2)</point></graph></option><option><graph name="h"><point>(1,2)</point></graph></option></select><graph name="k" extend="$d.h"><point>(3,4)</point></graph>
+    <p name="q">$u.title, $g.caption, $z.figureEnumeration</p>
+expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one, two, 3" }, { name: k, shows: "[graph: point, point]" }] }
+expectedFailures:
+    cells:
+        ref: "#5918"
+        reason: "each is nested around the picked one"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: k shows'
+```
+
+```yaml case
+principle: COPIES-1.10
+name: a copy with content of its own of a section or graph every option names is one, the picked and then its own
+doenetML: |
+    <select name="a"><option><section name="s"><title>one</title><p>x</p></section></option><option><section name="s"><title>one</title><p>x</p></section></option></select><section name="u" copy="$a.s"><p>more</p></section>
+    <select name="d"><option><graph name="h"><point>(1,2)</point></graph></option><option><graph name="h"><point>(1,2)</point></graph></option></select><graph name="k" copy="$d.h"><point>(3,4)</point></graph>
+    <p name="q">$u.title</p>
+expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one" }, { name: k, shows: "[graph: point, point]" }] }
+expectedFailures:
+    cells:
+        ref: "#5918"
+        reason: "each is nested around the picked one"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: k shows'
+```
+
+```yaml case
+principle: REFERENCES-1.6
+name: an extend with content of its own of a section every case names holds the case's content and then its own
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="s"><title>one</title><p>x</p></section></case><else><section name="s"><title>two</title><p>y</p></section></else></conditionalContent><section name="u" extend="$cc.s"><p>more</p></section><p name="q">$u.title</p>
+expect: { showsOf: [{ name: u, shows: "two y more" }, { name: q, shows: "two" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: u, shows: "one x more" }, { name: q, shows: "one" }] } }
+expectedFailures:
+    cells:
+        ref: "#5918"
+        reason: "content written in an extend of what the cases hold is refused"
+        fails:
+            - 'after the load: u shows'
+            - 'after the load: q shows'
+            - 'after step 1 (setBoolean): u shows'
+            - 'after step 1 (setBoolean): q shows'
+            - 'unexpected error cells-unsupported at "<section name=\"u\" extend=\"$cc.s\">'
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with

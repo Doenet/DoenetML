@@ -1652,6 +1652,30 @@ expect:
         - { name: r, shows: "3 x + 2 y b|c|(2, x + y)" }
 ```
 
+```yaml case
+name: a list of a repeat of points that holds a repeat of points is a list of all the points
+doenetML: |
+    <graph><repeat name="r" for="1" valueName="i"><point>(1,2)</point><repeat for="1" valueName="j"><point>(3,4)</point></repeat></repeat></graph>
+    <p name="p"><list name="l">$r</list></p><p name="q">$l[2]</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4)" }, { name: q, shows: "(3, 4)" }] }
+expectedFailures:
+    js:
+        ref: "#3732"
+        reason: "the untyped list is the two points as one item, with no comma"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected warning doenet-w0181 at "$l[2]"'
+    cells:
+        ref: "#3732"
+        reason: "the reference is refused as a list of lists"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-list-of-lists at "$r"'
+            - 'after the load: unexpected error cells-no-entry at "$l[2]"'
+```
+
 ### LISTS-2.2: how a list is built never shows
 
 **Rule.** A repeat, a collect, a sort or a shuffle may be built as one list or as its items, and
@@ -7910,6 +7934,83 @@ expectedFailures:
             - "after the load: renders F: it is not drawn"
             - 'after the load: no error at "$l"'
             - 'after the load: unexpected error cells-bad-math at "<point name=\"F\" x=\"0\" y=\"3\"><constrainToAngles>$l + 1, pi</constrainToAngles></point>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: an exclude entry that is no number, a lone - or a word, is an error at the exclude of a sequence
+doenetML: |
+    <number name="a">3</number><number name="b">4</number>
+    <p><sequence from="-2" to="5" exclude="$a - $b"/></p>
+    <p><sequence from="-2" to="5" exclude="3 abc"/></p>
+expect:
+    diagnostics:
+        - { level: error, marks: 'exclude="$a - $b"' }
+        - { level: error, marks: 'exclude="3 abc"' }
+expectedFailures:
+    js:
+        ref: "#5957"
+        reason: "the entry is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
+            - 'after the load: no error at "exclude=\"3 abc\""'
+    cells:
+        ref: "#5957"
+        reason: "the entry is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
+            - 'after the load: no error at "exclude=\"3 abc\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: an exclude entry that is no number, a lone - or a word, is an error at the exclude of a repeatForSequence
+doenetML: |
+    <number name="a">3</number><number name="b">4</number>
+    <p><repeatForSequence from="1" to="5" exclude="$a - $b" valueName="v">$v </repeatForSequence></p>
+    <p><repeatForSequence from="1" to="5" exclude="3 abc" valueName="v">$v </repeatForSequence></p>
+expect:
+    diagnostics:
+        - { level: error, marks: 'exclude="$a - $b"' }
+        - { level: error, marks: 'exclude="3 abc"' }
+expectedFailures:
+    js:
+        ref: "#5957"
+        reason: "the entry is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
+            - 'after the load: no error at "exclude=\"3 abc\""'
+    cells:
+        ref: "#5957"
+        reason: "the entry is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
+            - 'after the load: no error at "exclude=\"3 abc\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: an exclude entry that is no number, a lone - or a word, is an error at the exclude of a selectRandomNumbers
+doenetML: |
+    <number name="a">3</number><number name="b">4</number>
+    <p><selectRandomNumbers type="discreteUniform" from="3" to="5" exclude="$a - $b"/></p>
+    <p><selectRandomNumbers type="discreteUniform" from="3" to="5" exclude="3 abc"/></p>
+expect:
+    diagnostics:
+        - { level: error, marks: 'exclude="$a - $b"' }
+        - { level: error, marks: 'exclude="3 abc"' }
+expectedFailures:
+    js:
+        ref: "#5957"
+        reason: "the entry is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
+            - 'after the load: no error at "exclude=\"3 abc\""'
+    cells:
+        ref: "#5957"
+        reason: "a lone - is ignored with no diagnostic"
+        fails:
+            - 'after the load: no error at "exclude=\"$a - $b\""'
 ```
 
 ### LISTS-1.7: a math is one value; several values are a `<list>`
@@ -15167,6 +15268,38 @@ expectedFailures:
         reason: "the case runner can't name an entry of a list on this core"
         fails:
             - 'after step 1 (click): Error: "pl[2]" does not resolve: notFound'
+```
+
+```yaml case
+principle: ACTIONS-1.1
+name: a text entry named by an index is the one drawn to click, and still is when the index changes
+doenetML: |
+    <graph name="g"><list name="l" type="text"><text>a</text> <text>b</text></list></graph><number name="i">2</number><number name="n">0</number>
+    <updateValue triggerWhenObjectsClicked="$l[$i]" target="$n" newValue="$n+1"/><updateValue name="u" target="$i" newValue="1"/><p name="p">$n</p>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    renders:
+        "g/text[1]": { clickable: false }
+        "g/text[2]": { clickable: true }
+steps:
+    - { do: click, name: "g/text[2]", expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: click, name: u, expect: { renders: { "g/text[1]": { clickable: true }, "g/text[2]": { clickable: false } } } }
+    - { do: click, name: "g/text[1]", expect: { showsOf: [{ name: p, shows: "2" }] } }
+expectedFailures:
+    js:
+        ref: "#5801"
+        reason: "a text entry of a list is drawn as plain text"
+        fails:
+            - 'after the load: renders g/text[2]: clickable'
+            - 'after step 2 (click): renders g/text[1]: clickable'
+    cells:
+        ref: "#5801"
+        reason: "with text entries and an index that is a reference, neither is a click target"
+        fails:
+            - 'after the load: renders g/text[2]: clickable'
+            - 'after step 1 (click): p shows'
+            - 'after step 2 (click): renders g/text[1]: clickable'
+            - 'after step 3 (click): p shows'
 ```
 
 ### LISTS-1.5: a hidden entry is not drawn but still counts; a list's own attributes act on its entries
