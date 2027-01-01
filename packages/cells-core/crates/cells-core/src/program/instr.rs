@@ -971,6 +971,11 @@ pub enum SymKind {
     /// before (#4297). Output 0 is the tuple, output `j` its entry `j`: one
     /// instruction an iterate, where an [`Self::Entry`] for each input and
     /// output and a [`Self::Tuple`] would be `2 * n + 2`.
+    ///
+    /// A tuple, a function's inputs or its outputs of another number make
+    /// no iterate: each output is the missing value (#4299). With `n` 0
+    /// only the values say how many there are (`variables="$vars"`, #4404):
+    /// as many as input 10 has, and output 0 alone.
     IterateFunction {
         /// How many inputs, and outputs.
         n: u8,

@@ -857,11 +857,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "function=\"$f\""'
-    cells:
-        ref: "#4299"
-        reason: "an initial value of another size gives iterates of blank pairs, not blanks"
-        fails:
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -885,12 +880,6 @@ expectedFailures:
         fails:
             - 'no info at "function=\"$f\""'
             - 'no info at "variables=\"$vars\""'
-    cells:
-        ref: "#4404, #4299"
-        reason: "one variable is read from the reference, and the iterates are blank"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 3 (typeMath): p shows'
 ```
 
 ## Open items

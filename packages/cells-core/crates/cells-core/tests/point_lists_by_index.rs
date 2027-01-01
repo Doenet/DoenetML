@@ -305,3 +305,20 @@ fn a_list_of_a_sort_has_each_of_its_points() {
     let u = "(0, 1), (2, 0), (5, 0)";
     assert_eq!(got[0], ["(0, 2), (2, 2), (3, 4)", "3", u, v]);
 }
+
+/// An index into a choice whose cases each hold one list of points is the
+/// list's item in the case shown, or a blank past its end (#4584).
+#[test]
+fn an_index_into_a_choice_of_lists_of_points_follows_the_case() {
+    let mut doc = load(
+        r#"<mathInput name="i" prefill="1"/><setup><conditionalContent name="de">
+        <case condition="$i=1"><list name="l" type="point">(1,2) (3,4)</list></case>
+        <else><list type="point">(5,6)</list></else></conditionalContent></setup>
+        <p name="p">$de[2].x|$de[2]|$de[1].y|$de[1]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "3|(3, 4)|2|(1, 2)");
+    common::type_into(&mut doc, "i", "2");
+    assert_eq!(doc.rendered_text(p), "＿|＿|6|(5, 6)");
+}

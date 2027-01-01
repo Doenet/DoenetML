@@ -314,6 +314,10 @@ impl<'a> Planning<'a> {
     ) -> Result<bool> {
         let row = self.rd.own_row(t, e);
         let (el, scope) = (row.node, row.name_scope);
+        // Only the values say how many of each there are.
+        if inputs == 0 {
+            return Ok(false);
+        }
         let written = self.written_initial_entries(t, scope, el)?;
         let why = if inputs != outputs {
             Error::IteratesSizes { inputs, outputs }
@@ -348,7 +352,9 @@ impl<'a> Planning<'a> {
     /// domain, with no formula or a free symbol in it, of another function
     /// or an extend of one, or one that, or whose initial value, holds a
     /// symbol or reads a math, which may, or is no decimal but what math
-    /// keeps (`1/3`, `sqrt(2)`). None for a plain one.
+    /// keeps (`1/3`, `sqrt(2)`). None for a plain one; 0 and 0 where only
+    /// values say (variables from a list input, and a formula from a math,
+    /// #4404).
     fn evaluated_iterates(
         &mut self,
         t: TemplateId,
@@ -442,6 +448,14 @@ impl<'a> Planning<'a> {
         };
         // Only as many as the formula has entries can be iterated: with
         // another number an evaluation is a blank.
+        // A formula that is a math's value has as many as that, which has
+        // to be as many as there are variables.
+        let held = matches!(parts[..], [ref part] if matches!(part[..], [Token::Cell(_)])
+            && self.reads_a_math(ft, part));
+        if held && (open || vars.len() > 1) {
+            let n = if open { 0 } else { vars.len() };
+            return Ok(Some((n, n)));
+        }
         if open {
             vars.extend((vars.len()..parts.len()).map(nameless));
         }
@@ -632,11 +646,11 @@ impl<'a> Planning<'a> {
         .into_iter()
         .enumerate()
         {
-            props[port.index()] = if j >= n {
+            props[port.index()] = if n > 0 && j >= n {
                 Source::constant(f64::NAN)
             } else {
                 let mut held = ports.initialValue;
-                if n > 1 {
+                if n != 1 {
                     let k = Port::table(props.len());
                     props.push(Source::constant((j + 1) as f64));
                     held = Port::table(props.len());
@@ -645,7 +659,10 @@ impl<'a> Planning<'a> {
                 Source::value_of(held, held)
             };
         }
-        props[ports.numDimensions.index()] = Source::constant(n as f64);
+        props[ports.numDimensions.index()] = match n {
+            0 => Source::computed(OpSpec::Sym(SymKind::CoordCount), vec![ports.initialValue]),
+            _ => Source::constant(n as f64),
+        };
         props[ports.iterates.index()] = Source::aggregate(Aggregate {
             op: AggOp::Values { first: None },
             over: Collection::Iterations,
@@ -781,6 +798,9 @@ impl<'a> Planning<'a> {
                     Source::own(as_math)
                 }
             }
+        } else if n == 0 {
+            entries.push(Source::value_of(substituted, substituted));
+            Source::own(substituted)
         } else {
             for x in wiring.outputs(substituted, outputs).split_off(1) {
                 entries.push(Source::value_of(x, x));

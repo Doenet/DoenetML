@@ -9511,6 +9511,14 @@ impl<'a> SourceReader<'a> {
                     // #4584). A select's one option is the same in every
                     // pick, whatever it holds.
                     && self.branches_alike(&def.branches).is_some()
+                    // Lists of points are read case by case, below: each is
+                    // a point of its own (#4584).
+                    && !(def.reactive
+                        && def.branches.iter().all(|&b| {
+                            self.iface_member(b, &[]).is_some_and(|x| {
+                                self.elem(b, x).component_type.holds_list_points()
+                            })
+                        }))
                 {
                     let b = def.branches[0];
                     // A group of one there stands for its component, as

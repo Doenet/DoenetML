@@ -857,7 +857,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     // DIAGNOSTICS-2.8).
     let attrs = Attrs::of(ctx.record());
     let expand = written_flag(&attrs.expand);
-    let live_expand = live_flag(ctx, &attrs.expand);
+    // Read as the document runs where a name reads `expand`, which a write
+    // may then change (`target="$m.expand"`, #4554): what it holds, as
+    // written to start.
+    let live_expand = live_flag(ctx, &attrs.expand).or_else(|| {
+        (!coords && ctx.reads_prop("expand")).then(|| Source::own(Props::PORTS.expand))
+    });
     if let Some(OrRef::Ref(p)) = attrs.renderMode {
         told_word(ctx, "renderMode", p, &["inline", "display"]);
     }
@@ -909,6 +914,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     let level_of = match (&attrs.simplify, copied_level) {
         (Some(OrRef::Ref(p)), _) => Some(Err(*p)),
         (_, Some(level)) => Some(Ok(level)),
+        // A write may change it too, as `expand`.
+        _ if !coords && ctx.reads_prop("simplify") => Some(Ok(Source::own(Props::PORTS.simplify))),
         _ if live_expand.is_some() => {
             let level = ctx.intern(simplify.unwrap_or("none"));
             Some(Ok(Source::Leaf(Leaf::GivenText(Some(level)))))
@@ -933,6 +940,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
             }
             made => wiring.hidden(made),
         };
+        let own_level =
+            matches!(&level_of, Ok(Source::Flow(Flow::Alias(Arg::Own(p)))) if *p == at.simplify);
         let level = match level_of {
             // One that names nothing is the missing text, a text as the
             // level is (#5398's screening found it held as a number).
@@ -941,8 +950,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
             Ok(level) => level,
         };
         let level = wiring.hidden(level);
-        // Read back as the text it names.
-        wiring.replace(at.simplify, Source::own(level));
+        // Read back as the text it names, unless it is what it holds.
+        if !own_level {
+            wiring.replace(at.simplify, Source::own(level));
+        }
         let leveled = |expand: bool| {
             let to = crate::program::NormalizeFor::Math;
             let by = OpSpec::Sym(SymKind::NormalizeBy { expand, to });

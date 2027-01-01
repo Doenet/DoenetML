@@ -389,7 +389,9 @@ impl Planning<'_> {
         // owner's settings where it writes none (ADR 0107).
         // A list over a value that is another such list again (`<list
         // extend="$l"/>`), read through the value: by that list's settings
-        // where it writes none (INHERITANCE-1.8).
+        // where it writes none (INHERITANCE-1.8). One over a component's
+        // property (`<list extend="$f.extrema"/>`): by that component's
+        // (PROPERTIES-1.1, #4658).
         if is_list_whole(component_type)
             && let Some(from) = self.list_again(t, scope, node)?
         {
@@ -853,7 +855,8 @@ impl Planning<'_> {
     }
 
     /// The list over a value that the one of element `node` names whole,
-    /// by its `extend` or its one child, when it names one.
+    /// by its `extend` or its one child, when it names one; or the
+    /// component whose property of values it names.
     fn list_again(&mut self, t: TemplateId, scope: ElemId, node: NodeId) -> Result<Option<RefId>> {
         let Some(m) = self.all_it_holds(node) else {
             return Ok(None);
@@ -865,6 +868,23 @@ impl Planning<'_> {
             let ty = self.rd.ref_target_type(&self.ar, t, p)?;
             if ty.is_some_and(is_list_whole) {
                 return Ok(Some(p));
+            }
+        } else if let Some(rp) = plan.prop
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && !plan.names_nothing()
+            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            && !crate::document::DISPLAY_SETTINGS.contains(&&*rp.name())
+        {
+            let mut owner = plan.clone();
+            owner.prop = None;
+            let shows = self.rd.ref_target_type(&self.ar, t, p)?.is_some_and(|ty| {
+                !ty.is_whole_number_prop(&rp.name())
+                    && (ty.prop_index("displayDigits").is_some()
+                        || ty.echoed_settings().next().is_some())
+            });
+            if shows {
+                return Ok(Some(self.ar.push_ref(owner)));
             }
         }
         self.ar.truncate_refs(n);

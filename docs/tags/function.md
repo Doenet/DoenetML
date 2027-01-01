@@ -2677,12 +2677,6 @@ expectedFailures:
         fails:
             - "after the load: renders A: style.markerColor"
             - "after the load: renders B: style.markerColor"
-    cells:
-        ref: "#4658"
-        reason: "a list made from the extrema loses the function's display settings"
-        fails:
-            - "after the load: q shows"
-            - "after the load: r shows"
 ```
 
 ```yaml case

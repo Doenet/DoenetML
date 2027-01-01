@@ -2229,10 +2229,40 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 of.and_then(|h| engine.entry(h, k as f64))
             };
             let before = vals.pop().and_then(handle);
-            for k in 1..=n as usize {
-                vals.push(entry(engine, before, k).map_or(MISSING, Handle::to_value));
+            // How many entries a value is an iterate of.
+            let size = |engine: &mut Engine, h: Handle| {
+                let h = engine.as_tuple(h);
+                engine.is_coordinates(h).then(|| engine.count(h))
+            };
+            let inputs = handle(vals[8])
+                .and_then(|h| engine.symbols(h))
+                .map(|names| names.len());
+            let held = before.and_then(|h| size(engine, h));
+            let agree = before == Some(too_long())
+                || held.is_some() && held == inputs && (n == 0 || held == Some(n as usize));
+            if !agree {
+                out.fill(MISSING);
+                return;
             }
-            let next = Some(substitute_function(engine, &vals));
+            match held {
+                Some(1) if n == 0 => vals.push(before.map_or(MISSING, Handle::to_value)),
+                _ => {
+                    let many = held.filter(|_| n == 0).unwrap_or(n as usize);
+                    for k in 1..=many {
+                        vals.push(entry(engine, before, k).map_or(MISSING, Handle::to_value));
+                    }
+                }
+            }
+            let next = substitute_function(engine, &vals);
+            if next != too_long() && !engine.is_blank(next) && size(engine, next) != held {
+                out.fill(MISSING);
+                return;
+            }
+            if n == 0 {
+                out[0] = next.to_value();
+                return;
+            }
+            let next = Some(next);
             let blank = engine.blank();
             let entries: Vec<Handle> = (1..=n as usize)
                 .map(|k| {

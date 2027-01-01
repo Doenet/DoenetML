@@ -3425,11 +3425,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$r.P"'
             - 'after the load: unexpected warning doenet-w0200 at "$s.q.Q"'
             - 'after the load: unexpected warning doenet-w0200 at "$o[1].t.T"'
-    cells:
-        ref: "#4584"
-        reason: "an index into a conditional that shows a list is a blank"
-        fails:
-            - 'after the load: w shows'
 ```
 
 ```yaml case
@@ -3450,11 +3445,6 @@ expectedFailures:
         reason: "an error with no box"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#4584"
-        reason: "an index into the list the case shows is a blank"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ```yaml case
