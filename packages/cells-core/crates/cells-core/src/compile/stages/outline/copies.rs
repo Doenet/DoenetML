@@ -1599,18 +1599,26 @@ impl Outlining<'_> {
                 if !of.component_type.reads_literals_as_math() {
                     return None;
                 }
+                let moved =
+                    Reader::new(self.dast, &self.settled).items_shuffled(&mut self.ar, st, *x);
                 let items = self.rd().list_items(st, *x);
-                let xs: Vec<ElemId> = items
-                    .iter()
-                    .map(|c| match *c {
-                        Child::Elem(y)
-                            if matches!(self.outlined(st).elems[y.index()].body, Body::Plain) =>
-                        {
-                            Some(y)
-                        }
-                        _ => None,
-                    })
-                    .collect::<Option<_>>()?;
+                let written = || -> Option<Vec<ElemId>> {
+                    items
+                        .iter()
+                        .map(|c| match *c {
+                            Child::Elem(y)
+                                if matches!(
+                                    self.outlined(st).elems[y.index()].body,
+                                    Body::Plain
+                                ) =>
+                            {
+                                Some(y)
+                            }
+                            _ => None,
+                        })
+                        .collect()
+                };
+                let xs = moved.or_else(written)?;
                 xs.into_iter()
                     .map(|y| {
                         let mut through = down.clone();
@@ -1628,8 +1636,8 @@ impl Outlining<'_> {
     }
 
     /// Whether reference `p` of template `t` names, by its place, an item
-    /// of a shuffle of groups of several (`$sh[1]`, LISTS-2.5, #3163).
-    fn names_a_group_shuffled(&self, t: TemplateId, p: RefId) -> bool {
+    /// of a shuffle of components (`$sh[1]`, LISTS-2.5, #3163).
+    fn names_an_item_shuffled(&mut self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
         let [before @ .., Step::Item(Collection::Items, _)] = &plan.steps[..] else {
             return false;
@@ -1641,7 +1649,9 @@ impl Outlining<'_> {
         plan.prop.is_none()
             && plan.entries.is_empty()
             && before.iter().all(|s| matches!(s, Step::Elem(_)))
-            && self.rd().groups_shuffled(st, x).is_some()
+            && Reader::new(self.dast, &self.settled)
+                .items_shuffled(&mut self.ar, st, x)
+                .is_some()
     }
 
     /// Make container `e` of template `t`, extending what an index a
@@ -1664,6 +1674,8 @@ impl Outlining<'_> {
             let el = &self.outlined(t).elems[e.index()];
             (el.copy, el.children.clone())
         };
+        let shuffled = self.outlined(t).elems[e.index()].node == NodeId::NONE
+            && matches!(plan.steps.last(), Some(Step::Item(Collection::Items, _)));
         // Each case a group of what it copies and what `e` writes, shown
         // in `e` as `<p extend="$r[2]">!</p>` shows them.
         let ty = Role::Group.ty();
@@ -1679,8 +1691,14 @@ impl Outlining<'_> {
         let mut branches = Vec::with_capacity(n);
         for through in cases {
             let bt = self.push_template(Some((t, ne)));
-            let r = self.add_synthetic(bt, ty, StrId::NONE);
             let rp = self.ar.push_ref(through);
+            // `$sh[1]` of an item that is no group is one as it is. (A
+            // written `<group extend="$sh[1]"/>` of one is an error.)
+            let ty = (self.rd().static_target(&self.ar, bt, rp))
+                .map(|(rt, x)| self.outlined(rt).elems[x.index()].component_type)
+                .filter(|_| shuffled)
+                .unwrap_or(ty);
+            let r = self.add_synthetic(bt, ty, StrId::NONE);
             let el = &mut self.outlined_mut(bt).elems[r.index()];
             el.extend = Some(rp);
             el.copy = copy;
@@ -5430,6 +5448,7 @@ impl Outlining<'_> {
             self.name_gathered_container(t, p);
         }
         let target = p.and_then(|p| {
+            let shuffled = self.names_an_item_shuffled(t, p);
             let plan = &self.ar.refs[p.index()];
             // An index into collections every case declares: read in each
             // case (ADR 0143, decision 3).
@@ -5472,13 +5491,13 @@ impl Outlining<'_> {
             {
                 return Some((p, Role::Group.ty()));
             }
-            // An item of a shuffle of groups of several: a group copying
+            // An item of a shuffle of components: a group copying
             // the one its order gives there, as `<group extend="$sh[1]"/>`
             // does.
             if owner.is_none_or(|o| {
                 let ty = self.outlined(t).elems[o.index()].component_type;
                 ty.container() || ty.plays(Role::Root)
-            }) && self.names_a_group_shuffled(t, p)
+            }) && shuffled
             {
                 return Some((p, Role::Group.ty()));
             }

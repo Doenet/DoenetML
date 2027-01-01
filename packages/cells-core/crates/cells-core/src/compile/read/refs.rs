@@ -9746,10 +9746,12 @@ impl<'a> SourceReader<'a> {
                     && let Some(order) = self.orders_components(cur_t, e)
                 {
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
-                    if index.constant_value().is_none() {
+                    let items = self.items_shuffled(ar, cur_t, e).map(|x| x.len());
+                    if index.constant_value().is_none() && items.is_none() {
                         return Err(Error::DynamicIndex(display.to_string()));
                     }
-                    if let Some(n) = self.groups_shuffled(cur_t, e)
+                    if let Some(n) = items
+                        && index.constant_value().is_some()
                         && index.entry_in(n).is_none()
                     {
                         return Err(Error::NoEntry {
@@ -12546,24 +12548,43 @@ impl<'a> SourceReader<'a> {
         }
     }
 
-    /// How many items shuffle `x` of template `t` has, where each is a group
-    /// of several written in it, moved whole (LISTS-2.5, #3163).
-    pub(in crate::compile) fn groups_shuffled(&self, t: TemplateId, x: ElemId) -> Option<usize> {
+    /// The items of shuffle `x` of template `t`, where each is a component
+    /// or a group of several moved whole, written in it or, in this
+    /// template, named by a reference in it (LISTS-2.5, #3163).
+    pub(in crate::compile) fn items_shuffled(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        x: ElemId,
+    ) -> Option<Vec<ElemId>> {
         if !self.elem(t, x).component_type.orders_by_draw() {
             return None;
         }
-        let items = self.list_items(t, x);
-        (items.iter())
-            .all(|c| match *c {
-                Child::Elem(y) => {
-                    let el = self.elem(t, y);
-                    matches!(el.body, Body::Plain)
-                        && el.component_type.plays(Role::Group)
-                        && self.kept_whole(t, y)
+        let whole = |rt: TemplateId, y: ElemId| {
+            let el = self.elem(rt, y);
+            rt == t && matches!(el.body, Body::Plain) && self.kept_whole(rt, y)
+        };
+        let named = |ar: &Arenas, p: RefId| {
+            let (rt, y) = self.static_target(ar, t, p)?;
+            (ar.refs[p.index()].prop.is_none() && whole(rt, y)).then_some(y)
+        };
+        (self.list_items(t, x).iter())
+            .map(|c| match *c {
+                Child::Elem(y) => match self.elem(t, y).extend {
+                    Some(p) if self.elem(t, y).node == NodeId::NONE => named(ar, p),
+                    _ => whole(t, y).then_some(y),
+                },
+                Child::Macro(id) => {
+                    let m = self.outlined(t).ref_children[id.index()].node;
+                    let n = ar.refs.len();
+                    let p = self.plan_ref_naming(ar, t, x, m).ok();
+                    let y = p.and_then(|p| named(ar, p));
+                    ar.truncate_refs(n);
+                    y
                 }
-                _ => false,
+                Child::Text(_) => None,
             })
-            .then_some(items.len())
+            .collect()
     }
 
     /// The choice element `x` is, at the end of path `steps` from template
