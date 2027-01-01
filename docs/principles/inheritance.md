@@ -3293,19 +3293,6 @@ steps:
     - { do: submit, name: c, expect: { renders: { u: { titleColor: cyan } } } }
     - { do: typeMath, name: d, value: "2", expect: {} }
     - { do: submit, name: d, expect: { renders: { u: { titleColor: gray } } } }
-expectedFailures:
-    cells:
-        ref: "#4217"
-        reason: "the title keeps the default colors"
-        fails:
-            - "after the load: renders s: titleColor"
-            - "after the load: renders t: titleColor"
-            - "after the load: renders u: titleColor"
-            - "after step 2 (submit): renders s: titleColor"
-            - "after step 4 (submit): renders s: titleColor"
-            - "after step 4 (submit): renders t: titleColor"
-            - "after step 6 (submit): renders u: titleColor"
-            - "after step 8 (submit): renders u: titleColor"
 ```
 
 ```yaml case

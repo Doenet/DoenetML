@@ -2,7 +2,7 @@
 //! with the style tables (ADR 0084): per completion state, a light-mode
 //! and a dark-mode color, each the section's own attribute, else (dark) one
 //! derived from its own light color, else its parent section's, else the
-//! default; and the contrast diagnostics of those an author wrote, on a
+//! default (a `<cascade>` between them passes them on, with its own); and the contrast diagnostics of those an author wrote, on a
 //! boxed or collapsible section.
 
 use std::collections::BTreeMap;
@@ -222,6 +222,12 @@ pub(crate) fn settle(d: &Dast, out: &mut BTreeMap<NodeId, HeadingColors>, diags:
                     }
                     visit(d, c, Some((&colors, boxed || collapsible)), out, diags);
                     out.insert(c, colors);
+                }
+                // A `<cascade>` has no heading: its steps read its colors,
+                // or through it those of the section around it.
+                Some(t) if t.def().gate.is_some() => {
+                    let colors = HeadingColors::of(d, c, parent);
+                    visit(d, c, Some((&colors, false)), out, diags);
                 }
                 _ => visit(d, c, None, out, diags),
             }
