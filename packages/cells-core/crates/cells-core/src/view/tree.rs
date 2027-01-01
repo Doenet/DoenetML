@@ -728,7 +728,13 @@ impl View {
         let mut items: Vec<Vec<ApiChild>> = Vec::new();
         // Empty spans before the first item.
         let mut lead: Vec<ApiChild> = Vec::new();
-        let children = self.in_order(r, k);
+        let children = match doc
+            .component_type(k)
+            .plays(crate::components::Role::ItemList)
+        {
+            true => doc.listed_children(k),
+            false => self.in_order(r, k),
+        };
         // Where each iteration's children are a run of the same length,
         // text included, each run is one item, as the core's text has it
         // (`iteration_chunks`): text has no scope of its own.

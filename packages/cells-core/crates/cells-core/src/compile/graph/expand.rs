@@ -1585,7 +1585,7 @@ impl<'c> Stamp<'c> {
                 Comp::Elem(t, e) => self.c.plans.templates[t.index()].row(e).node,
                 Comp::Made(_) => NodeId::NONE,
             };
-            if node == NodeId::NONE || crate::components::values::list::capped_of(ty).is_none() {
+            if node == NodeId::NONE || !crate::components::values::list::can_be_live(ty) {
                 self.fail(otherwise);
                 return;
             }

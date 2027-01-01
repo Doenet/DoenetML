@@ -849,7 +849,11 @@ impl Outlining<'_> {
             let kept = match path.is_empty() {
                 // What the cases hold: lists of values of types that join.
                 true => self.rd().lists_of_one_type(cid, id),
-                false => self.rd().iface_collection(cid, &path).is_some(),
+                // A sort's item is no type until what it orders settles.
+                false => {
+                    self.rd().iface_collection(cid, &path).is_some()
+                        || self.rd().lists_of_one_type(cid, id)
+                }
             };
             if kept {
                 self.settled.case_lists.insert((cid, path), id);
@@ -1022,11 +1026,12 @@ impl Outlining<'_> {
         let d = self.dast;
         let branches = self.settled.choices[cid.index()].branches.clone();
         // A `<list>` is of a type only once the lists settle.
+        let ty = |b: TemplateId, x: ElemId| self.outlined(b).elems[x.index()].component_type;
         let all = branches.iter().all(|&b| {
             matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
                 if self.rd().collection_item(b, x).is_some()
-                    || crate::components::values::list::is_list(
-                        self.outlined(b).elems[x.index()].component_type))
+                    || crate::components::values::list::is_list(ty(b, x))
+                    || ty(b, x).is_listed())
         });
         // Points a repeat makes beside a list of points: lists of two types.
         let of = |b: TemplateId| match self.rd().iface_hit(b, &path) {
@@ -1043,7 +1048,8 @@ impl Outlining<'_> {
         let structural = copied
             || branches.iter().any(|&b| {
                 matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
-                if !matches!(self.outlined(b).elems[x.index()].body, Body::Plain))
+                if ty(b, x).is_listed()
+                    || !matches!(self.outlined(b).elems[x.index()].body, Body::Plain))
             });
         let list = d.case_lists().and_then(|made| {
             made.lists.iter().find(|(names, _)| {

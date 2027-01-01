@@ -1586,7 +1586,10 @@ impl Outlining<'_> {
     ) -> Option<(Vec<RefPlan>, IndexPlan)> {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
-        if !ty.container() || el.children.iter().any(|c| !matches!(c, Child::Text(_))) {
+        // A group's own components stay its own, after what it shows.
+        if !ty.container()
+            || !ty.plays(Role::Group) && el.children.iter().any(|c| !matches!(c, Child::Text(_)))
+        {
             return None;
         }
         let plan = self.ar.refs[p.index()].clone();
@@ -1707,9 +1710,14 @@ impl Outlining<'_> {
     ) -> Result<()> {
         let plan = self.ar.refs[p.index()].clone();
         let n = cases.len();
-        let (copy, own) = {
+        let (copy, mut own) = {
             let el = &self.outlined(t).elems[e.index()];
             (el.copy, el.children.clone())
+        };
+        // Components it writes, in a group, which are in this template.
+        let after = match own.iter().any(|c| !matches!(c, Child::Text(_))) {
+            true => std::mem::take(&mut own),
+            false => Vec::new(),
         };
         let shuffled = self.outlined(t).elems[e.index()].node == NodeId::NONE
             && matches!(plan.steps.last(), Some(Step::Item(Collection::Items, _)));
@@ -1810,6 +1818,7 @@ impl Outlining<'_> {
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
             el.children = vec![Child::Elem(ne)];
+            el.children.extend(after);
             el.extend = None;
             el.cloned = false;
             return Ok(());
@@ -4648,22 +4657,6 @@ impl Outlining<'_> {
                 }
                 return Ok(None);
             }
-            // A list made from a name in a choice's branches that is a
-            // sequence there holds its entries, as one made from it where
-            // it is written does (REFERENCES-2.2): read as
-            // `<list>$cc.z</list>` reads them.
-            if rt != component_type
-                && !self.outlined(t).elems[e.index()].copy.unlinked()
-                && crate::components::values::list::is_settled_list(component_type)
-                && crate::components::values::sequence::is_static_sequence(rt)
-                && matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
-                && let Some(sel) = rt.default_sel()
-            {
-                let r = self.ar.ref_mut(p);
-                r.prop = Some(RefProp::of(rt, sel));
-                self.outlined_mut(t).elems[e.index()].extend = Some(p);
-                return Ok(Some(p));
-            }
             // A math whose tuples are vectors (`createVectors`) holds one
             // expression, which is as many coordinates as a tuple is.
             let of_vectors = at.is_some_and(|(rt, re)| {
@@ -6455,8 +6448,11 @@ impl Outlining<'_> {
         for (ti, tpl) in self.settled.templates.iter().enumerate() {
             for (ei, el) in tpl.elems.iter().enumerate() {
                 let ty = el.component_type;
+                let at = (TemplateId::from_index(ti), ElemId::from_index(ei));
                 if el.node == NodeId::NONE
                     || el.cloned
+                    // Found before, whatever came of it.
+                    || self.settled.case_extends.contains(&at)
                     || el.extend.is_some()
                     || el.copy.unlinked()
                     || el.clones_pending
@@ -6490,8 +6486,7 @@ impl Outlining<'_> {
                 if let Some(a) = d.attr_peek(el.node, "extend")
                     && let Some(m) = self.rd().single_macro(a)
                 {
-                    let (t, e) = (TemplateId::from_index(ti), ElemId::from_index(ei));
-                    found.push((t, e, el.name_scope, m));
+                    found.push((at.0, at.1, el.name_scope, m));
                 }
             }
         }
@@ -6520,6 +6515,10 @@ impl Outlining<'_> {
     /// ([`Self::find_extends_in_cases`]).
     fn names_each_case(&mut self, t: TemplateId, e: ElemId, scope: ElemId, m: NodeId) -> bool {
         let ty = self.outlined(t).elems[e.index()].component_type;
+        // A list of a live length reads the entries of the one shown.
+        if ty.live_len().is_some() {
+            return false;
+        }
         if let Some(at) = self.whole_target(t, scope, m)
             && self.settled.case_extends.contains(&at)
         {

@@ -1376,20 +1376,23 @@ impl<'a> Outlining<'a> {
             None => crate::components::values::typed_sequence::SeqKind::Number,
         };
         // One written with more values than a static sequence holds has them
-        // as one whose count follows a value does (#4348).
-        let long = crate::components::values::sequence::is_static_sequence(component_type) && {
-            let number = |attr| {
-                let text = d.attr_peek(el, attr).and_then(|a| self.rd().attr_text(a))?;
-                let text = text.trim();
-                text.parse::<f64>()
-                    .ok()
-                    .or_else(|| crate::compile::constant_math(text))
+        // as one whose count follows a value does (#4348), as has one an
+        // earlier compile found needs a live length (ADR 0143).
+        let live = self.boxes.live_lists.is_some_and(|l| l.contains(&el));
+        let long = live
+            || crate::components::values::sequence::is_static_sequence(component_type) && {
+                let number = |attr| {
+                    let text = d.attr_peek(el, attr).and_then(|a| self.rd().attr_text(a))?;
+                    let text = text.trim();
+                    text.parse::<f64>()
+                        .ok()
+                        .or_else(|| crate::compile::constant_math(text))
+                };
+                crate::components::values::sequence::is_long(
+                    typed,
+                    ["from", "to", "step", "length"].map(number),
+                )
             };
-            crate::components::values::sequence::is_long(
-                typed,
-                ["from", "to", "step", "length"].map(number),
-            )
-        };
         let component_type = component_type
             .laid_out(|attr| {
                 !long

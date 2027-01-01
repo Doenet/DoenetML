@@ -146,6 +146,10 @@ pub(crate) struct Plans {
     /// written with, by node: each an error where nothing changes the math
     /// (DIAGNOSTICS-2.7, #5341), as the reader found them.
     pub(crate) past_written: crate::fx::HashSet<crate::dast::NodeId>,
+    /// The references whose last index a value gives, by node, with how
+    /// many entries what it indexes is written with, and whether that is a
+    /// math named whole (#5214), as the reader found them.
+    pub(crate) written_ends: HashMap<crate::dast::NodeId, (usize, bool)>,
     /// The references that are the whole of a `credit`, by node, with the
     /// element it is written on, and whether it names a text: a warning at
     /// one whose value nothing can change and is no credit

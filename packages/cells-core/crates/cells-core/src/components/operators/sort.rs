@@ -146,6 +146,12 @@ impl crate::components::ComponentType {
         matches!(self, T::Sort | T::Shuffle)
     }
 
+    /// Whether this type is no list itself, and has the entries a list made
+    /// from it holds (LISTS-1.8): a sequence's, a sort's or a shuffle's.
+    pub(crate) fn is_listed(self) -> bool {
+        self.is_sequence() || self.reads_literals_as_math()
+    }
+
     /// Whether this type puts its operands in an order drawn, comparing
     /// none: a `<shuffle>`'s, which moves a group of several whole where a
     /// sort can't compare one (LISTS-2.5, #3163).

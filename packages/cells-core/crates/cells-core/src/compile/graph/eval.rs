@@ -1383,11 +1383,38 @@ fn warn_value_indexes(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledR
             continue;
         }
         warned.push(node);
-        let error = Error::IndexPastEnd(c.dast.macro_written(node));
-        let mut w = Diagnostic::warning(error.code(), Some(node), error.to_string());
-        w.args = crate::compile::diagnostics::texts(error.args());
-        k.warnings.push(w);
+        k.warnings.push(past_end(c, node));
     }
+    // Into the entries a math, or an item of a list, is written with.
+    let reached = match g.written_ends.is_empty() {
+        true => return,
+        false => k.d.reached(g, c),
+    };
+    for (index, n, whole, p) in &g.written_ends {
+        let node = c.plans.refs[p.index()].node;
+        if !k.is_constant(*index)
+            || !c.dast.is_macro(node)
+            || warned.contains(&node)
+            || whole.iter().any(|&math| k.changes_from(math, &reached))
+        {
+            continue;
+        }
+        let Some(at) = k.range(*index).as_point() else {
+            continue;
+        };
+        if at.is_finite() && at.fract() == 0.0 && !(1.0..=*n as f64).contains(&at) {
+            warned.push(node);
+            k.warnings.push(past_end(c, node));
+        }
+    }
+}
+
+/// The warning at reference `node`, whose index is past the end.
+fn past_end(c: CompiledRef<'_>, node: NodeId) -> Diagnostic {
+    let error = Error::IndexPastEnd(c.dast.macro_written(node));
+    let mut w = Diagnostic::warning(error.code(), Some(node), error.to_string());
+    w.args = crate::compile::diagnostics::texts(error.args());
+    w
 }
 
 /// An info at reference `p`, whose index is a value the variant draws,

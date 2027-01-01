@@ -823,9 +823,15 @@ impl Document {
 
     /// The children of `k`, one run per iteration, where it is a repeat
     /// whose iterations each hold as many: what a shuffle of components
-    /// moves whole, an iteration one item (LISTS-2.5, #3163). None for
-    /// anything else.
+    /// moves whole, an iteration one item (LISTS-2.5, #3163). A select's, one
+    /// run per pick, each of one component (#5316). None for anything else.
     pub(crate) fn iteration_runs(&self, k: CompIdx) -> Option<Vec<Vec<Child<'_>>>> {
+        if self.component_type(k).chooses_at_load() {
+            let picks = self
+                .children(k)
+                .filter(|c| matches!(c, Child::Component(_)));
+            return Some(picks.map(|c| vec![c]).collect());
+        }
         let Some(crate::components::StructureKind::Repeat { count }) =
             self.component_type(k).structure_kind()
         else {
@@ -844,6 +850,33 @@ impl Document {
             return None;
         }
         Some(kids.chunks(kids.len() / n).map(<[_]>::to_vec).collect())
+    }
+
+    /// The children of `c`, each a part of what it shows: in a list of
+    /// components, where a select is, its picks, each an item as
+    /// `numItems` counts them (LISTS-2.5), where each is one component.
+    pub(crate) fn listed_children(&self, c: CompIdx) -> Vec<Child<'_>> {
+        let list = self
+            .component_type(c)
+            .plays(crate::components::Role::ItemList);
+        let mut out = Vec::new();
+        for child in self.children(c) {
+            if let Child::Component(k) = child
+                && list
+                && self.component_type(k).chooses_at_load()
+                && !crate::view::read::hides(self, k)
+            {
+                let mut picks: Vec<_> = self.component_children(k).collect();
+                let scopes = picks.len();
+                picks.dedup_by_key(|p| self.components.scope[p.index()]);
+                if picks.len() == scopes {
+                    out.extend(picks.into_iter().map(Child::Component));
+                    continue;
+                }
+            }
+            out.push(child);
+        }
+        out
     }
 
     /// The text a component shows, as the current core's `text` state
@@ -1423,7 +1456,7 @@ impl Document {
         }
         let mut parts: Vec<String> = Vec::new();
         let mut block = false;
-        for ch in self.children(c) {
+        for ch in self.listed_children(c) {
             parts.push(match ch {
                 Child::Text(t) => t.to_string(),
                 Child::Component(k)

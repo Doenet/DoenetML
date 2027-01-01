@@ -770,11 +770,13 @@ impl Outlining<'_> {
                 }
             }
         }
+        let waiting = self.work.macros.len();
         for (t, e, macros) in found {
             if self.holds_components(t, e, &macros) {
                 self.add_item_refs(t, e);
             }
         }
+        self.copy_collections_in_lists(waiting);
     }
 
     /// Whether `el` is a sort that names the property it compares its items
@@ -819,8 +821,12 @@ impl Outlining<'_> {
         self.rd().elem_children(t, e).into_iter().all(|k| {
             held(self.outlined(t).elems[k.index()].component_type) || whole_group(self, t, k)
         }) && macros.iter().all(|&m| {
+            // A select of several is its picks.
+            self.ar.whole_select = true;
             let rd = Reader::new(self.dast, &self.settled);
-            let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, e, m) else {
+            let p = rd.plan_ref_naming(&mut self.ar, t, e, m);
+            self.ar.whole_select = false;
+            let Ok(p) = p else {
                 return false;
             };
             if self.ar.refs[p.index()].prop.is_some() {
@@ -830,10 +836,28 @@ impl Outlining<'_> {
                 Some((rt, x)) => {
                     held(self.outlined(rt).elems[x.index()].component_type)
                         || whole_group(self, rt, x)
+                        || self.picks_type(rt, x).is_some_and(held)
                 }
-                None => false,
+                // One pick, or what the option or the case shown names.
+                None => {
+                    (self.rd().ref_target_type(&self.ar, t, p).ok().flatten()).is_some_and(held)
+                }
             }
         })
+    }
+
+    /// The type of the one component each option of the `<select>` `x` of
+    /// template `t` holds.
+    fn picks_type(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return None;
+        };
+        let def = &self.settled.choices[cid.index()];
+        let each = def
+            .branches
+            .iter()
+            .all(|&b| self.rd().one_elem(b).is_some());
+        (!def.reactive && each).then(|| self.rd().iface_join(cid, &[]))?
     }
 
     /// List of components `e` of template `t` with its `$ref` children

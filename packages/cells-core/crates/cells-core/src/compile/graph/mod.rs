@@ -467,6 +467,10 @@ pub(crate) struct TemplateGraph {
     /// written with, and the math's node: an error where that can't change,
     /// else an info (DIAGNOSTICS-2.7, #5341).
     pub(crate) past_written: Vec<(GraphNode, RefId)>,
+    /// Each of the plans' `written_ends`, by its index's node, with how many
+    /// entries there are and the nodes of a math named whole, which are to
+    /// be what nothing changes.
+    pub(crate) written_ends: Vec<(GraphNode, usize, Vec<GraphNode>, RefId)>,
     /// What each of the plans' `credit_refs` reads, with the reference's
     /// node.
     pub(crate) credits: Vec<(GraphNode, crate::dast::NodeId)>,

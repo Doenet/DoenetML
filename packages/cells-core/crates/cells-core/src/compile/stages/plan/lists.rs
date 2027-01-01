@@ -1022,7 +1022,7 @@ impl<'a> Planning<'a> {
             .filter(|row| row.component_type.live_len().is_none())
             .map(|row| {
                 (row.node != NodeId::NONE
-                    && crate::components::values::list::capped_of(row.component_type).is_some())
+                    && crate::components::values::list::can_be_live(row.component_type))
                 .then_some(row.node)
             })
             .collect();
@@ -4276,6 +4276,9 @@ impl<'a> Planning<'a> {
         };
         let rt = self.rd.template_up(t, plan.hops);
         if !matches!(self.rd.referent_row(rt, x).body, Body::Collect { .. }) {
+            if let Some(picks) = self.each_pick(t, p) {
+                return Some(picks);
+            }
             if drawn {
                 return None;
             }
@@ -4307,11 +4310,55 @@ impl<'a> Planning<'a> {
         Some(out)
     }
 
+    /// A reference to each pick of the `<select>` `p` names, where how many it
+    /// makes is written and each option holds one component (LISTS-2.5,
+    /// #5316).
+    fn each_pick(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+        let plan = self.ar.refs[p.index()].clone();
+        let &Step::Elem(x) = plan.steps.last()? else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let def = self.rd.choice(cid);
+        let n = def.num_to_select.filter(|_| !def.reactive)?;
+        if !def.branches.iter().all(|&b| self.rd.one_elem(b).is_some()) {
+            return None;
+        }
+        let pick = |k: u32| {
+            let mut q = plan.clone();
+            let k = IndexPlan::constant(k.into());
+            q.steps.push(Step::Item(Collection::Picks, k));
+            self.rd.join_pick(rt, &mut q.steps);
+            q
+        };
+        let picks: Vec<RefPlan> = (1..=n).map(pick).collect();
+        Some(picks.into_iter().map(|q| self.ar.push_ref(q)).collect())
+    }
+
     /// The one component `<group>` or `<conditionalContent>` `p` names holds,
     /// of one type whichever case is shown, where one always is: a case with
     /// no condition, or one written `true` (LISTS-2.5, #5316).
     fn always_one_in(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
-        let q = self.target_through_one(t, p)?;
+        let Some(q) = self.target_through_one(t, p) else {
+            // A group of one reference: what that names.
+            let plan = self.ar.refs[p.index()].clone();
+            let &Step::Elem(x) = plan.steps.last()? else {
+                return None;
+            };
+            let row = self.rd.referent_row(self.rd.template_up(t, plan.hops), x);
+            if !row.component_type.plays(Role::Group) || !matches!(row.body, Body::Plain) {
+                return None;
+            }
+            let rt = self.rd.template_up(t, plan.hops);
+            let held = row.children.clone();
+            return match self.child_refs(&plan, (rt, x), &held)?[..] {
+                [q] => Some(q),
+                _ => None,
+            };
+        };
         if let Some(&Step::Iface(cid, _)) = self.ar.refs[q.index()].steps.last() {
             let def = self.rd.choice(cid);
             let shown = def.conditions.iter().any(|c| match *c {

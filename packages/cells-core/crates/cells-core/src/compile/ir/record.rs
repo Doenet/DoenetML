@@ -2804,7 +2804,7 @@ impl Reader<'_> {
                 AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims, live, first)?)
             }
             AttrKind::Scalars => {
-                match self.plan_scalar_list(ar, t, scope, a, decl.name == "xs") {
+                match self.plan_scalar_list(ar, t, scope, node, a, decl.name == "xs") {
                     // An exclude holding what is no number is an error at
                     // it, read as not written (DIAGNOSTICS-2.8); with a
                     // `step` that is none, the error is the step's.
@@ -2828,7 +2828,7 @@ impl Reader<'_> {
                     }
                     // So is any other list written with what is no number
                     // (an isBetween's `limits="-1 y"`, #4841).
-                    Err(error @ Error::BadValue { .. }) if self.attr_text(a).is_some() => {
+                    Err(error @ Error::BadValue { .. }) => {
                         ar.error_at(node, &error);
                         AttrValue::Absent
                     }

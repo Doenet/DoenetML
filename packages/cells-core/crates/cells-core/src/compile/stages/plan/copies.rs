@@ -1812,19 +1812,6 @@ impl<'a> Planning<'a> {
             let node = self.ar.refs[p.index()].node;
             let record = match kind {
                 ChildrenKind::List if adds => {
-                    // Named in a choice's branch, its entries are those a
-                    // reference to it whole gives (`$s.z`).
-                    let mut whole = self.ar.refs[p.index()].clone();
-                    let p = match whole.prop {
-                        Some(rp)
-                            if matches!(whole.steps.last(), Some(Step::Iface(..)))
-                                && rp.of.default_sel() == Some(rp.sel) =>
-                        {
-                            whole.prop = None;
-                            self.ar.push_ref(whole)
-                        }
-                        _ => p,
-                    };
                     record.with_entries_first(vec![record::ListPiece::Reference(p)])
                 }
                 _ => record
@@ -3369,6 +3356,16 @@ impl<'a> Planning<'a> {
             && self.plan_entry_extended(t, e, &own_attrs)
         {
             return Ok(());
+        }
+        // One that cuts a list named in a choice's cases or options: the
+        // entries of the one shown are its items.
+        if let Some(p) = extend
+            && copy == CopyKind::Extend
+            && crate::components::values::list::holds_sources(ty)
+            && self.copied_referent(t, copy, p).is_none()
+            && self.clone_referent(t, p).is_none()
+        {
+            return self.plan_extend_prop_as_children(t, e, p);
         }
         let mut record = self.parsed.record(t, e)?;
         if !starts.is_empty() {

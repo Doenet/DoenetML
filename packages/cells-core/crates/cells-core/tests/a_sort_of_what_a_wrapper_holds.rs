@@ -70,3 +70,45 @@ fn one_that_may_hold_another_number_is_an_error() {
         assert_eq!(errors(&doc).len(), 1, "{wrapped}");
     }
 }
+
+/// A select's picks are each an item, written there or named, and so is
+/// what a group of one reference names (LISTS-2.5).
+#[test]
+fn a_selects_picks_and_a_reference_in_a_group_are_items() {
+    let source = r#"<setup><atom name="a" symbol="C"/><select name="s" numToSelect="2" withReplacement><option><atom symbol="C"/></option></select><select name="o"><option><atom name="k" symbol="C"/></option></select></setup>"#;
+    let (c, h, n) = (r"\text{C}", r"\text{H}", r"\text{N}");
+    for (items, shown) in [
+        (r#"<group>$a</group>"#, format!("{h}, {c}, {n}")),
+        (
+            r#"<select><option><atom symbol="C"/></option></select>"#,
+            format!("{h}, {c}, {n}"),
+        ),
+        (
+            r#"<select numToSelect="2"><option><atom symbol="C"/></option><option><atom symbol="C"/></option></select>"#,
+            format!("{h}, {c}, {c}, {n}"),
+        ),
+        ("$s", format!("{h}, {c}, {c}, {n}")),
+        ("$s[2]", format!("{h}, {c}, {n}")),
+        ("$o", format!("{h}, {c}, {n}")),
+        ("$o.k", format!("{h}, {c}, {n}")),
+    ] {
+        let doc = load(&format!(
+            r#"{source}<p name="p"><sort name="t" sortByProp="atomicNumber"><atom symbol="N"/>{items}<atom symbol="H"/></sort></p><p name="q">$t.numItems</p><p name="r"><shuffle>{items}<atom symbol="H"/></shuffle></p>"#
+        ))
+        .unwrap();
+        let count = shown.split(", ").count();
+        assert_eq!(text(&doc, "p"), shown, "{items}");
+        assert_eq!(text(&doc, "q"), count.to_string(), "{items}");
+        let mut view = View::new(&doc, DisplayFlags::default(), Default::default());
+        let tree = format!("{:?}", view.tree(&doc));
+        assert!(tree.contains("text{C}"), "{items}");
+        // A shuffle loses none of them. It reads a group's reference as it
+        // did.
+        if !items.starts_with("<group>") {
+            assert_eq!(errors(&doc), [""; 0], "{items}");
+            let drawn = text(&doc, "r");
+            assert_eq!(drawn.split(", ").count(), count - 1, "{items}: {drawn}");
+            assert!(drawn.contains(h) && drawn.contains(c), "{items}: {drawn}");
+        }
+    }
+}

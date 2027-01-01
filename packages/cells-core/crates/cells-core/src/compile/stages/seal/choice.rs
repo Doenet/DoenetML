@@ -898,18 +898,27 @@ impl Seal<'_> {
         elems: &[ElemId],
         blank: bool,
     ) -> bool {
-        if ty.default_sel() != Some(PropSel::At(PropAt::List)) {
-            return false;
+        // A sequence counted when compiled beside one counted when built.
+        let shown = self.lists_shown(branches, elems);
+        let any = |is: fn(ComponentType) -> bool| {
+            (shown.iter()).any(|&(b, x)| is(self.view(b).row(x).component_type))
+        };
+        if any(crate::components::values::sequence::is_static_sequence)
+            && any(ComponentType::counts_sequence_when_built)
+        {
+            return true;
         }
         // Capped ones: the stand-in's length is the shown one's.
         if ty.live_len().is_some() {
             return false;
         }
+        if ty.default_sel() != Some(PropSel::At(PropAt::List)) {
+            return false;
+        }
         // Each member a list of its own, written in the branch, or an
         // extend of one: one that stands for a list (a group, a choice) is
         // read through, as is.
-        let lens: Option<Vec<usize>> = self
-            .lists_shown(branches, elems)
+        let lens: Option<Vec<usize>> = shown
             .into_iter()
             .map(|(b, x)| {
                 let &(b, x) = self.list_chain(b, x).last()?;
@@ -1006,8 +1015,14 @@ impl Seal<'_> {
         for (b, x) in self.lists_shown(branches, elems) {
             for (t, x) in self.list_chain(b, x) {
                 let row = self.view(t).row(x);
+                // One with a live length already.
+                if row.component_type.live_len().is_some()
+                    || row.component_type.counts_sequence_when_built()
+                {
+                    continue;
+                }
                 if row.node == NodeId::NONE
-                    || crate::components::values::list::capped_of(row.component_type).is_none()
+                    || !crate::components::values::list::can_be_live(row.component_type)
                 {
                     return Vec::new();
                 }
