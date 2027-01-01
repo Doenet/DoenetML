@@ -344,17 +344,6 @@ expectedFailures:
             - 'after the load: no error at "margins=\"1px\""'
             - 'after the load: unexpected warning doenet-w0018 at "<sbsGroup width=\"100px\" margins=\"1px\"><sideBySide name=\"s\"><p>a</p><p>b</p></sideBySide></sbsGroup>"'
             - 'after the load: unexpected warning doenet-w0019 at "<sbsGroup width=\"100px\" margins=\"1px\"><sideBySide name=\"s\"><p>a</p><p>b</p></sideBySide></sbsGroup>"'
-    cells:
-        ref: "#5284"
-        reason: "a warning at the tag, and the lengths are read as percentages"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: renders s: widths is [49.01960784313725,49.01960784313725], expected [50,50]'
-            - 'after the load: renders s: margins is [0.49019607843137253,0.49019607843137253], expected [0,0]'
-            - 'after the load: no error at "width=\"100px\""'
-            - 'after the load: no error at "margins=\"1px\""'
-            - 'after the load: unexpected warning doenet-w0018 at "<sbsGroup width=\"100px\" margins=\"1px\"><sideBySide name=\"s\"><p>a</p><p>b</p></sideBySide></sbsGroup>"'
-            - 'after the load: unexpected warning doenet-w0019 at "<sbsGroup width=\"100px\" margins=\"1px\"><sideBySide name=\"s\"><p>a</p><p>b</p></sideBySide></sbsGroup>"'
 ```
 
 ```yaml case
