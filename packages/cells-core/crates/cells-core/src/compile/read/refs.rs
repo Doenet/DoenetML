@@ -2046,9 +2046,10 @@ impl<'a> SourceReader<'a> {
                 self.spatial_coord(ar, t, r, m);
                 self.check_responses_decided(ar, t, r, m)?;
                 // An entry of a math that lists booleans is one (#5470).
-                let plan = ar.ref_mut(r);
+                // Asked first: `ref_mut` copies the plan it gives.
+                let plan = &ar.refs[r.index()];
                 if plan.lists_booleans() && !plan.entries.is_empty() {
-                    plan.then = Some(ValueText {
+                    ar.ref_mut(r).then = Some(ValueText {
                         whether: Some(Whether::True),
                         ..ValueText::TEXT
                     });
