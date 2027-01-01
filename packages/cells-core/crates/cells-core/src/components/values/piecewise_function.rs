@@ -130,6 +130,11 @@ component! {
     planner: Plan(plan),
 }
 
+/// Whether `piece` may not be there.
+fn comes_and_goes(piece: &HeldFunction) -> bool {
+    piece.picked || !piece.cases.is_empty()
+}
+
 /// Prop `name` of `piece`, the missing value while a conditional it is in
 /// shows another case (#5210); None if its type has none.
 fn prop_there(
@@ -149,7 +154,7 @@ fn prop_there(
     }
     // An end that is no number leaves its piece out of the least interval
     // holding them all; the missing value would leave that missing.
-    if piece.comes_and_goes() && name.starts_with("domain") {
+    if comes_and_goes(piece) && name.starts_with("domain") {
         let ports = vec![
             wiring.hidden(own),
             wiring.hidden(Source::constant(NO_VALUE)),
@@ -167,7 +172,7 @@ fn first_there(
     pieces: &[HeldFunction],
     name: &'static str,
 ) -> Result<Option<Source>> {
-    let n = match pieces.iter().position(|piece| !piece.comes_and_goes()) {
+    let n = match pieces.iter().position(|piece| !comes_and_goes(piece)) {
         Some(k) => k + 1,
         None => pieces.len(),
     };

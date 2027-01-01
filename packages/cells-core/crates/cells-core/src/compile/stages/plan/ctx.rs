@@ -133,23 +133,6 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
         Ok(())
     }
 
-    /// `source`, a parameter of a random selection, read as one number:
-    /// where it is a reference to a point (`mean="$n.anchor"`), no number,
-    /// but made of both its coordinates, so that the check finds what may
-    /// change them (CHOICES-2.1, #5345).
-    pub(crate) fn one_number(&self, source: Source) -> Source {
-        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
-            return source;
-        };
-        if self.ref_cells(p) != Some(2) {
-            return source;
-        }
-        let xy = [0, 1].map(|j| Arg::Ref(p, Sel::Coord(j)));
-        let none = Arg::Const(crate::compile::api::NO_VALUE);
-        let args = std::iter::once(none).chain(xy).collect();
-        Source::op(OpSpec::Vec(VecOp::Choose { n: 2 }), args)
-    }
-
     /// `wiring` with the port [`Self::check_count`] asked for.
     pub(super) fn with_count_read(&mut self, mut wiring: ElemWiring) -> ElemWiring {
         wiring.count_read = self.count_read.take().map(|read| wiring.hidden(read));
@@ -11960,14 +11943,7 @@ pub(crate) struct HeldFunction {
     pub(crate) cases: Vec<(RefId, usize)>,
     /// Whether it is in a select's option, all it gives then missing where
     /// that isn't picked.
-    picked: bool,
-}
-
-impl HeldFunction {
-    /// Whether it may not be there.
-    pub(crate) fn comes_and_goes(&self) -> bool {
-        self.picked || !self.cases.is_empty()
-    }
+    pub(crate) picked: bool,
 }
 
 /// A child [`PlanCtx::children_through`] reaches: the child, its type, its

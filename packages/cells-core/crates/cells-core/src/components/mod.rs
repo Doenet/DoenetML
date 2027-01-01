@@ -4275,9 +4275,11 @@ mod tests {
         // why each method was added. By the maintainer's decision of that day
         // it is a limit, 20 above the 428 methods of then, so that adding one
         // doesn't change this line, which most streams did. Write no more
-        // notes here: a method's own comment says what it is for. Don't raise
-        // the limit in the commit that passes it: the tip-health stream raises
-        // it at a checkpoint, after a look at what was added.
+        // notes here: a method's own comment says what it is for. A
+        // helper of one tag that needs nothing private of `PlanCtx` is a
+        // function in that tag's file instead. Don't raise the limit: raising
+        // it is the maintainer's decision, which the tip-health stream asks
+        // for.
         const PLAN_CTX_METHODS: usize = 448;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
@@ -4288,9 +4290,11 @@ mod tests {
         assert!(
             n <= PLAN_CTX_METHODS,
             "`PlanCtx` has {n} methods for planners, over the limit of {PLAN_CTX_METHODS}. \
-             The limit keeps what planners share from growing unseen: first look for a \
-             method that already does this. Don't raise it: ask the tip-health stream (T), \
-             which raises it at a checkpoint after a look at what was added."
+             The limit keeps what planners share from growing unseen. A helper of one \
+             tag that needs nothing private of `PlanCtx` is a function in that tag's \
+             file; a method is for what several tags use, or what must read the \
+             document. First look for a method that already does this. Don't raise the \
+             limit: ask the tip-health stream (T)."
         );
     }
 

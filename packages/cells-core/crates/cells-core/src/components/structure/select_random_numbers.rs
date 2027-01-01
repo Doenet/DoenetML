@@ -419,6 +419,24 @@ const TYPES: &[&str] = &[
     "poisson",
 ];
 
+/// `source`, a parameter of a random selection, read as one number:
+/// where it is a reference to a point (`mean="$n.anchor"`), no number,
+/// but made of both its coordinates, so that the check finds what may
+/// change them (CHOICES-2.1, #5345).
+fn one_number(ctx: &PlanCtx<'_, '_>, source: Source) -> Source {
+    use crate::compile::ir::Sel;
+    let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+        return source;
+    };
+    if ctx.ref_cells(p) != Some(2) {
+        return source;
+    }
+    let xy = [0, 1].map(|j| Arg::Ref(p, Sel::Coord(j)));
+    let none = Arg::Const(NO_VALUE);
+    let args = std::iter::once(none).chain(xy).collect();
+    Source::op(OpSpec::Vec(VecOp::Choose { n: 2 }), args)
+}
+
 /// A random-number sampler's list of `n` values ([`plan_draws`]), from
 /// the distribution `p` names, and what it reports of it.
 pub(super) fn plan_random(
@@ -434,7 +452,7 @@ pub(super) fn plan_random(
         &mut p.standard_deviation,
         &mut p.variance,
     ] {
-        *param = param.take().map(|source| ctx.one_number(source));
+        *param = param.take().map(|source| one_number(ctx, source));
     }
     let mut kind = p.kind.as_deref().map(|t| t.trim().to_ascii_lowercase());
     let tag = ctx.component_type().tag();
