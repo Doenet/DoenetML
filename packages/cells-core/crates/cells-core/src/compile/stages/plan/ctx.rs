@@ -137,7 +137,70 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
     /// `wiring` with the port [`Self::check_count`] asked for.
     pub(super) fn with_count_read(&mut self, mut wiring: ElemWiring) -> ElemWiring {
         wiring.count_read = self.count_read.take().map(|read| wiring.hidden(read));
+        self.expanded_while(&mut wiring);
         wiring
+    }
+
+    /// Where a reference gives the element's `expand`
+    /// ([`AttrKind::OnOrRef`]): the expression planned in `wiring` without
+    /// it, expanded while the value named is true (ATTRIBUTES-1.2, #3010).
+    fn expanded_while(&mut self, wiring: &mut ElemWiring) {
+        use crate::components::AttrKind;
+        use crate::program::{OpSpec, Simplify, SymKind, VecOp, simplify_level};
+        let ty = self.component_type();
+        let attributes = ty.def().attributes;
+        let declared = |i: usize| Attr::declared(attributes[i].name, i as u8);
+        let Some(i) = (attributes.iter()).position(|a| matches!(a.kind, AttrKind::OnOrRef)) else {
+            return;
+        };
+        let Some(on) = self.record.scalar(declared(i)) else {
+            return;
+        };
+        let Some(expr) = (ty.default_prop())
+            .and_then(|value| ty.expr_of(ty.prop_index(value)?))
+            .map(|x| Port::table(usize::from(x.at)))
+        else {
+            return;
+        };
+        let simplify = (attributes.iter().position(|a| a.name == "simplify"))
+            .and_then(|i| self.record.text_or_ref(declared(i)));
+        let planned = wiring.take(expr);
+        if matches!(planned, Source::Leaf(Leaf::Const(v)) if v.to_bits() == crate::compile::NO_VALUE.to_bits())
+        {
+            wiring.replace(expr, planned);
+            return;
+        }
+        // An expression even where it computes a number, as what it is
+        // expanded to is one.
+        let plain = wiring.hidden(match planned {
+            Source::Flow(Flow::MathHandle(id, post)) => Source::sym_expr(id, post),
+            other => other,
+        });
+        let expanded = match simplify {
+            Some(crate::components::OrRef::Ref(p)) => {
+                crate::components::values::math::simplified_by(
+                    self,
+                    wiring,
+                    Wire::own(plain),
+                    p,
+                    true,
+                )
+                .source
+            }
+            written => {
+                let level = match written {
+                    Some(crate::components::OrRef::Literal(text)) => simplify_level(&text),
+                    _ => None,
+                };
+                let post = crate::program::Post::normalized(level.unwrap_or(Simplify::None), true);
+                Source::computed(OpSpec::Sym(SymKind::Normalize { post }), vec![plain])
+            }
+        };
+        let expanded = wiring.hidden(expanded);
+        let on = wiring.hidden(on);
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
+        let choose = OpSpec::Vec(VecOp::Choose { n: 2 });
+        wiring.replace(expr, Source::computed(choose, vec![pick, plain, expanded]));
     }
 }
 

@@ -3218,8 +3218,10 @@ pub(crate) fn attr_is_flag(tag: &str, attr: &str) -> bool {
     !attr.eq_ignore_ascii_case("hide")
         && ComponentType::from_tag(tag).is_some_and(|ty| {
             ty.def().attributes.iter().any(|a| {
-                matches!(a.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
-                    && crate::dast::same_attr(attr, a.name)
+                matches!(
+                    a.kind,
+                    AttrKind::Flag { .. } | AttrKind::FlagOrWords(_) | AttrKind::OnOrRef
+                ) && crate::dast::same_attr(attr, a.name)
             })
         })
 }

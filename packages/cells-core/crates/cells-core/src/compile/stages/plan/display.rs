@@ -683,6 +683,11 @@ impl Planning<'_> {
             _ => return source,
         };
         let node = self.ar.refs[p.index()].node;
+        // Said where the attribute was read: one mistake is one error
+        // (DIAGNOSTICS-1.2).
+        if (self.ar.warnings.iter()).any(|d| d.node == Some(node) && d.code == "doenet-w0203") {
+            return Source::constant(crate::program::MISSING);
+        }
         let message = crate::compile::read::not_a_boolean(&self.rd.dast.macro_display(node), kind);
         self.ar.type_mix(node, &message)
     }

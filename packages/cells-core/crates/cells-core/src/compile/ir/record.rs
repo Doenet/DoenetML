@@ -2499,8 +2499,10 @@ impl Reader<'_> {
         }
         // An expression is the `<boolean>` the load wrote of it
         // (`Dast::write_conditions`, ATTRIBUTES-1.3).
-        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
-            && let &[made] = d.attr_children(a)
+        if matches!(
+            decl.kind,
+            AttrKind::Flag { .. } | AttrKind::FlagOrWords(_) | AttrKind::OnOrRef
+        ) && let &[made] = d.attr_children(a)
             && let Some(x) = self.value_elem(t, made)
         {
             return Ok(AttrValue::Scalar(Source::reference(
@@ -2509,8 +2511,10 @@ impl Reader<'_> {
         }
         // A flag is else a literal or exactly one reference; an expression
         // was read as a bare attribute, so always true.
-        if matches!(decl.kind, AttrKind::Flag { .. } | AttrKind::FlagOrWords(_))
-            && self.attr_text(a).is_none()
+        if matches!(
+            decl.kind,
+            AttrKind::Flag { .. } | AttrKind::FlagOrWords(_) | AttrKind::OnOrRef
+        ) && self.attr_text(a).is_none()
             && self.single_macro(a).is_none()
         {
             return Err(Error::Banned(format!(
@@ -2915,7 +2919,11 @@ impl Reader<'_> {
             },
             AttrKind::Bool { .. } if !self.literal_boolean(ar, node, a) => AttrValue::Absent,
             AttrKind::Bool { .. } => AttrValue::Bool(self.attr_flag(node, decl.name)),
-            AttrKind::On => AttrValue::Bool(self.attr_on(node, decl.name)),
+            AttrKind::OnOrRef if self.single_macro(a).is_some() => {
+                let source = self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))?;
+                AttrValue::Scalar(self.fitted(ar, t, decl, source))
+            }
+            AttrKind::On | AttrKind::OnOrRef => AttrValue::Bool(self.attr_on(node, decl.name)),
             AttrKind::Written => AttrValue::Bool(true),
             AttrKind::Number { default } => {
                 let text = self.attr_text(a).unwrap_or_default();

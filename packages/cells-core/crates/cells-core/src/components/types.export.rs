@@ -366,7 +366,7 @@ fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
     let boolean = |default: bool| json!({ "name": name, "type": "boolean", "defaultValue": default, "values": ["true", "false"] });
     match kind {
         Some(AttrKind::Flag { default } | AttrKind::Bool { default }) => boolean(default),
-        Some(AttrKind::LiteralFlag | AttrKind::On) => boolean(false),
+        Some(AttrKind::LiteralFlag | AttrKind::On | AttrKind::OnOrRef) => boolean(false),
         Some(AttrKind::Number { default } | AttrKind::Literal { default }) => {
             json!({ "name": name, "type": "number", "defaultValue": default })
         }

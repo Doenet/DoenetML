@@ -346,6 +346,10 @@ pub enum AttrKind {
     /// A literal on/off attribute that may also take a value: present and
     /// not `false` or `none` (`simplify`, `simplify="full"`).
     On,
+    /// An [`On`](AttrKind::On) of an element whose value is math (`expand`),
+    /// or a boolean: false to its planner, and then done to what it planned
+    /// while the boolean is true.
+    OnOrRef,
     /// Whether the attribute is written at all, whatever it holds: one a
     /// type refuses.
     Written,
