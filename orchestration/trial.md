@@ -14,14 +14,15 @@ In units of the current model (1 unit = the price of 1,000 of its input tokens).
 | Repairs | 576 | 1,208 |
 | of which writing the context again after the pause for review | about 350 | about 415 |
 | Review (943 for all eight, split evenly) | 472 | 472 |
-| **Total so far** | **2,009** | **3,486** |
-| Fixes that land | 3 of 4 | 4 of 4 |
-| Cost per fix that lands | 670 | 872 |
-| Cost per task, with the failed fix redone by the current model (estimate) | 720 | 872 |
-| The same, without the pause | 607 | 768 |
+| Landing by another stream | 240 | 631 |
+| **Total** | **2,248** | **4,116** |
+| Fixes that landed | 3 of 4 | 4 of 4 |
+| Cost per fix that landed | 750 | 1029 |
+| Cost per task, with the failed fix redone by the current model (estimate) | 819 | 1029 |
+| The same, without the pause | 706 | 925 |
 | Time: fixes, then repairs | 67 and 63 min | 40 and 81 min |
 
-**Not counted yet:** landing by another stream. It would change the order only if landing the cheaper model's fixes cost about 600 units more than landing the others. The review took a further 83 minutes, for both.
+Landing the current model's fixes cost more partly by chance: the branch moved by over 40 commits meanwhile, and the landing stream's context was compacted during it (about 145 units). That doesn't change the order. The full checks after landing are not counted. The review took a further 83 minutes, for both.
 
 ## What was wrong at first
 
