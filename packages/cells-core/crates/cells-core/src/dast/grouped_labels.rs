@@ -2,8 +2,7 @@
 //! group is its children, in its place. One with no attributes, which
 //! nothing names, that holds labels and nothing else is written as them in
 //! what takes a label, before anything is planned. So is a plain group in
-//! an `<award>`, whatever it holds but an input: what it holds is the
-//! award's content.
+//! an `<award>` that holds single values: they are the award's content.
 
 use super::{Dast, NodeId, NodeKind};
 use crate::components::ComponentType;
@@ -45,7 +44,7 @@ impl Dast {
 
     /// Adds the children of `n` to `out`, with those of each group among
     /// them in its place: one with no attribute but a name nothing reads,
-    /// that holds no input. Whether there is one.
+    /// of values. Whether there is one.
     fn ungrouped(&self, n: NodeId, out: &mut Vec<NodeId>) -> bool {
         let mut found = false;
         for &k in self.children(n) {
@@ -56,7 +55,7 @@ impl Dast {
                             .literal(self.attr_children(a))
                             .is_some_and(|name| !self.mentions_part(name.trim()))
                 })
-                && !self.holds_input(k);
+                && self.holds_single_values(k);
             if plain {
                 found = true;
                 self.ungrouped(k, out);
@@ -65,6 +64,17 @@ impl Dast {
             }
         }
         found
+    }
+
+    /// Whether `n` holds text, references, single values and conditions, in
+    /// groups or not, and nothing else: a collection or a paragraph in a
+    /// group is told of as one there (ANSWERS-1.8, answer.when-condition).
+    fn holds_single_values(&self, n: NodeId) -> bool {
+        self.children(n).iter().all(|&k| {
+            self.kind(k) != NodeKind::Element
+                || matches!(self.str(k), "math" | "number" | "text" | "boolean" | "when")
+                || self.is_tag(k, "group") && self.holds_single_values(k)
+        })
     }
 
     /// The children of `n` with those of each such group in its place, when

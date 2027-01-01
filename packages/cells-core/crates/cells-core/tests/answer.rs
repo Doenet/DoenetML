@@ -1969,7 +1969,7 @@ fn a_collection_of_texts_in_an_award_of_a_math_answer_earns_nothing() {
         ),
         (
             r#"<group><group><collect from="$g" componentType="text"/></group></group>"#,
-            &["doenet-w0205"],
+            &[],
         ),
         (
             r#"<group><list type="text">a b</list></group>"#,
