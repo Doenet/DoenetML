@@ -1772,7 +1772,8 @@ impl SourceReader<'_> {
                         && (self.names_a_list(ar, t, *p)
                             || self.names_a_list_value(ar, t, *p)
                             || self.names_a_collect(ar, t, *p)
-                            || self.names_iterations(ar, t, *p, false)))
+                            || self.names_iterations(ar, t, *p, false)
+                            || self.names_cases_with_a_list(ar, *p)))
                 }) || (part.len() > 1
                     && part.iter().any(|tok| matches!(tok, Token::Cell(p) if ar.refs[p.index()].steps[..] == [Step::Nothing])))
             })
@@ -1868,6 +1869,7 @@ impl SourceReader<'_> {
             [Token::Cell(p)]
                 if self.names_a_list_anywhere(ar, t, *p)
                     || self.names_a_collect(ar, t, *p)
+                    || self.names_cases_with_a_list(ar, *p)
                     || self.names_live_list(ar, t, *p)
                     || self.names_a_list_math(ar, t, *p)
                     // Points: a list of them, a shape's.
@@ -1900,6 +1902,14 @@ impl SourceReader<'_> {
             });
         }
         Ok(Some(ParsedMath::Bracketed(brackets, out)))
+    }
+
+    /// Whether plan `p` names what a conditional shows, a list in one case.
+    fn names_cases_with_a_list(&self, ar: &Arenas, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.entries.is_empty()
+            && matches!(plan.steps.last(), Some(Step::Iface(cid, path))
+                if path.is_empty() && self.a_case_holds_a_list(*cid))
     }
 
     /// Whether plan `p` names, whole, a list whose length changes (ADR 0041

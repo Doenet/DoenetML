@@ -1021,28 +1021,29 @@ impl Dast {
         if self.shown_lists().is_some() {
             return None;
         }
-        let extends = self.extends_what_may_be_none();
+        let extends = self.extends_any_number();
         if extends.is_empty() {
             return self.items_in_lists();
         }
-        let mut made = self.clone();
-        made.mark_document();
+        let mut b = DastWriter::resume(self.clone());
+        b.dast.mark_document();
+        let space = b.intern(" ");
         for (n, a) in extends {
             let m = self.attr_children(a)[0];
-            made.move_past(n, a);
-            let kids = [&[m], self.children(n)].concat();
-            made.c_start[n.index()] = made.children.len() as u32;
-            made.c_count[n.index()] = kids.len() as u32;
-            made.children.extend(kids);
+            b.dast.move_past(n, a);
+            // Apart from what is written after it.
+            let kids = [&[m, b.leaf(NodeKind::Text, space)], self.children(n)].concat();
+            b.set_children(n, &kids);
         }
+        let made = b.dast;
         Some(made.items_in_lists().unwrap_or(made))
     }
 
     /// The lists of values or points made from a conditional that may show
-    /// nothing (`<list extend="$cc"/>`), each with that attribute: read as
+    /// nothing, or a list (`<list extend="$cc"/>`, #4457), each with that attribute: read as
     /// `<list>$cc</list>`, before what is written in it (REFERENCES-2.2,
     /// REFERENCES-1.9), and empty while nothing is shown (VALUES-1.2).
-    fn extends_what_may_be_none(&self) -> Vec<(NodeId, super::AttrId)> {
+    fn extends_any_number(&self) -> Vec<(NodeId, super::AttrId)> {
         if !self.has_conditional() {
             return Vec::new();
         }
@@ -1072,10 +1073,12 @@ impl Dast {
                 return None;
             }
             let cases = self.cases_hold(of);
-            let one = |k: NodeId| self.is_in(k, VALUES) || self.is_in(k, &["point"]);
-            let none = !self.always(of) || cases.iter().any(|(_, held)| held.is_empty());
-            (none
-                && cases.iter().any(|(_, held)| !held.is_empty())
+            let one = |k: NodeId| {
+                self.is_in(k, VALUES) || self.is_in(k, &["point"]) || self.is_in(k, LISTS)
+            };
+            let any = !self.always(of)
+                || (cases.iter()).any(|(_, held)| held.iter().all(|&k| self.is_in(k, LISTS)));
+            (any && cases.iter().any(|(_, held)| !held.is_empty())
                 && (cases.iter()).all(|(_, held)| match held[..] {
                     [] => true,
                     [k] => one(k),

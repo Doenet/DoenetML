@@ -608,28 +608,7 @@ impl Outlining<'_> {
         }
         matches!(self.outlined(t).elems[x.index()].body, Body::Choice(cid)
             if self.rd().one_component_each_case(cid)
-                && (!self.rd().one_component_cases(cid) || x != named && self.shows_a_list(t, x)))
-    }
-
-    /// Whether element `x` of template `t`, or what a group of one holds,
-    /// is a conditional each case of which holds one component, a list in
-    /// one of them.
-    pub(super) fn shows_a_list(&self, t: TemplateId, mut x: ElemId) -> bool {
-        while let Some(k) = self.rd().one_held(t, x) {
-            x = k;
-        }
-        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
-            return false;
-        };
-        self.rd().one_component_each_case(cid)
-            && self.rd().choice(cid).branches.iter().any(|&b| {
-                self.rd().one_elem(b).is_some_and(|x| {
-                    self.outlined(b).elems[x.index()]
-                        .component_type
-                        .entry_row()
-                        .is_some()
-                })
-            })
+                && (!self.rd().one_component_cases(cid) || x != named && self.rd().shows_a_list(t, x)))
     }
 
     /// Whether reference `p` of template `t` names, by a path of names

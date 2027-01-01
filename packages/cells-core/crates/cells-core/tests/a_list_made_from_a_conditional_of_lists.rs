@@ -50,3 +50,23 @@ fn what_is_written_to_it_is_the_cases() {
         assert_eq!(doc.rendered_text(p), shown, "{typed} into {to}");
     }
 }
+
+#[test]
+fn what_is_written_in_it_follows_the_items_shown() {
+    for case in ["<list>1 2</list>", "<math>x</math>"] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="n" prefill="1"/><conditionalContent name="cc"><case condition="$n=2">{case}</case><case condition="$n=3"><list>4 5 6</list></case></conditionalContent><p name="p"><list name="l" extend="$cc">9</list>|$l.numItems</p>"#
+        ))
+        .unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        let two = if case.contains("list") {
+            "1, 2, 9|3"
+        } else {
+            "x, 9|2"
+        };
+        for (typed, shown) in [("1", "9|1"), ("2", two), ("3", "4, 5, 6, 9|4")] {
+            common::type_into(&mut doc, "n", typed);
+            assert_eq!(doc.rendered_text(p), shown, "{case}: {typed}");
+        }
+    }
+}

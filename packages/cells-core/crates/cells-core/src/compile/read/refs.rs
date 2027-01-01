@@ -12836,6 +12836,27 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether element `x` of template `t`, or what a group of one holds,
+    /// is a conditional each case of which holds one component, a list in
+    /// one of them.
+    pub(in crate::compile) fn shows_a_list(&self, t: TemplateId, mut x: ElemId) -> bool {
+        while let Some(k) = self.one_held(t, x) {
+            x = k;
+        }
+        matches!(self.outlined(t).elems[x.index()].body, Body::Choice(cid)
+            if self.one_component_each_case(cid) && self.a_case_holds_a_list(cid))
+    }
+
+    /// Whether a case of conditional `cid` holds a list alone.
+    pub(in crate::compile) fn a_case_holds_a_list(&self, cid: ChoiceId) -> bool {
+        self.choice(cid).branches.iter().any(|&b| {
+            self.one_elem(b).is_some_and(|x| {
+                let ty = self.outlined(b).elems[x.index()].component_type;
+                ty.entry_row().is_some()
+            })
+        })
+    }
+
     /// The type of what `p` names, or, when it is a box this stage may see,
     /// the error that boxes what reads it.
     pub(in crate::compile) fn read_referent(
@@ -13069,8 +13090,8 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether node `m`, written in element `e` of template `t`, is a list
-    /// or a name of one, whole: a list, of points too, a sequence, a repeat
-    /// or a collect; or a shape's points (`$pg.vertices`).
+    /// or a name of one, whole: a list, of points too, a sequence, a repeat,
+    /// a collect or a conditional of lists; or a shape's points (`$pg.vertices`).
     fn writes_a_list(&self, t: TemplateId, e: ElemId, m: NodeId) -> bool {
         let d = self.dast;
         let at = match d.kind(m) {
@@ -13108,7 +13129,7 @@ impl<'a> SourceReader<'a> {
                 let ty = el.component_type;
                 super::values::is_a_list(ty)
                     || ty.lists_points() && ty.default_sel() == Some(PropSel::At(PropAt::List))
-            })
+            }) || self.shows_a_list(xt, x)
         })
     }
 

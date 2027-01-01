@@ -91,3 +91,16 @@ fn a_number_or_a_math_takes_what_is_written() {
         );
     }
 }
+
+#[test]
+fn a_number_that_becomes_a_sum_is_simplified() {
+    let mut doc = load(
+        r#"<math name="a">4</math><math name="m" simplify>$a</math><mathInput name="i" bindValueTo="$a"/><p name="p">$a|$m</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    for (typed, shown) in [("y+y", "y + y|2 y"), ("5", "5|5"), ("z+z", "z + z|2 z")] {
+        common::type_into(&mut doc, "i", typed);
+        assert_eq!(doc.rendered_text(p), shown, "{typed}");
+    }
+}

@@ -3939,18 +3939,6 @@ impl Outlining<'_> {
         if !is_list {
             return false;
         }
-        // A conditional of lists, or a group of one: as many items as the
-        // case shown has (REFERENCES-2.2, #4457).
-        if tag == "list"
-            && d.attr_name(a).eq_ignore_ascii_case("extend")
-            && plan.prop.is_none()
-            && plan.entries.is_empty()
-            && matches!(plan.steps.last(), Some(Step::Elem(_)))
-            && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
-            && self.shows_a_list(rt_t, re)
-        {
-            return true;
-        }
         // A tag that is a list, not a math, which only holds one.
         let whole = tag == "list"
             || ComponentType::from_tag(tag).is_some_and(|ty| ty.entry_row().is_some());
