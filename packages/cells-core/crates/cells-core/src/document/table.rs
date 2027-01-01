@@ -852,6 +852,33 @@ impl Document {
         Some(kids.chunks(kids.len() / n).map(<[_]>::to_vec).collect())
     }
 
+    /// The children of `c`, each a part of what it shows: in a list of
+    /// components, where a select is, its picks, each an item as
+    /// `numItems` counts them (LISTS-2.5), where each is one component.
+    pub(crate) fn listed_children(&self, c: CompIdx) -> Vec<Child<'_>> {
+        let list = self
+            .component_type(c)
+            .plays(crate::components::Role::ItemList);
+        let mut out = Vec::new();
+        for child in self.children(c) {
+            if let Child::Component(k) = child
+                && list
+                && self.component_type(k).chooses_at_load()
+                && !crate::view::read::hides(self, k)
+            {
+                let mut picks: Vec<_> = self.component_children(k).collect();
+                let scopes = picks.len();
+                picks.dedup_by_key(|p| self.components.scope[p.index()]);
+                if picks.len() == scopes {
+                    out.extend(picks.into_iter().map(Child::Component));
+                    continue;
+                }
+            }
+            out.push(child);
+        }
+        out
+    }
+
     /// The text a component shows, as the current core's `text` state
     /// variable reads it: text children and inline values, through the
     /// active case of a reactive choice only.
@@ -1429,7 +1456,7 @@ impl Document {
         }
         let mut parts: Vec<String> = Vec::new();
         let mut block = false;
-        for ch in self.children(c) {
+        for ch in self.listed_children(c) {
             parts.push(match ch {
                 Child::Text(t) => t.to_string(),
                 Child::Component(k)
