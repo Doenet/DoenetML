@@ -283,20 +283,16 @@ Beyond an empty solution, no case checks this yet (`a step for <parsons>`).
 name: an answer's submittedResponses for an empty solution column is a blank
 doenetML: |
     <answer name="ans"><parsons name="a"><label>a</label><block>o</block><block>q</block></parsons><award><when>$a.correct</when></award></answer><p name="p">[$ans.submittedResponses] $ans.numSubmissions</p>
-expect: { showsOf: [{ name: p, shows: "[] 0" }] }
+expect: { showsOf: [{ name: p, shows: "[＿] 0" }] }
 steps:
     - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "[＿] 1" }] } }
 expectedFailures:
     js:
-        ref: "#5244"
+        ref: "#4330, #5244"
         reason: "nothing, not a blank"
         fails:
-            - "after step 1 (submit): p shows"
-    cells:
-        ref: "#4330"
-        reason: "before the first submission, a blank, as ANSWERS-1.2 says of every response"
-        fails:
             - "after the load: p shows"
+            - "after step 1 (submit): p shows"
 ```
 
 ```yaml case

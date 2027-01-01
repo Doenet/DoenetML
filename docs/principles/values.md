@@ -2301,7 +2301,7 @@ principle: DIAGNOSTICS-2.7
 doenetML: |
     <point name="P">(1,2)</point><p name="p">[$P.z] [$P[3]] [$P.xs[3]] [<number extend="$P.z"/>]</p>
 expect:
-    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }]
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [＿⟦⟧]" }]
     diagnostics:
         - { level: error, marks: $P.z }
         - { level: error, marks: "$P[3]" }
