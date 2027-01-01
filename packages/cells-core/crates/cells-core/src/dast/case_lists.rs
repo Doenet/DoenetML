@@ -704,15 +704,21 @@ impl Dast {
                     continue;
                 }
                 let typed = self.typed_list(n);
-                // A list, a sort or a shuffle of points reads them itself.
-                let tuples = typed == Some("math")
-                    || typed.is_none() && !self.is_in(n, LISTS) && !self.is_in(n, COLLECTIONS);
+                // A list of points reads them itself, a sort or a shuffle those
+                // of a list, but one by a property.
+                let orders = self.is_in(n, COLLECTIONS);
+                let tuples = match typed {
+                    Some(ty) if ty == "math" => TUPLES,
+                    None if orders && self.attr_peek(n, "sortByProp").is_none() => &TUPLES[..1],
+                    None if !orders && !self.is_in(n, LISTS) => TUPLES,
+                    _ => &[],
+                };
                 let (shows, held) = self.shows(choice, &named, typed.is_some(), tuples);
                 if shows != Shows::Any {
                     continue;
                 }
                 // Points and vectors as the tuples they are there.
-                let tuple = held.iter().any(|&(_, x)| self.is_in(x, TUPLES));
+                let tuple = !orders && held.iter().any(|&(_, x)| self.is_in(x, TUPLES));
                 // A case that is a reference to a value is an extend of it.
                 let values: Vec<_> = held
                     .iter()
@@ -930,13 +936,13 @@ impl Dast {
     /// What `<conditionalContent>` `n` shows, with what each of its cases
     /// that holds something holds, and that one's parent.
     /// `typed` where text in a case is an entry of a list's type, and
-    /// `tuples` where a point there is one value, a tuple.
+    /// `tuples` the tags of a point that is one value there, a tuple.
     fn shows(
         &self,
         n: NodeId,
         named: &[(&str, NodeId)],
         typed: bool,
-        tuples: bool,
+        tuples: &[&str],
     ) -> (Shows, Vec<(NodeId, NodeId)>) {
         let mut one = self.always(n);
         let cases = self.cases_hold(n);
@@ -944,10 +950,7 @@ impl Dast {
         for (case, held) in cases {
             match held[..] {
                 [] => one = false,
-                [k] if self.is_in(k, VALUES)
-                    || self.is_in(k, LISTS)
-                    || tuples && self.is_in(k, TUPLES) =>
-                {
+                [k] if self.is_in(k, VALUES) || self.is_in(k, LISTS) || self.is_in(k, tuples) => {
                     one &= !self.is_in(k, LISTS);
                     each.push((case, k));
                 }

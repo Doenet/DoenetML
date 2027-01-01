@@ -159,3 +159,25 @@ fn a_group_of_a_point_in_a_list_of_points() {
             .any(|d| d.code == "cells-unsupported")
     );
 }
+
+/// A sort or a shuffle of points has none of one not shown, and its items by
+/// an index are points: it had a blank one last.
+#[test]
+fn a_sort_of_a_point_shown_at_times() {
+    for tag in ["sort", "shuffle"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><setup><conditionalContent name="k" condition="$b"><point>(1,2)</point></conditionalContent></setup>
+            <graph><{tag} name="s">$k <point>(0,1)</point></{tag}></graph><p name="p">$s</p><p name="n">$s.numItems</p><p name="q"><sort>$k (0,1)</sort></p><p name="x">$s[1].x</p>"#,
+        ))
+        .unwrap();
+        for (b, n, sorted) in [(0.0, "1", "(0, 1)"), (1.0, "2", "(0, 1), (1, 2)")] {
+            set(&mut doc, "b", "value", b);
+            assert_eq!(text(&doc, "n"), n, "{tag} {b}");
+            assert_eq!(text(&doc, "q"), sorted, "{tag} {b}");
+            if b == 0.0 {
+                assert_eq!(text(&doc, "p"), "(0, 1)", "{tag}");
+                assert_eq!(text(&doc, "x"), "0", "{tag}");
+            }
+        }
+    }
+}
