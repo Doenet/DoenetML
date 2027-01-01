@@ -58,11 +58,6 @@ expectedFailures:
         reason: "counts as one entry: 1, () + 2 and , 1"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4705"
-        reason: "a written {} is a set holding a blank: 1, (＿) + 2 and ＿, 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ### convertSetToList.unordered: the list compares in any order

@@ -115,6 +115,22 @@ spec! {
         expect { "kth.value" = 2 }
     }
 
+    // A pair read by a point that takes as many coordinates as it is
+    // given failed the whole load (#4287).
+    case "a point of an iterate, in its content, its coords or its extend" {
+        doenet r#"<function name="f" variables="u v">(v, u+v)</function>
+                  <functionIterates name="fi" function="$f" initialValue="(1,1)" numIterates="2"/>
+                  <function name="g" variables="u v w">(v, u+v, w)</function>
+                  <functionIterates name="gi" function="$g" initialValue="(1,1,4)" numIterates="2"/>
+                  <point name="P">$fi[1]</point><point name="Q" extend="$fi[2]"/>
+                  <point name="R" coords="$fi[2]"/><point name="S" extend="$gi[1]"/>
+                  <text name="t">$P $Q $R $S</text>"#;
+        expect {
+            "t.value" = "(1, 2) (2, 3) (2, 3) (1, 2, 4)",
+            "P.numDimensions" = 2, "S.numDimensions" = 3,
+        }
+    }
+
     case "a typed list of its iterates has one entry per iterate" {
         doenet r#"<function name="f">2x</function>
                   <functionIterates name="fi" function="$f" initialValue="1" numIterates="3"/>

@@ -991,13 +991,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "maxNumber=\"\""'
-    cells:
-        ref: "#4379"
-        reason: "an empty maxNumber is an error at the tag (cells-bad-attribute-value), with an error box in the list's place"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "maxNumber=\"\""'
-            - "after the load: unexpected error cells-bad-attribute-value at \"maxNumber=\\\"\\\"\""
 ```
 
 ```yaml case

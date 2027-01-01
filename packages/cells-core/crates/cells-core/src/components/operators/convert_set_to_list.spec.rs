@@ -23,6 +23,14 @@ spec! {
         expect { "m.expr" = "[[a], [b]]", "r.value" = 2, "k.value" = 1, "b.expr" = "b", "n.value" = 0 }
     }
 
+    case "each of its items is an operand, none of the empty set (#4705)" {
+        doenet r#"<convertSetToList name="e">{}</convertSetToList>
+                  <convertSetToList name="s">{3, 4, 3}</convertSetToList>
+                  <sum name="a">$e 2</sum><sum name="b">$s 2</sum>
+                  <max name="m">$s 2</max><count name="n">$s 2</count><count name="z">$e 2</count>"#;
+        expect { "a.value" = 2, "b.value" = 9, "m.value" = 4, "n.value" = 3, "z.value" = 1 }
+    }
+
     case "a set that follows a value" {
         doenet r#"<mathInput name="mi" prefill="{a, b, a}"/>
                   <convertSetToList name="s">$mi</convertSetToList>"#;
