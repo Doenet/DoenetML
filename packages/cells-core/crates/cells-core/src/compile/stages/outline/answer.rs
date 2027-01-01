@@ -1371,8 +1371,9 @@ impl Outlining<'_> {
             .any(|&(_, p)| self.rd().input_named(&self.ar, t, p).is_some());
         let mut values: Vec<(ValueKey, ElemId)> = Vec::new();
         // An input written in it is a response beside what it considers,
+        // or a `<parsons>` in it records (#5244),
         // whether its awards name it or not (ANSWERS-1.2).
-        if !considered.is_empty() {
+        if !(considered.is_empty() && recorders.is_empty()) {
             for &k in &inputs {
                 let row = &self.outlined(t).elems[k.index()];
                 if row.written() != NodeId::NONE && row.component_type.response().is_some() {
@@ -1571,7 +1572,17 @@ impl Outlining<'_> {
     /// own would be compared with, and no input: awards, each a condition
     /// (`<when>`), or one `<when>` that is all its content (#3667).
     fn conditions_alone(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<bool> {
-        if self.dast.attr(el, "response").is_some() || self.rd().hand_graded(el)? {
+        if self.dast.attr(el, "response").is_some() {
+            return Ok(false);
+        }
+        // A `<parsons>`, in it or naming it, is its input (#5244).
+        let recorded = self.rd().has_for_answer_recorder(t, e)
+            || self.rd().elem_children(t, e).into_iter().any(|k| {
+                crate::compile::read::records_on_submit(
+                    self.outlined(t).elems[k.index()].component_type,
+                )
+            });
+        if !recorded && self.rd().hand_graded(el)? {
             return Ok(false);
         }
         let (mut awards, mut whens) = (0, Vec::new());
@@ -1583,6 +1594,8 @@ impl Outlining<'_> {
             }
             if ty.plays(Role::When) {
                 whens.push(node);
+            } else if crate::compile::read::records_on_submit(ty) {
+                // Read by no content, only a `<when>`.
             } else if node != NodeId::NONE
                 && ty.plays(Role::Award)
                 && !self.made_by_reference(node)
@@ -1597,7 +1610,11 @@ impl Outlining<'_> {
         }
         let content = self.rd().answer_content(t, e, el);
         let no_more = |&n: &NodeId| self.rd().is_blank(n) || whens.contains(&n);
-        Ok(content.iter().all(no_more) && (awards == 0) == (whens.len() == 1) && whens.len() <= 1)
+        let checks = awards + whens.len();
+        Ok(content.iter().all(no_more)
+            && (awards == 0 || whens.is_empty())
+            && whens.len() <= 1
+            && (checks > 0 || recorded || !self.rd().for_answer(t, e).is_empty()))
     }
 
     /// Whether award `a` is a condition: a `<when>`, its own or a group's
