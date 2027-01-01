@@ -233,8 +233,23 @@ fn one_choice(d: &Dast, c: NodeId, any: &mut bool, depth: usize) -> bool {
             _ => false,
         },
         (NodeKind::Element, "shuffle" | "sort" | "group") => choices_are_maths(d, c, any, depth),
+        // A bare reference to a choice adds none (choiceInput.choice-reference,
+        // #5866).
+        (NodeKind::Macro, _) => names_a_choice(d, c),
         _ => false,
     }
+}
+
+/// Whether reference `m` names choices alone: every element of its name one.
+fn names_a_choice(d: &Dast, m: NodeId) -> bool {
+    let Some(&name) = d.macro_path(m).last().filter(|_| !d.macro_has_index(m)) else {
+        return false;
+    };
+    let name = d.strings.get(name).trim();
+    let mut named = NodeId::below(d.len())
+        .filter(|&x| d.kind(x) == NodeKind::Element && written(d, x, "name") == Some(name))
+        .peekable();
+    named.peek().is_some() && named.all(|x| d.str(x) == "choice")
 }
 
 /// Whether `n`, a component or a reference to one, holds one math.

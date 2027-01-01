@@ -127,13 +127,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$r"'
             - 'after the load: unexpected warning doenet-w0107 at "<matrix>$r<row>3 4</row></matrix>"'
-    cells:
-        ref: "#5861"
-        reason: "an error in place of the first matrix, and no warning at the second"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$r"'
-            - 'after the load: unexpected error cells-no-default-prop at "<matrix><setup><row name=\"s\">1 2</row></setup>$s</matrix>"'
 ```
 
 ### matrix.size: `numRows` and `numColumns` are its size, whatever is written in it
