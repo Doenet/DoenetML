@@ -188,7 +188,7 @@ describe("the description of a field", () => {
             field("slopeField", [formula("y")], { haveFunction: false }),
             field("slopeField", [undefined]),
             field("slopeField", [formula(["*", "a", "x"])]),
-            field("slopeField", [formula(["/", "x", "y"])]),
+            field("slopeField", [formula(["/", "y", "y"])]),
             field("vectorField", [formula("y")]),
             field("slopeField", [formula("x")], { markLength: 0 }),
             field("vectorField", [formula("x"), formula("x")], {
