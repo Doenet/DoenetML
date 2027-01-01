@@ -19,7 +19,7 @@ a when over two inputs submits both: cells 63 · essential 23 · constant 16 · 
 a when may name the input child: cells 49 · essential 15 · constant 17 · instrs 16 · components 6
 an award may hold its expression in a math: cells 49 · essential 15 · constant 18 · instrs 15 · components 6
 answers with awards count in the credit around them: cells 101 · essential 28 · constant 27 · instrs 41 · components 9
-creditAchieved is the current core's name for credit: cells 53 · essential 15 · constant 17 · instrs 20 · components 6
+creditAchieved is the current core's name for credit: cells 54 · essential 15 · constant 18 · instrs 20 · components 6
 a bare reference to an answer is its submitted response: cells 42 · essential 12 · constant 16 · instrs 13 · components 4
 credits are held from 0 to 1: cells 99 · essential 28 · constant 33 · instrs 36 · components 9
 numbers match within the allowed error: cells 81 · essential 25 · constant 23 · instrs 31 · components 8

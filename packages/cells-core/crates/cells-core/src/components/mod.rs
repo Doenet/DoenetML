@@ -129,6 +129,9 @@ pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 7] = [
     ("constraintUsed", Some(0.0)),
 ];
 
+/// The names a credit has, an answer's or a container's of them.
+pub(crate) const CREDITS: [&str; 3] = ["credit", "creditAchieved", "percentCreditAchieved"];
+
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
 /// planner, or the element is refused.
@@ -1294,11 +1297,20 @@ impl ComponentType {
     /// `creditAchieved` or `percentCreditAchieved`.
     pub fn credit_digits(self, sel: PropSel) -> Option<usize> {
         let digits = self.prop_index("displayDigitsForCreditAchieved")?;
-        ["credit", "creditAchieved", "percentCreditAchieved"]
+        CREDITS
             .iter()
             .filter_map(|n| self.prop_index(n))
             .any(|i| sel == PropSel::At(PropAt::Position(i)))
             .then_some(digits)
+    }
+
+    /// Where a component of the type holds display setting `name` of its
+    /// property at `sel`: a credit's digits are a setting of their own.
+    pub fn setting_of(self, name: &str, sel: Option<PropSel>) -> Option<usize> {
+        let credit = sel
+            .filter(|_| name == "displayDigits")
+            .and_then(|sel| self.credit_digits(sel));
+        credit.or_else(|| self.prop_index(name))
     }
 
     /// Whether the prop at `sel` is one its element types

@@ -1072,7 +1072,7 @@ impl<'c> Stamp<'c> {
         ] {
             let setting = shows_by.and_then(|c| {
                 let ty = self.component_type(c);
-                match ty.prop_index(name) {
+                match ty.setting_of(name, prop.map(|rp| rp.sel)) {
                     Some(pi) => (pi < self.n_public(c)).then(|| self.slot(c, pi)),
                     None => {
                         let op = crate::components::derived::display_echo(ty, name)?;

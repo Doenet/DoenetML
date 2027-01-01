@@ -707,6 +707,11 @@ impl<'c> Builder<'c> {
             Ok((named, None)) => named,
             // An entry of a list (`$l[2]`).
             Ok((Resolved::Comp(list), Some(rp))) => {
+                // A credit, which shows by a setting of its own.
+                if rp.of.credit_digits(rp.sel).is_some() {
+                    self.components.settings_from.entry(row).or_insert(list);
+                    self.components.prop_of.insert(row, rp.name());
+                }
                 if let Some(j) = self.entry_named(rp.sel, p) {
                     self.components.row_of_entry.insert(row, (list, j));
                     if let Some(of) = self.row_at(list, j) {

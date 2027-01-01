@@ -3638,6 +3638,12 @@ impl<'a> Planning<'a> {
                             {
                                 // An entry of a list (`$l[2]`).
                                 rows.push((k as u32, EntryOf::StyleOf(*q)));
+                            } else if k < n
+                                && (plan.prop)
+                                    .is_some_and(|rp| rp.of.credit_digits(rp.sel).is_some())
+                            {
+                                // A credit, shown by its own setting.
+                                rows.push((k as u32, EntryOf::StyleOf(*q)));
                             }
                             1
                         }
@@ -3772,7 +3778,7 @@ impl<'a> Planning<'a> {
     /// names one: an answer, which stands for its response, a prop of it
     /// that is one, or a response it records. What the answer writes as
     /// `displayDigitsForResponses`, else 10
-    /// (answer.display-digits-for-responses).
+    /// (answer.display-digits-for-responses). And those a credit shows by.
     pub(super) fn response_digits(&mut self, t: TemplateId, p: RefId) -> Option<Setting> {
         let plan = &self.ar.refs[p.index()];
         if plan.then.is_some() {
@@ -3782,6 +3788,9 @@ impl<'a> Planning<'a> {
         let mut owner = plan.clone();
         owner.prop = None;
         owner.entries.clear();
+        if let Some(digits) = self.credit_digits(t, p) {
+            return Some(Setting::Of(digits));
+        }
         let owner = self.ar.push_ref(owner);
         let (_, Some((rt, x))) = self.rd.ref_target(&self.ar, t, owner).ok()? else {
             return None;
@@ -3822,6 +3831,17 @@ impl<'a> Planning<'a> {
         let of = self.ar.push_ref(of);
         let held = self.rd.plan_with_prop(&mut self.ar, t, of, NAME);
         held.ok().map(Setting::Of).or(usual)
+    }
+
+    /// The digits a credit shows by, where reference `p` of template `t`
+    /// names one: its component's `displayDigitsForCreditAchieved`.
+    pub(super) fn credit_digits(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let mut owner = self.ar.refs[p.index()].clone();
+        let rp = owner.prop.take()?;
+        rp.of.credit_digits(rp.sel)?;
+        let owner = self.ar.push_ref(owner);
+        let name = "displayDigitsForCreditAchieved";
+        (self.rd.plan_with_prop(&mut self.ar, t, owner, name)).ok()
     }
 
     /// The list a repeat goes over (`for="$l"`), read from template `t`,

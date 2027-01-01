@@ -1170,7 +1170,7 @@ impl<'c> Builder<'c> {
             let setting = match shows_by {
                 Some(c) => {
                     let ty = self.components.component_type[c.index()];
-                    match ty.prop_index(name) {
+                    match ty.setting_of(name, prop.map(|rp| rp.sel)) {
                         Some(pi) => (pi < self.slots().n_public(c)).then(|| self.slot(c, pi)),
                         None => match crate::components::derived::display_echo(ty, name) {
                             Some(op) => {

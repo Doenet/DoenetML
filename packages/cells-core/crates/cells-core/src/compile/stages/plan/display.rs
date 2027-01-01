@@ -793,7 +793,9 @@ impl Planning<'_> {
             let ty = self.rd.ref_target_type(&self.ar, t, p)?;
             // A count is a whole number, shown whole.
             let counts = ty.is_some_and(|ty| ty.is_whole_number_prop(&rp.name()));
+            // A credit has a setting of its own ([`Self::ref_setting`]).
             let shows = !counts
+                && rp.of.credit_digits(rp.sel).is_none()
                 && !crate::document::DISPLAY_SETTINGS.contains(&&*rp.name())
                 && matches!(
                     self.rd.ref_value_kind(&self.ar, t, p),
@@ -2081,11 +2083,20 @@ impl Planning<'_> {
         let d = self.rd.dast;
         let path = d.macro_path(m);
         let of_math = path.len() == 2 && d.strings.get(path[1]) == "math";
-        if path.len() != 1 && !of_math {
+        let of_credit = name == "displayDigits"
+            && path.len() > 1
+            && (path.last())
+                .is_some_and(|&s| crate::components::CREDITS.contains(&d.strings.get(s)));
+        if path.len() != 1 && !of_math && !of_credit {
             return Ok(None);
         }
         if d.macro_has_index(m) {
             return Ok(None);
+        }
+        // A credit's digits are its own setting's (answer.credit-display).
+        if of_credit {
+            let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+            return Ok(self.credit_digits(t, p).map(Source::reference));
         }
         // A select of several named whole has no setting of one value.
         if self.rd.several_picks(&mut self.ar, t, scope, m).is_some() {

@@ -1,5 +1,5 @@
 a document with nothing scored has full credit: cells 9 · essential 0 · constant 9 · instrs 0 · components 2
-the automatic name _document1 names the document: cells 40 · essential 12 · constant 15 · instrs 12 · components 4
+the automatic name _document1 names the document: cells 41 · essential 12 · constant 16 · instrs 12 · components 4
 a paginator's sections count their answers flat: cells 151 · essential 52 · constant 38 · instrs 56 · components 14
 documentWideCheckWork turned on late keeps the answers just submitted: cells 61 · essential 16 · constant 13 · instrs 29 · components 4
 an empty problem carries no weight: cells 55 · essential 13 · constant 23 · instrs 16 · components 5

@@ -125,7 +125,22 @@ impl Document {
             d.digits = 14.0;
             d.decimals = Display::default().decimals;
         }
+        // Of a copy of a credit, the component it is of, which has a
+        // setting for it, not its others' (answer.credit-display).
+        let credited = chain.iter().find_map(|at| {
+            let name = self.components.prop_of.get(at)?;
+            (crate::components::CREDITS.contains(&&**name))
+                .then(|| self.components.settings_from.get(at).copied())?
+        });
         for &at in &chain {
+            if Some(at) == credited
+                && let Some(digits) =
+                    self.own_setting(at, "displayDigitsForCreditAchieved", 1.0, &mut reads)
+            {
+                d.digits = digits;
+                d.decimals = f64::NEG_INFINITY;
+                break;
+            }
             let digits = self
                 .own_setting(at, SETTINGS[0], 1.0, &mut reads)
                 .filter(|&v| !(takes && self.is_type_default(at, SETTINGS[0], v)));
