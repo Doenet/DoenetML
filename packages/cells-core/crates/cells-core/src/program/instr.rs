@@ -770,6 +770,11 @@ pub enum SymKind {
         n: u8,
         /// Whether the order shown is given, else as listed.
         ordered: bool,
+        /// Whether input 0 is what another choice input has chosen
+        /// ([`TextsRanked`](Self::TextsRanked)): none of them is written as
+        /// the missing value, which clears that one, where an empty text
+        /// names none of its choices and is refused.
+        chosen: bool,
     },
     /// The texts chosen, joined by `, `: of `n` ranks, then the `n` texts
     /// they rank (then, `ordered`, the place from 1 of the text shown
@@ -779,7 +784,8 @@ pub enum SymKind {
     /// string ids; it makes a string as a join does. The inverse writes
     /// every rank: from 1, in order, to each text an item of the text asked
     /// names, as [`TextItemsNamed`](Self::TextItemsNamed) finds them, in the
-    /// order shown, and 0 to the rest; a text naming none is refused.
+    /// order shown, and 0 to the rest; a text naming none is refused, and the
+    /// missing value writes 0 to all.
     TextsRanked {
         /// How many texts, at most 64.
         n: u8,
@@ -2786,7 +2792,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::PlaceText { n } | SymKind::PlaceMath { n }) => 2 + *n as usize,
-            OpSpec::Sym(SymKind::TextItemsNamed { n, ordered }) => {
+            OpSpec::Sym(SymKind::TextItemsNamed { n, ordered, .. }) => {
                 1 + (1 + *ordered as usize) * *n as usize
             }
             OpSpec::Sym(SymKind::TextsRanked { n, ordered }) => {
@@ -3282,6 +3288,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextItemsNamed {
                 n: 2,
                 ordered: false,
+                chosen: false,
             }),
             OpSpec::Sym(SymKind::TextsRanked {
                 n: 2,

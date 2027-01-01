@@ -1868,7 +1868,8 @@ impl RequestEngine<'_> {
                         SymKind::TextItemsNamed { .. }
                     ) =>
                 {
-                    let SymKind::TextItemsNamed { n, ordered } = self.program.syms[s.index()].kind
+                    let SymKind::TextItemsNamed { n, ordered, chosen } =
+                        self.program.syms[s.index()].kind
                     else {
                         unreachable!("matched above")
                     };
@@ -1899,6 +1900,10 @@ impl RequestEngine<'_> {
                         })
                         .flatten();
                     match (named, self.sym.texts.as_mut()) {
+                        (Some(named), _) if named.is_empty() && chosen => {
+                            produced.write(inputs[0], crate::program::MISSING);
+                            true
+                        }
                         (Some(named), Some(texts)) => {
                             let joined = texts.intern(&named.join(", "));
                             produced.write(inputs[0], joined);
@@ -1941,13 +1946,14 @@ impl RequestEngine<'_> {
                         };
                         named.as_mut_slice().order_by_key(|&i| place(i));
                     }
+                    let lands = !named.is_empty() || crate::program::is_missing(d);
                     for (i, &rank) in inputs[..n].iter().enumerate() {
                         let at = named.iter().position(|&k| k == i);
-                        if !named.is_empty() {
+                        if lands {
                             produced.write(rank, at.map_or(0.0, |k| (k + 1) as f64));
                         }
                     }
-                    !named.is_empty()
+                    lands
                 }
                 // A list of texts joined from others: each the items where
                 // it stands, for as many as it holds (ACTIONS-1.4).

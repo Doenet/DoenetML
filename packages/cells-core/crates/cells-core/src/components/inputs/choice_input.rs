@@ -1600,6 +1600,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         .into(),
                 ));
             }
+            let of_input = chosen.is_some();
             let text = match chosen {
                 Some(chosen) => chosen,
                 None => crate::components::values::text::text_of(ctx, &mut wiring, p),
@@ -1614,6 +1615,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 OpSpec::Sym(crate::program::SymKind::TextItemsNamed {
                     n: byte(n),
                     ordered: permuted,
+                    chosen: of_input,
                 }),
                 args,
             )
