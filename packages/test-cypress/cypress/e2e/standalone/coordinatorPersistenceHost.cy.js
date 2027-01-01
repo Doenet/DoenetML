@@ -36,6 +36,22 @@ function flushUntilStored(id, text) {
     });
 }
 
+/**
+ * Wait until the host has answered the activity's request for its saved work.
+ * Until then its input may be disabled, and is not drawn so at once, so an
+ * enabled input alone doesn't say that it takes typing (#5943).
+ */
+function waitForHostAnswer(id) {
+    cy.window().then((win) => {
+        cy.wrap(null, { timeout: 30_000 }).should(() => {
+            expect(
+                win.__hostLog.some((e) => e.startsWith(`answered:${id}:`)),
+                `the host answered ${id}: ${JSON.stringify(win.__hostLog)}`,
+            ).to.eq(true);
+        });
+    });
+}
+
 describe(
     "activity coordinator beside a host persistence layer",
     { tags: ["@group1"], retries: 1 },
@@ -49,6 +65,7 @@ describe(
             cy.visit("/coordination-persistence-page.html");
 
             assertActivityRenders("#act1", "One typed:");
+            waitForHostAnswer("act1");
             typeIntoActivity("#act1", "saved by the host");
             assertActivityRenders("#act1", "One typed: saved by the host");
             flushUntilStored("act1", "saved by the host");
@@ -76,6 +93,7 @@ describe(
             assertActivityRenders("#act1", "One typed:");
 
             // Round one reaches the host's store.
+            waitForHostAnswer("act1");
             typeIntoActivity("#act1", "round one");
             assertActivityRenders("#act1", "One typed: round one");
             flushUntilStored("act1", "round one");
