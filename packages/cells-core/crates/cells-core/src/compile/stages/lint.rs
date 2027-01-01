@@ -3148,6 +3148,30 @@ pub(crate) fn holds_content(tag: &str) -> bool {
             .is_some_and(|ty| ty.def().list_item == Some(crate::components::ListItemRole::Section))
 }
 
+/// Whether a reference to a `<label>` directly in `n` is its label, as one
+/// written there is (`<circle>$l</circle>`): in a shape that reads nothing
+/// else of its content. One that reads its content, a point, a line or a
+/// curve of a formula, reads the reference as that.
+pub(in crate::compile) fn label_acts(d: &Dast, n: NodeId) -> bool {
+    match d.str(n) {
+        "circle"
+        | "polygon"
+        | "triangle"
+        | "rectangle"
+        | "regularPolygon"
+        | "polyline"
+        | "lineSegment"
+        | "ray"
+        | "parabola"
+        | "bestFitLine"
+        | "cobwebPolyline"
+        | "regionBetweenCurves"
+        | "regionBetweenCurveXAxis" => true,
+        "curve" | "equilibriumCurve" => d.attr_peek(n, "through").is_some(),
+        _ => false,
+    }
+}
+
 /// Whether a reference to a `<shortDescription>` directly in a `<{tag}>`
 /// acts as one written there: it names the component, or, where content
 /// is, does nothing (shortDescription.setup, shortDescription.stray).

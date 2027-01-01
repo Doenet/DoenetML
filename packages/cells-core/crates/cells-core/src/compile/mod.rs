@@ -307,9 +307,15 @@ fn compile_once(
     dast.write_matrix_input_children();
     dast.write_fraction_input_extends();
     dast.write_joined_refs();
-    dast.write_short_description_refs(
+    dast.write_refs_as(
+        "shortDescription",
         &stages::outline::description_refs(&dast, "shortDescription"),
-        stages::lint::short_description_acts,
+        |d, n| stages::lint::short_description_acts(d.str(n)),
+    );
+    dast.write_refs_as(
+        "label",
+        &stages::outline::description_refs(&dast, "label"),
+        stages::lint::label_acts,
     );
     dast.append_case_lists();
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {

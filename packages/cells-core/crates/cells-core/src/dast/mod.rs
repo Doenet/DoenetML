@@ -1775,21 +1775,23 @@ impl Dast {
             && !starts(&self.idx_c_start, &self.idx_c_count)
     }
 
-    /// Writes each reference to a `<shortDescription>` that stands directly
-    /// in what `takes` one, or in what holds content and takes none, as the
-    /// `<shortDescription extend="$sd"/>` it acts as (shortDescription.setup,
-    /// shortDescription.stray, #4222), at the reference's own node. The
-    /// version hash stays the document's.
-    pub(crate) fn write_short_description_refs(
+    /// Writes each of `refs`, references to a `<tag>`, that stands directly
+    /// in an element where it acts as one, as `takes` says, as the
+    /// `<tag extend="$sd"/>` it acts as, at the reference's own node: a
+    /// `<shortDescription>` in what takes one, or in what holds content and
+    /// takes none (shortDescription.setup, shortDescription.stray, #4222),
+    /// and a `<label>` in a shape. The version hash stays the document's.
+    pub(crate) fn write_refs_as(
         &mut self,
+        tag: &str,
         refs: &crate::fx::HashSet<NodeId>,
-        takes: impl Fn(&str) -> bool,
+        takes: impl Fn(&Dast, NodeId) -> bool,
     ) {
         if refs.is_empty() {
             return;
         }
         let found: Vec<NodeId> = NodeId::below(self.len())
-            .filter(|&p| self.kind(p) == NodeKind::Element && takes(self.str(p)))
+            .filter(|&p| self.kind(p) == NodeKind::Element && takes(self, p))
             .flat_map(|p| self.children(p).iter().copied())
             .filter(|c| refs.contains(c))
             .collect();
@@ -1803,10 +1805,7 @@ impl Dast {
                 hash: self.hash_all(),
             });
         }
-        let (tag, extend) = (
-            self.intern_late("shortDescription"),
-            self.intern_late("extend"),
-        );
+        let (tag, extend) = (self.intern_late(tag), self.intern_late("extend"));
         for n in found {
             let i = n.index();
             let m = NodeId::from_index(self.len());
