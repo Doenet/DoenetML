@@ -3628,7 +3628,7 @@ mod arity {
                     SymKind::PiecewisePieces => 133,
                     SymKind::PiecesIn => 175,
                     SymKind::Applied => 152,
-                    SymKind::Within { .. } => 184,
+                    SymKind::Within { .. } => 185,
                     SymKind::Unapplied => 154,
                     SymKind::OnFunction { .. } => 156,
                     SymKind::IntervalEnds { .. } => 157,
@@ -3662,7 +3662,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 213;
+    const N_TAGS: usize = 214;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
