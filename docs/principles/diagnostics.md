@@ -4991,12 +4991,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: no error at "$l[1]"'
             - 'after the load: no error at "$t.categories[1]"'
-    cells:
-        ref: "#3075"
-        reason: "an index into the categories of an always empty tally is a silent `＿`"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "$t.categories[1]"'
 ```
 
 ```yaml case

@@ -16993,6 +16993,17 @@ impl SourceReader<'_> {
                 Some(k) if k >= 1 => Some((*x, k as usize)),
                 _ => return false,
             },
+            // One of a list of points of different sizes.
+            [Step::Elem(x), Step::Iter(index), Step::Elem(_)]
+                if crate::components::values::over_value::is_over_value(
+                    self.elem(self.template_up(t, plan.hops), *x).component_type,
+                ) =>
+            {
+                match index.constant_value() {
+                    Some(k) if k >= 1 => Some((*x, k as usize)),
+                    _ => return false,
+                }
+            }
             steps if (steps.iter()).all(|s| matches!(s, Step::Elem(_) | Step::Iter(_))) => None,
             _ => return false,
         };
@@ -17010,6 +17021,14 @@ impl SourceReader<'_> {
         if let Some((x, k)) = item {
             let rt = self.template_up(t, plan.hops);
             if let Some(n) = self.written_list_piece_dims(rt, x, k, &[])
+                && j >= n
+            {
+                self.error_no_coordinate(ar, m, n, 1);
+                return true;
+            }
+            // One written in it as a component (`$pl[1].z`).
+            if let Some(x) = self.point_written_at(rt, x, k)
+                && let Some(n) = self.fixed_coordinates(ar, rt, x)
                 && j >= n
             {
                 self.error_no_coordinate(ar, m, n, 1);
@@ -17034,6 +17053,29 @@ impl SourceReader<'_> {
             return true;
         }
         false
+    }
+
+    /// The point or vector written as element child `k`, 1 the first, of
+    /// list `x` of template `t`, where as many are written before it and
+    /// nothing else. By what is written: a list of points of different
+    /// sizes holds references to them, no longer the points.
+    fn point_written_at(&self, t: TemplateId, x: ElemId, k: usize) -> Option<ElemId> {
+        let (row, d) = (self.elem(t, x), self.dast);
+        if row.node == NodeId::NONE || (row.extend.is_some() && !row.cloned) {
+            return None;
+        }
+        let elems = &self.outlined(t).elems;
+        let mut points = (d.children(row.node).iter())
+            .filter(|&&c| d.kind(c) != NodeKind::Text || !d.str(c).trim().is_empty())
+            .map(|&c| {
+                let i = elems.iter().position(|el| el.node == c)?;
+                RefProp::named(elems[i].component_type, "xs")
+                    .is_some_and(|xs| xs.sel.is_list_parts())
+                    .then(|| ElemId::from_index(i))
+            });
+        (points.by_ref().take(k - 1))
+            .all(|x| x.is_some())
+            .then(|| points.next()?)?
     }
 
     /// The error at reference `m`, to a coordinate past the `dims` there

@@ -1520,6 +1520,32 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// Whether element `x` of template `t` writes no `categories` and
+    /// counts only references to lists that are always empty.
+    fn finds_none(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+    ) -> bool {
+        let (row, d) = (self.rd.own_row(t, x), self.rd.dast);
+        if row.node == NodeId::NONE
+            || row.extend.is_some()
+            || d.attr_peek(row.node, "categories").is_some()
+            || d.attr_peek(row.node, "copy").is_some()
+        {
+            return false;
+        }
+        self.parsed.record_ref(t, x).is_some_and(|record| {
+            record.list_pieces().iter().all(|piece| match *piece {
+                ListPiece::Reference(q) => {
+                    self.splice_within(t, q, visiting, false) == Splice::Entries(0)
+                }
+                _ => false,
+            })
+        })
+    }
+
     /// [`Self::splice_within`] of reference `p`, which reads `at`.
     fn splice_at(
         &self,
@@ -1592,6 +1618,20 @@ impl<'a> Planning<'a> {
             && (1..=rp.sel.parts().len()).contains(&n)
         {
             return Splice::Entries(n);
+        }
+        // The categories a tally finds in what it counts: none, where that
+        // is always empty (#3075).
+        if let Some(rp) = plan.prop
+            && rp.of == ty
+            && matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+            && &*rp.name() == "categories"
+            && self.finds_none(rt, x, visiting)
+        {
+            return match &plan.entries[..] {
+                [] => Splice::Entries(0),
+                [only] if only.index.constant_value().is_some() => Splice::Nothing,
+                _ => Splice::Value,
+            };
         }
         // A math's `list`, its entries: as many as it holds, when it holds
         // them in cells of its own (`$g[1].list`, #3163).

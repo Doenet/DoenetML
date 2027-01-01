@@ -116,3 +116,30 @@ fn of_a_list_read_as_a_response() {
         assert_eq!(errors(&doc), ["$l[3]"], "{doc}");
     }
 }
+
+/// Of a point written as a component in a list of points.
+#[test]
+fn of_a_point_in_a_list() {
+    let of = |refs: &str| {
+        errors(&format!(
+            r#"<mathInput name="m"/><point name="A">(1,2)</point><list type="point" name="pl"><point>(1,2)</point><point>(3,4,5)</point><point>$m</point><point>(1,2)</point></list><p>{refs}</p>"#
+        ))
+    };
+    assert_eq!(
+        of("$pl[1].y $pl[1].z $pl[2].z $pl[3].z $pl[4].z"),
+        ["$pl[1].z", "$pl[4].z"]
+    );
+}
+
+/// A tally of what is always empty finds no category; one of what a button
+/// fills may (#3075).
+#[test]
+fn of_a_category_of_an_empty_tally() {
+    let list = r#"<list name="l"/><tally name="t">$l</tally><p>$t.categories[1]</p>"#;
+    assert_eq!(errors(list), ["$t.categories[1]"]);
+    let filled = format!(r#"{list}<updateValue target="$l" newValue="3"/>"#);
+    assert!(errors(&filled).is_empty());
+    assert!(
+        errors(r#"<list name="l"/><tally name="t">$l 3</tally><p>$t.categories[1]</p>"#).is_empty()
+    );
+}

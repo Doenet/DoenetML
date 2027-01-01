@@ -378,12 +378,6 @@ expectedFailures:
             - "after the load: p4 shows"
             - 'after the load: no error at "$empty.categories[1]"'
             - 'after the load: unexpected info doenet-i0054 at "<point extend=\"$empty.categories[1]\"/>"'
-    cells:
-        ref: "#3075"
-        reason: "an index into the categories of an always empty tally is a silent blank"
-        fails:
-            - "after the load: p4 shows"
-            - 'after the load: no error at "$empty.categories[1]"'
 ```
 
 ```yaml case
