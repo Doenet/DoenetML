@@ -181,12 +181,6 @@ expectedFailures:
             - 'after the load: $c.parMin is'
             - 'after the load: $c.parMax is'
             - 'after the load: no info at "<graph xMin'
-    cells:
-        ref: "#5649"
-        reason: "the range runs from 8 to -6"
-        fails:
-            - 'after the load: $c.parMin is'
-            - 'after the load: $c.parMax is'
 ```
 
 ```yaml case

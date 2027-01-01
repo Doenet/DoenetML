@@ -6498,12 +6498,6 @@ expectedFailures:
         reason: "the entries of a list of booleans aren't drawn"
         fails:
             - 'after the load: renders h: draws: 0 drawn'
-    cells:
-        ref: "#5979"
-        reason: "a boolean isn't drawn"
-        fails:
-            - 'after the load: renders g: draws: 0 drawn'
-            - 'after the load: renders h: draws: 0 drawn'
 ```
 
 ```yaml case

@@ -4710,13 +4710,6 @@ expect:
         - { level: error, marks: '<choiceInput extend="$ci" selectMultiple/>', quotes: ["$ci", selectMultiple] }
         - { level: error, marks: '<choiceInput extend="$cm" selectMultiple="false"/>', quotes: ["$cm", selectMultiple] }
 expectedFailures:
-    cells:
-        ref: "#5970"
-        reason: "selectMultiple on an extend is taken silently"
-        fails:
-            - 'after the load: p shows'
-            - 'no error at "<choiceInput extend=\"$ci\" selectMultiple/>"'
-            - 'no error at "<choiceInput extend=\"$cm\" selectMultiple=\"false\"/>"'
     js:
         ref: "#5970"
         reason: "selectMultiple on an extend is taken silently"

@@ -2102,11 +2102,6 @@ expect:
     renders: { c: { kind: chart, spoken: ["1: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96"] } }
     diagnostics: [{ level: info, marks: '<chart name="c" type="box" yMin="0" yMax="50">44 55 58 60 62 65 66 70 72 96</chart>' }]
 expectedFailures:
-    cells:
-        ref: "#5585"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<chart name'
     js:
         ref: "#5585"
         reason: "no info"

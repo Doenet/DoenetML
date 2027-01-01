@@ -6079,12 +6079,6 @@ steps:
     - do: load
       variant: 3
       expect: { shows: "«≠a» «b2», «c2» «d2», «e2» «f2» 3 [«≠a» «b2»] «g2» «h2», «i2» «j2», «k2» «l2» «m2» «n2», «o2» «p2» 3 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "variants 1 and 2 happen to draw the same order of the three groups; the other two shuffles differ"
-        fails:
-            - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -7805,6 +7799,11 @@ expect:
     showsOf: [{ name: p, shows: "2 (5, 6) | 2 \\langle 5, 6 \\rangle | 2 ⟨a,b⟩" }]
 expectedFailures:
     js:
+        ref: "#5979"
+        reason: "an info for an entry whose commas are inside brackets"
+        fails:
+            - 'after the load: unexpected info doenet-i0065'
+    cells:
         ref: "#5979"
         reason: "an info for an entry whose commas are inside brackets"
         fails:
@@ -11546,6 +11545,11 @@ expectedFailures:
         reason: "an info for an entry whose commas are inside brackets"
         fails:
             - 'after the load: unexpected info doenet-i0065'
+    cells:
+        ref: "#5979"
+        reason: "an info for an entry whose commas are inside brackets"
+        fails:
+            - 'after the load: unexpected info doenet-i0065'
 ```
 
 ```yaml case
@@ -11603,6 +11607,11 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<vector>(5,6)</vector>"'
             - 'after the load: unexpected warning doenet-w0107 at "$rVector"'
+    cells:
+        ref: "#5979"
+        reason: "an info for an entry whose commas are inside brackets"
+        fails:
+            - 'after the load: unexpected info doenet-i0065'
 ```
 
 ```yaml case
@@ -15899,6 +15908,13 @@ expectedFailures:
             - 'after the load: renders h: values'
             - 'after the load: renders d: values'
             - 'unexpected info doenet-i0054'
+    cells:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: renders d: values'
+            - 'after the load: renders g: values'
+            - 'after the load: renders h: values'
 ```
 
 ```yaml case
@@ -15982,6 +15998,12 @@ steps:
       expect: { renders: { b: { values: [{ textColor: green }, { textColor: green }, { as: display, textColor: black }] }, d: { values: [{ textColor: green }] }, e: { values: [{ textColor: green }] } } }
 expectedFailures:
     js:
+        ref: "#5975"
+        reason: "a collect goes by the tag, a math or a number"
+        fails:
+            - 'after the load: renders b: values'
+            - 'after step 1 (setBoolean): renders b: values'
+    cells:
         ref: "#5975"
         reason: "a collect goes by the tag, a math or a number"
         fails:
