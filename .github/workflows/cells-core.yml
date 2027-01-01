@@ -73,6 +73,11 @@ jobs:
                   workspaces: packages/cells-core
 
             - name: Build the parser and run the tests
+              # Every test file is a binary of its own, nearly 800 of them:
+              # without symbols they take about 20 GB, not 26. Not in the job's
+              # `env`, as the wasm32 step's wasm-bindgen needs the symbols.
+              env:
+                  CARGO_PROFILE_TEST_STRIP: symbols
               run: npm test -w @doenet/cells-core
 
             # What a browser computes: tests/determinism.rs again, on wasm32,
