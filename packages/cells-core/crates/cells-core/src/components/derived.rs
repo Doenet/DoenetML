@@ -1436,8 +1436,8 @@ pub(crate) const DERIVED: &[Derived] = &[
         },
         &["expr"],
     ),
-    // A matrix's rows and columns (CORE-REQUESTS row 73): `$A.rows[1]`
-    // a matrix of one row, `$A.columns[2][2]` an entry ([`matrix_line`]);
+    // A matrix's rows and columns (CORE-REQUESTS row 73, #3495):
+    // `$A.rows[1]` a vector, `$A.columns[2][2]` an entry ([`matrix_line`]);
     // a matrix input's, of the matrix it holds, as the current core's
     // (#2866).
     Derived {
@@ -2266,8 +2266,8 @@ pub(crate) fn indexed_in_handle(op: u8) -> bool {
 }
 
 /// The operator derived prop `op` is read through when `entries` indices
-/// follow it: a matrix's (`$mi.matrix[2]`) one index names a row, a 1 by
-/// n matrix, as its `rows` does (#2996); any other prop, its own.
+/// follow it: a matrix's (`$mi.matrix[2]`) one index names a row, a
+/// vector, as its `rows` does (#2996); any other prop, its own.
 pub(crate) fn indexed_spec(op: u8, entries: usize) -> OpSpec {
     match DERIVED[op as usize].spec {
         OpSpec::Sym(SymKind::AsMatrix) if entries == 1 => {
@@ -2301,6 +2301,16 @@ pub(crate) fn matrix_line(op: u8) -> Option<bool> {
         OpSpec::Sym(SymKind::MatrixLines { cols }) => Some(cols),
         _ => None,
     }
+}
+
+/// The prop that counts the maths prop `rp` holds as one value, a list of
+/// them: an eigenDecomposition's eigenvectors, a matrix's rows or columns.
+pub(crate) fn maths_count(rp: &crate::compile::api::RefProp) -> Option<&'static str> {
+    if let PropSel::Derived { op, .. } = rp.sel {
+        return matrix_line(op).map(|columns| if columns { "numColumns" } else { "numRows" });
+    }
+    (rp.of == ComponentType::EigenDecomposition && rp.name() == "eigenvectors")
+        .then_some("numEigenvectors")
 }
 
 /// The kind of style description type `ty` has and the noun it names

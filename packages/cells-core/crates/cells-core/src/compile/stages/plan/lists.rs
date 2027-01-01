@@ -5639,7 +5639,7 @@ pub(in crate::compile) fn is_value_list(ty: ComponentType, points: bool) -> bool
 
 /// Whether the entries of a list of type `ty` are what it is written with,
 /// in that order: a list of values, not one that orders or computes them.
-fn in_written_order(ty: ComponentType) -> bool {
+pub(in crate::compile) fn in_written_order(ty: ComponentType) -> bool {
     use crate::components::Role;
     [
         Role::NumberValues,

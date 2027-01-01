@@ -1950,9 +1950,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             cols,
             lines,
             width,
+            sized,
         } => {
             use crate::sym::engine::MatrixFit;
-            let fit = MatrixFit::of(engine, by, (rows, cols), (lines, width), &v);
+            let n = OpSpec::Sym(kind).arity();
+            let asked = sized.then(|| (v(n - 2), v(n - 1)));
+            let fit = MatrixFit::of(engine, by, (rows, cols), asked, (lines, width), &v);
             out[0] = engine.fitted_matrix(&fit, &v).to_value();
         }
         SymKind::MatrixSizeList => {

@@ -21,12 +21,6 @@ fn coords_and_a_right_hand_side_read_their_shape_as_a_math() {
     // `numListItems` counts in a math's words for `numDimensions` (#3585).
     assert_eq!(codes, ["cells-renamed-prop"; 2]);
     let shown = |n| doc.rendered_text(doc.resolve_path(n).unwrap());
-    assert_eq!(
-        shown("a"),
-        "3, 4; 2; [[3], [4]]; [[3]]; [[3], [4]]; 2, 1; 2; 1"
-    );
-    assert_eq!(
-        shown("b"),
-        "5, 6; 2; [[5], [6]]; [[6]]; [[5], [6]]; 2, 1; 2; 1"
-    );
+    assert_eq!(shown("a"), "3, 4; 2; [[3], [4]]; (3); (3, 4); 2, 1; 2; 1");
+    assert_eq!(shown("b"), "5, 6; 2; [[5], [6]]; (6); (5, 6); 2, 1; 2; 1");
 }

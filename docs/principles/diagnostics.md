@@ -4111,13 +4111,6 @@ expect:
             { level: error, marks: $n.foo },
             { level: error, marks: $nothing },
         ]
-expectedFailures:
-    cells:
-        ref: "#4234"
-        reason: "a sum with one item in error is a blank, not a sum that holds it"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case

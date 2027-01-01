@@ -1045,7 +1045,11 @@ impl<'s, 'a> Types<'s, 'a> {
                         _ => shape,
                     };
                     self.leaf_shapes.insert(p, shape);
-                    cells.types.contains(&PortType::Text)
+                    // A list of texts is each the expression it writes
+                    // (#4279); not yet one of a length the tick finds, nor
+                    // in math lowered to numbers.
+                    let each_read = shaped && matches!(shape, LeafShape::List { .. });
+                    !each_read && cells.types.contains(&PortType::Text)
                 }
                 // One text is the expression or the number it writes.
                 None => {

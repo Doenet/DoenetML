@@ -195,20 +195,6 @@ expectedFailures:
         fails:
             - 'no info at "numRows=\"$r\""'
             - 'no info at "numColumns=\"$c\""'
-    cells:
-        ref: "#2965, #5180"
-        reason: "a size from a reference is refused; no info at load where a reader could cause it"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'no info at "numRows=\"$r\""'
-            - 'no info at "numColumns=\"$c\""'
-            - 'unexpected error cells-unsupported at "<matrix name=\"A\" numRows=\"$r\" numColumns=\"$c\"><row>a b c</row><row>d e f</row></matrix>"'
-            - 'unexpected error cells-unsupported at "<matrix numRows=\"$r\" numColumns=\"$c\"><column>a d</column><column>b e</column><column>c f</column></matrix>"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): q shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -328,14 +314,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: unexpected error  at "$A.rows.numItems": Cannot read properties of undefined (reading ''defaultValue'')'
             - 'after the load: unexpected error  at "$A.columns.numItems": Cannot read properties of undefined (reading ''defaultValue'')'
-    cells:
-        ref: "#3495"
-        reason: "an entry of one is a matrix, not a vector, and numItems after either is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'unexpected error cells-path-too-deep at "$A.rows.numItems"'
-            - 'unexpected error cells-path-too-deep at "$A.columns.numItems"'
 ```
 
 ```yaml case

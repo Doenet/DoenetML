@@ -329,4 +329,13 @@ spec! {
                   <text name="p">$a; $b; $c; $d; $e; $f</text>"#;
         expect { "p.value" = "0.3; 2/3; 2/3; 1/2; max(1/2, x); min(2, ＿)" }
     }
+
+    // An operand a reference in error names is a blank (DIAGNOSTICS-2.4,
+    // #4234), as a `<math/>` is.
+    case "an operand that names nothing is a blank" {
+        doenet r#"<sum name="a">$nothing 3</sum><product name="b">$nothing 3</product><max name="c">$nothing 3</max>
+                  <text name="p">$a; $b; $c</text>"#;
+        expect { "p.value" = "＿ + 3; ＿ * 3; max(＿, 3)" }
+        diagnostics ["doenet-e0104", "doenet-e0104", "doenet-e0104"]
+    }
 }

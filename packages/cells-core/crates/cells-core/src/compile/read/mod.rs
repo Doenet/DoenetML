@@ -67,7 +67,8 @@ pub(in crate::compile) use maths::{infinite_end_written, no_value_in_math};
 pub(in crate::compile) use reader::{Arenas, Reader, SourceReader, StyleFallback, WrittenAt};
 pub(in crate::compile) use rebase::{Rewriter, enters_template, respelled};
 pub(in crate::compile) use refs::{
-    GridLines, is_index_expr, names_an_entry, names_grid_cells, names_grid_place, record_read,
+    GridLines, is_index_expr, named_entry, names_an_entry, names_grid_cells, names_grid_place,
+    record_read,
 };
 pub(in crate::compile) use source::{Description, description_name};
 pub(in crate::compile) use types::Typed;

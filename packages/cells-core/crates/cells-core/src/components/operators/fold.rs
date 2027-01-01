@@ -178,7 +178,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     }
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
-    let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
+    // An operand in error, which names nothing, is a blank math among them
+    // (`＿+3`, VALUES-1.3, #4234): no operand's type says so, and as numbers
+    // the whole would be a blank.
+    let in_error = pieces
+        .iter()
+        .any(|p| matches!(p, ListEntry::Ref(q) if ctx.is_nothing(*q)));
+    let kind = match Kind::forced(attrs.forceSymbolic, attrs.forceNumeric) {
+        Kind::ByOperands if in_error => Kind::Symbolic,
+        kind => kind,
+    };
     let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
     let post = over_math::simplify_post(simplify, attrs.expand);
     let read = over_math::operand_reading(ctx);

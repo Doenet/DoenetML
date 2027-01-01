@@ -41,7 +41,9 @@ fn a_repeat_of_inputs_is_a_blank_for_each_and_one_error() {
     }
     check(&format!("<list>{INPUTS} 1</list>"), "＿, ＿, 1", e);
     check(&format!("<sort>{INPUTS} 1</sort>"), "1, ＿, ＿", e);
-    check(&format!("<sum>{INPUTS}</sum>"), "＿", e);
+    // A blank is an operand with no value, so the sum is an expression of
+    // them (DIAGNOSTICS-2.4, #4234).
+    check(&format!("<sum>{INPUTS}</sum>"), "＿ + ＿", e);
     check(
         r#"<list type="text"><repeat for="1 2"><group><textInput/></group></repeat> a</list>"#,
         "＿, ＿, a",

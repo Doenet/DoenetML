@@ -3332,6 +3332,7 @@ impl RequestEngine<'_> {
                         cols,
                         lines,
                         width,
+                        sized,
                     } = self.program.syms[s.index()].kind =>
                 {
                     let n = crate::program::OpSpec::Sym(kind).arity();
@@ -3344,6 +3345,7 @@ impl RequestEngine<'_> {
                         engine,
                         by,
                         (rows, cols),
+                        sized.then(|| (value(n - 2), value(n - 1))),
                         (lines, width),
                         &value,
                     );

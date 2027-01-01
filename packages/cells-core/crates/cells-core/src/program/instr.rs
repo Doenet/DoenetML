@@ -1326,9 +1326,8 @@ pub enum SymKind {
     /// (#2996). One-way.
     MatrixSizeList,
     /// Input 0 a math read as [`SymKind::AsMatrix`] reads it: the list of
-    /// its rows, each a matrix of one row, or with `cols` of its columns,
-    /// each a matrix of one column: a matrix's `rows` and `columns`
-    /// (CORE-REQUESTS row 73). One-way.
+    /// its rows, each a vector, or with `cols` of its columns: a matrix's
+    /// `rows` and `columns` (CORE-REQUESTS row 73, #3495). One-way.
     MatrixLines {
         /// Its columns, not its rows.
         cols: bool,
@@ -1340,8 +1339,10 @@ pub enum SymKind {
     /// then how many entries each has and one more, 0 while it isn't there,
     /// then `width` entries of each, those past its own filled in. Of one
     /// math, then that math, then an entry for each place of the size
-    /// written, where it is filled in. Its inverse writes each entry that
-    /// changes.
+    /// written, where it is filled in. With `sized`, then how many rows and
+    /// columns are asked for, in place of `rows` and `cols`: a whole number
+    /// a matrix may have, anything else as if not written (ATTRIBUTES-1.2,
+    /// #2965). Its inverse writes each entry that changes.
     MatrixFit {
         /// What it is of.
         by: MatrixBy,
@@ -1353,6 +1354,8 @@ pub enum SymKind {
         lines: u32,
         /// How many entries of each it reads.
         width: u32,
+        /// Whether its size is two last inputs.
+        sized: bool,
     },
     /// A style's text prop (ADR 0126, decision 2): of
     /// `Program::style_texts[list]`, the words input 0, a `styleNumber`,
@@ -2819,13 +2822,19 @@ impl OpSpec {
                 cols,
                 lines,
                 width,
-            }) => match by {
-                MatrixBy::Whole => {
-                    let (rows, cols) = (*rows as usize, *cols as usize);
-                    2 + (rows + (rows == 0) as usize) * (cols + (cols == 0) as usize)
-                }
-                MatrixBy::Rows | MatrixBy::Columns => 1 + *lines as usize * (1 + *width as usize),
-            },
+                sized,
+            }) => {
+                let held = match by {
+                    MatrixBy::Whole => {
+                        let (rows, cols) = (*rows as usize, *cols as usize);
+                        2 + (rows + (rows == 0) as usize) * (cols + (cols == 0) as usize)
+                    }
+                    MatrixBy::Rows | MatrixBy::Columns => {
+                        1 + *lines as usize * (1 + *width as usize)
+                    }
+                };
+                held + if *sized { 2 } else { 0 }
+            }
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
             OpSpec::Sym(SymKind::FitPoints) => 1,
             OpSpec::Sym(SymKind::SequenceTerm) => 3,
@@ -3377,6 +3386,7 @@ mod arity {
                 cols: 2,
                 lines: 2,
                 width: 2,
+                sized: false,
             }),
             OpSpec::Sym(SymKind::StyleText { list: 0 }),
             OpSpec::Sym(SymKind::Eigen),

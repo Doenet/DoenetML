@@ -3619,14 +3619,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "3|3|3|1, 1 1 1 1|true" }, { name: q, shows: "true, true" }] }
 steps:
     - { do: typeMath, name: a, value: x, expect: { showsOf: [{ name: p, shows: "x + 2|x + 2|x + 2|1, 1 1 1 1|false" }, { name: q, shows: "false, false" }] } }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a repeat's item over the results is a number, which has no isNumeric"
-        fails:
-            - "after the load: q shows"
-            - 'unexpected error doenet-e0106 at "$v.isNumeric"'
-            - "after step 1 (typeMath): q shows"
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -12886,13 +12878,6 @@ principle: [VALUES-2.7, LISTS-2.9]
 name: a list of texts in brackets in a math is its texts read as maths
 doenetML: <setup><list name="tl" type="text"><text>1</text> <text>abc</text><text>3x</text></list></setup><p><math>($tl)</math>|<text>$tl</text></p>
 expect: { shows: "(1, a b c, 3 x)|1, abc, 3x" }
-expectedFailures:
-    cells:
-        ref: "#4279"
-        reason: "a text in a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>($tl)</math>"'
 ```
 
 ```yaml case

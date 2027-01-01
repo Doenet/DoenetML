@@ -56,7 +56,7 @@ spec! {
         // What a reader types may have no second row: an info at load
         // (DIAGNOSTICS-2.9, #5180).
         diagnostics["doenet-i0054"]
-        expect { "r.expr" = "[[2]]" }
+        expect { "r.expr" = "(2)" }
     }
 
     // A prefillLatex naming an element is the LaTeX that element writes

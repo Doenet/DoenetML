@@ -711,6 +711,12 @@ impl<'a> SourceReader<'a> {
             let count = RefProp::of(rp.of, rp.of.resolve_prop(name)?);
             return Some((count, EntryIndex::IN_HANDLE, EntryKind::Text));
         }
+        // A list of maths in one value: an eigenDecomposition's eigenvectors,
+        // a matrix's rows (#2965, #3495).
+        if let Some(name) = crate::components::derived::maths_count(&rp) {
+            let count = RefProp::named(rp.of, name)?;
+            return Some((count, EntryIndex::ITEM, EntryKind::Math));
+        }
         let seq = self.live_sequence(ar, t, p).filter(|s| s.several)?;
         let kind = match rp.of.sel_type(rp.sel)? {
             PropType::ListOf(e) => match PropType::Is(e).value_kind()? {
@@ -9052,6 +9058,22 @@ impl<'a> SourceReader<'a> {
                             // one of its named sequences, `$s.means[2]` (ADR
                             // 0086).
                             let named = matches!(sel, Some(PropSel::At(PropAt::Sequence(_))));
+                            // `$A.rows.numItems`, `$A.columns.numItems`: how
+                            // many it has (LISTS-1.3, #3495).
+                            if let Some(PropSel::Derived { op, .. }) = sel
+                                && let Some(columns) = crate::components::derived::matrix_line(op)
+                                && i + 2 == parts.len()
+                                && d.part_indices(part).next().is_none()
+                                && d.strings.get(names[i + 1]).trim() == "numItems"
+                                && d.part_indices(parts[i + 1]).next().is_none()
+                                && let Some(count) = RefProp::named(
+                                    component_type,
+                                    if columns { "numColumns" } else { "numRows" },
+                                )
+                            {
+                                prop = Some(count);
+                                break;
+                            }
                             if named
                                 || sel == Some(PropSel::At(PropAt::List))
                                     && component_type.list_width() == 1
@@ -16871,7 +16893,7 @@ pub(in crate::compile) fn is_names_nothing(e: &Error) -> bool {
 
 /// The entry the current core's name for one names (`x`, `y`, `z`; `x1`,
 /// `x2`, ...): its number, 1-based.
-fn named_entry(name: &str) -> Option<i64> {
+pub(in crate::compile) fn named_entry(name: &str) -> Option<i64> {
     match name {
         "x" => Some(1),
         "y" => Some(2),
@@ -18318,6 +18340,19 @@ impl SourceReader<'_> {
         } else {
             EntryIndex::INSIDE
         }
+    }
+
+    /// The most entries an item of value list `e` of template `t` is
+    /// written with; none where the first isn't written with its entries.
+    pub(in crate::compile) fn most_written_entries(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<usize> {
+        (1..)
+            .map_while(|k| self.written_item_entries(ar, t, e, k, &[]))
+            .max()
     }
 
     /// How many entries item `k` (from 1) of value list `e` of template

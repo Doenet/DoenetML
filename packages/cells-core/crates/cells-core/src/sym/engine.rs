@@ -599,15 +599,26 @@ fn input_math(engine: &mut Engine, x: f64) -> Handle {
 
 impl MatrixFit {
     /// Of the operator whose inputs `value` gives, by position, for a
-    /// matrix of `asked` rows and columns, each 0 where not written.
+    /// matrix of `written` rows and columns, each 0 where not written, or of
+    /// as many as the values `asked` say: one that is no size a matrix has
+    /// is as if not written.
     pub fn of(
         engine: &mut Engine,
         by: MatrixBy,
-        asked: (u32, u32),
+        written: (u32, u32),
+        asked: Option<(f64, f64)>,
         (lines, width): (u32, u32),
         value: &dyn Fn(usize) -> f64,
     ) -> MatrixFit {
-        let own = (asked.0.max(1), asked.1.max(1));
+        let own = (written.0.max(1), written.1.max(1));
+        let asked = asked.map_or(written, |(rows, cols)| {
+            let size = |v: f64| {
+                let n = crate::program::js_round(v);
+                let takes = (1.0..=crate::limits::MAX_MATRIX_ENTRIES as f64).contains(&n);
+                if takes { n as u32 } else { 0 }
+            };
+            (size(rows), size(cols))
+        });
         let mut fit = MatrixFit {
             by,
             lines: Vec::new(),
@@ -1830,24 +1841,20 @@ impl Engine {
     }
 
     /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
-    /// each a matrix of one row; with `cols`, of its columns, each a matrix
-    /// of one column: a matrix's `rows` and `columns` (CORE-REQUESTS row
-    /// 73).
+    /// each a vector of its entries; with `cols`, of its columns, each one
+    /// too: a matrix's `rows` and `columns` (math.entries, #3495).
     pub fn matrix_lines(&mut self, h: Handle, cols: bool) -> Handle {
         let m = self.as_matrix(h);
         let lines = match &self.exprs[m.index()] {
             Expr::Matrix(m) => {
                 let (r, c) = (m.rows(), m.cols());
                 let at = |i: u32, j: u32| m.entries()[(i * c + j) as usize].clone();
-                if cols {
-                    (0..c)
-                        .map(|j| me::Mat::new(r, 1, (0..r).map(|i| at(i, j)).collect()))
-                        .collect::<Vec<_>>()
+                let lines: Vec<Vec<Expr>> = if cols {
+                    (0..c).map(|j| (0..r).map(|i| at(i, j)).collect()).collect()
                 } else {
-                    (0..r)
-                        .map(|i| me::Mat::new(1, c, (0..c).map(|j| at(i, j)).collect()))
-                        .collect()
-                }
+                    (0..r).map(|i| (0..c).map(|j| at(i, j)).collect()).collect()
+                };
+                lines
             }
             _ => Vec::new(),
         };
@@ -1855,7 +1862,7 @@ impl Engine {
             me::expr::SeqKind::List,
             lines
                 .into_iter()
-                .map(|l| l.map(Expr::Matrix).unwrap_or(Expr::Blank))
+                .map(|line| Expr::Seq(me::expr::SeqKind::Vector, line))
                 .collect(),
         );
         self.push(e)

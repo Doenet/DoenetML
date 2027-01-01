@@ -37,7 +37,7 @@ fn its_boxes_are_components_it_owns_holding_state() {
 }
 
 /// A matrix's rows and columns (CORE-REQUESTS row 73): one index a row or
-/// column as a matrix, two an entry, a dynamic index as a literal one.
+/// column as a vector (#3495), two an entry, a dynamic index as a literal one.
 #[test]
 fn a_matrix_has_rows_and_columns() {
     let doc = cells_core::testing::test_utils::load(
@@ -52,11 +52,11 @@ fn a_matrix_has_rows_and_columns() {
         let c = doc.resolve_path(n).unwrap();
         doc.rendered_text(c)
     };
-    assert_eq!(text("r1"), "[[1, 2]]");
-    assert_eq!(text("c2"), "[[2], [4]]");
+    assert_eq!(text("r1"), "(1, 2)");
+    assert_eq!(text("c2"), "(2, 4)");
     assert_eq!(text("c22"), "2");
     assert_eq!(text("r21"), "3");
-    assert_eq!(text("cn"), "[[2], [4]]");
+    assert_eq!(text("cn"), "(2, 4)");
     assert_eq!(text("c3"), "＿");
 }
 
@@ -207,7 +207,7 @@ fn its_numbers_show_ten_digits() {
         r#"<matrix name="b"><row>1.23456 x</row><row>3 4</row></matrix><matrixInput name="i" bindValueTo="$b"/><p name="p">$i.rows[1]|$i.columns[2]|$i.rows[1][1]</p>"#,
     )
     .unwrap();
-    assert_eq!(common::text(&doc, "p"), "[[1.23456, x]]|[[x], [4]]|1.23456");
+    assert_eq!(common::text(&doc, "p"), "(1.23456, x)|(x, 4)|1.23456");
 }
 
 /// A prefill or default entry of several values is an error at the

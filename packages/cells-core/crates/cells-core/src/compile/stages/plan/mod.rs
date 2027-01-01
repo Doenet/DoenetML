@@ -44,7 +44,7 @@ pub(crate) use display::constant_math;
 pub(crate) use display::{is_setting_word, text_not_a_word};
 pub(crate) use items::ItemCtx;
 use lists::Splice;
-pub(in crate::compile) use lists::is_value_list;
+pub(in crate::compile) use lists::{in_written_order, is_value_list};
 pub(crate) use lists::{ListEntry, LiveCount, Placed, Setting, ShownBy, WrittenText};
 pub(crate) use may_hold::Together;
 pub(crate) use planner::Planner;

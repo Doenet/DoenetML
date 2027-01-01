@@ -496,9 +496,11 @@ spec! {
         expect { "r[2].m.expr" = "(2, 1) + x", "mc.expr" = "(3, 4) + x" }
     }
 
-    case "a list of texts in a math is refused" {
-        doenet r#"<list type="text" name="tl">a b</list><math name="m">($tl)</math>"#;
-        diagnostics["cells-unsupported"]
+    // LISTS-2.9, #4279: each the expression it writes.
+    case "a list of texts in brackets in a math is its texts read as maths" {
+        doenet r#"<textInput name="i" prefill="x^2"/><list type="text" name="tl">$i 3x</list>
+                  <math name="m">($tl)</math><math name="s">{$tl, 7}</math>"#;
+        expect { "m.expr" = "(x^2, 3 x)", "s.expr" = "{x^2, 3 x, 7}" }
     }
 
     // ADR 0064 §1, ADR 0076 step 8: one cell per entry, a number where the
