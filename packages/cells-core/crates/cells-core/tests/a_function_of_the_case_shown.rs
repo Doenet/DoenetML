@@ -84,3 +84,21 @@ fn a_function_named_in_a_case_is_taken_whole() {
         ["0", "11"]
     );
 }
+
+/// Beside other text of the formula, the case shown is text of it, and
+/// nothing while none is, as in a `<math>` (conditionalContent.in-math).
+#[test]
+fn a_conditional_beside_other_text_is_the_case_shown() {
+    let one =
+        |held: &str| format!(r#"<conditionalContent condition="$b">{held}</conditionalContent>"#);
+    for (k, shows) in [
+        (format!("{}+3", one("2x")), ["3", "15"]),
+        (format!("x{}", one("+3")), ["6", "9"]),
+        (format!("x^{}", one("2")), ["6^＿", "36"]),
+        (format!("{}+x", one("<math>2x</math>")), ["6", "18"]),
+        (format!("{}{}", one("2x"), cases("", "x^2")), ["36", "12"]),
+        (format!("3+{}", cases("2x", "x^2")), ["39", "15"]),
+    ] {
+        assert_eq!(shown("", &k, "$$k(6)"), shows, "{k}");
+    }
+}

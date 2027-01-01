@@ -10,7 +10,9 @@
 //! `<text>` of its own. What a `<boolean>` holds beside a conditional
 //! (`<boolean><conditionalContent>…</conditionalContent> = 1</boolean>`) is
 //! written so too, each case a `<boolean>` of the whole; where no case is
-//! shown, a blank math is in its place, so a comparison is false.
+//! shown, a blank math is in its place, so a comparison is false. The
+//! formula of a `<function>` is math text too (`<function><conditionalContent
+//! condition="$b">2x</conditionalContent>+3</function>`, #5205).
 
 use super::choice_repeats::{Copier, Iteration};
 use super::{Dast, NodeId, NodeKind};
@@ -82,7 +84,7 @@ impl Dast {
                     && ComponentType::from_tag(self.str(n)).is_some_and(|ty| {
                         matches!(ty.def().settle, Some(Settle::FromMathText(_)))
                             || PropType::Is(ty).is_number()
-                            || self.str(n) == "boolean"
+                            || matches!(self.str(n), "boolean" | "function")
                     })
             })
             .filter_map(|n| Some((n, self.cases_of_math(n)?)))
@@ -157,6 +159,12 @@ impl Dast {
                 .map(MathCases::Written);
         }
         let kids = self.children(n);
+        // A function's conditional alone gives its functions whole (#5205);
+        // beside other text it is the formula's.
+        if self.str(n) == "function" && kids.iter().filter(|&&k| !self.shows_nothing(k)).count() < 2
+        {
+            return None;
+        }
         let mut shown = kids.iter().filter(|&&k| !self.shows_nothing(k));
         if let (Some(&only), None) = (shown.next(), shown.next()) {
             let bodies = self.case_bodies(only);
