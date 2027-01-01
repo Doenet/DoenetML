@@ -10169,6 +10169,17 @@ impl<'a> SourceReader<'a> {
                 // that error is the one cause, and the reference shows the
                 // blank (DIAGNOSTICS-2.4, #4671).
                 if self.collects_nothing(cur_t, e) {
+                    // Or made from one that gathers, and not settled yet.
+                    if let Some(x) = self.collect_it_extends(ar, cur_t, e)
+                        && matches!(steps.last(), Some(Step::Elem(last)) if *last == e)
+                    {
+                        let ip = self.plan_index(ar, t, scope, expr, display)?;
+                        steps.pop();
+                        steps.push(Step::Elem(x));
+                        steps.push(Step::Item(Collection::Gathered, ip));
+                        at = At::Elem(x);
+                        continue;
+                    }
                     return Ok(ar.push_ref(RefPlan::nothing(m)));
                 }
                 // `$p[2]`: a coordinate of a point (a `<math>` may be one).
@@ -13783,6 +13794,48 @@ impl<'a> SourceReader<'a> {
                 NameHit::One(x) => self.collects_nothing(b, x),
                 _ => false,
             })
+    }
+
+    /// The collect that gathers what collect `e` of template `t` will, one
+    /// not settled yet: what it is made from, in the same template, where it
+    /// is an extend or a copy that writes nothing else (`<collect
+    /// extend="$c"/>`), through as many of them (#5547).
+    fn collect_it_extends(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let (d, mut at) = (self.dast, e);
+        for _ in 0..64 {
+            let el = &self.outlined(t).elems[at.index()];
+            if matches!(el.body, Body::Collect { .. }) {
+                return (at != e).then_some(at);
+            }
+            if !self.collects_nothing(t, at)
+                || el.node == NodeId::NONE
+                || d.kind(el.node) != NodeKind::Element
+                || !d.children(el.node).iter().all(|&n| self.is_not_content(n))
+            {
+                return None;
+            }
+            let mut from = None;
+            for a in d.attrs(el.node) {
+                let name = d.attr_name(a);
+                if crate::dast::is_extend_attr(name) {
+                    from = Some(a);
+                } else if name != "name" {
+                    return None;
+                }
+            }
+            let m = self.single_macro(from?)?;
+            let scope = el.name_scope;
+            at = self.speculatively(ar, |ar| {
+                let p = self.plan_ref_naming(ar, t, scope, m).ok()?;
+                let plan = &ar.refs[p.index()];
+                let whole = plan.prop.is_none() && plan.entries.is_empty() && plan.hops == 0;
+                match plan.steps[..] {
+                    [Step::Elem(x)] if whole => Some(x),
+                    _ => None,
+                }
+            })?;
+        }
+        None
     }
 
     /// Whether element `e` of template `t` is a collect whose settling

@@ -1220,7 +1220,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// `f`, with the references it plans dropped after.
-    fn speculatively<T>(&self, ar: &mut Arenas, f: impl FnOnce(&mut Arenas) -> T) -> T {
+    pub(super) fn speculatively<T>(&self, ar: &mut Arenas, f: impl FnOnce(&mut Arenas) -> T) -> T {
         let n = ar.refs.len();
         let out = f(ar);
         ar.truncate_refs(n);
