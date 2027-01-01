@@ -6,5 +6,5 @@
         "file": "sample-headed-text.doenet"
     },
     "steps": [],
-    "notes": "From packages/test-cypress/cypress/e2e/accessibility/basicTests.cy.js, the example at line 36. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+    "notes": "From packages/doenetml-legacy/test/cypress/e2e/accessibility/basicTests.cy.js, the example at line 36. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
 }

@@ -28,7 +28,7 @@ describe(
     `;
 
             cy.window().then(async (win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#a").should("have.text", "a"); //wait for page to load
@@ -74,7 +74,7 @@ describe(
     `;
 
             cy.window().then(async (win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
+                win.postMessage({ doenetML }, "*");
             });
 
             cy.get("#a").should("have.text", "a"); //wait for page to load

@@ -8,7 +8,7 @@
  * twice, possibly at different releases. The first copy to evaluate (with the
  * code-split bundle, the first whose eager chunk settles) wins the whole
  * surface: its `global-config.ts` (in `@doenet/doenetml`) writes the
- * shared `doenetGlobalConfig.doenetWorkerUrl`, and a later copy's worker
+ * shared `doenetGlobalConfig.doenetCellsWorkerUrl`, and a later copy's worker
  * resolution defers to that value (`hostProvidedWorkerUrl`). The window
  * globals have to follow the same rule, because they and the worker URL must
  * come from the *same* copy: a document is rendered by whichever functions

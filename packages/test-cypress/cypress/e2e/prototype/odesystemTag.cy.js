@@ -1,6 +1,6 @@
 /**
  * `dynamicalsystem/odesystem.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  */
 import { getDiagnosticsByType } from "../../support/diagnostics";
 
@@ -24,7 +24,6 @@ describe("Prototype ODESystem Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then((win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <odeSystem name="ode" initialConditions="512" tolerance="0.01" displayDigits="6">
       <rightHandSide>0.0000006*x*(x-2000)(500-x)</rightHandSide>

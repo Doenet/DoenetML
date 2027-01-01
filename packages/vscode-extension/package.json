@@ -4,7 +4,7 @@
     "description": "A language server for DoenetML",
     "author": "Jason Siefken",
     "license": "AGPL-3.0-or-later",
-    "version": "0.7.27",
+    "version": "0.8.0-alpha.0",
     "repository": {
         "type": "git",
         "url": "https://github.com/Doenet/DoenetML"
@@ -47,7 +47,8 @@
             "files": [
                 "src/language-server/**/*.ts",
                 "tsconfig.json",
-                "vite.language-server.config.mts"
+                "vite.language-server.config.mts",
+                "../../scripts/published-build-guard.ts"
             ],
             "output": [
                 "extension/build/language-server/**/*"
@@ -61,7 +62,8 @@
             "files": [
                 "src/extension/**/*.ts",
                 "tsconfig.json",
-                "vite.extension.config.mts"
+                "vite.extension.config.mts",
+                "../../scripts/published-build-guard.ts"
             ],
             "output": [
                 "extension/build/extension/**/*"
@@ -73,18 +75,14 @@
                 "src/preview-window/**/*.ts",
                 "src/preview-window/**/*.tsx",
                 "tsconfig.json",
-                "vite.preview-window.config.mts"
+                "vite.preview-window.config.mts",
+                "../../scripts/published-build-guard.ts"
             ],
             "output": [
                 "extension/build/preview-window/**/*"
             ],
-            "env": {
-                "VITE_DOENET_VIEWER": {
-                    "external": true
-                }
-            },
             "dependencies": [
-                "../doenetml-legacy:build"
+                "../doenetml:build"
             ]
         },
         "build:doenetml-worker": {

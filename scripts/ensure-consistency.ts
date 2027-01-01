@@ -184,7 +184,7 @@ for (const tsconfig of TSCONFIG_FILES) {
  * A dependency name without a leading `"."` is a script in the same package
  * (wireit's rule: "All cross-package dependencies should start with a `\".\"`" —
  * `wireit/schema.json`), and packages here use one to group dependencies:
- * `@doenet/standalone`'s `build` reaches `../doenetml-legacy:build` through
+ * `@doenet/standalone`'s `build` reaches `../doenetml:build` through
  * `build:main`, and `@doenet/doenetml-worker-javascript` keeps the sibling
  * builds its source needs in a no-command `build:deps` so that the generator
  * scripts in `@doenet/static-assets` can depend on exactly that set (see

@@ -1,10 +1,9 @@
 /**
  * The cells core's own worker (ADR 0020 in `packages/cells-core`), built as
- * `dist-cells/cells-worker.js`, apart from the worker that hosts every core
- * (`dist/index.js`), so packages that publish that one do not carry it;
- * a page that runs the cells core serves both at one URL. It
- * answers the calls the prototype makes of `CoreWorker` for a cells document,
- * and carries neither the JavaScript core nor the Rust core: starting that
+ * `dist-cells/cells-worker.js`, apart from the worker that hosts the other
+ * cores (`dist/index.js`). The published packages ship this one, as
+ * `doenetml-worker/index.js`. It answers the calls the viewer makes of a core
+ * worker, and carries neither the JavaScript core nor the Rust core: starting that
  * worker evaluates both, the JavaScript core's math library among them,
  * before it can answer anything. Both answer `DoenetCoreWorker`.
  */
@@ -123,6 +122,17 @@ function viewerReply(result: Update): ViewerReply {
 /** What became of the state a load was to restore (`stateRestore`). */
 type RestoreOutcome = "none" | "restored" | StateRefusal;
 
+/** Whether a host's `initialState` says that nothing is saved: none, or an
+ * empty object, which a host with an empty record may send. */
+function isNoSavedState(initialState: unknown): boolean {
+    return (
+        initialState == null ||
+        (typeof initialState === "object" &&
+            !Array.isArray(initialState) &&
+            Object.keys(initialState).length === 0)
+    );
+}
+
 /** Whether a renderer action is a move of a drag that hasn't ended: its
  * `args.drag` names the drag, without `end` (ADR 0120 A20). */
 export function isMidDrag(action: { args?: Record<string, any> }): boolean {
@@ -226,7 +236,10 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             let state: string | undefined;
             let savedVariant: number | undefined;
             this._restore = "none";
-            if (initialState != null && flags.allowLoadState !== false) {
+            if (
+                !isNoSavedState(initialState) &&
+                flags.allowLoadState !== false
+            ) {
                 const read = readInitialState(initialState);
                 if ("refused" in read) {
                     // Never applied: the document loads fresh.
@@ -266,9 +279,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * none, else `"restored"` or why the host's `initialState` was refused
      * (another core's, another minor release's, not a report, or one the core
      * could not follow into the document as it now is), for the viewer to
-     * tell the reader their saved work could not be loaded. A state the core
-     * could not follow is known only once the document is loaded: until then
-     * it is `"restored"`.
+     * tell the reader their saved work could not be loaded. Before the load
+     * (`returnDast`) `"restored"` means only that the state was accepted:
+     * the core may refuse it then (`"unrestorable"`).
      */
     stateRestore() {
         return this._run(() => this._restore);

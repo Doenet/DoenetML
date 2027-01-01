@@ -2,8 +2,8 @@
 
 Renders the same DoenetML in the **JavaScript viewer** (`DoenetViewer`, JS core,
 renderers in `packages/doenetml-legacy/src/Viewer/renderers`) and in the **prototype
-viewer** (`@doenet/doenetml-prototype`, cells core, renderers in
-`packages/doenetml-prototype/src/renderers/doenet`), compares the two, and writes a
+viewer** (`@doenet/doenetml`, cells core, renderers in
+`packages/doenetml/src/renderers/doenet`), compares the two, and writes a
 ranked report of what differs and which renderer drew it.
 
 ```bash
@@ -25,9 +25,9 @@ private).
 
 ## Why it lives here
 
-The Cypress host page (`src/CypressTest.tsx`) already renders either viewer from a
-`postMessage({ doenetML, usePrototype })`, with both workers, the fonts and the
-prototype's stylesheet loaded the way the Cypress specs see them. The harness drives
+The Cypress host page (`src/CypressTest.tsx`) already renders a `postMessage({ doenetML })`
+in either viewer, the new one on `/` and the old one on `/legacy.html`, with its worker,
+fonts and stylesheet loaded the way the Cypress specs see them. The harness drives
 the same built page (`vite preview` of `dist/`) with Playwright, so what it measures
 is what the prototype's Cypress specs run against, and it needs no second host.
 
@@ -100,16 +100,15 @@ user's standing rule); these differences are expected and not reported as gaps:
   `doenet-editor-horiz`, `doenet-viewer` fences);
 - `spec`: the `doenetML` of the `yaml case` blocks in `docs/principles` and `docs/tags`;
 - `cypress`: each `doenetML` template literal without `${…}` in the Cypress specs
-  (the initial render only, not the spec's steps);
+  here and in `packages/doenetml-legacy` (the initial render only, not the spec's steps);
 - `dir`: every `.doenet` file under each `--dir`.
 
 `--sample N` (default 60) takes a fixed, seeded sample of N per source (`--sample 0`
 for all, about 4,800 documents); `--dir` documents are always all run.
 
 A render is cached under `out/cache/<viewer>/<fingerprint>/`, keyed by the document's
-hash; the fingerprint is the built assets' content-hashed names (the JS viewer's
-ignores the prototype's chunk and the cells worker), so after a prototype-only change
-only the prototype renders again. `--no-cache` renders everything.
+hash; the fingerprint is the content of the files the viewer's page loads, so after a
+prototype-only change only the prototype renders again. `--no-cache` renders everything.
 
 MathJax is served from `node_modules/@mathjax/src` and `@mathjax/mathjax-newcm-font`
 (the version the viewers request from the CDN), and every other off-origin request is

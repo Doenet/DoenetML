@@ -23,7 +23,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <lorem generateParagraphs="2" />
     <men name="e1">\\sin(x)</men>
@@ -90,7 +89,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p>Number of equations 1: <mathInput prefill="2" name="m" /></p>
     <p>Number of equations 2: <mathInput prefill="1" name="n" /></p>
@@ -322,7 +320,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p>Number of equations 1: <mathInput prefill="2" name="m" /></p>
     <p>Number of equations 2: <mathInput prefill="1" name="n" /></p>
@@ -573,7 +570,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p>Number of equations 1: <mathInput prefill="2" name="m" /></p>
     <p>Number of equations 2: <mathInput prefill="1" name="n" /></p>
@@ -892,7 +888,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 
     <m name="bbox">\\bbox{R}</m>
@@ -915,7 +910,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 
     <m name="units">\\units{5}{\\text{m}/\\text{s}}</m>

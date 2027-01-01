@@ -42,17 +42,17 @@ function waitForFonts() {
     });
 }
 
-/** Load `SOURCE` in a viewer, at `fontSize` if given, and yield how far
+/** Load `SOURCE` in the viewer of `page`, at `fontSize` if given, and yield how far
  * each answer's check-work button's vertical center is from its field's. */
-function offsets(usePrototype, fontSize) {
-    cy.visit("/");
+function offsets(page, fontSize) {
+    cy.visit(page);
     cy.window().then((win) => {
-        win.postMessage({ doenetML: SOURCE, usePrototype }, "*");
+        win.postMessage({ doenetML: SOURCE }, "*");
     });
     cy.get("#mi1 .mq-editable-field").should("be.visible");
     cy.get("#a3 button.check-work").should("be.visible");
     if (fontSize) {
-        cy.get(usePrototype ? ".doenet-document" : ".doenet-viewer").invoke(
+        cy.get(page === "/" ? ".doenet-document" : ".doenet-viewer").invoke(
             "css",
             "font-size",
             fontSize,
@@ -127,8 +127,8 @@ function settledOffsets(fontSize) {
 /** Each answer's check-work button sits where `DoenetViewer` puts it
  * beside its field. */
 function checkPlacedAsDoenetViewer(fontSize) {
-    offsets(false, fontSize).then((legacy) => {
-        offsets(true, fontSize).then((prototype) => {
+    offsets("/legacy.html", fontSize).then((legacy) => {
+        offsets("/", fontSize).then((prototype) => {
             prototype.forEach((offset, i) => {
                 expect(offset, FIELDS[i][0]).to.be.closeTo(legacy[i], 0.5);
             });

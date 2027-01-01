@@ -1,7 +1,7 @@
 /**
  * Renders documents in the two viewers of the Cypress host page
  * (`src/CypressTest.tsx`): the JavaScript viewer (`DoenetViewer` on the
- * JavaScript core) and the prototype viewer (`usePrototype`, on the cells
+ * JavaScript core, on `/legacy.html`) and the new viewer (on `/`, on the cells
  * core), each in a fresh page of a fixed 1000×800 viewport at
  * deviceScaleFactor 1.
  *
@@ -19,7 +19,9 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 
 export const VIEWPORT = { width: 1000, height: 800 };
-export const VIEWERS = ["js", "prototype"];
+/** Each viewer's page of the host. */
+export const PAGES = { js: "/legacy.html", prototype: "/" };
+export const VIEWERS = Object.keys(PAGES);
 
 const extractSource = fs.readFileSync(
     new URL("./extract.js", import.meta.url),
@@ -209,7 +211,9 @@ export async function renderOne(context, base, doc, viewer) {
         if (m.type() === "error") errors.push(m.text().slice(0, 300));
     });
     try {
-        await page.goto(base, { waitUntil: "load" });
+        await page.goto(new URL(PAGES[viewer], base).href, {
+            waitUntil: "load",
+        });
         await page.addStyleTag({ content: HIDE_HEADER });
         await page.waitForSelector("#root > div", {
             timeout: 20000,
@@ -219,18 +223,14 @@ export async function renderOne(context, base, doc, viewer) {
         // drawn: MathJax scales each expression to the surrounding text's
         // ex-height when it typesets it, so an expression typeset before the
         // text's web font arrives is scaled to the fallback font's (16.6px
-        // instead of 19.4px), in either viewer, as a race. The prototype's
-        // stylesheet isn't loaded yet, and declares faces of its own:
-        // `loadPrototypeRenderer` in `src/CypressTest.tsx` loads those before
-        // it draws the document.
+        // instead of 19.4px), in either viewer, as a race.
         await page.evaluate(async () => {
             await Promise.allSettled([...document.fonts].map((f) => f.load()));
             await document.fonts.ready;
         });
         await page.evaluate(
-            ({ doenetML, usePrototype }) =>
-                window.postMessage({ doenetML, usePrototype }, "*"),
-            { doenetML: doc.doenetML, usePrototype: viewer === "prototype" },
+            ({ doenetML }) => window.postMessage({ doenetML }, "*"),
+            { doenetML: doc.doenetML },
         );
         await settle(page, viewer);
         const extracted = await page.evaluate(

@@ -33,7 +33,6 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 <graph name="g">
     <point name="filled" labelIsName>(1,1)</point>
@@ -130,7 +129,6 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <mathInput name="yMax" prefill="10" />
 <graph name="g" yMax="$yMax">
@@ -187,7 +185,6 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <mathInput name="raise" prefill="0.1" />
 <setup>

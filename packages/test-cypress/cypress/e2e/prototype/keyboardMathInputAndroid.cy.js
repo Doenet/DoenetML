@@ -1,6 +1,6 @@
 /**
  * `accessibility/mathInputAndroidKeyboard.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  *
  * Typing into a math input with an Android on-screen keyboard.
  *
@@ -160,7 +160,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<p><answer name="a"><mathInput name="mi" /><award><math>x^2+1</math></award></answer></p>
 <p>Credit: <number extend="$a.creditAchieved" name="c" /></p>`,
                     },

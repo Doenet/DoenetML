@@ -62,7 +62,7 @@ describe("Prototype Pretzel Tag Tests", { tags: ["@group3"] }, function () {
      */
     function postDoenetML(doenetML, requestedVariantIndex) {
         cy.window().then(async (win) => {
-            const message = { usePrototype: true, doenetML };
+            const message = { doenetML };
             if (requestedVariantIndex !== undefined) {
                 message.requestedVariantIndex = requestedVariantIndex;
             }

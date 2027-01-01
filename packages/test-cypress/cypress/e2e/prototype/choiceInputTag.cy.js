@@ -1,6 +1,6 @@
 /**
  * `tagSpecific/choiceinput.cy.js`, ported to the prototype viewer on the
- * cells core (#2934, family 3 of `doenetml-prototype/docs/cypress-specs.md`).
+ * cells core (#2934, family 3 of `doenetml/docs/cypress-specs.md`).
  * Elements are found by author name (#3352). A block choice input's fields
  * are found inside it, `#ci input`, in the order shown; the shuffled order is
  * read from what is drawn, not from the core's state. The original's
@@ -692,7 +692,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <choiceInput name="outerRadioCi">
       <choice>
@@ -734,7 +733,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><text>a</text></p>
     <p><text>a</text></p>
@@ -784,7 +782,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><text>a</text></p>
     <p><text>a</text></p>
@@ -852,7 +849,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><text>a</text></p>
     <p><text>a</text></p>
@@ -930,7 +926,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><text>a</text></p>
     <p><text>a</text></p>
@@ -1036,7 +1031,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><text>a</text></p>
     <p><text>a</text></p>
@@ -1109,7 +1103,6 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <choiceInput name="ci">
       <label>pick one</label>

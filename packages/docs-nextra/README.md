@@ -13,7 +13,7 @@ This site is built with [Nextra 4](https://nextra.site) on the Next.js App Route
 
 ### Dev Instructions
 
-Make sure that `packages/doenetml-legacy` and `packages/standalone` have been built. Their assets are needed.
+Make sure that `packages/doenetml` and `packages/standalone` have been built. Their assets are needed.
 Changes to the docs-nextra files require their own build. New .mdx documents (e.g, in the 'content/reference' folder) require inclusion in the _meta.ts file to support indexing. Note: the file name in the .ts file must literally match the filename in the same folder. New components need to be listed in the 'componentTypes.mdx' file.
 
 Then, if you update 'componentTypes.mdx', then be sure to update the static assets so to generate the indexing needed:

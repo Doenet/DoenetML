@@ -755,7 +755,6 @@ export function DoenetViewer({
                     viewerId: id,
                     coreId: String(data.coreId),
                     standaloneUrl: standaloneUrlRef.current,
-                    workerFile: data.workerFile,
                     port: event.ports[0],
                 });
                 return;
@@ -1329,8 +1328,8 @@ export function DoenetViewer({
         <React.Fragment>
             {addVirtualKeyboard ? (
                 // Its keys, and the MathJax that typesets them, wait for the
-                // iframe's bundle: one that speaks the keys protocol (the
-                // prototype) has them drawn only once its document has a
+                // iframe's bundle: one that speaks the keys protocol (0.8
+                // or later) has them drawn only once its document has a
                 // math input or the reader opens the tray; any other, as
                 // soon as it has loaded, before its document renders.
                 <ExternalVirtualKeyboard

@@ -366,7 +366,7 @@ export class CoreWorker implements DoenetCoreWorker {
     setCoreType(core_type: CoreType) {
         if (core_type === "cells") {
             throw Error(
-                "The cells core runs in its own worker (cells-worker.js)",
+                "The cells core runs in its own worker (dist-cells/cells-worker.js)",
             );
         }
         this.core_type = core_type;
@@ -806,7 +806,7 @@ export class CoreWorker implements DoenetCoreWorker {
 
     /**
      * Transform the initial output of the JavaScript core into the flat data structure
-     * produces by the rust core and expected by the `doenetml-prototype`
+     * produces by the rust core and expected by the `doenetml`
      */
     private async returnFlatDastFromJS(variantIndex: number) {
         if (!this.javascriptCore || !this.doenetCore) {

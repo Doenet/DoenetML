@@ -22,7 +22,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <codeEditor name="editor" />
 
@@ -66,7 +65,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <codeEditor showResults name="editor" />
 
@@ -188,7 +186,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <codeEditor showResults prefill="<text>hello</text> <text>there</text>" name="editor" />
 
@@ -217,7 +214,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -236,7 +232,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -262,7 +257,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -291,7 +285,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -337,7 +330,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -357,7 +349,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <codeEditor showResults name="editor" />
     
@@ -424,7 +415,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <text name="a">a</text>
         <codeEditor showResults name="editor1" />
@@ -493,7 +483,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <codeEditor name="editor1" showResults initialOpenTab="none">
       <text>Hello</text>
@@ -565,7 +554,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <codeEditor name="editor1" initialOpenTab="responses">
       <text>Hello</text>
@@ -600,7 +588,6 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <codeEditor name="editor1" showResults initialOpenTab="responses">
       <p>First: <mathInput name="mi1" />

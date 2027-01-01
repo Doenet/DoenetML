@@ -8,11 +8,11 @@ export default defineConfig({
     },
     e2e: {
         baseUrl: "http://localhost:3000",
-        // The examples on the cells core need the site built with the
-        // prototype viewer (`npm run build:prototype` in docs-nextra), so
-        // they run only when asked for (`test-cypress-docs-cells`).
+        // The examples need the site built with this checkout's bundle (`npm
+        // run build:local-bundle` in docs-nextra), so they run only when
+        // asked for (`test-cypress-docs-examples`).
         excludeSpecPattern:
-            process.env.DOCS_VIEWER === "prototype"
+            process.env.DOCS_BUNDLE === "local"
                 ? []
                 : ["cypress/e2e/examples/**"],
         setupNodeEvents(_on, _config) {},

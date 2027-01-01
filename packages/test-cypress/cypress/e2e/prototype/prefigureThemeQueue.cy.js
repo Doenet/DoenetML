@@ -1,6 +1,6 @@
 /**
  * `prefigure/prefigureThemeQueue.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  *
  * The prototype draws a graph with `renderer="prefigure"`, and a chart,
  * through PreFigure (`doenet/prefigure.tsx`, #2925), its diagram XML made
@@ -75,7 +75,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: PREFIGURE_EDITOR_DOENETML,
                     },
                     "*",

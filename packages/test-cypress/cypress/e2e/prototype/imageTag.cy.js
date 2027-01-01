@@ -5,7 +5,7 @@
  * reads are left out and the drawn widths are checked as before.
  */
 import { widthsBySize } from "@doenet/utils";
-import { assertCenteredWhenDescriptionOpens } from "../tagSpecific/utils/mediaAlignment";
+import { assertCenteredWhenDescriptionOpens } from "../utils/mediaAlignment";
 import { knownFailure } from "./prototype";
 
 describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
@@ -18,7 +18,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <image name="image1" source="./Doenet_Logo_Frontpage.png" width="300px">
     <shortDescription>The Doenet logo</shortDescription>
@@ -47,7 +46,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <graph >
       <image source="./Doenet_Logo_Frontpage.png" width="$width1%" aspectRatio="$aspectRatio1" anchor="$anchorCoords1" name="image1" positionFromAnchor="$positionFromAnchor1" draggable="$draggable1"/>
@@ -179,7 +177,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <graph >
       <image source="./Doenet_Logo_Frontpage.png" width="$width1" aspectRatio="$aspectRatio1" name="image1" />
@@ -270,7 +267,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <image name="image"  source="./Doenet_Logo_Frontpage.png">
         <shortDescription>An image</shortDescription>
@@ -330,7 +326,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <image name="image" source="./Doenet_Logo_Frontpage.png" width="300px" horizontalAlign="center">
         <shortDescription>An image</shortDescription>
@@ -357,7 +352,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <image name="image" displayMode="inline" source="./Doenet_Logo_Frontpage.png">
         <shortDescription>An image</shortDescription>
@@ -406,7 +400,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <image name="image"  source="./Doenet_Logo_Frontpage.png">
         <shortDescription>An image</shortDescription>
@@ -433,7 +426,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <image name="image" displayMode="inline" source="./Doenet_Logo_Frontpage.png">
         <shortDescription>An image</shortDescription>
@@ -459,7 +451,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <image name="image" source="./Doenet_Logo_Frontpage.png"
         imageName="A Squirrel" authorName="Jane Doe"
@@ -529,7 +520,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <image name="image" source="./Doenet_Logo_Frontpage.png"
         authorName="Jane Doe" originalUrl="https://example.com/original"
@@ -561,7 +551,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <image name="image" source="./Doenet_Logo_Frontpage.png"
         authorName="Jane Doe" licenseCodes="CC0">
@@ -595,7 +584,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <image name="image" source="./Doenet_Logo_Frontpage.png"
         authorName="Jane Doe" licenseCodes="CC-BY">
@@ -625,7 +613,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <image name="image" source="./Doenet_Logo_Frontpage.png"
         imageName="A Squirrel" authorName="Jane Doe"
@@ -662,7 +649,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <image name="image" source="doenet:abcDEF123">
     <shortDescription>A Doenet-hosted image</shortDescription>
@@ -682,7 +668,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <image name="image" source="doenet:abcDEF123">
     <shortDescription>A Doenet-hosted image</shortDescription>
@@ -703,7 +688,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <image name="image" source="doenet:abcDEF123">
     <shortDescription>A Doenet-hosted image</shortDescription>
@@ -724,7 +708,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <image name="image" source="./Doenet_Logo_Frontpage.png">
     <shortDescription>The Doenet logo</shortDescription>
@@ -745,7 +728,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <image name="image" source="doenet:cid=bafkreiabc123">
     <shortDescription>A legacy media reference</shortDescription>
@@ -765,7 +747,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <graph name="g">
     <image name="image" source="doenet:cid=bafkreiabc123" anchor="(1,1)">
@@ -804,7 +785,6 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <graph name="g">
     <image name="image" source="$ti" anchor="(1,1)">

@@ -24,7 +24,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <function name="f">x+5</function>
 <number hide>5</number>
@@ -52,7 +51,6 @@ $fi.iterates
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   
     <mathInput name="n">1</mathInput>
@@ -113,7 +111,6 @@ $fi.iterates
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <mathList name="mL">a b c</mathList>
 
@@ -137,7 +134,6 @@ $fi.iterates
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <section name="s">
     <mathList name="mL">a b c</mathList>
@@ -163,7 +159,6 @@ $fi.iterates
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <p name="p">
     <mathList name="mL">a b c</mathList>
@@ -189,7 +184,6 @@ $fi.iterates
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <p name="listOnly"><numberList>1 2 3</numberList></p>
 <p name="listOff"><numberList asList="false">1 2 3</numberList></p>
@@ -217,7 +211,6 @@ $fi.iterates
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <p name="emptyInMiddle"><group asList><number>1</number><sequence length="0" /><number>2</number></group></p>
 <p name="emptyAtStart"><group asList><sequence length="0" /><number>1</number><number>2</number></group></p>
@@ -241,7 +234,6 @@ $fi.iterates
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <setup>
     <numberList name="nl">1 2 3 4</numberList>
@@ -271,7 +263,6 @@ $fi.iterates
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <setup><sequence name="s" length="0" /><sequence name="s2" length="0" /></setup>
 <p name="spaced"><group asList><number>1</number> <number>2</number> <number>3</number></group></p>
@@ -298,7 +289,6 @@ $fi.iterates
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <choiceInput name="ci">
           <choice>yes</choice>
@@ -391,7 +381,6 @@ $fi.iterates
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <choiceInput name="ci">
           <choice>yes</choice>

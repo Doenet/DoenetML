@@ -15,7 +15,6 @@ describe("Prototype ref Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <section name="section1">
       <title>Section 1</title>
@@ -133,7 +132,6 @@ describe("Prototype ref Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <p name="p1">A ref to <ref name="ref1" to="http://doenet.org">Doenet</ref>.</p>
   `,
@@ -154,7 +152,6 @@ describe("Prototype ref Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <p name="p1">A ref to <ref name="ref1" to="http://doenet.org/#a&amp;b">Doenet</ref>.</p>
   `,
@@ -175,7 +172,6 @@ describe("Prototype ref Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <p name="p1">A ref to <ref name="ref1" to="doenet:abcdefg">a Doenet doc</ref>.</p>
   `,
@@ -198,7 +194,6 @@ describe("Prototype ref Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
   <p><ref to="http://doenet.org" name="toDoenet" createButton>Go to Doenet</ref>.</p>
   `,

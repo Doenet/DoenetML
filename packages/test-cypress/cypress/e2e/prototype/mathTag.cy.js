@@ -39,7 +39,6 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -85,7 +84,6 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -133,7 +131,6 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -157,7 +154,6 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <setup>
         <styleDefinition styleNumber="2" textColor="green" />
@@ -307,7 +303,6 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <setup>
         <styleDefinition styleNumber="2" textColor="green" />
@@ -510,7 +505,6 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then((win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><number name="n1" renderAsMath>1/3</number></p>
     <p><number name="n2">1/3</number></p>

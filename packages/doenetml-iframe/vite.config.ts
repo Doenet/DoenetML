@@ -7,6 +7,7 @@ import {
     ignoreWireitCachesPlugin,
     suppressLogPlugin,
 } from "../../scripts/vite-plugins";
+import { noJsCorePlugin } from "../../scripts/published-build-guard";
 import { serveDoenetmlWorkerPlugin } from "./serve-doenetml-worker-plugin";
 
 /**
@@ -47,6 +48,7 @@ export default defineConfig({
             ],
         }),
         suppressLogPlugin(),
+        noJsCorePlugin(),
         // Dev-server only: serve the externalized core worker at
         // `/doenetml-worker/*` so the Blob-URL dev harness in
         // `src/test-main.tsx` can load it (see the plugin for details).

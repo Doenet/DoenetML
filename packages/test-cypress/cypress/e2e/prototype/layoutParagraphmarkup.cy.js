@@ -17,7 +17,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <em name="em1">This is italics</em>
   `,
@@ -34,7 +33,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <alert name="alert1">This is bold</alert>
   `,
@@ -51,7 +49,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <p><delete name="delete1">This is struck through</delete></p>
   `,
@@ -70,7 +67,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <p><insert name="insert1">This is underlined</insert></p>
   `,
@@ -89,7 +85,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <p name="p1">The derivative is <delete name="delete1"><m>3x^3</m></delete> <insert name="insert1"><m>3x^2</m></insert>.</p>
   <p><delete name="delete2"><me>y</me></delete></p>
@@ -127,7 +122,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <p name="p1"><q>Double quoted</q></p>
   `,
@@ -144,7 +138,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <p name="p1"><sq>Single quoted</sq></p>
   `,
@@ -161,7 +154,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <c name="c1">Code!</c>
   `,
@@ -178,7 +170,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <term name="term1">Homogeneous</term>
   `,

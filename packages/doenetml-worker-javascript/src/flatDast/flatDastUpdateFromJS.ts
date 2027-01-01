@@ -15,7 +15,7 @@ import {
 /**
  * An update to a single FlatDast element produced from the JS core, mirroring
  * the rust core's `FlatDastElementUpdate` (the value type of an
- * `ActionResponse["payload"]` entry). `doenetml-prototype`'s
+ * `ActionResponse["payload"]` entry). `doenetml`'s
  * `processElementUpdates` reducer merges `changedState` into `data.props` and
  * replaces `children` with `newChildren` when present.
  *
@@ -101,7 +101,7 @@ export function seedInstructionMaps(
 
 /**
  * Pure converter that turns the JS core's pushed `updateInstructions` into the
- * per-`componentIdx` update map expected by `doenetml-prototype`'s
+ * per-`componentIdx` update map expected by `doenetml`'s
  * `processElementUpdates` reducer. This is the update-path analogue of
  * `flatDastFromJS` and mirrors the rust core's
  * `DocumentRenderer::get_flat_dast_updates`.

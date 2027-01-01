@@ -540,8 +540,8 @@ DAST the renderers and the worker interface take
 
 ### The worker and the bridge
 
-The core runs in a web worker of its own (`cells-worker.js`, ADR 0020).
-The prototype's renderer talks to the worker through Comlink. The bridge
+The core runs in a web worker of its own (built as `cells-worker.js`, shipped
+as `doenetml-worker/index.js`, ADR 0020). The viewer talks to the worker through Comlink. The bridge
 (`packages/doenetml-core/src/cells/bridge/`) translates between the renderer's
 vocabulary and the core's: it turns the component table into the flat
 DAST that the renderer draws (the view's tree, as `flatDast.ts` turns

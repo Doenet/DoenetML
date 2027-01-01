@@ -8,6 +8,11 @@ draft were decided on acceptance (see
 [Decided on acceptance](#decided-on-acceptance)). It amends ADR 0020 (see
 [Amendment to ADR 0020](#amendment-to-adr-0020)).
 
+**Done** in December 2026: the prototype is `packages/doenetml`, published
+as `@doenet/doenetml`, and the 0.7 viewer is the private
+`packages/doenetml-legacy`. Below, `packages/doenetml-prototype` is the
+directory's name at the time.
+
 ## Context
 
 - **The decision.** On 2026-12-10 the maintainer decided that the

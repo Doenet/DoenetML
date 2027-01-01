@@ -36,8 +36,8 @@ describe(
             waitForCypressHarness();
             cy.window().then((win) => {
                 const message = darkMode
-                    ? { usePrototype: true, doenetML, darkMode }
-                    : { usePrototype: true, doenetML };
+                    ? { doenetML, darkMode }
+                    : { doenetML };
                 win.postMessage(message, "*");
             });
 

@@ -131,7 +131,7 @@ describe("Prototype graph text hit area", { tags: ["@group4"] }, function () {
         );
         cy.visit("/", {
             onLoad(win) {
-                win.postMessage({ doenetML: DOC, usePrototype: true }, "*");
+                win.postMessage({ doenetML: DOC }, "*");
             },
         });
         // The label drawn as its TeX: MathJax had not started.

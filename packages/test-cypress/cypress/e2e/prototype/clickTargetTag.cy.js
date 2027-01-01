@@ -14,7 +14,6 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><updateValue name="before" target="$m" newValue="$m+1"><label>Before</label></updateValue> <number name="m">0</number></p>
     <p>Click <text name="t">here</text> or <text name="t2">there</text>.</p>
@@ -66,7 +65,6 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><text name="fixedT" fixed>fixed</text> <text name="plain">plain</text> <text name="other">other</text></p>
     <p>Count: <number name="n">0</number></p>
@@ -88,7 +86,6 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
 <p><updateValue name="uv" target="$m" newValue="$m+10"><label><text name="inButton">ten</text></label></updateValue></p>
 <p><ref name="r" to="https://www.doenet.org"><text name="inRef">link</text></ref></p>
@@ -122,7 +119,6 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p><label name="lab">see <ref name="r" to="#n">this</ref> here</label></p>
     <p>x<text name="empty"></text>y <text name="blank">  </text>z</p>
@@ -150,7 +146,6 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <setup><text name="t">copied</text></setup>
     <p><number name="num">5</number> <label name="lab">a <m>x^2</m> label</label> <span name="s">$t</span></p>
@@ -208,7 +203,6 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p name="p">Start <text name="t">a long clickable phrase that has to wrap across more than one line</text> end.</p>
     <number name="n">0</number>
@@ -237,7 +231,6 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <p>Click <text name="t">here</text>, <number name="num">5</number>, or the image.</p>
     <image name="img" source="./Doenet_Logo_Frontpage.png" width="100px"><shortDescription>The Doenet logo</shortDescription></image>
@@ -266,7 +259,6 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="ready">ready</text>
     <graph name="g"><point name="A">(1,2)</point></graph>

@@ -1,6 +1,6 @@
-// Static servers for the browser harness: the JS core's page with the
-// standalone build on one port, and the prototype's page for the Rust and
-// cells cores (rust-viewer/, with the core workers it loads from
+// Static servers for the browser harness: the JS core's page with the 0.7
+// viewer's bundle (legacy-viewer/) on one port, and the new viewer's page
+// (rust-viewer/, with the cells core's worker, which it loads from
 // /doenetml-worker/) on another. `serve` can also serve a build as a host
 // would (`DEPLOYED`: hashed assets cached for good, the page revalidated)
 // and compressed, which the cells viewer's trace and load layers used
@@ -9,7 +9,7 @@
 // `node browser/serve.mjs`.
 import { createServer } from "node:http";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
-import { extname, join, normalize, resolve } from "node:path";
+import { basename, extname, join, normalize, resolve } from "node:path";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { repoRoot } from "../src/fixtures.mjs";
 
@@ -98,6 +98,9 @@ function serve(port, roots, cache = NO_STORE, compress = false) {
             if (!file.startsWith(resolve(dir))) break;
             if (existsSync(file) && statSync(file).isDirectory())
                 file = join(file, "index.html");
+            // The worker by the name it is shipped under.
+            if (dir === cellsWorkerDir && basename(file) === "index.js")
+                file = join(dir, "cells-worker.js");
             // A later root with the same prefix may hold it.
             if (!existsSync(file)) continue;
             const headers = {
@@ -125,20 +128,14 @@ function serve(port, roots, cache = NO_STORE, compress = false) {
     }).listen(port);
 }
 
+const cellsWorkerDir = resolve(repoRoot, "packages/doenetml-worker/dist-cells");
 const here = resolve(new URL(".", import.meta.url).pathname);
 serve(JS_PORT, [
-    ["/standalone/", resolve(repoRoot, "packages/standalone/dist")],
+    ["/standalone/", resolve(here, "legacy-viewer/dist")],
     ["/", here],
 ]);
 serve(RUST_PORT, [
-    ["/doenetml-worker/", resolve(repoRoot, "packages/doenetml-worker/dist")],
-    // The cells core's worker, built apart from the others.
-    [
-        "/doenetml-worker/",
-        resolve(repoRoot, "packages/doenetml-worker/dist-cells"),
-    ],
+    ["/doenetml-worker/", cellsWorkerDir],
     ["/rust/", resolve(here, "rust-viewer/dist")],
 ]);
-console.log(
-    `JS core page on :${JS_PORT}, Rust and cells core page on :${RUST_PORT}`,
-);
+console.log(`JS core page on :${JS_PORT}, cells core page on :${RUST_PORT}`);

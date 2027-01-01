@@ -1,7 +1,7 @@
 /**
  * `tagSpecific/mathinput.cy.js` and `tagSpecific/fractioninput.cy.js`,
  * ported to the prototype viewer on the cells core (#2934, family 1 of
- * `doenetml-prototype/docs/cypress-specs.md`). Elements are found by
+ * `doenetml/docs/cypress-specs.md`). Elements are found by
  * author name (#3352): `#a textarea` is the MathQuill field of
  * `<mathInput name="a">`, `#a2` a `<math name="a2">`. What the core holds
  * is read from what the page shows, not from state variables.
@@ -27,7 +27,7 @@
  * - A math input in a graph: family 4 (graph controls).
  * - The keystroke races (`controlCoreMessages`) hold `DoenetViewer`'s core
  *   messages; the prototype's own are covered by its component test,
- *   `doenetml-prototype/test/math-input.test.tsx`.
+ *   `doenetml/test/math-input.test.tsx`.
  * - Reload from saved state (`immediateValue` on reload): family 7 (host).
  * - The fraction input's correctness styling and its parts' labels: family
  *   2 (answers and check work).

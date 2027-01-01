@@ -16,7 +16,8 @@
         "browser": "playwright test -c browser/playwright.config.ts perf.spec.ts",
         "render": "node scripts/render.mjs",
         "viewer-check": "node scripts/viewer-check.mjs",
-        "perf-diff": "scripts/perf-diff.sh"
+        "perf-diff": "scripts/perf-diff.sh",
+        "build:legacy-viewer": "vite build -c browser/legacy-viewer/vite.config.ts"
     },
     "devDependencies": {
         "@playwright/test": "^1.61.1"

@@ -1,6 +1,6 @@
 /**
  * `tagSpecific/slider.cy.js`, ported to the prototype viewer on the cells
- * core (#2934, family 4 of `doenetml-prototype/docs/cypress-specs.md`).
+ * core (#2934, family 4 of `doenetml/docs/cypress-specs.md`).
  * Elements are found by author name (#3352). The prototype's slider is a
  * native range input, `#s_input`, whose value is the slider's value;
  * `DoenetViewer`'s, `#s`, holds the index of its value. A drag is the range

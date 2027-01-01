@@ -121,7 +121,6 @@ describe(
                         {
                             doenetML,
                             initialState: savedState,
-                            usePrototype: true,
                         },
                         "*",
                     );

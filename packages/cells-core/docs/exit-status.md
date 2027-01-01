@@ -97,7 +97,7 @@ CI's Viewer Perf on `a1112b638`, as the median of cells over JS across its docum
 | Enter | 0.87× |
 
 Enter is slower than JS on 1 of its 3 documents. W's fuller evidence is in
-[criterion-6.md](../../doenetml-prototype/docs/criterion-6.md), on `b05973408`.
+[criterion-6.md](../../doenetml/docs/criterion-6.md), on `b05973408`.
 
 ## Speed of a load
 

@@ -1,6 +1,6 @@
 /**
  * `accessibility/virtualKeyboardTouchTargets.cy.js` ported to the prototype viewer on the cells core (#2934):
- * each load is sent to the prototype (`usePrototype`).
+ * each load is drawn by the new viewer (`/`).
  *
  * Touch-target sizes for the virtual keyboard (issue #449).
  *
@@ -148,7 +148,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<p><mathInput name="mi" /></p>`,
                     },
                     "*",
@@ -402,7 +401,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<p><answer name="a"><mathInput name="mi" /><award><math>12</math></award></answer></p>
 <p>Credit: <number extend="$a.creditAchieved" name="c" /></p>`,
                     },

@@ -16,7 +16,6 @@ describe("Prototype Line Tag Tests", { tags: ["@group4"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph>
         <lineSegment name="ls" endpoints="(1,0) (1,2i)"  />

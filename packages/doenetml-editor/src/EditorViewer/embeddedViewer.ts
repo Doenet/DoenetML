@@ -8,12 +8,12 @@ import type { SourcePosition } from "../utils/sourcePosition";
 
 /**
  * The props the editor (`EditorViewer`) hands the viewer it mounts beside the
- * code, the `viewerComponent` it is given: `@doenet/doenetml`'s `DocViewer`,
- * or the prototype's viewer on the cells core.
+ * code, the `viewerComponent` it is given: `@doenet/doenetml`'s, or
+ * `DocViewer`, `@doenet/doenetml-legacy`'s.
  *
  * This is exactly what the editor passes today, no more: a viewer typed
  * against it can rely on every prop marked required being there. Each type is
- * one `DocViewer` accepts — `@doenet/doenetml`'s `editorHostProps.ts` checks at
+ * one `DocViewer` accepts — `@doenet/doenetml-legacy`'s `editorHostProps.ts` checks at
  * compile time that `DocViewer` is a `React.ComponentType<EditorEmbeddedViewerProps>`, so the
  * two cannot drift apart. Where `DocViewer` takes a bare `Function`, the
  * argument is given here as `unknown` so a viewer with a narrower callback

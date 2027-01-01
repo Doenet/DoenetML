@@ -15,7 +15,7 @@
  * replies before the renderer update", and the same in an answer). They
  * hold back `DoenetViewer`'s Comlink messages (`controlCoreMessages`),
  * which the prototype's cells worker doesn't use; its own races are covered
- * by `doenetml-prototype/test/math-input.test.tsx`.
+ * by `doenetml/test/math-input.test.tsx`.
  */
 import { toMathJaxString } from "../../../src/util/mathDisplay";
 import {
@@ -748,7 +748,6 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -769,7 +768,6 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                 },
                 "*",
@@ -1310,7 +1308,6 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.window().then((win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph name="g">
         <mathInput name="mi" anchor="(3,4)" prefill="x" />
@@ -1346,7 +1343,6 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <mathInput name="mi" prefillLatex="\\frac{}{} \\cdot a^{}" />
     `,

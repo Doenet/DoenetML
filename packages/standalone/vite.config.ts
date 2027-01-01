@@ -1,6 +1,4 @@
 import { defineConfig } from "vite";
-import * as path from "node:path";
-import { createRequire } from "node:module";
 import dts from "vite-plugin-dts";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { createPackageJsonTransformer } from "../../scripts/transform-package-json";
@@ -11,9 +9,13 @@ import {
     ignoreWireitCachesPlugin,
     suppressLogPlugin,
 } from "../../scripts/vite-plugins";
+import { noJsCorePlugin } from "../../scripts/published-build-guard";
+import { cellsWorkerTargets } from "../../scripts/worker-files";
+import {
+    fontAssetFileNames,
+    fontsAsFilesPlugin,
+} from "./scripts/fonts-as-files-plugin";
 import { pinChunkUrlsPlugin } from "./scripts/pin-chunk-urls-plugin";
-
-const require = createRequire(import.meta.url);
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -28,28 +30,16 @@ export default defineConfig({
                     dest: "./",
                     transform: createPackageJsonTransformer(),
                 },
-                {
-                    // Co-locate the core worker next to the standalone bundle.
-                    // `index.tsx` imports the externalized-worker entry, which
-                    // loads the worker from `./doenetml-worker/index.js`
-                    // relative to the bundle URL instead of embedding it as an
-                    // inline Blob string.
-                    //
-                    // Copy `index.js` (+ its source map) and the WASM it
-                    // fetches at run time from beside itself (#1438 — served
-                    // as its own URL so the browser's machine-code cache
-                    // shares one compilation across workers, iframes, and
-                    // page views; see the loading ladder in the worker's
-                    // src/wasmLoading.ts). The rest of the worker `dist/` (the
-                    // `.d.ts` declarations) is runtime-dead and would only bloat the published
-                    // bundle, working against the very memory/size reduction
-                    // this externalization is for.
-                    src: path.join(
-                        require.resolve("@doenet/doenetml-worker/index.js"),
-                        "../{index.js,index.js.map,lib_doenetml_worker_bg.wasm}",
-                    ),
-                    dest: "doenetml-worker/",
-                },
+                // Co-locate the core worker next to the standalone bundle.
+                // `index.tsx` imports the externalized-worker entry, which
+                // loads the worker from `./doenetml-worker/index.js` relative
+                // to the bundle URL instead of embedding it as an inline Blob
+                // string. The WASM it fetches at run time is beside it
+                // (#1438 — served as its own URL so the browser's
+                // machine-code cache shares one compilation across workers,
+                // iframes, and page views; see the loading ladder in the
+                // worker's src/wasmLoading.ts).
+                ...cellsWorkerTargets(),
                 // Ship the README in the published package (`dist/` is the
                 // publish root) so npm displays it.
                 { src: "README.md", dest: "./" },
@@ -73,6 +63,8 @@ export default defineConfig({
             version,
             facadeFileName: "doenet-standalone.js",
         }),
+        fontsAsFilesPlugin(),
+        noJsCorePlugin(),
         suppressLogPlugin(),
         // Vite's built-in `minify` does not actually minify this lib-mode
         // bundle (see plugin doc). Do it explicitly instead.
@@ -117,6 +109,7 @@ export default defineConfig({
                 // the ones `@doenet/doenetml-iframe` generates) the pin is a
                 // no-op and chunks resolve relative to the bundle URL.
                 chunkFileNames: "chunks/[name]-[hash].js",
+                assetFileNames: fontAssetFileNames,
             },
         },
     },

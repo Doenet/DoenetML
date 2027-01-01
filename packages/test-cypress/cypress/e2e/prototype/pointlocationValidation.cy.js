@@ -33,7 +33,7 @@ describe(
 
         function load() {
             cy.window().then((win) => {
-                win.postMessage({ doenetML, usePrototype: true }, "*");
+                win.postMessage({ doenetML }, "*");
             });
             cy.get("#a").should("have.text", "a"); // to wait for page to load
         }

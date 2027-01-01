@@ -15,7 +15,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <graph name="graph1"><point>(0,0)</point>
@@ -154,7 +153,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
 
@@ -411,7 +409,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     
@@ -557,7 +554,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <booleanInput name="showControls" prefill="true" />
     <graph showNavigation="$showControls" name="g" />
@@ -582,7 +578,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph name="g"><shortDescription>A blank graph</shortDescription></graph>
     `,
@@ -601,7 +596,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
         <graph name="graph1" size="full" />
         <sideBySide>
@@ -690,7 +684,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph name="graph">
         <shortDescription>A graph</shortDescription>
@@ -749,7 +742,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph name="graph" displayMode="inline">
         <shortDescription>A graph</shortDescription>
@@ -798,7 +790,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph name="graph">
         <shortDescription>A graph</shortDescription>
@@ -824,7 +815,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <graph name="graph" displayMode="inline">
         <shortDescription>A graph</shortDescription>
@@ -850,7 +840,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <graph name="g" shortDescription="axes with labels">
@@ -900,7 +889,6 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML: `
     <text name="a">a</text>
     <graph name="g" renderer="prefigure" addControls="all" shortDescription="a point">

@@ -18,7 +18,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
   <p>Hello</p>
   <blockQuote name="bq">

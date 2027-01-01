@@ -74,7 +74,7 @@ function verifyMathIsTabbable(selector) {
 
 function loadDoenetML(doenetML) {
     cy.window().then((win) => {
-        win.postMessage({ doenetML, usePrototype: true }, "*");
+        win.postMessage({ doenetML }, "*");
     });
     cy.get("#ready").should("have.text", "ready");
 }

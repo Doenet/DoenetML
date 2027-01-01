@@ -39,10 +39,7 @@ describe(
         function loadInDarkMode(doenetML, settleSelector) {
             waitForCypressHarness();
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML, darkMode: "dark" },
-                    "*",
-                );
+                win.postMessage({ doenetML, darkMode: "dark" }, "*");
             });
             cy.get('[data-theme="dark"]').should("exist");
             if (settleSelector) {
@@ -354,7 +351,6 @@ and <tagc>section</tagc> to close one.</p>`,
                 cy.window().then((win) => {
                     win.postMessage(
                         {
-                            usePrototype: true,
                             doenetML: `
 <matching name="m">
   <label>Match each event with its year</label>
@@ -433,7 +429,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `<p><mathInput name="mi" /></p>`,
                         darkMode,
                     },
@@ -479,7 +474,7 @@ describe(
             );
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, darkMode: "dark" }, "*");
+                win.postMessage({ darkMode: "dark" }, "*");
             });
 
             cy.get("#virtual-keyboard-tray").should(
@@ -552,7 +547,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: DOENETML,
                         darkMode: "dark",
                     },
@@ -641,7 +635,6 @@ describe(
             cy.window().then((win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: DOENETML,
                         darkMode: "light",
                     },
@@ -653,7 +646,7 @@ describe(
             assertVisiblePointFillIncludesColor("#404040");
 
             cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, darkMode: "dark" }, "*");
+                win.postMessage({ darkMode: "dark" }, "*");
             });
             cy.get('[data-theme="dark"]').should("exist");
 
@@ -679,10 +672,7 @@ describe(
         function loadAndWaitForErrorBanner(darkMode) {
             cy.get("#testRunner_toggleControls").should("exist");
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML: ERROR_DOENETML, darkMode },
-                    "*",
-                );
+                win.postMessage({ doenetML: ERROR_DOENETML, darkMode }, "*");
             });
             if (darkMode === "dark") {
                 cy.get('[data-theme="dark"]').should("exist");

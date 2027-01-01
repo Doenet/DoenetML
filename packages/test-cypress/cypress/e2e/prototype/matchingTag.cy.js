@@ -35,7 +35,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
 
     function post(doenetML) {
         cy.window().then((win) => {
-            win.postMessage({ usePrototype: true, doenetML }, "*");
+            win.postMessage({ doenetML }, "*");
         });
         cy.get(`${root} [data-test="matching-premise"]`).should("exist");
     }
@@ -478,10 +478,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
 `;
         for (const requestedVariantIndex of [1, 2, 3]) {
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML, requestedVariantIndex },
-                    "*",
-                );
+                win.postMessage({ doenetML, requestedVariantIndex }, "*");
             });
             cy.get(`${root} [data-test="matching-premise"]`).should(
                 "have.length",
@@ -650,7 +647,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
                     counts[name] = (counts[name] ?? 0) + 1;
                 }
             });
-            win.postMessage({ usePrototype: true, doenetML }, "*");
+            win.postMessage({ doenetML }, "*");
         });
 
         const roots = () =>
@@ -680,7 +677,6 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
         cy.window().then((win) => {
             win.postMessage(
                 {
-                    usePrototype: true,
                     doenetML,
                     answerResponseCounts: counts,
                 },

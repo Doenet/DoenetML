@@ -4,6 +4,8 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { version as doenetmlVersion } from "./package.json";
+// @ts-ignore - a JavaScript module
+import { e2eConfig } from "../test-cypress/cypress.e2e.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // `@doenet/codemirror`'s source entry point, in both forms this config needs
@@ -37,6 +39,16 @@ export default defineConfig({
     retries: {
         runMode: 2,
         openMode: 0,
+    },
+    // The viewer's specs in the browser, on a page of `packages/test-cypress`,
+    // which has to be built and served (`legacy.html`).
+    e2e: {
+        // Not this directory's `vite.config.ts`, which builds the library.
+        ...e2eConfig(vitePreprocessor({ configFile: false })),
+        specPattern: "test/cypress/e2e/**/*.cy.{js,ts}",
+        supportFile: "test/cypress/support/e2e.js",
+        numTestsKeptInMemory: 5,
+        defaultCommandTimeout: 30000,
     },
     component: {
         devServer: {

@@ -394,9 +394,28 @@ describe("state reports", () => {
                 },
                 "otherCore",
             ],
-            [{ ...report, release: "0.0.0+elsewhere" }, "otherRelease"],
+            // As 0.7.27 reports it: no `data_format_version` either.
+            [
+                {
+                    cid: "bafk",
+                    coreInfo: "{}",
+                    coreState: "{}",
+                    rendererState: null,
+                    initializeCounters: {},
+                    docId: "doc",
+                    attemptNumber: 1,
+                    activityId: "act",
+                    onSubmission: false,
+                },
+                "otherCore",
+            ],
+            [{ ...report, release: "0.0.0+elsewhere" }, "earlierRelease"],
+            [{ ...report, release: "999.0.0" }, "otherRelease"],
             [{ coreKind: "cells" }, "malformed"],
+            [{ something: "else" }, "malformed"],
             ["a string", "malformed"],
+            // An empty object is no saved work.
+            [{}, "none"],
         ];
         for (const [initialState, refusal] of cases) {
             const other = await start(SOURCE);

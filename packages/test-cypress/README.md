@@ -1,7 +1,16 @@
 # Test Cypress
 
-This workspace contains a test-cypress viewer that imports from `@doenet/doenetml`. The `packages/doenetml-legacy` workspace
-must be built before this test-cypress can be built.
+The pages the end-to-end Cypress specs visit, and the specs of `@doenet/doenetml`'s viewer and
+`@doenet/standalone`. `npm run build` builds what the pages need first.
+
+| Page                  | What it draws with                                                                       |
+| --------------------- | ---------------------------------------------------------------------------------------- |
+| `/`                   | `@doenet/doenetml`, on the cells core                                                    |
+| `/legacy.html`        | the 0.7 viewer (`@doenet/doenetml-legacy`), on the JavaScript core                       |
+| `/inline-worker.html` | `@doenet/doenetml`'s single-file build                                                   |
+| `public/*.html`       | `@doenet/standalone`'s bundle, as a PreTeXt page loads it                                |
+
+The 0.7 viewer's specs are in `packages/doenetml-legacy/test/cypress/e2e` and run against `/legacy.html`.
 
 ## Running
 

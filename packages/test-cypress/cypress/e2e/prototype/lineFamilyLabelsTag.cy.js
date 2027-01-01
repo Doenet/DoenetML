@@ -8,7 +8,7 @@ import { cesc } from "@doenet/utils";
 
 function postDoenetML(doenetML) {
     cy.window().then((win) => {
-        win.postMessage({ usePrototype: true, doenetML }, "*");
+        win.postMessage({ doenetML }, "*");
     });
 }
 

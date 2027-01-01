@@ -27,7 +27,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
                     <title name="title">This document</title>
                     <section>
@@ -82,7 +81,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
                     
     <problems>
@@ -111,7 +109,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 
         <problem>
@@ -215,7 +212,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
                     <ol>
                         <li>apple</li>
@@ -270,7 +266,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
                     <image name="image1" source="./Doenet_Logo_Frontpage.png">
                         <shortDescription>The Doenet logo</shortDescription>
@@ -293,7 +288,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <video name="video1" youtube="tJ4ypc5L6uU"><shortDescription>Intro to Doenet</shortDescription></video>
     <video name="video2" source="https://jsoncompare.org/LearningContainer/SampleFiles/Video/MP4/Sample-MP4-Video-File-for-Testing.mp4">
@@ -316,7 +310,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <graph name="graph1" decorative />
     <graph name="graph2"><shortDescription>A graph</shortDescription></graph>
@@ -337,7 +330,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p name="p">We like <m>x^2</m>!</p>
     <p><m>\\frac{3}{4}</m></p>
@@ -370,7 +362,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p name="p"><answer><label>1+1=</label>2</answer></p>
     <p><answer forceFullCheckWorkButton><label>1+1=</label>2</answer></p>
@@ -429,7 +420,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p name="p">1+1 = <answer><shortDescription>1+1</shortDescription>2</answer></p>
     <p>1+1 = <answer forceFullCheckWorkButton><shortDescription>1+1</shortDescription>2</answer></p>
@@ -484,7 +474,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p name="p"><answer disabled><label>1+1=</label>2</answer></p>
     <p><answer disabled forceFullCheckWorkButton><label>1+1=</label>2</answer></p>
@@ -543,7 +532,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <p name="p"><label for="$a1">1+1=</label></p>
         <p><answer name="a1">2</answer></p>
@@ -616,7 +604,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p name="p"><mathInput><label>1+1=</label></mathInput></p>
     <p><textInput><label>hello:</label>hello</textInput></p>
@@ -674,7 +661,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <p name="p"><label for="$mi">1+1=</label></p>
         <p><mathInput name="mi"/></p>
@@ -732,7 +718,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p name="p"><mathInput><shortDescription>1+1</shortDescription></mathInput></p>
     <p><textInput><shortDescription>hello</shortDescription></textInput></p>
@@ -786,7 +771,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p>
         <choiceInput inline name="ci1"><shortDescription>Favorite fruit</shortDescription>
@@ -852,7 +836,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p name="p"><answer name="a1">
         <mathInput name="m1"><label>x</label></mathInput>x</answer></p>
@@ -923,7 +906,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <problem boxed name="prob">
         <title>Auto completed as no answers</title>
@@ -945,7 +927,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <problem name="prob1">
         <title>A problem</title>
@@ -975,7 +956,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p name="p">Set value: <slider name="s1" from="0" to="10" step="1" /></p>
     <p><slider name="s2" from="0" to="10" step="1">
@@ -998,7 +978,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p name="p">1 <ndash /> 2 <mdash/> hi<nbsp/>there<ellipsis/></p>
 
@@ -1045,7 +1024,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <table name="table1">
     <tabular>
@@ -1081,7 +1059,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <spreadsheet name="ss">
     <row header>
@@ -1114,7 +1091,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <figure name="fig1">
         <image source="./Doenet_Logo_Frontpage.png">
@@ -1138,7 +1114,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p name="p">This is some text with a footnote.<footnote name="fn1">This is the footnote text.</footnote></p>
     <p>Another footnote here.<footnote>Second footnote text.</footnote></p>
@@ -1161,7 +1136,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <pretzel name="p">
         <problem>
@@ -1199,7 +1173,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <matching name="m">
         <label>Match each event with its year</label>
@@ -1223,7 +1196,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <cardSort name="s" shuffleOrder="false" matchPartial showItemFeedback showNumPiles>
         <label>Sort the cards by kind</label>
@@ -1271,7 +1243,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <problem name="prob1">
     <answer name="ans"><label>What is 2+2?</label>4</answer>
@@ -1323,7 +1294,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <sideBySide>
         <p><mathInput name="mi1">
@@ -1364,7 +1334,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <subsetOfRealsInput name="sofri1">
         <label>Enter subset of reals:</label>
@@ -1385,7 +1354,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <atom atomicNumber="6" name="carbon" />
 
@@ -1410,7 +1378,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <paginatorControls paginator="$paginator1" />
 <paginator name="paginator1">
@@ -1439,7 +1406,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <math name="x">0</math>
 
@@ -1468,7 +1434,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <text name="text1" styleNumber="1">Style 1 text</text>
     <text name="text2" styleNumber="2">Style 2 text</text>
@@ -1493,7 +1458,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     
     <codeEditor name="ce">
@@ -1531,7 +1495,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <title>Example Test Content</title>
 
@@ -1569,7 +1532,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
         <title>Example Test Content</title>
 
@@ -1601,7 +1563,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p>
     <textInput name="ti" labelPosition="end"><label>Text</label></textInput>
@@ -1629,7 +1590,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><mathInput name="mi" showPreview /></p>
                     `,
@@ -1653,7 +1613,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
 <title>Let's test the keyboard</title>       
 <p name="p">Hello!</p>
@@ -1676,7 +1635,6 @@ describe(
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
-                        usePrototype: true,
                         doenetML: `
     <p><mathInput name="mi" showPreview /></p>
                     `,

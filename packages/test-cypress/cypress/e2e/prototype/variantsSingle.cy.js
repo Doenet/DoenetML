@@ -1,7 +1,7 @@
 /**
  * `variants/specifysinglevariant.cy.js` ported to the prototype viewer on
  * the cells core (#2934): each load is sent to the prototype
- * (`usePrototype`), with the page keeping state (`hostKeepsState`), so a reload
+ * with the page keeping state (`hostKeepsState`), so a reload
  * restores the variant of the attempt from it.
  *
  * The original reads what each variant selected from
@@ -77,10 +77,7 @@ function hostKeepsState() {
 
 function load(doenetML, requestedVariantIndex) {
     cy.window().then((win) => {
-        win.postMessage(
-            { doenetML, requestedVariantIndex, usePrototype: true },
-            "*",
-        );
+        win.postMessage({ doenetML, requestedVariantIndex }, "*");
     });
 }
 

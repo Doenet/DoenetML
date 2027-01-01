@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { checkDeclarations } from "../../scripts/check-declarations";
+import { noJsCorePlugin } from "../../scripts/published-build-guard";
 import { createPackageJsonTransformer } from "../../scripts/transform-package-json";
 import {
     cellsWasmNotInlinedPlugin,
@@ -28,6 +29,7 @@ export default defineConfig({
     plugins: [
         ignoreWireitCachesPlugin(),
         suppressLogPlugin(),
+        noJsCorePlugin(),
         // The core's WASM is shipped as a file beside the code
         // (the copy below), and always handed to the glue by
         // `src/cellsWasm.ts`, so the glue's own default URL goes.

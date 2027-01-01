@@ -23,10 +23,7 @@ describe(
 
         function postDoenetMLDarkMode(doenetML, settleSelector) {
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML, darkMode: "dark" },
-                    "*",
-                );
+                win.postMessage({ doenetML, darkMode: "dark" }, "*");
             });
             cy.get('[data-theme="dark"]').should("exist");
             if (settleSelector) {

@@ -1,7 +1,7 @@
 {
-    "name": "@doenet/doenetml",
+    "name": "@doenet/doenetml-legacy",
     "type": "module",
-    "description": "Semantic markup for building interactive web activities",
+    "description": "The viewer and editor of DoenetML 0.7, on the JavaScript core. Not published: for development and comparison only",
     "version": "0.7.27",
     "license": "AGPL-3.0-or-later",
     "homepage": "https://github.com/Doenet/DoenetML#readme",
@@ -31,7 +31,13 @@
         "test": "vitest",
         "test-cypress": "cypress open --component",
         "test-cypress-all": "cypress run --component -b 'chrome' --config video=false --headless",
-        "publish": "npm run build && node ../../.github/scripts/npm-publish-with-retry.mjs dist"
+        "test:group1": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='@group1',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:group2": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='@group2',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:group3": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='@group3',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:group4": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='@group4',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:group5": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='@group5',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:mistagged": "cypress run --e2e -b 'chrome' --config video=false --headless --expose grepTags='-@group1+-@group2+-@group3+-@group4+-@group5',grepFilterSpecs=true,grepOmitFiltered=true",
+        "test:prefigure-live-accessibility": "cypress open --e2e --env RUN_LIVE_PREFIGURE_ACCESSIBILITY=1 --config specPattern=test/cypress/e2e/prefigure/prefigureLiveAccessibility.cy.js"
     },
     "wireit": {
         "build:dev": {

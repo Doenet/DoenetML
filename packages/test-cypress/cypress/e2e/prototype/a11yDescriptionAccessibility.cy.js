@@ -35,10 +35,7 @@ describe(
         function load(doenetML, darkMode) {
             cy.get("#testRunner_toggleControls").should("exist");
             cy.window().then((win) => {
-                win.postMessage(
-                    { usePrototype: true, doenetML, darkMode },
-                    "*",
-                );
+                win.postMessage({ doenetML, darkMode }, "*");
             });
             cy.get(`[data-theme="${darkMode}"]`).should("exist");
         }

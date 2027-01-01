@@ -2,8 +2,8 @@
  * What a viewer shares with the editor drawn around it, for the viewer to
  * import rather than keep a second copy of: some of it is state a page must
  * hold once (the chrome's language context, `DynamicMath`'s typeset queue).
- * `@doenet/doenetml`'s viewer does; the prototype takes `utils/lazyChunk`,
- * for its lazy editors, and `utils/mathWasm`.
+ * `@doenet/doenetml-legacy`'s viewer does; `@doenet/doenetml`'s takes
+ * `utils/lazyChunk`, for its lazy editors, and `utils/mathWasm`.
  */
 export * from "./utils/diagnostics";
 export * from "./utils/DynamicMath";
