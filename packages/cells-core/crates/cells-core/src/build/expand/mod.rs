@@ -4167,12 +4167,15 @@ impl<'c> Builder<'c> {
                     // shown (ADR 0056, decision 5).
                     let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
                     // So is the case a copy of a conditional holds, where
-                    // it is written in a case of another (COPIES-1.1).
+                    // it is written in a case of another (COPIES-1.1), and
+                    // the value a copy in a case holds (COPIES-1.5).
                     // So is a box of a fraction input, which is made with
                     // it (`Planning::seed_boxes`, #4905).
                     if row.copy == crate::dast::CopyKind::CopyWithState
                         || row.component_type.seeded_with_owner()
-                        || matches!(row.body, Body::Choice(_)) && self.in_a_case(comp)
+                        || (matches!(row.body, Body::Choice(_))
+                            || row.copy == crate::dast::CopyKind::Copy)
+                            && self.in_a_case(comp)
                     {
                         self.copy_makes.push((comp, s, from));
                     }
