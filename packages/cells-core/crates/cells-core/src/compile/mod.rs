@@ -303,6 +303,7 @@ fn compile_once(
     if let Some(made) = dast.with_shown_items() {
         dast = made;
     }
+    dast.write_grouped_labels();
     dast.write_choice_repeats();
     dast.write_answer_values();
     dast.write_matrix_input_children();
@@ -1208,7 +1209,8 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     // As a load compiles it.
     let shown = dast.with_shown_items();
     let dast = shown.as_ref().unwrap_or(dast);
-    let made = (dast.has_choice_repeats()
+    let made = (!dast.grouped_labels().is_empty()
+        || dast.has_choice_repeats()
         || dast.has_held_awards()
         || dast.has_copied_awards()
         || dast.has_math_cases()
@@ -1223,6 +1225,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || !dast.joined_refs().is_empty())
     .then(|| {
         let mut made = dast.clone();
+        made.write_grouped_labels();
         made.write_choice_repeats();
         made.write_answer_values();
         made.write_matrix_input_children();
