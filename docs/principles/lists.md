@@ -3445,11 +3445,6 @@ expectedFailures:
         reason: "an error with no box"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#4584"
-        reason: "an index into the list the case shows is a blank"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ```yaml case

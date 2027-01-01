@@ -3209,15 +3209,6 @@ steps:
       name: A.mi
       value: "7"
       expect: { showsOf: [{ name: A.m.p, shows: "-5, 7" }, { name: A.m2.p, shows: "-7, 15" }, { name: B.m.p, shows: "9, 9" }] }
-expectedFailures:
-    cells:
-        ref: "#5761"
-        reason: "an info at an attribute naming a math an input is bound to, as if it read the input"
-        fails:
-            - 'after the load: unexpected info cells-setting-default at "xmax=\"$xmax\""'
-            - 'after the load: unexpected info cells-setting-default at "xmin=\"-$xmax\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xmax=\"$xmax\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xmin=\"-$xmax\""'
 ```
 
 ```yaml case
@@ -5992,17 +5983,6 @@ expectedFailures:
             - 'unexpected error doenet-e0005 at "<collect name=\"c3\" from=\"$w3\" componentType=\"div\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c4\" from=\"$w4\" componentType=\"div\"/>"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c5\" from=\"$w5\" componentType=\"div\"/>"'
-    cells:
-        ref: "#5547, #5512"
-        reason: "a refused index on the way, or a type warning, stops the errors at the other references of that cycle"
-        fails:
-            - 'no error at "$w1"'
-            - 'no error at "$w4"'
-            - 'no error at "$v4"'
-            - 'no error at "$q4"'
-            - 'no error at "$c5"'
-            - 'no error at "$w5"'
-            - 'no error at "$q5"'
 ```
 
 ```yaml case

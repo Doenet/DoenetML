@@ -7568,19 +7568,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[x] 1" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[x] 1" }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "[] 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#4457"
-        reason: "a list from a conditional with no else is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$cc\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$cc\"/>"'
 ```
 
 ```yaml case
