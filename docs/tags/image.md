@@ -17,7 +17,27 @@ with `renders` (`docs/tags/README.md`): its `width`, the CSS length it is drawn 
 (425px, the default), `large` (595px) and `full` (850px). `size` names one; `width`, as a length or
 a percentage of the full width, is drawn at the size nearest it, and one over `100%` is an error at the
 attribute, read as not written (DIAGNOSTICS-2.8). A width with no unit is in pixels, and one halfway
-between two sizes is drawn at the smaller, as a graph's is (graph.size).
+between two sizes is drawn at the smaller, as a graph's is (graph.size). A reader can't change either
+through an input bound to it: the change is refused, as for a graph (ATTRIBUTES-2.1).
+
+```yaml case
+name: an image's width and size aren't changed through an input
+principle: ATTRIBUTES-2.1
+doenetML: |
+    <image name="i" width="255px" source="https://example.com/a.png" decorative/>
+    <mathInput name="w" bindValueTo="$i.width"/><textInput name="z" bindValueTo="$i.size"/>
+expect: { showsOf: [{ name: z, shows: "[small]" }], renders: { i: { width: 255px } } }
+steps:
+    - { do: typeMath, name: w, value: "595", expect: { showsOf: [{ name: w, shows: "[255]" }, { name: z, shows: "[small]" }], renders: { i: { width: 255px } } } }
+    - { do: typeText, name: z, value: large, expect: { showsOf: [{ name: w, shows: "[255]" }, { name: z, shows: "[small]" }], renders: { i: { width: 255px } } } }
+expectedFailures:
+    js:
+        ref: "#4057"
+        reason: "the image takes the reader's size"
+        fails:
+            - "after step 1 (typeMath)"
+            - "after step 2 (typeText)"
+```
 
 ```yaml case
 name: an image is drawn at a named size, or at the size nearest its width
