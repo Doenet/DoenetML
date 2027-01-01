@@ -1668,11 +1668,23 @@ fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let Some(&expr) = args.first() else {
         return Vec::new();
     };
+    let over = typed_over(view);
+    let base = view.value(over);
     let mut out = vec![
         view.request(at.immediateEdit, expr),
-        view.request(at.immediateBase, view.value(typed_over(view))),
-        view.request(at.immediateValueChanged, 1.0),
+        view.request(at.immediateBase, base),
     ];
+    // What is typed that reads as the box already does, a space in an empty
+    // one, is no change (mathInput.changed).
+    let editing = view.value(at.immediateBase).to_bits() == base.to_bits();
+    let same = match editing {
+        true => view.same_math(view.value(at.immediateEdit), expr),
+        // A number it is bound to is no expression to compare.
+        false => (over == at.expr || base.is_nan()) && view.same_math(base, expr),
+    };
+    if !same {
+        out.push(view.request(at.immediateValueChanged, 1.0));
+    }
     // Without the LaTeX, what was typed before is no longer the edit's:
     // none is kept (a missing text).
     let latex = args.get(1).copied().unwrap_or(crate::compile::ir::NO_VALUE);
@@ -1729,7 +1741,13 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     // input following its prefill (one whose `prefill` is planned) follows
     // it no more (INTERACTION-1.8), as the write lands in what it holds
     // (`VecOp::Follow`). Any other's edit is done with, and triggers nothing.
-    if edit.to_bits() == expr.to_bits() {
+    let same = edit.to_bits() == expr.to_bits();
+    // A blank over no value is the same too, and the box keeps what was
+    // typed (`a@`, which reads as none, mathInput.box).
+    if !same && view.same_math(edit, expr) {
+        return Vec::new();
+    }
+    if same {
         let mut out = vec![view.request(at.immediateBase, NO_EDIT)];
         if !view.value(at.prefill).is_nan() {
             out.push(view.request(at.expr, edit));
