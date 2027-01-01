@@ -118,7 +118,7 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
             // One of a spreadsheet's places too, as many as an index's row
             // has (#2970); not any whose count a value gives, whose points
             // may have blank coordinates (a cobweb's vertices).
-            crate::components::values::list::is_settled_list(ty)
+            crate::components::values::list::is_settled_list(ty) && !names_a_point(r.doc, &cells)
                 || ty.plays(crate::components::Role::CappedPointValues)
                     && prop_cell(r.doc, l, "ofPlaces").is_some_and(|cell| r.cell(cell) == 1.0)
         })
@@ -148,6 +148,20 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
     r.display(c).coords_latex_with(&values, |v| {
         crate::program::symbolic_handle(v).map(|h| engine.expr(crate::sym::Handle::new(h)).clone())
     })
+}
+
+/// Whether `cells`, the coordinates of an entry of a list, are a point's: a
+/// point, or a vertex of a shape, whose coordinates may be blank. Those of an
+/// entry that names nothing are no other component's.
+fn names_a_point(doc: &Document, cells: &[CellIdx]) -> bool {
+    let settled = |c| crate::components::values::list::is_settled_list(doc.component_type(c));
+    // Both the one missing value: an entry known to name nothing.
+    cells.windows(2).all(|two| two[0] != two[1])
+        && CompIdx::below(doc.n_components()).any(|c| {
+            !settled(c)
+                && !doc.parent(c).is_some_and(settled)
+                && doc.comp_cells(c).windows(cells.len()).any(|at| at == cells)
+        })
 }
 
 /// Where a point's label sits: its `labelPosition` prop, `upperright` for
