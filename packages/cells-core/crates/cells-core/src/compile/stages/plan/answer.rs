@@ -3846,7 +3846,7 @@ impl<'a> Planning<'a> {
         &mut self,
         t: TemplateId,
         scope: ElemId,
-        nodes: &[NodeId],
+        (nodes, at): (&[NodeId], NodeId),
         compare: super::condition::Compare,
         wiring: &mut ElemWiring,
     ) -> Result<Port> {
@@ -3876,15 +3876,21 @@ impl<'a> Planning<'a> {
             self.ar.type_mix(m, &message);
             return Ok(wiring.hidden(Source::constant(0.0)));
         }
+        let mixes = |p: &Self| {
+            let of = |d: &&crate::Diagnostic| d.code == "doenet-w0203";
+            p.ar.warnings.iter().filter(of).count()
+        };
+        let before = mixes(self);
         match self.plan_condition_content(t, scope, nodes, compare, wiring) {
-            // What can't be read (`Is it true?`) is false, with a warning,
-            // as in a `<boolean>` (VALUES-1.4, boolean.content).
+            // What can't be read (`Is it true?`), or holds what is no
+            // boolean (`Is it`, `2`), equals nothing, false or not, and is
+            // an error at `at` or the one it has (ANSWERS-1.3, #5964).
+            Ok(_) if mixes(self) > before => {
+                Ok(wiring.hidden(Source::constant(crate::program::MISSING)))
+            }
             Err(error @ Error::BadMath { .. }) => {
-                let at = nodes.iter().copied().find(|&n| !self.rd.is_blank(n));
-                let at = at.unwrap_or(nodes[0]);
-                self.ar
-                    .warn_with(at, error.code(), &error.to_string(), error.args());
-                Ok(wiring.hidden(Source::constant(0.0)))
+                self.ar.error_at(at, &error);
+                Ok(wiring.hidden(Source::constant(crate::program::MISSING)))
             }
             read => read,
         }
@@ -4030,7 +4036,7 @@ impl<'a> Planning<'a> {
                         "a boolean <answer> with both a <boolean> and other content".into(),
                     ));
                 }
-                None => self.correct_boolean(t, scope, &content, compare, &mut wiring)?,
+                None => self.correct_boolean(t, scope, (&content, el), compare, &mut wiring)?,
             };
             Source::computed(OpSpec::Eq, vec![ports.submitted, correct])
         } else {
@@ -4090,9 +4096,13 @@ impl<'a> Planning<'a> {
                         let correct = match form.boolean {
                             Some(b) => award_wiring
                                 .hidden(Source::alias(Arg::Elem(b, boolean::Props::PORTS.value))),
-                            None => {
-                                self.correct_boolean(t, a, &form.nodes, compare, &mut award_wiring)?
-                            }
+                            None => self.correct_boolean(
+                                t,
+                                a,
+                                (&form.nodes, form.content_el),
+                                compare,
+                                &mut award_wiring,
+                            )?,
                         };
                         award_wiring.hidden(Source::op(
                             OpSpec::Eq,
@@ -6505,8 +6515,9 @@ impl<'a> Planning<'a> {
     }
 
     /// [`Self::answer_math`], or None where it is no math that can be read
-    /// (`What is it?`), with the warning a `<math>` of it has, at `at`: it
-    /// equals nothing, and the rest of the answer stands (DIAGNOSTICS-2.1).
+    /// (`What is it?`), an error at `at`, or the warning a `<math>` of it
+    /// has where that is `at`: it equals nothing, and the rest of the answer
+    /// stands (ANSWERS-1.3, #5964).
     fn answer_math_read_at(
         &mut self,
         t: TemplateId,
@@ -6517,8 +6528,12 @@ impl<'a> Planning<'a> {
     ) -> Result<Option<ExprId>> {
         match self.answer_math(t, scope, els, nodes) {
             Err(error @ Error::BadMath { .. }) => {
-                self.ar
-                    .warn_with(at, error.code(), &error.to_string(), error.args());
+                if self.rd.dast.str(at) == "math" {
+                    self.ar
+                        .warn_with(at, error.code(), &error.to_string(), error.args());
+                } else {
+                    self.ar.error_at(at, &error);
+                }
                 Ok(None)
             }
             read => read.map(Some),

@@ -188,6 +188,42 @@ fn a_heading_keeps_its_color_where_correctness_is_hidden() {
     );
 }
 
+/// A division all of whose answers hide their correctness hides its own, as
+/// those answers would tell by it; with one that shows it, its own setting
+/// decides (answer.show-correctness, #5964).
+#[test]
+fn a_heading_keeps_its_color_where_every_answer_hides_correctness() {
+    let submit = |doc: &mut cells_core::Document| {
+        for name in ["A", "B"] {
+            let a = doc.resolve_path(name).unwrap();
+            doc.submit(a);
+        }
+    };
+    let hide = r#"showCorrectness="false""#;
+    for (around, first, second, hidden) in [
+        ("", hide, hide, true),
+        ("", hide, "", false),
+        ("", "", "", false),
+        (r#" showCorrectness="true""#, hide, hide, true),
+        (
+            r#" showCorrectness="false""#,
+            r#"showCorrectness="true""#,
+            "",
+            true,
+        ),
+    ] {
+        let source = format!(
+            r#"<problem name="S" boxed{around}>{}<section>{}</section></problem>"#,
+            RIGHT.replace("<answer ", &format!("<answer {first} ")),
+            RIGHT
+                .replace("<answer ", &format!("<answer {second} "))
+                .replace(r#""A""#, r#""B""#)
+        );
+        let [color, _] = heading(&source, DisplayFlags::default(), submit);
+        assert_eq!(color == "var(--mainGray)", hidden, "{source}: {color}");
+    }
+}
+
 /// The color follows as correctness is hidden and shown again.
 #[test]
 fn a_heading_follows_whether_correctness_is_hidden() {

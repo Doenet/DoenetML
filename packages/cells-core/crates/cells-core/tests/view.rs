@@ -541,6 +541,17 @@ fn a_containers_button_is_told_whether_correctness_is_shown() {
         ),
         Value::Bool(false)
     );
+    // So does every answer in it hiding its own (#5964).
+    for (second, expected) in [(r#"showCorrectness="false""#, false), ("", true)] {
+        let source = format!(
+            r#"<section name="s" sectionWideCheckWork><answer showCorrectness="false">x</answer><section><answer {second}>y</answer></section></section>"#
+        );
+        assert_eq!(
+            shown(&source, DisplayFlags::default()),
+            Value::Bool(expected),
+            "{source}"
+        );
+    }
     // The host's flag hides it, whatever is written.
     let hidden = DisplayFlags {
         show_correctness: false,

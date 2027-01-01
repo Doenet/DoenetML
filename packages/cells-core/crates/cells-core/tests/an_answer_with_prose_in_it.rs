@@ -1,9 +1,9 @@
 //! Prose written in an answer with its input: `<p>Name: <textInput/></p>`
 //! holds the input (ANSWERS-1.2), and words beside the input and the award
-//! that are no math are content equal to nothing, a warning at the answer,
-//! not an error that takes the answer with it (DIAGNOSTICS-2.1).
+//! that can't be read as its type are content equal to nothing, an error at
+//! the answer that leaves the rest of it standing (ANSWERS-1.3, #5964).
 
-use cells_core::{Document, testing::test_utils::load};
+use cells_core::{DiagnosticKind as Kind, Document, testing::test_utils::load};
 
 /// What answer `a` of `source` earns once `typed` is entered in its input,
 /// nothing where that is empty.
@@ -26,6 +26,14 @@ fn earned(source: &str, typed: &str) -> (f64, Document) {
     }
     doc.submit(a);
     (doc.value("a", "creditAchieved").unwrap(), doc)
+}
+
+/// The diagnostics of text that can't be read, or is of another type.
+fn unread(doc: &Document) -> Vec<Kind> {
+    (doc.diagnostics().iter())
+        .filter(|d| matches!(d.code, "cells-bad-math" | "doenet-w0203"))
+        .map(|d| d.kind)
+        .collect()
 }
 
 /// Such a text or boolean answer made a second input, and was an error for
@@ -93,17 +101,18 @@ fn words_that_are_no_math_equal_nothing() {
     ] {
         let (got, doc) = earned(answer, "x");
         assert_eq!(got, credit, "{answer}");
-        let warned = (doc.diagnostics().iter())
-            .filter(|d| d.code == "cells-bad-math")
-            .count();
-        assert_eq!(warned, 1, "{answer}");
+        // A `<math>` has its own warning (math.content).
+        let kind = match answer.contains("<math>") {
+            true => Kind::Warning,
+            false => Kind::Error,
+        };
+        assert_eq!(unread(&doc), [kind], "{answer}");
     }
 }
 
-/// It was an error box in place of the answer. What can't be read is false
-/// in a boolean answer, as in a `<boolean>` (VALUES-1.4).
+/// Such words are neither true nor false: no response equals them.
 #[test]
-fn words_beside_a_boolean_input_leave_the_answer() {
+fn words_beside_a_boolean_input_equal_nothing() {
     for (answer, credit) in [
         (
             r#"<answer name="a">Is it? <booleanInput prefill="true"/><award>true</award></answer>"#,
@@ -117,13 +126,19 @@ fn words_beside_a_boolean_input_leave_the_answer() {
             r#"<answer name="a"><booleanInput prefill="true"/><award>Is it?</award><award credit="0.5">true</award></answer>"#,
             0.5,
         ),
-        (r#"<answer name="a" type="boolean">Is it?</answer>"#, 1.0),
+        (
+            r#"<answer name="a"><booleanInput/><award>Is it?</award><award credit="0.5">false</award></answer>"#,
+            0.5,
+        ),
+        (r#"<answer name="a">Is it <booleanInput/></answer>"#, 0.0),
+        (
+            r#"<answer name="a">Is it <booleanInput prefill="true"/></answer>"#,
+            0.0,
+        ),
+        (r#"<answer name="a" type="boolean">Is it?</answer>"#, 0.0),
     ] {
         let (got, doc) = earned(answer, "");
         assert_eq!(got, credit, "{answer}");
-        let warned = (doc.diagnostics().iter())
-            .filter(|d| d.code == "cells-bad-math")
-            .count();
-        assert_eq!(warned, 1, "{answer}");
+        assert_eq!(unread(&doc), [Kind::Error], "{answer}");
     }
 }
