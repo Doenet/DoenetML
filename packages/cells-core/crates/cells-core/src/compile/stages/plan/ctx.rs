@@ -4322,12 +4322,9 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether a reference to a property or an entry (`$m.value`, `$l[2]`)
-    /// is a child of the element's own: what makes a value there.
-    pub(crate) fn shows_a_property_directly(&self) -> bool {
-        let d = self.p.rd.dast;
-        (self.p.rd.ref_children(self.t).iter())
-            .filter(|child| child.owner == Some(self.e))
-            .any(|child| d.macro_path(child.node).len() > 1 || d.macro_has_index(child.node))
+    /// makes a value whose place the element, a graph, keeps.
+    pub(crate) fn keeps_a_value_s_place(&self) -> bool {
+        self.p.rd.keeps_a_value_s_place(self.t, self.e)
     }
 
     /// Whether the element's children as written are spaces or line

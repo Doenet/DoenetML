@@ -1962,7 +1962,9 @@ impl Compiler {
             uncounted,
             ..
         } = settled;
+        let value_places = value_places(&templates, &tables, dast);
         let mut plans = Plans {
+            value_places,
             entry_rows: (entry_rows.into_iter())
                 .map(|((t, ..), (e, _))| (t, e))
                 .collect(),

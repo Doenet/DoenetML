@@ -254,7 +254,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         })
     };
     let shows = Shows {
-        value_anchors: match ctx.shows_a_property_directly() {
+        value_anchors: match ctx.keeps_a_value_s_place() {
             true => Wire::given_math(GivenId::Param(param::VALUE_ANCHORS), None),
             false => Wire::absent(),
         },

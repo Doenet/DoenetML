@@ -74,6 +74,14 @@ pub(crate) struct RefChild {
     pub(crate) has_index: bool,
 }
 
+impl RefChild {
+    /// Whether it names a property or an entry (`$m.value`, `$l[2]`): what
+    /// makes a value where it is.
+    pub(crate) fn makes_a_value(&self, d: &crate::dast::Dast) -> bool {
+        d.macro_path(self.node).len() > 1 || d.macro_has_index(self.node)
+    }
+}
+
 /// A `$ref` child's plan: a reference, or a box when it cannot be planned.
 /// `Unplanned` is under a box: no build reaches it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

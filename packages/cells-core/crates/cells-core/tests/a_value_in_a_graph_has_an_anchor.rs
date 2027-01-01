@@ -95,3 +95,56 @@ fn a_collected_math_follows_its_value() {
         assert_eq!(common::text(&reloaded, "p"), "(3, 4)");
     }
 }
+
+/// Each value in graph `name`, what its groups and conditionals hold too.
+fn values_in(doc: &Document, at: CompIdx) -> Vec<CompIdx> {
+    (doc.children(at))
+        .filter_map(|k| match k {
+            Child::Component(k) => Some(k),
+            _ => None,
+        })
+        .flat_map(|k| match doc.prop_cells(k, "anchorX") {
+            Some(_) => vec![k],
+            None => values_in(doc, k),
+        })
+        .collect()
+}
+
+/// The graph keeps where a value in a group or a conditional of it is drawn
+/// too, each of a group's copies its own, through a case not shown and a
+/// reload.
+#[test]
+fn a_value_in_a_group_or_a_conditional_of_the_graph_has_one_too() {
+    let source = r#"<setup><math name="m">x^2</math><text name="t">One</text></setup>
+<boolean name="b">true</boolean><updateValue name="flip" target="$b" newValue="not $b"><label>flip</label></updateValue>
+<graph name="g"><group name="gg">$m.value<group>$t.value</group></group><group copy="$gg"/>
+<conditionalContent><case condition="$b">$m.value</case><else>$t.value</else></conditionalContent></graph>"#;
+    for load in [load, load_unpruned] {
+        let mut doc = load(source).unwrap();
+        let places = |doc: &Document| -> Vec<[f64; 2]> {
+            (values_in(doc, doc.resolve_path("g").unwrap()).into_iter())
+                .map(|k| {
+                    ["anchorX", "anchorY"]
+                        .map(|prop| doc.cells[doc.prop_cells(k, prop).unwrap()[0].index()])
+                })
+                .collect()
+        };
+        assert_eq!(places(&doc), [[0.0, 0.0]; 6]);
+        let g = doc.resolve_path("g").unwrap();
+        for (k, c) in values_in(&doc, g).into_iter().enumerate() {
+            let cells = ["anchorX", "anchorY"].map(|prop| doc.prop_cells(c, prop).unwrap()[0]);
+            let values = [k as f64 + 1.0, -1.0];
+            let outcome = doc.request_points(&[PointRequest { cells, values }]);
+            assert!(outcome.dropped.is_empty(), "{:?}", outcome.dropped);
+        }
+        let moved = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0].map(|x| [x, -1.0]);
+        assert_eq!(places(&doc), moved);
+        let flip = doc.resolve_path("flip").unwrap();
+        doc.act(flip, "updateValue", &[]);
+        assert_eq!(places(&doc), moved);
+        let state = doc.save_state();
+        let mut reloaded = load(source).unwrap();
+        reloaded.restore_state(&state).unwrap();
+        assert_eq!(places(&reloaded), moved);
+    }
+}

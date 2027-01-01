@@ -258,6 +258,17 @@ impl<'a> Rows<'a> {
         false
     }
 
+    /// Whether a value a reference makes is drawn in graph `e` of template
+    /// `t`, which keeps its place ([`graph_of_value`]).
+    pub(super) fn keeps_a_value_s_place(&self, t: TemplateId, e: ElemId) -> bool {
+        (TemplateId::below(self.whole.settled().templates.len())).any(|at| {
+            (self.ref_children(at).iter()).any(|child| {
+                child.makes_a_value(self.dast)
+                    && graph_of_value(|t| self.whole.outlined(t), at, child) == Some((t, e))
+            })
+        })
+    }
+
     /// The nearest element, from `e` up through its ancestors and, when
     /// `inherited`, through the repeats and choices around its template,
     /// whose node gives attribute `name`. Without `inherited`, only `e`

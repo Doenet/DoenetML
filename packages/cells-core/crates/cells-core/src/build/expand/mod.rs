@@ -2818,27 +2818,20 @@ impl<'c> Builder<'c> {
                         self.set_source(s, BuiltSource::Alias(from));
                     }
                 }
-                // Where it is drawn, a value written directly in a graph:
-                // the graph keeps it (graph.anchor, #2934), as the compile
-                // graph has it.
-                let node = self.compiled.plans.refs[plan.index()].node;
-                let parent = self.components.parent[idx.index()];
+                // Where it is drawn, a value in a graph: the graph keeps
+                // it (graph.anchor), as the compile graph has it.
                 if let (Some(x), Some(y)) = (
                     component_type.prop_index("anchorX"),
                     component_type.prop_index("anchorY"),
-                ) && parent != CompIdx::NONE
-                    && !self.comp_instance[parent.index()].is_none()
+                ) && let Some(&k) = self.compiled.plans.value_places.get(&plan)
+                    && let Some(list) = self.value_anchors_over(idx)
                 {
-                    let inst = self.instances[self.comp_instance[parent.index()].index()];
-                    let tpl = &self.compiled.plans.templates[inst.template.index()];
-                    if let Some((list, k)) = tpl.value_anchor(inst.elem, node) {
-                        let (list, k) = (self.slot(parent, list), self.const_slot(k as f64));
-                        let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
-                        let sx = self.slot(idx, x);
-                        self.set_source(sx, source);
-                        let sy = self.slot(idx, y);
-                        self.set_source(sy, BuiltSource::VecOut(sx, 1));
-                    }
+                    let k = self.const_slot(f64::from(k));
+                    let source = self.op_source(OpSpec::Sym(SymKind::RowAnchor), &[list, k]);
+                    let sx = self.slot(idx, x);
+                    self.set_source(sx, source);
+                    let sy = self.slot(idx, y);
+                    self.set_source(sy, BuiltSource::VecOut(sx, 1));
                 }
             }
             (target, None) => {
@@ -3143,6 +3136,28 @@ impl<'c> Builder<'c> {
     fn lists_points(&self, target: &Resolved, prop: RefProp) -> bool {
         prop.of.lists_points()
             || matches!(target, Resolved::Comp(c) if self.components.shape(*c).lists_points())
+    }
+
+    /// The `valueAnchors` of the graph that draws component `idx`, a value
+    /// a reference makes: the one it is in, in groups and conditionals of
+    /// it too; none where it keeps none.
+    fn value_anchors_over(&self, idx: CompIdx) -> Option<SlotId> {
+        let mut at = self.components.parent[idx.index()];
+        while at != CompIdx::NONE {
+            let inst = self.comp_instance[at.index()];
+            if !inst.is_none() {
+                let inst = self.instances[inst.index()];
+                let tpl = &self.compiled.plans.templates[inst.template.index()];
+                if let Some(list) = tpl.value_anchors(inst.elem) {
+                    return Some(self.slot(at, list));
+                }
+            }
+            if !self.components.component_type[at.index()].holds_values_once() {
+                return None;
+            }
+            at = self.components.parent[at.index()];
+        }
+        None
     }
 
     /// Make `idx`, a `$ref` child naming a list of points whole, a
