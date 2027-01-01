@@ -2135,6 +2135,26 @@ expectedFailures:
             - 'after step 1 (typeMath): renders h: aspectRatio'
 ```
 
+```yaml case
+name: a width in em is a multiple of the font size, drawn at the size nearest it
+doenetML: <graph name="g" width="0.5em"/>
+expect:
+    renders:
+        g: { width: 70px }
+expectedFailures:
+    js:
+        ref: "#4020"
+        reason: "em is read as a percentage, with a warning"
+        fails:
+            - 'after the load: renders g: width'
+            - 'after the load: unexpected warning doenet-w0219 at "width=\"0.5em\""'
+    cells:
+        ref: "#4020"
+        reason: "it is drawn at the default width"
+        fails:
+            - 'after the load: renders g: width'
+```
+
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up
 
 **Statement.** With `identicalAxisScales`, a unit across is drawn as long as a unit up: the

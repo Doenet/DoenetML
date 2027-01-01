@@ -221,6 +221,21 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: 4 other false }] } }
 ```
 
+```yaml case
+principle: problem.number
+name: a problem, an exercise or an example made by extend is numbered at its own place, and those after it count it
+doenetML: |
+    <problem name="a"><p>x</p></problem><problem extend="$a" name="b"/><exercise name="c"><p>y</p></exercise><exercise extend="$c" name="d"/><example name="e"><p>z</p></example><example extend="$e" name="f"/>
+    <p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber $f.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 3 4 5 6" }] }
+expectedFailures:
+    cells:
+        ref: "#5953"
+        reason: "the extend takes its source's number"
+        fails:
+            - 'after the load: p shows'
+```
+
 ## Title
 
 ### section.title: a section's title is its `<title>`, else "Section" and its number

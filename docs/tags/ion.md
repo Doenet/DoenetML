@@ -432,6 +432,41 @@ expect:
         - { level: error, marks: $i.atomicMass }
 ```
 
+```yaml case
+principle: [VALUES-2.3, DIAGNOSTICS-2.9]
+name: while an input names no element, its atomicNumber and group are blanks
+doenetML: |
+    <textInput name="ti" prefill="Q"/>
+    <setup><ion name="i" symbol="$ti" charge="2"/></setup>
+    <p name="p">[$i.atomicNumber] [$i.group]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿] [＿]" }]
+    diagnostics:
+        - { level: info, marks: 'symbol="$ti"' }
+steps:
+    - do: typeText
+      name: ti
+      value: Mg
+      expect: { showsOf: [{ name: p, shows: "[12] [2]" }] }
+    - do: typeText
+      name: ti
+      value: Q
+      expect: { showsOf: [{ name: p, shows: "[＿] [＿]" }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "symbol=\"$ti\""'
+    cells:
+        ref: "#5524"
+        reason: "atomicNumber is NaN, and there is no info at load (#5180)"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 2 (typeText): p shows'
+            - 'no info at "symbol=\"$ti\""'
+```
+
 ## In an answer
 
 ### ion.answer: an answer that is an ion takes its symbol with its charge

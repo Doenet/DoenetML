@@ -478,6 +478,28 @@ expectedFailures:
             - 'no error at "type=\"$t\""'
 ```
 
+```yaml case
+name: a type written with a reference that names nothing is one error, at the attribute
+principle: [TYPES-2.5, DIAGNOSTICS-2.4]
+doenetML: <chart type="$nope"><shortDescription>S</shortDescription>4 9</chart><p>after</p>
+expect:
+    diagnostics: [{ level: error, marks: 'type="$nope"' }]
+expectedFailures:
+    js:
+        ref: "#5251"
+        reason: "the reference is read, and nothing is an error at the attribute"
+        fails:
+            - 'after the load: no error at "type=\"$nope\""'
+            - 'after the load: unexpected error doenet-e0104 at "$nope"'
+            - 'after the load: unexpected info doenet-i0051 at "<chart type=\"$nope\">'
+            - 'after the load: unexpected info doenet-w0146 at "<chart type=\"$nope\">'
+    cells:
+        ref: "#2857"
+        reason: "an error at the attribute and another at the name"
+        fails:
+            - 'after the load: unexpected error doenet-e0104 at "$nope"'
+```
+
 ## The drawing
 
 ### chart.bars: a bar chart draws a bar for each value, standing on 0 over its position

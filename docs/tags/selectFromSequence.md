@@ -138,6 +138,26 @@ expect:
     showsOf: [{ name: p, shows: "4|4|4|4|c|c" }]
 ```
 
+```yaml case
+principle: [sequence.parameters, DIAGNOSTICS-2.8]
+name: with from, to, step and length all written, length is ignored, with a warning at it
+doenetML: <p>[<selectFromSequence from="1" to="5" step="2" length="2" numToSelect="3" sort/>]</p>
+expect: { shows: "[1, 3, 5]", diagnostics: [{ level: warning, marks: length="2" }] }
+expectedFailures:
+    js:
+        ref: "#3802"
+        reason: "the document doesn't load"
+        fails:
+            - "does not load: Error: Can't define from, to, step, and length for sequence"
+    cells:
+        ref: "#3802"
+        reason: "the selection is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "length=\"2\""'
+            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence'
+```
+
 ## How many
 
 ### selectFromSequence.num-to-select: `numToSelect` values, all different unless `withReplacement`
