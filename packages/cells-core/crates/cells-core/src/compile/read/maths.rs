@@ -533,21 +533,17 @@ impl SourceReader<'_> {
                     continue;
                 }
             }
-            // An input stands for no value: an error at it, and the math
-            // made as if it were not written (REFERENCES-1.11).
+            // An input, which stands for no value, an error at it
+            // (REFERENCES-1.11), or an unknown tag, in error where it is
+            // written (NAMES-1.1): the blank where it is read, nothing more
+            // reported (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, #5080).
+            let unknown = || {
+                !self.dast.str(m).starts_with('_')
+                    && crate::components::ComponentType::from_tag(self.dast.str(m)).is_none()
+            };
             if self.dast.kind(m) == NodeKind::Element
-                && self.value_elem(t, m).is_none()
-                && self.report_input_in_value(ar, m)
-            {
-                pieces.push(Vec::new());
-                continue;
-            }
-            // An unknown tag, in error where it is written (NAMES-1.1):
-            // the blank where it is read, nothing more reported
-            // (DIAGNOSTICS-2.4, #5080).
-            if self.dast.kind(m) == NodeKind::Element
-                && !self.dast.str(m).starts_with('_')
-                && crate::components::ComponentType::from_tag(self.dast.str(m)).is_none()
+                && ((self.value_elem(t, m).is_none() && self.report_input_in_value(ar, m))
+                    || unknown())
             {
                 let nothing = ar.push_ref(RefPlan {
                     then: None,
