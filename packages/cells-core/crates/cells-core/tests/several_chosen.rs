@@ -254,3 +254,44 @@ fn a_list_math_input_of_its_places_is_empty_with_none_chosen() {
     doc.request(&[r]);
     assert_eq!(common::text(&doc, "p"), "2|dog");
 }
+
+/// A choice input bound to the choices of another shows and chooses them,
+/// either selecting one or several, and a shuffled one writes them in the
+/// order it shows them (choiceInput.bind, INTERACTION-1.6, #2995).
+#[test]
+fn a_choice_input_bound_to_it_chooses_what_it_does() {
+    const C: &str =
+        "<label>pet</label><choice>cat</choice><choice>dog</choice><choice>monkey</choice>";
+    for (from, to, bound) in [
+        (" selectMultiple", " selectMultiple", "$a.values"),
+        (" selectMultiple", " selectMultiple shuffleOrder", "$a"),
+        (" selectMultiple", "", "$a.values"),
+        ("", " selectMultiple", "$a.values"),
+        ("", "", "$a.values"),
+    ] {
+        let source = format!(
+            r#"<choiceInput name="a"{from}>{C}</choiceInput><choiceInput name="b"{to} bindValueTo="{bound}">{C}</choiceInput><p name="p">$a / $b / $a.valueChanged $b.valueChanged</p>"#
+        );
+        let mut doc = load(&source).unwrap();
+        assert!(
+            doc.diagnostics().is_empty(),
+            "{source}: {:?}",
+            doc.diagnostics()
+        );
+        let [a, b, p] = ["a", "b", "p"].map(|n| doc.resolve_path(n).unwrap());
+        doc.act(a, "updateSelectedIndices", &[2.0]);
+        assert_eq!(doc.rendered_text(p), "dog / dog / true false", "{source}");
+        if to.contains("shuffleOrder") {
+            doc.act(b, "updateSelectedIndices", &[1.0, 2.0, 3.0]);
+            let p = doc.rendered_text(p);
+            assert!(p.starts_with("cat, dog, monkey / "), "{source}: {p}");
+        } else {
+            doc.act(b, "updateSelectedIndices", &[3.0]);
+            assert_eq!(
+                doc.rendered_text(p),
+                "monkey / monkey / true true",
+                "{source}"
+            );
+        }
+    }
+}

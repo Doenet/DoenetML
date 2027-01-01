@@ -1317,17 +1317,6 @@ expectedFailures:
         reason: "the choice input the change is written back to is marked changed"
         fails:
             - "after step 3 (choose): shows"
-    cells:
-        ref: "#2995"
-        reason: "parked, feature work: a choice input bound to a list (values) is refused loudly (choice_input.rs `bound`, cells-unsupported), an error in its place; binding it needs a list write-back"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
-            - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
-            - "after step 2 (load): shows"
-            - 'after step 2 (load): unexpected error cells-unsupported at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
-            - 'after step 3 (choose): Error: "b" is a <_error>'
 ```
 
 ### INTERACTION-1.7: an input bound to a list sets the list as a whole

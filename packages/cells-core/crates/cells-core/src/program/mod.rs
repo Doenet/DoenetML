@@ -2882,7 +2882,7 @@ fn run_text(
                 None => f64::NAN,
             };
         }
-        SymKind::TextItemsNamed { n } => {
+        SymKind::TextItemsNamed { n, .. } => {
             let t = texts.as_deref();
             let text_of = |x: f64| {
                 if is_missing(x) {

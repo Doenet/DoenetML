@@ -1,7 +1,0 @@
-{
-    "concepts/essentialConcepts.mdx#7c5aae89a4": {
-        "ref": "#2995",
-        "reason": "no warning at a size written with a reference",
-        "fails": ["no warning at \"width=\\\"$m\\\"\""]
-    }
-}

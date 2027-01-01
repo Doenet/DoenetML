@@ -1524,10 +1524,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let bound: Option<Wire> = match attrs.bindValueTo {
         Some(p) if !multiple && own_choices && n <= usize::from(u8::MAX) => {
             use crate::program::SymKind;
+            // Another choice input's values chosen: their text (#2995).
+            let chosen = ctx.chosen_texts(p);
             // A math names the choice whose text, read as math, it is as
             // written, and choosing writes that math.
             // A number names the choice whose text is that number.
-            let kind = ctx.entry_kind(&ListEntry::Ref(p));
+            let kind = match chosen {
+                Some(_) => Some(ValueKind::Text),
+                None => ctx.entry_kind(&ListEntry::Ref(p)),
+            };
             let (math, number) = match kind {
                 Some(ValueKind::Math) => (true, false),
                 Some(ValueKind::Number) => (false, true),
@@ -1541,7 +1546,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     ));
                 }
             };
-            let (value, op) = if number {
+            let (value, op) = if let Some(chosen) = chosen {
+                (chosen, SymKind::TextPlace { n: byte(n) })
+            } else if number {
                 (Source::reference(p), SymKind::NumberPlace { n: byte(n) })
             } else if math {
                 // The expression, not its numeric value.
@@ -1583,18 +1590,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // name (choiceInput.bind), a bit a choice, which the choices read.
     let bound_chosen: Wire = match attrs.bindValueTo {
         Some(p) if multiple => {
-            let text = ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text);
-            if !text || !own_choices || n > MAX_BOUND_CHOICES || permuted {
+            let chosen = ctx.chosen_texts(p);
+            let text =
+                chosen.is_some() || ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text);
+            if !text || !own_choices || n > MAX_BOUND_CHOICES || live_choices.is_some() {
                 return Err(Error::Unsupported(
-                    "<choiceInput selectMultiple bindValueTo> of what is no text, with its choices shuffled or copied, or of more than 30 choices"
+                    "<choiceInput selectMultiple bindValueTo> of what is no text, with its choices copied or in a <conditionalContent>, or of more than 30 choices"
                         .into(),
                 ));
             }
-            let text = crate::components::values::text::text_of(ctx, &mut wiring, p);
+            let text = match chosen {
+                Some(chosen) => chosen,
+                None => crate::components::values::text::text_of(ctx, &mut wiring, p),
+            };
             let mut args = vec![wiring.hidden(text)];
             args.extend(texts.iter().copied());
+            // A shuffle's order, in which a choice made writes them.
+            if permuted {
+                args.extend(order_ports.iter().copied());
+            }
             Source::computed(
-                OpSpec::Sym(crate::program::SymKind::TextItemsNamed { n: byte(n) }),
+                OpSpec::Sym(crate::program::SymKind::TextItemsNamed {
+                    n: byte(n),
+                    ordered: permuted,
+                }),
                 args,
             )
             .into()

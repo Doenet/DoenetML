@@ -1776,17 +1776,27 @@ impl RequestEngine<'_> {
                         SymKind::TextItemsNamed { .. }
                     ) =>
                 {
-                    let SymKind::TextItemsNamed { n } = self.program.syms[s.index()].kind else {
+                    let SymKind::TextItemsNamed { n, ordered } = self.program.syms[s.index()].kind
+                    else {
                         unreachable!("matched above")
                     };
-                    let inputs = self.program.operands_at(start, 1 + n as usize);
+                    let shown = n as usize;
+                    let inputs =
+                        (self.program).operands_at(start, 1 + (1 + usize::from(ordered)) * shown);
                     let d = desired[0].expect("the first output is asked: checked above");
+                    // The text shown `k`-th, by its place among them.
+                    let at = |k: usize| match ordered {
+                        true => (self.value_after(inputs[1 + shown + k]) as usize).wrapping_sub(1),
+                        false => k,
+                    };
                     let whole = d.fract() == 0.0 && d >= 0.0 && d < 2f64.powi(i32::from(n));
                     let named: Option<Vec<String>> = whole
                         .then(|| {
                             let texts = self.sym.texts.as_ref()?;
                             Some(
-                                (0..n as usize)
+                                (0..shown)
+                                    .map(at)
+                                    .filter(|&i| i < shown)
                                     .filter(|&i| (d / 2f64.powi(i as i32)).floor() % 2.0 == 1.0)
                                     .map(|i| {
                                         let x = self.value_after(inputs[1 + i]);

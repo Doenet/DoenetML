@@ -452,10 +452,7 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
         ctx.warn_at_attribute(
             name,
             "doenet-w0269",
-            &format!(
-                "The `{name}` attribute is `{}`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored.",
-                text.trim()
-            ),
+            &share_of_a_line(name, text.trim()),
             &[("attribute", name.into()), ("value", text.trim().into())],
         );
         return default;
@@ -474,6 +471,13 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
         return unwritten(ctx, default);
     }
     format!("{}{unit}", number_text(v))
+}
+
+/// The message at a percentage width, `text`, on a one-line input.
+fn share_of_a_line(name: &str, text: &str) -> String {
+    format!(
+        "The `{name}` attribute is `{text}`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored."
+    )
 }
 
 /// A `height` on a one-line input, which is drawn one line tall: a
@@ -515,19 +519,40 @@ fn size_of_reference(
     // One the DoenetML fixes through its references (`width="$neg px"` of
     // a number written as -20) that is no size: a warning at it, and the
     // default is used (DIAGNOSTICS-2.2, #5253).
-    if let Some(fixed) = ctx.attr_fixed_text(name)
-        && read_size(&fixed).is_none()
-    {
-        let error = Error::BadSize {
-            attr: name.into(),
-            text: fixed.trim().into(),
+    // So is one that is a size but can't be used there, a share of more
+    // than all the space or of nothing fixed, which `size` reports written.
+    if let Some(fixed) = ctx.attr_fixed_text(name) {
+        let fixed = fixed.trim();
+        let warning = match read_size(fixed) {
+            None => Some((
+                "cells-bad-size",
+                Error::BadSize {
+                    attr: name.into(),
+                    text: fixed.into(),
+                }
+                .to_string(),
+            )),
+            Some((_, "%")) if name == "height" && expanded => Some((
+                "doenet-w0269",
+                format!(
+                    "The `{name}` attribute is `{fixed}`, a percentage, which does nothing: the page grows to fit what it holds, so there is nothing for the height to be a share of. It is ignored."
+                ),
+            )),
+            Some((_, "%")) if name == "width" && !expanded => {
+                Some(("doenet-w0269", share_of_a_line(name, fixed)))
+            }
+            Some((v, "%")) if name == "width" && v > 100.0 => Some((
+                "doenet-w0220",
+                format!(
+                    "The `{name}` attribute is `{fixed}`, more than all the space available, so it is read as `100%`."
+                ),
+            )),
+            Some(_) => None,
         };
-        ctx.warn_at_attribute(
-            name,
-            "cells-bad-size",
-            &error.to_string(),
-            &[("attribute", name.into()), ("value", fixed.trim().into())],
-        );
+        if let Some((code, message)) = warning {
+            let args = [("attribute", name.into()), ("value", fixed.into())];
+            ctx.warn_at_attribute(name, code, &message, &args);
+        }
     }
     size_followed(ctx, wiring, name, written, expanded)
 }

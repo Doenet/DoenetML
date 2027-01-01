@@ -745,11 +745,15 @@ pub enum SymKind {
     /// text shows chosen (choiceInput.bind). Every input is a string id;
     /// a missing one reads as the empty text, which names none. Reads the
     /// strings and makes none. The inverse writes to input 0 the texts
-    /// whose bits are set, in order, joined by `, ` (it makes that
-    /// string); a number that is no set of the places is refused.
+    /// whose bits are set, in the order shown, joined by `, ` (it makes
+    /// that string); a number that is no set of the places is refused.
+    /// The order shown is the texts', or, `ordered`, that of `n` more
+    /// inputs: the place from 1 of the text shown first, second, ….
     TextItemsNamed {
         /// How many texts follow input 0.
         n: u8,
+        /// Whether the order shown is given, else as listed.
+        ordered: bool,
     },
     /// The texts chosen, joined by `, `: of `n` ranks, then the `n` texts
     /// they rank (then, `ordered`, the place from 1 of the text shown
@@ -2722,7 +2726,9 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::PlaceText { n } | SymKind::PlaceMath { n }) => 2 + *n as usize,
-            OpSpec::Sym(SymKind::TextItemsNamed { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::TextItemsNamed { n, ordered }) => {
+                1 + (1 + *ordered as usize) * *n as usize
+            }
             OpSpec::Sym(SymKind::TextsRanked { n, ordered }) => {
                 (2 + *ordered as usize) * *n as usize
             }
@@ -3199,7 +3205,10 @@ mod arity {
             OpSpec::Sym(SymKind::TextPlace { n: 2 }),
             OpSpec::Sym(SymKind::PlaceText { n: 2 }),
             OpSpec::Sym(SymKind::PlaceMath { n: 2 }),
-            OpSpec::Sym(SymKind::TextItemsNamed { n: 2 }),
+            OpSpec::Sym(SymKind::TextItemsNamed {
+                n: 2,
+                ordered: false,
+            }),
             OpSpec::Sym(SymKind::TextsRanked {
                 n: 2,
                 ordered: false,
