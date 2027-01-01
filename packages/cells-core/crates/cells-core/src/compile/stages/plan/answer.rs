@@ -22,7 +22,7 @@
 //! refused, never left blank.
 
 use super::Planning;
-use super::condition::as_subset;
+use super::condition::{OnOff, as_subset};
 use crate::compile::ir::MathRead;
 use crate::compile::*;
 use crate::components::prop::{
@@ -984,13 +984,9 @@ impl<'a> Planning<'a> {
             self.plan_written_responses(t, e, &mut responses);
             self.plan_iteration_responses(t, e);
             self.plan_considered(t, e, &considered, &responses)?;
-            let mut compare = self.compare_attrs(&[el])?;
             let scope = self.rd.own_row(t, e).name_scope;
-            compare = self.with_operands(t, scope, compare, &mut wiring)?;
-            compare.unordered |= !compare.ordered && self.content_unordered(t, e, &text_nodes);
-            let sets = self.content_is_set(&text_nodes);
-            self.warn_exact_unneeded(&compare, sets);
-            let eq = compare.content_equals();
+            let compare = self.compare_attrs(t, scope, &[el])?;
+            let compare = self.with_operands(t, scope, compare, &mut wiring)?;
             let one_input = made_input || inputs.len() == 1;
             // A subset of the reals is compared as the set it is (#5542).
             let (given, right) = match subset {
@@ -1000,8 +996,9 @@ impl<'a> Planning<'a> {
                 ),
                 None => (ports.submitted, ports.correct),
             };
+            let sides = [Arg::Own(given), Arg::Own(right)];
             let compared =
-                compare.content_operands(&mut wiring, [Arg::Own(given), Arg::Own(right)]);
+                self.content_compared((t, scope, e), &text_nodes, compare, &mut wiring, sides)?;
             let props = self.answer_props(
                 t,
                 e,
@@ -1014,7 +1011,7 @@ impl<'a> Planning<'a> {
                     credit: if nothing {
                         Source::constant(0.0)
                     } else {
-                        Source::op(OpSpec::Sym(eq), compared)
+                        compared
                     },
                     weight,
                     kind: Kind::Math { list: own_list },
@@ -1067,14 +1064,14 @@ impl<'a> Planning<'a> {
         }
         let best = match lone_when {
             Some((w, w_el)) => {
-                let compare = self.compare_attrs(&[w_el, el])?;
+                let compare = self.compare_attrs(t, w, &[w_el, el])?;
                 self.plan_when(t, w, w_el, compare)?;
                 wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.met)))
             }
             None => credited_awards(&mut wiring, &awards, credited),
         };
         let despite_blank = if lone_when.is_none() {
-            self.credit_despite_blank(&mut wiring, t, e, el, &awards, credited)
+            self.credit_despite_blank(&mut wiring, t, e, el, &awards, credited)?
         } else {
             None
         };
@@ -1738,8 +1735,17 @@ impl<'a> Planning<'a> {
         let responded_port = wiring.hidden(responded);
         // With `matchBlanks`, nothing entered may match (ANSWERS-1.9): no
         // guard.
-        let match_blanks =
-            self.rd.dast.attr(el, "matchBlanks").is_some() && self.rd.attr_on(el, "matchBlanks");
+        let scope = self.rd.own_row(t, e).name_scope;
+        let (match_blanks, despite_if) = match self.on_off(t, scope, &[el], "matchBlanks")? {
+            OnOff::Is(on) => (on, None),
+            OnOff::Live(live) => (
+                false,
+                match despite_blank {
+                    None => Some(self.live_port(t, scope, live, wiring)?),
+                    Some(_) => None,
+                },
+            ),
+        };
         // Its responses in a repeat's iterations, and the values it
         // records, which may be blank too.
         let below = self.rd.iteration_responses_of(t, e).next().is_some();
@@ -1816,7 +1822,14 @@ impl<'a> Planning<'a> {
             None => (credit, Source::constant(1.0)),
             Some(entered) => {
                 let credit = wiring.hidden(credit);
-                let earned = Source::computed(OpSpec::Mul, vec![credit, ports.entered]);
+                // Or while a value its `matchBlanks` reads is true.
+                let counts = match despite_if {
+                    None => ports.entered,
+                    Some(on) => {
+                        wiring.hidden(Source::computed(OpSpec::Max, vec![ports.entered, on]))
+                    }
+                };
+                let earned = Source::computed(OpSpec::Mul, vec![credit, counts]);
                 let credit = match despite_blank {
                     None => earned,
                     Some(kept) => {
@@ -2934,8 +2947,11 @@ impl<'a> Planning<'a> {
             let _ = d.attr(el, "selectMultiple");
             // `matchPartial` its own, or the answer's (the current core's
             // `fallBackToParentStateVariable`).
-            let partial = ci_record.is_some_and(choice_input::matches_partial)
-                | self.rd.attr_on(el, "matchPartial");
+            let scope = self.rd.own_row(t, e).name_scope;
+            let partial = match ci_record.is_some_and(choice_input::matches_partial) {
+                true => OnOff::Is(true),
+                false => self.on_off(t, scope, &[el], "matchPartial")?,
+            };
             let n = choices.len();
             // The response is a list (ADR 0077, amended): the input's
             // `selectedIndices`, its second named sequence, entry by
@@ -3001,15 +3017,29 @@ impl<'a> Planning<'a> {
                 })
                 .collect();
             wiring.set_sequence("submittedTexts", submitted_texts);
-            let credit = Self::multiple_choice_credit(
-                &mut wiring,
-                ci,
-                first,
-                &choices,
-                shuffled,
-                partial,
-                come_and_go,
-            );
+            let credit_if = |wiring: &mut ElemWiring, partial: bool| {
+                Self::multiple_choice_credit(
+                    wiring,
+                    ci,
+                    first,
+                    &choices,
+                    shuffled,
+                    partial,
+                    come_and_go,
+                )
+            };
+            let credit = match partial {
+                OnOff::Is(partial) => credit_if(&mut wiring, partial),
+                // Read from a value: each way, the one it asks for now
+                // picked.
+                OnOff::Live(live) => {
+                    let on = self.live_port(t, scope, live, &mut wiring)?;
+                    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
+                    let (no, yes) = (credit_if(&mut wiring, false), credit_if(&mut wiring, true));
+                    let (no, yes) = (wiring.hidden(no), wiring.hidden(yes));
+                    Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, no, yes])
+                }
+            };
             let props = self.answer_props(
                 t,
                 e,
@@ -3163,24 +3193,29 @@ impl<'a> Planning<'a> {
                 ));
             }
         };
-        let compare = self.compare_attrs(els)?;
+        // A list `unordered` itself is compared so, as one of maths is.
+        let content = self.content_unordered(t, e, &kept);
+        let compare = self.compare_attrs(t, scope, els)?.beside_content(content);
         let mut args = vec![typed];
         for k in 1..=count {
             let q = self.entry_ref(t, p, k);
             args.push(Arg::Own(wiring.hidden(Source::reference(q))));
         }
-        Ok(Some(wiring.hidden(Source::op(
-            OpSpec::Sym(SymKind::TextListEquals {
-                typed: 0,
-                n: byte(count),
-                case_insensitive: compare.case_insensitive,
-                partial: compare.partial,
-                unordered: compare.unordered,
-                exact: compare.exact_positions,
-                live: 0,
-            }),
-            args,
-        ))))
+        self.each_way(t, scope, compare, wiring, &mut |_, compare, wiring| {
+            Ok(wiring.hidden(Source::op(
+                OpSpec::Sym(SymKind::TextListEquals {
+                    typed: 0,
+                    n: byte(count),
+                    case_insensitive: compare.case_insensitive,
+                    partial: compare.partial,
+                    unordered: compare.unordered,
+                    exact: compare.exact_positions,
+                    live: 0,
+                }),
+                args.clone(),
+            )))
+        })
+        .map(Some)
     }
 
     /// The credit a `selectMultiple` choice input's submitted list earns
@@ -3308,11 +3343,6 @@ impl<'a> Planning<'a> {
                 ));
             }
         };
-        let equals = OpSpec::Sym(SymKind::TextEquals {
-            case_insensitive: self.rd.attr_on(el, "caseInsensitiveMatch"),
-            matching: crate::program::TextMatch::Answer,
-            blanks: true,
-        });
         // A `<text>` child's content is the answer's (ADR 0067).
         let content_el = text_child.unwrap_or(el);
         let content = match text_child {
@@ -3335,7 +3365,7 @@ impl<'a> Planning<'a> {
             let ports = answer::Props::PORTS;
             let credit = if let Some((w, w_el)) = lone_when {
                 // Its condition, as a boolean answer's.
-                let compare = self.compare_attrs(&[w_el, el])?;
+                let compare = self.compare_attrs(t, w, &[w_el, el])?;
                 self.plan_when(t, w, w_el, compare)?;
                 Source::alias(Arg::Elem(w, when::Props::PORTS.met))
             } else if nothing {
@@ -3358,7 +3388,8 @@ impl<'a> Planning<'a> {
                                 self.rd.owned_row(t, e, k).component_type,
                             )?),
                         )));
-                        wiring.hidden(Source::computed(equals, vec![ports.submitted, value]))
+                        let sides = [Arg::Own(ports.submitted), Arg::Own(value)];
+                        self.text_compared(t, scope, &[el], &mut wiring, sides)?
                     }
                     _ => {
                         // A list of texts: compared entry by entry
@@ -3375,7 +3406,8 @@ impl<'a> Planning<'a> {
                         } else {
                             let correct =
                                 self.plan_text_content(t, e, scope, &mut wiring, content_el)?;
-                            wiring.hidden(Source::computed(equals, vec![ports.submitted, correct]))
+                            let sides = [Arg::Own(ports.submitted), Arg::Own(correct)];
+                            self.text_compared(t, scope, &[el], &mut wiring, sides)?
                         }
                     }
                 };
@@ -3437,7 +3469,7 @@ impl<'a> Planning<'a> {
                     let mut els = vec![w_el];
                     els.extend(form.attr_els());
                     els.push(el);
-                    let compare = self.compare_attrs(&els)?;
+                    let compare = self.compare_attrs(t, w, &els)?;
                     self.plan_when(t, w, w_el, compare)?;
                     self.plan_superseded_whens(t, &form.superseded);
                     award_wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.met)))
@@ -3467,18 +3499,11 @@ impl<'a> Planning<'a> {
                         )?;
                         // Without regard to case as the award, else its
                         // answer, says.
-                        let equals = OpSpec::Sym(SymKind::TextEquals {
-                            case_insensitive: self.compare_attrs(&els)?.case_insensitive,
-                            matching: crate::program::TextMatch::Answer,
-                            blanks: true,
-                        });
-                        award_wiring.hidden(Source::op(
-                            equals,
-                            vec![
-                                Arg::Elem(e, answer::Props::PORTS.submitted),
-                                Arg::Own(correct),
-                            ],
-                        ))
+                        let sides = [
+                            Arg::Elem(e, answer::Props::PORTS.submitted),
+                            Arg::Own(correct),
+                        ];
+                        self.text_compared(t, scope, &els, &mut award_wiring, sides)?
                     }
                 }
             };
@@ -3523,7 +3548,7 @@ impl<'a> Planning<'a> {
             self.tables[t.index()].plans[a.index()].props = award_wiring.finish().0;
             planned.push(a);
         }
-        let despite_blank = self.credit_despite_blank(&mut wiring, t, e, el, &planned, credited);
+        let despite_blank = self.credit_despite_blank(&mut wiring, t, e, el, &planned, credited)?;
         let best = credited_awards(&mut wiring, &planned, credited);
         let props = self.answer_props(
             t,
@@ -3690,8 +3715,8 @@ impl<'a> Planning<'a> {
                 ));
             }
         };
-        let compare = self.compare_attrs(&[el])?;
         let scope = self.rd.own_row(t, e).name_scope;
+        let compare = self.compare_attrs(t, scope, &[el])?;
         let mut wiring = ElemWiring::of(self.rd.own_row(t, e).component_type);
         let weight = wiring.held_weight(self.plan_weight(t, e, el)?);
         let ports = answer::Props::PORTS;
@@ -3717,7 +3742,7 @@ impl<'a> Planning<'a> {
         let credit = if let Some((w, w_el)) = lone_when {
             // A `<when>` that is all it holds is its condition, compared
             // with nothing (answer.when-condition).
-            let compare = self.compare_attrs(&[w_el, el])?;
+            let compare = self.compare_attrs(t, w, &[w_el, el])?;
             self.plan_when(t, w, w_el, compare)?;
             Source::alias(Arg::Elem(w, when::Props::PORTS.met))
         } else if awards.is_empty()
@@ -3763,7 +3788,7 @@ impl<'a> Planning<'a> {
                 let mut award_wiring = ElemWiring::of(Role::Award.ty());
                 let mut els = form.attr_els();
                 els.push(el);
-                let compare = self.compare_attrs(&els)?;
+                let compare = self.compare_attrs(t, self.rd.own_row(t, a).name_scope, &els)?;
                 let credit = self.award_credit(t, a, &form.attr_els(), &mut award_wiring)?;
                 let (written, credit) = clamp_credit(&mut award_wiring, credit);
                 let holds = match form.when {
@@ -3774,7 +3799,7 @@ impl<'a> Planning<'a> {
                         let mut els = vec![w_el];
                         els.extend(form.attr_els());
                         els.push(el);
-                        let compare = self.compare_attrs(&els)?;
+                        let compare = self.compare_attrs(t, w, &els)?;
                         // Each input a `$bi` in it names has its response,
                         // planned once (as a math answer's are).
                         for (m, scope) in form.when_macros(&self.rd, t)? {
@@ -3910,6 +3935,56 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether `sides`, a response and the math written as `nodes` of
+    /// element `e`, compare as `compare` says, its references read from
+    /// `scope`.
+    fn content_compared(
+        &mut self,
+        (t, scope, e): (TemplateId, ElemId, ElemId),
+        nodes: &[NodeId],
+        compare: super::condition::Compare,
+        wiring: &mut ElemWiring,
+        sides: [Arg; 2],
+    ) -> Result<Source> {
+        let content = self.content_unordered(t, e, nodes);
+        let sets = self.content_is_set(nodes);
+        let compare = compare.beside_content(content);
+        let one = |cp: &mut Self, compare: super::condition::Compare, wiring: &mut _| {
+            cp.warn_exact_unneeded(&compare, sets);
+            let compared = compare.content_operands(wiring, sides);
+            Source::op(OpSpec::Sym(compare.content_equals()), compared)
+        };
+        if !compare.is_live() {
+            return Ok(one(self, compare, wiring));
+        }
+        let port = self.each_way(t, scope, compare, wiring, &mut |cp, compare, wiring| {
+            let compared = one(cp, compare, wiring);
+            Ok(wiring.hidden(compared))
+        })?;
+        Ok(Source::own(port))
+    }
+
+    /// Whether `sides`, a response and a text, are the same, without
+    /// regard to case as the nearest of `els` says, read from `scope`.
+    fn text_compared(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        els: &[NodeId],
+        wiring: &mut ElemWiring,
+        sides: [Arg; 2],
+    ) -> Result<Port> {
+        let compare = self.compare_attrs(t, scope, els)?.of_case();
+        self.each_way(t, scope, compare, wiring, &mut |_, compare, wiring| {
+            let equals = OpSpec::Sym(SymKind::TextEquals {
+                case_insensitive: compare.case_insensitive,
+                matching: crate::program::TextMatch::Answer,
+                blanks: true,
+            });
+            Ok(wiring.hidden(Source::op(equals, sides.to_vec())))
+        })
+    }
+
     /// `<when>` `w` (at `w_el`): its condition, its value.
     pub(super) fn plan_when(
         &mut self,
@@ -4025,8 +4100,8 @@ impl<'a> Planning<'a> {
         let mut els: Vec<NodeId> = form.when.iter().map(|&(_, w_el)| w_el).collect();
         els.extend(form.attr_els());
         els.push(answer_el);
-        let compare = self.compare_attrs(&els)?;
         let scope = self.rd.own_row(t, form.e).name_scope;
+        let compare = self.compare_attrs(t, scope, &els)?;
         let mut compare = self.with_operands(t, scope, compare, &mut wiring)?;
         compare.beside_full = full.iter().any(|&other| other != form.e);
         let holds = match form.when {
@@ -4155,7 +4230,7 @@ impl<'a> Planning<'a> {
                 match cloned {
                     Some(cw) => {
                         let w_el = self.rd.referent_row(t, w).node;
-                        let compare = self.compare_attrs(&[w_el, answer_el])?;
+                        let compare = self.compare_attrs(t, cw, &[w_el, answer_el])?;
                         self.plan_when(t, cw, w_el, compare)?;
                         wiring.hidden(Source::alias(Arg::Elem(cw, when::Props::PORTS.met)))
                     }
@@ -4230,15 +4305,11 @@ impl<'a> Planning<'a> {
                     }
                     let id = self.answer_math(t, form.e, &els, nodes)?;
                     let correct = wiring.hidden(Source::sym_expr(id, Post::None));
-                    let mut compare = compare;
-                    compare.unordered |=
-                        !compare.ordered && self.content_unordered(t, form.e, nodes);
                     let submitted = Arg::Elem(answer_e, answer::Props::PORTS.submitted);
-                    let compared =
-                        compare.content_operands(&mut wiring, [submitted, Arg::Own(correct)]);
-                    args.push(
-                        wiring.hidden(Source::op(OpSpec::Sym(compare.content_equals()), compared)),
-                    );
+                    let sides = [submitted, Arg::Own(correct)];
+                    let at = (t, scope, form.e);
+                    let compared = self.content_compared(at, nodes, compare, &mut wiring, sides)?;
+                    args.push(wiring.hidden(compared));
                 }
                 let n = crate::limits::byte(args.len() - 1);
                 wiring.hidden(Source::vector(VecOp::Choose { n }, args))
@@ -4258,11 +4329,6 @@ impl<'a> Planning<'a> {
                 }
                 let id = self.answer_math(t, form.e, &els, &form.nodes)?;
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));
-                let mut compare = compare;
-                compare.unordered |=
-                    !compare.ordered && self.content_unordered(t, form.e, &form.nodes);
-                let sets = self.content_is_set(&form.nodes);
-                self.warn_exact_unneeded(&compare, sets);
                 let mut sides = [
                     Arg::Elem(answer_e, answer::Props::PORTS.submitted),
                     Arg::Own(correct),
@@ -4271,8 +4337,10 @@ impl<'a> Planning<'a> {
                 if let Some(v) = self.math_subset_variable(t, id) {
                     sides = sides.map(|s| Arg::Own(as_subset(&mut wiring, s, v)));
                 }
-                let compared = compare.content_operands(&mut wiring, sides);
-                wiring.hidden(Source::op(OpSpec::Sym(compare.content_equals()), compared))
+                let at = (t, scope, form.e);
+                let compared =
+                    self.content_compared(at, &form.nodes, compare, &mut wiring, sides)?;
+                wiring.hidden(compared)
             }
         };
         // One held in a case or an option is there while that is (#3709).
@@ -4363,7 +4431,7 @@ impl<'a> Planning<'a> {
             )));
         }
         let at = award::Props::PORTS;
-        let matching = self.awards_matching_blanks(t, answer_e, answer_el, awards);
+        let matching = self.awards_matching_blanks(t, answer_e, answer_el, awards)?;
         for &(key, r) in responses {
             // The awards that read a box of it: its one, or its numerator
             // and its denominator.
@@ -4386,6 +4454,14 @@ impl<'a> Planning<'a> {
                 .any(|&(k, boxes)| k == key && boxes != WHOLE);
             let planned = std::mem::take(&mut self.tables[t.index()].plans[r.index()].props);
             let mut w = ElemWiring::of(Role::Response.ty());
+            // Whether each award matches blanks, where a value says.
+            let mut blanks = vec![None; m];
+            for (j, matching) in matching.iter().enumerate() {
+                if let OnOff::Live(live) = *matching {
+                    let scope = self.rd.owned_row(t, answer_e, awards[j]).name_scope;
+                    blanks[j] = Some(self.live_port(t, scope, live, &mut w)?);
+                }
+            }
             let mut every = Vec::with_capacity(2 * m + 1);
             if credited == 0 {
                 every.push(credited_count(&mut w, answer_e));
@@ -4410,11 +4486,14 @@ impl<'a> Planning<'a> {
                         every.clone(),
                     ));
                     // Nothing entered earns nothing (ANSWERS-1.9).
-                    let credited_j = if matching.contains(&awards[j]) {
+                    let credited_j = if matches!(matching[j], OnOff::Is(true)) {
                         credited_j
                     } else {
                         let entered = Arg::Elem(answer_e, answer::Props::PORTS.entered);
-                        let entered = w.hidden(Source::alias(entered));
+                        let mut entered = w.hidden(Source::alias(entered));
+                        if let Some(on) = blanks[j] {
+                            entered = w.hidden(Source::computed(OpSpec::Max, vec![entered, on]));
+                        }
                         w.hidden(Source::computed(OpSpec::Mul, vec![credited_j, entered]))
                     };
                     let gives = w.hidden(Source::alias(Arg::Elem(awards[j], at.credit)));
@@ -4829,29 +4908,21 @@ impl<'a> Planning<'a> {
         }
     }
 
-    /// Whether the answer or the award at `node` has `matchBlanks`, where it
-    /// writes it.
-    fn matches_blanks(&self, node: NodeId) -> Option<bool> {
-        (node != NodeId::NONE && self.rd.dast.attr(node, "matchBlanks").is_some())
-            .then(|| self.rd.attr_on(node, "matchBlanks"))
-    }
-
-    /// Those of `awards`, of answer `e` (written at `el`), with
-    /// `matchBlanks`, their own or else the answer's.
+    /// Whether each of `awards`, of answer `e` (written at `el`), matches
+    /// blanks: its own `matchBlanks`, or else the answer's.
     fn awards_matching_blanks(
-        &self,
+        &mut self,
         t: TemplateId,
         e: ElemId,
         el: NodeId,
         awards: &[ElemId],
-    ) -> Vec<ElemId> {
-        let answers = self.matches_blanks(el).unwrap_or(false);
+    ) -> Result<Vec<OnOff>> {
         awards
             .iter()
-            .copied()
-            .filter(|&a| {
-                self.matches_blanks(self.rd.owned_row(t, e, a).node)
-                    .unwrap_or(answers)
+            .map(|&a| {
+                let row = self.rd.owned_row(t, e, a);
+                let (node, scope) = (row.node, row.name_scope);
+                self.on_off(t, scope, &[node, el], "matchBlanks")
             })
             .collect()
     }
@@ -4860,24 +4931,39 @@ impl<'a> Planning<'a> {
     /// nothing entered: that of those with `matchBlanks`, their own or else
     /// the answer's (ANSWERS-1.9). None where they are as the answer says.
     fn credit_despite_blank(
-        &self,
+        &mut self,
         wiring: &mut ElemWiring,
         t: TemplateId,
         e: ElemId,
         el: NodeId,
         awards: &[ElemId],
         credited: u8,
-    ) -> Option<Port> {
-        let answers = self.matches_blanks(el).unwrap_or(false);
-        let matching = self.awards_matching_blanks(t, e, el, awards);
-        if matching.len() == if answers { awards.len() } else { 0 } {
-            return None;
+    ) -> Result<Option<Port>> {
+        let scope = self.rd.own_row(t, e).name_scope;
+        let answers = self.on_off(t, scope, &[el], "matchBlanks")?;
+        let matching = self.awards_matching_blanks(t, e, el, awards)?;
+        if let OnOff::Is(answers) = answers
+            && (matching.iter()).all(|m| matches!(m, OnOff::Is(on) if *on == answers))
+        {
+            return Ok(None);
         }
-        Some(if matching.is_empty() {
-            wiring.hidden(Source::constant(0.0))
-        } else {
-            credited_awards(wiring, &matching, credited)
-        })
+        let mut earned = Vec::with_capacity(awards.len());
+        for (&a, matching) in awards.iter().zip(matching) {
+            match matching {
+                OnOff::Is(false) => {}
+                OnOff::Is(true) => earned.push(award_earned(wiring, a)),
+                OnOff::Live(live) => {
+                    let scope = self.rd.owned_row(t, e, a).name_scope;
+                    let on = self.live_port(t, scope, live, wiring)?;
+                    let one = award_earned(wiring, a);
+                    earned.push(wiring.hidden(Source::computed(OpSpec::Mul, vec![one, on])));
+                }
+            }
+        }
+        Ok(Some(match earned.is_empty() {
+            true => wiring.hidden(Source::constant(0.0)),
+            false => credited_of(wiring, earned, credited),
+        }))
     }
 
     /// The responses answer `e` of template `t` owns in the iterations of
@@ -6326,14 +6412,27 @@ fn award_awarded(
 /// With `credited` 0 (`numAwardsCredited` given by a reference, #3760),
 /// the count the answer's last submission took is the first input.
 fn credited_awards(wiring: &mut ElemWiring, awards: &[ElemId], credited: u8) -> Port {
-    if credited == 1 || awards.len() >= usize::from(u8::MAX) {
+    let counted = credited != 1 && awards.len() < usize::from(u8::MAX);
+    if !counted {
         return best_award(wiring, awards);
     }
-    let mut awarded: Vec<Port> = Vec::with_capacity(awards.len() + 1);
+    let earned = awards.iter().map(|&a| award_earned(wiring, a)).collect();
+    credited_of(wiring, earned, credited)
+}
+
+/// [`credited_awards`] of what each of the awards earned.
+fn credited_of(wiring: &mut ElemWiring, earned: Vec<Port>, credited: u8) -> Port {
+    if credited == 1 || earned.len() >= usize::from(u8::MAX) {
+        let best = earned
+            .into_iter()
+            .reduce(|b, one| wiring.hidden(Source::computed(OpSpec::Max, vec![b, one])));
+        return best.expect("an award");
+    }
+    let mut awarded: Vec<Port> = Vec::with_capacity(earned.len() + 1);
     if credited == 0 {
         awarded.push(answer::Props::PORTS.awardsCreditedSubmitted);
     }
-    awarded.extend(awards.iter().map(|&a| award_earned(wiring, a)));
+    awarded.extend(earned);
     wiring.hidden(Source::computed(
         OpSpec::Vec(VecOp::Reduce {
             op: crate::program::Reduction::TopSum { k: credited },

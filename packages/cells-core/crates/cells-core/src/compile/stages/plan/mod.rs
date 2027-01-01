@@ -2544,7 +2544,7 @@ impl<'a> Planning<'a> {
                 }
                 (at, ae) = (pt, pe);
             }
-            let compare = self.compare_attrs(&els)?;
+            let compare = self.compare_attrs(t, e, &els)?;
             return self.plan_when(t, e, node, compare);
         }
         let (mut at, mut ae) = (t, e);
