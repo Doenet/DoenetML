@@ -6715,12 +6715,12 @@ doenetML: |
     <graph name="g" renderer="prefigure">
         <slopeField name="s">y - x</slopeField><vectorField name="v">(y, -x)</vectorField>
         <annotations>
-            <annotation ref="$s" text="slopes"/><annotation ref="$v" text="arrows"/>
+            <annotation ref="$s" text="slopes"><annotation ref="$v" text="arrows"/></annotation>
         </annotations>
     </graph>
 expect:
     renders:
-        g: { kind: prefigure, draws: [{ kind: slopeField }, { kind: vectorField }], spoken: { about: 1, text: slopes } }
+        g: { kind: prefigure, draws: [{ kind: slopeField }, { kind: vectorField }], spoken: { about: 1, text: slopes, parts: [{ about: 2, text: arrows }] } }
 ```
 
 ### graph.prefigure-text: PreFigure draws a text, a math, a number and a label at its anchor

@@ -6800,7 +6800,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, polygon] ⟦⟧, ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, polygon] ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -6836,7 +6836,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, triangle] 2 3 4, 3 ⟦⟧, ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, triangle] 2 3 4, 3 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -7088,7 +7088,8 @@ several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`,
   in the middle. Spaces never make one;
 - **only written text counts.** A comma in a reference's value never chooses commas. A space beside
   a reference decides the entries as it does beside text: `2$a` is one entry, `2 $a` two (the
-  editor hints at it);
+  editor hints at it), and with spaces around an operator `$a - $b` is three, the one in the middle
+  half an expression (below), where `$a-$b` is one, the difference;
 - **references with nothing between them are one entry,** read as the list's type reads them: in
   maths or numbers `$a$b` is the product, in texts the two texts joined, and in booleans no
   boolean, so `false`, with an error at each (boolean.content);
@@ -7106,7 +7107,9 @@ several (`<sum>`, `<max>`, `<count>`, `<and>`, `<sort>`, `<tally>`, `<indexOf>`,
   half an expression. So it is where a tag splits the expression, as `/2` in
   `<sum><number>7</number>/2</sum>`, `^2`, or a lone `-`. The warning says the spaces, or the tag,
   split one expression and suggests writing it without spaces (`3/4`), with commas, or as a
-  `<math>` child. The entry stays as it is. A list of texts is exempt, as a lone `+` is valid text.
+  `<math>` child. The entry stays as it is. In an attribute, which takes no child, the warning is at
+  the attribute: `xs="$a - $b"` is three coordinates with a warning at `xs="$a - $b"`, since a
+  subtraction was probably meant. A list of texts is exempt, as a lone `+` is valid text.
 
 Several angles in `<constrainToAngles>` or `<attractToAngles>` are such a list: `$a $b` is two
 angles, not their product. An entry that is no angle is dropped, with a warning (an info when the
@@ -7128,6 +7131,8 @@ angle comes from a value that can change).
 | `<math name="a">2</math><list name="l">2$a 2 $a</list><p>$l.numItems</p>` | shows `2 2 2, 2, 2 3`                                       |
 | `<number name="a">3</number><number name="b">5</number><p><sum>$a $b</sum> <sum>$a$b 7</sum> <sum>$a $b, 2</sum> <sum>2$a 7</sum></p>` | shows `3 5 8 22 17 13` |
 | `<list name="l">3 / 4</list><p>$l.numItems</p>`                           | shows `3, \frac{＿}{＿}, 4 3`, with a warning at `/`      |
+| `<number name="a">3</number><number name="b">4</number><p><point name="P" xs="$a - $b"/></p>` | `P` has three coordinates, 3, `-` and 4, with a warning at `xs="$a - $b"` |
+| `<number name="a">3</number><number name="b">4</number><p><point name="P" xs="$a-$b 5"/></p>` | shows `3 4 (-1, 5)` |
 | `<graph grid="(1 2"/>`                                                    | draws no grid; an error at `grid="(1 2"`, and nothing else  |
 
 **Exceptions.** `removeStrings` on a `<mathInput>` splits on spaces only, since a comma there is
@@ -7152,7 +7157,8 @@ orders, finds or counts, such as a `<sort>` or an `<indexOf>`, `$a $b` with text
 item, and `$a$b` with a tag beside them and no text two), #5723 (both cores: a tag inside brackets
 breaks them up, or is refused, and on the JavaScript core so does a reference in an operator), #4704
 and #5724 (the cells core: an entry that is half an expression has no warning, and is an error in an
-operator), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
+operator), #5906 (the same in a list attribute: no warning on either core, and the cells core reads one
+entry, the difference), #4726 (the cells core refuses a comparison as an operand of a logical operator), #5771 (the
 cells core: a point's `xs` with an operator and commas is refused). Open:
 what references to objects with nothing between them are (`<sort>$P$Q</sort>` of points,
 `<intersection>$l$m</intersection>` of lines),
@@ -7825,6 +7831,37 @@ doenetML: |
     <setup><number name="n1">3</number><number name="n2">4</number><math name="m1">x</math></setup>
     <p name="p"><point xs="$n1-$n2 $n1$m1"/>|<point xs="$n1 -$n2"/></p><p name="q"><point xs="$n1+$n2, $n2 $m1"/></p>
 expect: { showsOf: [{ name: p, shows: "(-1, 3 x)|(3, -4)" }, { name: q, shows: "(7, 4 x)" }] }
+```
+
+```yaml case
+name: in a list attribute, references with spaces around the operator between them are three entries, with a warning at the attribute, and with no spaces one
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <number name="a">3</number><number name="b">4</number>
+    <setup><point name="P" xs="$a - $b"/><point name="Q" xs="$a + $b"/></setup>
+    <p name="p">$P.numDimensions $P.x $P.z|$Q.numDimensions $Q.x $Q.z</p>
+    <p name="q"><point xs="$a-$b"/>|<point xs="$a-$b 5"/>|<point xs="$a - $b, 5"/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "3 3 4|3 3 4" }
+        - { name: q, shows: "-1|(-1, 5)|(-1, 5)" }
+    diagnostics:
+        - { level: warning, marks: 'xs="$a - $b"' }
+        - { level: warning, marks: 'xs="$a + $b"' }
+expectedFailures:
+    js:
+        ref: "#5906"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "xs=\"$a - $b\""'
+            - 'after the load: no warning at "xs=\"$a + $b\""'
+    cells:
+        ref: "#5906"
+        reason: "with spaces around the operator it is one entry, the difference or the sum, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "xs=\"$a - $b\""'
+            - 'after the load: no warning at "xs=\"$a + $b\""'
 ```
 
 ```yaml case
@@ -11096,7 +11133,7 @@ doenetML: |
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, rectangle] 4, 4 ⟦⟧, ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, rectangle] 4, 4 ⟦⟧, ⟦⟧ ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }

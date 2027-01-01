@@ -1988,8 +1988,12 @@ isn't one is left out, with an error at the attribute that quotes it, as one bad
 list attribute is (ATTRIBUTES-1.1), and an error box after the input; an attribute that isn't used
 gives none. The three are written literally (TYPES-2.5): a reference in one, alone or among other
 names, is an error at the attribute, which is read as not written. They change how the editor formats what is typed, not how an entry is read: `erf(x)`
-is read the same with or without `erf` as a name. How the editor formats it isn't checked here: the
-input sends the names to its editor, which a case doesn't read.
+is read the same with or without `erf` as a name.
+
+`Pr` isn't a built-in name, as it couldn't be read: `Prt` typed is the letters, so the product
+`P r t`, and `Pr(A)` is `P r A`. `nPr` and `nCr` are names, read as functions, and
+`additionalFunctionNames="Pr"` makes `Pr` one the editor formats. A case checks the names an input
+gives its editor (`functionNames`), not how the editor draws them.
 
 ```yaml case
 name: an entry that isn't a function name is an error at its attribute
@@ -2046,6 +2050,41 @@ expectedFailures:
         reason: "the errors are there, but the input isn't made"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: Pr is no function name of the editor unless the author adds it, and nPr and nCr are
+doenetML: |
+    <mathInput name="a"/> <mathInput name="b" additionalFunctionNames="Pr"/> <mathInput name="c" additionalFunctionNames="erf" removedFunctionNames="min"/> <mathInput name="d" resetFunctionNames="abc"/>
+expect:
+    renders:
+        a: { functionNames: { Pr: false, nPr: true, nCr: true, sin: true, erf: false } }
+        b: { functionNames: { Pr: true, nPr: true, nCr: true, sin: true } }
+        c: { functionNames: { Pr: false, nPr: true, erf: true, min: false, max: true } }
+        d: { functionNames: { Pr: false, nPr: false, abc: true, sin: false } }
+expectedFailures:
+    js:
+        ref: "#5945"
+        reason: "`Pr` is one of the built-in names"
+        fails:
+            - 'after the load: renders a: functionNames'
+            - 'after the load: renders c: functionNames'
+    cells:
+        ref: "#5945"
+        reason: "`Pr` is one of the built-in names"
+        fails:
+            - 'after the load: renders a: functionNames'
+            - 'after the load: renders c: functionNames'
+```
+
+```yaml case
+name: the letters Prt are a product, and so are Pr(A), and nPr before its arguments is a function
+doenetML: <mathInput name="a"/><p name="p">$a</p>
+expect: { showsOf: [{ name: p, shows: "＿" }] }
+steps:
+    - { do: typeMath, name: a, value: "Prt", expect: { showsOf: [{ name: p, shows: P r t }] } }
+    - { do: typeMath, name: a, value: "Pr(A)", expect: { showsOf: [{ name: p, shows: P r A }] } }
+    - { do: typeMath, name: a, value: '\operatorname{nPr}(5,2)', expect: { showsOf: [{ name: p, shows: '\operatorname{nPr}(5, 2)' }] } }
 ```
 
 ```yaml case
