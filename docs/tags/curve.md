@@ -102,20 +102,6 @@ expect:
         g: { kind: curve, passesThrough: [[-1, 1], [2, 4]] }
         h: { kind: curve, passesThrough: [[-1, 1], [2, 4]] }
     showsOf: [{ name: p, shows: "9, 4, 9, 9" }]
-expectedFailures:
-    cells:
-        ref: "#2999"
-        reason: "a curve has no `f` or `fs`"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders g: passesThrough"
-            - "after the load: renders h: passesThrough"
-            - 'after the load: unexpected error doenet-e0106 at "$c.f"'
-            - 'after the load: unexpected error doenet-e0106 at "$d.fs[2]"'
-            - 'after the load: unexpected error doenet-e0106 at "$$c.f(3)"'
-            - 'after the load: unexpected error doenet-e0106 at "$$d.fs[1](3)"'
-            - 'after the load: unexpected error doenet-e0106 at "$$d.fs[2](3)"'
-            - 'after the load: unexpected error doenet-e0106 at "$e.f"'
 ```
 
 ### curve.function-range: `parMin` and `parMax` of a function's curve are the range it covers in its graph

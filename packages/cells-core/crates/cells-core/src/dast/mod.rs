@@ -20,6 +20,7 @@ pub(crate) mod choice_cases;
 pub(crate) mod choice_repeats;
 mod considered_lists;
 mod copied_awards;
+mod curve_functions;
 mod fixed_settings;
 mod grouped_labels;
 pub(crate) mod held_awards;

@@ -260,8 +260,6 @@ const REMOVED: &[(&str, &str, &str)] = &[
     ("chart", "effectiveRenderer", "#4057"),
     ("chart", "hasAuthorAnnotations", "#4057"),
     ("chart", "prefigureXML", "#4057"),
-    ("curve", "f", "#4057"),
-    ("curve", "fs", "#4057"),
     ("equilibriumCurve", "f", "#4057"),
     ("equilibriumCurve", "fs", "#4057"),
     ("abs", "assumptions", "#5898"),
@@ -471,7 +469,25 @@ fn main() {
         report.properties = props.len() - report.deferred - report.removed;
         for p in props.iter().filter(|p| named && !is_deferred(p)) {
             let name = p["name"].as_str().unwrap_or("");
-            let found = errors(&document(tag, &cx, true, "", &format!("<p>$x.{name}</p>")));
+            let found = match (tag, name) {
+                // A curve through points has no function (curve.functions):
+                // probed of one made from two, and each by its index.
+                ("curve", "f" | "fs") => {
+                    let made = Context {
+                        body: "(t, t^2)",
+                        ..BARE
+                    };
+                    let index = if name == "fs" { "[1]" } else { "" };
+                    errors(&document(
+                        tag,
+                        &made,
+                        true,
+                        "",
+                        &format!("<p>$$x.{name}{index}(1)</p>"),
+                    ))
+                }
+                _ => errors(&document(tag, &cx, true, "", &format!("<p>$x.{name}</p>"))),
+            };
             // A removed property is loud, or it is a fault the probe says.
             if is_removed(p) {
                 if !found.iter().any(|(c, _)| c == "doenet-e0106") {

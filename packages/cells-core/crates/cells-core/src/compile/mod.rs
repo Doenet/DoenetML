@@ -306,6 +306,7 @@ fn compile_once(
     dast.write_answer_values();
     dast.write_matrix_input_children();
     dast.write_fraction_input_extends();
+    dast.write_curve_functions();
     dast.write_joined_refs();
     dast.write_refs_as(
         "shortDescription",
@@ -1435,6 +1436,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || dast.has_case_lists_to_write()
         || !dast.matrix_input_children().is_empty()
         || !dast.fraction_input_extends().is_empty()
+        || !dast.curve_functions().is_empty()
         || !dast.joined_refs().is_empty())
     .then(|| {
         let mut made = dast.clone();
@@ -1443,6 +1445,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         made.write_answer_values();
         made.write_matrix_input_children();
         made.write_fraction_input_extends();
+        made.write_curve_functions();
         made.write_joined_refs();
         made.append_case_lists();
         made
