@@ -3138,8 +3138,9 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Whether `p` names whole a math whose value is a list (a
     /// `<convertSetToList>`): one coordinate among a point's, as it is one
-    /// entry of a list and one argument of a function (#4534, #4315).
-    fn is_a_list_valued_math(&self, p: RefId) -> bool {
+    /// entry of a list and one argument of a function (#4534, #4315); each of
+    /// its items an operand of an operator (LISTS-1.7, #4705).
+    pub(crate) fn is_a_list_valued_math(&self, p: RefId) -> bool {
         let plan = &self.p.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;

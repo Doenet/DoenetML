@@ -214,8 +214,9 @@ pub(crate) fn names_live_items(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api
 
 /// The list of the items of `pieces`, an operator's operands with a
 /// collection among them whose count only the run knows: each item of the
-/// collection, and each other operand, is one (LISTS-2.5). None where no
-/// such collection is among them.
+/// collection, and each other operand, is one (LISTS-2.5). So is each of a
+/// value that is a list of its own (a `<convertSetToList>`'s, #4705). None
+/// where no such collection is among them.
 pub(crate) fn joined_items(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -226,7 +227,9 @@ pub(crate) fn joined_items(
     const JOINED: usize = 64;
     let live: Vec<bool> = pieces
         .iter()
-        .map(|piece| matches!(*piece, ListEntry::Ref(p) if names_live_items(ctx, p)))
+        .map(|piece| {
+            matches!(*piece, ListEntry::Ref(p) if names_live_items(ctx, p) || ctx.is_a_list_valued_math(p))
+        })
         .collect();
     if !live.contains(&true) {
         return Ok(None);

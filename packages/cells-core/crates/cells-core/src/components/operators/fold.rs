@@ -449,6 +449,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                                             let choice = wiring.hidden(choice);
                                             counts.push(count_of_case(&mut wiring, choice, &each));
                                         }
+                                        // A value that is a list of its
+                                        // own: each of its items (#4705).
+                                        None if ctx.is_a_list_valued_math(*p) => {
+                                            let id = ctx
+                                                .entry_math(&ListEntry::Ref(*p))
+                                                .expect("a reference is math");
+                                            let held = wiring.hidden(Source::sym_expr(
+                                                id,
+                                                crate::program::Post::None,
+                                            ));
+                                            counts.push(wiring.hidden(Source::computed(
+                                                OpSpec::Sym(crate::program::SymKind::ListCount),
+                                                vec![held],
+                                            )));
+                                        }
                                         None => known += 1.0,
                                     },
                                 },

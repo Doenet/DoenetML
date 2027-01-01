@@ -114,12 +114,8 @@ mod int_comma {
         let samples = ctx.intern(samples.as_deref().unwrap_or(ENGLISH_NUMBERS));
         let samples = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(samples))));
         let value = Wire::computed(OpSpec::Sym(SymKind::GroupedText), vec![text, samples]);
-        let (math, number) = crate::components::values::text::math_of_text(
-            ctx,
-            &mut wiring,
-            text,
-            attrs.isLatex,
-        );
+        let (math, number) =
+            crate::components::values::text::math_of_text(ctx, &mut wiring, text, attrs.isLatex);
         wiring.set_planned(Planned {
             value,
             math,

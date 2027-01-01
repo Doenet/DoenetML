@@ -3252,10 +3252,12 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
         return matches!(t.value_kind(), Some(K::Number))
             || (quoted && t.value_kind() == Some(K::Boolean));
     }
-    // How many of its items a list shows (`maxNumber=""`, #4379).
-    if (ty.def().attributes.iter())
-        .any(|a| a.name.eq_ignore_ascii_case(attr) && matches!(a.kind, AttrKind::Limit))
-    {
+    // How many of its items a list shows (`maxNumber=""`, #4379): read from
+    // a value, or a number alone on a `<list>` before it is settled.
+    if (ty.def().attributes.iter()).any(|a| {
+        a.name.eq_ignore_ascii_case(attr)
+            && (matches!(a.kind, AttrKind::Limit) || a.name == "maxNumber")
+    }) {
         return true;
     }
     // A random selection's count and the range it selects from, numbers
