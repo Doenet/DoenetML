@@ -260,11 +260,6 @@ expectedFailures:
         fails:
             - 'no info at "vertices='
             - "after step 1 (typeMath): renders pg: vertices"
-    cells:
-        ref: "#5965"
-        reason: "the number is the vertex's first coordinate"
-        fails:
-            - "after step 1 (typeMath): renders pg: vertices"
 ```
 
 ```yaml case

@@ -919,12 +919,6 @@ expectedFailures:
         reason: "unchoosing everything is refused, and unchoosing one of two is undone"
         fails:
             - "after step"
-    cells:
-        ref: "#5965"
-        reason: "a choice input bound to another with selectMultiple is refused"
-        fails:
-            - "after the load"
-            - "after step"
 ```
 
 ```yaml case

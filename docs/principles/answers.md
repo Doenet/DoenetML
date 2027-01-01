@@ -1968,11 +1968,6 @@ expectedFailures:
             - 'no error at "<answer name=\"a\">Is it <booleanInput name=\"bi\"/></answer>"'
             - "after step 1 (submit): shows"
             - "after step 3 (submit): shows"
-    cells:
-        ref: "#5964"
-        reason: "the words are false, so an input left alone earns the credit"
-        fails:
-            - "after step 1 (submit): shows"
 ```
 
 ```yaml case

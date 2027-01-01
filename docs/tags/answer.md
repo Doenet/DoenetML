@@ -709,12 +709,6 @@ expectedFailures:
             - "after the load: shows"
             - 'no error at "<answer name=\"a\"/>"'
             - 'no error at "<answer name=\"b\" type=\"text\"/>"'
-    cells:
-        ref: "#3311"
-        reason: "an answer with nothing in it and no type has no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<answer name=\"a\"/>"'
 ```
 
 ```yaml case
@@ -2084,17 +2078,6 @@ expectedFailures:
         ref: "#5963"
         reason: "the error allowed is never less than 1e-12"
         fails:
-            - "after step 10 (submit): p shows"
-            - "after step 12 (submit): p shows"
-            - "after step 14 (submit): p shows"
-    cells:
-        ref: "#5963"
-        reason: "two plain numbers are compared exactly, and e^3 takes the error twice over"
-        fails:
-            - "after step 2 (submit): p shows"
-            - "after step 4 (submit): p shows"
-            - "after step 6 (submit): p shows"
-            - "after step 8 (submit): p shows"
             - "after step 10 (submit): p shows"
             - "after step 12 (submit): p shows"
             - "after step 14 (submit): p shows"
@@ -6643,14 +6626,6 @@ expect: { showsOf: [{ name: p, shows: "false true 0" }] }
 steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "false true 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5965"
-        reason: "disabled is an error, as an attribute that decides the grade is"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-e0083 at "<answer name=\"b\" extend=\"$a\" disabled/>"'
-            - "after step 2 (submit): p shows"
 ```
 
 ```yaml case
@@ -8687,12 +8662,6 @@ steps:
     - { do: submit, name: t, expect: { renders: { t: { checkWork: { state: correct }, titleColor: "var(--lightGreen)" } } } }
 expectedFailures:
     js:
-        ref: "#5964"
-        reason: "the section's button and heading say that the answers are right"
-        fails:
-            - "after step 3 (submit): renders s: checkWork.state"
-            - "after step 3 (submit): renders s: titleColor"
-    cells:
         ref: "#5964"
         reason: "the section's button and heading say that the answers are right"
         fails:

@@ -227,13 +227,6 @@ expectedFailures:
             - 'no error at "numOutputs=\"1\""'
             - 'no warning at "<slopeField name='
             - "after the load: renders a: marks"
-    cells:
-        ref: "#5968"
-        reason: "the field draws the first entry of the pair, with no diagnostic"
-        fails:
-            - 'no error at "numOutputs=\"1\""'
-            - 'no warning at "<slopeField name='
-            - "after the load: renders a: marks"
 ```
 
 ```yaml case

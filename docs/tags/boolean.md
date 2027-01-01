@@ -1166,12 +1166,6 @@ expect:
     showsOf:
         - { name: p, shows: "true false true false true true false" }
         - { name: q, shows: "false false false" }
-expectedFailures:
-    cells:
-        ref: "#5963"
-        reason: "whole numbers are compared within 1e-12"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -1187,11 +1181,6 @@ expectedFailures:
     js:
         ref: "#5963"
         reason: "the error allowed is never less than 1e-12"
-        fails:
-            - "after the load: p shows"
-    cells:
-        ref: "#5963"
-        reason: "a root is compared within 1e-12 at least"
         fails:
             - "after the load: p shows"
 ```
@@ -1211,12 +1200,6 @@ expectedFailures:
     js:
         ref: "#5963"
         reason: "the error allowed is never less than 1e-12"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-    cells:
-        ref: "#5963"
-        reason: "0 allows 1e-12"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"

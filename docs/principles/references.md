@@ -4467,11 +4467,6 @@ expectedFailures:
         reason: "one error box for the extend, not one for each error"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#5968"
-        reason: "one error box for the extend, not one for each error"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -4489,11 +4484,6 @@ expect:
 expectedFailures:
     js:
         ref: "#2825"
-        reason: "one error box for the extend, not one for each error"
-        fails:
-            - "after the load: p shows"
-    cells:
-        ref: "#5968"
         reason: "one error box for the extend, not one for each error"
         fails:
             - "after the load: p shows"
@@ -4569,11 +4559,6 @@ expect:
 expectedFailures:
     js:
         ref: "#2825"
-        reason: "one error box for the extend, not one for each error"
-        fails:
-            - "after the load: p shows"
-    cells:
-        ref: "#5968"
         reason: "one error box for the extend, not one for each error"
         fails:
             - "after the load: p shows"
