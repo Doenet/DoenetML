@@ -467,13 +467,6 @@ expectedFailures:
         fails:
             - "after the load: $c2 is"
             - "after the load: $c3 is"
-    cells:
-        ref: "#4754"
-        reason: "each copy shows its value, but the core's API gives no value for a substitute, copied or not"
-        fails:
-            - "after the load: $c1 is"
-            - "after the load: $c2 is"
-            - "after the load: $c3 is"
 ```
 
 ```yaml case

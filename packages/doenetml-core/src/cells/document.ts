@@ -1221,7 +1221,8 @@ export class CellsDocument implements DoenetDocument {
             const value =
                 (name === "value" || name === "immediateValue") &&
                 property.type === "math" &&
-                typeof read === "string"
+                typeof read === "string" &&
+                !this._holdsText(bridge, c, name)
                     ? mathAsNumber(read)
                     : read;
             if (value !== undefined) values[name] = value;
@@ -1232,6 +1233,13 @@ export class CellsDocument implements DoenetDocument {
             );
         }
         return values;
+    }
+
+    /** Whether `c`'s `name` is a text though its type says math: that of a
+     * `<substitute type="text">`, whose `3` is the text. */
+    _holdsText(bridge: CellsBridge, c: number, name: string): boolean {
+        const [cell] = bridge.core.prop_cells(c, name) as Uint32Array;
+        return cell !== undefined && bridge.core.cell_holds(cell) === "text";
     }
 
     /** Whether the core computes every cell a property is read from: on a

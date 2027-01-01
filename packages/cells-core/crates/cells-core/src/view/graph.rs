@@ -2091,7 +2091,9 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                 "fillOpacity",
             ]);
             e.insert("swatchType".into(), "rectangle".into());
-            e.insert("filled".into(), flag_or(doc, k, "filled", false).into());
+            // An angle is always drawn filled, with no attribute for it.
+            let filled = doc.component_type(k).tag() == "angle" || flag_or(doc, k, "filled", false);
+            e.insert("filled".into(), filled.into());
             e
         } else {
             let mut e = pick(&[

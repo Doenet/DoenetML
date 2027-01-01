@@ -35,11 +35,22 @@ export function propertiesOf(componentType: string): Map<string, PropertyType> {
                 componentType === "_matrixComponentInput"
               ? "mathInput"
               : componentType;
+    if (tag === "substitute") return substituteProperties();
     return (
         propertiesOfTag(tag) ??
         (isTypedListTag(tag) ? propertiesOfTag("list") : undefined) ??
         new Map()
     );
+}
+
+/** A `<substitute>`'s: the schema's, and its `value`. The schema gives it
+ * none, as the JavaScript core puts a `<math>` or a `<text>` in its place;
+ * here it is the element, and holds the value itself (#4754). One of
+ * `type="text"` holds a text, and is read as its cell says. */
+function substituteProperties(): Map<string, PropertyType> {
+    const properties = new Map(propertiesOfTag("substitute"));
+    properties.set("value", { type: "math", isArray: false });
+    return properties;
 }
 
 /** A prop's value, read as the schema types it: a boolean as true or

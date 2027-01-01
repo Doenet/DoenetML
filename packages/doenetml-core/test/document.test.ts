@@ -115,6 +115,26 @@ describe("reads", () => {
         doc.dispose();
     });
 
+    it("reads a substitute's value, a text's as text (#4754)", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<substitute name="m" match="x" replacement="y">x+1</substitute>
+<substitute name="n" match="x" replacement="2">x</substitute>
+<substitute name="t" type="text" match="x" replacement="3">x</substitute>
+<substitute name="c" copy="$m" type="text"/>`,
+        });
+        const value = (name: string) => {
+            const found = doc.resolvePath(name);
+            if (found.status !== "resolved") throw Error(name);
+            return doc.readProperties(found.component.component, ["value"]);
+        };
+        expect(value("m")).toEqual({ value: "y + 1" });
+        expect(value("n")).toEqual({ value: 2 });
+        expect(value("t")).toEqual({ value: "3" });
+        expect(value("c")).toEqual({ value: "y+1" });
+        doc.dispose();
+    });
+
     it("reads children and public properties, by the schema's types", () => {
         const doc = core.createDocument({ render: false });
         doc.load({ source });

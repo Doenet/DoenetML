@@ -4692,6 +4692,31 @@ fn a_legend_sends_its_position_and_box_and_a_closed_shapes_rectangle_swatch() {
     assert_eq!(swatches, ["line", "line"]);
 }
 
+/// An angle is drawn filled, so its swatch is, as the current core's
+/// `Angle.js` has it; a polygon without `filled` has an unfilled one.
+#[test]
+fn an_angles_rectangle_swatch_is_filled() {
+    let doc = load(
+        r#"<graph><angle through="(1,0) (0,0) (0,1)"/><polygon styleNumber="2" vertices="(0,0) (1,0) (0,1)"/>
+             <legend name="lg" displayClosedSwatches><label>A</label><label>P</label></legend></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let lg = props(element(&root, &v, &doc, "lg"));
+    let swatches: Vec<(&str, bool)> = lg["legendElements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            (
+                e["swatchType"].as_str().unwrap(),
+                e["filled"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(swatches, [("rectangle", true), ("rectangle", false)]);
+}
+
 /// The LaTeX typed into a math input is saved with its edit: after a
 /// reload its field shows it as typed, not the value's own LaTeX, while
 /// the value is still that edit; once the value changes otherwise, the
