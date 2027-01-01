@@ -90,3 +90,16 @@ fn a_group_of_a_reference_to_a_text() {
     common::set(&mut doc, "i", "value", value);
     assert_eq!(common::text(&doc, "p"), "8|9|4");
 }
+
+/// A group of a reference to a boolean is that boolean, which is no number
+/// (VALUES-1.4): it counted as 0 or 1, with nothing said.
+#[test]
+fn a_group_of_a_reference_to_a_boolean() {
+    let doc = load(
+        r#"<boolean name="k">true</boolean><p name="p"><sum><group>$k</group> 3</sum></p><p name="q"><sum>$k 3</sum></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), common::text(&doc, "q"));
+    let mixes = doc.diagnostics();
+    assert_eq!(mixes.iter().filter(|d| d.code == "doenet-w0203").count(), 2);
+}

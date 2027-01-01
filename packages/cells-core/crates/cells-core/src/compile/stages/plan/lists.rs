@@ -3102,7 +3102,7 @@ impl<'a> Planning<'a> {
         !row.component_type.is_input() && self.rd.holds_text_beside(template)
     }
 
-    /// The list, the repeat, the collect or the text that reference `p`, planned from
+    /// The list, the repeat, the collect, or the text or boolean, that reference `p`, planned from
     /// template `t`, names through a group holding one reference to it and
     /// nothing else, as deep as such groups go (LISTS-2.4, #5355): as
     /// written in the group. None for any other reference.
@@ -3113,7 +3113,10 @@ impl<'a> Planning<'a> {
             .filter(|q| *q != p)?;
         let (rd, ar) = (&self.rd, &self.ar);
         (rd.names_a_list_value(ar, t, q)
-            || rd.ref_value_kind(ar, t, q) == Some(ValueKind::Text)
+            || matches!(
+                rd.ref_value_kind(ar, t, q),
+                Some(ValueKind::Text | ValueKind::Boolean)
+            )
             || rd.names_iterations(ar, t, q, false)
             || rd.names_a_collect(ar, t, q))
         .then_some(q)
