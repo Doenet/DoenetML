@@ -1158,7 +1158,7 @@ fn collects_of_themselves(dast: &Dast, list: &mut Vec<Diagnostic>) {
             path: vec![from],
             seen: HashSet::default(),
         };
-        if !way.from_collect(n, None) || !way.path.iter().any(|m| told.contains(m)) {
+        if !way.collect_comes_back(n, None) || !way.path.iter().any(|m| told.contains(m)) {
             continue;
         }
         let error = Error::Cycle(format!("<{}>", dast.str(n)));
@@ -1184,7 +1184,7 @@ impl<'a> GatheredWay<'a> {
     /// Whether collect `n` gathers, through the reference it writes, what
     /// comes back: of type `want` alone, where that is what is gathered from
     /// it, as deep as [`Self::PAST`] references.
-    fn from_collect(&mut self, n: NodeId, want: Option<&'a str>) -> bool {
+    fn collect_comes_back(&mut self, n: NodeId, want: Option<&'a str>) -> bool {
         let d = self.dast;
         let reference = |name: &str| match d.attr_peek(n, name).map(|a| d.attr_children(a)) {
             Some(&[m]) if d.kind(m) == NodeKind::Macro => Some(m),
@@ -1241,7 +1241,7 @@ impl<'a> GatheredWay<'a> {
         let d = self.dast;
         match d.kind(n) {
             NodeKind::Macro => self.through(n, want),
-            NodeKind::Element if d.str(n) == "collect" => self.from_collect(n, want),
+            NodeKind::Element if d.str(n) == "collect" => self.collect_comes_back(n, want),
             NodeKind::Element => {
                 // A value takes a value, and holds none of what it names.
                 let of_values = ComponentType::from_tag(d.str(n))
