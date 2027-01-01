@@ -517,6 +517,7 @@ impl<'a> Planning<'a> {
                 && (self.rd.own_row(t, e).copy == crate::dast::CopyKind::CopyWithState
                     || !self.names_a_component(p)
                     || self.names_collected(p)
+                    || self.names_a_live_iteration(p)
                     || of_value
                     || of_point
                     || of_input)
@@ -597,6 +598,7 @@ impl<'a> Planning<'a> {
                 let given = ["x", "y", "z"].map(writes);
                 let seed = |arg| Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
                 let [x, y] = [0, 1].map(|j| seed(Arg::Ref(p, Sel::Coord(j))));
+                let may_be_none = self.names_a_live_iteration(p);
                 let mut props = if given.contains(&true) {
                     let record = self.parsed.record(t, e)?;
                     self.plan_record(t, e, component_type, record, None)?;
@@ -620,6 +622,22 @@ impl<'a> Planning<'a> {
                     props.push(Source::value_of(held, held));
                     props[z] = seed(Arg::Own(Port::table(props.len() - 1)));
                     props[n] = seed(Arg::Ref(dims, Sel::Whole));
+                }
+                // One copied while there was none is the blank (VALUES-1.3).
+                else if may_be_none
+                    && !given.contains(&true)
+                    && let Some(n) = component_type.prop_index("numDimensions")
+                    && let (Some(x), Some(y)) = (
+                        component_type.prop_index("x"),
+                        component_type.prop_index("y"),
+                    )
+                {
+                    props.push(Source::computed(
+                        OpSpec::BlankTo,
+                        vec![Port::table(x), Port::table(y)],
+                    ));
+                    let either = Port::table(props.len() - 1);
+                    props[n] = Source::computed_k(OpSpec::BlankWith, either, 2.0);
                 }
                 self.tables[t.index()].plans[e.index()].props = props;
                 return Ok(());
@@ -1129,6 +1147,15 @@ impl<'a> Planning<'a> {
                 plan.steps.last(),
                 Some(Step::Item(crate::components::Collection::Gathered, _))
             )
+    }
+
+    /// Whether `p` names what an iteration holds by an index a value gives
+    /// (`$r[$i]`): a copy of it holds the value it has when it is made, and
+    /// follows the index no more (COPIES-1.5, #5858).
+    fn names_a_live_iteration(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.prop.is_none()
+            && matches!(plan.steps.last(), Some(Step::Iter(index)) if index.is_dynamic())
     }
 
     /// The value reference `p` names, as math.
@@ -2808,13 +2835,14 @@ impl<'a> Planning<'a> {
             Some(ExtendValue::Scalar(_)) => true,
             Some(ExtendValue::Point(_)) => {
                 self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point)
-                    && self.made_from_a_case(t, p)
+                    && (self.made_from_a_case(t, p) || self.names_a_live_iteration(p))
             }
             Some(ExtendValue::Expr(_)) => {
                 let kind = self.rd.ref_value_kind(&self.ar, t, p);
                 kind == Some(ValueKind::Number)
                     || (kind == Some(ValueKind::Math)
                         && (self.names_collected(p)
+                            || self.names_a_live_iteration(p)
                             || self.made_from_a_value(t, p) && !self.made_from_a_case(t, p)))
             }
             _ => false,

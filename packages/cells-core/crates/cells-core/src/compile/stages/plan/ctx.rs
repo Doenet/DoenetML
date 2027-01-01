@@ -3093,13 +3093,15 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Math text that is a point's coordinates: a pair as [`Self::tuple`]
     /// reads it, or one or three coordinates, `1`, `(1)`, `(1, 2, 3)`
-    /// (#2989).
-    pub(crate) fn coords(&mut self, nodes: &[NodeId]) -> Result<Vec<Source>> {
+    /// (#2989). With the maths read there as pairs whose value may be none
+    /// (`(1,2)+$i`, #5868).
+    pub(crate) fn coords(&mut self, nodes: &[NodeId]) -> Result<(Vec<Source>, Vec<RefId>)> {
         let scope = self.scope_for(nodes);
         if let Some(coords) = self.coords_with_lists(scope, nodes)? {
-            return Ok(coords);
+            return Ok((coords, Vec::new()));
         }
-        match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
+        self.p.ar.read_as_pairs.clear();
+        let coords = match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
             // A list in place of them is one blank coordinate.
             Ok([blank, _]) if blank.is_blank_constant() => Ok(vec![blank]),
             Ok(xy) => Ok(xy.into()),
@@ -3114,7 +3116,8 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
             }
             Err(e) => Err(e),
-        }
+        }?;
+        Ok((coords, std::mem::take(&mut self.p.ar.read_as_pairs)))
     }
 
     /// The coordinates `xs` gives as planned, each list among them its

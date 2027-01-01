@@ -422,6 +422,8 @@ pub(super) fn plan_as(
     // Content that isn't coordinates (`[5,6]`) is said once, by its
     // `doenet-i0053`: no warning that attributes override it (#4853).
     let mut not_coords = false;
+    // The maths arithmetic in the content reads as pairs.
+    let mut summed = Vec::new();
     let base: Option<Vec<Wire>> = if let Some(p) = held {
         Some(vec![Source::coord(p, 0).into(), Source::coord(p, 1).into()])
     } else if let Some(coords) = attrs.coords {
@@ -525,7 +527,8 @@ pub(super) fn plan_as(
             }
             out
         } else if any_dims {
-            let coords = ctx.coords(nodes)?;
+            let (coords, pairs) = ctx.coords(nodes)?;
+            summed = pairs;
             ctx.warn_of_missing_operand(nodes);
             coords
         } else {
@@ -739,6 +742,20 @@ pub(super) fn plan_as(
             Source::computed_k(OpSpec::BlankWith, either, 2.0).into()
         }
         _ => num_dimensions,
+    };
+    // Content that is arithmetic over a math a value gives (`(1,2)+$i`):
+    // the blank while that math is no pair (VALUES-2.3, #5868).
+    let num_dimensions = if summed.is_empty() || last_given > 0 {
+        num_dimensions
+    } else {
+        let mut all = wiring.hidden(Source::constant(1.0));
+        for p in summed {
+            let dims = wiring.hidden(Source::dims(p));
+            let pair = wiring.hidden(Source::computed_k(OpSpec::Eq, dims, 2.0));
+            all = wiring.hidden(Source::computed(OpSpec::Mul, vec![all, pair]));
+        }
+        let count = wiring.hidden(Source::computed_k(OpSpec::Mul, all, 2.0));
+        Source::computed_k(OpSpec::ZeroTo, count, crate::program::MISSING).into()
     };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.

@@ -3757,6 +3757,31 @@ impl<'a> Planning<'a> {
         held.ok().map(Setting::Of).or(usual)
     }
 
+    /// The list a repeat goes over (`for="$l"`), read from template `t`,
+    /// where reference `p` names the value of an iteration of it; None
+    /// where `p` names anything else, or the repeat goes over more.
+    fn gone_over(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        if !self.rd.own_row(rt, x).is_iteration_value() {
+            return None;
+        }
+        let (ot, oe) = self.rd.outlined_parent(rt)?;
+        let ty = self.rd.own_row(rt, x).component_type;
+        ty.prop_index("displayDigits")?;
+        let row = self.rd.own_row(ot, oe);
+        let (d, scope) = (self.rd.dast, row.name_scope);
+        let m = self
+            .rd
+            .single_macro(d.attr_peek(row.attr_node(d, "for"), "for")?)?;
+        let list = self.rd.plan_ref(&mut self.ar, ot, scope, m).ok()?;
+        let hops = self.ar.refs[p.index()].hops + 1;
+        let mut list = self.ar.refs[list.index()].clone();
+        list.hops += hops;
+        list.prop = None;
+        list.entries.clear();
+        Some(self.ar.push_ref(list))
+    }
+
     fn shown_by_within(&mut self, t: TemplateId, p: RefId, depth: u8) -> Option<ShownBy> {
         // No more than a chain of references a cycle would not end.
         if depth > 16 {
@@ -3809,6 +3834,15 @@ impl<'a> Planning<'a> {
         .and_then(|k| usize::try_from(k).ok())
         .filter(|&k| k > 0);
         let Some(k) = place else {
+            // The value of a repeat's iteration: by what the list it goes
+            // over writes (LISTS-1.5, #5931).
+            if plan.entries.is_empty()
+                && plan.prop.is_none_or(|rp| rp.name() == "value")
+                && let Some(list) = self.gone_over(t, owner)
+                && let Some(by) = self.settings_written(t, list)
+            {
+                return Some(ShownBy::Settings(by));
+            }
             // A component, or its value, shows as the component does, by its
             // type's own digits where it writes none (a math input's ten):
             // as its text, else, where the document keeps none, by the

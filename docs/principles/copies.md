@@ -3859,13 +3859,6 @@ expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: &d [{ level: info
 steps:
     - { do: typeMath, name: i, value: "1", expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: *d } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#5858"
-        reason: "the copy follows the index"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (reload): p shows"
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
